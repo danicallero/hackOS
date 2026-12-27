@@ -312,7 +312,7 @@ post on two channels is two deliveries.
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
 | `revision` | Starts at 1 and grows with every change of the name, the files, the email content or the status |
-| `approval` | Who approved it and when. Null unless it is approved |
+| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
 | `items` | Up to 20 files in order, without repeats |
 | `email` | Only in an email: [what it says](#email-content) in each language |
 
@@ -360,13 +360,19 @@ in `approveDelivery`, without changing the tables.
 | `empty` | It has no files or, in an email, no language |
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
-| `not_public` | It shows a result or a name that is not public now (H18, H60): see [results and names](#results-and-names-h60-h18) |
+| `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
+| `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
 | `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
 | `subject_missing`, `body_missing` | A language of the email was started and not finished; `language` says which one |
 | `body_invalid` | The body has nothing to send, or is too long or complex. The preview says which |
 | `image_not_attached` | The body shows an image that is not one of the files of the delivery |
+| `image_without_alt` | The body has an image without a description: somebody who does not load images could not know what it says |
 
-With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The
+With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The last one
+alone answers 409 `campaign_result_not_public` instead, and approving with
+`confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
+result is announced. That decision belongs to that approval. An edit asks for it again, and a
+result that is hidden after a normal approval stops the delivery. The
 approval is not enough later: **`lockDeliveryToSend(client, deliveryId)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved and any
@@ -418,15 +424,17 @@ answers `edition_closed`, like every other `POST`.
 
 A body names an image as `asset:<id>`: `![Poster](asset:12)` or `<img src="asset:12" alt="Poster">`.
 It has to be one of the delivery's files, so it is pinned and cannot be deleted. Any other
-address is left out with a warning and stops the approval, so an email never loads anything
-that somebody else controls and never loses an image without notice.
+address is left out with a warning and stops the approval, and so does an image without a
+description. An email never loads anything that somebody else controls and never loses an image
+without notice.
 
 Campaign files are private and a mail client has no session, so in the email each reference
 becomes `/api/public/campaign-images/<delivery>.<file>.<signature>`. The signature only names the
 image. On every request the API also checks that:
 
 - the delivery is an email, is approved and has that file now;
-- everything a rendered file shows is public now (H18, H60).
+- everything a rendered file shows is public now (H18, H60), except a result whose approval
+  says that it can go out before.
 
 Anything else answers the same 404, so the address never tells whether a hidden result exists.
 The answer is never cached and does not carry the file's name. The address is the same for all
@@ -539,6 +547,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_not_found` | 404 | The campaign has no such render |
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
 | `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |
+| `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet without `confirmUnpublishedResult` |
 | `campaign_delivery_not_found` | 404 | The campaign has no such delivery |
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |

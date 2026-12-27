@@ -79,6 +79,7 @@ code when there is no reason.
 | `campaign_template_unknown` / `campaign_template_changed` | 400/409 | The piece's template does not exist / it has another version since the piece was saved, `details.currentVersion` (#1420) |
 | `campaign_render_not_found` / `campaign_render_finished` / `campaign_render_limit` | 404/409/409 | No such render in this campaign / it can no longer be canceled / the person has `details.limit` pending (#1420) |
 | `campaign_name_not_public` | 409 | A rendered file shows a name its owner does not share now (H18, #1420) |
+| `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet needs `confirmUnpublishedResult` (H60, #1420) |
 | `campaign_delivery_not_found` / `campaign_delivery_canceled` | 404/409 | No such delivery in this campaign / it is final (#1420) |
 | `campaign_delivery_not_email` | 400 | Email content or its preview in a social delivery (H52, #1420) |
 | `email_content_empty` / `email_content_too_long` / `email_content_too_complex` | 400 | The body of a campaign email has nothing to send / is over a limit / has too many or too deep elements (H52, #1420) |

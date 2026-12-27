@@ -186,6 +186,12 @@ export const ERROR_REASONS = {
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
   /** 404: no such campaign in the viewed edition (#1420). */
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
@@ -208,6 +214,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_DOWNLOAD_LIMIT: "campaign_download_limit",
   /** 409: the file shows a name its owner does not share now (H18, #1420). */
   CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
+  /** 409: approving it needs `confirmUnpublishedResult`; it tells a result not public yet (H60). */
+  CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
   /** 409: this version was written for another version of its template (#1420). */
   CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
   /** 400: no template has the id this piece names (#1420). */
@@ -239,12 +247,6 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
   /** 409: `details.problems` says what stops it from going out (#1420). */
   CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
-  /** 400: the email source has no text, image or button left to send (H52). */
-  EMAIL_CONTENT_EMPTY: "email_content_empty",
-  /** 400: the email source, or the email it makes, is over a size limit (H52). */
-  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
-  /** 400: the email source is nested too deeply or has too many elements (H52). */
-  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
