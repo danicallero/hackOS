@@ -10,7 +10,13 @@ vi.mock("@/lib/api", () => ({
   api: { post, get: vi.fn().mockResolvedValue({ available: false }) },
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "es" }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    t: (key: string, params?: { language?: string }) =>
+      params?.language ? `${key} ${params.language}` : key,
+    language: "es",
+  }),
+}));
 
 function Alert() {
   const [open, setOpen] = useState(false);

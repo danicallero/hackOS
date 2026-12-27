@@ -64,15 +64,14 @@ async function challenge(enterpriseId: number, title: string, visibility: "visib
     `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`,
     [`${crypto.randomUUID()}@sponsor.test`],
   );
-  const { rows: sponsors } = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterpriseId, users[0].id],
-  );
-  await pool.query(`INSERT INTO challenges (author, title, visibility) VALUES ($1, $2, $3)`, [
-    sponsors[0].id,
-    title,
-    visibility,
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterpriseId,
+    users[0].id,
   ]);
+  await pool.query(
+    `INSERT INTO challenges (enterprise_id, title, visibility) VALUES ($1, $2, $3)`,
+    [enterpriseId, title, visibility],
+  );
 }
 
 async function standTag(enterpriseId: number, code: string, kind: "nfc" | "qr" = "nfc") {

@@ -11,8 +11,8 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, galleries and characters around them |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the notice and winners pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `activity`, `countdown`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -136,6 +136,63 @@ galleries behind. It takes one image, `logo` (required).
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
 
+### `activity`
+
+One activity of the event (a talk, a workshop, a tournament, dinner) as a ticket in the look of
+the 2027 poster. The navy stub says when and where, with the time as the largest text of the
+piece; the rest of the ticket says what it is and who gives it. A laptop stands by the ticket,
+a gull flies by and A Coruña's galleries are behind. It takes one optional image, `photo`.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `title` (required) | 60 | What it is, in Arvo, on as many lines as make it largest |
+| `day` (required) | 18 | «Sábado 27», in capitals on one line |
+| `time` (required) | 13 | «17:30», or «19:00 - 20:00» on one line or two |
+| `place` (required) | 32 | The room, with the map icon, on up to two lines |
+| `kind` | 20 | The pill over the title: talk, workshop, tournament |
+| `speaker`, `role` | 36, 48 | The person and what they do; either one shows without the other |
+| `lead` | 110 | A short paragraph under the ticket |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+
+- **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
+  middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
+  that place on the ticket.
+- **Layout per shape.** Wide formats lay the ticket down across the piece, with the laptop
+  between the words and the address under it. Near-square ones lay it down too, with the laptop
+  on top; taller ones stand it up with the stub on top and have no room for the laptop.
+- **8 seconds.** The stub is on screen from the first frame to the last. The ticket comes out
+  of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
+  back into the stub, so the last frame is the first.
+
+### `countdown`
+
+How much is left until something, on a tear-off calendar that two gulls carry over the sea
+beside the Tower of Hercules, with the date in large letters. It is not the
+places-left counter: that one is a dark photo with an amber number, this one a light scene
+with a red number on paper.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `number` (required) | | A whole number from 1 to 999 |
+| `after` (required) | 16 | The unit under the number: «días», «horas», «days to go» |
+| `before` | 16 | The words over the number: «Faltan», «Falta»; without them the calendar's strip is thinner |
+| `date`, `place` | 28, 36 | The date in Arvo and the place under it; either one shows without the other |
+| `edition` | 14 | Red tag by the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+
+- **The number is the request's.** The template never reads the clock: the same request must
+  give the same file on any day, so whoever asks for the piece works out what is left. The words
+  around it are fields because their order and number change with the language: «Faltan 3
+  días», «Falta 1 día», «3 days to go».
+- **Layout per shape.** Wide formats go calendar, words, lighthouse from left to right; the
+  others put the calendar over the words, with the lighthouse along the right side.
+- **10 seconds.** The gulls bring the calendar in with the number plus two, tear off that page
+  and the next, and it lands on the real number at 3.3 s. The words around the number come with
+  that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
+  9.2 s the gulls take the calendar away, so the last frame is the first; the date
+  and the address are on screen the whole time.
+
 ### `notice`
 
 An operational notice during the event (H50): a room change, the wifi down, dinner served.
@@ -197,8 +254,8 @@ whether it is true. The API that asks for renders (second milestone) must not ta
 
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
-| `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/challenges/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has `gallery_show_name`; the surname also needs their public profile to share it | The team projection of `apps/api/src/modules/projects/native.ts`, as a nonmember |
+| `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
+| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
 It must look again when the piece is delivered, not only when it is rendered, because a
 person can withdraw their name in between. Free text is outside this guard: a winner typed
@@ -213,6 +270,13 @@ The poster's colors, the lockup with its edition tag, the speech bubble, the QR 
 address card, with their CSS, so every 2027 piece draws them alike.
 
 ### Scene (`src/blocks/scene.ts`)
+
+What `activity` and `countdown` share around those parts: `canvasAt` scales a canvas in design
+units to a format and gives its safe zone in those units, `fitText` measures a text to a box
+(width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
+`sceneDocument` writes the composition.
+
+### Stage (`src/blocks/stage.ts`)
 
 The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
 tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
@@ -271,7 +335,19 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
-  --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/nimbora.png
+  --out renders/nimbora.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template activity --format screen --locale es --output mp4 --image photo=ana.png \
+  --field title="Contenedores desde cero" --field kind=Taller --field day="Sábado 27" \
+  --field time=17:30 --field place="Laboratorio 1.2" --field speaker="Ana Ferreiro" \
+  --field role="Ingeniera de plataforma, Nimbora" --field cta=www.hackudc.com \
+  --out renders/activity-screen.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template countdown --format story --locale es --output mp4 --field before=Faltan \
+  --field number=3 --field after=días \
+  --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template notice --format screen --locale gl --output mp4 --field level=change \
@@ -294,7 +370,7 @@ never its path.
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
-allows or outside its set values, a reveal nobody confirmed, wrong extension) or the engine
+allows, outside its set values or breaking its rule, a reveal nobody confirmed, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs.
 

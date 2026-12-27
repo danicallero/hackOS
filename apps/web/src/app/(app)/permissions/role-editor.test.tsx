@@ -32,6 +32,7 @@ class StubResizeObserver {
   StubResizeObserver as unknown as typeof ResizeObserver;
 
 let search = new URLSearchParams();
+vi.mock("@/components/audit/audit-history", () => ({ AuditHistory: () => null }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({

@@ -25,7 +25,7 @@ import {
   type Scene,
   sceneOf,
   type TextStyle,
-} from "../blocks/scene.js";
+} from "../blocks/stage.js";
 import { fitSize, textWidth } from "../blocks/text-fit.js";
 import type { BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
@@ -148,7 +148,7 @@ function creditsCard(
 /** On one line, or the label over the name when one line would make them too small. */
 function sponsorChip(fields: Record<string, string>, room: number) {
   const { sponsorLabel, sponsor } = fields;
-  const words = [sponsorLabel, sponsor].filter((text) => text !== undefined);
+  const words = [sponsorLabel, sponsor].flatMap((text) => text || []);
   const sizeOf = (lines: string[]) =>
     Math.min(
       ...lines.map((text) => fitSize("interBold", text, { max: SPONSOR_SIZE, room: room - 64 })),
