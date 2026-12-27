@@ -139,6 +139,7 @@ export function createDiscordApi(settings: DiscordSettings) {
           authorization: `Bot ${settings.token}`,
           accept: "application/json",
           "user-agent": `DiscordBot (${settings.webUrl}, 1)`,
+          ...(typeof request.body === "string" && { "content-type": "application/json" }),
         },
         secret: settings.token,
       });
@@ -164,13 +165,19 @@ export function createDiscordApi(settings: DiscordSettings) {
     throw new SocialProviderError(otherwise);
   }
 
+  const timeoutMs = settings.callTimeoutMs ?? CALL_TIMEOUT_MS;
+
   return {
     async read<T>(operation: string, schema: z.ZodType<T>, path: string): Promise<T> {
-      const timeoutMs = settings.callTimeoutMs ?? CALL_TIMEOUT_MS;
       const answer = await ask(operation, "provider_unavailable", {
         ...{ method: "GET", path, timeoutMs },
       });
       return understood(operation, schema, answer, "provider_unavailable");
+    },
+
+    async correct(path: string, body: object): Promise<void> {
+      const correction = { method: "PATCH" as const, path, body: JSON.stringify(body), timeoutMs };
+      await ask("correct post", "outcome_unknown", correction);
     },
 
     async create(path: string, body: FormData): Promise<{ id: string }> {

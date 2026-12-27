@@ -632,6 +632,39 @@ export interface CampaignPublication {
   sentAt: string | null;
   /** When hackOS learned how it ended. */
   finishedAt: string | null;
+  /** The last one, on top of `content`. Null while nobody has corrected it. */
+  correction: CampaignPublicationCorrection | null;
+}
+
+/** What a post says since somebody corrected it on the network. */
+export interface CampaignPublicationCorrection {
+  id: number;
+  text: string;
+  /** Null out of a forum. */
+  title: string | null;
+  /** False when the network did not answer, so nobody knows if it shows it. */
+  isConfirmed: boolean;
+  /** Null once that account is removed (H54). */
+  author: CampaignAuthor | null;
+  createdAt: string;
+}
+
+/** Only Discord lets hackOS change what is already out, and only a post it knows by its id. */
+export const isCorrectable = ({
+  status,
+  providerPostId,
+  content,
+}: Pick<CampaignPublication, "status" | "providerPostId" | "content">): boolean =>
+  status === "published" && providerPostId !== null && content?.channel.network === "discord";
+
+/** The post as the network shows it now. */
+export function withCorrection<T extends { text: string; thread?: CampaignThread }>(
+  post: T,
+  correction: CampaignPublicationCorrection | null | undefined,
+): T {
+  if (!correction) return post;
+  const { text, title } = correction;
+  return { ...post, text, ...(post.thread && title && { thread: { ...post.thread, title } }) };
 }
 
 export interface CampaignPublicationPage {

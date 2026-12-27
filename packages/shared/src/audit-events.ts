@@ -343,6 +343,7 @@ export const AUDIT_EVENTS = {
       "publication_rescheduled",
       "publication_canceled",
       "publication_resolved",
+      "publication_corrected",
       "publication_accepted",
       "publication_published",
       "publication_failed",

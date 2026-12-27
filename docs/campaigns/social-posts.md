@@ -90,8 +90,8 @@ what the provider already has. Only a person, after a `failed` one, creates anot
 **While it is alive, the delivery is fixed.** Editing it, withdrawing the approval and canceling it
 answer 409 `campaign_delivery_scheduled` until the schedule is canceled, and
 `campaign_delivery_sent` from the moment it starts. Its files cannot be deleted either. After
-`failed` the delivery can change again. After `published` it never can, unless the provider
-corrects the result to a failure, which it can do.
+`failed` the delivery can change again. After `published` it never can, apart from its [corrections](#publication), unless the provider
+changes the result to a failure, which it can do.
 
 **Checked twice more.** Before uploading the files, and again right before the call, the worker runs
 `lockDeliveryToSend` with the channels of that moment and compares the revision. A refusal ends it as
@@ -115,6 +115,15 @@ Any of them can publish it again.
 down, ends as `failed` with `campaign_publication_missed`. An announcement hours late can be worse than
 none ("starts in 10 minutes"), and 15 minutes cover a deploy or a short outage. The same window limits the
 automatic retries of a post in doubt.
+
+**Corrections.** A post that is out can change its text, and its title in a forum, where the network
+allows it: only in [Discord](./discord.md#correcting-a-message), and only when `providerPostId` is known. Nobody approves the new text
+afterwards, so it needs `campaigns:approve` and `campaigns:send` together. Each one is a row of
+`campaign_publication_corrections` (migration `1066_campaign_publication_corrections.sql`), and the
+last one comes in `correction` of the publication; `content` keeps what was sent first. The row is
+saved before asking the network and deleted if it refuses. If nobody knows how it ended,
+`isConfirmed` is false and the same text can be sent again, because asking twice ends the same.
+`basedOn`, the id of the last correction seen, keeps one person from undoing what another one has just corrected.
 
 **In doubt.** After a timeout, or if the worker died after calling, the worker searches for the post.
 It repeats the same request only if a minute has passed, the search says that it is not there, the

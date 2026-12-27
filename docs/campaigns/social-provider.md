@@ -128,6 +128,7 @@ One post is one piece of content on one channel. A delivery to three channels ma
 | `uploadMedia({ type, size, open })` | A reference for `publish`. It streams the bytes: our storage has no public URL |
 | `publish({ key, channelId, placement, text, thread?, mentions?, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; `thread` is the title and the tags, only in a forum; `mentions` is who to notify, only in Discord, and `text` already names them; each file carries its own `altText`, and its `bytes` for a provider whose files travel with the post (`filesTravelWithPost`). `inDoubt` says an earlier call with this key may have published |
 | `findPost({ key, providerPostId?, sent? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell. `sent` is what the last call said and when, for one that cannot search by key |
+| `correct({ providerPostId, channelId, text, title?, mentions? })` | `corrected`, or `gone` if somebody deleted the post. Asking twice ends the same, so after `outcome_unknown` it can be asked again. Only for a provider whose network allows it: Discord |
 | `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid. Only for a provider that has webhooks (`SocialWebhookReader`) |
 
 There are two: Zernio for Instagram, LinkedIn and X, and [our own bot](./discord.md) for Discord. `PUBLISHER_OF` in `social/index.ts` gives each network exactly one, so a post never goes out through two, and adding a provider is adding its networks there. Each is asked and cached on its own:
@@ -138,7 +139,7 @@ There are two: Zernio for Instagram, LinkedIn and X, and [our own bot](./discord
 | Is not set up | It is not a failure while another one is. Publishing on its networks answers 503 naming the variable |
 | All fail, or none is set up | 503, with the reason of the first one that has its variables set or, if none has, of the first |
 
-Left out on purpose: scheduling, editing or deleting at the provider, statistics, comments. The connector is off without its variables and answers 503 naming the missing one. Each call has a 15 s timeout, and 5 minutes to send a file. Its tests use a local fake.
+Left out on purpose: scheduling or deleting at the provider, statistics, comments. The connector is off without its variables and answers 503 naming the missing one. Each call has a 15 s timeout, and 5 minutes to send a file. Its tests use a local fake.
 
 ### States
 

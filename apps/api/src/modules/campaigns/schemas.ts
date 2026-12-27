@@ -399,6 +399,15 @@ export const reschedulePublicationBody = z
   .object({ schedule: deliverySchedule.nullable() })
   .strict();
 
+export const correctPublicationBody = z
+  .object({
+    text: post.shape.text,
+    title: thread.shape.title.optional(),
+    basedOn: z.number().int().positive().max(MAX_INT4).nullable(),
+  })
+  .strict();
+export type CorrectPublicationInput = z.infer<typeof correctPublicationBody>;
+
 export const resolvePublicationBody = z.discriminatedUnion("outcome", [
   z
     .object({

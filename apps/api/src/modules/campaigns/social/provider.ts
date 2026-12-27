@@ -11,6 +11,11 @@ export interface SocialProvider {
   uploadMedia(file: SocialUpload): Promise<SocialMedia>;
   publish(input: PublishInput): Promise<PublishedPost>;
   findPost(query: FindPostQuery): Promise<FindPostResult>;
+  /**
+   * Only where the network lets us change what is out. It ends the same when it is asked twice, so
+   * after an `outcome_unknown` it can be asked again. `gone` when somebody deleted the post.
+   */
+  correct?(input: CorrectInput): Promise<"corrected" | "gone">;
 }
 
 /** Apart, because not every provider tells what happens to a post. */
@@ -67,6 +72,13 @@ export interface PublishInput {
   inDoubt: boolean;
 }
 
+/** The whole text again. The files and who is notified stay as they were published. */
+export type CorrectInput = Pick<PublishInput, "channelId" | "text" | "mentions"> & {
+  providerPostId: string;
+  /** Only in a forum. */
+  title?: string;
+};
+
 /** What the last call said, for a provider that cannot search by our key. */
 export interface SentPost {
   channelId: string;
@@ -111,6 +123,13 @@ export type SocialFailureCode =
   | "content_rejected"
   | "payment_required"
   | "rate_limited";
+
+export const FAILURE_REASONS: Record<SocialFailureCode, ErrorReason> = {
+  channel_disconnected: ERROR_REASONS.SOCIAL_CHANNEL_DISCONNECTED,
+  content_rejected: ERROR_REASONS.SOCIAL_CONTENT_REJECTED,
+  payment_required: ERROR_REASONS.SOCIAL_PAYMENT_REQUIRED,
+  rate_limited: ERROR_REASONS.SOCIAL_RATE_LIMITED,
+};
 
 export type SocialErrorCode =
   | SocialFailureCode

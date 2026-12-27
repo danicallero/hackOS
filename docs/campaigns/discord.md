@@ -86,6 +86,16 @@ does not stop it: nobody gets that notification.
 
 `@everyone` cannot be sent at all: `allowed_mentions` never allows it, and its role, whose id is the one of the server, is refused.
 
+## Correcting a message
+
+The bot can change its own message at any time, and Discord marks it as edited. The files stay, the line
+with who is notified goes again, and nobody gets a second notification. Tried in a test server on 2026-12-27:
+
+- In a forum the title goes first, in the same call that opens a thread that was closed: nothing inside a
+  closed one can change. If the text fails after that, the correction is in doubt and can be sent again.
+- Discord takes two new titles every ten minutes and then asks to wait. The same title does not count.
+- In a thread that a moderator locked it answers `social_content_rejected`.
+
 ## Against duplicates
 
 The [reconciliation rule](./social-provider.md#reconciliation-rule) has two nets here:

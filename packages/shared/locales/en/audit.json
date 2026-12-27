@@ -599,6 +599,7 @@
       "publication_rescheduled": "{actor} changed the time of the post {thing}",
       "publication_canceled": "{actor} canceled the scheduled post {thing}",
       "publication_resolved": "{actor} said whether the post {thing} was published",
+      "publication_corrected": "{actor} corrected the published post {thing}",
       "publication_accepted": "The post {thing} is on its way to the network",
       "publication_published": "The post {thing} was published",
       "publication_failed": "The post {thing} could not be published",

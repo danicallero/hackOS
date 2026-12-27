@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { correctPublication } from "./publication-corrections.js";
 import {
   cancelPublication,
   listPublications,
@@ -7,8 +8,9 @@ import {
   reschedulePublication,
   resolvePublication,
 } from "./publications.js";
-import { actorOf, canRead, canSend } from "./route-access.js";
+import { actorOf, canApproveAndSend, canRead, canSend } from "./route-access.js";
 import {
+  correctPublicationBody,
   deliveryParams,
   publicationListQuery,
   publicationParams,
@@ -98,5 +100,20 @@ export function registerCampaignPublicationRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => resolvePublication(actorOf(req), req.params, req.body),
+  );
+
+  r.post(
+    `${PUBLICATIONS}/:publicationId/correct`,
+    {
+      ...canApproveAndSend,
+      schema: {
+        params: publicationParams,
+        body: correctPublicationBody,
+        summary: "Correct a published post",
+        description:
+          "Changes the whole `text` of a post that is already out and, in a forum, its `title`, at once and without another approval, so it asks for `campaigns:approve` and `campaigns:send`. Only in Discord, and only for a post whose `providerPostId` is known: 409 `campaign_publication_not_correctable` for any other. The files, the channel and who was notified stay as they are, and nobody is notified again. `basedOn` is the id of the `correction` the caller has seen, or null: 409 `campaign_publication_corrected` when there is another one or it is being made. 409 `campaign_delivery_not_ready` with what the network would refuse in `details.problems`, 409 `campaign_publication_gone` when somebody deleted the post there, 409 `social_channel_disconnected` or `social_content_rejected`, with the words of the network in `details.reason`, and 503 `social_rate_limited`: Discord takes two new titles every ten minutes. The answer has the new `correction`. Its `isConfirmed` is false when the network did not answer, and then the same text can be sent again. The same text as now changes nothing. `content` keeps what was sent first. Audited, without the text (H53, #1420).",
+      },
+    },
+    async (req) => correctPublication(actorOf(req), req.params, req.body),
   );
 }

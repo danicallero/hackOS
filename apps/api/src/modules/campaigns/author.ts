@@ -15,7 +15,7 @@ export const joinPerson = (alias: "author" | "approver", column: string) =>
   `LEFT JOIN users ${alias} ON ${alias}.id = ${column}
     AND ${liveUserSql(alias)}`;
 
-export const joinAuthor = (table: "v" | "a" | "r" | "d" | "p") =>
+export const joinAuthor = (table: "v" | "a" | "r" | "d" | "p" | "c") =>
   joinPerson("author", `${table}.created_by`);
 
 export function presentAuthor(row: AuthorRow): CampaignAuthor | null {

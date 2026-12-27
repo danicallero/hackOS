@@ -1,6 +1,10 @@
 "use client";
 
-import type { Campaign, CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import {
+  type Campaign,
+  type CampaignDeliveryDetail,
+  isCorrectable,
+} from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { useState } from "react";
@@ -14,6 +18,7 @@ import {
 } from "@/lib/campaign-posts";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
+import { CorrectPost } from "./correct-post";
 import { DeliveryApproval } from "./delivery-approval";
 import { DeliveryEditor, useReopening } from "./delivery-editor";
 import { PostContent } from "./post-content";
@@ -44,6 +49,11 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
     canSchedule: mayPublish && isActive && waiting !== null && waiting.schedule !== null,
     canHoldBack: mayPublish && isActive && waiting !== null && waiting.schedule === null,
     canResolve: mayPublish && isActive,
+    canCorrect:
+      mayPublish &&
+      mayApprove &&
+      isActive &&
+      Boolean(delivery.publication && isCorrectable(delivery.publication)),
     readOnly: !canWrite || !isOpen || isLocked,
   };
 }
@@ -65,6 +75,7 @@ export function PostEditor({
   const [seeingTheirs, setSeeingTheirs] = useState(false);
   const [reviewing, setReviewing] = useState<SendMoment | null>(null);
   const [resolving, setResolving] = useState<"published" | "not_published" | null>(null);
+  const [correcting, setCorrecting] = useState(false);
   const publication = delivery.publication ?? null;
   usePublicationWatch(publication, onStale);
   const access = useAccess(campaign, delivery, reopening.reopened);
@@ -74,6 +85,7 @@ export function PostEditor({
   // Closed for good: neither opens again by itself if the post fails or comes into doubt later.
   if (reviewing && !mayReview) setReviewing(null);
   if (resolving && !isInDoubt) setResolving(null);
+  if (correcting && !access.canCorrect) setCorrecting(false);
   const { post, files } = draft.content;
   const problems = postDraftProblems(delivery, draft.content);
 
@@ -131,8 +143,10 @@ export function PostEditor({
         canPublish={access.canPublish}
         canHoldBack={access.canHoldBack}
         canResolve={access.canResolve}
+        canCorrect={access.canCorrect}
         onReview={setReviewing}
         onResolve={setResolving}
+        onCorrect={() => setCorrecting(true)}
         actions={actions}
       />
       {reviewing && mayReview && (
@@ -140,6 +154,14 @@ export function PostEditor({
           delivery={delivery}
           moment={reviewing}
           onClose={() => setReviewing(null)}
+          onStale={onStale}
+        />
+      )}
+      {correcting && access.canCorrect && publication && (
+        <CorrectPost
+          delivery={delivery}
+          publication={publication}
+          onClose={() => setCorrecting(false)}
           onStale={onStale}
         />
       )}

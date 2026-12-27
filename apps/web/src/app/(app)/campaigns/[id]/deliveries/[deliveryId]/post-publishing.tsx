@@ -3,8 +3,10 @@
 import type { CampaignDeliveryDetail, CampaignPublication } from "@hackos/shared/campaigns";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageSection } from "@/components/common/page-section";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { apiReasonText } from "@/lib/api-error-text";
@@ -23,8 +25,10 @@ export function PostPublishing({
   canPublish,
   canHoldBack,
   canResolve,
+  canCorrect,
   onReview,
   onResolve,
+  onCorrect,
   actions,
 }: {
   delivery: CampaignDeliveryDetail;
@@ -32,8 +36,10 @@ export function PostPublishing({
   /** It is to go out at once and still has not. */
   canHoldBack: boolean;
   canResolve: boolean;
+  canCorrect: boolean;
   onReview: (moment: SendMoment) => void;
   onResolve: (outcome: "published" | "not_published") => void;
+  onCorrect: () => void;
   actions: DeliveryActions;
 }) {
   const { t } = useLocale();
@@ -44,7 +50,13 @@ export function PostPublishing({
   return (
     <PageSection prominent title={t("campaignPublish")}>
       <div className="space-y-4">
-        {publication && <Attempt delivery={delivery} publication={publication} />}
+        {publication && (
+          <Attempt
+            delivery={delivery}
+            publication={publication}
+            onCorrect={canCorrect ? onCorrect : null}
+          />
+        )}
         {canHoldBack && (
           <Button
             type="button"
@@ -104,12 +116,14 @@ export function PostPublishing({
 function Attempt({
   delivery,
   publication,
+  onCorrect,
 }: {
   delivery: CampaignDeliveryDetail;
   publication: CampaignPublication;
+  onCorrect: (() => void) | null;
 }) {
   const { t, language } = useLocale();
-  const { status, error, providerReason, risk, url, author, createdAt } = publication;
+  const { status, error, providerReason, risk, url, author, createdAt, correction } = publication;
   const channel = publication.content?.channel ?? delivery.post?.channel;
   const reason = apiReasonText(error, t);
   const sentence = (text: string) => text.replace(/\.$/, "");
@@ -144,11 +158,32 @@ function Attempt({
           {t("campaignPublicationAcceptedHint")}
         </p>
       )}
+      {correction && (
+        <p className="text-sm text-muted-foreground">
+          {t("campaignPostCorrectedBy", {
+            name: authorName(correction.author, t),
+            date: formatEventDate(correction.createdAt, language, "dateTime"),
+          })}
+        </p>
+      )}
+      {correction && !correction.isConfirmed && (
+        <Alert variant="warning">{t("campaignPostCorrectionInDoubt")}</Alert>
+      )}
       {risk && <p className="text-sm text-pretty">{t(`campaignPublicationRisk_${risk}`)}</p>}
-      {url && channel && (
-        <LinkButton href={url} newTab variant="outline">
-          {t("campaignPublicationSee", { network: NETWORK[channel.network] })}
-        </LinkButton>
+      {(url || onCorrect) && (
+        <div className="flex flex-wrap gap-2">
+          {url && channel && (
+            <LinkButton href={url} newTab variant="outline">
+              {t("campaignPublicationSee", { network: NETWORK[channel.network] })}
+            </LinkButton>
+          )}
+          {onCorrect && (
+            <Button type="button" variant="outline" onClick={onCorrect}>
+              <PencilSimpleIcon aria-hidden="true" />
+              {t("campaignPostCorrect")}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );
