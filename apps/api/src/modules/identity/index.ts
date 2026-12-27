@@ -108,6 +108,10 @@ async function betterAuthPassthrough(
   const response = await auth.handler(buildAuthRequest(request, verifying));
   const checkoutError = getRequestContext()?.dbCheckoutError;
   if (response.status >= 500 && checkoutError) throw checkoutError;
+  // H54: checked after the failure, so a removal that starts mid-request is covered too.
+  if (response.status >= 500 && (await isSessionRefusedByRemoval(request, attemptedSignInEmail))) {
+    throw pendingAccountBlockedError();
+  }
 
   // A failed fixture-dashboard signal must not turn a successful sign-in into a 500.
   if (attemptedSignInEmail && response.ok) {
@@ -264,6 +268,27 @@ function pendingAccountBlockedError(): ForbiddenError {
     "This account is being removed; only recovery, status, cancellation, and sign-out are available.",
     { code: "account_removal_pending" },
   );
+}
+
+/** H54: only an anonymization still waiting for the venue exit may create or refresh sessions. */
+async function isSessionRefusedByRemoval(
+  request: FastifyRequest,
+  signInEmail: string | null,
+): Promise<boolean> {
+  const account = signInEmail
+    ? await pendingAccountByEmail(signInEmail)
+    : await pendingAccountForRequest(request, true);
+  if (!account) return false;
+  const { rowCount } = await pool.query(
+    `SELECT 1
+       FROM users
+      WHERE id = $1
+        AND removal_action = 'anonymize'
+        AND removal_requires_exit = true
+        AND removal_expires_at > clock_timestamp()`,
+    [account.id],
+  );
+  return rowCount === 0;
 }
 
 function isPendingRecoveryRoute(method: string, path: string): boolean {

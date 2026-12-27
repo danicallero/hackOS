@@ -52,4 +52,18 @@ describe("groupAuditRows (H53)", () => {
       { row: { id: 2 }, count: 2 },
     ]);
   });
+
+  it("keeps apart two bulk changes of different things", () => {
+    const hide = (id: number, ids: number[]) =>
+      added(id, 10, 0, {
+        entity_type: "schedule",
+        entity_id: "batch:hidden",
+        action: "set_visibility",
+        subject_user_id: null,
+        after: { ids, visibility: "hidden" },
+      });
+    expect(groupAuditRows([hide(2, [4, 5]), hide(1, [6])]).map(({ count }) => count)).toEqual([
+      1, 1,
+    ]);
+  });
 });

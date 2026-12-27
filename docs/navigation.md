@@ -160,7 +160,7 @@ never over-grants access.
 | Overview | Stats (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
 | Participation | People (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | People: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
-| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Plan and Room configuration tabs: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
+| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Plan and Room setup tabs: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
 | Event | Schedule (`/schedule`, with its views), Announcements, Campaigns (`/campaigns`), Screens (`/tv/control`) | Schedule: any capability of one of its views (below); Announcements: `announcements:manage`; Campaigns: `campaigns:read`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Translations (`/translations`), Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Translations: any capability that edits multilingual content (`TRANSLATION_CAPABILITIES`), each content type gated by its own; Roles: `permissions:manage` |
 
@@ -568,9 +568,11 @@ despite a working API.
   room into an enterprise is `queue:admin` only.
 - Queue operations (`/queue`) is one destination with three tabs (`?tab=rooms`
   the default, `?tab=queues`, and administrator-only `?tab=configuration`):
-  all rooms overview, the queues themselves, and room editing (H46). The Queues tab is the only place a judging
+  the rooms, the queues themselves, and room setup (H46). The Queues tab is the only place a judging
   queue that no room serves is reachable, and the only place a queue is named
-  or merged into a shared one. Its scope is the caller's own —
+  or merged into a shared one. For `queue:admin` it is also where the rooms are
+  planned ([queue-operator.md](queue-operator.md#queues-and-plan)); `?tab=plan` opens
+  it. Its scope is the caller's own —
   `GET /api/queue/groups` returns every queue for `queue:admin`/
   `sponsors:manage` and only their own enterprises' for a sponsor rep.
 
@@ -602,8 +604,8 @@ Editions (`/settings/event?tab=editions`, `event:manage`) lists the installation
 
 Judging hours are in Event settings (`/settings/event?tab=dates`) and retain
 the `queue:admin` gate. `/queue/settings` redirects to the judging alerts
-(`/settings/event?tab=notifications`). `/queue/rooms` remains available as the room configuration page;
-it is embedded in Queue operations' Room configuration tab and has no sidebar entry of its own.
+(`/settings/event?tab=notifications`). `/queue/rooms` remains available as the room setup page;
+it is embedded in Queue operations' Room setup tab and has no sidebar entry of its own.
 
 The Home overview keeps the active countdown without a separate milestones list.
 Public and authenticated event views share a sponsor logo grid, sorted by ascending

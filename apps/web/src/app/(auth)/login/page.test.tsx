@@ -76,6 +76,15 @@ describe("signing in (H4, H8)", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("says an account is being removed (H54)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await open();
+    const error = { code: "forbidden", details: { code: "account_removal_pending" } };
+    await submit(() => json({ error }, 403));
+    await screen.shows(text("accountBeingRemoved"));
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it("asks for the password before sending anything", async () => {
     await open();
     await screen.type(text("email"), "sample@example.test");

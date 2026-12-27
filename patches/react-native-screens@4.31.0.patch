@@ -20,7 +20,7 @@ index a26d125..84af6d2 100644
  
  @end
 diff --git a/ios/RNSBarButtonItem.mm b/ios/RNSBarButtonItem.mm
-index 47d7927..ef8b006 100644
+index 47d7927..c6d4e7d 100644
 --- a/ios/RNSBarButtonItem.mm
 +++ b/ios/RNSBarButtonItem.mm
 @@ -9,6 +9,10 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
@@ -209,7 +209,24 @@ index 47d7927..ef8b006 100644
                                 options:RNSMakeUIMenuOptionsFromConfig(dict)
                                children:elements];
  
-@@ -231,6 +357,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+@@ -227,10 +353,24 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+     menu.subtitle = subtitle;
+   }
+ 
++#if !TARGET_OS_TV
++  if (@available(iOS 16.0, *)) {
++    NSString *elementSize = dict[@"elementSize"];
++    if ([elementSize isEqualToString:@"small"]) {
++      menu.preferredElementSize = UIMenuElementSizeSmall;
++    } else if ([elementSize isEqualToString:@"medium"]) {
++      menu.preferredElementSize = UIMenuElementSizeMedium;
++    } else if ([elementSize isEqualToString:@"large"]) {
++      menu.preferredElementSize = UIMenuElementSizeLarge;
++    }
++  }
++#endif
++
+   return menu;
  }
  
  + (UIAction *)createActionItemFromConfig:(NSDictionary *)dict
@@ -217,7 +234,7 @@ index 47d7927..ef8b006 100644
                                menuAction:(RNSBarButtonMenuItemAction)menuAction
                               imageLoader:(RCTImageLoader *)imageLoader
  {
-@@ -238,7 +365,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+@@ -238,7 +378,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
  
    UIAction *actionElement = [UIAction actionWithTitle:dict[@"title"]
                                                  image:nil
@@ -402,7 +419,7 @@ index fdbd403..f4bf847 100644
  
    // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items
    // (setting nav bar visibility should be done after `navitem.*BarButtonItems`).
-@@ -942,6 +982,17 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -942,6 +982,16 @@ RNS_IGNORE_SUPER_CALL_END
      // back button title should be not visible next to back button,
      // but it should still appear in back menu
      prevItem.backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal;
@@ -410,17 +427,16 @@ index fdbd403..f4bf847 100644
 +    // UIKit gives the back button it draws in a vertical bar (iPhone Duo) no accessibility label.
 +    UIBarButtonItem *backBarButtonItem = nil;
 +    if (resolvedBackTitle.length > 0) {
-+      backBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:resolvedBackTitle
-+                                                           style:UIBarButtonItemStylePlain
-+                                                          target:nil
-+                                                          action:nil];
++      // No title of its own: any title, even an empty one, replaces `backButtonTitle`, so UIKit would draw it
++      // beside the chevron or leave its row of the long-press menu blank.
++      backBarButtonItem = [UIBarButtonItem new];
 +      backBarButtonItem.accessibilityLabel = resolvedBackTitle;
 +    }
 +    prevItem.backBarButtonItem = backBarButtonItem;
    }
  #endif
  }
-@@ -968,6 +1019,7 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -968,6 +1018,7 @@ RNS_IGNORE_SUPER_CALL_END
  
  - (NSArray<UIBarButtonItem *> *)barButtonItemsFromConfigs:(NSArray<NSDictionary<NSString *, id> *> *)dicts
                                           withCurrentItems:(NSArray<UIBarButtonItem *> *)currentItems
@@ -428,7 +444,7 @@ index fdbd403..f4bf847 100644
  {
    if (dicts.count == 0) {
      return currentItems;
-@@ -977,26 +1029,41 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -977,26 +1028,41 @@ RNS_IGNORE_SUPER_CALL_END
    for (NSUInteger i = 0; i < dicts.count; i++) {
      NSDictionary *dict = dicts[i];
      if (dict[@"buttonId"] || dict[@"menu"]) {

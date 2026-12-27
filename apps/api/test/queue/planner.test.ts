@@ -58,9 +58,7 @@ async function team(challengeIds: number[], status = "submitted") {
 }
 
 const queueOfRoom = async (roomId: number) =>
-  (
-    await query(`SELECT queue_group_id AS id FROM room_queue_groups WHERE room_id = $1`, [roomId])
-  )[0]?.id ?? null;
+  (await query(`SELECT queue_group_id AS id FROM rooms WHERE id = $1`, [roomId]))[0]?.id ?? null;
 
 const everything = () =>
   query(`SELECT (SELECT count(*) FROM audit_log)::int AS audits,

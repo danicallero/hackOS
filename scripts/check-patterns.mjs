@@ -251,8 +251,10 @@ function moduleOf(file) {
   return found;
 }
 // docs/ui-standard.md §1: tables, lists and inboxes take the whole width.
+// The history at the end of a page stays folded, so it never makes the page a list.
+const foldedList = "apps/web/src/components/audit/audit-history.tsx";
 const drawsList = (file, seen = new Set()) => {
-  if (seen.has(file)) return false;
+  if (file === foldedList || seen.has(file)) return false;
   seen.add(file);
   const found = moduleOf(file);
   return found.lists || found.imports.some((next) => drawsList(next, seen));
