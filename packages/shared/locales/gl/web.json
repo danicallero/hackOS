@@ -1777,6 +1777,8 @@
   "campaignEmailApprove": "Aprobar correo",
   "campaignEmailApproveSaveFirst": "Garda os cambios para aprobalo.",
   "campaignEmailApproveFixFirst": "Corrixe o que está marcado en vermello para aprobalo.",
+  "campaignEmailApproveResultTitle": "Aprobar un resultado que aínda non é público?",
+  "campaignEmailApproveResultDesc": "Quen reciba o correo saberao antes de que se publique.",
   "campaignEmailApproveAgain": "Alguén acaba de cambiar este correo. Revísao antes de aprobalo.",
   "campaignEmailWasApproved": "Correo aprobado",
   "couldNotApproveCampaignEmail": "Non se puido aprobar o correo",

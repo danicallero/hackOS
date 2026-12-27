@@ -491,6 +491,14 @@ describe("an email that changes while someone writes (#1420)", () => {
     });
   });
 
+  it("says why saving mine over theirs failed", async () => {
+    await refused("campaign_delivery_changed", { delivery: theirs() });
+    patch.mockRejectedValueOnce(refusal("internal", 500));
+    await press("campaignPieceKeepMine");
+    shows("apiErrorServer");
+    shows("campaignEmailConflict");
+  });
+
   it("shows theirs beside mine, and discards mine only after confirming it", async () => {
     await refused("campaign_delivery_changed", { delivery: theirs() });
     await press("campaignPieceSeeTheirs");
@@ -737,6 +745,31 @@ describe("approving an email (#1420)", () => {
     await press("campaignEmailKeepApproval");
     expect(queryByRole(document.body, "textbox")).toBeNull();
     expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("asks before approving a result that is not public yet (H60)", async () => {
+    stored.delivery = delivery(undefined, {
+      items: [{ asset: image(21), source: null }],
+      problems: [{ assetId: 21, reason: "result_not_public" }],
+    });
+    answerPost = (_path, body) => {
+      const { confirmUnpublishedResult } = body as { confirmUnpublishedResult?: boolean };
+      if (!confirmUnpublishedResult) throw refusal("campaign_result_not_public");
+      return approved();
+    };
+    await open();
+    shows("campaignDeliveryProblem_result_not_public");
+    await press("campaignEmailApprove");
+    shows("campaignEmailApproveResultTitle");
+    await press("cancel");
+    expect(posts("/approve")).toHaveLength(1);
+    await press("campaignEmailApprove");
+    const dialog = getByRole(document.body, "alertdialog");
+    await act(async () =>
+      person.user.click(getByRole(dialog, "button", { name: "campaignEmailApprove" })),
+    );
+    expect(posts("/approve").at(-1)?.[1]).toEqual({ revision: 3, confirmUnpublishedResult: true });
+    shows(/^campaignEmailApprovedBy Noa Lago/);
   });
 
   it("withdraws the approval", async () => {

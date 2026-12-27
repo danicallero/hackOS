@@ -55,6 +55,7 @@ export function useEmailActions(
   const running = useRef(false);
   // A retry goes on with the copy that was already created.
   const copy = useRef<CampaignDeliveryDetail | null>(null);
+  const [confirmingResult, setConfirmingResult] = useState(false);
 
   function refused(error: unknown) {
     if (CHANGED_ELSEWHERE.includes(apiErrorReason(error))) onStale();
@@ -89,10 +90,20 @@ export function useEmailActions(
       done(saved, "campaignEmailSaved", "saveChanges");
     });
 
-  const approve = () =>
+  /** H60: a result that is not public yet only goes out if the approver says so. */
+  const approve = (confirmed = false) =>
     run("approve", async () => {
-      const approved = await deliveriesApi.approve(delivery, draft.base.revision);
-      done(approved, "campaignEmailWasApproved", "campaignEmailApprove");
+      try {
+        const { revision } = draft.base;
+        const approved = await deliveriesApi.approve(delivery, revision, confirmed);
+        done(approved, "campaignEmailWasApproved", "campaignEmailApprove");
+      } catch (error) {
+        if (apiErrorReason(error) !== ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC) throw error;
+        setConfirmingResult(true);
+        return;
+      } finally {
+        if (confirmed) setConfirmingResult(false);
+      }
     });
 
   const withdraw = () =>
@@ -135,7 +146,8 @@ export function useEmailActions(
     const { action, error } = failure;
     const changed = CHANGED[action];
     if (changed && apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED) {
-      return t(changed);
+      // The notice of the conflict already says it, with every way out.
+      return draft.conflict ? null : t(changed);
     }
     return apiErrorText(error, t, t(FAILED[action]));
   }
@@ -143,6 +155,8 @@ export function useEmailActions(
   return {
     pending,
     failure: failureText(),
+    confirmingResult,
+    stopConfirming: () => setConfirmingResult(false),
     clearFailure: () => setFailure(null),
     save,
     approve,

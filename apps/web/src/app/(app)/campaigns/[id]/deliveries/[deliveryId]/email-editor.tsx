@@ -111,7 +111,7 @@ export function EmailEditor({
           onDiscard={() => void discard()}
           onSeeTheirs={() => setSeeingTheirs(true)}
         />
-        {actions.failure && !draft.conflict && <ContextualError message={actions.failure} />}
+        {actions.failure && <ContextualError message={actions.failure} />}
         <EmailForm
           campaignId={campaign.id}
           draft={draft}

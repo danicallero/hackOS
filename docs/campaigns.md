@@ -650,6 +650,8 @@ the other person wrote. Of the images, it only adds and removes the ones that pe
 - **Removing a language**, here and in a piece, can be undone from its toast, until the text starts
   again or the editor is left.
 - **Problems** appear in their language, beside their field, until that field is written again.
+  `result_not_public` does not stop the approval: the API answers `campaign_result_not_public` and
+  the editor asks before approving it anyway (H60).
 - **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
   session and links that go nowhere. It follows the text after a 2.5 second pause, under the
   API's 30 a minute. The frame cannot read the images of a draft nor the event's font, so the

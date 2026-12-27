@@ -66,8 +66,11 @@ export const deliveriesApi = {
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, name }),
   save: (delivery: DeliveryId, basedOn: number, changes: EmailChanges) =>
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, ...changes }),
-  approve: (delivery: DeliveryId, revision: number) =>
-    api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/approve`, { revision }),
+  approve: (delivery: DeliveryId, revision: number, confirmUnpublishedResult = false) =>
+    api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/approve`, {
+      revision,
+      ...(confirmUnpublishedResult && { confirmUnpublishedResult }),
+    }),
   withdraw: (delivery: DeliveryId) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/withdraw-approval`),
   cancel: (delivery: DeliveryId) =>

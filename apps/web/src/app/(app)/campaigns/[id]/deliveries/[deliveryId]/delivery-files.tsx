@@ -29,7 +29,6 @@ export function DeliveryFiles({
   bodies?: Partial<Record<Language, string>>;
   onRemove?: (assetId: number) => void;
 }) {
-  const { t } = useLocale();
   if (files.length === 0) return null;
   return (
     <PageSection prominent title={title}>

@@ -1777,6 +1777,8 @@
   "campaignEmailApprove": "Approve email",
   "campaignEmailApproveSaveFirst": "Save your changes to approve it.",
   "campaignEmailApproveFixFirst": "Fix what is marked in red to approve it.",
+  "campaignEmailApproveResultTitle": "Approve a result that is not public yet?",
+  "campaignEmailApproveResultDesc": "Whoever gets the email will know it before it is published.",
   "campaignEmailApproveAgain": "Someone has just changed this email. Check it before you approve it.",
   "campaignEmailWasApproved": "Email approved",
   "couldNotApproveCampaignEmail": "Couldn't approve the email",
