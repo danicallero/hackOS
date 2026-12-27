@@ -126,7 +126,7 @@ export function createDiscordProvider(
       (thread) =>
         thread.parent_id === channelId &&
         thread.owner_id === botId &&
-        thread.name === title &&
+        visible(thread.name) === visible(title ?? "") &&
         BigInt(thread.id) > after,
     );
     const [first, ...others] = new Set(ours.map(({ id }) => id));

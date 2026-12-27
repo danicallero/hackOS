@@ -301,6 +301,15 @@ describe("publishing in Discord (#1420)", () => {
       expect(await find(new Date(Date.now() + 60_000))).toEqual({ outcome: "not_found" });
     });
 
+    it("finds one whose title Discord cleaned, instead of opening it twice", async () => {
+      const at = new Date();
+      const { id } = fake.openThread(forumId, "First steps");
+      const sent = { channelId: forumId, text: "", title: "First\u200b steps", files: 0, at };
+      expect(await provider.findPost({ key: randomUUID(), sent })).toMatchObject({
+        ...{ outcome: "found", post: { providerPostId: id } },
+      });
+    });
+
     it("stays in doubt with two alike, or with more closed ones than it can read", async () => {
       const at = new Date();
       for (let count = 0; count < 101; count++) {
