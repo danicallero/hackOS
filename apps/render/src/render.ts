@@ -4,11 +4,18 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import {
   CAMPAIGN_FORMATS,
+  type CampaignPublicFact,
   type CampaignRenderResult,
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
-import { type BrandLibrary, type BrandRoots, BrandStage } from "./brand/library.js";
+import {
+  type BrandAsset,
+  type BrandLibrary,
+  type BrandRoots,
+  BrandStage,
+} from "./brand/library.js";
 import type { RenderEngine } from "./engine.js";
+import { inputImage } from "./input-image.js";
 import { TEMPLATES } from "./templates/index.js";
 import type { CampaignTemplate } from "./templates/template.js";
 
@@ -19,13 +26,15 @@ export interface RenderOptions {
   engine: RenderEngine;
   brand: BrandLibrary;
   brandRoots: BrandRoots;
+  /** Absolute paths of the images the template takes, by name. */
+  images?: Readonly<Record<string, string>>;
   outPath: string;
   timeoutMs: number;
 }
 
 export async function renderCampaign(
   input: unknown,
-  { engine, brand, brandRoots, outPath, timeoutMs }: RenderOptions,
+  { engine, brand, brandRoots, images: imagePaths, outPath, timeoutMs }: RenderOptions,
 ): Promise<CampaignRenderResult> {
   const parsed = campaignRenderRequestSchema.safeParse(input);
   if (!parsed.success) throw new RenderRequestError(parsed.error.message);
@@ -33,10 +42,13 @@ export async function renderCampaign(
   const template = TEMPLATES.get(request.template);
   if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
   checkFields(template, request.fields);
+  checkConfirmedPublic(template, request.fields, request.confirmedPublic ?? []);
   const target = resolve(outPath);
   if (extname(target) !== `.${request.output}`) {
     throw new RenderRequestError(`The output path must end in .${request.output}`);
   }
+
+  const images = await readImages(template, imagePaths ?? {});
 
   const format = CAMPAIGN_FORMATS[request.format];
   const stage = new BrandStage(brand, brandRoots);
@@ -44,7 +56,8 @@ export async function renderCampaign(
     formatId: request.format,
     format,
     locale: request.locale,
-    fields: request.fields,
+    fields: withoutBlanks(request.fields),
+    images,
     brand: stage,
   });
   await mkdir(dirname(target), { recursive: true });
@@ -65,7 +78,8 @@ export async function renderCampaign(
       AbortSignal.timeout(timeoutMs),
     );
   } finally {
-    await rm(projectDir, { recursive: true, force: true });
+    // Windows frees the files of a process a moment after it has ended.
+    await rm(projectDir, { recursive: true, force: true, maxRetries: 10 });
   }
 
   return {
@@ -83,6 +97,10 @@ export async function renderCampaign(
   };
 }
 
+/** A blank field is one left out: a template would draw an empty shape for it. */
+const withoutBlanks = (fields: Record<string, string>) =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim() !== ""));
+
 function checkFields(template: CampaignTemplate, fields: Record<string, string>) {
   const known = new Set([...template.requiredFields, ...template.optionalFields]);
   const unknown = Object.keys(fields).filter((name) => !known.has(name));
@@ -92,6 +110,94 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
   const missing = template.requiredFields.filter((name) => !fields[name]?.trim());
   if (missing.length > 0) {
     throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`);
+  }
+  checkLengths(template, fields);
+  checkValues(template, fields);
+  checkRules(template, fields);
+}
+
+/**
+ * H60: no piece may reveal a result or a name that is not public yet. This layer has no
+ * database, so it cannot know; it refuses to guess and asks the caller to say so, and the
+ * result keeps that statement. Whoever calls it with real data checks it first
+ * (docs/campaign-render.md § What a piece reveals).
+ */
+function checkConfirmedPublic(
+  template: CampaignTemplate,
+  fields: Record<string, string>,
+  confirmed: readonly CampaignPublicFact[],
+) {
+  const byField = template.fieldReveals ?? {};
+  const revealed = new Set([
+    ...(template.reveals ?? []),
+    ...Object.keys(byField)
+      .filter((name) => fields[name]?.trim())
+      .map((name) => byField[name] as CampaignPublicFact),
+  ]);
+  const unconfirmed = [...revealed].filter((fact) => !confirmed.includes(fact));
+  if (unconfirmed.length > 0) {
+    throw new RenderRequestError(
+      `Template "${template.id}" reveals ${unconfirmed.join(", ")}; the request must confirm it is already public (confirmedPublic)`,
+    );
+  }
+  const unrelated = confirmed.filter((fact) => !revealed.has(fact));
+  if (unrelated.length > 0) {
+    throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`);
+  }
+}
+
+async function readImages(
+  template: CampaignTemplate,
+  paths: Readonly<Record<string, string>>,
+): Promise<Record<string, BrandAsset>> {
+  const required = template.requiredImages ?? [];
+  const known = new Set([...required, ...(template.optionalImages ?? [])]);
+  const unknown = Object.keys(paths).filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" has no image ${unknown.join(", ")}`);
+  }
+  const missing = required.filter((name) => !paths[name]);
+  if (missing.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" needs image ${missing.join(", ")}`);
+  }
+  try {
+    const entries = Object.entries(paths).map(
+      async ([name, path]) => [name, await inputImage(name, path)] as const,
+    );
+    return Object.fromEntries(await Promise.all(entries));
+  } catch (error) {
+    throw new RenderRequestError(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function checkLengths(template: CampaignTemplate, fields: Record<string, string>) {
+  const limits = template.fieldMaxLength ?? {};
+  const tooLong = Object.entries(fields)
+    .filter(([name, value]) => value.length > (limits[name] ?? Number.POSITIVE_INFINITY))
+    .map(([name]) => name);
+  if (tooLong.length > 0) {
+    const detail = tooLong.map((name) => `${name} (${limits[name]})`).join(", ");
+    throw new RenderRequestError(`Template "${template.id}" allows fewer characters in ${detail}`);
+  }
+}
+
+function checkValues(template: CampaignTemplate, fields: Record<string, string>) {
+  for (const [name, allowed] of Object.entries(template.fieldValues ?? {})) {
+    const value = fields[name];
+    if (value !== undefined && !allowed.includes(value)) {
+      throw new RenderRequestError(
+        `Template "${template.id}" takes ${allowed.join(" or ")} in ${name}`,
+      );
+    }
+  }
+}
+
+function checkRules(template: CampaignTemplate, fields: Record<string, string>) {
+  for (const [name, { pattern, hint }] of Object.entries(template.fieldRules ?? {})) {
+    const value = fields[name];
+    if (value !== undefined && !pattern.test(value)) {
+      throw new RenderRequestError(`Template "${template.id}" takes ${hint} in ${name}`);
+    }
   }
 }
 

@@ -311,6 +311,14 @@ export const AUDIT_EVENTS = {
   notification_automation_settings: { area: "announcements", actions: ["update"] },
   live_activity_settings: { area: "announcements", actions: ["update"] },
   campaign: { area: "campaigns", actions: ["created", "updated", "archived", "restored"] },
+  campaign_piece: {
+    area: "campaigns",
+    actions: ["created", "updated", "version_saved", "archived", "restored"],
+  },
+  campaign_asset: {
+    area: "campaigns",
+    actions: ["uploaded", "generated", "archived", "restored", "deleted"],
+  },
   attendance_certificate: {
     area: "certificates",
     actions: ["certificate.issue", "certificate.revoke", "certificate.supersede"],

@@ -9,46 +9,18 @@ import {
   expectIdempotentReplay,
   useTestApp,
 } from "../helpers.js";
+import {
+  auditRows,
+  campaignRequests,
+  createEditor,
+  type Method,
+  reason,
+  whileCampaignIsLocked,
+} from "./fixtures.js";
 
 const getApp = useTestApp();
 
-const createEditor = () =>
-  createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ, CAPABILITIES.CAMPAIGNS_WRITE]);
-
-type Method = "GET" | "POST" | "PATCH";
-
-async function call(
-  headers: Record<string, string>,
-  method: Method,
-  path = "",
-  payload?: Record<string, unknown>,
-) {
-  const app = await getApp();
-  return app.inject({
-    method,
-    url: `/api/campaigns${path}`,
-    headers,
-    ...(payload ? { payload } : {}),
-  });
-}
-
-async function createCampaign(headers: Record<string, string>, name = "Applications open") {
-  const res = await call(headers, "POST", "", { name, objective: "Reach new hackers" });
-  expect(res.statusCode).toBe(201);
-  return res.json() as { id: number; updatedAt: string };
-}
-
-async function auditRows(id: number) {
-  const { rows } = await pool.query(
-    `SELECT actor_id, action, before, after, changed_fields FROM audit_log
-      WHERE entity_type = 'campaign' AND entity_id = $1 ORDER BY id`,
-    [String(id)],
-  );
-  return rows;
-}
-
-const reason = (res: { json: () => { error: { details?: { code?: string } } } }) =>
-  res.json().error.details?.code;
+const { call, createCampaign } = campaignRequests(getApp);
 
 describe("campaigns (H53, #1420)", () => {
   it("creates, reads and edits a campaign, auditing field names but no text", async () => {
@@ -225,29 +197,13 @@ describe("campaigns (H53, #1420)", () => {
   it("keeps both of two simultaneous edits to different fields", async () => {
     const headers = asUser(await createEditor());
     const { id } = await createCampaign(headers);
-    const holder = await pool.connect();
-    try {
-      await holder.query("BEGIN");
-      await holder.query("SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE", [id]);
-      const edits = Promise.all([
+    const edits = await whileCampaignIsLocked(id, 2, () =>
+      Promise.all([
         call(headers, "PATCH", `/${id}`, { name: "New name" }),
         call(headers, "PATCH", `/${id}`, { objective: "New objective" }),
-      ]);
-      await expect
-        .poll(async () => {
-          const { rows } = await pool.query(
-            `SELECT count(*)::int AS n FROM pg_stat_activity
-              WHERE datname = current_database() AND wait_event_type = 'Lock'
-                AND query LIKE '%campaigns c%'`,
-          );
-          return rows[0].n;
-        })
-        .toBe(2);
-      await holder.query("COMMIT");
-      for (const res of await edits) expect(res.statusCode).toBe(200);
-    } finally {
-      holder.release();
-    }
+      ]),
+    );
+    for (const res of edits) expect(res.statusCode).toBe(200);
     expect((await call(headers, "GET", `/${id}`)).json()).toMatchObject({
       name: "New name",
       objective: "New objective",
