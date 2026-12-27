@@ -29,7 +29,7 @@ import type {
   DeliveryParams,
   UpdateDeliveryInput,
 } from "./schemas.js";
-import { readSendStatus } from "./send-state.js";
+import { readSendStatuses } from "./send-state.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 
 interface DeliveryRow extends AuthorRow {
@@ -56,8 +56,12 @@ const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d
       THEN jsonb_build_object('name', approver.name, 'surname', approver.surname) END AS approver
   ${FROM_DELIVERIES}`;
 
-function present(row: DeliveryRow): CampaignDelivery {
-  return {
+async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDelivery[]> {
+  const sends = await readSendStatuses(
+    db,
+    rows.map(({ id }) => id),
+  );
+  return rows.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
     kind: row.kind,
@@ -72,7 +76,8 @@ function present(row: DeliveryRow): CampaignDelivery {
     },
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
-  };
+    send: sends.get(row.id) ?? null,
+  }));
 }
 
 const notFound = () =>
@@ -88,13 +93,12 @@ export async function findDelivery(
     `${SELECT_DELIVERY} AND d.campaign_id = $1 AND d.id = $2`,
     [campaignId, deliveryId],
   );
-  if (!rows[0]) throw notFound();
-  const delivery = present(rows[0]);
+  const [delivery] = await present(db, rows);
+  if (!delivery) throw notFound();
   const items = await readItems(db, delivery);
   const email = await readEmail(db, delivery);
   const audience = email && (await readAudience(db, delivery));
-  const send = await readSendStatus(db, delivery.id);
-  const content = { ...delivery, items, ...(email && { email, audience }), send };
+  const content = { ...delivery, items, ...(email && { email, audience }) };
   // A canceled delivery never goes out, so nothing can stop it.
   const found = delivery.status === "canceled" ? [] : await deliveryProblems(db, content);
   const problems = delivery.approval?.unpublishedResult
@@ -120,7 +124,7 @@ export async function listDeliveries(
     `SELECT count(*)::int AS total ${FROM_DELIVERIES} ${matching}`,
     filter,
   );
-  return { items: rows.map(present), total: counted[0]?.total ?? 0 };
+  return { items: await present(pool, rows), total: counted[0]?.total ?? 0 };
 }
 
 export async function getDelivery(

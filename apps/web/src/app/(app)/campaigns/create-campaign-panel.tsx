@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useMounted } from "@/hooks/use-mounted";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { campaignName, campaignsApi, storeCampaign } from "@/lib/campaigns";
@@ -47,6 +48,7 @@ export function CreateCampaignPanel({
 }) {
   const { t } = useLocale();
   const router = useRouter();
+  const mounted = useMounted();
   const [failure, setFailure] = useState<unknown>(null);
   // Two Enter presses can both arrive before the button renders as disabled.
   const creating = useRef(false);
@@ -73,7 +75,7 @@ export function CreateCampaignPanel({
       toast.success(t("campaignCreated"), { compactTitle: t("createCampaign") });
       onOpenChange(false);
       form.reset();
-      router.push(`/campaigns/${campaign.id}`);
+      if (mounted.current) router.push(`/campaigns/${campaign.id}`);
     } catch (err) {
       setFailure(err);
     } finally {
