@@ -149,7 +149,7 @@ const itemsOf = ({ items }: CampaignDeliveryDetail): DeliveryItemInput[] =>
 const auditState = (delivery: CampaignDeliveryDetail) => ({
   status: delivery.status,
   revision: delivery.revision,
-  assetIds: assetIdsOf(delivery),
+  assetIds: delivery.items.map(({ asset }) => asset.id),
   ...(delivery.approval?.unpublishedResult && { unpublishedResult: true }),
   ...(delivery.post && {
     post: {
