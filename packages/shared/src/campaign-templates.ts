@@ -67,7 +67,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   "brand-sheet": {
     id: "brand-sheet",
-    version: 1,
+    version: 2,
     requiredFields: [],
     optionalFields: [],
   },
@@ -251,6 +251,23 @@ export const CAMPAIGN_TEMPLATES = {
     fieldValues: {
       illustration: ["lighthouse", "compass", "crab", "shrimp", "seagull", "bus"],
     },
+  },
+  "places-left": {
+    id: "places-left",
+    version: 1,
+    requiredFields: ["count"],
+    optionalFields: ["status", "before", "after", "dates", "place", "cta", "qr"],
+    optionalImages: ["photo"],
+    fieldMaxLength: {
+      status: 32,
+      before: 20,
+      after: 24,
+      dates: 28,
+      place: 48,
+      cta: 24,
+      qr: 120,
+    },
+    fieldMaxNumber: { count: 9999 },
   },
 } as const satisfies Record<string, CampaignTemplateSpec>;
 
