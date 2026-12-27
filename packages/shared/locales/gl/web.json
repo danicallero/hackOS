@@ -6708,7 +6708,7 @@
   "dsFoundationTypographyPurpose": "Cinco tamaños e uns poucos estilos con nome para todo o texto. Elixe o estilo polo que é o texto, non polo grande que deba verse.",
   "dsFoundationOpacityPurpose": "Canto se transparenta o que hai detrás. Se hai texto enriba, debe lerse ben nos dous temas.",
   "dsFoundationMotionPurpose": "Todo o que se move en hackOS menos os debuxos, para probalo aquí. O que non está nesta lista non se move.",
-  "dsFoundationArtPurpose": "Un debuxo acompaña a un estado baleiro, un resultado ou unha quenda de cola. A mascota é da marca, así que outros despregamentos ven debuxos xenéricos. Con movemento reducido todos quedan quietos.",
+  "dsFoundationArtPurpose": "Un debuxo acompaña a un estado baleiro, un resultado ou unha quenda de cola. A mascota é da marca, así que outros despregamentos ven debuxos xenéricos. En cada debuxo da mascota pasa algo ao aparecer, e repítese baixo o rato. Con movemento reducido todos quedan quietos.",
   "dsPrincipleLayoutTitle": "Maquetación",
   "dsPrincipleCopyTitle": "Texto",
   "dsPrincipleActionsTitle": "Accións",

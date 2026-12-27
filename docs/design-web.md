@@ -850,6 +850,10 @@ The `EmptyState` and `PageState` contract is in
   (`packages/shared/src/mascot-art.ts`), one set for the web and the app: add a drawing there, never a web-only one.
   `lost` is for a missing page or record only and `unplugged` for what could not load. A kind with several drawings
   takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map.
+  Every mascot drawing plays one short story (get ready, act, settle), not a lone bob or pulse: `turn-*` classes in the markup, its keyframes in `styles/drawings.css`
+  and the same motion in `mascot-motion.ts`; `mascot-motion.test.ts` fails on a still drawing.
+  A wing only swings a little (7° at most) around the shoulder, the beak turns with the eyes, and the
+  lines drawn around her stay while the story plays.
   A deployment without a mascot gets the generic line art of `empty-art.tsx` and `empty-icons.ts`. Each one is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline and is listed live in the design-system page's Illustrations foundation. That page says
   which kind each situation takes; pick one before drawing a new one. Say what is actually the case ("No applicant has

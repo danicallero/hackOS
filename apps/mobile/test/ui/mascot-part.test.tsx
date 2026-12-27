@@ -33,6 +33,13 @@ describe("the drawings move (H38, H55)", () => {
     }
   });
 
+  it("leaves what only appears while moving unseen before and after", () => {
+    for (const motion of Object.values(MASCOT_MOTION).filter((one) => one.hidden)) {
+      expect(partProps(motion, -1).opacity).toBe(0);
+      expect(partProps(motion, motion.duration * motion.turns).opacity).toBe(0);
+    }
+  });
+
   it("turns around the part's own joint", () => {
     const wave = MASCOT_MOTION["turn-wave"];
     const [x, y] = wave.origin ?? [0, 0];

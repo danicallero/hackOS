@@ -31,6 +31,16 @@ test("every empty-state drawing fits inside its filter regions and the app's box
             const stroke = style.stroke === "none" ? 0 : Number.parseFloat(style.strokeWidth) / 2;
             const pad = stroke * Math.hypot(matrix.a, matrix.b) + jitter;
             const { x, y, width, height } = shape.getBBox();
+            const inner = shape.ownerSVGElement as SVGSVGElement;
+            const parent = inner.parentNode as SVGGraphicsElement;
+            const offset = inner !== svg && toCanvas.multiply(parent.getScreenCTM() as DOMMatrix);
+            // Only an inner canvas laid straight on the drawing shares its coordinates.
+            const onCanvas = offset && Math.abs(offset.a - 1) + Math.abs(offset.b) < 0.001;
+            const inside = (value: number, from: SVGAnimatedLength, size: SVGAnimatedLength) =>
+              Math.min(
+                Math.max(value, from.baseVal.value),
+                from.baseVal.value + size.baseVal.value,
+              );
             return [
               [x, y],
               [x + width, y],
@@ -38,7 +48,14 @@ test("every empty-state drawing fits inside its filter regions and the app's box
               [x + width, y + height],
             ].map(([px, py]) => {
               const point = new DOMPoint(px, py).matrixTransform(matrix);
-              return { x: point.x, y: point.y, pad };
+              // What an inner canvas cuts away is never drawn, so it cannot be cut off.
+              return onCanvas
+                ? {
+                    x: inside(point.x, inner.x, inner.width),
+                    y: inside(point.y, inner.y, inner.height),
+                    pad,
+                  }
+                : { x: point.x, y: point.y, pad };
             });
           });
           const xs = points.map((point) => point.x);
