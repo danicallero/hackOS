@@ -3,11 +3,11 @@ import type { Queryable } from "../../db/pool.js";
 /** H29, H46: called teams that may wait at a room's door. */
 export const DEFAULT_WAITING_CAPACITY = 2;
 
-/** Over `queue_groups qg`. The previous release can still write a NULL. */
-export const QUEUE_WAITING_CAPACITY_SQL = `COALESCE(qg.max_in_waiting_area, ${DEFAULT_WAITING_CAPACITY})`;
+/** Over `queue_groups qg`. */
+export const QUEUE_WAITING_CAPACITY_SQL = "qg.max_in_waiting_area";
 
 /** Over `rooms rm` and its `queue_groups qg`, possibly outer joined. */
-export const ROOM_WAITING_CAPACITY_SQL = `COALESCE(rm.max_in_waiting_area, ${QUEUE_WAITING_CAPACITY_SQL})`;
+export const ROOM_WAITING_CAPACITY_SQL = `COALESCE(rm.max_in_waiting_area, ${QUEUE_WAITING_CAPACITY_SQL}, ${DEFAULT_WAITING_CAPACITY})`;
 
 /**
  * Rooms with their own value keep it, except the only room of the queue: it has no other room to

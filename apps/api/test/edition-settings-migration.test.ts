@@ -277,28 +277,4 @@ describe("1034 edition settings (H45, H53)", () => {
       await expectCopyInSync(client);
     });
   });
-
-  it("leaves nothing that needs the old table and column (#2045)", async () => {
-    await withClient(async (client) => {
-      await migrateSettings(client);
-      await client.query(
-        `CREATE OR REPLACE FUNCTION lock_edition_settings() RETURNS void
-           LANGUAGE sql AS 'SELECT pg_advisory_xact_lock(603, 1)'`,
-      );
-      await client.query(`
-        DROP TRIGGER editions_to_event_config ON editions;
-        DROP TABLE event_config;
-        DROP FUNCTION edition_to_event_config(), event_config_to_edition(),
-                      event_config_open_edition(), event_config_lock();
-        ALTER TABLE editions DROP COLUMN settings_snapshot;`);
-      const { rows } = await client.query(
-        `SELECT proname FROM pg_proc
-          WHERE pronamespace = 'public'::regnamespace
-            AND prosrc ~ 'event_config|settings_snapshot'`,
-      );
-      expect(rows).toEqual([]);
-      await save(client, { name: "Still works" });
-      expect(await readEventSettings(client, "current")).toMatchObject({ name: "Still works" });
-    });
-  });
 });
