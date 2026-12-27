@@ -1,7 +1,5 @@
 "use client";
 
-// H43, H46: the UI removes outside links but never creates them.
-
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -28,7 +26,6 @@ interface Person {
   name: string | null;
   surname: string | null;
   email: string;
-  external: boolean;
   photoUrl: string | null;
 }
 
@@ -65,7 +62,7 @@ export function MembersCard({
   );
 
   const listed = useMemo(() => new Set((data ?? []).map((p) => p.userId)), [data]);
-  const representatives = data?.filter((person) => !person.external).length ?? 0;
+  const representatives = data?.length ?? 0;
   const atLimit = representativeLimit !== null && representatives >= representativeLimit;
   const searchCandidates = useCallback(
     async (query: string) => {
@@ -94,8 +91,7 @@ export function MembersCard({
 
   function remove(person: Person) {
     return mutateMembership({
-      request: () =>
-        api.delete(`${base}/${person.external ? "judges" : "members"}/${person.userId}`),
+      request: () => api.delete(`${base}/members/${person.userId}`),
       refresh: refetch,
       setBusy,
       t,
@@ -187,7 +183,7 @@ export function MembersCard({
                     meta={person.email}
                   />
                 </div>
-                {(canManage || person.external) && (
+                {canManage && (
                   <RowActions
                     menuLabel={t("rowActionsAria", { name: fullName(person) || person.email })}
                     actions={[

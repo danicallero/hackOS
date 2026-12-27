@@ -17,17 +17,11 @@ export type NextStep =
 const CALLED = new Set(["called", "in_room", "presenting"]);
 
 /**
- * H11/H12: whether asking for a place concerns this account. Judges, sponsor
+ * H11/H12: whether asking for a place concerns this account. Sponsor
  * representatives and staff can lack event access without being applicants.
  */
 export function mayNeedPlace(me: Me | null): boolean {
-  return (
-    !!me &&
-    !me.hasEventAccess &&
-    !me.isEnterpriseJudge &&
-    !me.isSponsorRep &&
-    me.capabilities.length === 0
-  );
+  return !!me && !me.hasEventAccess && !me.isSponsorRep && me.capabilities.length === 0;
 }
 
 function applicationStep(response: MyResponseSummary, forms: PublicForm[]): NextStep | null {

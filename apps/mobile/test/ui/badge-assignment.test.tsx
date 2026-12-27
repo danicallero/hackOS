@@ -110,7 +110,7 @@ const mockPerson = {
   confirmed: true,
   accepted: true,
   hasCapabilities: false,
-  isEnterpriseJudge: false,
+  isSponsorRep: false,
   ticketToken: "TICKET-21",
   badgeId: null as string | null,
   revokedBadgeIds: [],

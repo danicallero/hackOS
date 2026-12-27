@@ -109,7 +109,7 @@ jest.mock("@/lib/scanner-db", () => ({
       email: "ada@example.com",
       role: "participant",
       hasCapabilities: false,
-      isEnterpriseJudge: false,
+      isSponsorRep: false,
       eventAccess: true,
       ticketToken: null,
       badgeId: "BADGE-1",

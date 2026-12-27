@@ -40,7 +40,6 @@ test("propagates an external judging transition without a page reload", async ({
           language: "en",
           capabilities: ["queue:operate"],
           role: "staff",
-          isEnterpriseJudge: false,
           isSponsorRep: false,
           hasEventAccess: true,
           hasProject: false,

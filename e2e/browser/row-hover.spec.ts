@@ -99,7 +99,7 @@ const RULE = {
   id: 1,
   roleId: 1,
   roleName: "Coordinator",
-  triggerEvent: "judge.enterprise_assigned",
+  triggerEvent: "sponsor.enterprise_linked",
   sourceRoleId: null,
   sourceRoleName: null,
   action: "grant",

@@ -264,9 +264,8 @@ describe("collaborative review (H36)", () => {
       url: "/api/me",
       headers: asUser(assignedJudge),
     });
-    // H8: no role_grant_rules wires enterprise_judges to a role, so isEnterpriseJudge is the
-    // fact to check.
-    expect(me.json().isEnterpriseJudge).toBe(true);
+    // H8: no rule gives members a role here, so isSponsorRep is the fact to check.
+    expect(me.json().isSponsorRep).toBe(true);
     expect(me.json().visibleRoleName).toBeNull();
     expect(me.json().capabilities).toEqual([]);
 
@@ -614,7 +613,7 @@ describe("manual search (H37)", () => {
     });
   });
 
-  it("lets a sponsor rep judge their own challenge without a judge roster row/capabilities, but not others' (H46)", async () => {
+  it("lets a sponsor rep judge their own challenge without capabilities, but not others' (H46)", async () => {
     const { pool } = await import("../../src/db/pool.js");
     const owner = await createUser();
     const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
@@ -644,7 +643,7 @@ describe("manual search (H37)", () => {
     expect(res.statusCode).toBe(200);
 
     const me = await app.inject({ method: "GET", url: "/api/me", headers: asUser(rep) });
-    expect(me.json().isEnterpriseJudge).toBe(true);
+    expect(me.json().isSponsorRep).toBe(true);
 
     const { repoId } = await createRepoWithTeam(
       undefined,

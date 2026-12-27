@@ -273,7 +273,6 @@ Deep dives: [applications](./api/applications.md),
 erDiagram
   enterprises ||--o{ sponsors : "is represented by"
   users |o--o{ sponsors : represents
-  enterprises ||--o{ enterprise_judges : "judges with"
   enterprises ||--o{ challenges : offers
   enterprises ||--o{ sponsor_activities : prepares
   schedule |o--o| sponsor_activities : shows
@@ -283,7 +282,7 @@ erDiagram
 |---|---|---|
 | `enterprises` | A company in one edition. Next year it is a new row | sponsors |
 | `sponsors` | A representative. A row with no `user_id` is nobody: only the previous release uses it, and it goes with `challenges.author` (#2045). Leave it out of every count | sponsors, invitations; trigger on `challenges` |
-| `enterprise_judges` | A judge who does not represent the company | sponsors |
+| `enterprise_judges` | Nothing: unused, dropped in the next release (#2045) with the view `enterprise_judge_links` | Nobody |
 | `sponsor_stand_tags` | An NFC tag or printed QR of a stand | sponsors |
 | `sponsor_activities` | A company's talk. Without `schedule_id` it is a draft | sponsors |
 | `sponsor_activity_versions` | Nothing: unused, dropped in the next release (#2045). Changes are in `audit_log` | Nobody |
@@ -293,15 +292,13 @@ erDiagram
 | `sponsor_page_instructions` | Text, due date and sharing of one planning page, per edition | sponsors |
 | `sponsor_faq` | The only row: questions and answers for sponsors | sponsors |
 
-- **Who can judge for a company:** view `enterprise_judge_links`, which joins
-  representatives and extra judges. `enterprise_judges` alone misses the
-  representatives.
+- **Who can judge for a company:** everyone in `sponsors` with a `user_id`.
 - A company's own slot limit is `enterprises.slot_claim_limit`; empty means the
   edition's limit.
 
 | View | Answers |
 |---|---|
-| `enterprise_judge_links` | Everyone who may judge for each company, and whether they represent it |
+| `enterprise_judge_links` | Nothing: unused, dropped with `enterprise_judges` (#2045) |
 
 Deep dives: [sponsors](./sponsors.md), [sponsor planning](./sponsor-planning.md).
 

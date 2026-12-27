@@ -68,7 +68,7 @@ function person(
     surname: null,
     dni: null,
     hasCapabilities: false,
-    isEnterpriseJudge: false,
+    isSponsorRep: false,
     eventAccess: true,
     ticketToken: null,
     revokedBadgeIds: [],

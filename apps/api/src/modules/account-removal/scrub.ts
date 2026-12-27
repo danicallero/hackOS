@@ -439,8 +439,8 @@ export async function scrubRelationships(
     [userId],
   );
   await client.query(`UPDATE submissions SET invited_by = NULL WHERE invited_by = $1`, [userId]);
+  // H46: unused, but it keeps its rows until the next release drops it (#2045).
   await client.query(`UPDATE enterprise_judges SET added_by = NULL WHERE added_by = $1`, [userId]);
-
   await client.query(`DELETE FROM enterprise_judges WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM sponsors WHERE user_id = $1`, [userId]);
   for (const table of [

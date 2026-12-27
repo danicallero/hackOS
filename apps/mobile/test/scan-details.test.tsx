@@ -12,7 +12,7 @@ function person(overrides: Partial<ScannerPerson> = {}): ScannerPerson {
     email: "ada@example.com",
     role: "participant",
     hasCapabilities: false,
-    isEnterpriseJudge: false,
+    isSponsorRep: false,
     eventAccess: true,
     ticketToken: null,
     badgeId: null,
