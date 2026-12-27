@@ -153,5 +153,7 @@ export function qrTarget(fields: Readonly<Record<string, string>>): string | nul
   if (explicit) return explicit;
   const address = fields.cta?.trim();
   if (!address) return null;
-  return /^[a-z][a-z0-9+.-]*:/i.test(address) ? address : `https://${address}`;
+  const hasPort = /^[^/:]+\.[^/:]+:\d/.test(address);
+  const hasScheme = !hasPort && /^[a-z][a-z0-9+.-]*:/i.test(address);
+  return hasScheme ? address : `https://${address}`;
 }

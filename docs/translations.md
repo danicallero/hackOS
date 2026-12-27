@@ -82,7 +82,8 @@ Activities (H48) and company talks (H69) keep one text in its main language
   also counts, until someone approves it: older forms copied English into blanks.
 - Nothing machine-made is saved or shown to attendees until a person approves
   it, edited or not. Until then readers get the written language.
-- Translation runs when someone asks for it, never while typing or on save.
+- Translation runs when someone asks for it or, for an activity, once it is
+  saved. Never while typing, and saving never waits for it.
 - Without a provider the translate action is hidden and everything, the
   Translations page included, still works by hand.
 
@@ -94,6 +95,40 @@ Activities (H48) and company talks (H69) keep one text in its main language
   approved. The dialog shows the original first and every other language as an
   editable result. Each result is approved on its own or all at once. Approved
   texts go into the form and are saved with it.
+- **Activity form.** Title, location and description each have the
+  writing-language menu, on the web and on the phone. Changing the language
+  changes it for the whole form. A dot on the button and "missing" beside a
+  language say what that text lacks; a text nobody wrote lacks nothing. Its
+  "Translate all" opens the review of the three.
+- **After saving.** If a saved text lacks a language and there is a provider, the
+  same review opens over the saved record. "Save translations" stores all the
+  missing ones in one step through `approve`. "Later", or closing it, leaves the
+  record as it is, and the same texts are not offered again on that device until
+  one changes (`shouldOfferTranslations`, `postponeTranslations`). A text without
+  letters, such as the room "2.4", is never offered.
+  - On the web every form calls `useOfferTranslations`
+    (`components/common/saved-translation-review.tsx`) with the type, the id and
+    the stored texts: activities and their RSVP question, challenges and their
+    judging panel, companies, sponsor FAQ and page instructions, application and
+    project questions, judging rooms, the event tagline and the welcome message.
+    It opens above the pages, so it survives a form that closes or a change of
+    page. A challenge offers only what was just saved, because judging freezes the
+    panel.
+  - On the phone the schedule has its own `useSavedTranslationReview`.
+  - Only whoever may approve that type sees it (`CONTENT_CAPABILITIES`). Company
+    representatives do not (H44).
+- **Before publishing an announcement.** Saving sends it, so the review opens
+  before, on the web and on the phone: "Save with translations" or "Save without
+  translating". Closing it returns to the form and sends nothing. An edit that
+  leaves the texts alone does not ask.
+- **Where nothing is offered.** Challenge alerts, Wallet alerts, dietary needs and
+  certificate types cannot be saved with a language missing.
+- **Written translations.** After saving, before publishing and in the activity form, the button for all never includes a
+  result that would replace a written text. That one shows old and new, and is
+  approved on its own or by typing over it (`keepsWritten`).
+- **Failures.** Texts are asked for in up to six separate requests
+  (`TranslationDrafts.loadEach`), so one that fails leaves the others in the
+  review, with a retry for the rest.
 - **Closing by mistake.** The form keeps the results and any corrections
   (`TranslationDrafts`), so reopening the dialog shows them without another
   request. A text that changed is translated again.
@@ -104,7 +139,7 @@ Activities (H48) and company talks (H69) keep one text in its main language
   filed under the wrong language.
 - **Mobile.** The announcement and schedule forms open
   `components/translation-review-sheet.tsx`, with the same rules. The sparkle
-  appears beside the schedule form's language menu. The sheet opens to the top
+  appears beside the language menu of the text that changed. The sheet opens to the top
   and wears the wash of the form that opened it. A long original is cut to four
   lines with "Show more"; results always show whole.
 
@@ -161,6 +196,9 @@ per language in `schedule.location_i18n`, `rooms.name_i18n` and
    module: `list` reads the records, `edit` locks one and saves it with audit.
 3. Add its type to `CONTENT_TYPES` and `CONTENT_CAPABILITIES`, the source to
    `modules/translation-review/review.ts` and its name to `CONTENT_TYPE_LABELS`.
+   A singleton of the current edition also goes in `CURRENT_EDITION_CONTENT`.
+4. If it can be saved with a language missing, call `useOfferTranslations` after
+   saving, with the content under the same names as `list`.
 
 ## Translation memory
 

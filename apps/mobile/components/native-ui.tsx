@@ -110,19 +110,34 @@ export function Section({
       >
         {children}
       </View>
-      {footer ? (
-        <Text
-          selectable
-          style={{
-            ...type.footnote,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {footer}
-        </Text>
-      ) : null}
+      {footer ? <SectionFooter>{footer}</SectionFooter> : null}
     </View>
+  );
+}
+
+/** The note under a group of rows, on the margin of their text. */
+export function SectionFooter({
+  children,
+  color,
+  testID,
+}: {
+  children: string;
+  color?: ColorValue;
+  testID?: string;
+}) {
+  const ink = useInk();
+  return (
+    <Text
+      selectable
+      testID={testID}
+      style={{
+        ...type.footnote,
+        color: color ?? ink.secondaryLabel,
+        paddingHorizontal: space.lg,
+      }}
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -343,7 +358,9 @@ export function MenuRow({
     <View
       style={[
         ROW_STYLE,
-        stacked ? { alignItems: "stretch", flexDirection: "column", gap: 0 } : null,
+        stacked
+          ? { alignItems: "stretch", flexDirection: "column", gap: 0, paddingVertical: space.xs }
+          : null,
       ]}
     >
       {onPress ? (

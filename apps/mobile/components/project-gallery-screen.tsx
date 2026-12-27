@@ -21,7 +21,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { filterMenuBarItem } from "@/lib/pane-header-items";
+import { filterBarItems } from "@/lib/pane-header-items";
 import {
   fetchChallengeCatalogue,
   type GalleryPage,
@@ -160,7 +160,7 @@ export function ProjectGalleryScreen() {
     [challengeIds, challenges, t],
   );
   const listOptions = useMemo(() => fixedScrollHeaderOptions(t("gallery")), [t]);
-  const paneItems = useMemo(() => [filterMenuBarItem(filter)], [filter]);
+  const paneItems = useMemo(() => filterBarItems(filter), [filter]);
 
   const panes = useTwoPane({ nativeBars: isRealLiquidGlassAvailable() && !isIPadAppOnMac() });
   const twoPane = panes.enabled;

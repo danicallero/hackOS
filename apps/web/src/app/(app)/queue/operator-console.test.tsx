@@ -80,6 +80,23 @@ it("offers no resume link when no room is paused (H35)", () => {
   expect(container.querySelector('a[href="/judging"]')).toBeNull();
 });
 
+it("gives a room one line until its first call, with its pause and resume (H29, H35)", () => {
+  const before = { has_called: false };
+  render([
+    { ...room(1, false, [7, 8]), ...before },
+    room(2, false),
+    { ...room(3, true), ...before },
+  ]);
+
+  expect(lanes()).toEqual(["Room 2", "Room 1", "Room 3"]);
+  const headings = (id: number) =>
+    container.querySelectorAll(`[data-room="${id}"] :is(h3, h4)`).length;
+  expect([1, 2, 3].map(headings)).toEqual([0, 3, 0]);
+  const line = container.querySelector('[data-room="1"]');
+  expect(line?.textContent).toBe('Room 1Challenge 1judgingPlanTeams {"count":2}pauseRoom');
+  expect(container.querySelector('[data-room="3"] button')?.textContent).toBe("resumeRoom");
+});
+
 it("draws no box around a room: lanes, not cards (T6)", () => {
   render([room(1, false, [7])]);
 

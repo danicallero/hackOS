@@ -175,7 +175,9 @@ It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and
 invalid (unknown template or field, missing required field, a field longer than the template
 allows, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
-(seconds, default 300) stops a render that hangs.
+(seconds, default 300) stops a render that hangs: HyperFrames gets five seconds to close by
+itself, then every process it started (Chrome, FFmpeg) is killed, and only after that is the
+work folder removed. On Windows they are all killed at once.
 
 ## Constraints
 

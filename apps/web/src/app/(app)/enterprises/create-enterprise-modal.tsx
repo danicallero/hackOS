@@ -5,6 +5,7 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
@@ -13,6 +14,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal } from "@/lib/datetime";
 import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
+import { invalidateServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import {
   descriptionPayload,
@@ -51,6 +53,7 @@ export function CreateEnterpriseModal({
     },
   });
   const { reset } = form;
+  const offerTranslations = useOfferTranslations();
   const [defaultLogo, setDefaultLogo] = useState<File | null>(null);
   const [darkLogo, setDarkLogo] = useState<File | null>(null);
   const defaultPreview = useObjectUrl(defaultLogo);
@@ -93,6 +96,12 @@ export function CreateEnterpriseModal({
       }
       toast.success(t("enterpriseCreated"), { compactTitle: t("toastCreateCompany") });
       await onCreated(created);
+      offerTranslations({
+        type: "enterprise",
+        id: created.id,
+        content: { description: created.description_i18n },
+        onApproved: () => invalidateServerState(["enterprise", created.id]),
+      });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotCreateEnterprise")), t("toastCreateCompany"));
     }

@@ -111,10 +111,12 @@ export const QueueActivityLayout = withLiveActivityKit(
         : null;
     // Compact island: no tilde, so it fits the vertical island of a foldable.
     const etaCompact = eta === null ? null : `${eta}m`;
-    const etaLong = eta === null ? null : `~${eta} ${labels.minutes}`;
+    // The team is next: words, which an older server does not send.
+    const soon = props.etaMinutes === 0 ? (labels.soon ?? null) : null;
+    const etaLong = eta === null || soon ? null : `~${eta} ${labels.minutes}`;
     // Unknown ETA shows the server's active placeholder, never a dash; a
     // payload without it (older server) simply omits the ETA.
-    const etaOrEstimating = etaLong ?? labels.estimating ?? null;
+    const etaOrEstimating = etaLong ?? soon ?? labels.estimating ?? null;
 
     // Current stage fill, the same formulas as Android's `queueStageFill`.
     // Waiting: `(total - position + 1) / (total + 1)` (#1 of 10 → 10/11,
@@ -285,8 +287,8 @@ export const QueueActivityLayout = withLiveActivityKit(
         </VStack>
       );
     };
-    // The ETA metric: an estimate (`~12 min`, never a ticking timer), or the
-    // smaller "Estimating…" placeholder.
+    // The ETA metric: an estimate (`~12 min`, never a ticking timer), or words
+    // ("Very soon", "Estimating…"), smaller so they fit.
     const etaMetric = (
       align: "leading" | "trailing",
       color: string | null,

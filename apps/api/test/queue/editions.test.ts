@@ -9,6 +9,7 @@ import {
   createRoom,
   enqueueRepo,
   getEntry,
+  judgingStartsIn,
 } from "./fixtures.js";
 
 /** H29, H38, H40, H41: multi-edition queue scoping. */
@@ -45,12 +46,10 @@ async function staffIn(capabilities: string[], editions: string[]): Promise<numb
 async function roomIn(eventKey: string, name: string): Promise<number> {
   const pool = await db();
   const { rows } = await pool.query(
-    `INSERT INTO rooms (name, status, event_key) VALUES ($1, 'active', $2) RETURNING id`,
+    `INSERT INTO rooms (name, event_key) VALUES ($1, $2) RETURNING id`,
     [name, eventKey],
   );
-  await pool.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, false)`, [
-    rows[0].id,
-  ]);
+  await pool.query(`UPDATE rooms SET is_paused = false WHERE id = $1`, [rows[0].id]);
   return rows[0].id;
 }
 
@@ -117,6 +116,7 @@ describe("queue lists are scoped to the viewed edition", () => {
   });
 
   it("scopes the room views board and the public TV snapshot", async () => {
+    await judgingStartsIn(-60);
     await createEdition("e2");
     const staff = await staffIn([CAPABILITIES.QUEUE_OPERATE], ["e2"]);
     const roomE1 = await createRoom({ name: "TV E1" });
