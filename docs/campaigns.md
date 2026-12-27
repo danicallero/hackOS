@@ -541,12 +541,12 @@ Once there is one, `changeDelivery` refuses any change with `campaign_delivery_s
 | Part | Where it hooks in |
 |---|---|
 | Social channel and text | A row per delivery with its channel and text, changed and checked like the [email content](#email-content): through `changeDelivery` and `writeDelivery`, with its checks in `deliveryProblems` |
-| Bounces, complaints and opens | They are about one row of `campaign_send_recipients`: see [what the numbers mean](#what-the-numbers-mean) |
 
 ## Email audience
 
 Who a campaign email is for: a small JSON value (`campaignAudienceSchema`,
-`version: 1`) that names groups of people, never people or SQL. Today it can be
+`version: 1`) that names groups of people, and people chosen one by one by account id, never
+addresses or SQL. Today it can be
 built, counted and saved in an email delivery (table `campaign_delivery_audiences`,
 migration `1057_campaign_sends.sql`): `audience` in the same `PATCH` as the rest, or
 null to take it away. Changing it drops the approval, and the database refuses a change
@@ -577,6 +577,7 @@ an error and never means everyone.
 | `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
 | `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
 | `checked_in` | People accredited at the event | `check_in_logs` |
+| `people` | The accounts in `userIds`, up to 100, whatever they are in the edition | `users` |
 
 - A decision that was not sent yet counts as `review` (H14), so neither an email
   nor a count reveals it.
@@ -585,6 +586,13 @@ an error and never means everyone.
   `campaign_audience_group_unavailable`, also when the audience is resolved
   later. It is never skipped: skipping an excluded group would email its people.
 - Everything is read in the campaign's edition.
+- **People chosen by hand** follow every rule of the others: without consent they get nothing, and
+  exclude wins. `GET …/audience/people` finds them by name or address and needs `campaigns:send`,
+  because it shows who somebody is. Adding one to `include` or `exclude` needs it too: 403
+  `campaign_audience_people_forbidden`. Whoever can only edit sees how many there are and can remove
+  them all. Saving refuses an account that is closed or on the other side of the review accounts,
+  with their ids in `userIds`; one that is closed later gets nothing. A copy of the email leaves
+  those people out and says how many they were.
 
 Each person appears once, and each address once (lower case, trimmed). An
 address is left out when any of its accounts is excluded. People in the audience
@@ -595,6 +603,7 @@ who get no email are counted under the first reason that applies:
 | `review_account` | Review accounts, in an organizer's campaign. A review account's campaign reaches only review accounts and never reports real people |
 | `account_closed` | Accounts closed or being removed. `attendance` groups already leave them out, so they do not appear here |
 | `no_verified_address` | The address was never verified |
+| `address_bounced` | A campaign email to that address [bounced for good](#what-the-mail-service-reports) |
 | `no_consent` | They have not agreed to promotional email, or took it back (H51) |
 | `duplicate_address` | Another account in the audience has the same address |
 
@@ -622,10 +631,15 @@ addresses. So that it says nothing about one person:
   five people is ignored in every number, included or excluded, and reported only
   as `smallGroups`. Otherwise, excluding the role of one known person and
   comparing two counts would tell whether they were rejected.
+- People chosen by hand are never in the numbers, even when they are more than five: four who
+  agreed to promotional email and a fifth would tell whether the fifth did.
 - It is limited to 30 requests per minute and person.
 
 The recipients of a send are exact and do take small groups into account. So exact
-numbers, which can tell what one person chose, need `campaigns:send`.
+numbers, which can tell what one person chose, need `campaigns:send`. The clearest case is an
+audience of one person chosen by hand: the review shows them, or shows nobody and `no_consent`, so
+whoever can send learns whether they agreed to promotional email. It is accepted because hiding it
+would mean confirming a send without knowing who gets it, and every page opened is audited.
 
 ### Recipients for a send
 
@@ -719,13 +733,49 @@ is asked again for each person, and the groups are not.
 | Count | Meaning |
 |---|---|
 | `waiting` | Their message has not left |
-| `accepted` | The mail service took it. It does not say that it arrived: hackOS does not know |
-| `unconfirmed` | The mail service may have it. It is not sent again |
+| `accepted` | The mail service took it. It does not say that it arrived: that is in [`results`](#what-the-mail-service-reports) |
+| `unconfirmed` | The mail service may have it. It is not sent again. A report about it proves that it had it and moves the person to `accepted` |
 | `failed` | It was refused, or every attempt failed |
 | `leftOut` | People of the audience who receive nothing, by reason: from the start (only the number is kept) and on the way |
 
 `status` is `sending`, `stopped` or `finished`, which means that nobody waits. The delivery shows only
 the status and the date to whoever has `campaigns:read`.
+
+### What the mail service reports
+
+Migration `1059_campaign_delivery_results.sql`. With Amazon SES and
+[its events turned on](./email-ses.md#9-resultados-de-las-campañas), `results` in `GET …/send` says what
+happened to the accepted messages:
+
+| Count | Meaning |
+|---|---|
+| `delivered` | The recipient's mail server took it. It can still be in the spam folder |
+| `bouncedTemporary` | SES stopped trying: a full mailbox, a server that does not answer |
+| `bouncedPermanent` | The address does not work, or SES has it in its suppression list |
+| `rejected` | SES took it and then refused to deliver it, because it found a virus |
+| `complained` | The person marked it as spam |
+| `unreported` | SES will report on it and has not said anything yet |
+
+- **`null` is not zero.** It means that there is no evidence: another mail service, or events that were off
+  when the message left. Turning them on later does not change it.
+- **Each person counts once**, with the most serious thing, in the order of the table. Whoever got the email and then
+  complained is only in `complained`. A result never goes back, however the reports are repeated or
+  ordered.
+- **A complaint** takes back the person's [consent](./notifications.md#promotional-email-needs-consent-h51-1420).
+  **A permanent bounce** stops campaign email to that address, in any account, until the person changes it. If
+  they changed it before the bounce arrived, nothing happens to the new one.
+- **Only counts.** Who bounced or complained is not shown: the send does not need it, and it is theirs to know.
+- **No opens or clicks.** Knowing them means following what each person does with an email.
+
+`POST /api/campaigns/email-events` receives the events, with no session: `sns-message.ts` checks the topic and the
+signature, and only downloads a certificate from the address of SNS in the region of the topic. `mail-report.ts`
+reads the event and `delivery-results.ts` applies it. A message is recognized by the id SES gave it
+(`provider_message_id`), or by a random key that travels with it (`message_key`) while that id is not saved. So
+an event that arrives first, or one about somebody `unconfirmed`, is not lost. SES sends the events of every
+email there; the ones that are not of a campaign are ignored.
+
+The events can arrive days later. They count in a closed edition too, because they change no content, and in
+the campaigns of review accounts, which only reach review accounts.
 
 ### Who else can start it
 
@@ -736,10 +786,10 @@ is fine. It throws the errors of the route, and throwing undoes everything.
 
 ### What is kept about each person
 
-Only the account id and what happened with their message; never the name, the address or what they
-read. The rows live as long as the campaign, because without them nobody can answer "did you write to
-me?". When the account is removed the id is cleared, in closed editions too, and the row stays only
-as a number. The outbox rows of that person are deleted.
+Only the account id, what happened with their message and its id in the mail service; never the name, the
+address, the event or what they read. The rows live as long as the campaign, because without them nobody can answer "did you write to
+me?". When the account is removed the ids are cleared, in closed editions too, and the row stays only
+as a number: a report that arrives later is ignored. The outbox rows of that person are deleted.
 
 ## Scheduling an email
 
@@ -871,6 +921,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/scheduled-sends` | `campaigns:send` | 201 with the scheduled send |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/scheduled-sends/:scheduledSendId/reschedule` | `campaigns:send` | The scheduled send with its new time |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/scheduled-sends/:scheduledSendId/cancel` | `campaigns:send` | The canceled one |
+| `POST /api/campaigns/email-events` | None, the signature of Amazon SNS | 202, whether or not the event was of a campaign |
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
 | `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name, and whether the person may choose by application (`canUseApplications`) |
 | `POST /api/campaigns/:id/audience/count` | `campaigns:read`, and `applications:review` for a group by application | Ranges of recipients and of people left out, by reason. Writes nothing |
@@ -910,6 +961,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](#when-its-time-comes) |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
 | `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
+| `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience, by someone who cannot send campaigns |
 | `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending or scheduling a delivery that is scheduled |
 | `campaign_schedule_past`, `campaign_schedule_too_far` | 400 | The time is not in the future, or is more than `maxDays` away |
 | `campaign_scheduled_send_not_found` | 404 | The delivery has no such scheduled send |
@@ -1057,6 +1109,14 @@ shows stays.
 - **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
   waits. Sending the same thing again starts from a copy, which keeps the audience. If the API no
   longer accepts that audience, the copy keeps the text and says that it has no recipients.
+- **Schedule** asks for the day and time on the event's clock and confirms the number in the same way.
+  Until its time the email only reads, the page and the list say when it goes out, and whoever has
+  `campaigns:send` can change the time or cancel the schedule. When the time comes the page reads the
+  delivery again. If it did not go out, the list says so and the page says why, until somebody
+  approves the email again. A time that a clock change skips or repeats says when it goes out before
+  it is confirmed, and one that cannot be read is never sent.
+- **Results** show what the mail service reported about the accepted messages. Without reports the
+  page says so instead of showing zeros.
 
 ## Concurrency and retries
 
@@ -1114,7 +1174,7 @@ Reopening makes them editable again. Renders that were pending are canceled with
 `edition_closed`, and not even a superadmin can ask for one there.
 Counting an audience is refused too, because nothing can be sent for a closed
 edition. A send in course stops by itself: see [stopping](#stopping). What was scheduled fails with
-`edition_closed`.
+`edition_closed`. What the mail service reports about the messages that left is still counted.
 
 ## Account removal and review accounts (H54)
 

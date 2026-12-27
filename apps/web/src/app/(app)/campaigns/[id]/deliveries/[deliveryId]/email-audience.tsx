@@ -7,6 +7,7 @@ import {
   type CampaignAudienceOptions,
 } from "@hackos/shared/campaign-audience";
 import type { CampaignDeliveryProblem } from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { Language } from "@hackos/shared/locale";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId } from "react";
@@ -40,7 +41,9 @@ import { audienceProblems } from "@/lib/campaign-deliveries";
 import { deliveryProblemText } from "@/lib/campaign-delivery-copy";
 import { languageNames } from "@/lib/campaign-pieces";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
+import { useCan } from "@/lib/session";
 import { AudienceGroup } from "./audience-group";
+import { AudiencePeopleNames } from "./audience-people";
 import { AudienceReach } from "./audience-reach";
 
 /** Who the email is for (H51). Nothing chosen is nobody, never everyone. */
@@ -80,20 +83,27 @@ export function EmailAudience({
         {options.data &&
           (onChange ? (
             <AudienceFields
+              campaignId={campaignId}
               audience={audience ?? NEW_AUDIENCE}
               options={options.data}
               onChange={onChange}
             />
           ) : (
-            audience && <AudienceSummary audience={audience} options={options.data} />
+            audience && (
+              <AudienceSummary campaignId={campaignId} audience={audience} options={options.data} />
+            )
           ))}
-        {showsReach && audience && audienceFits(audience) && (
+        {showsReach && audience && audienceFits(audience) && hasCountedGroup(audience) && (
           <AudienceReach campaignId={campaignId} audience={audience} />
         )}
       </div>
     </PageSection>
   );
 }
+
+/** People chosen by hand are already on screen, one by one. */
+const hasCountedGroup = ({ include }: CampaignAudience) =>
+  include.some(({ type }) => type !== "people");
 
 const SIDES: readonly AudienceSide[] = ["include", "exclude"];
 
@@ -103,10 +113,12 @@ const SIDE_COPY = {
 } as const;
 
 function AudienceFields({
+  campaignId,
   audience,
   options,
   onChange,
 }: {
+  campaignId: number;
   audience: CampaignAudience;
   options: CampaignAudienceOptions;
   onChange: (audience: CampaignAudience) => void;
@@ -121,6 +133,7 @@ function AudienceFields({
       {SIDES.map((side) => (
         <GroupList
           key={side}
+          campaignId={campaignId}
           side={side}
           groups={audience[side]}
           options={options}
@@ -159,20 +172,25 @@ const keyed = (groups: readonly CampaignAudienceGroup[]) =>
   }));
 
 function GroupList({
+  campaignId,
   side,
   groups,
   options,
   onChange,
 }: {
+  campaignId: number;
   side: AudienceSide;
   groups: readonly CampaignAudienceGroup[];
   options: CampaignAudienceOptions;
   onChange: (groups: CampaignAudienceGroup[]) => void;
 }) {
   const { t } = useLocale();
+  const canSeePeople = useCan(CAPABILITIES.CAMPAIGNS_SEND);
   const copy = SIDE_COPY[side];
   const left = AUDIENCE_GROUP_TYPES.filter(
-    (type) => type === "application" || !groups.some((group) => group.type === type),
+    (type) =>
+      (type !== "people" || canSeePeople) &&
+      (type === "application" || !groups.some((group) => group.type === type)),
   );
   return (
     <fieldset className="min-w-0 space-y-1">
@@ -181,6 +199,7 @@ function GroupList({
         {keyed(groups).map(({ group, key }) => (
           <AudienceGroup
             key={key}
+            campaignId={campaignId}
             group={group}
             options={options}
             onChange={(changed) =>
@@ -212,13 +231,16 @@ function GroupList({
 }
 
 function AudienceSummary({
+  campaignId,
   audience,
   options,
 }: {
+  campaignId: number;
   audience: CampaignAudience;
   options: CampaignAudienceOptions;
 }) {
   const { t } = useLocale();
+  const canSeePeople = useCan(CAPABILITIES.CAMPAIGNS_SEND);
   return (
     <PropertyList title={t("campaignAudience")} fold={false}>
       {SIDES.map(
@@ -227,7 +249,12 @@ function AudienceSummary({
             <Property key={side} label={t(SIDE_COPY[side].title)}>
               <ul className="space-y-1">
                 {keyed(audience[side]).map(({ group, key }) => (
-                  <li key={key}>{groupText(group, options, t)}</li>
+                  <li key={key}>
+                    {groupText(group, options, t)}
+                    {canSeePeople && group.type === "people" && (
+                      <AudiencePeopleNames campaignId={campaignId} userIds={group.userIds} />
+                    )}
+                  </li>
                 ))}
               </ul>
             </Property>
