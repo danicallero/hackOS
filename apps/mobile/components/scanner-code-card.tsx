@@ -1,10 +1,11 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Modal, Platform, Text, View } from "react-native";
+import { Keyboard, Platform, Text, View } from "react-native";
 import { InkTextInput } from "@/components/ink-text-input";
 import { useDialogCardColors } from "@/components/native-ui";
 import { TapSurface } from "@/components/pressable-feedback";
 import { ScannerCodeEntryActions } from "@/components/scanner-code-entry-actions";
+import { WindowModal } from "@/components/window-modal";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { typedCode } from "@/lib/typed-code";
@@ -111,7 +112,7 @@ export function ScannerCodeCard({
     </View>
   );
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
+    <WindowModal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
@@ -131,6 +132,6 @@ export function ScannerCodeCard({
       >
         <View style={[cardStyle, { backgroundColor: fill.card }]}>{body}</View>
       </View>
-    </Modal>
+    </WindowModal>
   );
 }

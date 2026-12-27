@@ -15,6 +15,7 @@ import { useCopyLinkTile } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
 import { DynamicForm } from "@/components/dynamic-form";
 import { EmptyArt } from "@/components/empty-art";
+import { GlassBackdrop } from "@/components/glass-backdrop";
 import { ActionButton, InfoRow, Section, SectionFooter, Separator } from "@/components/native-ui";
 import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -129,7 +130,7 @@ export function ProjectDetailScreen({
   const final = error !== null && !isTransientError(error);
   const notice = error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null;
   return (
-    <>
+    <GlassBackdrop>
       {embedded ? null : (
         <DetailBar
           fallback={gallery ? "/projects/gallery" : "/(tabs)/queue"}
@@ -150,7 +151,7 @@ export function ProjectDetailScreen({
       ) : (
         <ProjectEditor key={`${id}:${epoch}`} project={project} reload={refresh} notice={notice} />
       )}
-    </>
+    </GlassBackdrop>
   );
 }
 

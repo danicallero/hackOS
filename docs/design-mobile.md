@@ -151,8 +151,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Android paints the page color instead. A screen with a native transparent header uses iOS 26's
   soft scroll edge instead (`ScrollEdge` in `components/scroll-edge.tsx`,
   `fixedScrollHeaderOptions`) and draws no band of its own.
-  Android has no live blur there: pass the page's wash as `backdrop` so the band
-  matches the page, and never give a content page an opaque header bar.
+  Android blurs there inside a `GlassBackdrop` (12+). Still pass the page's wash as
+  `backdrop`: older versions paint it so the band matches the page. Never give a content page an opaque header bar.
   Actions fixed at the bottom of a wash page go in `FloatingDock` (`components/floating-dock.tsx`): the content
   scrolls behind them under the same soft edge and pads its end by `dockClearance(height)`. The band lays the
   page's own wash over a light blur, so a bare label such as Skip stays readable and nothing shows at rest;
@@ -185,6 +185,21 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `glass` is only for a button that floats over content. `destructive` turns the label red. While
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
   fails on a filled button drawn by hand; its exceptions are swipe actions.
+- **Glass on Android blurs only inside a `GlassBackdrop` (H55).** `glass-backdrop.tsx` joins the page
+  (`GlassBackdropContent`) and the `GlassView`s over it: on Android 12+ an untinted one blurs that page
+  under a veil, a top sheen and a fine rim, and everywhere else it stays opaque. The glass goes beside the
+  content, never inside it. The shared frames already bring one (`TitledPage`, `DetailPage`, `FormCard`,
+  `SheetScaffold`, `HelpRequestPage`, Account, a person, the tab bar); a route that draws its own Back or
+  floating button wraps both in an outer `GlassBackdrop`, which wins over the frame's. Menus and sheets open in
+  a window of their own, so they blur the one below through `WindowBackdrop`. A sheet's veil is `SHEET_VEIL`;
+  lower it only if `wash-contrast.test.ts` still passes. With nothing to blur, a round button on a wash is a
+  translucent disc, never an opaque one.
+- **Every `Modal` is `WindowModal` (H55).** React's context reaches into a modal's window, so with a bare one a
+  sheet became what the page below blurs while blurring that page: a loop that crashed Android's renderer.
+  Biome rejects `Modal` from `react-native`. A translucent sheet (`glass` on `SheetModal`) draws `SheetGround`
+  inside what its bar blurs, because expo-blur fills a see-through view with the launch scheme's colour.
+- **Cards on a wash use `colors.washCard`**, translucent on both platforms, with the `wash*` greys for their
+  text. `page-wash-contrast.test.ts` holds them on every category.
 - **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
   symbol, on every screen and on Android; only the controls over the camera are larger. On iOS 26
   it is Liquid Glass at rest and pressed: the system moves and lights it, and nothing of ours fades,
@@ -269,7 +284,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **Tab budget is hard.** Every platform uses the custom shell
   (`components/router-tabs.tsx`, contract in [`router-tabs.md`](./router-tabs.md);
   hackOS adapter `components/opaque-router-tabs.tsx`): Liquid Glass on iOS 26+,
-  the same geometry with solid surfaces elsewhere. Five destinations are direct
+  a live blur on Android 12+ (`GlassBackdrop`), the same geometry with solid surfaces elsewhere. Five destinations are direct
   on compact screens, tablet widths fit up to six, and the rest go behind a
   separate `Others` circle. The whole route registry stays mounted so hidden
   screens stay routable. The direct group is one finger-scrub surface: the lens

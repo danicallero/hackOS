@@ -11,6 +11,7 @@ import {
   DetailSkeleton,
 } from "@/components/detail-page";
 import { ExpandableText } from "@/components/expandable-text";
+import { GlassBackdrop } from "@/components/glass-backdrop";
 import { PageRow, PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { WebsiteAction } from "@/components/profile-facts";
@@ -136,73 +137,75 @@ export function ChallengeDetailScreen() {
   const company = challenge?.company ?? null;
   const site = company?.website;
   return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <DetailBar fallback="/(tabs)/queue" title={challenge?.title} />
-      <DetailPage
-        testID="challenge-detail"
-        title={challenge?.title}
-        subtitle={company?.name}
-        padded
-        backdrop={
-          challenge ? <ImageBackdrop uri={logo} dark={dark} fallback={NO_PHOTO_TINT} /> : null
-        }
-        hero={
-          challenge ? (
-            <ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} testID="challenge-hero" />
-          ) : null
-        }
-        barHero={<ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />}
-        onRefresh={load}
-      >
-        {challenge ? (
-          <DetailHeading
-            title={challenge.title}
-            color={titleColor}
-            art={
-              company ? (
-                <Logo profile={company} dark={dark} muted={false} size={DETAIL_ART} />
-              ) : undefined
-            }
-            actions={site ? <WebsiteAction site={site} /> : undefined}
-          >
-            {company ? (
-              <Link href={`/companies/${company.id}`} asChild>
-                <PressableFeedback
-                  accessibilityRole="link"
-                  accessibilityLabel={company.name}
-                  feedback="opacity"
-                  hitSlop={{ bottom: space.md, top: space.md }}
-                  style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      type.subhead,
-                      { color: titleColor ?? colors.washSecondaryLabel, flexShrink: 1 },
-                    ]}
+    <GlassBackdrop>
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <DetailBar fallback="/(tabs)/queue" title={challenge?.title} />
+        <DetailPage
+          testID="challenge-detail"
+          title={challenge?.title}
+          subtitle={company?.name}
+          padded
+          backdrop={
+            challenge ? <ImageBackdrop uri={logo} dark={dark} fallback={NO_PHOTO_TINT} /> : null
+          }
+          hero={
+            challenge ? (
+              <ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} testID="challenge-hero" />
+            ) : null
+          }
+          barHero={<ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />}
+          onRefresh={load}
+        >
+          {challenge ? (
+            <DetailHeading
+              title={challenge.title}
+              color={titleColor}
+              art={
+                company ? (
+                  <Logo profile={company} dark={dark} muted={false} size={DETAIL_ART} />
+                ) : undefined
+              }
+              actions={site ? <WebsiteAction site={site} /> : undefined}
+            >
+              {company ? (
+                <Link href={`/companies/${company.id}`} asChild>
+                  <PressableFeedback
+                    accessibilityRole="link"
+                    accessibilityLabel={company.name}
+                    feedback="opacity"
+                    hitSlop={{ bottom: space.md, top: space.md }}
+                    style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
                   >
-                    {company.name}
-                  </Text>
-                  <SymbolView
-                    accessible={false}
-                    name="chevron.right"
-                    size={11}
-                    tintColor={titleColor ?? colors.washTertiaryLabel}
-                  />
-                </PressableFeedback>
-              </Link>
-            ) : null}
-          </DetailHeading>
-        ) : null}
-        {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        {challenge ? (
-          <ChallengeDetailBody challenge={challenge} onOpenProjects={openProjects} />
-        ) : challenge === null ? (
-          <ScreenState icon="trophy" title={t("challengeNotFound")} />
-        ) : error ? null : (
-          <DetailSkeleton testID="challenge-skeleton" header />
-        )}
-      </DetailPage>
-    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        type.subhead,
+                        { color: titleColor ?? colors.washSecondaryLabel, flexShrink: 1 },
+                      ]}
+                    >
+                      {company.name}
+                    </Text>
+                    <SymbolView
+                      accessible={false}
+                      name="chevron.right"
+                      size={11}
+                      tintColor={titleColor ?? colors.washTertiaryLabel}
+                    />
+                  </PressableFeedback>
+                </Link>
+              ) : null}
+            </DetailHeading>
+          ) : null}
+          {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+          {challenge ? (
+            <ChallengeDetailBody challenge={challenge} onOpenProjects={openProjects} />
+          ) : challenge === null ? (
+            <ScreenState icon="trophy" title={t("challengeNotFound")} />
+          ) : error ? null : (
+            <DetailSkeleton testID="challenge-skeleton" header />
+          )}
+        </DetailPage>
+      </View>
+    </GlassBackdrop>
   );
 }

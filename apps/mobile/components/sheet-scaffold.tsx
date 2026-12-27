@@ -2,8 +2,9 @@ import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
-import { SheetModal, useSheetScroll } from "@/components/app-sheet";
+import { SheetGround, SheetModal, useOnSheetSurface, useSheetScroll } from "@/components/app-sheet";
 import { InkContext, PAGE_INK, useInk } from "@/components/form-ink";
+import { GlassBackdrop, GlassBackdropContent, useGlassBackdrop } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { DrawnHeaderActions, type HeaderButton } from "@/components/header-actions";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
@@ -45,8 +46,9 @@ export function SheetBar({
 }: SheetBarProps) {
   const { t } = useLocale();
   const ink = useInk();
-  // Over Liquid Glass the tint is translucent, so the band blurs what scrolls under it instead.
-  const tint = isRealLiquidGlassAvailable() ? undefined : ink.sheetTint;
+  // Over glass the tint is translucent, so the band blurs what scrolls under it instead.
+  const live = useGlassBackdrop() !== null;
+  const tint = isRealLiquidGlassAvailable() || live ? undefined : ink.sheetTint;
   const close = {
     icon: "xmark",
     label: t(closes),
@@ -128,29 +130,33 @@ export function SheetScaffold({
   const insets = useSafeAreaInsets();
   const sheetScroll = useSheetScroll();
   const [dragging, setDragging] = useState(false);
+  const painted = useOnSheetSurface();
   const tint = useInk().sheetTint;
   return (
-    <>
-      <KeyboardScrollView
-        {...sheetScroll}
-        alwaysBounceVertical
-        scrollEnabled={!dragging}
-        contentContainerStyle={{
-          gap: space.xxl,
-          padding: space.lg,
-          paddingBottom: footerHeight + Math.max(space.xxxl, insets.bottom + space.lg),
-          paddingTop: SHEET_BAR_HEIGHT + space.xs,
-        }}
-        contentInsetAdjustmentBehavior="never"
-        style={{ backgroundColor: tint, flex: 1 }}
-      >
-        <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
-      </KeyboardScrollView>
+    <GlassBackdrop>
+      <GlassBackdropContent>
+        <SheetGround />
+        <KeyboardScrollView
+          {...sheetScroll}
+          alwaysBounceVertical
+          scrollEnabled={!dragging}
+          contentContainerStyle={{
+            gap: space.xxl,
+            padding: space.lg,
+            paddingBottom: footerHeight + Math.max(space.xxxl, insets.bottom + space.lg),
+            paddingTop: SHEET_BAR_HEIGHT + space.xs,
+          }}
+          contentInsetAdjustmentBehavior="never"
+          style={{ backgroundColor: painted ? undefined : tint, flex: 1 }}
+        >
+          <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
+        </KeyboardScrollView>
+      </GlassBackdropContent>
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <SheetBar {...bar} />
         {footer}
       </View>
-    </>
+    </GlassBackdrop>
   );
 }
 
@@ -175,6 +181,7 @@ export function ModalSheet({
   return (
     <SheetModal
       animationType="slide"
+      glass
       onRequestClose={bar.closeDisabled ? undefined : bar.onClose}
       resizable={resizable}
       tint={tint}
@@ -182,7 +189,13 @@ export function ModalSheet({
     >
       {/* A sheet with no tint is neutral, whatever the page behind it is painted with. */}
       <InkContext.Provider value={tint ? pageInk : PAGE_INK}>
-        <AdaptiveFrame background={tint ?? colors.background} fill={fixed}>
+        <AdaptiveFrame
+          background={
+            process.env.EXPO_OS === "android" ? "transparent" : (tint ?? colors.background)
+          }
+          fill={fixed}
+        >
+          {fixed ? <SheetGround /> : null}
           {fixed ? (
             <View testID={testID} style={{ flex: 1, paddingTop: SHEET_BAR_HEIGHT }}>
               {children}

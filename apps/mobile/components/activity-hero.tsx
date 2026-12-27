@@ -4,7 +4,7 @@ import {
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
 import MaskedView from "@react-native-masked-view/masked-view";
-import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
@@ -35,12 +35,6 @@ function meshFor(type: string | null): Mesh {
     (type ? PAGE_MESH[type] : undefined) ?? MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND]
   );
 }
-
-/** Cards on the tinted page let its colour through. */
-export const washSurface: ColorValue | undefined =
-  Platform.OS === "ios"
-    ? DynamicColorIOS({ light: "rgba(255, 255, 255, 0.78)", dark: "rgba(255, 255, 255, 0.11)" })
-    : undefined;
 
 function mix(rgb: string, base: number, amount: number) {
   const channels = rgb

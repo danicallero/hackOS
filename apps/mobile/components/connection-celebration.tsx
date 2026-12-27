@@ -1,12 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import {
-  AccessibilityInfo,
-  Modal,
-  Text,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { AccessibilityInfo, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
   type SharedValue,
@@ -20,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { TapSurface } from "@/components/pressable-feedback";
 import { UserAvatar } from "@/components/user-avatar";
+import { WindowModal } from "@/components/window-modal";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
@@ -81,7 +75,7 @@ export function ConnectionCelebration({
     ) : null;
   }
   return (
-    <Modal
+    <WindowModal
       visible={target !== null}
       transparent
       animationType="none"
@@ -97,7 +91,7 @@ export function ConnectionCelebration({
           onCovered={onCovered}
         />
       ) : null}
-    </Modal>
+    </WindowModal>
   );
 }
 

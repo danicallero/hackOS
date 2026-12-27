@@ -2,7 +2,7 @@ import { OWN_CV_PATH, previewWithDraft } from "@hackos/shared/guided-profile";
 import { invalidSocialIds } from "@hackos/shared/social-links";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ActivityBackdrop } from "@/components/activity-hero";
@@ -24,6 +24,7 @@ import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
 import { FILL } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { WindowModal } from "@/components/window-modal";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
 import type { DirectoryEntry } from "@/lib/directory";
@@ -577,7 +578,7 @@ export default function NetworkingProfileScreen() {
                   </GlassView>
                 </View>
               ) : null}
-              <Modal
+              <WindowModal
                 animationType="slide"
                 onRequestClose={() => setExplaining(false)}
                 transparent
@@ -637,8 +638,8 @@ export default function NetworkingProfileScreen() {
                     style={{ marginTop: space.sm }}
                   />
                 </GlassView>
-              </Modal>
-              <Modal
+              </WindowModal>
+              <WindowModal
                 animationType="slide"
                 onRequestClose={() => setPreviewing(false)}
                 visible={previewing}
@@ -673,7 +674,7 @@ export default function NetworkingProfileScreen() {
                     </View>
                   ) : null}
                 </InkContext.Provider>
-              </Modal>
+              </WindowModal>
               {cv.viewer}
               <ProfileVisibilityTutorial visible={tutorial.visible} onDismiss={tutorial.dismiss} />
             </>
