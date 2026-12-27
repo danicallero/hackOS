@@ -13,7 +13,7 @@ import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
 import { deliveryNotSocial, postProblems } from "./delivery-posts.js";
-import { isStillPublic } from "./renders.js";
+import { unpublishedFactsOf } from "./renders.js";
 import type { DeliveryItemInput } from "./schemas.js";
 import type { ChannelsNow } from "./social/channels.js";
 
@@ -90,6 +90,8 @@ export async function insertItems(
   }
 }
 
+const HIDDEN = { "member-names": "name_not_public", winners: "result_not_public" } as const;
+
 async function problemsOfItem(
   db: Queryable,
   { asset, source }: CampaignDeliveryItem,
@@ -99,7 +101,7 @@ async function problemsOfItem(
   if (asset.mayCarryLocation) reasons.push("may_carry_location");
   if (asset.status === "archived") reasons.push("file_archived");
   if (source?.pieceStatus === "archived") reasons.push("piece_archived");
-  if (!(await isStillPublic(db, asset))) reasons.push("not_public");
+  for (const fact of await unpublishedFactsOf(db, asset)) reasons.push(HIDDEN[fact]);
   return reasons;
 }
 

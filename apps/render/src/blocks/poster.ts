@@ -148,7 +148,7 @@ export function addressCard(
   box: Box,
   { keepClear = PILL_PADDING, labelSize = INFO_SIZE }: { keepClear?: number; labelSize?: number },
 ): string {
-  const main = fields.cta ?? fields.infoLabel;
+  const main = fields.cta || fields.infoLabel;
   if (!main) return "";
   const room = box.width - PILL_PADDING - keepClear;
   const size = fitSize("interBold", main, { max: CTA_SIZE, room });
@@ -168,7 +168,7 @@ export function huggedCard(
   align: "left" | "center" | "right" = "left",
 ): Box {
   const words = Math.max(
-    textWidth("interBold", fields.cta ?? fields.infoLabel ?? "") * CTA_SIZE,
+    textWidth("interBold", fields.cta || fields.infoLabel || "") * CTA_SIZE,
     fields.cta ? textWidth("interRegular", fields.infoLabel ?? "") * labelSize : 0,
   );
   const width = Math.min(box.width, words + 2 * PILL_PADDING + 4);

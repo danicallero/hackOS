@@ -17,7 +17,7 @@ const SILENCE_TIMEOUT_MS = 30_000;
 const MAX_LINE_BYTES = 1024 * 1024;
 const DEFAULT_WAIT_SECONDS = 10;
 const MAX_WAIT_SECONDS = 300;
-const UNREACHABLE_WAIT_SECONDS = 30;
+export const UNREACHABLE_WAIT_SECONDS = 30;
 
 /**
  * Why there is no file. `wait`: nobody tried it, so it goes back to the queue for free;
@@ -35,7 +35,7 @@ export class RenderFailure extends Error {
   }
 }
 
-const unavailable = (message: string, seconds?: number) =>
+export const unavailable = (message: string, seconds?: number) =>
   new RenderFailure("wait", ERROR_REASONS.CAMPAIGN_RENDER_UNAVAILABLE, message, seconds);
 const broken = (message: string) =>
   new RenderFailure("retry", ERROR_REASONS.CAMPAIGN_RENDER_FAILED, message);
@@ -75,11 +75,18 @@ const NOT_REACHED = new Set([
 ]);
 
 function connectionFailure(error: unknown): RenderFailure {
-  const { cause } = error as { cause?: { code?: string } };
-  const message = `No answer from the render worker (${cause?.code ?? String(error)})`;
+  const { cause } = error as { cause?: { code?: string; message?: string } };
+  const message = `No answer from the render worker (${cause?.code ?? cause?.message ?? String(error)})`;
+  if (cause?.message === "unexpected redirect") return misdeployed(message);
   return NOT_REACHED.has(cause?.code ?? "")
     ? unavailable(message, UNREACHABLE_WAIT_SECONDS)
     : broken(message);
+}
+
+/** Somebody has to fix the deployment, and what is queued is not to blame. */
+function misdeployed(message: string): RenderFailure {
+  captureError("worker", new Error(message), { queue: "campaign-renders" });
+  return unavailable(message, UNREACHABLE_WAIT_SECONDS);
 }
 
 /** Asks for one render and hands its file over. Aborting `signal` stops it on the other side. */
@@ -104,6 +111,9 @@ export async function renderRemotely<T>(
       throw connectionFailure(error);
     });
     if (response.status !== 200 || !response.body) throw await refusalOf(response);
+    if (response.headers.get("content-type")?.startsWith("text/html")) {
+      throw misdeployed("A web page answers at RENDER_WORKER_URL");
+    }
     const answer = new Answer(response.body, hangUp);
     const made = await answer.untilRendered(onProgress);
     return await receive(made, answer.file(made));
@@ -127,6 +137,17 @@ async function within<T>(
   }
 }
 
+/** What the render worker says about the piece itself; the same one would never work. */
+const ABOUT_THE_PIECE = new Set<unknown>([
+  "bad_request",
+  "invalid_request",
+  "too_large",
+] satisfies CampaignRenderRefusal["code"][]);
+
+/**
+ * Only an answer with the worker's own codes says something about the piece. Any other comes from
+ * whatever is at a wrong `RENDER_WORKER_URL`, or from a proxy in between.
+ */
 async function refusalOf(response: Response): Promise<RenderFailure> {
   const { code, message } = (await response.json().catch(() => ({}))) as Partial<
     Pick<CampaignRenderRefusal, "code" | "message">
@@ -139,12 +160,8 @@ async function refusalOf(response: Response): Promise<RenderFailure> {
       ? new RenderFailure("wait", null, detail, seconds)
       : unavailable(detail, seconds);
   }
-  if (response.status === 401) {
-    // Somebody has to fix the deployment, and what is queued is not to blame.
-    captureError("worker", new Error(detail), { queue: "campaign-renders" });
-    return unavailable(detail, UNREACHABLE_WAIT_SECONDS);
-  }
-  return response.status >= 500 ? broken(detail) : refused(detail);
+  if (ABOUT_THE_PIECE.has(code)) return refused(detail);
+  return code === "failed" ? broken(detail) : misdeployed(detail);
 }
 
 function failureOf({ code, message }: Extract<CampaignRenderEvent, { type: "failed" }>) {

@@ -64,7 +64,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         params: deliveryParams,
         summary: "Read a delivery",
         description:
-          "Its files in order, each with what it was rendered from, who approved it and when, and in a social delivery its `post`: channel, placement, language and text. `problems` lists what stops it from being approved or, once approved, from going out right now: no files, an archived file or piece, a file nobody can trace to its version, a file that may say where it was taken (H54), or a result or name that is not public (H18, H60). In a social delivery also a channel that is not chosen, gone or disconnected, and what its network would refuse: the text, the number and kind of files, or their size, shape or length. When the provider does not answer, the channel is not checked (#1420).",
+          "Its files in order, each with what it was rendered from, who approved it and when, and in a social delivery its `post`: channel, placement, language and text. `problems` lists what stops it from being approved or, once approved, from going out right now: no files, an archived file or piece, a file nobody can trace to its version, a file that may say where it was taken (H54), a name its owner does not share (H18), or a result that is not public and nobody confirmed when approving (H60). In a social delivery also a channel that is not chosen, gone or disconnected, and what its network would refuse: the text, the number and kind of files, or their size, shape or length. When the provider does not answer, the channel is not checked (#1420).",
       },
     },
     async (req) => getDelivery(actorOf(req), req.params),
@@ -94,10 +94,10 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: approveDeliveryBody,
         summary: "Approve a delivery",
         description:
-          "Approves exactly the `revision` the caller has seen: 409 `campaign_delivery_changed` when somebody changed it since. Its files and its post are checked first; 409 `campaign_delivery_not_ready` lists what is wrong in `details.problems`. The same is checked again before it goes out. Whoever created or edited it can approve it. Nothing is sent. Audited with who, when and which files (H53, #1420).",
+          "Approves exactly the `revision` the caller has seen: 409 `campaign_delivery_changed` when somebody changed it since. Its files and its post are checked first; 409 `campaign_delivery_not_ready` lists what is wrong in `details.problems`. A result that is not public yet answers 409 `campaign_result_not_public` unless `confirmUnpublishedResult` is true, and then `approval.unpublishedResult` keeps it (H60). The same is checked again before it goes out. Whoever created or edited it can approve it. Nothing is sent. Audited with who, when and which files (H53, #1420).",
       },
     },
-    async (req) => approveDelivery(actorOf(req), req.params, req.body.revision),
+    async (req) => approveDelivery(actorOf(req), req.params, req.body),
   );
 
   r.post(
