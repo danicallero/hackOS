@@ -9,7 +9,7 @@ import {
 } from "@hackos/shared/mascot-motion";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8").replace(
+const css = readFileSync(resolve(process.cwd(), "src/styles/drawings.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
 );

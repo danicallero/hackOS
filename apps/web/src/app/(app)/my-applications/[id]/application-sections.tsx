@@ -45,7 +45,6 @@ export function ApplicationTimeline({
     <ol
       aria-label={t("applicantTimeline")}
       className="grid w-full max-w-(--page-width-form) grid-cols-3"
-      data-enter=""
     >
       {steps.map(({ label, state }, index) => {
         const last = index === steps.length - 1;

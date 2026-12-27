@@ -241,6 +241,34 @@ describe("notes and answers of an application (H13, H14)", () => {
     ]);
   });
 
+  it("sends the hidden answer keys and reports a rejected standard review view", async () => {
+    screen.net.reply("PATCH /api/applications/7", () => apiFailure(403, "forbidden"));
+    await review({ responses: { why: "Private answer" } }, [CAPABILITIES.APPLICATIONS_MANAGE]);
+
+    await screen.click("button", text("moreActions"));
+    const submenu = await screen.find("menuitem", text("customizeReviewView"));
+    await act(async () => {
+      submenu.focus();
+      await screen.user.keyboard("{ArrowRight}");
+    });
+    await screen.click("menuitemcheckbox", "Why");
+    await act(async () => {
+      submenu.focus();
+      await screen.user.keyboard("{ArrowRight}");
+    });
+    const save = await screen.find("menuitem", text("saveStandardReviewView"));
+    await act(async () => {
+      save.focus();
+      await screen.user.keyboard("{Enter}");
+    });
+
+    await screen.shows(text("apiErrorForbidden"));
+    expect(screen.net.writes()).toEqual([
+      ["PATCH /api/applications/7", { review_hidden_fields: ["why"] }],
+    ]);
+    expect(pageText()).not.toContain(text("standardReviewViewSaved"));
+  });
+
   it("saves every answer of the form, not only the edited one", async () => {
     await review({ responses: { why: "Before", other: "Kept" } }, [
       CAPABILITIES.APPLICATIONS_EDIT_RESPONSE,

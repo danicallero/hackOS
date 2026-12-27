@@ -31,7 +31,7 @@ function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("flex-1 data-[state=active]:animate-tab-panel-in focus-outline", className)}
+      className={cn("flex-1 focus-outline", className)}
       {...props}
     />
   )

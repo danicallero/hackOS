@@ -1,6 +1,7 @@
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { PlainButton } from "@/components/common/plain-button";
 import { IconButton } from "@/components/ui/icon-button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -43,18 +44,19 @@ export function FilterChip({
       )}
     >
       {onEdit ? (
-        <PlainButton
-          title={name}
-          aria-label={t("editScheduleFieldAria", { field: name })}
-          className={cn(body, "button-interaction hover:bg-row-hover")}
-          onClick={onEdit}
-        >
-          {text}
-        </PlainButton>
+        <HoverHint text={name}>
+          <PlainButton
+            aria-label={t("editScheduleFieldAria", { field: name })}
+            className={cn(body, "button-interaction hover:bg-row-hover")}
+            onClick={onEdit}
+          >
+            {text}
+          </PlainButton>
+        </HoverHint>
       ) : (
-        <span title={name} className={body}>
-          {text}
-        </span>
+        <HoverHint text={name}>
+          <span className={body}>{text}</span>
+        </HoverHint>
       )}
       <IconButton
         label={t("removeItemLabel", { name })}

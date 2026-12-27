@@ -147,7 +147,7 @@ function Block({
       {flash && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-(--brand-cream) motion-safe:animate-[tv-wash_2400ms_cubic-bezier(0.65,0,0.35,1)_forwards]"
+          className="pointer-events-none absolute inset-0 bg-(--brand-cream) motion-safe:animate-[tv-wash_var(--tv-motion-mark)_var(--tv-ease-in-out)_forwards]"
         />
       )}
     </div>

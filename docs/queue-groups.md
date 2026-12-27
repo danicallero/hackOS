@@ -124,9 +124,6 @@ all read it from there.
   function `room_change_queue()` does it, whoever moves the room.
 - Restoring a challenge version skips the capacity while its queue is shared.
 
-`challenges.max_in_waiting_area` is no longer read. It stays for the release
-that may have to be rolled back to (#2045).
-
 ## Invariants enforced in the database
 
 1. **A group never spans enterprises.** Every member challenge's owning
@@ -422,7 +419,7 @@ Two separate route pairs now cover what one used to:
 - **`PUT /api/queue/groups/:queueGroupId/rooms`** — points a *queue* at the
   rooms that serve it, chosen from `GET /api/enterprises/:id/assignable-rooms`
   (which now returns exactly the enterprise's pooled rooms, not "unassigned
-  rooms"). Same grant as the judge roster
+  rooms"). Same grant as the list of judges
   (`assertCanManageEnterpriseJudging`: `queue:admin`, `sponsors:manage`, or a
   rep of the group's enterprise) — so an enterprise with several queues
   routes each of its pooled rooms to whichever queue it wants, including
@@ -436,7 +433,7 @@ room, which is admin-only regardless of caller.
 
 Merging is the only thing that produces a group with more than one challenge.
 It lives in `queue/group-merge.ts` behind seven routes, all gated by the same
-grant as the judge roster (`assertCanManageEnterpriseJudging`: `queue:admin`,
+grant as the list of judges (`assertCanManageEnterpriseJudging`: `queue:admin`,
 `sponsors:manage`, or a rep of the enterprise):
 
 | Route | Does |

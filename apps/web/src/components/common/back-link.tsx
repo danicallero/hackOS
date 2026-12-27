@@ -4,6 +4,7 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { previousInAppEntry, subscribeInAppHistory } from "@/lib/in-app-history";
 import { cn } from "@/lib/utils";
@@ -47,19 +48,23 @@ export function BackLink({
   }
 
   return (
-    <Link
-      href={targetHref}
-      onClick={onClick}
-      data-back-link=""
-      aria-label={t("backToParent", { name: targetLabel })}
-      title={targetLabel}
-      className={cn(
-        // docs/ui-standard.md §3: the parent's name is the arrow's label.
-        "button-interaction inline-flex size-control shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-outline",
-        className,
-      )}
-    >
-      <ArrowLeftIcon aria-hidden="true" className="size-5" />
-    </Link>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          href={targetHref}
+          onClick={onClick}
+          data-back-link=""
+          aria-label={t("backToParent", { name: targetLabel })}
+          className={cn(
+            // docs/ui-standard.md §3: the parent's name is the arrow's label.
+            "button-interaction inline-flex size-control shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-outline",
+            className,
+          )}
+        >
+          <ArrowLeftIcon aria-hidden="true" className="size-5" />
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent>{targetLabel}</TooltipContent>
+    </Tooltip>
   );
 }

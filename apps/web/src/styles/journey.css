@@ -234,34 +234,24 @@
     transition: --journey-hue var(--motion-base) var(--ease-move);
   }
   .journey-symbol {
-    animation:
-      journey-symbol-in var(--motion-base) var(--ease-out),
-      journey-symbol-drift 6s ease-in-out infinite alternate;
+    animation: journey-symbol-in var(--motion-base) var(--ease-move);
   }
   .journey-enter[data-direction="forward"] {
     --journey-enter-x: 1.5rem;
-    animation: journey-step-in var(--motion-base) var(--ease-out);
+    animation: journey-step-in var(--motion-base) var(--ease-move);
   }
   .journey-enter[data-direction="back"] {
     --journey-enter-x: -1.5rem;
-    animation: journey-step-in var(--motion-base) var(--ease-out);
+    animation: journey-step-in var(--motion-base) var(--ease-move);
   }
   .journey-segment > span {
-    transition: background-color var(--motion-base) var(--ease-out);
+    transition: background-color var(--motion-base) var(--ease-fade);
   }
 }
 
 @keyframes journey-symbol-in {
   from {
     opacity: 0;
-  }
-}
-@keyframes journey-symbol-drift {
-  from {
-    transform: translate(0, 0) rotate(-14deg);
-  }
-  to {
-    transform: translate(0.875rem, 1.125rem) rotate(-10deg) scale(1.03);
   }
 }
 @keyframes journey-step-in {

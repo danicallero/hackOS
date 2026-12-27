@@ -1,6 +1,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hintOf } from "@/test/hint";
 
 const back = vi.hoisted(() => vi.fn());
 
@@ -59,11 +60,11 @@ afterEach(() => {
 });
 
 describe("BackLink (record back navigation)", () => {
-  it("steps back through history when the entry below is the parent list", () => {
+  it("steps back through history when the entry below is the parent list", async () => {
     window.history.pushState(null, "", "/users?search=ana&page=2");
     window.history.pushState(null, "", "/users/7");
     const anchor = render();
-    expect(anchor.getAttribute("title")).toBe("Users");
+    expect(await hintOf(anchor as Element)).toBe("Users");
     expect(anchor.getAttribute("aria-label")).toBe("backToParent:Users");
     const event = click(anchor);
     expect(event.defaultPrevented).toBe(true);
@@ -87,7 +88,7 @@ describe("BackLink (record back navigation)", () => {
     expect(back).not.toHaveBeenCalled();
   });
 
-  it("returns through nested profile and company visits with the origin heading", () => {
+  it("returns through nested profile and company visits with the origin heading", async () => {
     const main = document.createElement("main");
     main.innerHTML = "<h1>Contacts</h1>";
     document.body.append(main);
@@ -97,29 +98,29 @@ describe("BackLink (record back navigation)", () => {
     window.history.pushState(null, "", "/companies/7");
     const companyBack = render("/event");
     expect(companyBack.getAttribute("href")).toBe("/people/42");
-    expect(companyBack.getAttribute("title")).toBe("Ana Pérez");
+    expect(await hintOf(companyBack as Element)).toBe("Ana Pérez");
     expect(click(companyBack).defaultPrevented).toBe(true);
     main.querySelector("h1")!.textContent = "GPUL";
     act(() => window.history.pushState(null, "", "/people/43"));
     const personBack = render("/people");
     expect(personBack.getAttribute("href")).toBe("/companies/7");
-    expect(personBack.getAttribute("title")).toBe("GPUL");
+    expect(await hintOf(personBack as Element)).toBe("GPUL");
     expect(click(personBack).defaultPrevented).toBe(true);
     expect(back).toHaveBeenCalledTimes(2);
     main.remove();
   });
 
-  it("names the view it came from when several share one title", () => {
+  it("names the view it came from when several share one title", async () => {
     const main = document.createElement("main");
     main.innerHTML = '<h1 data-view-title="Manage projects">Projects</h1>';
     document.body.append(main);
     window.history.replaceState(null, "", "/projects");
     window.history.pushState(null, "", "/projects/7");
-    expect(render("/projects").getAttribute("title")).toBe("Manage projects");
+    expect(await hintOf(render("/projects") as Element)).toBe("Manage projects");
     main.remove();
   });
 
-  it("never names an immersive detour such as the onboarding intro", () => {
+  it("never names an immersive detour such as the onboarding intro", async () => {
     const main = document.createElement("main");
     main.innerHTML = '<div data-immersive-page=""><h1>Welcome to the event</h1></div>';
     document.body.append(main);
@@ -128,7 +129,7 @@ describe("BackLink (record back navigation)", () => {
     window.history.pushState(null, "", "/enterprises/14");
     const anchor = render("/enterprises");
     expect(anchor.getAttribute("href")).toBe("/enterprises");
-    expect(anchor.getAttribute("title")).toBe("Users");
+    expect(await hintOf(anchor as Element)).toBe("Users");
   });
 
   it("does not trust an entry that a replace navigation overwrote", () => {

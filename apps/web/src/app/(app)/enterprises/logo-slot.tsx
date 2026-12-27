@@ -5,7 +5,7 @@
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useId, useRef, useState } from "react";
 import type { Control, FieldValues, Path } from "react-hook-form";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { Button } from "@/components/ui/button";
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -103,9 +103,9 @@ export function LogoSlot<T extends FieldValues & { logoUrl: string; logoNegative
       <FormField
         control={control}
         name={name as Path<T>}
-        render={({ field, fieldState }) =>
-          urlOpen || fieldState.error ? (
-            <FormItem id={urlId}>
+        render={({ field, fieldState }) => (
+          <DisclosureRegion id={urlId} open={urlOpen || Boolean(fieldState.error)}>
+            <FormItem>
               <FormControl>
                 <Input
                   type="url"
@@ -115,10 +115,8 @@ export function LogoSlot<T extends FieldValues & { logoUrl: string; logoNegative
               </FormControl>
               <FormMessage />
             </FormItem>
-          ) : (
-            <span hidden />
-          )
-        }
+          </DisclosureRegion>
+        )}
       />
       <input
         ref={input}

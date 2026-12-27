@@ -1443,12 +1443,6 @@ describe("H9 invite regeneration", () => {
   it("no longer serves or redeems the retired company links (H43)", async () => {
     const a = await getApp();
     const actor = await inviter();
-    const enterpriseId = await createEnterprise("RetiredCo");
-    const { pool } = await import("../../src/db/pool.js");
-    const { rows } = await pool.query(
-      `INSERT INTO enterprise_invite_links (token, enterprise_id) VALUES ('retired-link', $1) RETURNING id`,
-      [enterpriseId],
-    );
     const responses = await Promise.all([
       a.inject({
         method: "GET",
@@ -1457,7 +1451,7 @@ describe("H9 invite regeneration", () => {
       }),
       a.inject({
         method: "POST",
-        url: `/api/invites/enterprise-links/${rows[0].id}/withdraw`,
+        url: "/api/invites/enterprise-links/1/withdraw",
         headers: asUser(actor),
       }),
       a.inject({ method: "GET", url: "/api/invites/lookup?token=retired-link" }),

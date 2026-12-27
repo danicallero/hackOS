@@ -29,9 +29,30 @@ export function DisclosureButton({
       {children}
       <CaretDownIcon
         aria-hidden="true"
-        className={cn("size-4 transition-transform", open && "rotate-180")}
+        className={cn("size-4 transition-transform duration-(--motion-base)", open && "rotate-180")}
       />
     </Button>
+  );
+}
+
+/** What a `DisclosureButton` that lives somewhere else opens. Folded, it takes no room. */
+export function DisclosureRegion({
+  id,
+  open,
+  className,
+  children,
+}: {
+  id: string;
+  open: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Collapsible open={open} className="has-[>[hidden]]:hidden">
+      <CollapsibleContent id={id} className={className}>
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

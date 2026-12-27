@@ -1,11 +1,15 @@
-import userEvent from "@testing-library/user-event";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/lib/api";
-import { resetServerStateForTests } from "@/lib/server-state";
+import { act, useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { useMe } from "@/lib/session";
 import type { RoleGrantRule } from "@/lib/types";
+import { apiFailure } from "@/test/network";
+import { pageText, setupScreen, text } from "@/test/screen";
 import { GrantRulesOverview } from "./grant-rules-overview";
+
+vi.mock("next/navigation", () => import("@/test/navigation-mock"));
+
+const screen = setupScreen();
+const route = "GET /api/role-grant-rules";
 
 // H8
 
@@ -36,92 +40,67 @@ const rules: RoleGrantRule[] = [
   },
 ];
 
-vi.mock("@/lib/api", () => ({
-  api: {
-    get: vi.fn(() => Promise.resolve(rules)),
-  },
-  ApiError: class ApiError extends Error {},
-}));
-
-const t = (key: string, values?: Record<string, string | number>) => {
-  const template = key === "triggerSourceRoleAssigned" ? "{roleName} is assigned" : key;
-  return values
-    ? Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), template)
-    : template;
-};
-vi.mock("@/lib/i18n", () => ({
-  useLocale: () => ({ t }),
-}));
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
-// jsdom has no ResizeObserver; radix-ui's internal size hook uses one.
-class StubResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+function OverviewToggle() {
+  const me = useMe();
+  const [visible, setVisible] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setVisible(!visible)}>
+        Toggle overview
+      </button>
+      {me && visible && <GrantRulesOverview />}
+    </>
+  );
 }
-(globalThis as typeof globalThis & { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
-  StubResizeObserver as unknown as typeof ResizeObserver;
 
-describe("GrantRulesOverview row navigation", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+describe("GrantRulesOverview", () => {
+  async function openRules() {
+    screen.net.reply(route, rules);
+    await screen.open(<GrantRulesOverview />);
+    await screen.shows("José Labs");
+  }
 
-  beforeEach(async () => {
-    resetServerStateForTests();
-    vi.mocked(api.get).mockClear();
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-
-    await act(async () => {
-      root.render(<GrantRulesOverview />);
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
+  it("reuses the settled HTTP read when the overview is reopened (#1503)", async () => {
+    screen.net.reply(route, rules);
+    await screen.open(<OverviewToggle />);
+    await screen.shows("José Labs");
+    expect(screen.net.requests(route)).toHaveLength(1);
+    await screen.click("button", "Toggle overview");
+    expect(pageText()).not.toContain("José Labs");
+    await screen.click("button", "Toggle overview");
+    await screen.shows("José Labs");
+    expect(screen.net.requests(route)).toHaveLength(1);
   });
 
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
+  it("shows a failed read and retries the same request", async () => {
+    screen.net.reply(route, () => apiFailure(500, "rejected"));
+    await screen.open(<GrantRulesOverview />);
+    await screen.shows(text("couldNotLoadGrantRules"));
+
+    screen.net.reply(route, rules);
+    await screen.click("button", text("retry"));
+    await screen.shows("José Labs");
+    expect(screen.net.requests(route)).toHaveLength(2);
   });
 
-  it("reuses the settled rule list across remounts (#1503)", async () => {
-    act(() => root.unmount());
-    root = createRoot(container);
-    await act(async () => {
-      root.render(<GrantRulesOverview />);
-    });
-    expect(api.get).toHaveBeenCalledTimes(1);
+  it("names the grant-rule search and matches without case or accent sensitivity", async () => {
+    await openRules();
+    const label = text("allGrantRulesSearchPlaceholder");
+    const search = await screen.find("searchbox", label);
+    await act(async () => screen.user.type(search, "JOSE"));
+    expect(pageText()).toContain("José Labs");
+    expect(pageText()).not.toContain(text("triggerEventSponsorEnterpriseLinked"));
   });
 
-  it("names the grant-rule search independently of its placeholder", () => {
-    const input = document.querySelector<HTMLInputElement>('input[type="search"]');
-    expect(input?.labels?.[0]?.textContent).toBe("allGrantRulesSearchPlaceholder");
-  });
-
-  it("searches rule fields without case or accent sensitivity", async () => {
-    const input = document.querySelector<HTMLInputElement>('input[type="search"]')!;
-    const user = userEvent.setup();
-    await act(async () => user.type(input, "JOSE"));
-    expect(document.body.textContent).toContain("José Labs");
-    expect(document.querySelectorAll("ul > li")).toHaveLength(1);
-  });
-
-  it("links each rule to its own role's Rules view", () => {
-    const links = [...document.body.querySelectorAll("a")];
-    const eventDirectorRow = links.find((a) => a.textContent?.includes("Event Director"));
-    expect(eventDirectorRow?.getAttribute("href")).toBe("/permissions/42?tab=grantRules");
-  });
-
-  it("renders a role-assignment-triggered rule's label from its source role, not a raw trigger_event", () => {
-    expect(document.body.textContent).toContain("Event Director is assigned");
-  });
-
-  it("still renders a domain trigger_event rule's translated label", () => {
-    expect(document.body.textContent).toContain("triggerEventSponsorEnterpriseLinked");
+  it("labels the triggers and links each rule to its role's Rules view", async () => {
+    await openRules();
+    const source = text("triggerSourceRoleAssigned", { roleName: "Event Director" });
+    const domain = text("triggerEventSponsorEnterpriseLinked");
+    expect((await screen.find("link", new RegExp(source))).getAttribute("href")).toBe(
+      "/permissions/42?tab=grantRules",
+    );
+    expect((await screen.find("link", new RegExp(domain))).getAttribute("href")).toBe(
+      "/permissions/9?tab=grantRules",
+    );
   });
 });

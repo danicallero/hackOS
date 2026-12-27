@@ -31,8 +31,7 @@ export default function StaffProjectPage() {
   const { t } = useLocale();
   const { can, canAny, me } = useSessionContext();
   const allowed =
-    canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
-    Boolean(me?.isEnterpriseJudge || me?.isSponsorRep);
+    canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) || Boolean(me?.isSponsorRep);
   const resource = useServerResource(
     ["project", id, "staff"],
     (signal) => api.get<NativeProject>(`/api/repos/${id}`, { signal }),

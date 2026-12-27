@@ -189,7 +189,6 @@ export function AnnotatedSection({ title, children }: { title?: ReactNode; child
   return (
     <section
       aria-labelledby={title ? id : undefined}
-      data-enter=""
       className={cn(
         "grid min-w-0 gap-3 border-t pt-(--space-within-section) first:border-t-0 first:pt-0",
         "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-x-(--column-gap)",

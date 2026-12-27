@@ -465,9 +465,8 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
     const sharedQueueGroupIds = queueGroupIds.slice(0, options.sharedQueues);
     await client.query(
-      `INSERT INTO enterprise_judges (enterprise_id, user_id, added_by)
-       SELECT $1, unnest($2::int[]), $3`,
-      [enterpriseId, judges, operators[0]],
+      `INSERT INTO sponsors (enterprise_id, user_id) SELECT $1, unnest($2::int[])`,
+      [enterpriseId, judges],
     );
 
     const roomRows = await client.query<{ id: number }>(

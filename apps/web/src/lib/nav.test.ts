@@ -23,7 +23,6 @@ import {
 function contextFor(
   capabilities: Capability[],
   associations: {
-    isEnterpriseJudge?: boolean;
     isSponsorRep?: boolean;
     isPureApplicant?: boolean;
     hasProject?: boolean;
@@ -35,7 +34,6 @@ function contextFor(
   return {
     can,
     canAny: (...cs: Capability[]) => cs.some(can),
-    isEnterpriseJudge: associations.isEnterpriseJudge ?? false,
     isSponsorRep: associations.isSponsorRep ?? false,
     isPureApplicant: associations.isPureApplicant ?? false,
     hasProject: associations.hasProject ?? true,
@@ -111,25 +109,17 @@ describe("accounts without current role-derived event access", () => {
     expect(hrefs({ isPureApplicant: false, hasGallery: false })).toContain("/my-project");
   });
 
-  it("a room judge or sponsor rep still keeps operational workspaces, but not event-only personal nav", () => {
-    const judge = contextFor([], { isEnterpriseJudge: true, isPureApplicant: true });
+  it("a sponsor rep still keeps operational workspaces, but not event-only personal nav", () => {
     const sponsor = contextFor([], { isSponsorRep: true, isPureApplicant: true });
     const visible = (ctx: NavVisibilityContext) =>
       PERSONAL_NAV.filter((item) => isNavItemVisible(item, ctx)).map((item) => item.href);
-    expect(visible(judge)).toEqual([
-      "/event",
-      "/my-project",
-      "/my-applications",
-      "/settings/profile",
-    ]);
     expect(visible(sponsor)).toEqual([
       "/event",
       "/my-project",
       "/my-applications",
       "/settings/profile",
     ]);
-    expect(visibleWorkspaceIds(judge)).toContain("judging");
-    expect(visibleWorkspaceIds(sponsor)).toContain("companies");
+    expect(visibleWorkspaceIds(sponsor)).toEqual(expect.arrayContaining(["judging", "companies"]));
   });
 });
 
@@ -171,30 +161,12 @@ describe("personal projects (issue #424, #852)", () => {
   });
 });
 
-describe("participant + judge (H8/H55)", () => {
-  const ctx = contextFor([], { isEnterpriseJudge: true });
-
-  it("keeps the personal queue and gains Live judging without any capability grant", () => {
-    expect(visibleWorkspaceIds(ctx)).toEqual(expect.arrayContaining(["people", "judging"]));
-  });
-
-  it("does not unlock queue operations, which requires an actual capability, not the judge association alone", () => {
-    expect(visibleHrefs(ctx)).not.toContain("/queue");
-  });
-
-  it("does not unlock unrelated workspaces (companies, control, configuration)", () => {
-    for (const id of ["companies", "control", "eventSetup"]) {
-      expect(visibleWorkspaceIds(ctx)).not.toContain(id);
-    }
-  });
-});
-
 describe("nav offers only what the page admits (H8)", () => {
   it("does not offer project management to a judge:panel holder without a room", () => {
     expect(visibleHrefs(contextFor([CAPABILITIES.JUDGE_PANEL]))).not.toContain("/projects");
-    expect(
-      visibleHrefs(contextFor([CAPABILITIES.JUDGE_PANEL], { isEnterpriseJudge: true })),
-    ).toContain("/projects");
+    expect(visibleHrefs(contextFor([CAPABILITIES.JUDGE_PANEL], { isSponsorRep: true }))).toContain(
+      "/projects",
+    );
   });
 
   it("offers project management to project editors, as the page does", () => {
@@ -206,12 +178,18 @@ describe("nav offers only what the page admits (H8)", () => {
   });
 });
 
-describe("sponsor representative + judge (H8/H55)", () => {
-  const ctx = contextFor([], { isEnterpriseJudge: true, isSponsorRep: true });
+describe("sponsor representative, who judges (H8/H46/H55)", () => {
+  const ctx = contextFor([], { isSponsorRep: true });
 
   it("sees the union of the sponsor and judging workspaces, not just one", () => {
     const ids = visibleWorkspaceIds(ctx);
     expect(ids).toEqual(expect.arrayContaining(["companies", "judging", "people"]));
+  });
+
+  it("does not unlock unrelated workspaces (control, configuration)", () => {
+    for (const id of ["control", "eventSetup"]) {
+      expect(visibleWorkspaceIds(ctx)).not.toContain(id);
+    }
   });
 
   it("does not gain rooms via the sponsor association alone (queue:admin only)", () => {
@@ -452,8 +430,7 @@ describe("one name per destination (issue #297)", () => {
 
 describe("cross-capability navigation in every locale (issue #303)", () => {
   const accounts = [
-    ["participant + judge", contextFor([], { isEnterpriseJudge: true })],
-    ["sponsor + judge", contextFor([], { isEnterpriseJudge: true, isSponsorRep: true })],
+    ["sponsor representative", contextFor([], { isSponsorRep: true })],
     ["admin", contextFor([CAPABILITIES.ADMIN_ALL])],
   ] as const;
   const checks: Array<[string, NavVisibilityContext, (typeof LANGS)[number]]> = accounts.flatMap(

@@ -39,8 +39,8 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     expect(screen.net.sent.filter(({ path }) => path.startsWith("/api/queue"))).toEqual([]);
   });
 
-  it("opens for a sponsor's judge without any capability", async () => {
-    await screen.open(desk, [], { isEnterpriseJudge: true });
+  it("opens for a company's member without any capability", async () => {
+    await screen.open(desk, [], { isSponsorRep: true });
     await screen.shows("Team 21");
     expect(pageText()).not.toContain(text("judgingAccessDeniedDesc"));
   });
@@ -206,27 +206,20 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
   });
 
   it("sends a company to its own queues only", async () => {
-    const rep = { isSponsorRep: true, isEnterpriseJudge: true };
+    const rep = { isSponsorRep: true };
     screen.net.reply("GET /api/queue/groups", { groups: [{ id: 3 }] });
     await screen.open(desk, [], rep);
     await screen.until(() => expect(queueLinks()).toEqual(["/queue/queues/3"]));
   });
 
-  it("hides it from a company in another one's room, and from who only judges", async () => {
+  it("hides it from a company in another one's room", async () => {
     screen.net.reply("GET /api/queue/groups", { groups: [{ id: 4 }] });
-    await screen.open(desk, [], { isSponsorRep: true, isEnterpriseJudge: true });
+    await screen.open(desk, [], { isSponsorRep: true });
     await screen.until(() =>
       expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(true),
     );
     await screen.shows("Team 21");
     expect(queueLinks()).toEqual([]);
-  });
-
-  it("neither offers it nor asks for the queues to a judge without a company", async () => {
-    await screen.open(desk, [], { isEnterpriseJudge: true });
-    await screen.shows("Team 21");
-    expect(queueLinks()).toEqual([]);
-    expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(false);
   });
 });
 
