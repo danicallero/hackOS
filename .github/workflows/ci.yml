@@ -323,6 +323,7 @@ jobs:
       # The production server compiles nothing at request time, so two workers
       # fit the four-CPU runner (the dev server needed one).
       E2E_WORKERS: 2
+      E2E_GALLERY_API_PORT: 3100
       E2E_WEB_URL: http://localhost:3101
     steps:
       - name: Check out repository
@@ -357,6 +358,7 @@ jobs:
       - name: Build and start the production web server
         shell: bash
         run: |
+          export API_URL="http://127.0.0.1:$E2E_GALLERY_API_PORT"
           mkdir -p artifacts
           nohup bash -c '
             if pnpm --filter @hackos/web build > artifacts/next-build.log 2>&1; then

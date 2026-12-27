@@ -160,6 +160,8 @@ export interface QueueLiveLabels {
   called?: string;
   /** "Estimating…" — active placeholder while the ETA is unknown, never an empty value. */
   estimating?: string;
+  /** "Very soon": the wait of a team that is next (`etaMinutes` 0). Optional: added after v1. */
+  soon?: string;
   /** Progress track stage names: "In line", "Called", "In room". Optional. */
   stageInLine?: string;
   stageCalled?: string;
@@ -656,6 +658,7 @@ const QUEUE_LABELS: Record<
     minutes: "min",
     called: "Called",
     estimating: "Estimating…",
+    soon: "Very soon",
     stageInLine: "In line",
     stageCalled: "Called",
     stageInRoom: "In room",
@@ -669,6 +672,7 @@ const QUEUE_LABELS: Record<
     minutes: "min",
     called: "Llamados",
     estimating: "Calculando…",
+    soon: "Muy pronto",
     stageInLine: "En cola",
     stageCalled: "Llamados",
     stageInRoom: "En sala",
@@ -682,6 +686,7 @@ const QUEUE_LABELS: Record<
     minutes: "min",
     called: "Chamados",
     estimating: "Calculando…",
+    soon: "Moi pronto",
     stageInLine: "Na cola",
     stageCalled: "Chamados",
     stageInRoom: "Na sala",

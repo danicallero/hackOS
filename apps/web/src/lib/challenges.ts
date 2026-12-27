@@ -13,7 +13,6 @@ export type TranslatedText = string | I18nText | Partial<Record<string, string>>
 
 export interface Challenge {
   id: number;
-  author?: number;
   title: TranslatedText;
   title_i18n: I18nText | null;
   description: TranslatedText;

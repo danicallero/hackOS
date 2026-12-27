@@ -11,6 +11,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -386,6 +387,11 @@ export default function ApplicationDetailPage() {
                         />
                       )}
                     </FormRowsVariant>
+                    <AuditHistory
+                      kind="application"
+                      id={id}
+                      className="pt-(--space-within-section)"
+                    />
                   </div>
                 </div>
               </TabsContent>
