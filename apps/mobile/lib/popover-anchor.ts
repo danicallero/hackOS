@@ -13,11 +13,15 @@ export function anchorTag(anchor: PopoverAnchor): number | undefined {
   return Platform.OS === "ios" && view ? (findNodeHandle(view) ?? undefined) : undefined;
 }
 
-function anchorRect(anchor: PopoverAnchor): Promise<Sharing.SharingOptions["anchor"]> {
-  if (Platform.OS !== "ios" || !anchor) return Promise.resolve(undefined);
-  return new Promise((resolve) => {
-    anchor.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }));
-  });
+// Fabric answers before returning, and never answers for a view that has left the screen.
+function anchorRect(anchor: PopoverAnchor): Sharing.SharingOptions["anchor"] {
+  let rect: Sharing.SharingOptions["anchor"];
+  if (Platform.OS === "ios") {
+    anchor?.measureInWindow((x, y, width, height) => {
+      rect = { x, y, width, height };
+    });
+  }
+  return rect;
 }
 
 export async function shareFile(
@@ -25,5 +29,5 @@ export async function shareFile(
   options: Omit<Sharing.SharingOptions, "anchor">,
   anchor: PopoverAnchor,
 ): Promise<void> {
-  await Sharing.shareAsync(uri, { ...options, anchor: await anchorRect(anchor) });
+  await Sharing.shareAsync(uri, { ...options, anchor: anchorRect(anchor) });
 }
