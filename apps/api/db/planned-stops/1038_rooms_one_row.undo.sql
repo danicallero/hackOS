@@ -187,4 +187,6 @@ ALTER TABLE public.rooms
   DROP COLUMN queue_assigned_by, DROP COLUMN max_in_waiting_area;
 ALTER TABLE public.queue_groups DROP CONSTRAINT queue_groups_id_enterprise_unique;
 
-DELETE FROM public._migrations WHERE name = '1038_rooms_one_row.sql';
+-- 1042 drops queue_group_pace(), which this file and 1038 create: it has to run again after 1038.
+DELETE FROM public._migrations
+ WHERE name IN ('1038_rooms_one_row.sql', '1042_drop_queue_group_pace.sql');

@@ -623,11 +623,10 @@ async function invalidationChallengeIds(
   const { rows: relatedRows } = await pool.query<{ id: number }>(
     `SELECT c.id
        FROM challenges c
-       JOIN sponsors s ON s.id = c.author
        JOIN queue_groups qg ON qg.id = $2
       WHERE c.id = ANY($1::int[])
         AND c.is_test_account = $3
-        AND s.enterprise_id = qg.enterprise_id`,
+        AND c.enterprise_id = qg.enterprise_id`,
     [relatedIds, groupId, fixtureMarker],
   );
   return [...challengeIds, ...relatedRows.map((row) => Number(row.id))];

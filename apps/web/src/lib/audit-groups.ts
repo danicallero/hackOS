@@ -1,4 +1,4 @@
-import { type AuditRef, auditAbout } from "@hackos/shared/audit-about";
+import { type AuditRef, auditAbout, auditThings } from "@hackos/shared/audit-about";
 import { auditShownChanges } from "@hackos/shared/audit-sentence";
 import type { AuditRow } from "./notifications";
 
@@ -13,9 +13,18 @@ const GROUP_GAP_MS = 10 * 60_000;
 
 function groupKey(row: AuditRow): string {
   const { person: _, ...about } = { ...auditAbout(row), ...row.about };
+  const things = auditThings(row);
   const actor = row.actor_id ?? row.actor_kind;
   const changes = auditShownChanges(row).map(({ key, before, after }) => [key, before, after]);
-  return JSON.stringify([actor, row.initiated_by, row.entity_type, row.action, about, changes]);
+  return JSON.stringify([
+    actor,
+    row.initiated_by,
+    row.entity_type,
+    row.action,
+    about,
+    things,
+    changes,
+  ]);
 }
 
 export function groupAuditRows(rows: readonly AuditRow[]): AuditGroup[] {

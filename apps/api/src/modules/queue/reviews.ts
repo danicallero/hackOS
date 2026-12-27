@@ -51,8 +51,7 @@ export async function sponsorChallengeIds(
   const { rows } = await db.query<{ id: number }>(
     `SELECT DISTINCT c.id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
       WHERE mine.user_id = $1 AND c.is_test_account = $2`,
     [userId, fixtureMarker],
   );
@@ -66,9 +65,8 @@ export async function challengeSponsorUserIds(
   const { rows } = await db.query<{ user_id: number }>(
     `SELECT DISTINCT mine.user_id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
-      WHERE c.id = $1 AND c.is_test_account = false`,
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
+      WHERE c.id = $1 AND c.is_test_account = false AND mine.user_id IS NOT NULL`,
     [challengeId],
   );
   return rows.map((r) => Number(r.user_id));

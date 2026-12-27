@@ -68,6 +68,7 @@ jest.mock("@/lib/i18n", () => ({
         couldNotSignIn: "Could not sign in",
         incorrectCredentials: "Incorrect email or password.",
         emailNotVerified: "Verify your email first.",
+        accountBeingRemoved: "This account is being removed.",
         signInTitle: "Sign in",
         close: "Close",
         cancel: "Cancel",
@@ -169,6 +170,18 @@ describe("native sign-in UI contract", () => {
     await user.press(screen.getByTestId(UI_TEST_IDS.auth.submit));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/helper-profile"));
     expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it("says an account is being removed (H54)", async () => {
+    mockSignInEmail.mockResolvedValue({
+      error: { status: 403, error: { details: { code: "account_removal_pending" } } },
+    });
+    const user = userEvent.setup();
+    await renderMobile(<SignInScreen />);
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.email), "person@example.com");
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.password), "secret");
+    await user.press(screen.getByTestId(UI_TEST_IDS.auth.submit));
+    expect(await screen.findByText("This account is being removed.")).toBeTruthy();
   });
 
   it("keeps submit discoverable and reports missing credentials beside the fields", async () => {

@@ -202,8 +202,9 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   // #1420: an instant and a zone.
   campaign_delivery: ["schedule"],
   certificate_type: ["name", "title", "body", "name_i18n", "title_i18n", "body_i18n"],
-  university: ["name"],
-  university_degree: ["name"],
+  form_library: ["name", "names"],
+  university: ["name", "names"],
+  university_degree: ["name", "names"],
   food_intolerance: ["label"],
   role: ["name"],
   edition: ["name"],
