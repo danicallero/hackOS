@@ -199,7 +199,7 @@ check constraint requires for this category: `decided_at`, `decided_via`
 (`settings`, `email_link`, `one_click`, `complaint`) and `consented_at`, the last time the
 person gave consent in their settings. Each change is audited as
 `promotional_mail.allowed` or `promotional_mail.stopped` on the person's account
-([audit trail](./audit-trail.md)); repeating a choice records nothing. The
+([audit trail](./audit-trail.md)); repeating a choice records nothing, except a complaint after unsubscribing. The
 first-run prompt refuses the category, so consent is only given in the settings.
 Like other preferences, it belongs to the account and not to an edition.
 
@@ -226,7 +226,8 @@ Like other preferences, it belongs to the account and not to an edition.
 - **Spam complaint:** when the mail service reports that the person marked a
   campaign email as spam, `stopPromotionalMail` takes the consent back. It is
   audited as done by the system, the link cannot undo it, and the person can
-  turn it on again in their settings.
+  turn it on again in their settings. If they had already unsubscribed, the
+  origin becomes `complaint`, so the link cannot undo that either.
 - **An address that does not work:** a permanent bounce of a campaign email sets
   `address_failed_at` through `stopMailToAddress`, for every account with that
   address that has made this choice. The consent stays, but no promotional email goes

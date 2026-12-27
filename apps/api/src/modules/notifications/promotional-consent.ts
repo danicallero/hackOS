@@ -103,7 +103,20 @@ export async function stopPromotionalMail(
   via: WithdrawalOrigin,
 ): Promise<boolean> {
   if (!(await lockActiveUser(db, userId))) return false;
-  return recordChoice(db, userId, false, via);
+  if (await recordChoice(db, userId, false, via)) return true;
+  if (via === "complaint") await sealStop(db, userId);
+  return false;
+}
+
+/** The person had already stopped it. After their complaint, a link must not bring it back. */
+async function sealStop(db: Queryable, userId: number): Promise<void> {
+  const { rowCount } = await db.query(
+    `UPDATE notification_preferences SET decided_via = 'complaint'
+      WHERE user_id = $1 AND category = $2 AND channel = 'email'
+        AND NOT enabled AND decided_via IS DISTINCT FROM 'complaint'`,
+    [userId, PROMOTIONAL_CATEGORY],
+  );
+  if (rowCount) await auditChoice(db, userId, false, false, "complaint");
 }
 
 /**
@@ -129,7 +142,7 @@ export async function undoPromotionalStop(db: Queryable, userId: number): Promis
 
 /**
  * H51, #1420: the address refuses mail for good, so no promotional email goes to it again, whatever
- * account has it. It ends when the account changes to another address (a trigger of migration 1020).
+ * account has it. It ends when the account changes to another address (a trigger of migration 1059).
  * The consent does not change, and neither does any other email.
  */
 export async function stopMailToAddress(db: Queryable, address: string): Promise<void> {
