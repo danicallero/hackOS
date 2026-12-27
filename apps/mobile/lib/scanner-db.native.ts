@@ -774,7 +774,8 @@ export async function findPersonByBadge(
     return { person: result.row ? await personFromRow(result.row) : null, revoked: result.revoked };
   }
   const backup = await loadRosterBackup();
-  if (backup?.revokedBadgeIds?.includes(badgeId)) return { person: null, revoked: true };
+  if (backup && revokedBadgesFromSnapshot(backup).includes(badgeId))
+    return { person: null, revoked: true };
   return {
     person: backup?.people.find((person) => person.badgeId === badgeId) ?? null,
     revoked: false,

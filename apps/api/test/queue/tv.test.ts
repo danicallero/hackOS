@@ -2,6 +2,7 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
+import { pool } from "../../src/db/pool.js";
 import {
   asUser,
   buildTestApp,
@@ -65,6 +66,31 @@ describe("TV manual mode control (H42)", () => {
       broadcastAt: null,
       source: "default",
     });
+  });
+
+  it("records each real change of what the screens show (H53)", async () => {
+    const send = (method: "PATCH" | "DELETE", payload?: object) =>
+      app.inject({ method, url: "/api/tv/mode", headers: asUser(controllerId), payload });
+    const entries = async () =>
+      (
+        await pool.query(
+          `SELECT action, actor_id, before, after FROM audit_log
+            WHERE entity_type = 'event_config' AND action LIKE 'tv%' ORDER BY id DESC LIMIT 3`,
+        )
+      ).rows.reverse();
+    await send("DELETE");
+    const live = { mode: "live", payload: { sponsors: { show: false } } };
+    await send("PATCH", live);
+    await send("PATCH", live);
+    await send("PATCH", { ...live, payload: { sponsors: { show: true } } });
+    await send("DELETE");
+    await send("DELETE");
+    const entry = { actor_id: controllerId };
+    expect(await entries()).toEqual([
+      { ...entry, action: "tv_mode_changed", before: { mode: "rooms" }, after: { mode: "live" } },
+      { ...entry, action: "tv_blocks_changed", before: null, after: null },
+      { ...entry, action: "tv_mode_changed", before: { mode: "live" }, after: { mode: "rooms" } },
+    ]);
   });
 
   it("rejects retired modes and scheduling fields", async () => {

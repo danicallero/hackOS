@@ -59,6 +59,12 @@ export async function dispatchCampaign(signal?: AbortSignal) {
   return { ...(await drainPromotionalOnce(signal)) };
 }
 
+/** One turn of the lane of the tests. */
+export async function dispatchTests() {
+  const { drainEmailTestsOnce } = await import("../../src/modules/notifications/dispatcher.js");
+  return { ...(await drainEmailTestsOnce()) };
+}
+
 export async function outbox() {
   const { rows } = await pool.query(
     `SELECT user_id, category, channel, status, attempts, last_error, payload

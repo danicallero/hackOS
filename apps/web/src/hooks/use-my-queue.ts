@@ -7,6 +7,7 @@ import {
   type QueueEntry,
   type QueueStep,
   queueStepOf,
+  withReadAt,
 } from "@hackos/shared/queue-ladder";
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -34,7 +35,10 @@ export function useMyQueue({ enabled, projectId }: { enabled: boolean; projectId
   const { language } = useLocale();
   const [signals, setSignals] = useState<Record<number, Signal | null>>({});
   const { data } = useLiveQuery(
-    (signal) => api.get<QueueEntry[]>("/api/queue/me", { signal }),
+    async (signal) => {
+      const entries = await api.get<QueueEntry[]>("/api/queue/me", { signal });
+      return Array.isArray(entries) ? withReadAt(entries) : [];
+    },
     REALTIME_SCOPES.PERSONAL,
     [
       EVENTS.USER_QUEUE_PRECALL,
@@ -56,7 +60,7 @@ export function useMyQueue({ enabled, projectId }: { enabled: boolean; projectId
   );
   return useMemo<QueueTurn[]>(
     () =>
-      (Array.isArray(data) ? data : [])
+      (data ?? [])
         .filter((entry) => projectId === undefined || entry.repoId === projectId)
         .map((entry) => ({
           entry: {

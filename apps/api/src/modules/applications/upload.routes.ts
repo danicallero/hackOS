@@ -131,7 +131,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
               AND fv.application_id = r.application_id
             WHERE r.application_id = $2
               AND (($3::int IS NULL AND r.user_id = $1) OR r.id = $3)
-              AND u.account_state = 'active' AND u.anonymized_at IS NULL
+              AND u.account_state = 'active'
             LIMIT 1
             FOR UPDATE OF u, r`,
             [actorId, applicationId, responseId ?? null],

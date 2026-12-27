@@ -91,7 +91,7 @@ export async function prepareEmail(
 ): Promise<() => Promise<void>> {
   const { rows } = await db.query(
     `SELECT email, language FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   const user = rows[0] as { email: string; language: string } | undefined;

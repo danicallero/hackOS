@@ -8,18 +8,19 @@ import {
   buildCertaintyWindows,
   buildPresenceBreakdown,
   buildPresenceIntervals,
-  DEFAULT_SUSPICIOUS_GAP_MS,
   guaranteedPresenceMs,
   isPresentAt,
   type PresenceBreakdownEntry,
   type PresenceEvent,
   totalPresenceMs,
 } from "../../lib/estimate.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import {
   assertFixtureSubjectScope,
   fixtureReadFilter,
   isSyntheticOperator,
 } from "../../lib/fixture-subject-scope.js";
+import { HELP_CHECKPOINTS_SQL } from "../../lib/help-checkpoints.js";
 import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { type AccountRemovalAction, runAccountRemoval } from "../account-removal/removal.js";
@@ -53,7 +54,7 @@ async function databaseNow(client: Queryable = pool): Promise<Date> {
 async function lockActiveParticipant(client: Queryable, userId: number): Promise<void> {
   const { rows } = await client.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -79,7 +80,7 @@ async function lockDoorParticipant(
             badge_assigned_at, account_state, removal_action,
             removal_requires_exit, removal_started_at
        FROM users
-      WHERE id = $1 AND anonymized_at IS NULL
+      WHERE id = $1
         AND (
           account_state = 'active'
           OR ($2::text = 'out'
@@ -135,13 +136,7 @@ async function completePendingRemoval(userId: number, action: AccountRemovalActi
 }
 
 async function certaintyWindowMs(): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT presence_certainty_window_minutes FROM event_config WHERE id = 1`,
-  );
-  return (
-    Number(rows[0]?.presence_certainty_window_minutes ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) *
-    60_000
-  );
+  return (await readEventSettings(pool, "viewed")).presence_certainty_window_minutes * 60_000;
 }
 
 // H24
@@ -342,7 +337,7 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
              JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
             WHERE al.user_id = tl.user_id AND al.logged_at >= tl.scanned_at
            UNION ALL
-           SELECT hc.resolved_at FROM (${HELP_CHECKPOINTS_SQL}) hc
+           SELECT hc.resolved_at FROM (${CURRENT_HELP_CHECKPOINTS_SQL}) hc
             WHERE hc.user_id = tl.user_id AND hc.resolved_at >= tl.scanned_at
          ) s
        ) la ON true
@@ -350,8 +345,7 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
         AND (
           u.account_state = 'active'
           OR (u.account_state = 'removal_pending' AND u.removal_requires_exit = true)
-        )
-        AND u.anonymized_at IS NULL${fixtureFilter}
+        )${fixtureFilter}
       ORDER BY last_signal ASC, tl.user_id`,
   );
   return (
@@ -405,7 +399,7 @@ export async function presenceConflicts(opts: { actorId: number | null }) {
        FROM ordered o
        JOIN users u ON u.id = o.user_id
       WHERE o.kind = 'in' AND o.previous_kind = 'in'
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}
+        AND u.account_state = 'active'${fixtureFilter}
       ORDER BY o.occurred_at DESC, o.id DESC`,
   );
   return (
@@ -432,14 +426,9 @@ export async function presenceConflicts(opts: { actorId: number | null }) {
 // H24
 
 /** H66 */
-const HELP_CHECKPOINTS_SQL = `
-  SELECT requester_id AS user_id, id, resolved_at FROM help_requests
-   WHERE status = 'resolved' AND resolved_at IS NOT NULL AND requester_id IS NOT NULL
-     AND event_key = current_edition()
-  UNION ALL
-  SELECT claimed_by, id, resolved_at FROM help_requests
-   WHERE status = 'resolved' AND resolved_at IS NOT NULL AND claimed_by IS NOT NULL
-     AND event_key = current_edition()`;
+const CURRENT_HELP_CHECKPOINTS_SQL = `
+  SELECT user_id, id, resolved_at FROM (${HELP_CHECKPOINTS_SQL}) checkpoint
+   WHERE event_key = current_edition()`;
 
 const TEST_ACCOUNT_FILTERS = {
   real: " AND u.is_test_account = false",
@@ -456,7 +445,7 @@ async function loadEvents(
   const idCondition = Array.isArray(userIds) ? "= ANY($1)" : "= $1";
   const activeUserExists = (alias: string) =>
     `EXISTS (SELECT 1 FROM users u WHERE u.id = ${alias}.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`;
+          AND u.account_state = 'active'${testAccountFilter})`;
   // Help checkpoints are non-null per user by construction.
   const signalFilter = (alias: string, nullGuard = true) => {
     if (scoped) return `WHERE ${alias}.user_id ${idCondition} AND ${activeUserExists(alias)}`;
@@ -481,7 +470,7 @@ async function loadEvents(
      UNION ALL
      SELECT hc.user_id, extract(epoch from hc.resolved_at) * 1000 AS t, 'help' AS kind,
             NULL::text AS activity_name
-       FROM (${HELP_CHECKPOINTS_SQL}) hc ${helpFilter}`,
+       FROM (${CURRENT_HELP_CHECKPOINTS_SQL}) hc ${helpFilter}`,
     params,
   );
 
@@ -563,7 +552,7 @@ async function loadRoster(
   const fixtureFilter = await fixtureReadFilter(pool, actorId ?? undefined, "u");
   const { rows } = await pool.query(
     `SELECT u.id, u.name, u.surname, u.dni FROM users u
-      WHERE u.id = ANY($1) AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE u.id = ANY($1) AND u.account_state = 'active'
         ${syntheticOperator ? fixtureFilter : "AND u.is_test_account = false"}`,
     [userIds],
   );
@@ -673,13 +662,12 @@ export async function listTimeLogs(userId: number, actorId: number | null) {
             u.name AS scanned_by_name, u.surname AS scanned_by_surname
        FROM time_logs tl
        LEFT JOIN users u ON u.id = tl.scanned_by
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       WHERE tl.user_id = $1
         AND tl.event_key = current_edition()
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = tl.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
       ORDER BY tl.scanned_at ASC, tl.id ASC`,
     [userId],
   );
@@ -1034,34 +1022,31 @@ export async function presenceTimeline(
             u.name AS recorded_by_name, u.surname AS recorded_by_surname
        FROM time_logs tl
        LEFT JOIN users u ON u.id = tl.scanned_by
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       WHERE tl.user_id = $1
         AND tl.event_key = current_edition()
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = tl.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
      UNION ALL
      SELECT al.id, 'activity', 'activity', al.logged_at, a.id, a.name, a.category,
             al.notes, al.logged_by, u.name, u.surname
        FROM activity_logs al
        JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
        LEFT JOIN users u ON u.id = al.logged_by
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       WHERE al.user_id = $1
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = al.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
      UNION ALL
      SELECT hc.id, 'help', 'help', hc.resolved_at, NULL::integer, NULL::text, 'helpdesk',
             NULL::text, NULL::integer, NULL::text, NULL::text
-       FROM (${HELP_CHECKPOINTS_SQL}) hc
+       FROM (${CURRENT_HELP_CHECKPOINTS_SQL}) hc
       WHERE hc.user_id = $1
         AND EXISTS (SELECT 1 FROM users subject
                      WHERE subject.id = hc.user_id
-                       AND subject.account_state = 'active'
-                       AND subject.anonymized_at IS NULL)
+                       AND subject.account_state = 'active')
      ORDER BY occurred_at ASC, id ASC`,
       [userId],
     ),
@@ -1080,7 +1065,7 @@ export async function presenceTimeline(
     ),
     pool.query(
       `SELECT name, surname FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+        WHERE id = $1 AND account_state = 'active'`,
       [userId],
     ),
   ]);

@@ -233,6 +233,12 @@ export const FLUSH_PROP: PropRow = {
   description: "dsPropButtonFlush",
   fixed: true,
 };
+export const ICON_ONLY_PROP: PropRow = {
+  name: "iconOnly",
+  type: '"phone"',
+  description: "dsPropButtonIconOnly",
+  fixed: true,
+};
 const sizeProp = (values: readonly string[], initial: string): PropRow => ({
   name: "size",
   type: union(values),
@@ -277,6 +283,7 @@ export const LINK_BUTTON_DOC: ComponentDoc = {
   props: [
     ...DESTINATION_PROPS,
     FLUSH_PROP,
+    ICON_ONLY_PROP,
     sizeProp(
       BUTTON_SIZES.filter((size) => !size.startsWith("icon")),
       "default",

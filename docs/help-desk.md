@@ -168,7 +168,9 @@ collapsible sections — **Claimed by you** (`claim.helper.userId === me.id`),
 (1-based among all open requests).
 
 **Editing (H64).** The requester can `PATCH` an open request
-(same fields and validation as creation). The row is locked `FOR UPDATE`, so a
+(same fields and validation as creation; `challengeId` and `preferSponsor` keep
+their stored value when left out, and clearing the challenge also clears the
+sponsor preference). The row is locked `FOR UPDATE`, so a
 simultaneous claim and edit serialize: an edit after a claim answers 409
 `help_request_already_claimed`, a claim after an edit takes the edited request.
 Editing sets `queued_at = now()` (end of the queue; `created_at` is unchanged),
@@ -269,7 +271,7 @@ managers otherwise get the whole catalog. Only eligible helpers create areas
 
 By default only people with event access may open a request (403 otherwise).
 `PUT /api/helpdesk/schedule` takes `eventAccessOnly` (omitted keeps the stored
-value, `event_config.helpdesk_event_access_only`, migration `0804`); `false` lets
+value, `editions.helpdesk_event_access_only`); `false` lets
 any account holding `helpdesk:request` ask. The switch is at the top of
 Help desk › Hours and is audited with the opening windows.
 

@@ -59,7 +59,6 @@ async function bringInWithTeamWaiting(schedule: { targetSeconds: number; minutes
     schedule.targetSeconds,
   ]);
   const waiting = await createRepoWithTeam();
-  await pool.query("UPDATE repos SET eligibility_override=true");
   await enqueueRepo(challenge, waiting.repoId, 2);
   await pool.query(
     "UPDATE queue_settings SET schedule_end_at=now()+make_interval(mins => $1) WHERE id=1",
@@ -229,20 +228,11 @@ describe("presentation clock #926/#927", () => {
     expect((await action("complete")).statusCode).toBe(200);
     expect((await action("resume-timer")).statusCode).toBe(409);
   });
-  it("starts with the group target when the room pace cannot be computed", async () => {
-    await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
-    expect((await action("bring-in")).statusCode).toBe(200);
-    await pool.query("DELETE FROM room_queue_state WHERE room_id=$1", [room]);
-    const started = await action("start");
-    expect(started.statusCode, started.body).toBe(200);
-    expect(started.json().presentation_total_seconds).toBe(360);
-  });
-
   it("logs an unexpected pace failure and still starts with the group target", async () => {
     await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
     expect((await action("bring-in")).statusCode).toBe(200);
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    await pool.query("ALTER FUNCTION queue_group_pace RENAME TO queue_group_pace_off");
+    await pool.query("ALTER FUNCTION queue_group_timing RENAME TO queue_group_timing_off");
     try {
       const started = await action("start");
       expect(started.statusCode, started.body).toBe(200);
@@ -252,7 +242,7 @@ describe("presentation clock #926/#927", () => {
         expect.any(Error),
       );
     } finally {
-      await pool.query("ALTER FUNCTION queue_group_pace_off RENAME TO queue_group_pace");
+      await pool.query("ALTER FUNCTION queue_group_timing_off RENAME TO queue_group_timing");
       logged.mockRestore();
     }
   });

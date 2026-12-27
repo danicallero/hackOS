@@ -68,16 +68,21 @@ async function unpublishedWinnerFields(
   return isTitled ? [] : ["prize"];
 }
 
+async function projectsNamed(db: Queryable, name: string): Promise<number[]> {
+  const { rows } = await db.query<{ id: number; name: string }>(
+    `SELECT id, name FROM repos
+      WHERE event_key = current_edition() AND submission_status = 'submitted'
+        AND NOT is_test_account`,
+  );
+  return rows.filter((project) => words(project.name) === words(name)).map(({ id }) => id);
+}
+
+/** Whether the result is public is another question: a piece can be made before it is. */
 async function unpublishedMemberFields(
   db: Queryable,
   { project = "", members = "" }: Fields,
 ): Promise<string[]> {
-  const winners = await visibleWinnerRows(db, null);
-  const projects = winners.filter(({ repoName }) => words(repoName) === words(project));
-  const names = await publicTeamNames(
-    db,
-    projects.map(({ repoId }) => repoId),
-  );
+  const names = await publicTeamNames(db, await projectsNamed(db, project));
   return onlyNames(members, names) ? [] : ["members"];
 }
 
@@ -85,6 +90,11 @@ const CHECKS: Record<CampaignPublicFact, (db: Queryable, fields: Fields) => Prom
   winners: unpublishedWinnerFields,
   "member-names": unpublishedMemberFields,
 };
+
+export interface UnpublishedField {
+  name: string;
+  fact: CampaignPublicFact;
+}
 
 /**
  * #1420, H60, H18: the fields of a piece that tell a result or a name an anonymous visitor cannot
@@ -95,10 +105,11 @@ export async function unpublishedFields(
   db: Queryable,
   template: CampaignTemplateSpec,
   fields: Fields,
-): Promise<string[]> {
-  const found: string[] = [];
+): Promise<UnpublishedField[]> {
+  const found: UnpublishedField[] = [];
   for (const fact of campaignRevealedFacts(template, fields)) {
-    found.push(...(await CHECKS[fact](db, fields)));
+    const names = await CHECKS[fact](db, fields);
+    found.push(...names.map((name) => ({ name, fact })));
   }
   return found;
 }

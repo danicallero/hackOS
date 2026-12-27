@@ -120,12 +120,10 @@ describe("id param schemas", () => {
 });
 
 describe("sql predicates", () => {
-  it("liveUserSql keeps only active, non-anonymized accounts", async () => {
+  it("liveUserSql keeps only active accounts", async () => {
     const live = await createUser();
     const pending = await createUser();
-    const anonymized = await createUser();
     await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [pending]);
-    await pool.query(`UPDATE users SET anonymized_at = now() WHERE id = $1`, [anonymized]);
     const { rows } = await pool.query(`SELECT u.id FROM users u WHERE ${liveUserSql("u")}`);
     expect(rows.map((r) => r.id)).toEqual([live]);
   });

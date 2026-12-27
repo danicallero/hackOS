@@ -1,6 +1,6 @@
 /**
  * Shared SQL fragments for the two account partitions every read has to respect:
- * live accounts (not removed or anonymized) and the synthetic review-fixture
+ * live accounts (not being removed) and the synthetic review-fixture
  * partition (`is_test_account`, H54). Aliases are code, never user input.
  */
 
@@ -10,10 +10,9 @@ function ident(alias: string): string {
   return alias;
 }
 
-/** A live account: active and not anonymized. Replaces the hand-written pair. */
+/** H54: removing or anonymizing an account deletes its row, so the state alone says it is live. */
 export function liveUserSql(alias = "u"): string {
-  const a = ident(alias);
-  return `${a}.account_state = 'active' AND ${a}.anonymized_at IS NULL`;
+  return `${ident(alias)}.account_state = 'active'`;
 }
 
 export function fixtureSideSql(alias: string, synthetic: boolean): string {

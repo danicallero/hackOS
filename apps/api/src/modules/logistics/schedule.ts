@@ -5,7 +5,11 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { LANGS, type Language } from "@hackos/shared/locale";
 import type { AttendanceKind } from "@hackos/shared/onboarding";
 import type { I18nText } from "@hackos/shared/questions";
-import { placeToForm } from "@hackos/shared/schedule-form";
+import {
+  placeToForm,
+  type ScheduleTranslationChanges,
+  type ScheduleTranslations,
+} from "@hackos/shared/schedule-form";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -24,6 +28,7 @@ import { roleAudienceTagsForUsers } from "../access/role-audiences.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import { assertRsvpRoles, validateRsvpSettings } from "../rsvps/settings.js";
 import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
+import { editScheduleTexts, mergeTranslations, scheduleTextsOf } from "./schedule-language.js";
 import { copySlotToActivity, unplaceActivity } from "./sponsor-activity-sync.js";
 
 const SCHEDULE_COLUMNS =
@@ -35,13 +40,6 @@ const CLAIM_HOLDER = `(SELECT jsonb_build_object('id', e.id, 'name', e.name) FRO
 function claimedBy(row: Record<string, unknown>) {
   return (row.claimed_by ?? null) as { id: number; name: string } | null;
 }
-
-/**
- * H50: `primaryLanguage` comes from the author's account language, so translation auto-detects
- * the source rather than trusting it.
- */
-export type ScheduleTranslation = { title?: string; description?: string | null };
-export type ScheduleTranslations = Partial<Record<Language, ScheduleTranslation>>;
 
 /** H25, H26: meal-ness is decided by `isMealActivityKind`, never a hardcoded 'meal'. */
 function toActivityCategory(type: string | null): string {
@@ -121,6 +119,8 @@ export interface SchedulePatch {
   notes?: string | null;
   liveActivityAudience?: boolean;
   titleLanguage?: Language;
+  /** Each language replaces what it had; null removes it (H50). */
+  translations?: ScheduleTranslationChanges;
   /** Omitted keeps the list. */
   speakerUserIds?: number[];
   /** Omitted keeps the list. */
@@ -280,7 +280,7 @@ export async function loadScheduleLinks(
               COALESCE(ent.list, '[]'::jsonb) AS enterprises
          FROM schedule_speakers ss
          JOIN users u ON u.id = ss.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
          LEFT JOIN user_public_profiles p ON p.user_id = u.id
          LEFT JOIN LATERAL (
            SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name) ORDER BY m.sp_id) AS list
@@ -359,7 +359,7 @@ async function replaceScheduleLinks(
     const ids = [...new Set(links.speakerUserIds)];
     if (ids.length > 0) {
       const { rows } = await client.query<{ id: number }>(
-        `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL`,
+        `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active'`,
         [ids],
       );
       const known = new Set(rows.map((r) => Number(r.id)));
@@ -422,7 +422,7 @@ async function loadOwnersByScheduleId(ids: number[]): Promise<Map<number, Schedu
       FROM schedule_owners so
        LEFT JOIN users u ON u.id = so.user_id
       WHERE so.schedule_id = ANY($1::int[])
-        AND (so.user_id IS NULL OR (u.account_state = 'active' AND u.anonymized_at IS NULL))`,
+        AND (so.user_id IS NULL OR u.account_state = 'active')`,
     [ids],
   );
   for (const row of ownerRows as Record<string, unknown>[]) {
@@ -505,7 +505,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
     input.location,
     input.locationI18n,
   );
-  // H50: the author's account language.
+  // H50: released apps say nothing, so their account language is assumed.
   const primaryLanguage =
     input.titleLanguage ?? (actorId == null ? "es" : await getUserLanguage(actorId));
   const created = await withTransaction(async (client) => {
@@ -571,40 +571,12 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
   return created.withLinks;
 }
 
-/**
- * H50: the edit form edits `title` in the viewer's language, so the previous primary text is
- * kept as a translation instead of being lost (docs/notifications.md).
- */
-function reanchorPrimaryLanguage(
-  current: Record<string, unknown>,
-  actorLanguage: Language | null,
-  patchHasTitle: boolean,
-): {
-  primaryLanguage: Language;
-  titleI18n: Record<string, string>;
-  descriptionI18n: Record<string, string | null>;
-} {
-  const oldPrimary = current.primary_language as Language;
-  const titleI18n = { ...((current.title_i18n as Record<string, string> | null) ?? {}) };
-  const descriptionI18n = {
-    ...((current.description_i18n as Record<string, string | null> | null) ?? {}),
-  };
-  if (!patchHasTitle || actorLanguage === null || actorLanguage === oldPrimary) {
-    return { primaryLanguage: oldPrimary, titleI18n, descriptionI18n };
-  }
-  titleI18n[oldPrimary] = current.title as string;
-  descriptionI18n[oldPrimary] = (current.description as string | null) ?? null;
-  delete titleI18n[actorLanguage];
-  delete descriptionI18n[actorLanguage];
-  return { primaryLanguage: actorLanguage, titleI18n, descriptionI18n };
-}
-
 type ScheduleRow = Record<string, unknown>;
 
 function mergeSchedulePatch(
   current: ScheduleRow,
   patch: SchedulePatch,
-  actorLanguage: Language | null,
+  assumedLanguage: Language | null,
 ) {
   const keepUnlessSet = <T>(next: T | undefined, stored: unknown) =>
     next === undefined ? stored : next;
@@ -638,8 +610,6 @@ function mergeSchedulePatch(
     patch.locationI18n,
   );
   return {
-    title: patch.title ?? current.title,
-    description: keepUnlessSet(patch.description, current.description),
     location: location.text,
     locationI18n: location.translations,
     type,
@@ -655,7 +625,13 @@ function mergeSchedulePatch(
     guestSpeakers: patch.guestSpeakers ?? current.guest_speakers,
     sponsorSlot,
     sponsorReference,
-    ...reanchorPrimaryLanguage(current, actorLanguage, patch.title !== undefined),
+    ...editScheduleTexts(scheduleTextsOf(current), {
+      title: patch.title,
+      description: patch.description,
+      language: patch.titleLanguage,
+      assumedLanguage,
+      translations: patch.translations,
+    }),
   };
 }
 
@@ -666,9 +642,7 @@ export async function applyScheduleUpdate(
   patch: SchedulePatch,
   dropTranslations: ("title" | "description")[] = [],
 ) {
-  // The client names the language when the single filled one is not the editor's own.
-  const actorLanguage =
-    patch.titleLanguage ?? (actorId == null ? null : await getUserLanguage(actorId));
+  const assumedLanguage = actorId == null ? null : await getUserLanguage(actorId);
   const current = await client.query(
     `SELECT ${SCHEDULE_COLUMNS}
          FROM schedule WHERE id = $1 FOR UPDATE`,
@@ -680,7 +654,7 @@ export async function applyScheduleUpdate(
       code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
     });
   const before = { ...serialize(current.rows[0]), ...(await currentLinkIds(client, id)) };
-  const next = mergeSchedulePatch(current.rows[0], patch, actorLanguage);
+  const next = mergeSchedulePatch(current.rows[0], patch, assumedLanguage);
   if (dropTranslations.includes("title")) next.titleI18n = {};
   if (dropTranslations.includes("description")) next.descriptionI18n = {};
   if (patch.audiences) await assertAudienceRoles(client, patch.audiences);
@@ -737,7 +711,7 @@ export async function applyScheduleUpdate(
   const plain = serialize(rows[0]);
   const after = { ...plain, ...(await currentLinkIds(client, id)) };
   await mirrorToLinkedActivity(client, id, after);
-  await copySlotToActivity(client, actorId, id);
+  await copySlotToActivity(client, id);
   await audit(client, {
     actorId,
     entityType: "schedule",
@@ -829,7 +803,7 @@ export async function deleteScheduleItem(actorId: number | null, id: number) {
       `UPDATE activities SET category = 'archived', requires_scan = false WHERE schedule_id = $1`,
       [id],
     );
-    await unplaceActivity(client, actorId, id);
+    const sponsorActivityId = await unplaceActivity(client, id);
     const { rows } = await client.query(
       `DELETE FROM schedule
         WHERE id = $1
@@ -846,7 +820,10 @@ export async function deleteScheduleItem(actorId: number | null, id: number) {
       entityType: "schedule",
       entityId: id,
       action: "delete",
-      before: serialize(rows[0]),
+      before: {
+        ...serialize(rows[0]),
+        ...(sponsorActivityId === null ? {} : { sponsorActivityId }),
+      },
     });
   });
   await emitScheduleChanged({ action: "delete", id });
@@ -879,39 +856,45 @@ export async function applyScheduleTranslations(
     undefined,
     locationI18n,
   );
-  const nextTitleI18n = { ...before.titleI18n } as Record<string, string>;
-  const nextDescriptionI18n = { ...before.descriptionI18n } as Record<string, string | null>;
-  for (const [lang, translation] of Object.entries(translations) as [
-    Language,
-    ScheduleTranslation,
-  ][]) {
-    if (translation.title !== undefined) nextTitleI18n[lang] = translation.title;
-    if (translation.description !== undefined) nextDescriptionI18n[lang] = translation.description;
-  }
+  const next = mergeTranslations(scheduleTextsOf(current.rows[0]), translations);
   const { rows } = await client.query(
     `UPDATE schedule
-        SET title_i18n = $2, description_i18n = $3, location = $4, location_i18n = $5
+        SET title_i18n = $2, description_i18n = $3, location = $4, location_i18n = $5,
+            title = $6, description = $7
         WHERE id = $1
         RETURNING ${SCHEDULE_COLUMNS}`,
-    [id, nextTitleI18n, nextDescriptionI18n, location.text, location.translations],
+    [
+      id,
+      next.titleI18n,
+      next.descriptionI18n,
+      location.text,
+      location.translations,
+      next.title,
+      next.description,
+    ],
   );
   const after = serialize(rows[0]);
   await client.query(
-    `UPDATE activities SET name_i18n = $2, description_i18n = $3 WHERE schedule_id = $1`,
-    [id, after.titleI18n, after.descriptionI18n],
+    `UPDATE activities SET name_i18n = $2, description_i18n = $3, name = $4, description = $5
+      WHERE schedule_id = $1`,
+    [id, after.titleI18n, after.descriptionI18n, after.title, after.description],
   );
-  await copySlotToActivity(client, actorId, id);
+  await copySlotToActivity(client, id);
   await audit(client, {
     actorId,
     entityType: "schedule",
     entityId: id,
     action: "update_translations",
     before: {
+      title: before.title,
+      description: before.description,
       titleI18n: before.titleI18n,
       descriptionI18n: before.descriptionI18n,
       locationI18n: before.locationI18n,
     },
     after: {
+      title: after.title,
+      description: after.description,
       titleI18n: after.titleI18n,
       descriptionI18n: after.descriptionI18n,
       locationI18n: after.locationI18n,
@@ -1045,7 +1028,7 @@ export async function listScheduleOwnerCandidates(
   const { rows } = await pool.query(
     `SELECT id, email, name, surname
        FROM users
-      WHERE account_state = 'active' AND anonymized_at IS NULL
+      WHERE account_state = 'active'
         AND ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$1")}
       ORDER BY name ASC NULLS LAST, surname ASC NULLS LAST, email ASC
       LIMIT $2`,
@@ -1061,7 +1044,7 @@ export async function listScheduleOwners(scheduleId: number): Promise<ScheduleOw
       FROM schedule_owners so
        LEFT JOIN users u ON u.id = so.user_id
       WHERE so.schedule_id = $1
-        AND (so.user_id IS NULL OR (u.account_state = 'active' AND u.anonymized_at IS NULL))
+        AND (so.user_id IS NULL OR u.account_state = 'active')
       ORDER BY COALESCE(u.name, so.free_text_name) NULLS LAST, u.email`,
     [scheduleId],
   );
@@ -1087,7 +1070,7 @@ export async function addScheduleOwner(
   if ("userId" in input) {
     const { userId } = input;
     const { rows: userRows } = await pool.query(
-      `SELECT id FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      `SELECT id FROM users WHERE id = $1 AND account_state = 'active'`,
       [userId],
     );
     if (!userRows[0]) throw new NotFoundError("User not found", { userId });
@@ -1106,7 +1089,7 @@ export async function addScheduleOwner(
     return withTransaction(async (client) => {
       const { rows: activeUserRows } = await client.query(
         `SELECT id FROM users
-          WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+          WHERE id = $1 AND account_state = 'active'
           FOR SHARE`,
         [userId],
       );
@@ -1119,7 +1102,7 @@ export async function addScheduleOwner(
       );
       const { rows: userRow } = await client.query(
         `SELECT name, surname, email FROM users
-          WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+          WHERE id = $1 AND account_state = 'active'`,
         [userId],
       );
       const owner = serializeOwner({ ...rows[0], ...userRow[0] });
@@ -1215,7 +1198,7 @@ export async function attendeeScheduleAudiencesForUsers(
   if (userIds.length === 0) return result;
   const { rows } = await db.query<{ id: number }>(
     `SELECT id FROM users
-      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = ANY($1::int[]) AND account_state = 'active'`,
     [userIds],
   );
   const roleTags = await roleAudienceTagsForUsers(userIds, db);
@@ -1348,7 +1331,7 @@ export async function listScheduleForAudiences(
          OR EXISTS (SELECT 1 FROM schedule_speakers ss
                       JOIN sponsors sp ON sp.user_id = ss.user_id
                       JOIN users su ON su.id = ss.user_id
-                       AND su.account_state = 'active' AND su.anonymized_at IS NULL
+                       AND su.account_state = 'active'
                      WHERE ss.schedule_id = schedule.id AND sp.enterprise_id = $3))
       ORDER BY starts_at ASC, id ASC`,
     [Array.from(caller.audiences), caller.isStaff, filter.enterpriseId ?? null],

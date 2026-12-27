@@ -1,19 +1,16 @@
 "use client";
 
 import type { I18nText } from "@hackos/shared/questions";
+import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { MultilingualInput } from "@/components/common/multilingual-input";
-import {
-  DialogProperty,
-  NumberProperty,
-  Property,
-  PropertyList,
-} from "@/components/common/property-list";
+import { DialogProperty, Property, PropertyList } from "@/components/common/property-list";
 import { PublicationProperties } from "@/components/common/publication-properties";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { TrackTiming } from "@/components/projects/track-timing";
+import { useConfiguredTimes } from "@/components/queue/queue-times";
 import { FieldError } from "@/components/ui/field-error";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import {
@@ -28,34 +25,31 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-/** The queue's default for a track without its own target (H39). */
-const DEFAULT_TARGET_SECONDS = 480;
+type Patch = (body: Record<string, unknown>) => Promise<Challenge>;
 
-type Patch = (body: Record<string, unknown>) => Promise<void>;
-
-/** H39, H44, H45 */
+/** H39, H44, H45, H46 */
 export function ChallengeProperties({
   challenge,
   canAdmin,
-  canEditTiming,
+  canOpenQueue,
   onSaved,
 }: {
   challenge: Challenge;
   canAdmin: boolean;
-  canEditTiming: boolean;
+  canOpenQueue: boolean;
   onSaved: () => void | Promise<void>;
 }) {
   const { t, language } = useLocale();
+  const configured = useConfiguredTimes();
   const patch: Patch = async (body) => {
-    await api.patch<Challenge>(`/api/challenges/${challenge.id}`, body);
+    const saved = await api.patch<Challenge>(`/api/challenges/${challenge.id}`, body);
     await onSaved();
+    return saved;
   };
-  const presentation = {
-    label: t("presentationTimePerTeam"),
-    hint: t("hintPresentationTime"),
-    value: t("judgingMinutes", {
-      minutes: String((challenge.target_seconds_per_team ?? DEFAULT_TARGET_SECONDS) / 60),
-    }),
+  const { queue } = challenge;
+  const times = {
+    presentationSeconds: challenge.presentation_seconds,
+    preparationSeconds: challenge.preparation_seconds,
   };
   return (
     <PropertyList title={t("challengeDetails")}>
@@ -64,6 +58,7 @@ export function ChallengeProperties({
         // The published text is frozen for the company (H44).
         disabled={!canAdmin && challenge.visibility === "visible"}
         onSave={patch}
+        onApproved={() => void onSaved()}
       />
       {canAdmin ? (
         <PublicationProperties
@@ -82,19 +77,28 @@ export function ChallengeProperties({
         )
       )}
       {canAdmin && <MandatoryProperty challenge={challenge} onSave={patch} />}
-      {canEditTiming ? (
-        <TrackTiming property={presentation} challengeId={challenge.id} onSaved={onSaved} />
-      ) : (
-        <Property label={presentation.label} hint={presentation.hint}>
-          {presentation.value}
+      {queue && (
+        <Property label={t("columnQueue")} hint={t("hintChallengeQueue")}>
+          {canOpenQueue ? (
+            <Link href={`/queue/queues/${queue.id}`} className="underline underline-offset-2">
+              {queue.name}
+            </Link>
+          ) : (
+            queue.name
+          )}
         </Property>
       )}
-      <NumberProperty
+      {configured(times).map(({ id, label, value, hint }) => (
+        <Property key={id} label={label} hint={hint}>
+          {value}
+        </Property>
+      ))}
+      <Property
         label={t("waitingRoomCapacity")}
-        hint={t("hintWaitingCapacity")}
-        value={challenge.max_in_waiting_area ?? null}
-        onSave={(maxInWaitingArea) => patch({ maxInWaitingArea })}
-      />
+        hint={t(queue?.shared ? "hintWaitingCapacityShared" : "hintWaitingCapacity")}
+      >
+        {challenge.max_in_waiting_area}
+      </Property>
     </PropertyList>
   );
 }
@@ -104,13 +108,16 @@ function TitleProperty({
   challenge,
   disabled,
   onSave,
+  onApproved,
 }: {
   challenge: Challenge;
   disabled: boolean;
   onSave: Patch;
+  onApproved: () => void;
 }) {
   const { t, language } = useLocale();
   const savedToast = useSavedToast();
+  const offerTranslations = useOfferTranslations();
   const saved = asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title));
   const [draft, setDraft] = useState<I18nText>(saved);
   const [open, setOpen] = useState(false);
@@ -127,9 +134,10 @@ function TitleProperty({
     }
     setPending(true);
     try {
-      await onSave({ titleI18n: trimmedI18n(draft) });
+      const { title_i18n: title } = await onSave({ titleI18n: trimmedI18n(draft) });
       savedToast(t("titleLabel"), () => onSave({ titleI18n: saved }));
       setOpen(false);
+      offerTranslations({ type: "challenge", id: challenge.id, content: { title }, onApproved });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailedGeneric")), t("titleLabel"));
     } finally {

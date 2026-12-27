@@ -3,6 +3,7 @@
 import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useEffect, useId, useRef, useState } from "react";
 import { LIFTED } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
@@ -334,7 +335,9 @@ export function ScheduleCalendar({
           )}
         >
           {drag.item && (
-            <span className={cn(timeBlockTitleClass(box.height), "w-full")}>{drag.item.title}</span>
+            <span className={cn(timeBlockTitleClass(box.height), "w-full")}>
+              {resolveScheduleText(drag.item, language).title}
+            </span>
           )}
           {(!drag.item || box.height >= 42) && (
             <span className="w-full truncate type-label tabular-nums">

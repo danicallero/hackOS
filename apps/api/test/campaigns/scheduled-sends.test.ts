@@ -103,17 +103,19 @@ describe("scheduling an email (H52, H53, #1420)", () => {
     }
   });
 
-  it("schedules once for a retried request and for two people at once", async () => {
-    const { sender, senderHeaders, path, deliveryId, id } = await ready(1);
+  it("schedules once for two people at once", async () => {
+    const { senderHeaders, path, id } = await ready(1);
     const other = asUser(await createSender());
-    const payload = { revision: 3, recipients: 1, schedule: inHours(1) };
     const results = await whileCampaignIsLocked(id, 2, () =>
       Promise.all([schedule(senderHeaders, path), schedule(other, path)]),
     );
     const refused = results.filter(({ statusCode }) => statusCode !== 201);
     expect(refused.map(reason)).toEqual(["campaign_delivery_scheduled"]);
-    await pool.query("DELETE FROM campaign_scheduled_sends");
-    await pool.query("DELETE FROM audit_log WHERE action = 'send_scheduled'");
+  });
+
+  it("answers a retried request with the schedule it made", async () => {
+    const { sender, path, deliveryId } = await ready(1);
+    const payload = { revision: 3, recipients: 1, schedule: inHours(1) };
     await expectIdempotentReplay(
       await getApp(),
       sender,

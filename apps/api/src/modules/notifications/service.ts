@@ -246,7 +246,7 @@ export async function notifyMany(db: Queryable, items: NotifyOptions[]): Promise
     language: string | null;
   }>(
     `SELECT id, is_test_account, language FROM users
-      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = ANY($1::int[]) AND account_state = 'active'
       ORDER BY id
         FOR SHARE`,
     [userIds],
@@ -387,7 +387,7 @@ export async function setPreferences(
 ): Promise<void> {
   const { rows: activeRows } = await db.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );

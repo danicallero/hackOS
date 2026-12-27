@@ -2,6 +2,7 @@ import { constants } from "node:os";
 import { parseArgs } from "node:util";
 import { HACKUDC_2027 } from "./brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "./brand/library.js";
+import { hyperframesEngine } from "./hyperframes.js";
 import { startLab } from "./lab/server.js";
 
 const USAGE = "Usage: pnpm --filter @hackos/render lab [--port 4180]";
@@ -23,6 +24,7 @@ function explain(error: unknown): string {
 
 try {
   const lab = await startLab({
+    engine: hyperframesEngine,
     brand: HACKUDC_2027,
     brandRoots: {
       repo: findWorkspaceRoot(process.cwd()),

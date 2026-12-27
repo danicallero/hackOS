@@ -7,7 +7,8 @@ import {
   type OnboardingStep,
 } from "@hackos/shared/onboarding";
 import { api } from "./api";
-import { LANGS } from "./locale";
+import { hasI18nText } from "./application-field-serialize";
+import { trimmedI18n } from "./challenges";
 import type { Language } from "./types";
 
 export interface OnboardingSettingsResponse {
@@ -64,12 +65,7 @@ export function toConfig(form: SettingsForm, previous: OnboardingConfig = {}): O
       reaskOnChange: item.reaskOnChange,
     };
     if (step === "welcome") {
-      const message = Object.fromEntries(
-        LANGS.flatMap((lang) =>
-          form.welcomeMessage[lang].trim() ? [[lang, form.welcomeMessage[lang].trim()]] : [],
-        ),
-      );
-      if (Object.keys(message).length) entry.message = message;
+      if (hasI18nText(form.welcomeMessage)) entry.message = trimmedI18n(form.welcomeMessage);
     }
     if (step === "profile" && previous.profile?.fields) entry.fields = previous.profile.fields;
     if (step === "mentor_profile") entry.optOutKinds = [...form.mentorOptOutKinds];

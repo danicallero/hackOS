@@ -224,14 +224,14 @@ export async function preparePush(
     `SELECT pt.id, pt.updated_at::text AS updated_at, pt.token, pt.platform
        FROM push_tokens pt
        JOIN users u ON u.id = pt.user_id
-      WHERE pt.user_id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+      WHERE pt.user_id = $1 AND u.account_state = 'active'`,
     [userId],
   );
   if (tokenRows.length === 0) return async () => {};
 
   const { rows: userRows } = await db.query(
     `SELECT language FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   const language = normalizeLanguage((userRows[0] as { language?: string } | undefined)?.language);

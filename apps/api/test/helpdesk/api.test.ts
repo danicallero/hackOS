@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import {
+  ageAuditEntry,
   asUser,
   createRole,
   createUser,
@@ -314,10 +315,7 @@ describe("H61 helper profile", () => {
     expect((await put(30 * 60_000)).statusCode).toBe(200);
     rows = (await read()).rows;
     expect(rows).toHaveLength(2);
-    await pool.query(
-      `UPDATE audit_log SET created_at = now() - interval '31 minutes' WHERE id = $1`,
-      [rows[1].id],
-    );
+    await ageAuditEntry(rows[1].id, "31 minutes");
     expect((await put(45 * 60_000)).statusCode).toBe(200);
     expect((await read()).rows).toHaveLength(3);
   });
@@ -839,9 +837,8 @@ describe("H67 coverage", () => {
   });
 
   it("widens oversized default windows but rejects oversized explicit ranges", async () => {
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
-    await pool.query(`UPDATE event_config SET event_starts_at = '2030-01-01T00:00:00Z',
-      event_ends_at = '2030-01-26T00:00:00Z' WHERE id = 1`);
+    await pool.query(`UPDATE editions SET starts_at = '2030-01-01T00:00:00Z',
+      ends_at = '2030-01-26T00:00:00Z' WHERE is_current`);
     const cov = await createUserWithCapabilities([CAPABILITIES.HELPDESK_COVERAGE]);
     const result = await call("GET", "/api/helpdesk/coverage?stepMinutes=60", cov);
     expect(result.statusCode).toBe(200);
@@ -856,9 +853,8 @@ describe("H67 coverage", () => {
   });
 
   it("handles default windows longer than the largest offered step", async () => {
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
-    await pool.query(`UPDATE event_config SET event_starts_at = '2030-01-01T00:00:00Z',
-      event_ends_at = '2031-01-01T00:00:00Z' WHERE id = 1`);
+    await pool.query(`UPDATE editions SET starts_at = '2030-01-01T00:00:00Z',
+      ends_at = '2031-01-01T00:00:00Z' WHERE is_current`);
     const cov = await createUserWithCapabilities([CAPABILITIES.HELPDESK_COVERAGE]);
     const result = await call("GET", "/api/helpdesk/coverage?stepMinutes=60", cov);
     expect(result.statusCode).toBe(200);
@@ -932,17 +928,16 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     enterpriseId: number,
     opts: { visibility?: string; test?: boolean } = {},
   ): Promise<number> {
-    // The author may be any sponsor row of the enterprise.
     const owner = await createUser();
-    const { rows: sp } = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterpriseId, owner],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterpriseId,
+      owner,
+    ]);
     const { rows } = await pool.query(
-      `INSERT INTO challenges (author, title, visibility, is_test_account)
+      `INSERT INTO challenges (enterprise_id, title, visibility, is_test_account)
        VALUES ($1, $2, $3, $4) RETURNING id`,
       [
-        sp[0].id,
+        enterpriseId,
         `Challenge ${crypto.randomUUID().slice(0, 6)}`,
         opts.visibility ?? "visible",
         opts.test ?? false,
@@ -1061,6 +1056,30 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(off.json().challengeIds).toEqual([]);
     const all = await call("GET", "/api/helpdesk/inbox?scope=open", limited);
     expect(all.json().requests).toHaveLength(2);
+  });
+
+  it("keeps the challenge and sponsor preference an edit leaves out (#2037)", async () => {
+    const t = await topic("Keep1");
+    const c = await challenge(await enterprise());
+    const p = await createUserWithCapabilities(participantCaps);
+    const edit = (payload: object) =>
+      call("PATCH", `/api/helpdesk/requests/${r.id}`, p, { ...base, ...payload });
+    const base = { description: "x", location: "y", topicIds: [t], other: false };
+    const r = (await ask(p, { ...base, challengeId: c, preferSponsor: true })).json();
+    expect((await edit({})).json()).toMatchObject({
+      challenge: { id: c },
+      preferSponsor: true,
+    });
+    expect((await edit({ preferSponsor: false })).json()).toMatchObject({
+      challenge: { id: c },
+      preferSponsor: false,
+    });
+    expect((await edit({ preferSponsor: true })).statusCode).toBe(200);
+    expect((await edit({ challengeId: null })).json()).toMatchObject({
+      challenge: null,
+      preferSponsor: false,
+    });
+    expect((await edit({ preferSponsor: true })).statusCode).toBe(400);
   });
 
   it("routes only to sponsors with preferSponsor, else normally", async () => {
@@ -1295,12 +1314,11 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
 
   it("rejects availability starting before the hacking window (H62)", async () => {
     const id = await createUserWithCapabilities(helperCaps);
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
     await pool.query(
-      `UPDATE event_config SET event_starts_at = '2030-01-01T08:00:00Z',
-              event_ends_at = '2030-01-03T08:00:00Z',
+      `UPDATE editions SET starts_at = '2030-01-01T08:00:00Z',
+              ends_at = '2030-01-03T08:00:00Z',
               hacking_starts_at = '2030-01-01T12:00:00Z',
-              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE id = 1`,
+              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE is_current`,
     );
     const put = (startsAt: string, endsAt: string) =>
       call("PUT", "/api/me/helper-profile/availability", id, { intervals: [{ startsAt, endsAt }] });
@@ -1312,36 +1330,33 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
     expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:00:00Z")).statusCode).toBe(200);
     expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:01:00Z")).statusCode).toBe(400);
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = NULL, hacking_ends_at = NULL WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = NULL, hacking_ends_at = NULL WHERE is_current`,
     );
     expect((await put("2030-01-01T07:00:00Z", "2030-01-01T09:00:00Z")).statusCode).toBe(400);
     expect((await put("2030-01-01T08:00:00Z", "2030-01-01T09:00:00Z")).statusCode).toBe(200);
-    await pool.query(
-      `UPDATE event_config SET event_starts_at = NULL, event_ends_at = NULL WHERE id = 1`,
-    );
+    await pool.query(`UPDATE editions SET starts_at = NULL, ends_at = NULL WHERE is_current`);
     expect((await put("2020-01-01T07:00:00Z", "2020-01-01T09:00:00Z")).statusCode).toBe(200);
   });
 
   it("suggests the hacking window, else the event window, else null", async () => {
     const id = await createUserWithCapabilities(helperCaps);
     const read = async () => (await call("GET", "/api/me/helper-profile", id)).json();
-    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = NULL, hacking_ends_at = NULL,
-              event_starts_at = NULL, event_ends_at = NULL WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = NULL, hacking_ends_at = NULL,
+              starts_at = NULL, ends_at = NULL WHERE is_current`,
     );
     expect((await read()).suggestedInterval).toBeNull();
     await pool.query(
-      `UPDATE event_config SET event_starts_at = '2030-01-01T08:00:00Z',
-              event_ends_at = '2030-01-03T08:00:00Z' WHERE id = 1`,
+      `UPDATE editions SET starts_at = '2030-01-01T08:00:00Z',
+              ends_at = '2030-01-03T08:00:00Z' WHERE is_current`,
     );
     expect((await read()).suggestedInterval).toEqual({
       startsAt: "2030-01-01T08:00:00.000Z",
       endsAt: "2030-01-03T08:00:00.000Z",
     });
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = '2030-01-01T12:00:00Z',
-              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = '2030-01-01T12:00:00Z',
+              hacking_ends_at = '2030-01-02T12:00:00Z' WHERE is_current`,
     );
     expect((await read()).suggestedInterval).toEqual({
       startsAt: "2030-01-01T12:00:00.000Z",
@@ -1529,10 +1544,9 @@ describe("H64-H66 requester profile for helpers", () => {
       ent[0].id,
       sponsor,
     ]);
-    const { rows: sp } = await pool.query(`SELECT id FROM sponsors WHERE user_id = $1`, [sponsor]);
     const { rows: ch } = await pool.query(
-      `INSERT INTO challenges (author, title, visibility) VALUES ($1, 'Mine', 'visible') RETURNING id`,
-      [sp[0].id],
+      `INSERT INTO challenges (enterprise_id, title, visibility) VALUES ($1, 'Mine', 'visible') RETURNING id`,
+      [ent[0].id],
     );
     const limited = await call("PUT", "/api/me/helper-profile", sponsor, {
       published: true,

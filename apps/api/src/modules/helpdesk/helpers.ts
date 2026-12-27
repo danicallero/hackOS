@@ -93,7 +93,7 @@ export function scheduledNowSql(userRef: string): string {
 /** Review fixtures stay out of every listing. */
 export const LISTED_HELPER_WHERE = `
   hp.published
-  AND u.account_state = 'active' AND u.anonymized_at IS NULL
+  AND u.account_state = 'active'
   AND u.is_test_account = false
   AND ${eligibleSql("u.id")}`;
 
@@ -274,7 +274,7 @@ export async function suggestedAvailability(db: Queryable): Promise<Availability
                  THEN hacking_starts_at ELSE event_starts_at END AS starts_at,
             CASE WHEN hacking_starts_at IS NOT NULL AND hacking_ends_at IS NOT NULL
                  THEN hacking_ends_at ELSE event_ends_at END AS ends_at
-       FROM event_config WHERE id = 1`,
+       FROM edition_settings WHERE event_key = current_edition()`,
   );
   const row = rows[0];
   if (!row?.starts_at || !row.ends_at) return null;
@@ -308,8 +308,7 @@ const CHOOSABLE_CHALLENGE = `c.is_test_account = false AND c.event_key = current
   AND (c.visibility = 'visible'
     OR EXISTS (
       SELECT 1 FROM sponsors own
-        JOIN sponsors author ON author.enterprise_id = own.enterprise_id
-       WHERE own.user_id = $1 AND author.id = c.author))`;
+       WHERE own.user_id = $1 AND own.enterprise_id = c.enterprise_id))`;
 
 /** H65 */
 async function eventChallengeOptions(
@@ -357,7 +356,7 @@ export async function challengeLimit(db: Queryable, userId: number): Promise<num
 /** H54 removal takes the same lock. */
 async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   const { rows } = await db.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -792,7 +791,7 @@ export async function getHelper(userId: number): Promise<HelperDetail> {
   const { rows } = await pool.query<CardRow>(
     `SELECT ${CARD_COLUMNS}
        FROM users u LEFT JOIN user_public_profiles pp ON pp.user_id = u.id
-      WHERE u.id = $1 AND u.anonymized_at IS NULL`,
+      WHERE u.id = $1`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("Helper not found");

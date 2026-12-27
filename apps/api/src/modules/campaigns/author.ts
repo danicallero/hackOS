@@ -1,4 +1,5 @@
 import type { CampaignAuthor } from "@hackos/shared/campaigns";
+import { liveUserSql } from "../../lib/sql-predicates.js";
 
 export interface AuthorRow {
   has_author: boolean;
@@ -12,7 +13,7 @@ export const AUTHOR_COLUMNS =
 /** H54: no name from the moment the account is being removed. */
 export const joinPerson = (alias: "author" | "approver", column: string) =>
   `LEFT JOIN users ${alias} ON ${alias}.id = ${column}
-    AND ${alias}.account_state = 'active' AND ${alias}.anonymized_at IS NULL`;
+    AND ${liveUserSql(alias)}`;
 
 export const joinAuthor = (table: "v" | "a" | "r" | "d") =>
   joinPerson("author", `${table}.created_by`);

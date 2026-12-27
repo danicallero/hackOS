@@ -51,8 +51,7 @@ export async function sponsorChallengeIds(
   const { rows } = await db.query<{ id: number }>(
     `SELECT DISTINCT c.id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
       WHERE mine.user_id = $1 AND c.is_test_account = $2`,
     [userId, fixtureMarker],
   );
@@ -66,9 +65,8 @@ export async function challengeSponsorUserIds(
   const { rows } = await db.query<{ user_id: number }>(
     `SELECT DISTINCT mine.user_id
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
-       JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
-      WHERE c.id = $1 AND c.is_test_account = false`,
+       JOIN sponsors mine ON mine.enterprise_id = c.enterprise_id
+      WHERE c.id = $1 AND c.is_test_account = false AND mine.user_id IS NOT NULL`,
     [challengeId],
   );
   return rows.map((r) => Number(r.user_id));
@@ -275,7 +273,7 @@ function reviewListedCte(
                   array_agg(DISTINCT u.id) AS ids
              FROM attempt_review_versions v
              JOIN users u ON u.id = v.author_id
-                AND u.account_state = 'active' AND u.anonymized_at IS NULL
+                AND u.account_state = 'active'
                 AND u.is_test_account = $1
             WHERE v.attempt_id = qe.id
          ) judges ON true
@@ -609,7 +607,7 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
     `SELECT u.id, trim(concat(u.name, ' ', u.surname)) AS name, u.email
        FROM submissions s JOIN users u ON u.id = s.user_id
       WHERE s.repo_id = $1
-        AND s.status = 'active' AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND s.status = 'active' AND u.account_state = 'active'
         AND u.is_test_account = $2
       ORDER BY name`,
     [row.repo_id, scope.fixtureMarker],
@@ -619,7 +617,7 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
     `SELECT v.id, v.changed_fields, v.created_at, trim(concat(u.name, ' ', u.surname)) AS author_name
        FROM attempt_review_versions v
        JOIN users u ON u.id = v.author_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
           AND u.is_test_account = $2
       WHERE v.attempt_id = $1
       ORDER BY v.created_at ASC`,
@@ -681,7 +679,7 @@ export async function sendReviewMessage(
   return withTransaction(async (client) => {
     const { rows } = await client.query(
       `SELECT trim(concat(name, ' ', surname)) AS full_name
-         FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+         FROM users WHERE id = $1 AND account_state = 'active'`,
       [actorId],
     );
     const senderName: string = rows[0]?.full_name?.trim() || "";

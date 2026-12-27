@@ -101,27 +101,27 @@ describe("public content catalog (H48, H49)", () => {
        VALUES ('Future Corp', 'https://cdn.test/future.png', 'visible', now() + interval '2 hours')`,
     );
 
-    const sponsorA = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [entA.rows[0].id, ownerA.rows[0].id],
-    );
-    const sponsorB = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [entB.rows[0].id, ownerB.rows[0].id],
-    );
-    const sponsorHidden = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [entHidden.rows[0].id, ownerHidden.rows[0].id],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      entA.rows[0].id,
+      ownerA.rows[0].id,
+    ]);
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      entB.rows[0].id,
+      ownerB.rows[0].id,
+    ]);
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      entHidden.rows[0].id,
+      ownerHidden.rows[0].id,
+    ]);
 
     await pool.query(
-      `INSERT INTO challenges (author, title, description, criteria, prizes, visibility, available_from)
+      `INSERT INTO challenges (enterprise_id, title, description, criteria, prizes, visibility, available_from)
        VALUES
        ($1, 'AI Prize', 'Public challenge A', 'Demo + impact', '[{"name":"€1k"}]'::jsonb, 'visible', now() - interval '1 hour'),
        ($2, 'Cloud Prize', 'Public challenge B', 'Architecture', '[{"name":"Credits"}]'::jsonb, 'visible', now() - interval '2 hours'),
        ($3, 'Hidden Prize', 'Not public', 'N/A', '[]'::jsonb, 'hidden', now() - interval '1 hour'),
        ($1, 'Future Prize', 'Still public', 'N/A', '[]'::jsonb, 'visible', now() + interval '2 hours')`,
-      [sponsorA.rows[0].id, sponsorB.rows[0].id, sponsorHidden.rows[0].id],
+      [entA.rows[0].id, entB.rows[0].id, entHidden.rows[0].id],
     );
 
     await pool.query(

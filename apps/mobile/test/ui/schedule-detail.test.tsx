@@ -113,6 +113,9 @@ jest.mock("@/components/schedule-form-modal", () => ({
   scheduleItemToForm: jest.fn(),
   scheduleItemToTranslations: jest.fn(),
 }));
+jest.mock("@/components/saved-translation-review", () => ({
+  useSavedTranslationReview: () => ({ offer: jest.fn(), review: null }),
+}));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/directory", () => ({ apiImageSource: (uri: string) => ({ uri }) }));

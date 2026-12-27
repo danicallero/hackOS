@@ -64,6 +64,25 @@ for (const file of tracked.filter((f) => f.endsWith(".md") && !unchecked.test(f)
   }
 }
 
+// Every table and view has a row in the database page, and no row outlives its table.
+const databasePage = "docs/database-schema.md";
+const schemaFile = "apps/api/db/schema.dbml";
+const inSchema = new Set(
+  [...readFileSync(schemaFile, "utf8").matchAll(/^Table "?(\w+)"?/gm)].map(([, name]) => name),
+);
+const documented = new Set(
+  [...readFileSync(databasePage, "utf8").matchAll(/^\| `([a-z_0-9]+)` \|/gm)].map(
+    ([, name]) => name,
+  ),
+);
+if (inSchema.size === 0) failures.push(`${schemaFile}: no tables found`);
+for (const name of inSchema) {
+  if (!documented.has(name)) failures.push(`${databasePage}: add a row for ${name}`);
+}
+for (const name of documented) {
+  if (!inSchema.has(name)) failures.push(`${databasePage}: ${name} is not in ${schemaFile}`);
+}
+
 if (failures.length) {
   console.error(`check-docs:\n${failures.join("\n")}`);
   process.exit(1);

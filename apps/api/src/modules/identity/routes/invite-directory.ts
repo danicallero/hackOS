@@ -15,7 +15,7 @@ import { rolesOutsideInviteAuthority } from "../invite-role-authority.js";
 import { inviteClaimUrl } from "./invite-link-response.js";
 import { sponsorOnlyCaller } from "./user-invite-links.js";
 
-const SOURCES = ["email", "user-link", "enterprise-link"] as const;
+const SOURCES = ["email", "user-link"] as const;
 const STATUSES = ["active", "expired", "used", "withdrawn", "exhausted"] as const;
 const SORTS = ["created", "recipient", "status", "expires"] as const;
 
@@ -104,15 +104,7 @@ const UNIFIED = `
     LEFT JOIN enterprises e ON e.id = l.enterprise_id
     LEFT JOIN applications a ON a.id = l.application_id
     LEFT JOIN users c ON c.id = l.created_by
-   WHERE NOT $2::boolean OR l.kind = 'sponsor'
-  UNION ALL
-  SELECT 'enterprise-link', l.id, NULL, $3::text || l.token, l.token, 'sponsor', l.enterprise_id, e.name,
-         NULL, '{}'::int[], l.max_redeems, l.redeemed_count, ${LINK_STATUS}, l.expires_at, NULL, NULL, NULL,
-         l.created_at, NULLIF(BTRIM(CONCAT_WS(' ', c.name, c.surname)), ''),
-         CONCAT_WS(' ', $3::text || l.token, e.name)
-    FROM enterprise_invite_links l
-    JOIN enterprises e ON e.id = l.enterprise_id
-    LEFT JOIN users c ON c.id = l.created_by`;
+   WHERE NOT $2::boolean OR l.kind = 'sponsor'`;
 
 type DirectoryRow = {
   source: Source;
@@ -148,7 +140,6 @@ type RedemptionRow = {
 };
 
 async function redemptionsFor(
-  table: "user_invite_link_redemptions" | "enterprise_invite_link_redemptions",
   linkIds: number[],
 ): Promise<Map<number, z.infer<typeof redemption>[]>> {
   const byLink = new Map<number, z.infer<typeof redemption>[]>();
@@ -156,7 +147,7 @@ async function redemptionsFor(
   const { rows } = await pool.query<RedemptionRow>(
     `SELECT link_id, id, user_id, email, name, redeemed_at, host(redeemed_ip) AS redeemed_ip,
             redeemed_user_agent
-       FROM ${table}
+       FROM user_invite_link_redemptions
       WHERE link_id = ANY($1::int[])
       ORDER BY redeemed_at DESC, id DESC`,
     [linkIds],
@@ -215,7 +206,7 @@ export function registerInviteDirectoryRoute(app: FastifyInstance): void {
         },
         summary: "List invitations and invite links",
         description:
-          "One page of email invitations, reusable user links and enterprise links, newest first by default. `status` filters, `q` searches the email, claim link and enterprise name (accent-insensitive, every word must match), and `sort` (created, recipient, status, expires) with `dir` orders the page; ties break on source and id so pages never overlap. `total` counts the status filter and `counts` the per-status sizes of the same search, so tab counts cover the whole list. Email invitations are included only for callers with invites:manage; sponsor managers without it see sponsor user links and enterprise links. `token` and `url` are null, and not searchable, on an invitation whose roles the caller could not have assigned (H8, H9, H10, H43).",
+          "One page of email invitations and reusable links, newest first by default. `status` filters, `q` searches the email, claim link and enterprise name (accent-insensitive, every word must match), and `sort` (created, recipient, status, expires) with `dir` orders the page; ties break on source and id so pages never overlap. `total` counts the status filter and `counts` the per-status sizes of the same search, so tab counts cover the whole list. Email invitations are included only for callers with invites:manage; sponsor managers without it see sponsor links only. `token` and `url` are null, and not searchable, on an invitation whose roles the caller could not have assigned (H8, H9, H10, H43).",
       },
     },
     async (req) => {
@@ -252,11 +243,9 @@ export function registerInviteDirectoryRoute(app: FastifyInstance): void {
         [...base, status, limit, offset],
       );
 
-      const idsOf = (source: Source) => rows.filter((r) => r.source === source).map((r) => r.id);
-      const [userRedemptions, enterpriseRedemptions] = await Promise.all([
-        redemptionsFor("user_invite_link_redemptions", idsOf("user-link")),
-        redemptionsFor("enterprise_invite_link_redemptions", idsOf("enterprise-link")),
-      ]);
+      const redemptions = await redemptionsFor(
+        rows.filter((row) => row.source === "user-link").map((row) => row.id),
+      );
 
       return {
         items: rows.map((row) => ({
@@ -279,12 +268,7 @@ export function registerInviteDirectoryRoute(app: FastifyInstance): void {
           usedByEmail: row.used_by_email,
           createdAt: row.created_at.toISOString(),
           createdByName: row.created_by_name,
-          redemptions:
-            row.source === "user-link"
-              ? (userRedemptions.get(row.id) ?? [])
-              : row.source === "enterprise-link"
-                ? (enterpriseRedemptions.get(row.id) ?? [])
-                : [],
+          redemptions: row.source === "user-link" ? (redemptions.get(row.id) ?? []) : [],
         })),
         total: status === "all" ? counts.all : counts[status],
         counts,

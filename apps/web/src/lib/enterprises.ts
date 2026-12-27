@@ -16,7 +16,6 @@ export interface Enterprise {
   position: number | null;
   visibility: Visibility;
   available_from: string | null;
-  director_id: number | null;
   /** #935 */
   stand_scannable: boolean;
   /** H43: null is unlimited. */

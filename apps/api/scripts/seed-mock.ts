@@ -324,24 +324,23 @@ async function seedEnterprises(): Promise<void> {
   const companies = SPONSOR_COMPANIES.map((company, i) => ({
     ...company,
     priority: i + 1,
-    directorId: sponsorUsers.rows[i % sponsorUsers.rows.length].id as number,
+    representativeId: sponsorUsers.rows[i % sponsorUsers.rows.length].id as number,
   }));
   const enterprises = await client.query<{ id: number; name: string }>(
-    `INSERT INTO enterprises (name, website, priority, director_id)
-     SELECT * FROM unnest($1::text[], $2::text[], $3::int[], $4::int[])
+    `INSERT INTO enterprises (name, website, priority)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::int[])
      ON CONFLICT (event_key, name) DO UPDATE SET priority = EXCLUDED.priority, website = EXCLUDED.website
      RETURNING id, name`,
     [
       companies.map((c) => c.name),
       companies.map((c) => c.website),
       companies.map((c) => c.priority),
-      companies.map((c) => c.directorId),
     ],
   );
   const enterpriseIds = new Map(enterprises.rows.map((row) => [row.name, row.id]));
   const links = companies.map((c) => ({
     enterpriseId: enterpriseIds.get(c.name) as number,
-    userId: c.directorId,
+    userId: c.representativeId,
   }));
   const linked = await client.query(
     `INSERT INTO sponsors (enterprise_id, user_id)
@@ -612,11 +611,10 @@ async function seedProjects(): Promise<void> {
     return;
   }
 
-  const sponsors = await client.query(
-    `SELECT s.id, e.name FROM sponsors s
-     JOIN enterprises e ON e.id = s.enterprise_id
-     WHERE e.name = ANY($1)
-     ORDER BY e.name`,
+  const companies = await client.query<{ id: number }>(
+    `SELECT id FROM enterprises
+     WHERE name = ANY($1) AND event_key = current_edition()
+     ORDER BY name`,
     [SPONSOR_COMPANIES.map((c) => c.name)],
   );
 
@@ -629,18 +627,18 @@ async function seedProjects(): Promise<void> {
     ({ challenge }) => !challengeIdByTitle.has(challenge.title),
   );
   if (missingChallenges.length > 0) {
-    if (sponsors.rows.length === 0) {
-      console.log("projects: skipped — no sponsors found, run the `enterprises` module first");
+    if (companies.rows.length === 0) {
+      console.log("projects: skipped — no companies found, run the `enterprises` module first");
       return;
     }
     const created = await client.query<{ id: number; title: string }>(
-      `INSERT INTO challenges (author, title, description, criteria, visibility)
-       SELECT t.author, t.title, t.description, t.criteria, 'visible'
+      `INSERT INTO challenges (enterprise_id, title, description, criteria, visibility)
+       SELECT t.enterprise_id, t.title, t.description, t.criteria, 'visible'
          FROM unnest($1::int[], $2::text[], $3::text[], $4::text[])
-              AS t(author, title, description, criteria)
+              AS t(enterprise_id, title, description, criteria)
        RETURNING id, title`,
       [
-        missingChallenges.map(({ i }) => sponsors.rows[i % sponsors.rows.length].id as number),
+        missingChallenges.map(({ i }) => companies.rows[i % companies.rows.length]?.id),
         missingChallenges.map(({ challenge }) => challenge.title),
         missingChallenges.map(({ challenge }) => challenge.description),
         missingChallenges.map(({ challenge }) => challenge.criteria),
@@ -662,8 +660,8 @@ async function seedProjects(): Promise<void> {
   const missingRooms = roomNames.filter((name) => !roomIdByName.has(name));
   if (missingRooms.length > 0) {
     const created = await client.query<{ id: number; name: string }>(
-      `INSERT INTO rooms (name, location, status)
-       SELECT name, 'CITIC Building, Ground Floor', 'active' FROM unnest($1::text[]) AS t(name)
+      `INSERT INTO rooms (name, location)
+       SELECT name, 'CITIC Building, Ground Floor' FROM unnest($1::text[]) AS t(name)
        RETURNING id, name`,
       [missingRooms],
     );
@@ -675,24 +673,13 @@ async function seedProjects(): Promise<void> {
     return id;
   });
   await client.query(
-    `INSERT INTO room_queue_state (room_id) SELECT unnest($1::int[]) ON CONFLICT DO NOTHING`,
-    [roomIds],
-  );
-  await client.query(
-    `INSERT INTO room_enterprises (room_id, enterprise_id)
-     SELECT t.room_id, qg.enterprise_id
+    `UPDATE rooms SET enterprise_id = qg.enterprise_id,
+            enterprise_assigned_at = COALESCE(rooms.enterprise_assigned_at, now()),
+            queue_group_id = qg.id, queue_assigned_at = COALESCE(rooms.queue_assigned_at, now())
        FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
        JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
        JOIN queue_groups qg ON qg.id = qgc.queue_group_id
-     ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
-    [roomIds, challengeIds],
-  );
-  await client.query(
-    `INSERT INTO room_queue_groups (room_id, queue_group_id)
-     SELECT t.room_id, qgc.queue_group_id
-       FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
-       JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
-     ON CONFLICT (room_id) DO UPDATE SET queue_group_id = EXCLUDED.queue_group_id`,
+      WHERE rooms.id = t.room_id`,
     [roomIds, challengeIds],
   );
 
@@ -767,7 +754,7 @@ async function seedTickets(): Promise<void> {
     `SELECT DISTINCT u.id AS user_id FROM users u
       JOIN user_event_access uea ON uea.user_id = u.id
      WHERE u.email LIKE '%@example.com'
-       AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+       AND u.account_state = 'active'`,
   );
   if (confirmed.rows.length === 0) {
     console.log(

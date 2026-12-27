@@ -1,3 +1,4 @@
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -59,7 +60,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
   await awardHours.fill("36.5");
   await page.getByRole("spinbutton", { name: webEn.certificateMinReviewHours }).fill("10");
   await page.getByRole("textbox", { name: webEn.certificateIssuerName }).fill("GPUL association");
-  await page.getByRole("button", { name: webEn.saveChanges, exact: true }).click();
+  await page.getByRole("button", { name: commonEn.saveChanges, exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]).toEqual({
     minHours: 42,
@@ -77,7 +78,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     animations: "disabled",
   });
   await automatic.click();
-  await page.getByRole("button", { name: webEn.saveChanges, exact: true }).click();
+  await page.getByRole("button", { name: commonEn.saveChanges, exact: true }).click();
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1]).toEqual({ minHours: null });
   await expect(hours).toHaveCount(0);

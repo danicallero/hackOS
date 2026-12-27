@@ -264,7 +264,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
           .optional(),
         summary: "Start linking my GitHub account",
         description:
-          "Returns the GitHub authorization URL, bound by a signed 15-minute state to the member. The callback stores the GitHub login so commits and pull requests are ranked under the member's name; linking again replaces the previous login. `selectAccount: true` asks GitHub to let the member pick another account; `returnTo` names the web page the callback returns to (default `account`).",
+          "Returns the GitHub authorization URL, bound by a signed 15-minute state to the member. The callback stores the GitHub login so commits and pull requests are attributed to the member; linking again replaces the previous login. `selectAccount: true` asks GitHub to let the member pick another account; `returnTo` names the web page the callback returns to (default `account`).",
       },
     },
     async (q) => {
@@ -281,7 +281,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Unlink my GitHub account",
         description:
-          "Removes the linked GitHub login and the installations verified with it; audited.",
+          "Removes the linked GitHub login and the installations verified with it. Not audited: it is their own account (H53).",
       },
     },
     async (q) => {
@@ -393,7 +393,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Read the GitHub activity ranking",
         description:
-          "Projects and people ranked by commits inside the hacking window; every row carries an `id` (names are not unique) and also its pull requests and how many were merged. Each project also carries its commits per hour for the last 12 hours and the change against the hour before. Challenges carry their projects, commits and the same trend. Shared cache, 15 s.",
+          "Projects and people ranked by commits inside the hacking window; every row carries an `id` (names are not unique) and also its pull requests and how many were merged. Each project also carries its commits per hour for the last 12 hours and the change against the hour before. Challenges carry their projects, commits and the same trend. A person's `name` is what their public profile shares (the surname only if it shares it) and otherwise their GitHub username; hidden names never leave the API. No photos. Shared cache, 15 s.",
       },
     },
     () => sharedCache("tv", "github", 15, leaderboard),

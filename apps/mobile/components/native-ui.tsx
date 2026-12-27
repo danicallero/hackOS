@@ -110,19 +110,34 @@ export function Section({
       >
         {children}
       </View>
-      {footer ? (
-        <Text
-          selectable
-          style={{
-            ...type.footnote,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {footer}
-        </Text>
-      ) : null}
+      {footer ? <SectionFooter>{footer}</SectionFooter> : null}
     </View>
+  );
+}
+
+/** The note under a group of rows, on the margin of their text. */
+export function SectionFooter({
+  children,
+  color,
+  testID,
+}: {
+  children: string;
+  color?: ColorValue;
+  testID?: string;
+}) {
+  const ink = useInk();
+  return (
+    <Text
+      selectable
+      testID={testID}
+      style={{
+        ...type.footnote,
+        color: color ?? ink.secondaryLabel,
+        paddingHorizontal: space.lg,
+      }}
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -343,7 +358,9 @@ export function MenuRow({
     <View
       style={[
         ROW_STYLE,
-        stacked ? { alignItems: "stretch", flexDirection: "column", gap: 0 } : null,
+        stacked
+          ? { alignItems: "stretch", flexDirection: "column", gap: 0, paddingVertical: space.xs }
+          : null,
       ]}
     >
       {onPress ? (
@@ -635,6 +652,7 @@ export function ActionButton({
   glass = false,
   icon,
   haptic: hapticIntent = "light",
+  maxFontSizeMultiplier,
   style,
   testID,
 }: {
@@ -651,6 +669,8 @@ export function ActionButton({
   glass?: boolean;
   icon?: SymbolViewProps["name"];
   haptic?: HapticIntent | false;
+  /** Only in a bar, which cannot grow with the text. */
+  maxFontSizeMultiplier?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
@@ -693,6 +713,7 @@ export function ActionButton({
         <SymbolView name={icon} tintColor={foreground} size={18} accessible={false} />
       ) : null}
       <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
         style={[
           size === "compact" ? type.callout : type.headline,
           { color: foreground, flexShrink: 1, fontWeight: "600", textAlign: "center" },

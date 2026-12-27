@@ -5,8 +5,13 @@ import {
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
 import { plainPreview } from "@hackos/shared/markdown-edit";
-import { roleAudienceId } from "@hackos/shared/schedule-form";
-import { filledLanguages } from "@hackos/shared/translation";
+import {
+  moveScheduleText,
+  roleAudienceId,
+  type ScheduleFormTexts,
+  writtenLanguages,
+} from "@hackos/shared/schedule-form";
+import { filledLanguages, missingLanguages } from "@hackos/shared/translation";
 import {
   type ComponentProps,
   type ReactNode,
@@ -65,13 +70,14 @@ import {
   type ScheduleInput,
   type ScheduleOwner,
   type ScheduleRsvpSettings,
+  type ScheduleSubmission,
   type ScheduleTranslations,
   saveScheduleRsvp,
   saveScheduleTranslations,
   scheduleTypeLabel,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
-import { fetchTranslationAvailability, useTextEdits } from "@/lib/translations";
+import { fetchTranslationAvailability, type ReviewText, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
 import { radius, space, type } from "@/theme";
 
@@ -86,7 +92,6 @@ const CONTENT_FIELD_LABELS = {
   location: "scheduleLocationLabel",
 } as const;
 type ContentField = keyof typeof CONTENT_FIELD_LABELS;
-const CONTENT_FIELDS = Object.keys(CONTENT_FIELD_LABELS) as ContentField[];
 
 const ICON_COLUMN = 20;
 const TITLE_LINE = 64;
@@ -260,7 +265,7 @@ function languageTag(language: Language, t: ReturnType<typeof useLocale>["t"]): 
   return t(language === "es" ? "spanishTag" : language === "gl" ? "galicianTag" : "englishTag");
 }
 
-function emptyForm(): ScheduleInput {
+function emptyForm(titleLanguage: Language): ScheduleInput {
   const now = new Date();
   const startsAt = new Date(now);
   startsAt.setMinutes(0, 0, 0);
@@ -268,6 +273,7 @@ function emptyForm(): ScheduleInput {
   return {
     title: "",
     description: null,
+    titleLanguage,
     locationI18n: { en: "", es: "", gl: "" },
     type: "activity",
     requiresScan: false,
@@ -284,7 +290,7 @@ function emptyForm(): ScheduleInput {
 
 /**
  * H50: title/description are in the viewer's language, blank when untranslated, never another
- * language under the wrong label. Saving re-anchors primary_language server-side.
+ * language under the wrong label.
  */
 /** H50 */
 export { scheduleItemToForm, scheduleItemToTranslations } from "@hackos/shared/schedule-form";
@@ -318,14 +324,14 @@ export function ScheduleFormModal({
   initialSpeakers?: SpeakerEntry[];
   initialEnterpriseIds?: number[];
   onSubmit: (
-    values: ScheduleInput,
+    values: ScheduleSubmission,
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ) => Promise<AdminScheduleItem>;
   onSaved?: (item: AdminScheduleItem) => void | Promise<void>;
   onDeleted?: (id: number) => void;
 }) {
-  const { t, language: accountLanguage } = useLocale();
-  const [values, setValues] = useState<ScheduleInput>(initial ?? emptyForm());
+  const { t, language } = useLocale();
+  const [values, setValues] = useState<ScheduleInput>(initial ?? emptyForm(language));
   const [owners, setOwners] = useState<ScheduleOwner[]>(initialOwners ?? []);
   const [speakers, setSpeakers] = useState<SpeakerEntry[]>(initialSpeakers ?? []);
   const [enterpriseIds, setEnterpriseIds] = useState<number[]>(initialEnterpriseIds ?? []);
@@ -338,7 +344,7 @@ export function ScheduleFormModal({
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const [editLanguage, setEditLanguage] = useState<Language>(accountLanguage);
+  const [editLanguage, setEditLanguage] = useState<Language>(values.titleLanguage);
   const [sheet, setSheet] = useState<OptionSheetKind | null>(null);
   const companies = useCompanies();
   const [descriptionOpen, setDescriptionOpen] = useState(false);
@@ -361,6 +367,7 @@ export function ScheduleFormModal({
     initialSpeakers,
     initialEnterpriseIds,
     initialTranslations,
+    language,
   });
   initialRef.current = {
     initial,
@@ -368,12 +375,17 @@ export function ScheduleFormModal({
     initialSpeakers,
     initialEnterpriseIds,
     initialTranslations,
+    language,
   };
+  /** The texts it opened with, to tell the API which ones are gone. */
+  const opened = useRef<ScheduleFormTexts<ScheduleInput> | undefined>(undefined);
   const ready = visible && !placeholder;
   useEffect(() => {
     if (!ready) return;
     const start = initialRef.current;
-    setValues(start.initial ?? emptyForm());
+    const startValues = start.initial ?? emptyForm(start.language);
+    opened.current = { values: startValues, translations: start.initialTranslations ?? {} };
+    setValues(startValues);
     setOwners(start.initialOwners ?? []);
     setSpeakers(start.initialSpeakers ?? []);
     setEnterpriseIds(start.initialEnterpriseIds ?? []);
@@ -382,12 +394,12 @@ export function ScheduleFormModal({
     setRsvpRoleIds([]);
     setRsvpStored(null);
     setTranslations(start.initialTranslations ?? {});
-    setEditLanguage(accountLanguage);
+    setEditLanguage(startValues.titleLanguage);
     setSheet(null);
     setReviewing(false);
     setDescriptionOpen(false);
     setError(null);
-  }, [ready, accountLanguage]);
+  }, [ready]);
 
   const roleRead = useRead(ready ? fetchScheduleAudienceRoles : null, setRoles);
   const readRsvp = useCallback(() => fetchScheduleRsvp(scheduleId as number), [scheduleId]);
@@ -405,7 +417,7 @@ export function ScheduleFormModal({
   const read = (language: Language, field: ContentField) =>
     (field === "location"
       ? values.locationI18n[language]
-      : language === accountLanguage
+      : language === values.titleLanguage
         ? values[field]
         : translations[language]?.[field]) ?? "";
   function write(language: Language, field: ContentField, text: string) {
@@ -414,7 +426,7 @@ export function ScheduleFormModal({
         ...current,
         locationI18n: { ...current.locationI18n, [language]: text },
       }));
-    else if (language === accountLanguage)
+    else if (language === values.titleLanguage)
       setValues((current) => ({
         ...current,
         [field]: field === "description" ? text || null : text,
@@ -441,12 +453,16 @@ export function ScheduleFormModal({
     edits.mark("location", editLanguage, locationValue, location);
     write(editLanguage, "location", location);
   };
-  const reviewTexts = CONTENT_FIELDS.map((field) => ({
+  const reviewText = (field: ContentField) => ({
     key: field,
     label: t(CONTENT_FIELD_LABELS[field]),
     values: { es: read("es", field), gl: read("gl", field), en: read("en", field) },
     detectSource: true,
-  }));
+  });
+  const titleText = reviewText("title");
+  const locationText = reviewText("location");
+  const descriptionText = reviewText("description");
+  const reviewTexts = [titleText, locationText, descriptionText];
 
   const publishingState =
     values.visibility === "shown" ? "shown" : scheduledPublish ? "scheduled" : "draft";
@@ -458,15 +474,25 @@ export function ScheduleFormModal({
   const roleNames = (ids: number[]) =>
     ids.flatMap((id) => roles?.find((role) => role.id === id)?.name ?? []).join(", ");
   const audienceIds = (values.audiences ?? []).flatMap((tag) => roleAudienceId(tag) ?? []);
-  const languageMenu = (
+  const form = { values, translations };
+  function moveText(to: Language) {
+    const moved = moveScheduleText(form, editLanguage, to);
+    setValues(moved.values);
+    setTranslations(moved.translations);
+    setEditLanguage(to);
+  }
+  const languageMenu = (text: ReviewText) => (
     <LanguageMenu
+      field={text.label}
+      missing={missingLanguages(text.values)}
       current={editLanguage}
-      modified={reviewTexts.some(edits.isEdited)}
+      modified={edits.isEdited(text)}
       onSelect={setEditLanguage}
       onTranslate={translateAvailable ? () => setReviewing(true) : undefined}
       tag={(language) => languageTag(language, t)}
       translateEnabled={reviewTexts.some((text) => filledLanguages(text.values).length > 0)}
-      translateLabel={t("toastTranslate")}
+      translateLabel={t("translateAll")}
+      move={{ written: writtenLanguages(form), onMove: moveText }}
     />
   );
 
@@ -506,7 +532,11 @@ export function ScheduleFormModal({
   }
 
   async function save() {
-    const prepared = prepareScheduleSubmission(values, translations);
+    const prepared = prepareScheduleSubmission(
+      values,
+      translations,
+      scheduleId ? opened.current : undefined,
+    );
     if (!prepared) {
       showError(t("scheduleTitleRequired"));
       return;
@@ -529,6 +559,7 @@ export function ScheduleFormModal({
           speakerUserIds: speakers.map((speaker) => speaker.userId),
           enterpriseIds,
           liveActivityAudience: prepared.values.liveActivityAudience === true,
+          ...(scheduleId ? { translations: prepared.changes } : {}),
           ...(!scheduleId && rsvpEnabled
             ? { rsvp: { enabled: true, kinds: [], roleIds: rsvpRoleIds } }
             : {}),
@@ -557,7 +588,7 @@ export function ScheduleFormModal({
           return;
         }
       }
-      if (Object.keys(prepared.translations).length > 0) {
+      if (!scheduleId && Object.keys(prepared.translations).length > 0) {
         try {
           result = await saveScheduleTranslations(result.id, prepared.translations);
         } catch {
@@ -602,7 +633,8 @@ export function ScheduleFormModal({
     <>
       {reviewing ? (
         <TranslationReviewSheet
-          texts={edits.plan(reviewTexts)}
+          keepsWritten
+          texts={edits.planAll(reviewTexts)}
           drafts={edits.drafts}
           tint={sheetTint}
           onApply={(approved) => {
@@ -615,7 +647,7 @@ export function ScheduleFormModal({
       {descriptionOpen ? (
         <EditorScreen ambient={ambient} onClose={() => setDescriptionOpen(false)}>
           <DescriptionEditor
-            menu={languageMenu}
+            menu={languageMenu(descriptionText)}
             onChange={setDescription}
             onClose={() => setDescriptionOpen(false)}
             placeholder={t("scheduleDescriptionLabel")}
@@ -859,7 +891,7 @@ export function ScheduleFormModal({
               value={titleValue}
             />
             <View testID="title-language" style={{ height: TITLE_LINE, justifyContent: "center" }}>
-              {languageMenu}
+              {languageMenu(titleText)}
             </View>
           </View>
         </Section>
@@ -893,6 +925,9 @@ export function ScheduleFormModal({
             <InkTextInput
               accessibilityLabel={t("scheduleLocationLabel")}
               maxLength={300}
+              multiline
+              scrollEnabled={false}
+              submitBehavior="blurAndSubmit"
               onChangeText={setLocation}
               placeholder={t("scheduleLocationLabel")}
               style={{
@@ -903,6 +938,7 @@ export function ScheduleFormModal({
               }}
               value={locationValue}
             />
+            {languageMenu(locationText)}
           </IconField>
           <Separator inset={space.lg + FIELD_ICON_SLOT} />
           <OptionRow

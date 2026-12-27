@@ -1037,6 +1037,7 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       description: "dsPropPropertyListDisabled",
     },
     requiredProp("NumberProperty value", "number | null", "dsPropPropertyNumber"),
+    prop("NumberProperty min", "0 | 1", "dsPropPropertyNumberMin", "1"),
     requiredProp("DateProperty value", "string | null", "dsPropPropertyDate"),
     requiredProp(
       "PublicationProperties onSave",

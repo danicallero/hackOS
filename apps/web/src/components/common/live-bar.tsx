@@ -88,6 +88,29 @@ export function Lane({ children, className, ...props }: React.ComponentProps<"di
   );
 }
 
+/**
+ * Lanes side by side, each a direct child with two sections. The lanes of a row share its rows, so
+ * their second headings stay level whatever the first sections hold.
+ */
+export function LaneGrid({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "grid gap-x-(--column-gap) gap-y-(--page-section-gap) *:row-span-2 *:grid *:min-w-0 *:grid-rows-subgrid *:gap-y-(--space-within-section)",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function LaneSection({
   title,
   count,

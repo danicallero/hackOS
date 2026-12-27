@@ -1,6 +1,7 @@
 "use client";
 
 import { resolveMirroredText } from "@hackos/shared/localized-text";
+import { restMinutesLeft } from "@hackos/shared/queue-ladder";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
@@ -10,6 +11,7 @@ import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
+import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
 import type { QueueSearchResult } from "@/lib/queue";
 import { entryLabel } from "./helpers";
@@ -45,6 +47,20 @@ export function TeamSearch({
   onOpenReview: (entry: QueueSearchResult) => void;
 }) {
   const { t, language } = useLocale();
+  const now = useNow(30_000);
+  const notice = (entry: QueueSearchResult) => {
+    if (entry.blocked_by_room_name) {
+      return t("teamBusyInOtherRoom", {
+        room: resolveMirroredText(
+          entry.blocked_by_room_name,
+          entry.blocked_by_room_name_i18n,
+          language,
+        ),
+      });
+    }
+    const rest = restMinutesLeft(entry, now);
+    return rest > 0 ? t("teamRestingMinutes", { count: rest }) : null;
+  };
   return (
     <div className="space-y-2">
       <SearchField
@@ -74,15 +90,9 @@ export function TeamSearch({
                     />
                   )}
                 </div>
-                {entry.blocked_by_room_name ? (
+                {notice(entry) ? (
                   <p className="text-warning mt-2 text-pretty text-xs" role="status">
-                    {t("teamBusyInOtherRoom", {
-                      room: resolveMirroredText(
-                        entry.blocked_by_room_name,
-                        entry.blocked_by_room_name_i18n,
-                        language,
-                      ),
-                    })}
+                    {notice(entry)}
                   </p>
                 ) : null}
                 {entry.has_review ? (

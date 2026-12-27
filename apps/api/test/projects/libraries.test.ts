@@ -171,6 +171,10 @@ it("renames, merges and deletes working values while preserving a submitted snap
     ).rows[0].values,
   ).toEqual(["React", "Javascript"]);
   expect((await manage({ deleteIds: [js.id] })).statusCode).toBe(200);
+  const { rows: audits } = await pool.query(
+    "SELECT after FROM audit_log WHERE entity_type = 'form_library' AND action = 'curate' ORDER BY id DESC LIMIT 1",
+  );
+  expect(audits[0].after).toMatchObject({ names: ["JavaScript"], deleteIds: [js.id] });
   expect(
     (await pool.query(`SELECT responses->'tech' AS values FROM repos WHERE id=$1`, [project.id]))
       .rows[0].values,
@@ -223,6 +227,21 @@ it("rejects reusing a catalog for two project fields without changing the saved 
   });
   expect(read.statusCode, read.body).toBe(200);
   expect(read.json().template).toEqual([field]);
+});
+
+it("keeps the stored sections when a save leaves them out (#2037)", async () => {
+  const save = (payload: object) =>
+    app.inject({ method: "PUT", url: "/api/projects/form", headers: asUser(staff), payload });
+  const sections = [{ key: "stack", title: { en: "Stack", es: "Stack", gl: "Stack" } }];
+  const grouped = { ...field, section_key: "stack" };
+  const first = await save({ template: [grouped], sections });
+  expect(first.statusCode, first.body).toBe(200);
+
+  const kept = await save({ template: [{ ...grouped, required: true }] });
+  expect(kept.statusCode, kept.body).toBe(200);
+  expect(kept.json().sections).toEqual(first.json().sections);
+  expect((await save({ template: [{ ...field, section_key: "gone" }] })).statusCode).toBe(400);
+  expect((await save({ template: [field], sections: [] })).json().sections).toEqual([]);
 });
 
 it("requires explicit field-library deletion and cascades every value atomically (H11/H16)", async () => {

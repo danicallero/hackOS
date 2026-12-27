@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RoomFormPanel } from "@/components/queue/room-form-panel";
 import type { Room } from "@/lib/queue";
 
+vi.mock("@/components/audit/audit-history", () => ({ AuditHistory: () => null }));
 vi.mock("@/lib/i18n", () => ({
   LOCALES: ["es", "gl", "en"],
   useLocale: () => ({
