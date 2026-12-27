@@ -48,3 +48,17 @@ export function animate(
 export function mark(element: Element) {
   element.animate?.([{ backgroundColor: "var(--row-pressed)" }, {}], motionMs("--motion-mark"));
 }
+
+/** H41: a scripted scene that repeats for as long as a venue screen is on; a negative delay joins it part way. */
+export function loop(
+  element: Element,
+  frames: Keyframe[],
+  { periodMs, delayMs }: { periodMs: number; delayMs: number },
+) {
+  if (!canMove(element)) return;
+  return element.animate(frames, {
+    duration: periodMs,
+    delay: delayMs,
+    iterations: Number.POSITIVE_INFINITY,
+  });
+}

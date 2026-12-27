@@ -4,6 +4,8 @@ import { type ComponentType, useEffect, useState } from "react";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { motionMs } from "@/lib/motion";
+import { TvMark } from "../tv/tv-mark";
+import { TvVisitor } from "../tv/tv-visitor";
 import { DocSection } from "./doc-kit";
 import { Note, TokenExamples, TokenValue } from "./foundation-kit";
 import { CurveExamples } from "./motion-curves";
@@ -357,6 +359,11 @@ export function MotionPage() {
       </DocSection>
       <DocSection id="venue-screens" title="designSystemMotionVenue">
         <TokenRows tokens={VENUE_MOTION} />
+        <Lines items={["dsMotionVenueIdle"]} />
+        <div className="flex h-24 items-center gap-4 rounded-md bg-(--brand-ink) px-6 text-(--brand-cream)">
+          <TvMark />
+          <TvVisitor />
+        </div>
       </DocSection>
     </div>
   );

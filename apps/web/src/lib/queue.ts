@@ -101,6 +101,9 @@ export interface RoomView {
   } | null;
   /** H36: who scores for the room, where one judge does. */
   scorer?: { id: number; name: string; surname: string } | null;
+  /** H41: only on the public TV projection. */
+  idle?: boolean;
+  host?: { enterprise_name: string | null; challenges: string[] } | null;
   active: QueueEntry | null;
   called: QueueEntry[];
   next: QueueEntry[];
@@ -299,7 +302,7 @@ export const moveQueueEntry = (entryId: number, position: number) =>
 
 export const getRoomView = (roomId: number, signal?: AbortSignal) =>
   api.get<RoomView>(`/api/queue/rooms/${roomId}/view`, { signal });
-/** H41: what the public screens show. Before the judging it leaves out the rooms that have not called. */
+/** H41: what the public screens show. Rooms judging has not reached come as `idle`. */
 export const getAllRoomViews = () => api.get<RoomView[]>("/api/tv/rooms", { credentials: "omit" });
 /** H29: every room of the event, for whoever operates the queues. */
 export const getOperatorRoomViews = () => api.get<RoomView[]>("/api/queue/rooms/views");
