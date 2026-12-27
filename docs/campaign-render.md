@@ -1,22 +1,25 @@
 # Campaign rendering
 
-How campaign pieces become PNG and MP4 files (#1420). This is the first milestone of the
-epic: a local lab with no database, API or web surface yet.
+How campaign pieces become PNG and MP4 files (#1420): the templates, the command line and
+local lab to work on them, and the worker that renders on the servers. How the API asks it
+for files and keeps them is in [campaigns](./campaigns.md#render).
 
 ## Pieces
 
 | Where | What |
 |---|---|
 | `packages/shared/src/campaign-render.ts` | The engine-independent contract: the seven formats with their safe zones, the size of each output, the request schema and the result shape |
+| `packages/shared/src/campaign-templates.ts` | What each template takes, `CAMPAIGN_TEMPLATES`: version, fields and their limits, images and what it reveals. The API checks a piece with it, without Chrome, HyperFrames or the templates' HTML |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the notice and winners pieces |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `information`, `activity`, `countdown`, `meal`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the sponsors, notice and winners pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
 | `apps/render/src/lab/` | The template lab: a local server and its page; `lab.ts` is its command line |
+| `apps/render/src/worker/` | The render worker, a service that renders one piece per request; `worker.ts` starts it and `apps/render/Dockerfile` is its image |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
 `mp4`) and the template's text fields. The result repeats the request and adds the template
@@ -55,6 +58,7 @@ git named by `HACKOS_BRAND_DIR`:
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
+| `characters/` | `emilia-beacon-1.png` … `emilia-beacon-9.png`: Emilia with the lit V16 beacon, one turn of the light from its darkest drawing, 560 × 760 each and not trimmed | Frames 10, 11 and 3 to 9 of the "few places left" notice of hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `gpul-cream.svg` | The mark on the laptop of the share images of hackudc.com |
@@ -71,6 +75,11 @@ Drawings made for hackOS itself, in the look of the poster, are not brand art: t
 `apps/render/art/` and the library names them with `repo(…)`.
 
 ## Templates
+
+A template is two files: its entry in `CAMPAIGN_TEMPLATES` says what it takes, and
+`apps/render/src/templates/<id>.ts` spreads that entry and adds how it draws it. TypeScript
+fails if either is missing. **Raise `version` in the entry whenever the output changes**: a
+piece saved for the previous one is not rendered until someone looks at it and saves it again.
 
 ### `announcement`
 
@@ -153,6 +162,30 @@ galleries behind. It takes one image, `logo` (required).
 - **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
+
+### `sponsors`
+
+Thanks to every sponsor at once (H50): the logos fill the piece, one white card each and all the
+same size, in the look of the 2027 poster. Emilia stands on the address card,
+or on the frame when there is none. It takes from two to twelve images, `logo1` to `logo12`: the
+first two are required and they are drawn by their number, so the order of the sponsors is the
+one of the form.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The thanks, in Arvo capitals as large as their place allows |
+| `lead` | 100 | A short paragraph, shrunk to its box |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+| `logoSurface` | | `light` (white, the default) or `dark` (navy): every card at once |
+
+- **The grid.** As many columns as make the logos largest for their number and the format; a
+  last row that is not full goes centered.
+- **The logos.** Whole and in their proportions, with about the same surface whatever their
+  shape, so a square one does not look bigger than a long one. Give them cropped to the
+  drawing, as in `sponsor`.
+- **8 seconds.** The logos come in one after another by 2.6 s; the still is taken at 4 s and
+  everything has left by 7.4 s, so the last frame is the first.
 
 ### `information`
 
@@ -313,26 +346,62 @@ It **reveals a result**, so it needs `--confirm-public winners`, and `members` n
 project and the medal, then who made it; from 7.2 s the words leave, while the rays, the
 confetti and the trophy close their own cycles, so a screen can loop it.
 
+### `places-left`
+
+How many places are left, a copy of the covers HackUDC made for the last weeks of the 2027
+registration: the group photo under navy, the status pill, a huge number in the amber of the
+beacon between its words, the date, place and red web address, and Emilia with the V16
+beacon lit.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
+| `before`, `after` | 20, 24 | The words over and under the number, in Arvo capitals of one size. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left" |
+| `status` | 32 | The amber pill at the top, with its light |
+| `dates` | 28 | The date, on one line |
+| `place` | 48 | The line under the date; on two lines when one would be too small |
+| `cta` | 24 | The web address, in the red pill |
+| `qr` | 120 | What a QR code opens. Unlike in `announcement`, the web address alone does not add a code, because the covers have none |
+
+The `photo` image is optional (`--image photo=group.jpg`). It fills the frame at any
+proportion, cropped around its center, and the navy over it follows the texts: at least 80 %
+opaque under each of them, which keeps 4.5:1 for the texts and 3:1 for the number over a plain
+white photo, and nearly clear over the people. Without it the ground is plain navy with the
+beam of the beacon, and Emilia grows into the free space. A photo of people needs their
+permission to be published and never goes in the repo.
+
+- **Layout by shape.** Wide formats put the texts on the left, the date and address in a row
+  at the bottom and Emilia on the right; the others stack them, with Emilia in the bottom
+  right corner. The sizes are the covers', and shrink to the safe zone. With a QR code Emilia
+  stands on its card, or beside it when wide.
+- **8 seconds.** The beacon turns once a second for the whole video, under the three flashes
+  a second of WCAG 2.3.1. The words come in, the number lands at 0.7 s and everything is
+  settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
+  matches the first, with the photo and Emilia, and a screen can loop the MP4.
+
 ## What a piece reveals
 
-No campaign or screen may show a winner before its publication (H60), or a member's name
+No campaign or screen may show the public a winner before its publication (H60), or a member's name
 that person chose not to show (H18). A template declares it in the contract: `reveals` for
 what it always tells, `fieldReveals` for what one field tells. The render refuses the piece,
-before the engine starts, unless the request states in `confirmedPublic` that each of those
-facts is already public. The result keeps the request, so the statement stays with the file. A
-statement about something the piece does not show is refused too.
+before the engine starts, unless the request states each of those facts: in `confirmedPublic`
+that it is already public, or in `notPublicYet` that it is not and the caller keeps the file to
+itself until then. `notPublicYet` only takes `winners`: a name nobody may show is never drawn.
+The result keeps the request, so the statement stays with the file. One about something the
+piece does not show, or the two at once, are refused too.
 
 **This is a statement, not a check.** The render command has no database and cannot know
-whether it is true. The API that asks for renders (second milestone) must not take
-`confirmedPublic` from the browser: it fills it in after looking these up:
+whether it is true. The API that asks for renders does not take either from the
+browser: it fills them in after looking these up
+([campaigns](./campaigns.md#results-and-names-h60-h18)):
 
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
 | `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
 | `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
-It must look again when the piece is delivered, not only when it is rendered, because a
-person can withdraw their name in between. Free text is outside this guard: a winner typed
+It looks again before the render and before giving the file out, and a delivery must do it
+too, because a person can withdraw their name in between and a result can still be hidden. Free text is outside this guard: a winner typed
 into a `notice`, a person's name used as `team` or a face in the project's photo is for
 whoever approves the piece to catch.
 
@@ -453,6 +522,13 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template places-left --format story --locale es --output mp4 --image photo=group.jpg \
+  --field status="La baliza está encendida" --field before=Quedan --field count=80 \
+  --field after=plazas --field dates="26-28 FEB 2027" \
+  --field place="A Coruña, 5ª edición, 500 hackers" --field cta=hackudc.com \
+  --out renders/places-left-story.mp4
 ```
 
 A template that takes images lists them in `requiredImages` or `optionalImages`, and the
@@ -594,6 +670,119 @@ word of the piece. So:
 - On a venue screen everyone sees the same, so a video there must be calm by design, as `notice`
   is (see its motion rules).
 
+## Render worker
+
+`apps/render/src/worker.ts` renders on the servers: a small HTTP service in a container of its
+own, because Chrome and FFmpeg take the memory and CPU the API needs and open text and images
+people wrote. It takes one request, goes through the same `prepareRender` as the command line
+and gives back the file. It has no database, queue or storage, and holds one credential, the
+secret its caller proves itself with. Asking for renders, keeping the files and trying again
+belong to the caller.
+
+### Protocol
+
+The contract is in `packages/shared/src/campaign-render.ts`; its caller is
+`apps/api/src/modules/campaigns/render-client.ts`.
+
+`POST /renders` on port 3002, with `Authorization: Bearer <RENDER_SECRET>` and the JSON of
+`campaignRenderJobSchema`:
+
+```json
+{
+  "request": {
+    "template": "sponsor", "format": "square", "locale": "es", "output": "png",
+    "fields": { "headline": "¡Bienvenido!", "sponsor": "Nimbora" }
+  },
+  "images": { "logo": "<base64 of the PNG, JPEG or WebP>" }
+}
+```
+
+Images travel as bytes, never as a path or an address: up to 12, of 5 MB and 50 million pixels
+each. The whole body has 60 s to arrive.
+
+**An accepted render answers 200** at once, and its body is written as the render goes: one
+JSON object per line (`CampaignRenderEvent`), then the file.
+
+```text
+{"type":"progress","percent":0}
+{"type":"progress","percent":40}
+{"type":"rendered","result":{…,"bytes":812345,"sha256":"…"}}
+<exactly result.bytes bytes of the PNG or MP4>
+```
+
+- `progress` comes when the percentage goes up and every 10 s in any case, so 30 s of silence
+  mean the worker is gone.
+- The last line is `rendered`, with the result of the command line without its path, or
+  `failed`, with a `code`: `failed` (the engine broke), `timeout` (over
+  `RENDER_TIMEOUT_SECONDS`, 300 by default) or `stopping` (the worker is shutting down).
+- **An answer cut before its last line, or with fewer bytes than `result.bytes`, is a lost
+  connection.** Keep a file only after checking its `sha256`.
+
+**Any other answer** is the JSON of `CampaignRenderRefusal`, with its `code`:
+
+| Status | `code` | What to do |
+|---|---|---|
+| 401 | `unauthorized` | Fix the secret |
+| 400, 404, 413 | `bad_request`, `too_large` | Fix the caller |
+| 422 | `invalid_request` | Tell whoever asked: the same request will never work. `parts` names the fields, images or statements it is about |
+| 500 | `failed` | Try again a limited number of times |
+| 503 | `busy`, `not_ready`, `stopping` | Wait the seconds of `Retry-After` and ask again; it does not count as an attempt |
+
+**One connection is one render.** To cancel, close it. A caller that crashes cancels in the
+same way: every process of the render is killed, its files are removed and the worker is free
+again. Nothing survives a render, so asking twice renders twice. The worker renders one piece
+at a time and answers `busy` to the rest; it is free when the previous answer ends, not before.
+
+`GET /readyz`, without the secret, answers 200 or 503 with `{"problems": []}`. The worker is
+ready once it has rendered a sample video by itself, which proves Chrome, FFmpeg and the work
+folder under the container's own limits (it tries again every 30 s), and while every file of
+the brand library is there with its size. Until then it answers `not_ready` to renders.
+
+### Container
+
+`apps/render/Dockerfile` puts Node, Debian's `chromium-headless-shell` and `ffmpeg`, the bundled
+worker and its production packages in one image, without the lab, the command line or the tests.
+Debian's packages come from one dated snapshot, so building again gives the same versions;
+raise `DEBIAN_SNAPSHOT` for their security updates. It holds no art but the four files the repo
+ships: the brand folder is mounted read-only on `/brand`.
+
+`deploy/docker-compose.yml` runs it closed:
+
+- **User and files.** The `node` user (uid 1000), no capabilities, `no-new-privileges`, a
+  read-only file system and a 1.25 GiB `/tmp` in memory, which goes away with the container. A render writes far less, but
+  HyperFrames refuses to start with less than 1 GiB free.
+- **Network.** Only an `internal` network of its own: no internet, and none of the networks of the
+  database, Valkey or MinIO. It can still reach the ports the host publishes. Only the `worker`
+  service joins it, and calls `http://render:3002`.
+- **Limits.** 2 GiB of RAM with 1 GiB of swap, 2 CPUs and 512 processes.
+  Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
+  processes and took from 45 to 95 s depending on what else the computer was doing, a still
+  took from 4 to 7 s, and `/tmp` never held more than 21 MB. The timeout of 300 s leaves room
+  for a slower host. The largest job, twelve images of 5 MB, fits too: under the same limits, a
+  `sponsors` video at 1920×1080 peaked at 1.4 GB while the worker also answered previews of the
+  same twelve images, without touching the swap. Twelve images of 50 million pixels stayed under
+  1.1 GB.
+- **Chrome's own sandbox is off.** It needs to create user namespaces, which Docker's default
+  seccomp profile denies without `CAP_SYS_ADMIN`; its older setuid helper cannot work with
+  `no-new-privileges`. Allowing either means a custom seccomp profile on every host and a
+  larger kernel surface for the whole container, so the container is the boundary instead:
+  what escaped from a page would find an unprivileged user, no network, no credentials but the
+  render secret, and files it cannot change. HyperFrames turns the sandbox off by itself inside
+  a container. The page also has no scripts from outside and no network of its own.
+
+It is optional: Compose starts it only with `COMPOSE_PROFILES=render`, and
+[`deploy/README.md`](../deploy/README.md#render-worker-optional-1420) says how to turn it on.
+
+### On your computer
+
+```sh
+RENDER_SECRET=$(openssl rand -hex 32) HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 \
+  pnpm --filter @hackos/render worker
+```
+
+It needs what [Running it](#running-it) lists, uses the system's temporary folder and listens
+on every interface, on port 3002 (`RENDER_PORT` changes it).
+
 ## Constraints
 
 - **One Chrome worker per render** and outside files refused: the composition can only
@@ -604,13 +793,13 @@ word of the piece. So:
   HyperFrames binary is found through package resolution, so the same code runs from `tsx`,
   a bundle or a container (#1258, #1561).
 - **Work folder next to the output**, removed afterwards, never the system temp folder:
-  renders write many frames and the hosts keep `/tmp` small. The lab, which runs on a personal
-  computer, is the exception.
+  renders write many frames and the hosts keep `/tmp` small. The worker's container brings
+  its own `/tmp`, sized for one render, and the lab, which runs on a personal computer, uses
+  that of the system.
 
 ## Not done yet
 
-- The isolated render container, its memory and CPU limits and the ARM64 check of the
-  staging host belong to the second milestone, after the question on where it runs.
-- The places-left counter comes in its own PR; `sample` stays as a neutral smoke test.
+- The worker has not been checked on the ARM64 staging host.
+- `sample` stays as a neutral smoke test.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
-  local folder.
+  folder of the host, mounted read-only.

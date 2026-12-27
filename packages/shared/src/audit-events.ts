@@ -38,6 +38,8 @@ export const AUDIT_EVENTS = {
       "rsvp.updated",
       "meal_plan.updated",
       "staff_notes_updated",
+      "promotional_mail.allowed",
+      "promotional_mail.stopped",
       "user.photo_removed",
       "user.photo_updated",
       "account_removal_cancelled",
@@ -318,6 +320,21 @@ export const AUDIT_EVENTS = {
   campaign_asset: {
     area: "campaigns",
     actions: ["uploaded", "generated", "archived", "restored", "deleted"],
+  },
+  campaign_render: { area: "campaigns", actions: ["requested", "canceled"] },
+  campaign_delivery: {
+    area: "campaigns",
+    actions: [
+      "created",
+      "updated",
+      "approved",
+      "approval_withdrawn",
+      "canceled",
+      "test_requested",
+      "recipients_viewed",
+      "send_started",
+      "send_stopped",
+    ],
   },
   attendance_certificate: {
     area: "certificates",

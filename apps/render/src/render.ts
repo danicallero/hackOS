@@ -11,6 +11,12 @@ import {
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
 import {
+  type CampaignInputProblem,
+  campaignFieldProblems,
+  campaignImageProblems,
+  campaignRevealedFacts,
+} from "@hackos/shared/campaign-templates";
+import {
   type BrandAsset,
   type BrandLibrary,
   type BrandRoots,
@@ -23,7 +29,7 @@ import type { CampaignTemplate } from "./templates/template.js";
 
 /** The parts of a request an error is about, so a form can show it beside them. */
 export type RequestParts = Partial<
-  Record<"fields" | "images" | "confirmedPublic", readonly string[]>
+  Record<"fields" | "images" | "confirmedPublic" | "notPublicYet", readonly string[]>
 >;
 
 /** A request that can never render as given; retrying it is pointless. */
@@ -110,8 +116,8 @@ export async function composePiece(
   const request = parsed.data;
   const template = TEMPLATES.get(request.template);
   if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
-  checkFields(template, request.fields);
-  checkConfirmedPublic(template, request.fields, request.confirmedPublic ?? []);
+  refuse(template, "field", campaignFieldProblems(template, request.fields));
+  checkReveals(template, request);
   const images = await readImages(template, imagePaths ?? {});
 
   const format = campaignOutputFormat(CAMPAIGN_FORMATS[request.format], request.output);
@@ -213,54 +219,68 @@ async function renderInTime(
 const withoutBlanks = (fields: Record<string, string>) =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim() !== ""));
 
-function checkFields(template: CampaignTemplate, fields: Record<string, string>) {
-  const known = new Set([...template.requiredFields, ...template.optionalFields]);
-  const unknown = Object.keys(fields).filter((name) => !known.has(name));
-  if (unknown.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" has no field ${unknown.join(", ")}`, {
-      fields: unknown,
-    });
-  }
-  const missing = template.requiredFields.filter((name) => !fields[name]?.trim());
-  if (missing.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`, {
-      fields: missing,
-    });
-  }
-  checkLengths(template, fields);
-  checkValues(template, fields);
-  checkRules(template, fields);
+const PROBLEM_TEXTS: Record<
+  CampaignInputProblem["reason"],
+  (kind: "field" | "image", problems: readonly CampaignInputProblem[]) => string
+> = {
+  unknown: (kind, problems) => `has no ${kind} ${namesOf(problems).join(", ")}`,
+  missing: (kind, problems) =>
+    `needs ${kind === "image" ? "image " : ""}${namesOf(problems).join(", ")}`,
+  too_long: (_kind, problems) =>
+    `allows fewer characters in ${problems.map(({ name, max }) => `${name} (${max})`).join(", ")}`,
+  not_allowed: (_kind, problems) =>
+    `takes ${problems.map(({ name, allowed = [] }) => `${allowed.join(" or ")} in ${name}`).join(", ")}`,
+  not_number: (_kind, problems) =>
+    `takes ${problems.map(({ name, max }) => `a whole number from 1 to ${max} in ${name}`).join(", ")}`,
+};
+
+const namesOf = (problems: readonly CampaignInputProblem[]) => problems.map(({ name }) => name);
+
+/** One error for the first kind of problem, naming everything that has it. */
+function refuse(
+  { id }: CampaignTemplate,
+  kind: "field" | "image",
+  found: readonly CampaignInputProblem[],
+): void {
+  if (!found[0]) return;
+  const { reason } = found[0];
+  const problems = found.filter((problem) => problem.reason === reason);
+  throw new RenderRequestError(`Template "${id}" ${PROBLEM_TEXTS[reason](kind, problems)}`, {
+    [`${kind}s`]: namesOf(problems),
+  });
 }
 
 /**
- * H60: no piece may reveal a result or a name that is not public yet. This layer has no
- * database, so it cannot know; it refuses to guess and asks the caller to say so, and the
- * result keeps that statement. Whoever calls it with real data checks it first
+ * H60: a piece may not reveal a result or a name before its time. This layer has no database, so
+ * it cannot know; it refuses to guess and asks the caller to say so, and the result keeps that
+ * statement. Whoever calls it with real data checks it first
  * (docs/campaign-render.md § What a piece reveals).
  */
-function checkConfirmedPublic(
+function checkReveals(
   template: CampaignTemplate,
-  fields: Record<string, string>,
-  confirmed: readonly CampaignPublicFact[],
+  { fields, confirmedPublic = [], notPublicYet = [] }: CampaignRenderRequest,
 ) {
-  const byField = template.fieldReveals ?? {};
-  const revealed = new Set([
-    ...(template.reveals ?? []),
-    ...Object.keys(byField)
-      .filter((name) => fields[name]?.trim())
-      .map((name) => byField[name] as CampaignPublicFact),
-  ]);
-  const unconfirmed = [...revealed].filter((fact) => !confirmed.includes(fact));
-  if (unconfirmed.length > 0) {
+  const revealed = campaignRevealedFacts(template, fields);
+  const stated: CampaignPublicFact[] = [...confirmedPublic, ...notPublicYet];
+  const unstated = revealed.filter((fact) => !stated.includes(fact));
+  if (unstated.length > 0) {
     throw new RenderRequestError(
-      `Template "${template.id}" reveals ${unconfirmed.join(", ")}; the request must confirm it is already public (confirmedPublic)`,
-      { confirmedPublic: unconfirmed },
+      `Template "${template.id}" reveals ${unstated.join(", ")}; the request must say whether it is already public (confirmedPublic, notPublicYet)`,
+      { confirmedPublic: unstated },
     );
   }
-  const unrelated = confirmed.filter((fact) => !revealed.has(fact));
-  if (unrelated.length > 0) {
-    throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`, {
-      confirmedPublic: unrelated,
+  for (const [part, facts] of Object.entries({ confirmedPublic, notPublicYet })) {
+    const unrelated = facts.filter((fact) => !revealed.includes(fact));
+    if (unrelated.length > 0) {
+      throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`, {
+        [part]: unrelated,
+      });
+    }
+  }
+  const both = notPublicYet.filter((fact) => confirmedPublic.includes(fact));
+  if (both.length > 0) {
+    throw new RenderRequestError(`The request says ${both.join(", ")} is public and is not`, {
+      notPublicYet: both,
     });
   }
 }
@@ -269,20 +289,7 @@ async function readImages(
   template: CampaignTemplate,
   paths: Readonly<Record<string, string>>,
 ): Promise<Record<string, BrandAsset>> {
-  const required = template.requiredImages ?? [];
-  const known = new Set([...required, ...(template.optionalImages ?? [])]);
-  const unknown = Object.keys(paths).filter((name) => !known.has(name));
-  if (unknown.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" has no image ${unknown.join(", ")}`, {
-      images: unknown,
-    });
-  }
-  const missing = required.filter((name) => !paths[name]);
-  if (missing.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" needs image ${missing.join(", ")}`, {
-      images: missing,
-    });
-  }
+  refuse(template, "image", campaignImageProblems(template, Object.keys(paths)));
   try {
     const entries = Object.entries(paths).map(
       async ([name, path]) => [name, await inputImage(name, path)] as const,
@@ -290,40 +297,6 @@ async function readImages(
     return Object.fromEntries(await Promise.all(entries));
   } catch (error) {
     throw new RenderRequestError(error instanceof Error ? error.message : String(error));
-  }
-}
-
-function checkLengths(template: CampaignTemplate, fields: Record<string, string>) {
-  const limits = template.fieldMaxLength ?? {};
-  const tooLong = Object.entries(fields)
-    .filter(([name, value]) => value.length > (limits[name] ?? Number.POSITIVE_INFINITY))
-    .map(([name]) => name);
-  if (tooLong.length > 0) {
-    const detail = tooLong.map((name) => `${name} (${limits[name]})`).join(", ");
-    throw new RenderRequestError(`Template "${template.id}" allows fewer characters in ${detail}`, {
-      fields: tooLong,
-    });
-  }
-}
-
-function checkValues(template: CampaignTemplate, fields: Record<string, string>) {
-  for (const [name, allowed] of Object.entries(template.fieldValues ?? {})) {
-    const value = fields[name];
-    if (value !== undefined && !allowed.includes(value)) {
-      throw new RenderRequestError(
-        `Template "${template.id}" takes ${allowed.join(" or ")} in ${name}`,
-        { fields: [name] },
-      );
-    }
-  }
-}
-
-function checkRules(template: CampaignTemplate, fields: Record<string, string>) {
-  for (const [name, { pattern, hint }] of Object.entries(template.fieldRules ?? {})) {
-    const value = fields[name];
-    if (value !== undefined && !pattern.test(value)) {
-      throw new RenderRequestError(`Template "${template.id}" takes ${hint} in ${name}`);
-    }
   }
 }
 

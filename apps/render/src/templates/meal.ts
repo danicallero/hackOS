@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   at,
   type Box,
@@ -36,38 +37,14 @@ const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
 const EASE_IN = "cubic-bezier(0.5, 0, 0.9, 0.4)";
 const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
-const DRAWING = { pattern: /^(?:burger|tortilla|churros)$/, hint: "burger, tortilla or churros" };
-
 /**
  * #1420: what there is to eat. When and where never leave the screen; the headline and the
  * dishes, each over its name, are served one after another and taken away, so the MP4 loops.
  */
 export const mealTemplate: CampaignTemplate = {
-  id: "meal",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES.meal,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["headline", "day", "time", "dish1"],
-  optionalFields: [
-    "place",
-    "dish1Drawing",
-    "dish2",
-    "dish2Drawing",
-    "dish3",
-    "dish3Drawing",
-    "edition",
-  ],
-  fieldMaxLength: {
-    headline: 32,
-    day: 18,
-    time: 13,
-    place: 32,
-    dish1: 32,
-    dish2: 32,
-    dish3: 32,
-    edition: 14,
-  },
-  fieldRules: { dish1Drawing: DRAWING, dish2Drawing: DRAWING, dish3Drawing: DRAWING },
   compose: composeMeal,
 };
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CampaignBatchManifest } from "@hackos/shared/campaign-render";
 import { type BatchEvent, type BatchOptions, exportBatch } from "../batch.js";
-import { HttpError } from "./http.js";
+import { HttpError } from "../http.js";
 import type { LabImages } from "./images.js";
 
 /** What the page reads while an export runs, one per line. */

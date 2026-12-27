@@ -11,6 +11,11 @@ export function logisticsTopicForFixture(isSynthetic: boolean): string {
   return isSynthetic ? SYNTHETIC_LOGISTICS_TOPIC : SSE_TOPICS.LOGISTICS;
 }
 
+/** #1420, H54: whoever sees a review account's campaigns is another review account. */
+export function campaignsTopicForFixture(isSynthetic: boolean): string {
+  return isSynthetic ? `${SSE_TOPICS.CAMPAIGNS}:fixture` : SSE_TOPICS.CAMPAIGNS;
+}
+
 /**
  * H54: the share lock on the participant row (account removal locks the same row) closes the
  * post-commit/pre-broadcast window without an event outbox.

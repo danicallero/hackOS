@@ -6,6 +6,7 @@ import {
   getPieceVersion,
   listPieces,
   listPieceVersions,
+  renamePiece,
   savePieceVersion,
   setPieceStatus,
 } from "./pieces.js";
@@ -17,6 +18,7 @@ import {
   pieceParams,
   pieceVersionListQuery,
   pieceVersionParams,
+  renamePieceBody,
   savePieceVersionBody,
 } from "./schemas.js";
 
@@ -69,6 +71,21 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => getPiece(actorOf(req), req.params),
+  );
+
+  r.patch(
+    "/api/campaigns/:id/pieces/:pieceId",
+    {
+      ...canWrite,
+      schema: {
+        params: pieceParams,
+        body: renamePieceBody,
+        summary: "Rename a piece",
+        description:
+          "Changes the name and answers with the piece; its content and versions stay as they are. The same name returns the piece unchanged. An archived piece answers 409 `campaign_piece_archived`. Audited without the name (H53, #1420).",
+      },
+    },
+    async (req) => renamePiece(actorOf(req), req.params, req.body.name),
   );
 
   r.get(

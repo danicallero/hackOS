@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   CAMPAIGN_FIELD_MAX_LENGTH,
   CAMPAIGN_FORMATS,
+  CAMPAIGN_RENDER_IMAGE_MAX_BYTES,
+  CAMPAIGN_RENDER_JOB_MAX_BYTES,
   campaignOutputFormat,
+  campaignRenderJobSchema,
   campaignRenderRequestSchema,
 } from "./campaign-render";
 
@@ -65,5 +68,37 @@ describe("campaignRenderRequestSchema", () => {
     ["a field over the limit", { fields: { title: "a".repeat(CAMPAIGN_FIELD_MAX_LENGTH + 1) } }],
   ])("rejects %s", (_, change) => {
     expect(campaignRenderRequestSchema.safeParse({ ...request, ...change }).success).toBe(false);
+  });
+});
+
+// #1420: what the render worker takes in one request.
+describe("campaignRenderJobSchema", () => {
+  const request = {
+    template: "sample",
+    format: "square",
+    locale: "es",
+    output: "png",
+    fields: { title: "Hola" },
+  };
+  const image = "A".repeat((CAMPAIGN_RENDER_IMAGE_MAX_BYTES / 3) * 4);
+  const named = (names: string[]) => Object.fromEntries(names.map((name) => [name, image]));
+  const letters = (last: string) => [..."abcdefghijklm"].filter((letter) => letter <= last);
+  const accepts = (job: unknown) => campaignRenderJobSchema.safeParse(job).success;
+
+  it("needs no images", () => {
+    expect(campaignRenderJobSchema.parse({ request }).images).toEqual({});
+  });
+
+  it("fits its largest valid job, twelve images, in the body the worker reads", () => {
+    const images = named(letters("l"));
+    expect(accepts({ request, images })).toBe(true);
+    expect(JSON.stringify({ request, images }).length).toBeLessThan(CAMPAIGN_RENDER_JOB_MAX_BYTES);
+  });
+
+  it("refuses one image too many, a larger one, a name that is a path and unknown keys", () => {
+    expect(accepts({ request, images: named(letters("m")) })).toBe(false);
+    expect(accepts({ request, images: { logo: `${image}AAAA` } })).toBe(false);
+    expect(accepts({ request, images: { "../logo": "AAAA" } })).toBe(false);
+    expect(accepts({ request, outPath: "/tmp/x.png" })).toBe(false);
   });
 });
