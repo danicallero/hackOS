@@ -36,6 +36,7 @@ import {
   placeEntryBehindHead,
   type RequeuePosition,
 } from "./ordering.js";
+import { RESET_PRESENTATION_CLOCK_SQL } from "./presentation-clock.js";
 import { findTeamRest, type TeamRest } from "./rest.js";
 import type { QueueEntryRow } from "./types.js";
 
@@ -333,8 +334,10 @@ function assertManualCallTransition(
   if (entry.status === targetStatus) {
     throw new ConflictError(`Entry is already ${targetStatus}`, { entryId });
   }
-  if (targetStatus === "called" && entry.status !== "waiting") {
-    throw new ConflictError("Only a waiting team can be sent to a waiting room", { entryId });
+  if (targetStatus === "called" && !["waiting", "completed"].includes(entry.status)) {
+    throw new ConflictError("Only a waiting or evaluated team can be sent to a waiting room", {
+      entryId,
+    });
   }
   if (targetStatus === "in_room" && !["waiting", "called"].includes(entry.status)) {
     throw new ConflictError("Only a waiting or called team can enter a room", { entryId });
@@ -387,7 +390,7 @@ async function teamRestOnCall(
   entry: QueueEntryRow,
   restConfirmed: boolean | undefined,
 ): Promise<TeamRest | null> {
-  if (entry.status !== "waiting") return null;
+  if (entry.status === "called") return null;
   const rest = await findTeamRest(client, entry.repo_id);
   if (rest && restConfirmed === false) {
     throw new ConflictError("Team is resting after its last presentation", {
@@ -397,6 +400,18 @@ async function teamRestOnCall(
     });
   }
   return rest;
+}
+
+/** H33, H37: the evaluation stays on the entry; only the turn starts again. */
+async function reopenTurn(client: PoolClient, entry: QueueEntryRow): Promise<void> {
+  const position = await placeEntry(client, entry.challenge_id, entry.id, "top");
+  await client.query(
+    `UPDATE queue_entries
+        SET position = $1, called_at = NULL, room_entered_at = NULL, completed_at = NULL,
+            presentation_started_at = NULL, ${RESET_PRESENTATION_CLOCK_SQL}
+      WHERE id = $2`,
+    [position, entry.id],
+  );
 }
 
 async function placeEntryInRoom(
@@ -447,6 +462,7 @@ export async function manualCall(
     assertManualCallTransition(entry, targetStatus, roomId);
     await assertTeamCanTakeRoom(client, entry, fixtureMarker);
     const skippedRest = await teamRestOnCall(client, entry, restConfirmed);
+    if (entry.status === "completed") await reopenTurn(client, entry);
     const updated = await placeEntryInRoom(client, entryId, roomId, targetStatus);
 
     await clearWaitingSiblingPrecall(client, entry);

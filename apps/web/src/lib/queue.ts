@@ -103,6 +103,13 @@ export interface RoomView {
   /** The first number after the called teams of the queue. The public TV projection omits it. */
   firstWaitingPosition?: number;
   crossRoomSkips: CrossRoomSkip[];
+  /** H36, H37: only on the judging desk's read of one room. */
+  evaluated?: EvaluatedEntry[];
+}
+
+/** A team that finished presenting; its evaluation may still be unsubmitted. */
+export interface EvaluatedEntry extends QueueEntry {
+  review_status: "draft" | "submitted" | null;
 }
 
 /** H30 occupancy or H38 eligibility. */

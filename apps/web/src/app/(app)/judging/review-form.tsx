@@ -58,6 +58,7 @@ import { EMPTY_PANEL, entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 import { DroppedAnswersAlert, ReviewConflictAlert } from "./review-conflict-alert";
+import { NotStartedNotice, OtherTeamInRoomNotice } from "./review-notices";
 import { leasedFields, saveReviewEdits } from "./save-review-edits";
 import { useReviewEdits } from "./use-review-edits";
 
@@ -77,6 +78,11 @@ export function ReviewForm({
   roomId,
   canJudge,
   onClose,
+  past = false,
+  teamInRoom = null,
+  preparationSeconds = null,
+  starting = false,
+  onStart,
   standalone = false,
   onUnsavedEditsAtRisk,
 }: {
@@ -90,6 +96,13 @@ export function ReviewForm({
   roomId: number | null;
   canJudge: boolean;
   onClose?: () => void;
+  /** The team is no longer in the room, so the form names it. */
+  past?: boolean;
+  /** The team that is in the room instead of this one; `onClose` goes to its evaluation. */
+  teamInRoom?: QueueEntry | null;
+  preparationSeconds?: number | null;
+  starting?: boolean;
+  onStart?: () => void;
   standalone?: boolean;
   /** #1014 */
   onUnsavedEditsAtRisk?: (atRisk: boolean) => void;
@@ -133,8 +146,8 @@ export function ReviewForm({
   const requiredUnansweredCount = requiredUnanswered(panel, scores);
   const missing = unanswered(panel, scores);
   const [firstTooLong] = answersTooLong(panel, scores);
-  // The companion window reads the team's status once, so only the room can tell.
-  const notStarted = !standalone && entry.status === "in_room";
+  const notStarted = entry.status === "in_room";
+  const showsNotStarted = notStarted && canJudge && onStart !== undefined && !loading;
   const endsTurn = entry.status === "in_room" || entry.status === "presenting";
   const fieldLabel = useCallback(
     (field: string) => changedFieldLabel(field, panel, t, language),
@@ -457,7 +470,7 @@ export function ReviewForm({
         )}
       >
         <h2 className={cn("mr-auto truncate", column ? "type-subheading" : "type-section-title")}>
-          {fill ? entryLabel(entry, t) : t("scoring")}
+          {fill || past ? entryLabel(entry, t) : t("scoring")}
         </h2>
         {/* H36 */}
         <AvatarStack
@@ -483,7 +496,7 @@ export function ReviewForm({
       </header>
       <div
         className={cn(
-          column ? "-mx-1 px-1 py-4" : "p-(--inset-surface) pb-20",
+          column ? "-mx-1 px-1 py-4" : ["p-(--inset-surface)", showsNotStarted ? "pb-44" : "pb-20"],
           (floating || fill || column) &&
             "relative min-h-0 flex-1 overflow-y-auto overscroll-contain",
         )}
@@ -578,7 +591,29 @@ export function ReviewForm({
         )}
       >
         {/* Raised states live in the footer, which never moves the criteria above it (H72). */}
-        <div className="bg-background rounded-control w-full space-y-2 empty:hidden">
+        <div
+          className={cn(
+            "bg-background rounded-control w-full space-y-2 empty:hidden",
+            // #1868: on a phone the bar stays one button high until a notice needs an answer. The
+            // companion window is as narrow, but has no other Start button.
+            !standalone && "max-sm:has-[>[data-quiet]:only-child]:hidden",
+          )}
+        >
+          {showsNotStarted && (
+            <NotStartedNotice
+              entry={entry}
+              // A team called back comes in with its evaluation already filled in (H33).
+              answered={
+                status !== "submitted" &&
+                (notes.trim() !== "" ||
+                  panel.some((question) => answerHasValue(scores[question.key])))
+              }
+              preparationSeconds={preparationSeconds}
+              starting={starting}
+              onStart={onStart}
+            />
+          )}
+          {teamInRoom && onClose && <OtherTeamInRoomNotice entry={teamInRoom} onOpen={onClose} />}
           {saveError && (
             <ContextualError
               message={saveError}

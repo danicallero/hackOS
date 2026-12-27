@@ -258,7 +258,7 @@ export async function upsertAttemptReview(
    */
   opts: { audit?: boolean; enforceFieldLeases?: boolean } = {},
 ) {
-  const { review, completedEntry, changed } = await withTransaction(async (client) => {
+  const { review, completedEntry, changed, submitted } = await withTransaction(async (client) => {
     // H46, plan/07 §2: group lock before entry lock, the order merge/split/update use, so
     // neither side passes its evaluation check while the other commits.
     if (patch.submit) await lockQueueGroupForEntry(client, entryId);
@@ -273,7 +273,7 @@ export async function upsertAttemptReview(
     if (patch.submit && typed) assertSubmittable(typed, newScores);
 
     if (changedFields.length === 0)
-      return { review: current, completedEntry: null, changed: false };
+      return { review: current, completedEntry: null, changed: false, submitted: false };
 
     if (opts.enforceFieldLeases) {
       await enforceTextLeases(client, entryId, actorId, {
@@ -301,7 +301,7 @@ export async function upsertAttemptReview(
       ? await completeOnSubmit(client, entryId, actorId, entryStatus)
       : null;
 
-    return { review: updatedRows[0], completedEntry, changed: true };
+    return { review: updatedRows[0], completedEntry, changed: true, submitted: justSubmitted };
   });
 
   // Autosave and submit must not wait on Valkey/BullMQ round trips.
@@ -316,6 +316,11 @@ export async function upsertAttemptReview(
         broadcastQueueEventWithMarker(false, EVENTS.QUEUE_ENTRY_CHANGED, completedEntry),
         notifyChallengeQueueChanged(pool, completedEntry.challenge_id),
       ]),
+    );
+  } else if (submitted) {
+    // H36: no transition says it when the presentation had already ended.
+    await afterCommit(`review ${entryId} submission broadcast`, () =>
+      broadcastQueueEventWithMarker(false, EVENTS.QUEUE_REVIEW_CHANGED, { entryId }),
     );
   }
 

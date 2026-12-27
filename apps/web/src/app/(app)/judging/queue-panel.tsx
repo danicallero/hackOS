@@ -28,9 +28,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useNow } from "@/hooks/use-now";
+import { formatEventClock } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { hasWaitedTooLong } from "@/lib/judging-workspace";
 import {
+  type EvaluatedEntry,
   minMovePosition,
   type QueueEntry,
   type QueueSearchResult,
@@ -86,7 +88,7 @@ export function QueuePanel({
   onAddTop: (entry: QueueSearchResult) => void;
   onAddWaiting: (entry: QueueSearchResult) => void;
   onReEnter: (entry: QueueSearchResult, position: "top" | "bottom") => void;
-  onOpenReview: (entry: QueueSearchResult) => void;
+  onOpenReview: (entry: QueueEntry) => void;
   /** Absent for those who may not change the room's capacity. */
   onSaveQuota?: (quota: number) => Promise<void>;
 }) {
@@ -143,6 +145,15 @@ export function QueuePanel({
         )}
       />
 
+      <EvaluatedTeams
+        entries={view.evaluated ?? []}
+        busy={busy}
+        canJudge={canJudge}
+        canCall={(canOperate || canJudge) && !isPaused}
+        onOpen={onOpenReview}
+        onCallBack={(entry) => onManualCall(entry, "called")}
+      />
+
       <QueueList
         {...judgingAnchor(JUDGING_ANCHORS.queue)}
         numbered
@@ -180,6 +191,8 @@ export function QueuePanel({
                 onAddWaiting={onAddWaiting}
                 onReEnter={onReEnter}
                 onBringIn={(entry) => onManualCall(entry, "in_room")}
+                onCallBack={(entry) => onManualCall(entry, "called")}
+                isPaused={isPaused}
               />
             </div>
           )
@@ -220,6 +233,74 @@ export function QueuePanel({
         }}
       />
     </Lane>
+  );
+}
+
+const EVALUATED_SHOWN = 3;
+
+/** H36, H37: the ones still to submit come first, so an ended presentation is never lost. */
+function EvaluatedTeams({
+  entries,
+  busy,
+  canJudge,
+  canCall,
+  onOpen,
+  onCallBack,
+}: {
+  entries: EvaluatedEntry[];
+  busy: string | null;
+  canJudge: boolean;
+  canCall: boolean;
+  onOpen: (entry: QueueEntry) => void;
+  onCallBack: (entry: QueueEntry) => void;
+}) {
+  const { t } = useLocale();
+  const [all, setAll] = useState(false);
+  if (entries.length === 0) return null;
+  return (
+    <QueueList
+      {...judgingAnchor(JUDGING_ANCHORS.evaluated)}
+      title={t("evaluationFilterEvaluated")}
+      count={entries.length}
+      action={
+        entries.length > EVALUATED_SHOWN ? (
+          <Button variant="ghost" size="xs" aria-expanded={all} onClick={() => setAll(!all)}>
+            {t(all ? "showLess" : "showMore")}
+          </Button>
+        ) : undefined
+      }
+      entries={all ? entries : entries.slice(0, EVALUATED_SHOWN)}
+      renderMeta={(entry) =>
+        entry.review_status === "submitted" ? (
+          entry.completed_at && formatEventClock(entry.completed_at)
+        ) : (
+          <span className="text-warning">{t("evaluationNotSubmitted")}</span>
+        )
+      }
+      renderTrailing={(entry) => (
+        <>
+          <Button
+            {...judgingAnchor(JUDGING_ANCHORS.openEvaluated, entry.id)}
+            variant="outline"
+            size="xs"
+            disabled={busy != null || !canJudge}
+            onClick={() => onOpen(entry)}
+          >
+            {t("open")}
+          </Button>
+          <Button
+            {...judgingAnchor(JUDGING_ANCHORS.callBack, entry.id)}
+            variant="ghost"
+            size="xs"
+            disabled={busy != null || !canCall}
+            loading={busy === `manual-${entry.id}`}
+            onClick={() => onCallBack(entry)}
+          >
+            {t("callTeamBack")}
+          </Button>
+        </>
+      )}
+    />
   );
 }
 
@@ -472,7 +553,7 @@ function DoorCapacity({
   );
 }
 
-function QueueList({
+function QueueList<Entry extends QueueEntry>({
   title,
   count,
   action,
@@ -488,11 +569,11 @@ function QueueList({
   count: React.ReactNode;
   action?: React.ReactNode;
   above?: React.ReactNode;
-  entries: QueueEntry[];
+  entries: Entry[];
   numbered?: boolean;
   emptyArt?: EmptyArtKind;
-  renderMeta?: (entry: QueueEntry) => React.ReactNode;
-  renderTrailing?: (entry: QueueEntry) => React.ReactNode;
+  renderMeta?: (entry: Entry) => React.ReactNode;
+  renderTrailing?: (entry: Entry) => React.ReactNode;
   "data-judging-anchor"?: string;
 }) {
   const { t } = useLocale();

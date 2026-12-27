@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api";
 import type {
   AttemptReviewVersion,
   ChallengeProgress,
+  EvaluatedEntry,
   getReview,
   JudgingSession,
   QueueEntry,
@@ -233,7 +234,23 @@ export class JudgingDemoEngine {
           blockingStatus: "presenting",
           positionPreserved: true as const,
         })),
+      evaluated: this.evaluated(),
     };
+  }
+
+  /** Evaluations still to submit first, then the latest team out of the room. */
+  private evaluated(): EvaluatedEntry[] {
+    const rank = (entry: EvaluatedEntry) => Number(entry.review_status === "submitted");
+    return this.withStatus("completed")
+      .map((entry) => ({
+        ...this.publicEntry(entry),
+        review_status: (this.reviews.get(entry.id)?.review.status ??
+          null) as EvaluatedEntry["review_status"],
+      }))
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) || Date.parse(b.completed_at ?? "") - Date.parse(a.completed_at ?? ""),
+      );
   }
 
   progress(): ChallengeProgress {
@@ -794,11 +811,16 @@ export class JudgingDemoEngine {
     if (entry.status === target) throw conflict(`Entry is already ${target}`);
     this.assertFrom(
       entry,
-      target === "called" ? ["waiting"] : ["waiting", "called"],
+      target === "called" ? ["waiting", "completed"] : ["waiting", "called"],
       "manual-call",
     );
     this.assertFree(entry);
     if (target === "in_room") this.assertRoomFree();
+    if (entry.status === "completed") {
+      this.place(entry, "top");
+      this.release(entry);
+      entry.completed_at = null;
+    }
     entry.status = target;
     entry.assigned_room_id = DEMO_ROOM_ID;
     entry.called_at ??= this.iso();

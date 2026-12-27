@@ -45,6 +45,13 @@ to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which
 nothing restores.
 
+On the judging desk, **End presentation** lets the team go and frees the room without
+submitting the evaluation (H36). The form stays open for every judge who had it, also when the
+next team comes in, until it is submitted or closed. **Evaluated** lists the teams that finished in
+that room, the evaluations still to submit first. **Open** edits one without calling anybody;
+**Call back** sends the team to the door again with a new presentation clock and the same
+evaluation (H33, H37), asking first when the team is resting.
+
 Queue administrators can also pause or resume every room of the edition at once,
 from **More actions** on the All rooms overview tab. The confirmation says how many
 rooms change; rooms already in that state are left alone and get no audit record.

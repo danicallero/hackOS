@@ -155,6 +155,21 @@ describe("queue order (H33, H34)", () => {
     expect(engine.roomView().next.at(-1)).toMatchObject({ id: 8, completed_at: null });
   });
 
+  it("keeps an ended presentation at hand and calls the team back with its evaluation", () => {
+    present(1);
+    engine.saveReview(1, { scores: { innovation: 8 } });
+    engine.entryAction(1, "complete");
+    expect(engine.roomView().evaluated?.map((e) => [e.id, e.review_status])).toEqual([
+      [1, "draft"],
+      [8, "submitted"],
+    ]);
+    engine.entryAction(1, "manual-call", { targetStatus: "called", restConfirmed: true });
+    expect(ids().called).toContain(1);
+    const called = engine.roomView().called.find((entry) => entry.id === 1);
+    expect(called).toMatchObject({ completed_at: null, presentation_started_at: null });
+    expect(engine.review(1).scores).toMatchObject({ innovation: 8 });
+  });
+
   it("removes a disqualified team from the queue", () => {
     engine.entryAction(3, "disqualify");
     expect(ids().waiting).toEqual([4, 5, 6, 7]);

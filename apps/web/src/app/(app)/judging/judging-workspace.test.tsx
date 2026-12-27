@@ -2,7 +2,7 @@ import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import type { RoomView } from "@/lib/queue";
+import type { EvaluatedEntry, RoomView } from "@/lib/queue";
 import { apiFailure, json, type SentRequest } from "@/test/network";
 import { queueEntry, roomView } from "@/test/room-view";
 import { pageText, setupScreen, text } from "@/test/screen";
@@ -221,5 +221,93 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     await screen.shows("Team 21");
     expect(canEditCapacity()).toBe(false);
     expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(false);
+  });
+});
+
+describe("after the presentation (H33, H36, H37)", () => {
+  const criteria = [
+    { key: "score", kind: "scale", min: 0, max: 10, required: false, label: { en: "Score" } },
+  ];
+  const show = (patch: Partial<RoomView>) => {
+    const view = roomView(3, patch);
+    view.challenge = {
+      ...view.challenge,
+      judging_panel_criteria: criteria,
+    } as RoomView["challenge"];
+    screen.net.reply("GET /api/queue/rooms/3/view", view);
+  };
+  const ended = (id: number, review_status: EvaluatedEntry["review_status"]) =>
+    ({
+      ...queueEntry(id, "completed", { completed_at: "2026-01-01T10:00:00.000Z" }),
+      review_status,
+    }) as EvaluatedEntry;
+  const notes = () => document.querySelector<HTMLElement>("[data-judging-anchor='notes'] textarea");
+
+  beforeEach(() => {
+    for (const id of [20, 30]) {
+      for (const list of ["review/versions", "review/leases", "sessions"])
+        screen.net.reply(`GET /api/queue/entries/${id}/${list}`, []);
+      screen.net.reply(`GET /api/queue/entries/${id}/review`, {
+        scores: {},
+        notes: null,
+        status: "draft",
+      });
+    }
+  });
+
+  it("ends the presentation and keeps the same form open, also when the next team comes in", async () => {
+    show({ active: queueEntry(20, "presenting") });
+    await open(JUDGE_PANEL);
+    const field = await screen.until(() => {
+      const found = notes();
+      if (!found) throw new Error("No form yet");
+      return found;
+    });
+    screen.net.reply("POST /api/queue/entries/20/complete", () => {
+      show({ next: [queueEntry(21, "waiting")], evaluated: [ended(20, "draft")] });
+      return json({});
+    });
+    await screen.click("button", text("endPresentation"));
+    await screen.shows(text("evaluationNotSubmitted"));
+    expect(notes()).toBe(field);
+
+    screen.net.reply("POST /api/queue/entries/21/manual-call", () => {
+      show({ active: queueEntry(30, "in_room"), evaluated: [ended(20, "draft")] });
+      return json({});
+    });
+    await screen.click("button", text("call"));
+    await screen.shows(text("otherTeamInRoom", { team: "Team 30" }));
+    expect(notes()).toBe(field);
+  });
+
+  it("names the team in the room when another evaluation is open, and goes to it", async () => {
+    show({ active: queueEntry(30, "in_room"), evaluated: [ended(20, "submitted")] });
+    await open(JUDGE_PANEL);
+    await screen.click("button", text("open"));
+    await screen.shows(text("otherTeamInRoom", { team: "Team 30" }));
+    await screen.click("button", text("goToTeamEvaluation"));
+    await screen.shows(text("submitReviewNotStarted"));
+    expect(pageText()).not.toContain(text("otherTeamInRoom", { team: "Team 30" }));
+  });
+
+  it("opens a finished evaluation without calling the team", async () => {
+    show({ evaluated: [ended(20, "submitted")] });
+    await open(JUDGE_PANEL);
+    await screen.click("button", text("open"));
+    await screen.until(() => expect(notes()).not.toBeNull());
+    expect(screen.net.writes().filter((write) => String(write).includes("manual-call"))).toEqual(
+      [],
+    );
+  });
+
+  it("calls a finished team back", async () => {
+    show({ evaluated: [ended(20, "submitted")] });
+    await open(JUDGE_PANEL);
+    await screen.click("button", text("callTeamBack"));
+    await screen.shows(text("teamCalled"));
+    expect(screen.net.requests("POST /api/queue/entries/20/manual-call")[0].body).toMatchObject({
+      targetStatus: "called",
+      roomId: 3,
+    });
   });
 });

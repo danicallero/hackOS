@@ -90,7 +90,10 @@ for (const [language, copy] of Object.entries(LANGUAGES)) {
 
     await page.getByRole("button", { name: "6", exact: true }).click();
     await expect(bar.getByRole("status")).toContainText(copy.saved);
-    await expectOneButtonHigh(bar, [copy.saveDraft, copy.submitReview]);
+    // H32: scoring a team that has not started raises the reminder over the bar.
+    await expect(bar.getByRole("button", { name: copy.startPresentation })).toBeInViewport({
+      ratio: 1,
+    });
     await submit.click();
     await page
       .getByRole("alertdialog")

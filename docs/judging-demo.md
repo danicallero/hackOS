@@ -132,10 +132,12 @@ carry `data-entry-id`.
 | `room`, `stats`, `view-project`, `pause-room` | Top bar | |
 | `waiting-room` | Called teams | |
 | `notify`, `bring-in`, `entry-menu` | Actions of a called team | yes |
+| `evaluated` | Teams that finished presenting | |
+| `open-evaluated`, `call-back` | Actions of a finished team | yes |
 | `queue`, `search` | Waiting teams and their search | |
 | `call`, `skip` | Actions of a waiting team | yes |
 | `project` | Project card | when a team is inside |
-| `open-project`, `timers`, `start`, `timer-toggle`, `send-back` | Project card | yes |
+| `open-project`, `timers`, `start`, `timer-toggle`, `end-presentation`, `send-back` | Project card | yes |
 | `review` | Evaluation form | yes |
 | `criteria`, `notes` | Parts of the form | |
 | `save-draft`, `submit-review` | Form actions | yes |

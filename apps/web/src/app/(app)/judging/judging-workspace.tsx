@@ -5,7 +5,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
 import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -100,6 +100,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const selectReviewEntry = async (entry: QueueEntry | null) => {
     if (!(await confirmDiscardUnsavedChanges(reviewEditsAtRisk))) return false;
     setSelectedReviewEntry(entry);
+    if (entry) setMobileTab("stage");
     return true;
   };
   const [actionError, setActionError] = useState<string | null>(null);
@@ -117,6 +118,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       EVENTS.QUEUE_ROOM_CHANGED,
       EVENTS.QUEUE_NOTIFY_ENTER,
       EVENTS.QUEUE_TEAM_CALLED,
+      EVENTS.QUEUE_REVIEW_CHANGED,
     ],
     {
       enabled: canUse && activeRoomId != null,
@@ -305,15 +307,25 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     };
   }, [api, effectiveChallengeId, roomView.data, search, t]);
 
-  const reviewTarget = selectedReviewEntry ?? roomView.data?.active ?? null;
+  // H36: ending a presentation, by any judge, leaves the evaluation open until it is submitted or
+  // closed, also when the next team comes in.
+  const [followedId, setFollowedId] = useState<number | null>(null);
+  const inRoom = roomView.data?.active ?? null;
+  const unsubmitted =
+    canJudge && followedId !== null && followedId !== inRoom?.id
+      ? (roomView.data?.evaluated?.find(
+          (entry) => entry.id === followedId && entry.review_status !== "submitted",
+        ) ?? null)
+      : null;
+  const followed = unsubmitted ?? inRoom;
+  if (roomView.data && (followed?.id ?? null) !== followedId) setFollowedId(followed?.id ?? null);
+
+  // The team in the room is read live, even when its evaluation was opened from the list.
+  const openedEntry = selectedReviewEntry?.id === inRoom?.id ? null : selectedReviewEntry;
+  const reviewTarget = openedEntry ?? followed;
   const reviewTargetId = reviewTarget?.id ?? null;
-  const reviewable =
-    canJudge &&
-    activeRoomId != null &&
-    reviewTarget != null &&
-    (reviewTarget.status === "in_room" ||
-      reviewTarget.status === "presenting" ||
-      selectedReviewEntry != null);
+  const isPastReview = reviewTarget != null && reviewTargetId !== inRoom?.id;
+  const reviewable = canJudge && activeRoomId != null && reviewTarget != null;
 
   const { windowOnLinks, changeWindowOnLinks } = useCompanionWindowPreference();
   const { windowOpen, moveReviewToWindow } = useReviewWindow(
@@ -325,11 +337,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     windowOnLinks && !demo,
   );
 
-  // View project is a standing preference: it applies whenever a team is in the room
-  // or a past evaluation is open.
-  const focusing = focusMode && canJudge && reviewTarget != null && !windowOpen;
-  const lastReviewEntryRef = useRef<QueueEntry | null>(null);
-  if (reviewTarget && !windowOpen) lastReviewEntryRef.current = reviewTarget;
+  // View project is a standing preference: it applies whenever a team is in the room. Without one
+  // there is no project to show and the queue is what the judge needs next.
+  const focusing = focusMode && canJudge && inRoom != null && !windowOpen;
   useFocusSidebar(focusing);
 
   if (!canUse) {
@@ -362,10 +372,11 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const resumeRoom = () =>
     activeRoomId && mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed"));
 
-  const reviewEntry = reviewTarget;
-  const showForm = reviewEntry != null && !windowOpen;
+  const showForm = reviewTarget != null && !windowOpen;
   const closeReview = async () => {
-    if (await confirmDiscardUnsavedChanges(reviewEditsAtRisk)) setSelectedReviewEntry(null);
+    if (!(await confirmDiscardUnsavedChanges(reviewEditsAtRisk))) return;
+    if (openedEntry) setSelectedReviewEntry(null);
+    else setFollowedId(active?.id ?? null);
   };
   const entryAction = (
     entry: QueueEntry,
@@ -387,6 +398,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       canJudge={canJudge}
       busy={busy}
       preparationSeconds={pace.data?.configuredPreparationSeconds ?? null}
+      presentationMinutes={pace.data?.effectiveMinutesPerTeam ?? null}
       detailsOpen={focusing}
       onExternalOpen={() => void moveReviewToWindow()}
       onEntryAction={entryAction}
@@ -399,39 +411,56 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       challenge={activeChallenge}
       panel={view?.challenge?.judging_panel_criteria ?? null}
       roomId={activeRoomId}
-      canJudge={
-        canJudge &&
-        (active?.status === "in_room" ||
-          active?.status === "presenting" ||
-          selectedReviewEntry != null)
-      }
-      onClose={selectedReviewEntry ? closeReview : undefined}
+      canJudge={reviewable}
+      onClose={isPastReview ? closeReview : undefined}
+      past={isPastReview}
+      teamInRoom={isPastReview ? active : null}
+      preparationSeconds={pace.data?.configuredPreparationSeconds ?? null}
+      starting={busy === `start-${entry.id}`}
+      onStart={() => entryAction(entry, "start", undefined, t("presentationStarted"))}
       onUnsavedEditsAtRisk={setReviewEditsAtRisk}
     />
   );
-  const formEntry = reviewEntry ?? lastReviewEntryRef.current;
 
   const queueCount = view?.next.length ?? 0;
-  const stage = !view ? null : active ? (
-    focusing && formEntry ? (
-      <div className="grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-full xl:grid-cols-2">
-        <div className="relative min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1">{projectPanel}</div>
-        <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
-      </div>
-    ) : (
-      <div className="space-y-(--space-within-section)">
-        {projectPanel}
-        {showForm && formEntry && <div className="min-h-96">{renderForm(formEntry)}</div>}
-      </div>
-    )
-  ) : showForm && reviewEntry ? (
-    <div className="min-h-96 xl:h-full">{renderForm(reviewEntry)}</div>
-  ) : (
-    <IdleStage
-      isPaused={isPaused}
-      isFinished={isFinished}
-      canViewResults={!demo && (canAdmin || Boolean(me?.isSponsorRep))}
-    />
+  // One tree in every state: a team leaving or entering the room must not remount the form that a
+  // judge is typing in.
+  const stage = view && (
+    <div
+      className={cn(
+        focusing
+          ? "grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-full xl:grid-cols-2"
+          : active
+            ? "space-y-(--space-within-section)"
+            : "xl:h-full",
+      )}
+    >
+      {active ? (
+        <div
+          key="project"
+          className={cn(focusing && "relative min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1")}
+        >
+          {projectPanel}
+        </div>
+      ) : (
+        !showForm && (
+          <IdleStage
+            key="idle"
+            isPaused={isPaused}
+            isFinished={isFinished}
+            canViewResults={!demo && (canAdmin || Boolean(me?.isSponsorRep))}
+          />
+        )
+      )}
+      {showForm && (
+        <div
+          key="form"
+          className={cn("min-h-96", focusing ? "xl:min-h-0" : !active && "xl:h-full")}
+        >
+          {renderForm(reviewTarget)}
+        </div>
+      )}
+    </div>
   );
 
   const headerActions = (only?: "menu" | "room") => (

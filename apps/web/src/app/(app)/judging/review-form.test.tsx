@@ -387,3 +387,28 @@ it("confirms before ending the turn of a team that has not started, and cancel k
   expect(queryByRole(document.body, "alertdialog")).toBeNull();
   expect(queue.saveReview).not.toHaveBeenCalled();
 });
+
+it("says the presentation has not started, louder once the judge scores, and starts it (H32)", async () => {
+  const onStart = vi.fn();
+  queue.getReview.mockResolvedValue({ scores: {}, notes: null, status: "draft" });
+  await act(async () =>
+    root.render(
+      <ReviewForm
+        entry={{ id: 503, status: "in_room" } as QueueEntry}
+        challenge={null}
+        panel={panel}
+        roomId={7}
+        canJudge
+        onStart={onStart}
+      />,
+    ),
+  );
+  expect(document.body.textContent).toContain("submitReviewNotStarted");
+  expect(queryByRole(document.body, "alert")).toBeNull();
+  await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "6" })));
+  expect(getByRole(document.body, "alert").textContent).toContain("submitReviewNotStarted");
+  await act(async () =>
+    fireEvent.click(getByRole(document.body, "button", { name: "startPresentation" })),
+  );
+  expect(onStart).toHaveBeenCalledOnce();
+});

@@ -261,6 +261,31 @@ export async function roomView(roomId: number, opts: { includeCrossRoomSkips?: b
   return view;
 }
 
+/** H36, H37: the judging desk's view. Evaluations are staff data, so never on the TV feed. */
+export async function judgingRoomView(roomId: number) {
+  const view = await roomView(roomId, { includeCrossRoomSkips: true });
+  // Read second: a team that finishes between both reads must not be missing from both.
+  return { ...view, evaluated: await evaluatedInRoom(roomId) };
+}
+
+/** Evaluations still to submit first, then the latest team out of the room. */
+async function evaluatedInRoom(roomId: number) {
+  const { rows } = await pool.query(
+    `SELECT qe.*, r.name AS repo_name, ar.status AS review_status
+       FROM queue_entries qe
+       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
+       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
+       JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
+       JOIN rooms rm ON rm.id = qe.assigned_room_id AND rm.queue_group_id = qgc.queue_group_id
+       LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
+      WHERE qe.assigned_room_id = $1 AND qe.status = 'completed'
+        AND qe.event_key = current_edition()
+      ORDER BY ar.status IS NOT DISTINCT FROM 'submitted', qe.completed_at DESC NULLS LAST, qe.id`,
+    [roomId],
+  );
+  return rows;
+}
+
 function groupBy<Row, Value>(rows: Row[], key: (row: Row) => unknown, value: (row: Row) => Value) {
   const byKey = new Map<number, Value[]>();
   for (const row of rows) {

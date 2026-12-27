@@ -6,6 +6,7 @@ import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../h
 import {
   addChallengeJudge,
   assignChallengeToRoom,
+  broadcastCount,
   createChallenge,
   createEnterpriseChallenges,
   createRepoWithTeam,
@@ -184,6 +185,13 @@ describe("collaborative review (H36)", () => {
   it("clears a stale pre-call marker when review submission completes a team", async () => {
     const entry = await submitReviewFrom(`status = 'in_room', precalled_at = now()`);
     expect(entry).toMatchObject({ status: "completed", precalled_at: null });
+  });
+
+  it("tells the desk when an evaluation is submitted after the presentation ended", async () => {
+    const before = await broadcastCount("queue");
+    const entry = await submitReviewFrom("status = 'completed', completed_at = now()");
+    expect(entry.status).toBe("completed");
+    expect(await broadcastCount("queue")).toBe(before + 1);
   });
 
   it("a no-op save writes no version row", async () => {
