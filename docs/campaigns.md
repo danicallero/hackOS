@@ -272,7 +272,7 @@ archive or delete its asset first. A failed or canceled render is made again by 
   render was canceled in that same minute, the file goes when the campaign is deleted. The asset has `origin` `generated` and keeps the author.
   `made_with` keeps the brand files with their hashes and the engine version.
 - **Turns.** The next render is of whoever was served longest ago, so a long list delays the
-  others by one render each. A person can have 72 pending, two pieces in everything.
+  others by one render each. A person can have 84 pending, two pieces in everything.
 
 `error` holds a reason with its copy in the three languages: why it failed or was canceled,
 or what a queued one is waiting for.
