@@ -38,7 +38,6 @@ const ana = {
   name: "Ana",
   surname: null,
   email: "ana@example.com",
-  external: false,
   photoUrl: "/api/users/1/photo?v=abc",
 };
 const bo = {
@@ -46,7 +45,6 @@ const bo = {
   name: "Bo",
   surname: null,
   email: "bo@example.com",
-  external: true,
   photoUrl: null,
 };
 let root: Root;
@@ -88,20 +86,18 @@ const remove = async (index: number) => {
 };
 
 describe("company members (H43, H46)", () => {
-  it("removes each link where it lives", async () => {
+  it("lets a sponsor manager remove any member", async () => {
     await render(true);
     await remove(0);
     await remove(1);
-    expect(removed()).toEqual(["/api/enterprises/7/members/1", "/api/enterprises/7/judges/2"]);
+    expect(removed()).toEqual(["/api/enterprises/7/members/1", "/api/enterprises/7/members/2"]);
   });
 
-  it("lets a representative remove outside people only, and add nobody", async () => {
+  it("lets a representative neither remove nor add anybody", async () => {
     await render(false);
     expect(node.querySelectorAll("li")).toHaveLength(2);
-    expect(rowMenus()).toHaveLength(1);
+    expect(rowMenus()).toHaveLength(0);
     expect(node.textContent).not.toContain("addMemberLabel");
-    await remove(0);
-    expect(removed()).toEqual(["/api/enterprises/7/judges/2"]);
   });
 
   it("shows each person's own photo", async () => {
@@ -110,9 +106,9 @@ describe("company members (H43, H46)", () => {
     expect(avatarImages.get(2)).toBeNull();
   });
 
-  it("counts representatives against the limit, leaving outside people out", async () => {
+  it("counts every member against the limit", async () => {
     await render(true, 3);
-    expect(node.textContent).toContain('representativeCount {"count":1,"limit":3}');
+    expect(node.textContent).toContain('representativeCount {"count":2,"limit":3}');
   });
 
   it("shows no count when the company is unlimited", async () => {

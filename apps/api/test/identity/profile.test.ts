@@ -284,42 +284,23 @@ describe("GET /api/me (H7)", () => {
     expect(adminRes.json().visibleRoleName).toBe(adminRes.json().roles[0].name);
   });
 
-  it("exposes isEnterpriseJudge/isSponsorRep independently so a sponsor rep who also judges keeps both (H8/H55, issue #187)", async () => {
+  it("tells a company's member apart without any role or capability (H8/H46/H55)", async () => {
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");
-
-    const both = await createUser();
+    const member = await createUser();
     const { rows: ent } = await pool.query(
-      `INSERT INTO enterprises (name) VALUES ('BothCo') RETURNING id`,
+      `INSERT INTO enterprises (name) VALUES ('MemberCo') RETURNING id`,
     );
     await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
       ent[0].id,
-      both,
-    ]);
-    await pool.query(`INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'x')`, [ent[0].id]);
-    await pool.query(`INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)`, [
-      ent[0].id,
-      both,
+      member,
     ]);
 
-    const res = await a.inject({ method: "GET", url: "/api/me", headers: asUser(both) });
+    const res = await a.inject({ method: "GET", url: "/api/me", headers: asUser(member) });
     expect(res.statusCode).toBe(200);
     expect(res.json().visibleRoleName).toBeNull();
-    expect(res.json().isEnterpriseJudge).toBe(true);
     expect(res.json().isSponsorRep).toBe(true);
-
-    const judgeOnly = await createUser();
-    await pool.query(`INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)`, [
-      ent[0].id,
-      judgeOnly,
-    ]);
-    const judgeOnlyRes = await a.inject({
-      method: "GET",
-      url: "/api/me",
-      headers: asUser(judgeOnly),
-    });
-    expect(judgeOnlyRes.json().isEnterpriseJudge).toBe(true);
-    expect(judgeOnlyRes.json().isSponsorRep).toBe(false);
+    expect(res.json()).not.toHaveProperty("isEnterpriseJudge");
   });
 
   it("exposes hasProject/hasQueueItems so nav can hide My project/My queue with nothing to show (issue #424)", async () => {

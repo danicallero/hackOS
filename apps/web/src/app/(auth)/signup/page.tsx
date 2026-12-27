@@ -10,6 +10,7 @@ import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthLanguageSelect, AuthNameFields } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { StepBack, useFormSteps } from "@/components/auth/form-steps";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
@@ -72,6 +73,7 @@ function SignUpInner() {
   // Memory only, for signing in if they verify later.
   const submittedPassword = useRef("");
   const [continuing, setContinuing] = useState(false);
+  const [promotionalMail, setPromotionalMail] = useState(false);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (submittedEmail) confirmationHeading.current?.focus();
@@ -124,6 +126,7 @@ function SignUpInner() {
       name: values.name,
       surname: values.surname,
       language,
+      promotionalMail,
       // The API decodes this back into `next` on /verify-email (#188).
       ...(verificationCallbackURL ? { callbackURL: verificationCallbackURL } : {}),
     });
@@ -215,6 +218,11 @@ function SignUpInner() {
           <>
             <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
             <AuthLanguageSelect />
+            <CheckboxRow
+              label={t("signUpPromotionalMail")}
+              checked={promotionalMail}
+              onCheckedChange={setPromotionalMail}
+            />
           </>,
         )}
       </AuthForm>

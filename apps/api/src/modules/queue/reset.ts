@@ -14,7 +14,6 @@ export interface JudgingDataResetResult {
     reviewVersions: number;
     judgingSessions: number;
     winners: number;
-    judgeAssignments: number;
     queueGroupsRemoved: number;
     queueGroupsRecreated: number;
     queueGroupMembers: number;
@@ -56,7 +55,6 @@ const IN_EDITION = {
   entryChildren: `queue_entry_id IN (SELECT id FROM queue_entries WHERE event_key = current_edition())`,
   attemptChildren: `attempt_id IN (SELECT id FROM queue_entries WHERE event_key = current_edition())`,
   challenge_winners: `challenge_id IN (SELECT id FROM challenges WHERE event_key = current_edition())`,
-  enterprise_judges: `enterprise_id IN (SELECT id FROM enterprises WHERE event_key = current_edition())`,
   queue_groups: `event_key = current_edition()`,
   groupChildren: `queue_group_id IN (SELECT id FROM queue_groups WHERE event_key = current_edition())`,
   rooms: `event_key = current_edition()`,
@@ -122,7 +120,6 @@ export async function resetJudgingData(
         attempt_review_versions,
         challenge_winners,
         challenges,
-        enterprise_judges,
         idempotency_keys,
         judging_session,
         notification_outbox,
@@ -155,7 +152,6 @@ export async function resetJudgingData(
       ),
       judgingSessions: await countWhere(client, "judging_session", IN_EDITION.entryChildren),
       winners: await countWhere(client, "challenge_winners", IN_EDITION.challenge_winners),
-      judgeAssignments: await countWhere(client, "enterprise_judges", IN_EDITION.enterprise_judges),
       queueGroupsRemoved: await countWhere(client, "queue_groups", IN_EDITION.queue_groups),
       queueGroupsRecreated: 0,
       queueGroupMembers: await countWhere(
@@ -199,7 +195,6 @@ export async function resetJudgingData(
     await client.query(`DELETE FROM queue_history WHERE ${IN_EDITION.entryChildren}`);
     await client.query(`DELETE FROM queue_entries WHERE ${IN_EDITION.queue_entries}`);
     await client.query(`DELETE FROM challenge_winners WHERE ${IN_EDITION.challenge_winners}`);
-    await client.query(`DELETE FROM enterprise_judges WHERE ${IN_EDITION.enterprise_judges}`);
     await client.query(
       `UPDATE rooms
           SET is_paused = true, queue_group_id = NULL, enterprise_id = NULL,

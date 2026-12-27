@@ -36,20 +36,18 @@ record. CSV exports require `logistics:stats`.
 ## Principle
 
 Every navigation decision is a function of **effective capabilities,
-role-derived event access, and association facts** (is this account on an
-enterprise judge roster? a linked sponsor rep?),
-never of the illustrative `role` string (`apps/api/src/modules/access/role.ts`
+role-derived event access, and association facts** (is this account a member of
+a company?), never of the illustrative `role` string (`apps/api/src/modules/access/role.ts`
 computes a single-priority `role` for *display* only — admin > judge > sponsor
 > staff > participant — and explicitly says it must never gate a permission
 check). A multi-capability account keeps every relevant destination
 simultaneously; nothing is hidden to make room for something else, and there
 is no role switcher.
 
-`GET /api/me` also returns `isEnterpriseJudge`, `isSponsorRep`, and the
-effective capability set precisely so navigation can check association and
-permission facts independently — the single `role` field collapses a sponsor
-rep who also judges to `"judge"`, which would hide their sponsor workspace if
-nav gated on `role` instead. The mobile My Projects tab needs only event access (`canSeeMyQueue` in
+`GET /api/me` also returns `isSponsorRep` (a member of a company, who also
+judges its challenges, H46) and the effective capability set, so navigation can
+check association and permission facts independently: a role name says nothing
+about belonging to a company. The mobile My Projects tab needs only event access (`canSeeMyQueue` in
 `apps/mobile/lib/tabs.ts`), no capability or role name.
 
 ## Web: personal area + workspaces
@@ -544,24 +542,21 @@ the four tabs; the review modal walks the list as it was when opened.
 
 ## Association-aware domain pages
 
-Several domain pages gate access on association facts (`isEnterpriseJudge`,
-`isSponsorRep`) in addition to capabilities, because a judge or sponsor
-rep can be granted access to a domain without holding the matching
+Several domain pages gate access on the association fact `isSponsorRep`
+in addition to capabilities, because a member of a company can be granted access to a domain without holding the matching
 capability directly — the backend already authorizes them through the
-association (`enterprise_judge_links`, sponsor-rep links), so the frontend gate must
+association (`sponsors`), so the frontend gate must
 check the same fact or it strands them on a client-side "no access" screen
 despite a working API.
 
 - `apps/web/src/app/(app)/judging/judging-workspace.tsx` — `canUse`/`canJudge`
   (`apps/web/src/lib/judging-workspace.ts#workspaceAccess`) fold in
-  `isEnterpriseJudge` alongside `judge:panel`/`queue:operate`/`queue:admin`.
+  `isSponsorRep` alongside `judge:panel`/`queue:operate`/`queue:admin`.
 - `apps/web/src/app/(app)/projects/page.tsx` — `canView` folds in
-  `isEnterpriseJudge` for judges (rather than `judge:panel` alone) and
-  `isSponsorRep` for sponsors (rather than `me?.role === "sponsor"`, which
-  collapses to `"judge"` for a sponsor rep who also judges — see
+  `isSponsorRep`; `judge:panel` alone does not open it (see
   [Principle](#principle)). `GET /api/repos`
   (`resolveRepoScope` in `apps/api/src/modules/projects/routes.ts`) scopes
-  correctly for both already; only the frontend gate needs to match.
+  correctly already; only the frontend gate needs to match.
 - `apps/web/src/app/(app)/sponsor-logistics/layout.tsx` and
   `apps/web/src/app/(app)/enterprises/page.tsx` gate on `isSponsorRep`.
   `apps/web/src/app/(app)/queue/rooms/page.tsx` does not: pooling a

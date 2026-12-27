@@ -8,8 +8,6 @@ export { ALL_TRIGGER_EVENTS };
 const TRIGGER_EVENT_LABEL_KEYS: Record<string, MessageKey> = {
   [TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED]: "triggerEventSponsorEnterpriseLinked",
   [TRIGGER_EVENTS.SPONSOR_ENTERPRISE_UNLINKED]: "triggerEventSponsorEnterpriseUnlinked",
-  [TRIGGER_EVENTS.JUDGE_ENTERPRISE_ASSIGNED]: "triggerEventJudgeEnterpriseAssigned",
-  [TRIGGER_EVENTS.JUDGE_ENTERPRISE_REMOVED]: "triggerEventJudgeEnterpriseRemoved",
 };
 
 export function triggerEventLabel(event: string, t: Translate): string {

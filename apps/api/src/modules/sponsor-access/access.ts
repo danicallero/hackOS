@@ -64,8 +64,7 @@ export async function assertCanEditEnterprise(
 }
 
 /**
- * H46: the judge roster is enterprise-scoped, so only global queue/sponsor administrators or the
- * enterprise's representatives manage it; roster judges cannot recruit judges.
+ * H46: a company's judging belongs to its members and to global queue/sponsor administrators.
  */
 export function requireEnterpriseJudgeManager(
   locator: ContextualResourceLocator,
@@ -134,7 +133,7 @@ export function enterpriseAccessFor(request: FastifyRequest): EnterpriseAccess {
   return result;
 }
 
-/** H58: judges are deliberately excluded; this is logistics for sponsor companies. */
+/** H58: `judge:panel` alone is not enough; this is logistics for sponsor companies. */
 export async function requireSponsorPortalAccess(request: FastifyRequest): Promise<void> {
   if (request.userId == null) throw new UnauthorizedError();
   const { rowCount: activeCount } = await pool.query(

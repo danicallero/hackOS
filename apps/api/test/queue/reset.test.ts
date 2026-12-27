@@ -184,7 +184,6 @@ describe("POST /api/queue/admin/reset", () => {
       reviewVersions: 1,
       judgingSessions: 1,
       winners: 1,
-      judgeAssignments: 1,
       queueGroupsRemoved: 2,
       queueGroupsRecreated: 2,
       queueGroupMembers: 2,
@@ -215,7 +214,6 @@ describe("POST /api/queue/admin/reset", () => {
       "attempt_review_versions",
       "judging_session",
       "challenge_winners",
-      "enterprise_judges",
     ];
     for (const table of emptyTables) {
       const { rows } = await pool.query(`SELECT count(*)::int AS count FROM ${table}`);
