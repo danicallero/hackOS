@@ -1,13 +1,14 @@
 import type { IncomingHttpHeaders } from "node:http";
 import type { Readable } from "node:stream";
 import type { CampaignChannel, CampaignPlacement } from "@hackos/shared/campaigns";
+import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
 
 /** What hackOS needs from whoever publishes for it: docs/campaigns/social-provider.md (#1420). */
 export interface SocialProvider {
   listChannels(): Promise<CampaignChannel[]>;
   uploadMedia(file: SocialUpload): Promise<SocialMedia>;
   publish(input: PublishInput): Promise<PublishedPost>;
-  findPost(query: { key: string; providerPostId?: string | null }): Promise<FindPostResult>;
+  findPost(query: FindPostQuery): Promise<FindPostResult>;
 }
 
 /** Apart, because not every provider tells what happens to a post. */
@@ -23,6 +24,14 @@ export const SOCIAL_MEDIA_TYPES = [
   "video/mp4",
 ] as const;
 export type SocialMediaType = (typeof SOCIAL_MEDIA_TYPES)[number];
+
+export const MEDIA_EXTENSIONS: Record<SocialMediaType, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "video/mp4": "mp4",
+};
 
 export interface SocialUpload {
   type: SocialMediaType;
@@ -43,12 +52,27 @@ export interface PublishInput {
   channelId: string;
   placement: CampaignPlacement;
   text: string;
-  media: (SocialMedia & { altText?: string })[];
+  /** `open` is for a provider that takes the files with the post, not before. */
+  media: (SocialMedia & Pick<SocialUpload, "open"> & { altText?: string })[];
   /**
    * True when an earlier call with this key may have published. A refusal then says nothing about
    * that call, so every error comes back as `outcome_unknown`.
    */
   inDoubt: boolean;
+}
+
+/** What the last call said, for a provider that cannot search by our key. */
+export interface SentPost {
+  channelId: string;
+  text: string;
+  files: number;
+  at: Date;
+}
+
+export interface FindPostQuery {
+  key: string;
+  providerPostId?: string | null;
+  sent?: SentPost;
 }
 
 export type SocialPostState = "accepted" | "published" | "failed" | "unknown";
@@ -88,10 +112,24 @@ export type SocialErrorCode =
   | "outcome_unknown"
   | "webhook_rejected";
 
-export interface ConfigurationProblem {
-  variable: "ZERNIO_API_KEY" | "ZERNIO_PROFILE_ID" | "ZERNIO_WEBHOOK_SECRET";
-  problem: "missing" | "refused" | "other_environment";
-}
+export type ConfigurationProblem =
+  | {
+      variable:
+        | "DISCORD_BOT_TOKEN"
+        | "ZERNIO_API_KEY"
+        | "ZERNIO_PROFILE_ID"
+        | "ZERNIO_WEBHOOK_SECRET";
+      problem: "missing" | "refused" | "other_environment";
+    }
+  /** The edition has to choose it, not the deployment. */
+  | { variable?: undefined; problem: "server_not_chosen" };
+
+export const CONFIGURATION_REASONS: Record<ConfigurationProblem["problem"], ErrorReason> = {
+  missing: ERROR_REASONS.SOCIAL_PROVIDER_NOT_CONFIGURED,
+  refused: ERROR_REASONS.SOCIAL_PROVIDER_REFUSED,
+  other_environment: ERROR_REASONS.SOCIAL_PROVIDER_REFUSED,
+  server_not_chosen: ERROR_REASONS.DISCORD_SERVER_NOT_CHOSEN,
+};
 
 interface SocialErrorDetails {
   retryAfterSeconds?: number;
@@ -111,6 +149,13 @@ const MESSAGES: Record<SocialErrorCode, string> = {
   outcome_unknown: "The post may or may not be published",
   webhook_rejected: "The webhook delivery is not valid",
 };
+
+const REASON_LENGTH = 500;
+
+export function cleanReason(message: string): string | null {
+  const text = message.replace(/\p{Cc}+/gu, " ").trim();
+  return text === "" ? null : text.slice(0, REASON_LENGTH);
+}
 
 /** Its message never carries the provider's text, a URL or a secret. */
 export class SocialProviderError extends Error {

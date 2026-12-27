@@ -45,9 +45,10 @@ channel is not checked and the approval goes ahead: the approval is about the co
 | `placement_not_supported` | A story or a reel outside Instagram |
 | `text_too_long`, `text_not_shown` | Over the limit of the network / text in a story, which shows none |
 | `file_missing`, `too_many_files` | Instagram without files / more than 20, or more than one in a story or a reel |
-| `video_not_alone`, `video_needs_reel`, `reel_needs_video` | A video with other files on LinkedIn or X / a lone video in an Instagram feed / an image as a reel |
+| `video_not_alone`, `video_needs_reel`, `reel_needs_video` | A video with other files on LinkedIn or X / a lone video in an Instagram feed / an image as a reel. Discord takes a video both ways |
 | `type_not_supported` | WebP on Instagram or LinkedIn. It is refused and not converted: what goes out is the file that was approved |
 | `file_too_heavy`, `dimensions_not_supported`, `proportions_not_supported`, `duration_not_supported` | The size in bytes or pixels, the shape or the length of a file |
+| `files_too_heavy` | Each file fits, but together they are over what Discord takes in a message |
 | `alt_text_not_supported` | On a video, or in a story, where nobody would get it |
 
 X counts in its own way: a link is 23, an emoji 2 and most of the rest 1. `campaignTextLength`

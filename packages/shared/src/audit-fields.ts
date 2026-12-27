@@ -268,6 +268,7 @@ export const AUDIT_FIELDS = {
   projectGalleryAudience: "enum",
   projectMaxTeamSize: "number",
   projectGithubRequired: "bool",
+  discordServer: "text",
   presenceAutoEntryAt: "date",
   presenceCertaintyWindowMinutes: "minutes",
   judgingStartsAt: "date",

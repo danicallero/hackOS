@@ -565,6 +565,7 @@ erDiagram
 | `campaign_sends` | The only send a delivery can have, and why it stopped | campaigns; a worker |
 | `campaign_send_recipients` | One person of that send and what happened with their message, without name or address | campaigns; a worker |
 | `campaign_scheduled_sends` | A time chosen to send an email, with the number of people confirmed | campaigns; a worker |
+| `discord_settings` | The Discord server where an edition publishes | campaigns |
 | `campaign_publications` | One attempt to publish a post, with the exact content sent to the network | campaigns; a worker |
 
 - **Editing an approved delivery takes the approval away.** `revision` counts the

@@ -57,6 +57,7 @@ const NAMELESS = {
   onlyOne: [
     "certificate_settings/certificate_settings.update",
     "enterprise/reordered",
+    "discord_settings/updated",
     "event_config/onboarding.config_updated",
     "event_config/tv_blocks_changed",
     "event_config/tv_mode_changed",

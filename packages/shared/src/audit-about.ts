@@ -400,6 +400,7 @@ export const AUDIT_HISTORIES = {
   response: ["application_response"],
   settings: [
     "event_config",
+    "discord_settings",
     "edition",
     "queue_settings",
     "notification_automation_settings",

@@ -9,6 +9,7 @@ import { BroadcastIcon } from "@phosphor-icons/react/dist/ssr/Broadcast";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/ssr/ClipboardText";
+import { DiscordLogoIcon } from "@phosphor-icons/react/dist/ssr/DiscordLogo";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
@@ -264,6 +265,9 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   }),
   sub("notificationsAutomationTitle", "/settings/event?tab=notifications", BellIcon, {
     anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.QUEUE_ADMIN],
+  }),
+  sub("discord", "/settings/event?tab=discord", DiscordLogoIcon, {
+    capability: CAPABILITIES.EVENT_MANAGE,
   }),
   sub("dangerZone", "/settings/event?tab=danger", WarningIcon, {
     capability: CAPABILITIES.ADMIN_ALL,

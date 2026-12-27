@@ -127,7 +127,8 @@ email and a post share them (`use-revision-draft.ts`, `use-delivery-actions.ts`,
 
 - **The account comes first**, because the network decides the formats, the length of the text and
   what can go with it. Changing it keeps the text. Without the provider a post that already has its
-  account can be written, approved and copied, but a new one cannot start.
+  account can be written, approved and copied, but a new one cannot start. If only one of the services
+  fails, the page says which networks are missing and offers the rest.
 - **Problems appear while writing.** The page runs `campaignPostProblems`, the same function as the
   API, over what is on screen. Only what the API alone knows comes from the saved post: the state of
   the account, and files that are archived or not public.

@@ -366,6 +366,8 @@ export interface CampaignDeliveryProblem {
     | "reel_needs_video"
     | "type_not_supported"
     | "file_too_heavy"
+    /** Each one fits, but not all of them together. */
+    | "files_too_heavy"
     | "dimensions_not_supported"
     | "proportions_not_supported"
     | "duration_not_supported"
@@ -634,7 +636,7 @@ export function missingCampaignPieceContent(
   return missing;
 }
 
-export const CAMPAIGN_NETWORKS = ["instagram", "linkedin", "x"] as const;
+export const CAMPAIGN_NETWORKS = ["instagram", "linkedin", "x", "discord"] as const;
 
 export type CampaignNetwork = (typeof CAMPAIGN_NETWORKS)[number];
 
@@ -642,7 +644,7 @@ export const CAMPAIGN_PLACEMENTS = ["feed", "story", "reel"] as const;
 
 export type CampaignPlacement = (typeof CAMPAIGN_PLACEMENTS)[number];
 
-/** A social account of the organization, connected at the provider. */
+/** A social account of the organization connected at the provider, or a channel in Discord. */
 export interface CampaignChannel {
   /** The provider's id. */
   id: string;
@@ -663,4 +665,17 @@ export interface CampaignChannelList {
   items: CampaignChannel[];
   /** Never all of them: when no provider answers, the request fails. */
   unavailable: CampaignChannelFailure[];
+}
+
+/** Where the campaigns of an edition publish in Discord. */
+export interface DiscordServerSettings {
+  serverId: string | null;
+  /** Null when the deployment has no bot. */
+  bot: {
+    name: string;
+    /** Where someone who runs a server lets the bot in, with the permissions it needs. */
+    inviteUrl: string;
+    /** The ones it is in. */
+    servers: { id: string; name: string }[];
+  } | null;
 }

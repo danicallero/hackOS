@@ -1,0 +1,114 @@
+import type { CampaignChannel } from "@hackos/shared/campaigns";
+import { type DiscordApi, type DiscordChannel, discordAnswers } from "./discord-api.js";
+import { SocialProviderError } from "./provider.js";
+
+/** https://docs.discord.com/developers/topics/permissions */
+const ADMINISTRATOR = 1n << 3n;
+const VIEW_CHANNEL = 1n << 10n;
+const SEND_MESSAGES = 1n << 11n;
+/** Without it Discord shows a link without its preview. */
+const EMBED_LINKS = 1n << 14n;
+const ATTACH_FILES = 1n << 15n;
+/** Without it a search answers an empty list, which would read as "it was not published". */
+const READ_MESSAGE_HISTORY = 1n << 16n;
+
+const TO_PUBLISH = SEND_MESSAGES | ATTACH_FILES | READ_MESSAGE_HISTORY;
+/** What the invitation asks for. */
+export const BOT_PERMISSIONS = VIEW_CHANNEL | TO_PUBLISH | EMBED_LINKS;
+
+const has = (permissions: bigint, wanted: bigint) => (permissions & wanted) === wanted;
+
+/** https://docs.discord.com/developers/resources/channel#channel-object-channel-types */
+const TEXT = 0;
+const CATEGORY = 4;
+const ANNOUNCEMENT = 5;
+
+interface Bot {
+  id: string;
+  guildId: string;
+  roleIds: ReadonlySet<string>;
+  /** Of all its roles together, before what each channel changes. */
+  permissions: bigint;
+}
+
+/** In the order Discord documents: everyone, then the roles together, then the bot itself. */
+function permissionsIn({ permission_overwrites: overwrites }: DiscordChannel, bot: Bot): bigint {
+  if (has(bot.permissions, ADMINISTRATOR)) return -1n;
+  const steps = [
+    overwrites.filter(({ id }) => id === bot.guildId),
+    overwrites.filter(({ id }) => bot.roleIds.has(id)),
+    overwrites.filter(({ id }) => id === bot.id),
+  ];
+  return steps.reduce((permissions, step) => {
+    const denied = step.reduce((bits, { deny }) => bits | BigInt(deny), 0n);
+    const allowed = step.reduce((bits, { allow }) => bits | BigInt(allow), 0n);
+    return (permissions & ~denied) | allowed;
+  }, bot.permissions);
+}
+
+async function readBot(api: DiscordApi, guildId: string): Promise<Bot> {
+  const { id } = await api.read("read bot", discordAnswers.me, "/users/@me");
+  const [member, roles] = await Promise.all([
+    api.read("read member", discordAnswers.member, `/guilds/${guildId}/members/${id}`),
+    api.read("read roles", discordAnswers.roles, `/guilds/${guildId}/roles`),
+  ]);
+  const roleIds = new Set(member.roles);
+  const permissions = roles
+    .filter((role) => role.id === guildId || roleIds.has(role.id))
+    .reduce((bits, role) => bits | BigInt(role.permissions), 0n);
+  return { id, guildId, roleIds, permissions };
+}
+
+/** As Discord shows them: the ones outside a category first. */
+function inOrder(channels: readonly DiscordChannel[]): DiscordChannel[] {
+  const place = new Map(channels.map(({ id, position }) => [id, position]));
+  const ofCategory = ({ parent_id: parent }: DiscordChannel) =>
+    parent ? (place.get(parent) ?? 0) : -1;
+  return [...channels].sort(
+    (left, right) => ofCategory(left) - ofCategory(right) || left.position - right.position,
+  );
+}
+
+/** Two channels can have the same name, and then only their category tells them apart. */
+function nameOf(channel: DiscordChannel, channels: readonly DiscordChannel[]): string {
+  const isRepeated = channels.some(({ id, name }) => id !== channel.id && name === channel.name);
+  const category = channels.find(({ id }) => id === channel.parent_id);
+  return isRepeated && category ? `#${channel.name} (${category.name})` : `#${channel.name}`;
+}
+
+/**
+ * The text and announcement channels the bot can see. One where it cannot write is listed all the
+ * same, because in an announcement channel that is the usual oversight.
+ */
+export async function readDiscordChannels(
+  api: DiscordApi,
+  guildId: string,
+): Promise<{ botId: string | null; channels: CampaignChannel[] }> {
+  try {
+    const [bot, found] = await Promise.all([
+      readBot(api, guildId),
+      api.read("list channels", discordAnswers.channels, `/guilds/${guildId}/channels`),
+    ]);
+    const writable = found.filter(({ type }) => type === TEXT || type === ANNOUNCEMENT);
+    const categories = found.filter(({ type }) => type === CATEGORY);
+    const channels = inOrder([...writable, ...categories])
+      .filter(({ type }) => type !== CATEGORY)
+      .map((channel) => ({ channel, permissions: permissionsIn(channel, bot) }))
+      .filter(({ permissions }) => has(permissions, VIEW_CHANNEL))
+      .map(({ channel, permissions }) => ({
+        id: channel.id,
+        network: "discord" as const,
+        name: nameOf(channel, [...writable, ...categories]),
+        status: has(permissions, TO_PUBLISH)
+          ? ("connected" as const)
+          : ("needs_reconnection" as const),
+      }));
+    return { botId: bot.id, channels };
+  } catch (error) {
+    // The bot is not in the server any more, so none of its channels can be used.
+    if (error instanceof SocialProviderError && error.code === "channel_disconnected") {
+      return { botId: null, channels: [] };
+    }
+    throw error;
+  }
+}

@@ -1,0 +1,67 @@
+# Discord (#1420)
+
+A bot publishes social deliveries in the text and announcement channels of the event's Discord
+server. It is one more network of [Social posts](./social-posts.md): the same approval, schedule and
+rules against duplicates. Everything here is optional.
+
+## Setting it up
+
+Nothing about an event is in the code. The bot belongs to the deployment and the server to the edition.
+
+| Step | Who | Where |
+|---|---|---|
+| Create an application with the name and picture that people will see as the author. Turn on two-step verification in the account that owns it | Whoever deploys | [Discord's developer portal](https://discord.com/developers/applications) |
+| In Bot, get its token with Reset Token. No privileged intent is needed | Whoever deploys | The same |
+| Set `DISCORD_BOT_TOKEN` in `api` and `worker`, as a [secret](../env-vars.md) | Whoever deploys | The deployment |
+| Invite the bot with the button, which already asks for its permissions | Someone with Manage Server in Discord | Event settings, Discord |
+| Choose the server | `event:manage` | The same |
+| Let the bot see and write in the announcements channel, where usually only the team can | Someone with Manage Channels in Discord | The channel's permissions |
+
+An announcement channel (the one other servers can follow) needs Community turned on in the server. A
+text channel where only the team and the bot can write works the same for this.
+
+**Each environment has its own bot**, in its own test server. The token is what keeps them apart: with
+a copy of production's database, staging's bot is not in production's server and cannot see it.
+
+If the token leaks, Reset Token cancels it at once. It only lives in the environment: it is never in the
+database, an answer of the API, a log or the audit.
+
+## The server of an edition
+
+Table `discord_settings` (migration `1062_discord.sql`), one row per edition. `GET` and `PUT
+/api/campaigns/discord` read and change it with `event:manage`, and it is audited. Only a server where the
+bot is can be chosen. Without one, or without the token, Discord does not appear among the channels.
+
+## Channels
+
+| Channel | In `GET /api/campaigns/channels` |
+|---|---|
+| Text or announcement, and the bot can write, attach files and read the history | `connected` |
+| The same, without one of those permissions | `needs_reconnection`: the bot has to be given permission in the channel |
+| The bot cannot see it | Not listed, so a private channel's name is not shown to whoever prepares campaigns |
+| Forum, voice, stage or thread | Not listed |
+
+The permissions are [worked out as Discord does](https://docs.discord.com/developers/topics/permissions#permission-overwrites),
+from the roles of the bot and what each channel changes. Reading the history is required because
+Discord answers an empty list without it, and that would read as "it was not published".
+
+## A message
+
+- Up to 2,000 characters, 10 files, 20 MB each and 25 MB together. Discord's own Markdown works.
+- The files travel inside the message, so nothing is at Discord before its time.
+- `allowed_mentions` is empty: `@everyone`, a role or a person written in the text notify nobody.
+- It is `published` as soon as Discord answers.
+
+## Against duplicates
+
+The [reconciliation rule](./social-provider.md#reconciliation-rule) has two nets here:
+
+1. Each attempt sends a `nonce` made from its key, with `enforce_nonce`. Discord then answers a repeated call
+   with the message it already has. It promises this for "the past few minutes": in a test of
+   2026-12-27 it held after 4 minutes and not after 5.
+2. So before repeating anything, hackOS reads the channel from the time of the call and looks for a message of the
+   bot with the same text and number of files. One is ours. None, having read everything, means that it
+   was not published. Two alike, more than 100 messages or a channel the bot cannot read leave it in
+   doubt, and a person decides.
+
+Two posts with the same text in the same channel at the same moment could be taken for each other.

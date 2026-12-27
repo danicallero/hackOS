@@ -1,5 +1,8 @@
 import type { CampaignNetwork } from "@hackos/shared/campaigns";
 import { config } from "../../../config.js";
+import { pool, type Queryable } from "../../../db/pool.js";
+import { createDiscordProvider } from "./discord.js";
+import type { DiscordSettings } from "./discord-api.js";
 import {
   type ConfigurationProblem,
   type SocialProvider,
@@ -8,7 +11,7 @@ import {
 } from "./provider.js";
 import { createZernioProvider } from "./zernio.js";
 
-function required(variable: ConfigurationProblem["variable"]): string {
+function required(variable: NonNullable<ConfigurationProblem["variable"]>): string {
   const value = config[variable];
   if (value) return value;
   throw new SocialProviderError("provider_not_configured", {
@@ -33,9 +36,9 @@ export function zernioProvider(): SocialProvider & SocialWebhookReader {
 export interface SocialPublisher {
   id: string;
   /** Whose channels these are, so other settings never get a list kept for the previous ones. */
-  account: () => string;
-  /** Throws `provider_not_configured` when this deployment does not use it. */
-  connect: () => SocialProvider;
+  account: () => string | Promise<string>;
+  /** Throws `provider_not_configured` when this deployment or the edition does not use it. */
+  connect: () => SocialProvider | Promise<SocialProvider>;
 }
 
 const zernio: SocialPublisher = {
@@ -44,12 +47,41 @@ const zernio: SocialPublisher = {
   connect: zernioProvider,
 };
 
+/** The deployment's bot, whatever the server. `provider_not_configured` without its token. */
+export const discordBot = (): DiscordSettings => ({
+  apiUrl: config.DISCORD_API_URL,
+  token: required("DISCORD_BOT_TOKEN"),
+  webUrl: config.WEB_URL,
+});
+
+/** Discord calls a server a guild. */
+export async function readDiscordGuild(db: Queryable): Promise<string | null> {
+  const { rows } = await db.query<{ guild_id: string | null }>(
+    "SELECT guild_id FROM discord_settings WHERE event_key = current_edition()",
+  );
+  return rows[0]?.guild_id ?? null;
+}
+
+const discord: SocialPublisher = {
+  id: "discord",
+  account: async () => (await readDiscordGuild(pool)) ?? "",
+  async connect() {
+    const bot = discordBot();
+    const guildId = await readDiscordGuild(pool);
+    if (guildId) return createDiscordProvider({ ...bot, guildId });
+    throw new SocialProviderError("provider_not_configured", {
+      configuration: { problem: "server_not_chosen" },
+    });
+  },
+};
+
 /** Each network has one publisher, so a post can never go out through two (#1420). */
 export const PUBLISHER_OF: Record<CampaignNetwork, SocialPublisher> = {
   instagram: zernio,
   linkedin: zernio,
   x: zernio,
+  discord,
 };
 
-export const socialProvider = (network: CampaignNetwork): SocialProvider =>
+export const socialProvider = async (network: CampaignNetwork): Promise<SocialProvider> =>
   PUBLISHER_OF[network].connect();

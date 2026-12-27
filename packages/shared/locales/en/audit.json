@@ -465,6 +465,9 @@
       "tv_mode_changed": "{actor} changed what the screens show",
       "tv_blocks_changed": "{actor} changed the blocks of the live view on the screens"
     },
+    "discord_settings": {
+      "updated": "{actor} changed the Discord server"
+    },
     "translation": {
       "reviewed": "{actor} approved some translations"
     },
@@ -1033,6 +1036,7 @@
     "projectGalleryAudience": "Who sees the gallery",
     "projectMaxTeamSize": "People per team",
     "projectGithubRequired": "GitHub required",
+    "discordServer": "Discord server",
     "presenceAutoEntryAt": "Automatic sign-in",
     "presenceCertaintyWindowMinutes": "Time someone counts as present",
     "judgingStartsAt": "Judging starts",

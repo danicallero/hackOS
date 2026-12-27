@@ -120,6 +120,15 @@ export const NETWORK: Record<CampaignNetwork, string> = {
   instagram: "Instagram",
   linkedin: "LinkedIn",
   x: "X",
+  discord: "Discord",
+};
+
+/** What to call a channel where nothing can be published until someone fixes it. */
+export const UNUSABLE_CHANNEL: Record<CampaignNetwork, MessageKey> = {
+  instagram: "campaignPostChannelToReconnect",
+  linkedin: "campaignPostChannelToReconnect",
+  x: "campaignPostChannelToReconnect",
+  discord: "campaignPostChannelNoPermission",
 };
 
 export const PLACEMENT: Record<CampaignPlacement, MessageKey> = {

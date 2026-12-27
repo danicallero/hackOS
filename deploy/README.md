@@ -235,6 +235,10 @@ Zernio, llamado exactamente como su `WEB_DOMAIN`, y una clave limitada a ese
 perfil: con los valores de otro entorno, hackOS se niega a publicar. Ver
 [Social provider](../docs/campaigns/social-provider.md).
 
+Discord (#1420) es opcional: `DISCORD_BOT_TOKEN` es secreto (en staging va en
+`hackos.secrets`) y lo reciben `api` y `worker`. Cada entorno usa su propio bot,
+que solo está en su servidor. Ver [Discord](../docs/campaigns/discord.md).
+
 Las Live Activities (#966) son opcionales: `APNS_KEY_ID` y `APNS_AUTH_KEY_P8`
 (base64 del fichero `.p8`, secreto; en staging va en `hackos.secrets`) se
 configuran juntas y requieren `APPLE_TEAM_IDENTIFIER`. `APNS_BUNDLE_ID`

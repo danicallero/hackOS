@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import { campaignFilesProblem } from "@hackos/shared/campaign-networks";
-import type { CampaignChannel, CampaignNetwork } from "@hackos/shared/campaigns";
+import type { CampaignChannel } from "@hackos/shared/campaigns";
 import { z } from "zod";
 import { askProvider, NotSentError, type ProviderAnswer, type ProviderRequest } from "./http.js";
 import {
   type FindPostResult,
+  MEDIA_EXTENSIONS,
   type PublishedPost,
   type PublishInput,
   type SocialMedia,
@@ -25,6 +26,7 @@ import {
   toSocialPost,
   ZERNIO_PLATFORMS,
   type ZernioAccount,
+  type ZernioNetwork,
   type ZernioPost,
   zernioAnswers,
   zernioErrorCode,
@@ -46,14 +48,6 @@ const CALL_TIMEOUT_MS = 15_000;
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 5;
-
-const EXTENSIONS: Record<SocialMediaType, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-  "video/mp4": "mp4",
-};
 
 /** The events about our own posts; `post.external.*` are posts made outside Zernio. */
 const POST_EVENTS = new Set([
@@ -78,12 +72,12 @@ const webhookEvent = z.object({
 const isVideo = (media: { type: SocialMediaType }) => media.type.startsWith("video/");
 
 /** Zernio picks the format from the media, so a wrong pair would publish something else. */
-function fitsPlacement(network: CampaignNetwork, { placement, media }: PublishInput): boolean {
+function fitsPlacement(network: ZernioNetwork, { placement, media }: PublishInput): boolean {
   const kinds = media.map((file) => (isVideo(file) ? "video" : "image"));
   return campaignFilesProblem(network, placement, kinds) === null;
 }
 
-function postBody(network: CampaignNetwork, input: PublishInput) {
+function postBody(network: ZernioNetwork, input: PublishInput) {
   return {
     publishNow: true,
     externalId: input.key,
@@ -181,7 +175,7 @@ export function createZernioProvider(
     });
   }
 
-  async function publishableNetwork(input: PublishInput): Promise<CampaignNetwork> {
+  async function publishableNetwork(input: PublishInput): Promise<ZernioNetwork> {
     const account = await read("check channel", zernioAnswers.account, {
       method: "GET",
       path: `/accounts/${encodeURIComponent(input.channelId)}?include=profile`,
@@ -279,7 +273,7 @@ export function createZernioProvider(
         path: "/media/uploads",
         key: randomUUID(),
         json: {
-          filename: `media.${EXTENSIONS[file.type]}`,
+          filename: `media.${MEDIA_EXTENSIONS[file.type]}`,
           contentType: file.type,
           size: file.size,
         },

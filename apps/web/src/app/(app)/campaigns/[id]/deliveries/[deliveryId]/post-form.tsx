@@ -22,8 +22,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
-import { NETWORK, PLACEMENT } from "@/lib/campaign-delivery-copy";
+import { apiErrorText, apiReasonText } from "@/lib/api-error-text";
+import { NETWORK, PLACEMENT, UNUSABLE_CHANNEL } from "@/lib/campaign-delivery-copy";
 import { channelsKey, placementRule, placementsOf, publicationsApi } from "@/lib/campaign-posts";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { TextLength } from "../../text-length";
@@ -92,7 +92,7 @@ function ChannelField({ draft, problems }: { draft: PostDraft; problems: Problem
           {options.map(({ id: channelId, network, name, status }) => (
             <SelectItem key={channelId} value={channelId}>
               {status === "needs_reconnection"
-                ? t("campaignPostChannelToReconnect", { name: `${NETWORK[network]}: ${name}` })
+                ? t(UNUSABLE_CHANNEL[network], { name: `${NETWORK[network]}: ${name}` })
                 : `${NETWORK[network]}: ${name}`}
             </SelectItem>
           ))}
@@ -100,6 +100,11 @@ function ChannelField({ draft, problems }: { draft: PostDraft; problems: Problem
       </Select>
       <div id={`${id}-note`} className="grid gap-1 type-meta">
         <FieldProblems problems={wrong} />
+        {channels.data?.unavailable.map(({ networks, code, variable }) => (
+          <Hint key={networks.join()}>
+            {`${networks.map((network) => NETWORK[network]).join(", ")}: ${apiReasonText(code, t, { variable })}`}
+          </Hint>
+        ))}
         {channels.data && options.length === 0 && <Hint>{t("campaignPostNoChannels")}</Hint>}
       </div>
     </div>

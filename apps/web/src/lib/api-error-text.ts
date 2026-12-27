@@ -18,9 +18,15 @@ export function apiErrorCopy(err: unknown, t: Translate): string | null {
 }
 
 /** For a reason that a record keeps, instead of an error that a request answered. */
-export function apiReasonText(reason: string | null, t: Translate): string | null {
+export function apiReasonText(
+  reason: string | null,
+  t: Translate,
+  details?: unknown,
+): string | null {
   const key = reason && errorReasonCopyKey(reason);
-  return key && key in commonEn ? t(key as keyof typeof commonEn) : null;
+  return key && key in commonEn
+    ? t(key as keyof typeof commonEn, errorDetailsValues(details))
+    : null;
 }
 
 export function apiErrorText(err: unknown, t: Translate, fallback: string): string {

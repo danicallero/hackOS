@@ -32,6 +32,8 @@ import {
 import { type ChannelsNow, channelsNow } from "./social/channels.js";
 import { socialProvider } from "./social/index.js";
 import {
+  CONFIGURATION_REASONS,
+  type SentPost,
   type SocialFailureCode,
   type SocialMediaType,
   type SocialPost,
@@ -160,8 +162,8 @@ async function call(
 ): Promise<void> {
   const post = await provider.publish({
     ...{ key: claim.key, channelId: channel.id, placement, text },
-    media: files.map(({ mimeType: type, reference, altText }) => ({
-      ...{ type, reference },
+    media: files.map(({ assetId, mimeType: type, reference, altText }) => ({
+      ...{ type, reference, open: () => openFile(assetId) },
       ...(altText && { altText }),
     })),
     inDoubt: claim.calledAt !== null,
@@ -193,15 +195,8 @@ function afterError(
 ): PublicationResult {
   const { providerPostId, reason, retryAfterSeconds, configuration } = details;
   switch (code) {
-    case "provider_not_configured": {
-      const isMissing = configuration?.problem === "missing";
-      return waiting(
-        claim,
-        isMissing
-          ? ERROR_REASONS.SOCIAL_PROVIDER_NOT_CONFIGURED
-          : ERROR_REASONS.SOCIAL_PROVIDER_REFUSED,
-      );
-    }
+    case "provider_not_configured":
+      return waiting(claim, CONFIGURATION_REASONS[configuration?.problem ?? "refused"]);
     case "provider_unavailable":
       return waiting(claim, ERROR_REASONS.SOCIAL_PROVIDER_UNAVAILABLE, retryAfterSeconds);
     case "outcome_unknown":
@@ -222,7 +217,7 @@ async function publish(claim: PublicationClaim): Promise<void> {
     return;
   }
   try {
-    const provider = socialProvider(claim.network);
+    const provider = await socialProvider(claim.network);
     const delivery = await proceed(claim, null);
     if (!delivery) return;
     // A try that never reached the provider keeps its files there.
@@ -273,11 +268,19 @@ const canSendAgain = ({ calledAt, providerPostId, ...claim }: PublicationClaim) 
   secondsSince(calledAt) >= TRUST_NOT_FOUND_AFTER &&
   !isMissed({ ...claim, calledAt, providerPostId });
 
+const lastCall = ({ content, calledAt }: PublicationClaim): SentPost | undefined =>
+  content && calledAt
+    ? {
+        ...{ channelId: content.channel.id, text: content.text },
+        ...{ files: content.files.length, at: calledAt },
+      }
+    : undefined;
+
 async function reconcile(claim: PublicationClaim): Promise<void> {
   try {
-    const provider = socialProvider(claim.network);
+    const provider = await socialProvider(claim.network);
     const { key, providerPostId } = claim;
-    const result = await provider.findPost({ key, providerPostId });
+    const result = await provider.findPost({ key, providerPostId, sent: lastCall(claim) });
     if (result.outcome === "found") {
       await settle(claim, learned(claim, result.post));
     } else if (result.outcome === "not_found" && canSendAgain(claim)) {

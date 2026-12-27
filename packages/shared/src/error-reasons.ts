@@ -288,6 +288,10 @@ export const ERROR_REASONS = {
   SOCIAL_PROVIDER_REFUSED: "social_provider_refused",
   /** 503: the social provider is down, asks to wait or answered nonsense (#1420). */
   SOCIAL_PROVIDER_UNAVAILABLE: "social_provider_unavailable",
+  /** 503: the edition has not chosen its Discord server (#1420). */
+  DISCORD_SERVER_NOT_CHOSEN: "discord_server_not_chosen",
+  /** 400: the bot is not in that server (#1420). */
+  DISCORD_SERVER_UNKNOWN: "discord_server_unknown",
   /** Why a post was not published, only in a publication's `error` (#1420). */
   SOCIAL_CHANNEL_DISCONNECTED: "social_channel_disconnected",
   SOCIAL_CONTENT_REJECTED: "social_content_rejected",
@@ -355,7 +359,7 @@ export function errorDetailsReason(details: unknown): string | null {
 export function errorDetailsValues(details: unknown): Record<string, string> {
   const values = (details ?? {}) as Record<string, unknown>;
   return Object.fromEntries(
-    ["maxMb", "maxFiles", "certificates"].flatMap((name) =>
+    ["maxMb", "maxFiles", "certificates", "variable"].flatMap((name) =>
       ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
     ),
   );

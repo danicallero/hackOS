@@ -89,6 +89,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Translations](./translations.md) | Review dialog, Translations page, translation memory and provider for every multilingual text (H50) |
 | [Notifications & announcements](./notifications.md) | Announcement model, targeting, and the outbox/dispatch pipeline (H50–H53) |
 | [Scheduling a campaign email](./campaigns/email-schedule.md) | How an approved email goes out at a time, once, and who answers for it (#1420) |
+| [Discord](./campaigns/discord.md) | How any event sets up its bot, where it can publish and what stops duplicates (#1420) |
 | [Social posts](./campaigns/social-posts.md) | What a social delivery publishes, what each network refuses and how it goes out (#1420) |
 | [Social provider](./campaigns/social-provider.md) | Which service publishes campaign pieces on social networks, and the contract our code needs from it (#1420) |
 | [Onboarding](./onboarding.md) | Edition identity, resumable steps, RSVP answers, mentor publication |

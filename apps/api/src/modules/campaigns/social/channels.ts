@@ -12,6 +12,7 @@ import { sharedCache } from "../../../lib/shared-cache.js";
 import { ServiceUnavailableError } from "../../../runtime/errors.js";
 import { PUBLISHER_OF, type SocialPublisher, socialProvider } from "./index.js";
 import {
+  CONFIGURATION_REASONS,
   type ConfigurationProblem,
   type SocialErrorCode,
   type SocialProvider,
@@ -35,10 +36,10 @@ function failureOf(error: unknown): { failure: ListFailure } {
 }
 
 /** Failures are kept as well: reloading the page must not add calls to a provider that says wait. */
-function readChannels({ id, account }: SocialPublisher, provider: SocialProvider) {
+async function readChannels({ id, account }: SocialPublisher, provider: SocialProvider) {
   return sharedCache<ListOutcome>(
     "social-channels",
-    `${id}:${account()}`,
+    `${id}:${await account()}`,
     CACHE_SECONDS,
     async () => {
       try {
@@ -60,7 +61,7 @@ async function askPublisher(publisher: SocialPublisher): Promise<PublisherOutcom
   const networks = CAMPAIGN_NETWORKS.filter((network) => PUBLISHER_OF[network] === publisher);
   let provider: SocialProvider;
   try {
-    provider = publisher.connect();
+    provider = await publisher.connect();
   } catch (error) {
     return { networks, isOff: true, outcome: failureOf(error) };
   }
@@ -75,24 +76,19 @@ const PROBLEMS: Record<ConfigurationProblem["problem"], string> = {
   missing: "is not set",
   refused: "was refused by the provider",
   other_environment: "belongs to another environment",
+  server_not_chosen: "The edition has no Discord server",
 };
 
 function detailsOf({ configuration }: ListFailure): Omit<CampaignChannelFailure, "networks"> {
   if (!configuration) return { code: ERROR_REASONS.SOCIAL_PROVIDER_UNAVAILABLE };
   const { variable, problem } = configuration;
-  const isMissing = problem === "missing";
-  return {
-    code: isMissing
-      ? ERROR_REASONS.SOCIAL_PROVIDER_NOT_CONFIGURED
-      : ERROR_REASONS.SOCIAL_PROVIDER_REFUSED,
-    variable,
-  };
+  return { code: CONFIGURATION_REASONS[problem], ...(variable && { variable }) };
 }
 
 function unavailable(failure: ListFailure): ServiceUnavailableError {
   const { configuration, retryAfterSeconds } = failure;
   const message = configuration
-    ? `${configuration.variable} ${PROBLEMS[configuration.problem]}`
+    ? [configuration.variable, PROBLEMS[configuration.problem]].filter(Boolean).join(" ")
     : "The social provider did not answer as expected";
   return new ServiceUnavailableError(message, { ...detailsOf(failure) }, retryAfterSeconds);
 }
@@ -100,10 +96,10 @@ function unavailable(failure: ListFailure): ServiceUnavailableError {
 /** The 503 of an error of the provider, naming the variable when it is one. */
 export const socialUnavailable = (error: unknown) => unavailable(failureOf(error).failure);
 
-/** 503 naming the variable when this deployment cannot publish on the network. */
-export function assertCanPublishOn(network: CampaignNetwork): void {
+/** 503 with what is missing when this deployment or the edition cannot publish on the network. */
+export async function assertCanPublishOn(network: CampaignNetwork): Promise<void> {
   try {
-    socialProvider(network);
+    await socialProvider(network);
   } catch (error) {
     throw socialUnavailable(error);
   }

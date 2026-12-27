@@ -837,6 +837,12 @@ Table diary_entries {
   Note: '#935 private event diary: people and sponsor stands an attendee saved. Cards are projected live; only the owner\'s favourite flag and note are stored.'
 }
 
+Table discord_settings {
+  event_key text [pk, not null, default: `current_edition()`]
+  guild_id text
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+}
+
 Table edition_participation {
   event_key text
   source text
@@ -2419,6 +2425,7 @@ Ref: diary_entries.enterprise_id > enterprises.id
 Ref: diary_entries.event_key > editions.event_key
 Ref: diary_entries.owner_id > users.id
 Ref: diary_entries.target_user_id > users.id
+Ref: discord_settings.event_key > editions.event_key
 Ref: email_verification_tokens.enterprise_id > enterprises.id
 Ref: email_verification_tokens.user_id > users.id
 Ref: enterprise_invite_link_redemptions.link_id > enterprise_invite_links.id

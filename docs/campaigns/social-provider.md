@@ -126,11 +126,11 @@ One post is one piece of content on one channel. A delivery to three channels ma
 |---|---|
 | `listChannels()` | Provider's id, network, name, and `connected` or `needs_reconnection` |
 | `uploadMedia({ type, size, open })` | A reference for `publish`. It streams the bytes: our storage has no public URL |
-| `publish({ key, channelId, placement, text, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; each file carries its own `altText`. `inDoubt` says an earlier call with this key may have published |
-| `findPost({ key, providerPostId? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell |
+| `publish({ key, channelId, placement, text, media, inDoubt })` | `accepted` or `published`, with the provider's id. `placement` is `feed`, `story` or `reel`; each file carries its own `altText`, and `open` for a provider that takes the files with the post. `inDoubt` says an earlier call with this key may have published |
+| `findPost({ key, providerPostId?, sent? })` | The post with its state and URL, `not_found`, or `inconclusive` when the provider can't tell. `sent` is what the last call said and when, for one that cannot search by key |
 | `readWebhook(rawBody, headers)` | The verified event: its id and which post it is about, or no post. Throws if it is not valid. Only for a provider that has webhooks (`SocialWebhookReader`) |
 
-There can be several providers. `PUBLISHER_OF` in `social/index.ts` gives each network exactly one, so a post never goes out through two, and adding a provider is adding its networks there. Each is asked and cached on its own:
+There are two: Zernio for Instagram, LinkedIn and X, and [our own bot](./discord.md) for Discord. `PUBLISHER_OF` in `social/index.ts` gives each network exactly one, so a post never goes out through two, and adding a provider is adding its networks there. Each is asked and cached on its own:
 
 | A provider | Effect |
 |---|---|
@@ -165,7 +165,7 @@ scheduled ──► publishing ──► accepted ──► published
 
 | Code | When | What happens |
 |---|---|---|
-| `provider_not_configured` | A variable is missing, refused, or belongs to another environment | 503. The post stays `scheduled` |
+| `provider_not_configured` | A variable is missing, refused, or belongs to another environment, or the edition has no Discord server | 503. The post stays `scheduled` |
 | `channel_disconnected` | Token revoked, account removed | `failed`. Someone reconnects |
 | `content_rejected` | Format, length, policy, duplicated content | `failed`, with the provider's reason |
 | `payment_required` | No balance (X) | `failed` |
