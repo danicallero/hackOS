@@ -103,6 +103,59 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
     expect(reason(saved)).toBe("campaign_audience_group_unavailable");
   });
 
+  it("goes to someone chosen by hand, but is not saved with an account that is closed", async () => {
+    const { headers, path, producer } = await withEmail();
+    await assignRole(producer, await createRole([CAPABILITIES.CAMPAIGNS_SEND]));
+    const { people } = await reachable(2);
+    const [person, closed] = people as [number, number];
+    await pool.query("UPDATE users SET account_state = 'removal_pending' WHERE id = $1", [closed]);
+    const choose = (basedOn: number, userIds: number[]) =>
+      call(headers, "PATCH", path, {
+        basedOn,
+        audience: { version: 1, include: [{ type: "people", userIds }], exclude: [] },
+      });
+    const refused = await choose(2, [person, closed]);
+    expect([refused.statusCode, refused.json().error.details]).toEqual([
+      400,
+      { code: "campaign_audience_group_unavailable", userIds: [closed] },
+    ]);
+    expect((await choose(2, [person])).json()).toMatchObject({ revision: 3, problems: [] });
+    const senderHeaders = asUser(await createSender());
+    const seen = await call(senderHeaders, "GET", `${path}/recipients`);
+    expect(seen.json()).toMatchObject({ items: [{ name: "Person 0" }], total: 1 });
+  });
+
+  it("needs campaigns:send to add people by hand, and not to keep them or take them out (H51)", async () => {
+    const { headers, path, producer } = await withEmail();
+    const { people } = await reachable(2);
+    const [one, other] = people as [number, number];
+    const byHand = (...userIds: number[]) =>
+      userIds.length > 0 ? [{ type: "people", userIds }] : [];
+    const choose = (basedOn: number, include: number[], exclude: number[]) =>
+      call(headers, "PATCH", path, {
+        basedOn,
+        audience: {
+          version: 1,
+          include: [{ type: "checked_in" }, ...byHand(...include)],
+          exclude: byHand(...exclude),
+        },
+      });
+    const refused = async (...change: Parameters<typeof choose>) => {
+      const res = await choose(...change);
+      expect([res.statusCode, reason(res)]).toEqual([403, "campaign_audience_people_forbidden"]);
+    };
+    await refused(2, [one], []);
+    await refused(2, [], [one]);
+    await assignRole(producer, await createRole([CAPABILITIES.CAMPAIGNS_SEND]));
+    expect((await choose(2, [one], [other])).statusCode).toBe(200);
+    await pool.query(
+      "DELETE FROM user_roles WHERE user_id = $1 AND role_id = (SELECT max(id) FROM roles)",
+      [producer],
+    );
+    await refused(3, [one, other], []);
+    expect((await choose(3, [one], [])).json()).toMatchObject({ revision: 4 });
+  });
+
   it("does not change in the database while the email is approved", async () => {
     await withApprovedEmail();
     for (const change of [

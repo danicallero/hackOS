@@ -545,7 +545,8 @@ Once there is one, `changeDelivery` refuses any change with `campaign_delivery_s
 ## Email audience
 
 Who a campaign email is for: a small JSON value (`campaignAudienceSchema`,
-`version: 1`) that names groups of people, never people or SQL. Today it can be
+`version: 1`) that names groups of people, and people chosen one by one by account id, never
+addresses or SQL. Today it can be
 built, counted and saved in an email delivery (table `campaign_delivery_audiences`,
 migration `1057_campaign_sends.sql`): `audience` in the same `PATCH` as the rest, or
 null to take it away. Changing it drops the approval, and the database refuses a change
@@ -576,6 +577,7 @@ an error and never means everyone.
 | `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
 | `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
 | `checked_in` | People accredited at the event | `check_in_logs` |
+| `people` | The accounts in `userIds`, up to 100, whatever they are in the edition | `users` |
 
 - A decision that was not sent yet counts as `review` (H14), so neither an email
   nor a count reveals it.
@@ -584,6 +586,13 @@ an error and never means everyone.
   `campaign_audience_group_unavailable`, also when the audience is resolved
   later. It is never skipped: skipping an excluded group would email its people.
 - Everything is read in the campaign's edition.
+- **People chosen by hand** follow every rule of the others: without consent they get nothing, and
+  exclude wins. `GET …/audience/people` finds them by name or address and needs `campaigns:send`,
+  because it shows who somebody is. Adding one to `include` or `exclude` needs it too: 403
+  `campaign_audience_people_forbidden`. Whoever can only edit sees how many there are and can remove
+  them all. Saving refuses an account that is closed or on the other side of the review accounts,
+  with their ids in `userIds`; one that is closed later gets nothing. A copy of the email leaves
+  those people out and says how many they were.
 
 Each person appears once, and each address once (lower case, trimmed). An
 address is left out when any of its accounts is excluded. People in the audience
@@ -622,10 +631,15 @@ addresses. So that it says nothing about one person:
   five people is ignored in every number, included or excluded, and reported only
   as `smallGroups`. Otherwise, excluding the role of one known person and
   comparing two counts would tell whether they were rejected.
+- People chosen by hand are never in the numbers, even when they are more than five: four who
+  agreed to promotional email and a fifth would tell whether the fifth did.
 - It is limited to 30 requests per minute and person.
 
 The recipients of a send are exact and do take small groups into account. So exact
-numbers, which can tell what one person chose, need `campaigns:send`.
+numbers, which can tell what one person chose, need `campaigns:send`. The clearest case is an
+audience of one person chosen by hand: the review shows them, or shows nobody and `no_consent`, so
+whoever can send learns whether they agreed to promotional email. It is accepted because hiding it
+would mean confirming a send without knowing who gets it, and every page opened is audited.
 
 ### Recipients for a send
 
@@ -946,6 +960,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](#when-its-time-comes) |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
 | `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
+| `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience, by someone who cannot send campaigns |
 | `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending or scheduling a delivery that is scheduled |
 | `campaign_schedule_past`, `campaign_schedule_too_far` | 400 | The time is not in the future, or is more than `maxDays` away |
 | `campaign_scheduled_send_not_found` | 404 | The delivery has no such scheduled send |

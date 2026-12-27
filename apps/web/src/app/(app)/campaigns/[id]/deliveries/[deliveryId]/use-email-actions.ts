@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import { useMounted } from "@/hooks/use-mounted";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
-import { audienceFits } from "@/lib/campaign-audience";
+import { audienceFits, audienceWithout, peopleRefusedIn } from "@/lib/campaign-audience";
 import {
   deliveriesApi,
   type EmailDraftContent,
@@ -38,6 +38,7 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
 const AUDIENCE_REFUSED: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
   ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN,
 ];
 
 const FAILED: Record<Action, MessageKey> = {
@@ -150,17 +151,23 @@ export function useEmailActions(
           ? deliveriesApi.save(target, target.revision, changes)
           : target;
       };
+      const wanted = audienceFits(content.audience) ? content.audience : null;
       let created: CampaignDeliveryDetail;
       try {
-        created = await fill(audienceFits(content.audience) ? content.audience : null);
+        created = await fill(wanted);
         done(created, "campaignEmailCreated", "campaignEmailCopy");
       } catch (error) {
-        if (!AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
-        created = await fill(null);
+        if (!wanted || !AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
+        const gone = peopleRefusedIn(error);
+        const left = gone.length > 0 ? audienceWithout(wanted, gone) : null;
+        created = await fill(left);
         storeDelivery(created);
-        toast.warning(t("campaignEmailCreatedWithoutAudience"), {
-          compactTitle: t("campaignEmailCopy"),
-        });
+        toast.warning(
+          left
+            ? t("campaignEmailCreatedWithoutPeople", { count: gone.length })
+            : t("campaignEmailCreatedWithoutAudience"),
+          { compactTitle: t("campaignEmailCopy") },
+        );
       }
       if (!mounted.current) return;
       // The text is in the copy: leaving must not ask about unsaved changes.

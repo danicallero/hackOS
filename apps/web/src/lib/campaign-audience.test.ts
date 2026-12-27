@@ -42,6 +42,9 @@ describe("the audience of an email (#1420)", () => {
     expect(
       groupFlaw({ type: "role", roleIds: Array.from({ length: 21 }, (_, id) => id + 1) }),
     ).toBe("too_many");
+    const byHand = (length: number) =>
+      groupFlaw({ type: "people", userIds: Array.from({ length }, (_, id) => id + 1) });
+    expect([byHand(0), byHand(100), byHand(101)]).toEqual(["empty", null, "too_many"]);
     expect(groupFlaw(newGroup("sponsor_company"))).toBeNull();
     expect(audienceFits(audience({ include: [newGroup("role")] }))).toBe(false);
   });
