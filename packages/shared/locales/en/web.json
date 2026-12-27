@@ -2163,8 +2163,6 @@
   "grantRuleEnabledLabel": "Enabled",
   "triggerEventSponsorEnterpriseLinked": "Sponsor linked to a company",
   "triggerEventSponsorEnterpriseUnlinked": "Sponsor unlinked from a company",
-  "triggerEventJudgeEnterpriseAssigned": "Judge assigned to a company's rooms",
-  "triggerEventJudgeEnterpriseRemoved": "Judge removed from a company's rooms",
   "grantRuleTriggerModeLabel": "Applies when",
   "grantRuleTriggerModeEvent": "Something changes in a company",
   "grantRuleTriggerModeRole": "A role is assigned",

@@ -66,8 +66,7 @@ export default function ProjectsPage() {
   // Same audience as the reviews API (H46).
   const canReviews = can(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep);
   const allowed =
-    canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
-    Boolean(me?.isEnterpriseJudge || me?.isSponsorRep);
+    canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) || Boolean(me?.isSponsorRep);
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [submission, setSubmission] = useState("");

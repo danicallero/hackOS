@@ -86,21 +86,14 @@ export async function computeMembershipFlags(
   db: Queryable,
   userId: number,
 ): Promise<{
-  isEnterpriseJudge: boolean;
   isSponsorRep: boolean;
   soleSponsorEnterpriseId: number | null;
 }> {
   const { rows } = await db.query<{
-    is_enterprise_judge: boolean;
     is_sponsor_rep: boolean;
     sole_sponsor_enterprise_id: number | null;
   }>(
     `SELECT
-       EXISTS (
-         SELECT 1 FROM enterprise_judge_links j
-           JOIN enterprises e ON e.id = j.enterprise_id
-          WHERE j.user_id = u.id AND e.event_key = current_edition()
-       ) AS is_enterprise_judge,
        EXISTS (
          SELECT 1 FROM sponsors s
            JOIN enterprises e ON e.id = s.enterprise_id
@@ -118,7 +111,6 @@ export async function computeMembershipFlags(
   );
   const row = rows[0];
   return {
-    isEnterpriseJudge: row?.is_enterprise_judge === true,
     isSponsorRep: row?.is_sponsor_rep === true,
     soleSponsorEnterpriseId: row?.sole_sponsor_enterprise_id ?? null,
   };

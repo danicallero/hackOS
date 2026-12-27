@@ -164,9 +164,11 @@ export async function mergeChallengesIntoOneGroup(challengeIds: number[]): Promi
 
 export async function addChallengeJudge(challengeId: number, userId: number): Promise<number> {
   const { rows } = await pool.query(
-    `INSERT INTO enterprise_judges (enterprise_id, user_id)
-     SELECT enterprise_id, $2 FROM challenges WHERE id = $1
-     ON CONFLICT (enterprise_id, user_id) DO NOTHING
+    `INSERT INTO sponsors (enterprise_id, user_id)
+     SELECT c.enterprise_id, $2 FROM challenges c
+      WHERE c.id = $1 AND NOT EXISTS (
+        SELECT 1 FROM sponsors s WHERE s.enterprise_id = c.enterprise_id AND s.user_id = $2
+      )
      RETURNING enterprise_id`,
     [challengeId, userId],
   );

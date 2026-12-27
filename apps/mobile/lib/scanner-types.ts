@@ -16,13 +16,13 @@ export interface ScannerPerson {
   email: string;
   /**
    * H8: the person's highest visible role, or null. Admins edit the name, so never match on it:
-   * use `hasCapabilities` or `isEnterpriseJudge`.
+   * use `hasCapabilities` or `isSponsorRep`.
    */
   role: string | null;
   /** Real capability holder (admin/staff-equivalent), computed by the API. */
   hasCapabilities: boolean;
-  /** Enterprise judge relationship — door scanners don't badge-scan judges. */
-  isEnterpriseJudge: boolean;
+  /** Member of a company, who also judges its challenges (H46). */
+  isSponsorRep: boolean;
   /** Current event entitlement derived from the person's assigned roles. */
   eventAccess: boolean;
   ticketToken: string | null;

@@ -68,7 +68,7 @@ export function hasWaitedTooLong(
 type CollaborationState = "saving" | "saved" | "offline" | "conflict" | "unsaved";
 
 /**
- * H40: judge access comes from `enterprise_judges`, so a judge may hold no
+ * H40, H46: every member of a company judges for it, so a judge may hold no
  * capabilities; matches the API's `requireRoomJudgeOrCapability`.
  */
 export function workspaceAccess({
@@ -77,7 +77,7 @@ export function workspaceAccess({
   admin,
   exportData,
   manageChallenges = false,
-  isEnterpriseJudge = false,
+  isSponsorRep = false,
 }: {
   operate: boolean;
   judge: boolean;
@@ -85,9 +85,9 @@ export function workspaceAccess({
   exportData: boolean;
   /** These list every challenge with queue:admin. */
   manageChallenges?: boolean;
-  isEnterpriseJudge?: boolean;
+  isSponsorRep?: boolean;
 }) {
-  const canJudge = judge || isEnterpriseJudge;
+  const canJudge = judge || isSponsorRep;
   return {
     canUse: operate || canJudge || admin,
     canOperate: operate,
@@ -97,7 +97,7 @@ export function workspaceAccess({
     canPause: operate || canJudge || admin,
     canExport: exportData,
     // Mirrors GET /api/challenges: others get a 403 (H44).
-    canListChallenges: admin || manageChallenges || isEnterpriseJudge,
+    canListChallenges: admin || manageChallenges || isSponsorRep,
   };
 }
 

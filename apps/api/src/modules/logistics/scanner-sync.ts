@@ -15,7 +15,9 @@ function snapshotPerson(row: any) {
     email: row.email as string,
     role: orNull<string>(row.role),
     hasCapabilities: Boolean(row.has_capabilities),
-    isEnterpriseJudge: Boolean(row.is_enterprise_judge),
+    isSponsorRep: Boolean(row.is_sponsor_rep),
+    // H46: installed apps still read the previous name.
+    isEnterpriseJudge: Boolean(row.is_sponsor_rep),
     eventAccess: Boolean(row.event_access),
     ticketToken: orNull<string>(row.ticket_token),
     badgeId: orNull<string>(row.badge_id),
@@ -88,17 +90,17 @@ export async function scannerSnapshot(actorId?: number) {
               -- relevance) can no longer read this off a badge_category
               -- column, since role names are now free text with no fixed
               -- "admin"/"staff" spelling. These mirror stats.ts's
-              -- scannerRoleStats is_operational/enterprise-judge checks --
+              -- scannerRoleStats is_operational/company-member checks --
               -- the real underlying data those groupings always used. Ticket
               -- entitlement itself comes only from user_event_access above.
               EXISTS (
                 SELECT 1 FROM user_effective_capabilities uec WHERE uec.user_id = u.id
               ) AS has_capabilities,
               EXISTS (
-                SELECT 1 FROM enterprise_judge_links j
-                  JOIN enterprises en ON en.id = j.enterprise_id AND en.event_key = current_edition()
-                 WHERE j.user_id = u.id
-              ) AS is_enterprise_judge,
+                SELECT 1 FROM sponsors s
+                  JOIN enterprises en ON en.id = s.enterprise_id AND en.event_key = current_edition()
+                 WHERE s.user_id = u.id
+              ) AS is_sponsor_rep,
               EXISTS (
                 SELECT 1 FROM application_responses ar
                   JOIN applications ap ON ap.id = ar.application_id AND ap.event_key = current_edition()

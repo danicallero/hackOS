@@ -28,7 +28,7 @@ vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({
     can: (capability: string) => capabilities.includes(capability),
     canAny: (...list: string[]) => list.some((capability) => capabilities.includes(capability)),
-    me: { isSponsorRep: false, isEnterpriseJudge: false },
+    me: { isSponsorRep: false },
   }),
 }));
 let search = "";

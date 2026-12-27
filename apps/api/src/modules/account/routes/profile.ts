@@ -559,7 +559,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         description:
           "The caller's own profile, illustrative role, effective capabilities (H8), " +
-          "the isEnterpriseJudge/isSponsorRep association facts nav uses for multi-capability " +
+          "the isSponsorRep association fact nav uses for multi-capability " +
           "accounts (H55), whether they currently hold role-derived event access, whether they have a project/queue entry of their own " +
           "(drives hiding the My project/My queue nav items, issue #424), mobile " +
           "entry eligibility, and the caller's complete assigned-role set (H8) alongside " +
@@ -573,7 +573,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
             visibleRoleName: z.string().nullable(),
             capabilities: z.array(z.string()),
             roles: z.array(assignedRoleSchema),
-            isEnterpriseJudge: z.boolean(),
             isSponsorRep: z.boolean(),
             // H73
             soleSponsorEnterpriseId: z.number().int().nullable(),

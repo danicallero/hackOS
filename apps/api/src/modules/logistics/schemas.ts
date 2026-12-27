@@ -200,6 +200,8 @@ const scannerPersonCard = z.object({
   role: z.string().nullable(),
   // H8: role names have no fixed admin/staff spelling, so this drives the scanner's grouping.
   hasCapabilities: z.boolean(),
+  isSponsorRep: z.boolean(),
+  // H46: installed apps still read the previous name.
   isEnterpriseJudge: z.boolean(),
   eventAccess: z.boolean(),
   ticketToken: z.string().nullable(),

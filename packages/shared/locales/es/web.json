@@ -2163,8 +2163,6 @@
   "grantRuleEnabledLabel": "Activada",
   "triggerEventSponsorEnterpriseLinked": "Patrocinador vinculado a una empresa",
   "triggerEventSponsorEnterpriseUnlinked": "Patrocinador desvinculado de una empresa",
-  "triggerEventJudgeEnterpriseAssigned": "Jurado asignado a las salas de una empresa",
-  "triggerEventJudgeEnterpriseRemoved": "Jurado retirado de las salas de una empresa",
   "grantRuleTriggerModeLabel": "Se aplica cuando",
   "grantRuleTriggerModeEvent": "Cambia algo en una empresa",
   "grantRuleTriggerModeRole": "Se asigna un rol",
