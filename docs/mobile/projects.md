@@ -119,7 +119,7 @@ once as it appears, never with Reduce Motion.
 
 The first time a device has an open queue entry, `components/coach-mark.tsx`
 dims the tab (a darker `coachScrim` with a circular spotlight) and points at
-the My queue button. It waits until the projects have loaded, because they decide
+the My queue button. The words stand on a surface of their own, because the dimmed rows run under them (#1997). It waits until the projects have loaded, because they decide
 whether "+" stands beside that button, and keeps following it while it shows (see
 [measured positions](./ui.md#measured-positions)). The hint never costs
 a press: it is drawn over the window with no touches of its own, so what is under it answers the first

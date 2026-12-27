@@ -1,9 +1,10 @@
-import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
 import { StyleSheet } from "react-native";
 import { bezierLength, CoachMark, useCoachMark } from "@/components/coach-mark";
 import FoldRegion from "@/modules/fold-region";
+import { colors } from "@/theme";
 import { renderMobile } from "./render";
 
 jest.mock("@/modules/fold-region", () => ({
@@ -36,6 +37,15 @@ it("a screen reader reaches the hint, follows it and dismisses it (H38, H55)", a
   await fireEvent(hint, "accessibilityEscape");
   expect(onDismiss).toHaveBeenCalledTimes(2);
   expect(onTargetPress).toHaveBeenCalledTimes(1);
+});
+
+it("writes the hint on a surface of its own, never over the dimmed rows (H38, #1997)", async () => {
+  await renderMobile(
+    <CoachMark frame={frame} text="Tap here" onDismiss={() => {}} onTargetPress={() => {}} />,
+  );
+  const callout = screen.getByTestId("coach-mark-callout");
+  expect(within(callout).getByText("Tap here")).toHaveStyle({ color: colors.label });
+  expect(callout).toHaveStyle({ backgroundColor: colors.surface });
 });
 
 it("moves the spotlight and the arrow with the target (#1893)", async () => {
