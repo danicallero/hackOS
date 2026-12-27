@@ -11,6 +11,7 @@ const BOT_ROLE = "200000000000000001";
 
 export const PERMISSIONS = {
   administrator: 1n << 3n,
+  mentionEveryone: 1n << 17n,
   view: 1n << 10n,
   send: 1n << 11n,
   attach: 1n << 15n,
@@ -29,6 +30,25 @@ export interface FakeChannel {
   flags?: number;
   available_tags?: { id: string; name: string; moderated: boolean }[];
 }
+
+interface FakeRole {
+  id: string;
+  name: string;
+  permissions: string;
+  position: number;
+  mentionable: boolean;
+  managed: boolean;
+}
+
+interface FakePerson {
+  user: { id: string; username: string; global_name: string | null; bot?: boolean };
+  nick: string | null;
+}
+
+const role = (id: string, name: string, changes: Partial<FakeRole> = {}): FakeRole => ({
+  ...{ id, name, permissions: "0", position: 1, mentionable: false, managed: false },
+  ...changes,
+});
 
 interface FakeThread {
   id: string;
@@ -74,6 +94,8 @@ export class FakeDiscord {
   channels: FakeChannel[] = [];
   messages: FakeMessage[] = [];
   threads: FakeThread[] = [];
+  roles: FakeRole[] = [];
+  people: FakePerson[] = [];
   received: DiscordRequest[] = [];
   botPermissions = 0n;
   private faults: { route: string; fault: Fault }[] = [];
@@ -104,6 +126,7 @@ export class FakeDiscord {
 
   reset(): void {
     Object.assign(this, { guilds: [FAKE_GUILD], channels: [], messages: [], threads: [] });
+    Object.assign(this, { roles: [], people: [] });
     this.received = [];
     this.faults = [];
     this.botPermissions = view | send | attach | history;
@@ -118,6 +141,18 @@ export class FakeDiscord {
     };
     this.channels.push(channel);
     return channel;
+  }
+
+  addRole(id: string, name: string, changes: Partial<FakeRole> = {}): FakeRole {
+    const added = role(id, name, changes);
+    this.roles.push(added);
+    return added;
+  }
+
+  addPerson(id: string, username: string, changes: Partial<FakePerson> = {}): FakePerson {
+    const added = { user: { id, username, global_name: null }, nick: null, ...changes };
+    this.people.push(added);
+    return added;
   }
 
   failNext(route: string, fault: Fault): void {
@@ -189,15 +224,31 @@ export class FakeDiscord {
     const [, scope, id = "", what, messageId] = route.split("/");
     if (scope === "guilds") {
       if (!this.guilds.some((guild) => guild.id === id)) return missingAccess;
-      const everyone = { id, permissions: "0" };
-      const own = { id: BOT_ROLE, permissions: this.botPermissions.toString() };
-      const other = { id: "200000000000000009", permissions: PERMISSIONS.administrator.toString() };
+      const everyone = role(id, "@everyone", { position: 0 });
+      const permissions = this.botPermissions.toString();
+      const own = role(BOT_ROLE, FAKE_BOT.username, { permissions, managed: true });
+      const other = role("200000000000000009", "Admin", {
+        permissions: PERMISSIONS.administrator.toString(),
+      });
+      if (what === "members" && messageId === "search") {
+        const start = query.get("query") ?? "";
+        const found = this.people.filter(({ user, nick }) =>
+          [user.username, nick].some((name) => name?.toLowerCase().startsWith(start.toLowerCase())),
+        );
+        return { status: 200, body: found };
+      }
+      if (what === "members" && messageId !== FAKE_BOT.id) {
+        const person = this.people.find(({ user }) => user.id === messageId);
+        return person
+          ? { status: 200, body: person }
+          : { status: 404, body: { message: "Unknown Member", code: 10007 } };
+      }
       if (what === "threads") {
         return this.listThreads(this.threads.filter(({ archivedAt }) => archivedAt === null));
       }
       const answers: Record<string, unknown> = {
         channels: this.channels,
-        roles: [everyone, own, other],
+        roles: [everyone, own, other, ...this.roles],
         members: { roles: [BOT_ROLE] },
       };
       return { status: 200, body: answers[what ?? ""] };

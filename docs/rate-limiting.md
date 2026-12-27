@@ -59,6 +59,7 @@ whether the route is Better Auth's own or this app's.
 | campaign email test, per campaign | same route, only the tests that would go out | 30/hour | campaign id | fixed — shared by everyone who edits the campaign |
 | campaign piece preview | `POST /api/campaigns/:id/pieces/:pieceId/preview` | 90/min | authenticated user id | fixed: one drawing per pause while typing, and each change of format or language (H53, #1420) |
 | campaign recipients | `GET /api/campaigns/:id/deliveries/:deliveryId/recipients` | 60/min | authenticated user id | fixed: it lists names (H54, #1420) |
+| campaign Discord people | `GET /api/campaigns/discord/people` | 60/min | authenticated user id | fixed: each search asks Discord (#1420) |
 | campaign email pace | Not a route: the `notifications-promotional` worker | 300/min (default), in windows of 10 s | one for every worker | `CAMPAIGN_EMAIL_PER_MINUTE`. A full window is not a 429: the messages wait. It still counts in `hackos_rate_limit_rejections_total{bucket="campaign-email-pace"}` |
 
 Project invitation attempts count even when the recipient is invalid. The

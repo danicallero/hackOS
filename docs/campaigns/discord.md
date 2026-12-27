@@ -53,7 +53,7 @@ the bot may not use, and the invitation does not ask for that permission.
 
 - Up to 2,000 characters, 10 files, 20 MB each and 25 MB together. Discord's own Markdown works.
 - The files travel inside the message, so nothing is at Discord before its time.
-- `allowed_mentions` is empty: `@everyone`, a role or a person written in the text notify nobody.
+- Only the roles and people [chosen in the post](#who-gets-a-notification) are notified: `@everyone`, a role or a person written in the text notify nobody.
 - It is `published` as soon as Discord answers.
 
 ## A post in a forum
@@ -67,6 +67,24 @@ Everything above, and `thread` in the `post` of the delivery (columns `title` an
 
 Discord says nothing about a tag that somebody deleted from the forum: it publishes the post without it. So hackOS
 stops the post with `tag_unavailable`, until a person takes the tag away.
+
+## Who gets a notification
+
+`mentions` in the `post` of the delivery (column `mentions`, migration `1064_campaign_post_mentions.sql`): up to
+10 roles or people, each with its `kind`, its `id` and the name it had when it was chosen. They are named in
+a last line after the text, because Discord only notifies who is named, and that line counts towards the 2,000 characters.
+
+- **Roles.** Each channel of the list has in `roles` the ones that the bot can notify there: the ones that anybody
+  can mention or, if the bot may mention everyone in that channel, all of them. The invitation asks for that permission.
+  The role of everyone and the ones of other bots are never listed.
+- **People.** `GET /api/campaigns/discord/people` finds them by how their username or their name in the server
+  starts. Nothing of a search is stored. Only the id and the name of who is chosen are.
+
+A role or a person that cannot be notified answers 400 `campaign_mention_unknown`. If a role is deleted or closed to
+the bot later, `mention_unavailable` stops the post until somebody takes it away. Somebody who leaves the server
+does not stop it: nobody gets that notification.
+
+`@everyone` cannot be sent at all: `allowed_mentions` never allows it, and its role, whose id is the one of the server, is refused.
 
 ## Against duplicates
 

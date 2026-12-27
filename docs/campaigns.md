@@ -931,6 +931,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
 | `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
 | `campaign_forum_tag_unknown` | 400 | A title or a tag in a channel that is not a forum with that tag |
+| `campaign_mention_unknown` | 400 | Notifying a role that the channel cannot notify, or somebody who is not in the server |
 | `campaign_publication_not_found` | 404 | The delivery has no such publication |
 | `campaign_publication_not_scheduled` | 409 | Rescheduling or canceling one that started or ended; `status` says how it is |
 | `campaign_publication_not_in_doubt` | 409 | Saying how one ended that is not `unknown`; `status` |

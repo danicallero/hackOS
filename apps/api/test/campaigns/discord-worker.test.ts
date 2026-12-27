@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
 import { useTestApp } from "../helpers.js";
 import { chooseGuild, useFakeDiscord } from "./discord-fixtures.js";
+import { FAKE_GUILD } from "./fake-discord.js";
 import { interceptStorage } from "./files.js";
 import { letTimePass, makeDue, publicationWorld, work } from "./publication-fixtures.js";
 
@@ -212,6 +213,86 @@ describe("publishing a delivery in Discord (#1420)", () => {
     await takenFromSlowStorage();
     expect(sentToDiscord()).toBe(1);
     expect(await now()).toMatchObject({ status: "published" });
+  });
+
+  describe("notifying roles and people", () => {
+    const hacker = { kind: "role", id: "701" };
+    const ana = { kind: "person", id: "801" };
+
+    async function written(mentions: object[]) {
+      const draft = await withDraft();
+      const edit = (basedOn: number, changes: object) =>
+        call(draft.headers, "PATCH", draft.path, {
+          ...{ basedOn, items: [] },
+          post: {
+            ...{ channelId: fake.channels[0]?.id, placement: "feed", language: "en" },
+            ...{ text: "Doors open @everyone", mentions, ...changes },
+          },
+        });
+      return { ...draft, edit, res: await edit(1, {}) };
+    }
+
+    beforeEach(() => {
+      fake.addRole("701", "Hacker", { mentionable: true });
+      fake.addRole("702", "Secret");
+      fake.addPerson("801", "ana.m", { nick: "Ana" });
+    });
+
+    it.each([
+      "publish_then_cut",
+      "cut",
+    ] as const)("names them once and notifies only them, also after a lost answer (%s)", async (fault) => {
+      const { res, path, approverHeaders } = await written([hacker, ana]);
+      expect(res.json().post.mentions).toEqual([
+        { ...hacker, name: "Hacker" },
+        { ...ana, name: "Ana" },
+      ]);
+      const { revision } = (await approve(approverHeaders, path, 2)).json();
+      const { senderHeaders } = await createSender();
+      await publish(senderHeaders, path, undefined, revision);
+      fake.failNext("POST /channels", fault);
+      await work();
+      await letTimePass("2 minutes");
+      await work();
+      expect(fake.messages).toMatchObject([
+        {
+          content: "Doors open @everyone\n\n<@&701> <@801>",
+          allowedMentions: { parse: [], roles: ["701"], users: ["801"] },
+        },
+      ]);
+      const [done] = (await call(senderHeaders, "GET", `${path}/publications`)).json().items;
+      expect(done).toMatchObject({
+        status: "published",
+        content: { text: "Doors open @everyone", mentions: [{ name: "Hacker" }, { name: "Ana" }] },
+      });
+    });
+
+    it.each([
+      ["everyone, whose role is the server itself", { kind: "role", id: FAKE_GUILD.id }],
+      ["a role that is not open to mentions", { kind: "role", id: "702" }],
+      ["somebody who is not in the server", { kind: "person", id: "899" }],
+    ])("refuses %s", async (_who, mention) => {
+      const { res } = await written([mention]);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.details.code).toBe("campaign_mention_unknown");
+    });
+
+    it("takes each one once, and ten at most", async () => {
+      expect((await written([ana, ana])).res.statusCode).toBe(400);
+      const many = Array.from({ length: 11 }, (_, id) => ({ kind: "role", id: String(id) }));
+      expect((await written(many)).res.statusCode).toBe(400);
+    });
+
+    it("stops when a role is gone, and still lets the text change", async () => {
+      const { path, headers, approverHeaders, edit } = await written([hacker]);
+      fake.roles = [];
+      await invalidateSharedCache("social-channels");
+      const now = await call(headers, "GET", path);
+      expect(now.json().problems).toMatchObject([{ reason: "mention_unavailable" }]);
+      expect((await approve(approverHeaders, path, 2)).statusCode).toBe(409);
+      expect((await edit(2, { text: "Another" })).statusCode).toBe(200);
+      expect((await edit(3, { mentions: [] })).json().problems).toEqual([]);
+    });
   });
 
   it("asks for the server before scheduling anything", async () => {

@@ -5,6 +5,7 @@ import {
   campaignPostProblems,
 } from "@hackos/shared/campaign-networks";
 import {
+  CAMPAIGN_MAX_MENTIONS,
   CAMPAIGN_PLACEMENTS,
   CAMPAIGN_THREAD_TITLE_MAX_LENGTH,
   type CampaignAsset,
@@ -18,6 +19,7 @@ import {
   type CampaignPublication,
   type CampaignPublicationRisk,
   type CampaignSchedule,
+  type DiscordPerson,
 } from "@hackos/shared/campaigns";
 import { api } from "@/lib/api";
 import { deliveryPath, type PostChanges } from "@/lib/campaign-deliveries";
@@ -49,6 +51,9 @@ export const postItems = (files: readonly PostFile[]) =>
 const tagIdsOf = (post: CampaignPost | null | undefined) =>
   post?.thread?.tags.map(({ id }) => id) ?? [];
 
+const mentionedIn = (post: CampaignPost | null | undefined) =>
+  (post?.mentions ?? []).map(({ kind, id }) => ({ kind, id }));
+
 const postInput = (post: CampaignPost | null): PostChanges["post"] =>
   post
     ? {
@@ -59,6 +64,7 @@ const postInput = (post: CampaignPost | null): PostChanges["post"] =>
         ...(post.thread && {
           thread: { title: post.thread.title, tagIds: tagIdsOf(post) },
         }),
+        ...(post.mentions?.length && { mentions: mentionedIn(post) }),
       }
     : undefined;
 
@@ -91,6 +97,7 @@ export function postChanges(from: PostDraftContent, to: PostDraftContent): PostC
 /** Whether the API would store it, even if the network would not take it. */
 export const postFits = ({ post, files }: PostDraftContent): boolean =>
   (post?.text.length ?? 0) <= CAMPAIGN_POST_TEXT_MAX_LENGTH &&
+  (post?.mentions?.length ?? 0) <= CAMPAIGN_MAX_MENTIONS &&
   (post?.thread?.title.length ?? 0) <= CAMPAIGN_THREAD_TITLE_MAX_LENGTH &&
   files.every(({ altText }) => altText.trim().length <= CAMPAIGN_ALT_TEXT_MAX_LENGTH);
 
@@ -121,18 +128,20 @@ export function postDraftProblems(
 ): CampaignDeliveryProblem[] {
   const isSameChannel = saved?.channel.id === post?.channel.id;
   const hasSameTags = isSameChannel && tagIdsOf(saved).join() === tagIdsOf(post).join();
+  const hasSameMentions = JSON.stringify(mentionedIn(saved)) === JSON.stringify(mentionedIn(post));
   const known = problems.filter(({ reason, assetId }) => {
     if (ABOUT_CHANNEL.includes(reason)) return isSameChannel;
     if (ABOUT_TAGS.includes(reason)) return hasSameTags;
+    if (reason === "mention_unavailable") return isSameChannel && hasSameMentions;
     return ABOUT_FILE.includes(reason) && files.some(({ asset }) => asset.id === assetId);
   });
   if (!post) return [{ assetId: null, reason: "channel_not_chosen" }, ...known];
-  const { channel, placement, text, thread } = post;
+  const { channel, placement, text, thread, mentions } = post;
   return [
     ...known,
     ...campaignPostProblems({
       network: channel.network,
-      placement,
+      ...{ placement, mentions },
       text: text.trim(),
       thread: thread && { ...thread, title: thread.title.trim() },
       files: files.map(({ asset, altText }) => ({ ...asset, altText: altText.trim() })),
@@ -164,6 +173,8 @@ export type PublicationOutcome =
 export const publicationsApi = {
   channels: (signal?: AbortSignal) =>
     api.get<CampaignChannelList>("/api/campaigns/channels", { signal }),
+  discordPeople: (q: string, signal?: AbortSignal) =>
+    api.get<{ items: DiscordPerson[] }>("/api/campaigns/discord/people", { signal, query: { q } }),
   /** At once without a time. Moves the one that waits, if there is one. */
   publish: (delivery: CampaignDeliveryDetail, schedule: CampaignSchedule | null) => {
     const waiting = waitingPublication(delivery);

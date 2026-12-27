@@ -4,8 +4,11 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
 import { actorOf } from "./route-access.js";
+import { discordPeopleQuery } from "./schemas.js";
+import { searchDiscordPeople } from "./social/discord-people.js";
 import { chooseDiscordServer, getDiscordServer } from "./social/discord-server.js";
 
 const access = { kind: "capability", capability: CAPABILITIES.EVENT_MANAGE } as const;
@@ -42,5 +45,23 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => chooseDiscordServer(actorOf(req), req.body.serverId),
+  );
+
+  r.get(
+    "/api/campaigns/discord/people",
+    {
+      ...routeAccessOption({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_WRITE }),
+      preHandler: [
+        requireCapability(CAPABILITIES.CAMPAIGNS_WRITE),
+        rateLimitGuard("campaign-discord-people", { windowSeconds: 60, max: 60 }, keyByUser),
+      ],
+      schema: {
+        querystring: discordPeopleQuery,
+        summary: "Find people of the Discord server to notify in a post",
+        description:
+          "Up to 20 people of the edition's Discord server whose username or name in the server starts with `q`, for the `mentions` of a post. Bots are left out and nothing is stored. 503 `discord_server_not_chosen` without a server, and 503 with the reason when Discord fails. A review account finds nobody (H54). 60 a minute per person (H53, #1420).",
+      },
+    },
+    async (req) => searchDiscordPeople(actorOf(req), req.query.q),
   );
 }
