@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   send: 1n << 11n,
   attach: 1n << 15n,
   history: 1n << 16n,
+  manageThreads: 1n << 34n,
 };
 const { view, send, attach, history } = PERMISSIONS;
 
@@ -25,6 +26,17 @@ export interface FakeChannel {
   position: number;
   parent_id: string | null;
   permission_overwrites: { id: string; allow: string; deny: string }[];
+  flags?: number;
+  available_tags?: { id: string; name: string; moderated: boolean }[];
+}
+
+interface FakeThread {
+  id: string;
+  name: string;
+  parent_id: string;
+  owner_id: string;
+  applied_tags: string[];
+  archivedAt: number | null;
 }
 
 interface FakeMessage {
@@ -61,6 +73,7 @@ export class FakeDiscord {
   guilds = [FAKE_GUILD];
   channels: FakeChannel[] = [];
   messages: FakeMessage[] = [];
+  threads: FakeThread[] = [];
   received: DiscordRequest[] = [];
   botPermissions = 0n;
   private faults: { route: string; fault: Fault }[] = [];
@@ -90,7 +103,8 @@ export class FakeDiscord {
   }
 
   reset(): void {
-    Object.assign(this, { guilds: [FAKE_GUILD], channels: [], messages: [], received: [] });
+    Object.assign(this, { guilds: [FAKE_GUILD], channels: [], messages: [], threads: [] });
+    this.received = [];
     this.faults = [];
     this.botPermissions = view | send | attach | history;
   }
@@ -125,6 +139,26 @@ export class FakeDiscord {
     return this.write({ channelId, content, author: { id: authorId }, ...nothing });
   }
 
+  /** The first message of a thread has the thread's id, and is inside it. */
+  openThread(channelId: string, name: string, changes: Partial<FakeThread> = {}): FakeThread {
+    const message = this.say("", "");
+    const thread = {
+      ...{ id: message.id, name, parent_id: channelId, owner_id: FAKE_BOT.id },
+      ...{ applied_tags: [], archivedAt: null, ...changes },
+    };
+    message.channelId = thread.id;
+    this.threads.push(thread);
+    return thread;
+  }
+
+  private listThreads(threads: readonly FakeThread[], limit = threads.length): Answer {
+    const items = threads.slice(0, limit).map(({ archivedAt, ...thread }) => ({
+      ...thread,
+      thread_metadata: { archive_timestamp: new Date(archivedAt ?? 0).toISOString() },
+    }));
+    return { status: 200, body: { threads: items, has_more: threads.length > limit } };
+  }
+
   private takeFault(route: string): Fault | undefined {
     const index = this.faults.findIndex((entry) => route.startsWith(entry.route));
     return index < 0 ? undefined : this.faults.splice(index, 1)[0]?.fault;
@@ -142,7 +176,8 @@ export class FakeDiscord {
     if (fault === "cut") return "cut";
     if (fault && fault !== "publish_then_cut") return fault;
     if (route.startsWith("POST ")) {
-      const answer = await this.create(route.split("/")[2] ?? "", req);
+      const [, , channelId = "", what] = route.split("/");
+      const answer = await this.create(channelId, what === "threads", req);
       return fault ? "cut" : answer;
     }
     return this.read(route, query);
@@ -157,12 +192,21 @@ export class FakeDiscord {
       const everyone = { id, permissions: "0" };
       const own = { id: BOT_ROLE, permissions: this.botPermissions.toString() };
       const other = { id: "200000000000000009", permissions: PERMISSIONS.administrator.toString() };
+      if (what === "threads") {
+        return this.listThreads(this.threads.filter(({ archivedAt }) => archivedAt === null));
+      }
       const answers: Record<string, unknown> = {
         channels: this.channels,
         roles: [everyone, own, other],
         members: { roles: [BOT_ROLE] },
       };
       return { status: 200, body: answers[what ?? ""] };
+    }
+    if (what === "threads") {
+      const closed = this.threads
+        .filter(({ parent_id, archivedAt }) => parent_id === id && archivedAt !== null)
+        .sort((left, right) => Number(right.archivedAt) - Number(left.archivedAt));
+      return this.listThreads(closed, Number(query.get("limit")));
     }
     const inChannel = this.messages.filter(({ channelId }) => channelId === id);
     if (messageId) {
@@ -176,12 +220,14 @@ export class FakeDiscord {
 
   private async create(
     channelId: string,
+    isThread: boolean,
     req: import("node:http").IncomingMessage,
   ): Promise<Answer> {
     const headers = { "content-type": String(req.headers["content-type"]) };
     const form = await new Response(new Uint8Array(await buffer(req)), { headers }).formData();
-    const payload = JSON.parse(String(form.get("payload_json")));
-    const known = this.messages.find(({ nonce }) => nonce === payload.nonce);
+    const sent = JSON.parse(String(form.get("payload_json")));
+    const payload = isThread ? { ...sent.message, nonce: null } : sent;
+    const known = isThread ? null : this.messages.find(({ nonce }) => nonce === payload.nonce);
     if (known) return { status: 200, body: known };
     const attachments = payload.attachments.map(
       ({ id, ...attachment }: { id: number; filename: string }) => {
@@ -191,7 +237,12 @@ export class FakeDiscord {
     );
     const { content, nonce, allowed_mentions: allowedMentions } = payload;
     const author = { id: FAKE_BOT.id };
-    const body = this.write({ channelId, content, nonce, attachments, allowedMentions, author });
-    return { status: 200, body };
+    const message = { content, nonce, attachments, allowedMentions, author };
+    if (isThread) {
+      const thread = this.openThread(channelId, sent.name, { applied_tags: sent.applied_tags });
+      Object.assign(this.messages.at(-1) as FakeMessage, message);
+      return { status: 201, body: thread };
+    }
+    return { status: 200, body: this.write({ channelId, ...message }) };
   }
 }

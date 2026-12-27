@@ -12,6 +12,8 @@ const ATTACH_FILES = 1n << 15n;
 /** Without it a search answers an empty list, which would read as "it was not published". */
 const READ_MESSAGE_HISTORY = 1n << 16n;
 
+const MANAGE_THREADS = 1n << 34n;
+
 const TO_PUBLISH = SEND_MESSAGES | ATTACH_FILES | READ_MESSAGE_HISTORY;
 /** What the invitation asks for. */
 export const BOT_PERMISSIONS = VIEW_CHANNEL | TO_PUBLISH | EMBED_LINKS;
@@ -22,6 +24,9 @@ const has = (permissions: bigint, wanted: bigint) => (permissions & wanted) === 
 const TEXT = 0;
 const CATEGORY = 4;
 const ANNOUNCEMENT = 5;
+const FORUM = 15;
+const PUBLISHABLE = [TEXT, ANNOUNCEMENT, FORUM];
+const REQUIRE_TAG = 1 << 4;
 
 interface Bot {
   id: string;
@@ -76,8 +81,23 @@ function nameOf(channel: DiscordChannel, channels: readonly DiscordChannel[]): s
   return isRepeated && category ? `#${channel.name} (${category.name})` : `#${channel.name}`;
 }
 
+/** Discord refuses the whole post for a moderated tag that the bot may not use. */
+function forumOf(
+  { type, flags, available_tags: tags }: DiscordChannel,
+  permissions: bigint,
+): Pick<CampaignChannel, "forum"> {
+  if (type !== FORUM) return {};
+  const usable = tags.filter(({ moderated }) => !moderated || has(permissions, MANAGE_THREADS));
+  return {
+    forum: {
+      tags: usable.map(({ id, name }) => ({ id, name })),
+      needsTag: (flags & REQUIRE_TAG) !== 0,
+    },
+  };
+}
+
 /**
- * The text and announcement channels the bot can see. One where it cannot write is listed all the
+ * The text and announcement channels and the forums the bot can see. One where it cannot write is listed all the
  * same, because in an announcement channel that is the usual oversight.
  */
 export async function readDiscordChannels(
@@ -89,7 +109,7 @@ export async function readDiscordChannels(
       readBot(api, guildId),
       api.read("list channels", discordAnswers.channels, `/guilds/${guildId}/channels`),
     ]);
-    const writable = found.filter(({ type }) => type === TEXT || type === ANNOUNCEMENT);
+    const writable = found.filter(({ type }) => PUBLISHABLE.includes(type));
     const categories = found.filter(({ type }) => type === CATEGORY);
     const channels = inOrder([...writable, ...categories])
       .filter(({ type }) => type !== CATEGORY)
@@ -102,6 +122,7 @@ export async function readDiscordChannels(
         status: has(permissions, TO_PUBLISH)
           ? ("connected" as const)
           : ("needs_reconnection" as const),
+        ...forumOf(channel, permissions),
       }));
     return { botId: bot.id, channels };
   } catch (error) {

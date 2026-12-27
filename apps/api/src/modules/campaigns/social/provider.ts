@@ -54,6 +54,8 @@ export interface PublishInput {
   channelId: string;
   placement: CampaignPlacement;
   text: string;
+  /** Only in a forum. */
+  thread?: { title: string; tagIds: string[] };
   /** `bytes` only for a provider whose files travel with the post, read before calling it. */
   media: (SocialMedia & { altText?: string; bytes?: Buffer })[];
   /**
@@ -67,6 +69,7 @@ export interface PublishInput {
 export interface SentPost {
   channelId: string;
   text: string;
+  title?: string;
   files: number;
   at: Date;
 }

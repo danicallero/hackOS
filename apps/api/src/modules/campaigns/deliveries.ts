@@ -305,7 +305,7 @@ async function replaceItems(
   await insertItems(client, delivery, items);
 }
 
-const POST_FIELDS = ["channel", "placement", "language", "text"] as const;
+const POST_FIELDS = ["channel", "placement", "language", "text", "thread"] as const;
 
 const postChanges = (saved: CampaignPost | undefined, wanted: CampaignPost | undefined) =>
   POST_FIELDS.filter((field) => wanted && !isDeepStrictEqual(wanted[field], saved?.[field])).map(

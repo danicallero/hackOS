@@ -181,11 +181,14 @@ async function readFiles(
 async function call(
   provider: SocialProvider,
   claim: PublicationClaim,
-  { channel, placement, text, files }: SavedContent,
+  { channel, placement, text, thread, files }: SavedContent,
   bytes: readonly Buffer[],
 ): Promise<void> {
   const post = await provider.publish({
     ...{ key: claim.key, channelId: channel.id, placement, text },
+    ...(thread && {
+      thread: { title: thread.title, tagIds: thread.tags.map(({ id }) => id) },
+    }),
     media: files.map(({ mimeType: type, reference, altText }, index) => ({
       ...{ type, reference, bytes: bytes[index] },
       ...(altText && { altText }),
@@ -299,7 +302,7 @@ const canSendAgain = ({ calledAt, providerPostId, ...claim }: PublicationClaim) 
 const lastCall = ({ content, calledAt }: PublicationClaim): SentPost | undefined =>
   content && calledAt
     ? {
-        ...{ channelId: content.channel.id, text: content.text },
+        ...{ channelId: content.channel.id, text: content.text, title: content.thread?.title },
         ...{ files: content.files.length, at: calledAt },
       }
     : undefined;

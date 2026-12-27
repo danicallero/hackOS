@@ -3,6 +3,7 @@ import type {
   CampaignDeliveryProblem,
   CampaignNetwork,
   CampaignPlacement,
+  CampaignThread,
 } from "./campaigns.js";
 
 /**
@@ -21,6 +22,9 @@ export const CAMPAIGN_POST_TEXT_MAX_LENGTH = 3000;
  * https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api
  */
 export const CAMPAIGN_ALT_TEXT_MAX_LENGTH = 1000;
+
+/** https://docs.discord.com/developers/resources/channel#channel-object */
+const MAX_TAGS = 5;
 
 /** Width divided by height. */
 interface Proportions {
@@ -262,6 +266,7 @@ export interface CampaignPostContent {
   placement: CampaignPlacement;
   text: string;
   files: readonly CampaignPostFile[];
+  thread?: CampaignThread;
 }
 
 type Reason = CampaignDeliveryProblem["reason"];
@@ -317,13 +322,25 @@ function totalReason(
   return total > max ? "files_too_heavy" : null;
 }
 
+function threadReasons(thread: CampaignThread | undefined): Reason[] {
+  if (!thread) return [];
+  return [
+    ...(thread.title ? [] : (["title_missing"] as const)),
+    ...(thread.tags.length > MAX_TAGS ? (["too_many_tags"] as const) : []),
+  ];
+}
+
+const ofWholePost = (reason: Reason): CampaignDeliveryProblem => ({ assetId: null, reason });
+
 /** Everything the network would refuse, or show in another way than it was prepared. */
 export function campaignPostProblems(post: CampaignPostContent): CampaignDeliveryProblem[] {
-  const { network, placement, text, files } = post;
+  const { network, placement, text, files, thread } = post;
   const rule = CAMPAIGN_NETWORK_RULES[network][placement];
-  if (!rule) return [{ assetId: null, reason: "placement_not_supported" }];
-  if (files.length === 0 && !text) return [{ assetId: null, reason: "empty" }];
+  if (!rule) return [ofWholePost("placement_not_supported")];
+  const ofThread = threadReasons(thread);
+  if (files.length === 0 && !text) return [...ofThread, "empty" as const].map(ofWholePost);
   const ofPost = [
+    ...ofThread,
     campaignFilesProblem(
       network,
       placement,
@@ -333,7 +350,7 @@ export function campaignPostProblems(post: CampaignPostContent): CampaignDeliver
     totalReason(files, rule.maxTotalBytes),
   ].filter((reason) => reason !== null);
   return [
-    ...ofPost.map((reason) => ({ assetId: null, reason })),
+    ...ofPost.map(ofWholePost),
     ...files.flatMap((file) => {
       const reasons =
         file.kind === "image" ? imageReasons(file, rule.image) : videoReasons(file, rule.video);

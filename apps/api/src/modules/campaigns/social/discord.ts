@@ -30,7 +30,7 @@ const visible = (text: string) =>
   text.replace(/<a?(:\w+:)\d+>/g, "$1").replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
 
 /** The names are neutral: ours may say what is about to be announced. */
-function messageBody({ key, text, media }: PublishInput): FormData {
+function requestBody({ key, text, thread, media }: PublishInput): FormData {
   const form = new FormData();
   const attachments: { id: number; filename: string; description?: string }[] = [];
   for (const [id, { type, altText, bytes }] of media.entries()) {
@@ -39,12 +39,12 @@ function messageBody({ key, text, media }: PublishInput): FormData {
     attachments.push({ id, filename, ...(altText && { description: altText }) });
     form.append(`files[${id}]`, new Blob([new Uint8Array(bytes)], { type }), filename);
   }
-  const message = {
-    ...{ content: text, attachments },
-    ...{ nonce: nonceOf(key), enforce_nonce: true },
-    allowed_mentions: { parse: [] },
-  };
-  form.append("payload_json", JSON.stringify(message));
+  const message = { content: text, attachments, allowed_mentions: { parse: [] } };
+  // A forum ignores the nonce.
+  const payload = thread
+    ? { name: thread.title, applied_tags: thread.tagIds, message }
+    : { ...message, nonce: nonceOf(key), enforce_nonce: true };
+  form.append("payload_json", JSON.stringify(payload));
   return form;
 }
 
@@ -61,6 +61,8 @@ export function createDiscordProvider(
   const urlOf = (channelId: string, messageId: string) =>
     `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
 
+  const threadUrlOf = (threadId: string) => `https://discord.com/channels/${guildId}/${threadId}`;
+
   async function connectedBot(channelId: string): Promise<string | null> {
     const { botId, channels } = await readDiscordChannels(api, guildId);
     const isConnected = channels.some(
@@ -70,16 +72,18 @@ export function createDiscordProvider(
   }
 
   async function send(input: PublishInput): Promise<PublishedPost> {
-    const { channelId } = input;
+    const { channelId, thread } = input;
     if (!(await connectedBot(channelId))) throw new SocialProviderError("channel_disconnected");
-    const { id } = await api.createMessage(channelId, messageBody(input));
-    return publishedPost(id, urlOf(channelId, id));
+    const path = `/channels/${channelId}/${thread ? "threads" : "messages"}`;
+    const { id } = await api.create(path, requestBody(input));
+    return publishedPost(id, thread ? threadUrlOf(id) : urlOf(channelId, id));
   }
 
-  async function findById(channelId: string, messageId: string): Promise<FindPostResult> {
-    const path = `/channels/${channelId}/messages/${messageId}`;
+  async function findById({ channelId, title }: SentPost, id: string): Promise<FindPostResult> {
+    // The first message of a thread has the id of the thread, and is inside it.
+    const path = `/channels/${title === undefined ? channelId : id}/messages/${id}`;
     try {
-      const { id } = await api.read("find post", discordAnswers.message, path);
+      await api.read("find post", discordAnswers.created, path);
       return { outcome: "found", post: publishedPost(id, null) };
     } catch (error) {
       // It was there, so not finding it now does not say that it was not published.
@@ -111,6 +115,32 @@ export function createDiscordProvider(
     return { outcome: !first && isWhole ? "not_found" : "inconclusive" };
   }
 
+  /** The archived ones last: a thread closed between the two reads is then in one of them. */
+  async function findThread({ channelId, title, at }: SentPost): Promise<FindPostResult> {
+    const botId = await connectedBot(channelId);
+    if (!botId) return { outcome: "inconclusive" };
+    const list = (path: string) => api.read("find post", discordAnswers.threads, path);
+    const { threads: open } = await list(`/guilds/${guildId}/threads/active`);
+    const { threads: closed, has_more: hasMore } = await list(
+      `/channels/${channelId}/threads/archived/public?limit=${PAGE_SIZE}`,
+    );
+    const after = BigInt(firstIdOf(at.getTime() - CLOCK_MARGIN_MS));
+    const ours = [...open, ...closed].filter(
+      (thread) =>
+        thread.parent_id === channelId &&
+        thread.owner_id === botId &&
+        visible(thread.name) === visible(title ?? "") &&
+        BigInt(thread.id) > after,
+    );
+    const [first, ...others] = new Set(ours.map(({ id }) => id));
+    if (first && others.length === 0) {
+      return { outcome: "found", post: publishedPost(first, threadUrlOf(first)) };
+    }
+    const oldest = closed.at(-1)?.thread_metadata.archive_timestamp;
+    const isWhole = !hasMore || (oldest !== undefined && Date.parse(oldest) < at.getTime());
+    return { outcome: !first && isWhole ? "not_found" : "inconclusive" };
+  }
+
   return {
     filesTravelWithPost: true,
 
@@ -131,7 +161,8 @@ export function createDiscordProvider(
 
     async findPost({ providerPostId, sent }) {
       if (!sent) return { outcome: "inconclusive" };
-      return providerPostId ? findById(sent.channelId, providerPostId) : findByContent(sent);
+      if (providerPostId) return findById(sent, providerPostId);
+      return sent.title === undefined ? findByContent(sent) : findThread(sent);
     },
   };
 }

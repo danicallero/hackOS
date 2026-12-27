@@ -313,7 +313,26 @@ export interface CampaignPost {
   language: Language;
   /** Can be blank: a draft, or a post with only files. */
   text: string;
+  /** Always there in a forum, and only there. */
+  thread?: CampaignThread;
 }
+
+/** What a post in a forum has besides the text. */
+export interface CampaignThread {
+  /** Can be blank in a draft. */
+  title: string;
+  /** With their names as they were when they were chosen. */
+  tags: CampaignForumTag[];
+}
+
+export interface CampaignForumTag {
+  id: string;
+  name: string;
+}
+
+export const CAMPAIGN_THREAD_TITLE_MAX_LENGTH = 100;
+/** The most a forum of Discord has, so a draft can hold any choice. */
+export const CAMPAIGN_FORUM_MAX_TAGS = 20;
 
 /** What stops a delivery from being approved, or from going out once approved. */
 export interface CampaignDeliveryProblem {
@@ -371,7 +390,14 @@ export interface CampaignDeliveryProblem {
     | "dimensions_not_supported"
     | "proportions_not_supported"
     | "duration_not_supported"
-    | "alt_text_not_supported";
+    | "alt_text_not_supported"
+    /** The rest are only for a forum. */
+    | "title_missing"
+    | "too_many_tags"
+    /** The forum takes no post without a tag. */
+    | "tag_missing"
+    /** The forum does not have one of the tags any more. */
+    | "tag_unavailable";
 }
 
 export const CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH = 150;
@@ -651,6 +677,8 @@ export interface CampaignChannel {
   network: CampaignNetwork;
   name: string;
   status: "connected" | "needs_reconnection";
+  /** Only in a forum, where each post has a title and may have tags. */
+  forum?: { tags: CampaignForumTag[]; needsTag: boolean };
 }
 
 /** Why the channels of these networks are missing from the list. */

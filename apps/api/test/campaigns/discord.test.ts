@@ -94,6 +94,33 @@ describe("Discord channels (#1420)", () => {
   });
 });
 
+describe("Discord forums in the list of channels (#1420)", () => {
+  const forums = async () => {
+    const headers = asUser(await createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ]));
+    const res = await (await getApp()).inject({ url: "/api/campaigns/channels", headers });
+    return res.json().items.map(({ forum }: { forum: unknown }) => forum);
+  };
+  const talk = { id: "501", name: "Talk", moderated: false };
+  const official = { id: "502", name: "Official", moderated: true };
+
+  it("come with the tags the bot can use, and say when one is required", async () => {
+    fake.addChannel({ type: 15, flags: 1 << 4, available_tags: [talk, official] });
+    fake.addChannel({ type: 15 });
+    fake.addChannel();
+    expect(await forums()).toEqual([
+      { tags: [{ id: "501", name: "Talk" }], needsTag: true },
+      { tags: [], needsTag: false },
+      undefined,
+    ]);
+  });
+
+  it("offer the moderated tags to a bot that manages threads", async () => {
+    fake.botPermissions |= PERMISSIONS.manageThreads;
+    fake.addChannel({ type: 15, available_tags: [official] });
+    expect(await forums()).toEqual([{ tags: [{ id: "502", name: "Official" }], needsTag: false }]);
+  });
+});
+
 describe("publishing in Discord (#1420)", () => {
   let provider: SocialProvider;
   let channelId: string;
@@ -230,6 +257,82 @@ describe("publishing in Discord (#1420)", () => {
     fake.messages = [];
     fake.botPermissions &= ~PERMISSIONS.history;
     expect(await find()).toEqual({ outcome: "inconclusive" });
+  });
+
+  describe("in a forum", () => {
+    const title = "Workshop: first steps";
+    let forumId: string;
+    const inForum = (changes: Partial<PublishInput> = {}) =>
+      attempt({ channelId: forumId, thread: { title, tagIds: ["501"] }, ...changes });
+    const find = (at = new Date()) =>
+      provider.findPost({
+        key: randomUUID(),
+        sent: { channelId: forumId, text: "Doors open", title, files: 0, at },
+      });
+
+    beforeEach(() => {
+      forumId = fake.addChannel({ type: 15, name: "talks" }).id;
+    });
+
+    it("opens a thread with its title, its tags and its files, which notifies nobody", async () => {
+      const post = await provider.publish(inForum({ media: [poster] }));
+      const [thread] = fake.threads;
+      expect(thread).toMatchObject({
+        ...{ name: title, applied_tags: ["501"], parent_id: forumId },
+      });
+      expect(post).toMatchObject({
+        ...{ providerPostId: thread?.id, state: "published" },
+        url: `https://discord.com/channels/${FAKE_GUILD.id}/${thread?.id}`,
+      });
+      expect(fake.messages).toMatchObject([
+        { allowedMentions: { parse: [] }, attachments: [{ filename: "media-1.png" }] },
+      ]);
+    });
+
+    it.each([
+      ["open", null],
+      ["closed", Date.now()],
+    ])("finds by its title one that is %s", async (_state, archivedAt) => {
+      fake.openThread(forumId, title, { owner_id: "900000000000000009" });
+      fake.openThread(channelId, title);
+      fake.openThread(forumId, "Another");
+      expect(await find()).toEqual({ outcome: "not_found" });
+      const { id } = fake.openThread(forumId, title, { archivedAt });
+      expect(await find()).toMatchObject({ outcome: "found", post: { providerPostId: id } });
+      expect(await find(new Date(Date.now() + 60_000))).toEqual({ outcome: "not_found" });
+    });
+
+    it("finds one whose title Discord cleaned, instead of opening it twice", async () => {
+      const at = new Date();
+      const { id } = fake.openThread(forumId, "First steps");
+      const sent = { channelId: forumId, text: "", title: "First\u200b steps", files: 0, at };
+      expect(await provider.findPost({ key: randomUUID(), sent })).toMatchObject({
+        ...{ outcome: "found", post: { providerPostId: id } },
+      });
+    });
+
+    it("stays in doubt with two alike, or with more closed ones than it can read", async () => {
+      const at = new Date();
+      for (let count = 0; count < 101; count++) {
+        fake.openThread(forumId, "Old", { archivedAt: at.getTime() - 60_000 });
+      }
+      expect(await find(at)).toEqual({ outcome: "not_found" });
+      for (const thread of fake.threads) thread.archivedAt = at.getTime() + 1_000;
+      expect(await find(at)).toEqual({ outcome: "inconclusive" });
+      fake.threads = [];
+      fake.openThread(forumId, title);
+      fake.openThread(forumId, title);
+      expect(await find(at)).toEqual({ outcome: "inconclusive" });
+    });
+
+    it("looks at one it knows inside its own thread", async () => {
+      const { providerPostId } = await provider.publish(inForum());
+      const sent = { channelId: forumId, text: "", title, files: 0, at: new Date() };
+      const look = () => provider.findPost({ key: randomUUID(), providerPostId, sent });
+      expect(await look()).toMatchObject({ outcome: "found" });
+      fake.messages = [];
+      expect(await look()).toEqual({ outcome: "inconclusive" });
+    });
   });
 
   it("does not take a deleted message for one that was never published", async () => {

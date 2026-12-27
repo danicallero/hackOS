@@ -1,6 +1,12 @@
 "use client";
 
-import type { CampaignAsset, CampaignDeliveryDetail, CampaignPost } from "@hackos/shared/campaigns";
+import type {
+  CampaignAsset,
+  CampaignChannel,
+  CampaignDeliveryDetail,
+  CampaignPost,
+  CampaignThread,
+} from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import {
   type PostDraftContent,
@@ -28,14 +34,23 @@ export function usePostDraft(latest: CampaignDeliveryDetail) {
     /** Whether the API would store it. */
     fits: postFits(content),
     changes: (onto: CampaignDeliveryDetail) => postChanges(postContentOf(onto), over(onto)),
-    /** Keeps the text: it is what takes the longest to write. */
-    postOn: (channel: CampaignPost["channel"], language: Language) =>
+    /** Keeps the text and the title: they are what takes the longest to write. */
+    postOn: (
+      { id, network, name, forum }: CampaignPost["channel"] & Pick<CampaignChannel, "forum">,
+      language: Language,
+    ) =>
       change(({ post }) => {
-        const placements = placementsOf(channel.network);
+        const placements = placementsOf(network);
         const [first = "feed"] = placements;
         const placement = post && placements.includes(post.placement) ? post.placement : first;
-        return { post: { language, text: "", ...post, channel, placement } };
+        const thread = forum && { title: post?.thread?.title ?? "", tags: [] };
+        const channel = { id, network, name };
+        return { post: { language, text: "", ...post, channel, placement, thread } };
       }),
+    writeThread: (part: Partial<CampaignThread>) =>
+      change(({ post }) => ({
+        post: post && { ...post, thread: { title: "", tags: [], ...post.thread, ...part } },
+      })),
     write: (part: Partial<Omit<CampaignPost, "channel">>) =>
       change(({ post }) => ({ post: post && { ...post, ...part } })),
     attach: (asset: CampaignAsset) =>

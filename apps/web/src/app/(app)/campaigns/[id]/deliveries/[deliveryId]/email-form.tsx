@@ -13,11 +13,9 @@ import {
   type EmailContentFormat,
 } from "@hackos/shared/email-content";
 import type { Language } from "@hackos/shared/locale";
-import type { ReactNode } from "react";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -35,7 +33,7 @@ import { MissingLanguage } from "../../missing-language";
 import { TextLength } from "../../text-length";
 import { EmailBodyField } from "./email-body-field";
 import { EmailContent } from "./email-content";
-import { FieldProblems } from "./field-problems";
+import { FieldNote, TextLine } from "./text-line";
 import type { EmailDraft } from "./use-email-draft";
 
 interface FormProps {
@@ -120,7 +118,7 @@ function LanguageFields({
   const bodyProblems = problemsOfField(problems, language, "body");
   return (
     <div className="grid gap-4">
-      <EmailLine
+      <TextLine
         id={`${id}-subject`}
         label={t("campaignEmailSubject")}
         value={content.subject}
@@ -130,7 +128,7 @@ function LanguageFields({
         readOnly={readOnly}
         onChange={(subject) => write({ subject })}
       />
-      <EmailLine
+      <TextLine
         id={`${id}-preheader`}
         label={t("campaignEmailPreheader")}
         value={content.preheader ?? ""}
@@ -196,65 +194,6 @@ function LanguageFields({
           </Button>
         </div>
       )}
-    </div>
-  );
-}
-
-function EmailLine({
-  id,
-  label,
-  value,
-  max,
-  problems = [],
-  required = false,
-  readOnly,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  max: number;
-  problems?: readonly CampaignDeliveryProblem[];
-  required?: boolean;
-  readOnly: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="grid min-w-0 gap-2">
-      <Label htmlFor={id} required={required}>
-        {label}
-      </Label>
-      <Input
-        id={id}
-        autoComplete="off"
-        aria-required={required || undefined}
-        aria-invalid={problems.length > 0 || value.length > max || undefined}
-        aria-describedby={`${id}-note`}
-        readOnly={readOnly}
-        value={value}
-        // The API refuses what is not one plain line, and a paste can carry a tab.
-        onChange={(event) => onChange(event.target.value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " "))}
-      />
-      <FieldNote id={id} problems={problems}>
-        <TextLength length={value.length} max={max} />
-      </FieldNote>
-    </div>
-  );
-}
-
-function FieldNote({
-  id,
-  problems,
-  children,
-}: {
-  id: string;
-  problems: readonly CampaignDeliveryProblem[];
-  children: ReactNode;
-}) {
-  return (
-    <div id={`${id}-note`} className="grid gap-1 type-meta">
-      <FieldProblems problems={problems} />
-      {children}
     </div>
   );
 }

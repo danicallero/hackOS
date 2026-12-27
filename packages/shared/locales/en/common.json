@@ -219,6 +219,7 @@
   "apiError_campaign_delivery_not_ready": "This delivery can't go out yet. Check its content.",
   "apiError_campaign_delivery_not_social": "This delivery is an email. Channels and alternative texts are only for social posts.",
   "apiError_campaign_channel_unknown": "This channel is no longer connected. Choose another one.",
+  "apiError_campaign_forum_tag_unknown": "This channel does not have those tags. Choose them again.",
   "apiError_campaign_delivery_not_email": "This delivery isn't an email.",
   "apiError_campaign_email_test_recipient_refused": "You can only send tests to people with access to campaigns and a verified email.",
   "apiError_campaign_email_test_too_heavy": "The images in this email are too heavy for a test. The limit is {{maxMb}} MB per language.",

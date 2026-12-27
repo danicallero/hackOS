@@ -57,7 +57,13 @@ export const deliveryPath = ({ campaignId, id }: DeliveryId) =>
 
 export interface PostChanges {
   items?: { assetId: number; altText?: string }[];
-  post?: { channelId: string; placement: CampaignPlacement; language: Language; text: string };
+  post?: {
+    channelId: string;
+    placement: CampaignPlacement;
+    language: Language;
+    text: string;
+    thread?: { title: string; tagIds: string[] };
+  };
 }
 
 export const deliveriesApi = {

@@ -31,6 +31,22 @@ function reasons(where: Where, files: CampaignPostFile[], text = "") {
   return campaignPostProblems({ network, placement, text, files }).map(({ reason }) => reason);
 }
 
+describe("what a forum asks for (#1420)", () => {
+  const inForum = (title: string, tagCount: number, text = "Hi") => {
+    const tags = Array.from({ length: tagCount }, (_, id) => ({ id: String(id), name: "Tag" }));
+    const thread = { title, tags };
+    return campaignPostProblems({
+      ...{ network: "discord", placement: "feed", text, files: [], thread },
+    }).map(({ reason }) => reason);
+  };
+
+  it("takes a title and up to five tags", () => {
+    expect(inForum("First steps", 5)).toEqual([]);
+    expect(inForum("", 6)).toEqual(["title_missing", "too_many_tags"]);
+    expect(inForum("", 0, "")).toEqual(["title_missing", "empty"]);
+  });
+});
+
 describe("what each network takes (#1420)", () => {
   it.each<[string, Where, CampaignPostFile[], string]>([
     ["a post of 1080x1350", "instagram feed", [image({ height: 1350 })], "Hi"],

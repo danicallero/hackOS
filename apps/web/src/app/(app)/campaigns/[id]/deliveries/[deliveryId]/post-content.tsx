@@ -8,7 +8,7 @@ import { languageName, useLocale } from "@/lib/i18n";
 /** What the post says and where, only to read. */
 export function PostContent({ post }: { post: CampaignPost }) {
   const { t } = useLocale();
-  const { channel, placement, language, text } = post;
+  const { channel, placement, language, text, thread } = post;
   const isOnlyPlacement = placementsOf(channel.network).length === 1;
   return (
     <div className="space-y-2">
@@ -16,7 +16,15 @@ export function PostContent({ post }: { post: CampaignPost }) {
         <span>{`${NETWORK[channel.network]}: ${channel.name}`}</span>
         {!isOnlyPlacement && <span>{t(PLACEMENT[placement])}</span>}
         <span>{languageName(language)}</span>
+        {thread && thread.tags.length > 0 && (
+          <span>{thread.tags.map(({ name }) => name).join(", ")}</span>
+        )}
       </p>
+      {thread?.title && (
+        <p lang={language} className="type-subheading wrap-anywhere">
+          {thread.title}
+        </p>
+      )}
       {text && (
         <p lang={language} className="text-sm whitespace-pre-wrap wrap-anywhere">
           {text}
