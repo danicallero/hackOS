@@ -1,7 +1,7 @@
 import { CAMPAIGN_FORMATS } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
-import type { TextStyle } from "../src/blocks/scene.js";
-import { linesHeight } from "../src/blocks/scene.js";
+import type { TextStyle } from "../src/blocks/stage.js";
+import { linesHeight } from "../src/blocks/stage.js";
 import { textWidth } from "../src/blocks/text-fit.js";
 import type { BrandAsset } from "../src/brand/library.js";
 import { showcaseOf, winnersLayout, winnersTemplate } from "../src/templates/winners.js";

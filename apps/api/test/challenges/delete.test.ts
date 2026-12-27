@@ -15,10 +15,9 @@ async function seedRoom(name: string): Promise<number> {
 }
 
 async function enterpriseOf(challengeId: number): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT s.enterprise_id FROM challenges c JOIN sponsors s ON s.id = c.author WHERE c.id = $1`,
-    [challengeId],
-  );
+  const { rows } = await pool.query(`SELECT enterprise_id FROM challenges WHERE id = $1`, [
+    challengeId,
+  ]);
   return Number(rows[0].enterprise_id);
 }
 
@@ -85,8 +84,8 @@ describe("challenge delete (H44)", () => {
     ids.push(await createOwnedChallenge(await createUser(), "Shared 1"));
     for (const title of ["Shared 2", "Shared 3"]) {
       const { rows } = await pool.query(
-        `INSERT INTO challenges (author, title)
-         SELECT author, $2 FROM challenges WHERE id = $1 RETURNING id`,
+        `INSERT INTO challenges (enterprise_id, title)
+         SELECT enterprise_id, $2 FROM challenges WHERE id = $1 RETURNING id`,
         [ids[0], title],
       );
       ids.push(Number(rows[0].id));
@@ -158,14 +157,14 @@ describe("challenge delete (H44)", () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const challengeId = await createOwnedChallenge(await createUser(), "Deletable Challenge");
     const roomId = await seedRoom("delete-test-room");
-    await pool.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
-      roomId,
-      await enterpriseOf(challengeId),
-    ]);
-    await pool.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
-      roomId,
-      await groupOf(challengeId),
-    ]);
+    await pool.query(
+      `UPDATE rooms SET enterprise_id = $2, enterprise_assigned_at = now() WHERE id = $1`,
+      [roomId, await enterpriseOf(challengeId)],
+    );
+    await pool.query(
+      `UPDATE rooms SET queue_group_id = $2, queue_assigned_at = now() WHERE id = $1`,
+      [roomId, await groupOf(challengeId)],
+    );
 
     const res = await server.inject({
       method: "DELETE",

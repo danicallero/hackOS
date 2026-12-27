@@ -1,6 +1,6 @@
 import { CAMPAIGN_FORMATS } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
-import { linesHeight } from "../src/blocks/scene.js";
+import { linesHeight } from "../src/blocks/stage.js";
 import { textWidth } from "../src/blocks/text-fit.js";
 import {
   FACT_ASIDE,

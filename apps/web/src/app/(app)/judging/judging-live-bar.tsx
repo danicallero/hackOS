@@ -9,13 +9,13 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
 import { Meter } from "@/components/common/meter";
 import { MoreMenu } from "@/components/common/more-menu";
-import { TrackTiming } from "@/components/projects/track-timing";
+import { QueueSettingsLink } from "@/components/queue/queue-settings-link";
 import { useMinutes } from "@/components/queue/queue-times";
 import { RoomStatus } from "@/components/queue/room-status";
+import { PauseRoomModal } from "@/components/queue/room-switch";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenuCheckboxItem,
@@ -200,17 +200,7 @@ export function JudgingHeaderActions({
         </Button>
       )}
       {!only && menu}
-      <AlertModal
-        open={confirmPause}
-        onOpenChange={setConfirmPause}
-        title={t("pauseRoomTitle")}
-        description={t("pauseRoomDescription")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("pauseRoom")}
-        warning
-        autoClose
-        onConfirm={onPause}
-      />
+      <PauseRoomModal open={confirmPause} onOpenChange={setConfirmPause} onConfirm={onPause} />
       {isPaused && hasRoom && canPause && (
         <Button
           {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
@@ -233,16 +223,15 @@ export function JudgingLiveBar({
   hasConnected = true,
   progress,
   pace,
-  challengeId,
-  onTimingSaved,
+  queueHref,
 }: {
   trailing?: React.ReactNode;
   connected: boolean;
   hasConnected?: boolean;
   progress: ChallengeProgress | null;
   pace: RoomPace | null;
-  challengeId: number | null | undefined;
-  onTimingSaved: () => void;
+  /** Absent for those who may not open the queue. */
+  queueHref?: string;
 }) {
   const { t } = useLocale();
   const minutes = useMinutes();
@@ -250,7 +239,6 @@ export function JudgingLiveBar({
   const advised = minutes(pace?.effectiveMinutesPerTeam ?? 0);
   // Teams that overrun can leave too little time while the configured one still fits.
   const shortened = pace?.autoAdjusted && advised !== configured;
-  const { api } = useJudgingSource();
   const total = progress
     ? progress.waiting +
       progress.called +
@@ -303,13 +291,7 @@ export function JudgingLiveBar({
               <Figure label={t("preparationTime")}>
                 {minutes(pace.configuredPreparationSeconds / 60)}
               </Figure>
-              {challengeId && (
-                <TrackTiming
-                  challengeId={challengeId}
-                  onSaved={onTimingSaved}
-                  source={api.timing}
-                />
-              )}
+              {queueHref && <QueueSettingsLink href={queueHref} />}
             </span>
           </>
         )}
