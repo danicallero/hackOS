@@ -1,15 +1,16 @@
 import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
-import type { Queryable } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { liveUserSql } from "../../lib/sql-predicates.js";
 
 /**
- * H51, #1420: promotional email is off until the person turns it on in their settings. The privacy
- * policy says optional communications are asked for separately, so a missing row is not consent.
+ * H51, #1420: promotional email is off until the person turns it on, at sign-up or in their
+ * settings. The privacy policy says optional communications are asked for separately, so a missing
+ * row is not consent.
  */
 
-type DecisionOrigin = "settings" | "email_link" | "one_click";
-type LinkOrigin = Exclude<DecisionOrigin, "settings">;
+type DecisionOrigin = "settings" | "sign_up" | "email_link" | "one_click";
+type LinkOrigin = Exclude<DecisionOrigin, "settings" | "sign_up">;
 
 const UNDO_MINUTES = 60;
 
@@ -42,7 +43,7 @@ async function auditChoice(
     entityType: "user",
     entityId: userId,
     action: after ? "promotional_mail.allowed" : "promotional_mail.stopped",
-    ...(via === "settings" ? {} : { source: "email_link" }),
+    ...(via === "settings" || via === "sign_up" ? {} : { source: "email_link" }),
     before: { promotionalMail: before },
     after: { promotionalMail: after, method: via },
     changedFields: ["promotionalMail"],
@@ -81,6 +82,33 @@ export async function choosePromotionalMail(
   await recordChoice(db, userId, enabled, "settings");
 }
 
+/** H1: another sign-up with the address, without asking for promotional email. */
+export async function dropPromotionalMailOfSignUp(email: string): Promise<void> {
+  await pool.query(
+    `UPDATE users SET promotional_mail_asked_at = NULL
+      WHERE email = lower($1) AND NOT email_verified AND promotional_mail_asked_at IS NOT NULL`,
+    [email],
+  );
+}
+
+/**
+ * H1: whoever verifies the address owns it, so what the sign-up asked for becomes their consent. A
+ * choice made in the settings in between stands.
+ */
+export async function confirmPromotionalMailOfSignUp(userId: number): Promise<void> {
+  await withTransaction(async (client) => {
+    if (!(await lockActiveUser(client, userId))) return;
+    const { rowCount } = await client.query(
+      `UPDATE users SET promotional_mail_asked_at = NULL
+        WHERE id = $1 AND email_verified AND promotional_mail_asked_at IS NOT NULL`,
+      [userId],
+    );
+    if (rowCount && (await currentChoice(client, userId)) === null) {
+      await recordChoice(client, userId, true, "sign_up");
+    }
+  });
+}
+
 /** Also records the refusal of someone who never chose. False when nothing changed. */
 export async function stopPromotionalMail(
   db: Queryable,
@@ -92,7 +120,7 @@ export async function stopPromotionalMail(
 }
 
 /**
- * Restores consent the person gave in their settings and a link has just withdrawn. The link can be
+ * Restores consent the person gave and a link has just withdrawn. The link can be
  * forwarded, so it never grants consent by itself. False when there is nothing to restore.
  */
 export async function undoPromotionalStop(db: Queryable, userId: number): Promise<boolean> {

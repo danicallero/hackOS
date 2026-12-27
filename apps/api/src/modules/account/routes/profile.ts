@@ -1307,9 +1307,11 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         if (primaryClash.length > 0) {
           throw new ConflictError("That email already belongs to another account", { email });
         }
-        // An admin-asserted address counts as verified (H7).
+        // An admin-asserted address counts as verified (H7), but it is not the person confirming what
+        // the sign-up asked for (H51).
         const { rows: afterRows } = await client.query(
-          `UPDATE users SET email = $2, email_verified = true WHERE id = $1 RETURNING ${USER_COLUMNS}`,
+          `UPDATE users SET email = $2, email_verified = true, promotional_mail_asked_at = NULL
+            WHERE id = $1 RETURNING ${USER_COLUMNS}`,
           [targetId, email],
         );
         await client.query(
