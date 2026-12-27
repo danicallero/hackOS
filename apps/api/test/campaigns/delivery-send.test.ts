@@ -1,4 +1,5 @@
 import "./env.js";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { describe, expect, it } from "vitest";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import { useTestApp } from "../helpers.js";
@@ -85,7 +86,7 @@ describe("what can go out (H18, H60, #1420)", () => {
     const { headers, approverHeaders, piece, path, delivery } = await withRendered();
     expect((await approve(approverHeaders, path)).statusCode).toBe(200);
     const saved = await call(headers, "POST", `${piece}/versions`, {
-      ...{ basedOn: 1, templateVersion: 1 },
+      ...{ basedOn: 1, templateVersion: CAMPAIGN_TEMPLATES.notice.version },
       content: { es: { fields: { headline: "Otra", level: "info" }, images: {} } },
     });
     expect(saved.statusCode).toBe(201);

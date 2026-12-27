@@ -1,4 +1,5 @@
 import "./env.js";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
@@ -85,7 +86,7 @@ describe("campaign deliveries (H53, #1420)", () => {
 
     const path = `/${id}/deliveries/${delivery.id}`;
     const saved = await call(headers, "POST", `${piece}/versions`, {
-      ...{ basedOn: 1, templateVersion: 1 },
+      ...{ basedOn: 1, templateVersion: CAMPAIGN_TEMPLATES.notice.version },
       content: { es: notice("Otra aula") },
     });
     expect(saved.statusCode).toBe(201);
@@ -171,7 +172,10 @@ describe("approving a delivery (H53, #1420)", () => {
     expect(res.json()).toEqual({
       ...delivery,
       ...{ status: "approved", revision: 2, updatedAt: expect.any(String) },
-      approval: { by: { name: "Iria", surname: "Example" }, at: expect.any(String) },
+      approval: {
+        ...{ by: { name: "Iria", surname: "Example" }, at: expect.any(String) },
+        unpublishedResult: false,
+      },
     });
     expect(await detail(headers, path)).toEqual(res.json());
     expect((await auditOf(delivery)).at(-1)).toMatchObject({
@@ -497,7 +501,7 @@ describe("deliveries out of reach (H54, #1420)", () => {
     }
     expect(await detail(asUser(admin), path)).toMatchObject({
       ...{ status: "approved", revision: 2, author: null },
-      approval: { by: null, at: delivery.approval?.at },
+      approval: { ...delivery.approval, by: null },
     });
     const { rows } = await pool.query("SELECT created_by, approved_by FROM campaign_deliveries");
     expect(rows).toEqual([{ created_by: null, approved_by: null }]);
