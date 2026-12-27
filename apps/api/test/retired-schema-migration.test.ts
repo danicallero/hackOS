@@ -1,36 +1,12 @@
-import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import pg from "pg";
+import type pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { databaseUrl, resetScratchDatabase } from "./test-database.js";
-import { TEST_DATABASE_URL } from "./test-env.js";
-
-const databaseName = `${decodeURIComponent(new URL(TEST_DATABASE_URL).pathname.slice(1))}_retired_schema`;
-const directory = join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
-const target = "1045_drop_retired_schema.sql";
+import { databaseBefore } from "./migration-database.js";
 
 let client: pg.Client;
-
-async function run(): Promise<void> {
-  await client.query("BEGIN");
-  try {
-    await client.query(await readFile(join(directory, target), "utf8"));
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
-}
+let migrate: () => Promise<void>;
 
 beforeEach(async () => {
-  await resetScratchDatabase(databaseName);
-  client = new pg.Client({ connectionString: databaseUrl(databaseName) });
-  await client.connect();
-  for (const file of (await readdir(directory)).filter((name) => name < target).sort()) {
-    await client.query(await readFile(join(directory, file), "utf8"));
-  }
-  await client.query("RESET ALL");
+  ({ client, migrate } = await databaseBefore("retired_schema", "1045_drop_retired_schema.sql"));
   await client.query(`
     INSERT INTO users (email, name) VALUES ('desk@example.org', 'Desk');
     INSERT INTO enterprises (name) VALUES ('One');
@@ -49,7 +25,7 @@ describe("1045 drop retired schema (H20, H29, H45, H54, #2045)", () => {
       UPDATE enterprises SET director_id = (SELECT id FROM users);
       UPDATE repos SET lock_reason = 'organizer_lock';
       INSERT INTO enterprise_invite_links (token, enterprise_id) SELECT 'old', id FROM enterprises;`);
-    await expect(run()).rejects.toThrow(
+    await expect(migrate()).rejects.toThrow(
       "enterprise_invite_links (1 rows), enterprises.director_id (1 rows), repos.lock_reason organizer_lock (1 rows), users.gallery_show_photo (1 rows)",
     );
     expect((await client.query("SELECT director_id FROM enterprises")).rows[0].director_id).toEqual(
@@ -64,13 +40,13 @@ describe("1045 drop retired schema (H20, H29, H45, H54, #2045)", () => {
       UPDATE users SET account_state = 'removal_pending', removal_started_at = now(),
                        removal_action = 'delete';
       ALTER TABLE users ENABLE TRIGGER USER;`);
-    await run();
+    await migrate();
     const { rows } = await client.query("SELECT max_in_waiting_area FROM queue_groups");
     expect(rows).toEqual([{ max_in_waiting_area: 2 }]);
   });
 
   it("leaves no function that names what it dropped, and settings and eligibility still work", async () => {
-    await run();
+    await migrate();
     const { rows } = await client.query(
       `SELECT proname FROM pg_proc
         WHERE pronamespace = 'public'::regnamespace

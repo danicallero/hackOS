@@ -60,7 +60,7 @@ longer exists.
 | How many teams wait at a door? | `rooms.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | |
 | Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
 | Whose name shows in the gallery? | `user_public_profiles.directory_visible` with `consented_at` | |
-| Whose challenge is it? | `challenges.enterprise_id` | `challenges.author`: unused, dropped in the next release (#2045) |
+| Whose challenge is it? | `challenges.enterprise_id` | |
 | Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
 | Which company holds a slot? | `schedule.claimed_enterprise_id` | `schedule_enterprises`: companies shown on the item |
 | Did a message arrive? | `notification_outbox` | `announcements` |
@@ -99,7 +99,6 @@ is recording the exit of someone still inside.
 | When | The database also |
 |---|---|
 | A challenge is inserted | Creates its queue: one `queue_groups` and one `queue_group_challenges` row |
-| A challenge is inserted | Fills `author` for the previous release with a `sponsors` row that has no person, until that column is dropped (#2045) |
 | The last challenge leaves a queue group | Deletes the group |
 | `users.badge_id` changes | Sets or clears `badge_assigned_at` and `badge_event_key` |
 | `users.email` changes | Keeps the old and new address in `user_email_history` |
@@ -229,8 +228,6 @@ erDiagram
 | `email_verification_tokens` | A one-use link sent by email. `type` says which: account or company invitation, place confirmation, removal of an unverified account | account, applications, account removal |
 | `user_invite_links` | A reusable invitation link, for staff, sponsors or participants, with the roles it gives | identity, sponsors |
 | `user_invite_link_redemptions` | One use of that link | identity |
-| `enterprise_invite_links` | Nothing: unused and empty, dropped in the release after migration 1045 (#2045) | Nobody |
-| `enterprise_invite_link_redemptions` | Nothing: unused and empty, dropped in the release after migration 1045 (#2045) | Nobody |
 
 ## Applications
 
@@ -270,7 +267,7 @@ Deep dives: [applications](./api/applications.md),
 ```mermaid
 erDiagram
   enterprises ||--o{ sponsors : "is represented by"
-  users |o--o{ sponsors : represents
+  users ||--o{ sponsors : represents
   enterprises ||--o{ challenges : offers
   enterprises ||--o{ sponsor_activities : prepares
   schedule |o--o| sponsor_activities : shows
@@ -279,18 +276,17 @@ erDiagram
 | Table | One row is | Written by |
 |---|---|---|
 | `enterprises` | A company in one edition. Next year it is a new row | sponsors |
-| `sponsors` | A representative. A row with no `user_id` is nobody: only the previous release uses it, and it goes with `challenges.author` (#2045). Leave it out of every count | sponsors, invitations; trigger on `challenges` |
+| `sponsors` | A representative | sponsors, invitations |
 | `enterprise_judges` | Nothing: unused, dropped in the next release (#2045) with the view `enterprise_judge_links` | Nobody |
 | `sponsor_stand_tags` | An NFC tag or printed QR of a stand | sponsors |
 | `sponsor_activities` | A company's talk. Without `schedule_id` it is a draft | sponsors |
-| `sponsor_activity_versions` | Nothing: unused and empty, dropped in the release after migration 1045 (#2045). Changes are in `audit_log` | Nobody |
 | `sponsor_slot_settings` | How many slots each company may take in an edition | sponsors |
 | `sponsor_merch` | Something the company brings to the tote bag or the stand | sponsors |
 | `sponsor_merch_versions` | A copy after each change. It outlives the item, to restore it | sponsors |
 | `sponsor_page_instructions` | Text, due date and sharing of one planning page, per edition | sponsors |
 | `sponsor_faq` | The only row: questions and answers for sponsors | sponsors |
 
-- **Who can judge for a company:** everyone in `sponsors` with a `user_id`.
+- **Who can judge for a company:** everyone in `sponsors`.
 - A company's own slot limit is `enterprises.slot_claim_limit`; empty means the
   edition's limit.
 
