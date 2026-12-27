@@ -20,7 +20,14 @@ const project: NativeProject = {
   responses: { summary: "" },
   revision: 3,
   formVersion: 1,
-  template: [{ key: "summary", kind: "text", label: { en: "Summary" }, required: false }],
+  template: [
+    {
+      key: "summary",
+      kind: "text",
+      label: { en: "Summary", es: "Resumen", gl: "Resumo" },
+      required: false,
+    },
+  ],
   sections: [],
   members: [],
   challenges: [],
