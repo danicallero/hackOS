@@ -15,6 +15,7 @@ import {
 import { EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
 import type { Language } from "@hackos/shared/locale";
 import { api } from "@/lib/api";
+import { showsImage } from "@/lib/campaign-email-body";
 import { LANGS } from "@/lib/i18n";
 import { expireServerStatePrefix, type ServerStateKey, writeServerState } from "@/lib/server-state";
 
@@ -110,9 +111,31 @@ export interface EmailChanges {
 }
 
 /**
- * Only what the person changed since `from`, so saving over someone else's edit replaces nothing
- * but the languages both wrote.
+ * What the person changed since `from`, on top of `latest`: nothing of someone else's goes but the
+ * languages both wrote. A file that one of them removed stays while a language shows it.
  */
+export function rebaseDraft(
+  from: EmailDraftContent,
+  to: EmailDraftContent,
+  latest: EmailDraftContent,
+): EmailDraftContent {
+  const email: CampaignEmail = Object.fromEntries(
+    LANGS.map((language) => [
+      language,
+      (sameEmail(from.email[language], to.email[language]) ? latest : to).email[language],
+    ]),
+  );
+  const has = (files: readonly CampaignAsset[], id: number) => files.some((file) => file.id === id);
+  const added = to.files.filter(({ id }) => !has(latest.files, id));
+  const files = [...latest.files, ...added].filter(
+    ({ id }) =>
+      !has(from.files, id) ||
+      (has(to.files, id) && has(latest.files, id)) ||
+      LANGS.some((language) => showsImage(email[language]?.body ?? "", id)),
+  );
+  return { email, files };
+}
+
 export function emailChanges(from: EmailDraftContent, to: EmailDraftContent): EmailChanges {
   const languages = LANGS.filter(
     (language) => !sameEmail(from.email[language], to.email[language]),

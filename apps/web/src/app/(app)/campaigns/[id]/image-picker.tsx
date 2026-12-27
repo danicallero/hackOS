@@ -3,7 +3,7 @@
 import { CAMPAIGN_RENDER_IMAGE_MAX_BYTES } from "@hackos/shared/campaign-render";
 import type { CampaignAsset } from "@hackos/shared/campaigns";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
@@ -16,6 +16,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { expireCampaignAssets } from "@/lib/campaign-assets";
 import { campaignImagesKey, piecesApi } from "@/lib/campaign-pieces";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { peekServerState } from "@/lib/server-state";
 import { cn } from "@/lib/utils";
 import { CampaignImage } from "./campaign-image";
 
@@ -47,20 +48,34 @@ export function ImagePicker({
   );
   const [shown, setShown] = useState(SHOWN);
   const choices = images.data?.filter(use.allows);
+  // A slow upload must not replace what was chosen after it, nor choose once the picker is gone.
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current += 1;
+    },
+    [],
+  );
+
+  function choose(asset: CampaignAsset) {
+    turn.current += 1;
+    onChoose(asset);
+  }
+
+  async function upload(file: File) {
+    turn.current += 1;
+    const asked = turn.current;
+    const asset = await piecesApi.uploadImage(campaignId, file);
+    const listed = peekServerState<CampaignAsset[]>(campaignImagesKey(campaignId));
+    // The same bytes answer with the file that is already there.
+    if (listed) images.mutate([asset, ...listed.filter(({ id }) => id !== asset.id)]);
+    expireCampaignAssets(campaignId);
+    if (turn.current === asked) onChoose(asset);
+  }
 
   return (
     <div className={cn(surfaceVariants({ padding: "compact" }), "space-y-3")}>
-      <ImageUpload
-        campaignId={campaignId}
-        use={use}
-        onUploaded={(asset) => {
-          // The same bytes answer with the file that is already there.
-          const others = (images.data ?? []).filter(({ id }) => id !== asset.id);
-          if (images.data) images.mutate([asset, ...others]);
-          expireCampaignAssets(campaignId);
-          onChoose(asset);
-        }}
-      />
+      <ImageUpload use={use} onUpload={upload} />
       {images.loading && <Spinner className="size-5" />}
       {!images.data && images.error !== null && (
         <LoadFailure
@@ -77,7 +92,7 @@ export function ImagePicker({
               <PlainButton
                 type="button"
                 aria-pressed={asset.id === chosen}
-                onClick={() => onChoose(asset)}
+                onClick={() => choose(asset)}
                 className={cn(
                   "button-interaction block w-full rounded-control p-1 text-left hover:bg-muted",
                   asset.id === chosen && "bg-primary/10 ring-1 ring-primary",
@@ -100,13 +115,11 @@ export function ImagePicker({
 }
 
 function ImageUpload({
-  campaignId,
   use,
-  onUploaded,
+  onUpload,
 }: {
-  campaignId: number;
   use: ImageUse;
-  onUploaded: (asset: CampaignAsset) => void;
+  onUpload: (file: File) => Promise<void>;
 }) {
   const { t } = useLocale();
   const picker = useRef<HTMLInputElement>(null);
@@ -121,7 +134,7 @@ function ImageUpload({
     }
     setUploading(true);
     try {
-      onUploaded(await piecesApi.uploadImage(campaignId, file));
+      await onUpload(file);
     } catch (err) {
       setFailure(apiErrorText(err, t, t("uploadFailed")));
     } finally {

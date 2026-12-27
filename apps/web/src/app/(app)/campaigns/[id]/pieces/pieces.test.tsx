@@ -12,6 +12,7 @@ import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, apiDownload, apiFile, apiUpload } from "@/lib/api";
+import { toast } from "@/lib/toast";
 import { setupEditorPage } from "../editor-test-kit";
 import CampaignPage from "../page";
 import CampaignPiecePage from "./[pieceId]/page";
@@ -45,7 +46,7 @@ vi.mock("@/lib/use-event-source", () => ({
     return { connected: true, hasConnected: true };
   },
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const at = "2026-12-01T10:00:00.000Z";
@@ -305,6 +306,16 @@ describe("writing a piece (#1420)", () => {
     });
   });
 
+  it("undoes removing a language, with its text", async () => {
+    stored.piece = piece({ en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) });
+    await open(<CampaignPiecePage />);
+    await press("campaignPieceRemoveLanguage EN");
+    shows("campaignPieceNoLanguage EN");
+    await act(async () => vi.mocked(toast.success).mock.calls.at(-1)?.[1]?.undo?.());
+    expect(input("campaignField_headline").value).toBe("Hello");
+    expect(document.querySelector("[data-shortcut-save]")).toBeNull();
+  });
+
   it("keeps as unsaved what is typed while a save is on its way", async () => {
     let finish = (_saved: CampaignPieceDetail) => {};
     post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
@@ -473,6 +484,27 @@ describe("images of a piece (#1420)", () => {
     hides("clip.mp4");
     hides("made.png");
     await press("logo-21.png");
+    await save();
+    expect(lastPost()[1].content).toMatchObject({ en: { images: { logo: 21 } } });
+  });
+
+  it("lists a slow upload without using it when another image was chosen meanwhile", async () => {
+    let finish = (_asset: CampaignAsset) => {};
+    vi.mocked(apiUpload).mockReturnValue(
+      new Promise((resolve) => (finish = resolve as typeof finish)),
+    );
+    stored.assets = listOf(image(21));
+    post.mockResolvedValue(piece());
+    await open(<CampaignPiecePage />);
+    await press("campaignChooseImage");
+    await act(async () =>
+      person.user.upload(picker(), new File(["x"], "a.png", { type: "image/png" })),
+    );
+    await press("logo-21.png");
+    stored.assets = listOf(image(30), image(21));
+    await act(async () => finish(image(30)));
+    await press("campaignChangeImage");
+    shows("logo-30.png");
     await save();
     expect(lastPost()[1].content).toMatchObject({ en: { images: { logo: 21 } } });
   });

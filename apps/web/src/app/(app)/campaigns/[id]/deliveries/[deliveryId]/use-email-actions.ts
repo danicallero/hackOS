@@ -5,6 +5,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useMounted } from "@/hooks/use-mounted";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
@@ -47,6 +48,7 @@ export function useEmailActions(
 ) {
   const { t } = useLocale();
   const router = useRouter();
+  const mounted = useMounted();
   const [pending, setPending] = useState<Action | null>(null);
   const [failure, setFailure] = useState<{ action: Action; error: unknown } | null>(null);
   // Two presses of the shortcut can both arrive before the button renders as disabled.
@@ -79,10 +81,10 @@ export function useEmailActions(
     toast.success(t(message), { compactTitle: t(title) });
   }
 
-  const save = (basedOn = draft.base.revision) =>
+  const save = (onto = draft.base) =>
     run("save", async () => {
       const sent = draft.content;
-      const saved = await deliveriesApi.save(delivery, basedOn, draft.changes());
+      const saved = await deliveriesApi.save(delivery, onto.revision, draft.changes(onto));
       draft.saved(saved, sent);
       done(saved, "campaignEmailSaved", "saveChanges");
     });
@@ -113,6 +115,7 @@ export function useEmailActions(
         ? await deliveriesApi.save(copy.current, copy.current.revision, changes)
         : copy.current;
       done(created, "campaignEmailCreated", "campaignEmailCopy");
+      if (!mounted.current) return;
       // The text is in the copy: leaving must not ask about unsaved changes.
       flushSync(() => draft.startFrom(delivery));
       router.push(`/campaigns/${created.campaignId}/deliveries/${created.id}`);
