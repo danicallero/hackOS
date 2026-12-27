@@ -6,7 +6,9 @@ import {
   EDITION_CSS,
   editionTag,
   header,
+  LEAST_SCALE,
   LOCKUP,
+  legible,
   POSTER,
   px,
   TITLE_CSS,
@@ -56,7 +58,7 @@ const RATIO: Record<string, number> = {
 };
 /** The map icon before the place and its gap, as multiples of the text size. */
 const PIN = 1.3;
-const WHEN = { padding: 44, gap: 36, row: 6 };
+const WHEN = { padding: 44, gap: 36, row: 6, box: 48, place: 0.54 };
 
 export interface When {
   box: Box;
@@ -99,15 +101,15 @@ function whenIn(fields: Record<string, string>, box: Box, align: "left" | "right
   });
   time.width = wordsWidth("arvoBold", time);
   const room = inner - time.width - WHEN.gap;
-  const words = box.height - 48 - WHEN.row;
+  const words = box.height - WHEN.box - WHEN.row;
   const day = fitText("interBold", fields.day ?? "", {
     max: 54,
     width: room,
-    height: words * 0.46,
+    height: words * (1 - WHEN.place),
     line: LINE.day,
     lines: 1,
   });
-  const place = placeIn(fields.place ?? "", room, words * 0.54);
+  const place = placeIn(fields.place ?? "", room, words * WHEN.place);
   day.width = wordsWidth("interBold", day);
   place.width = wordsWidth("arvoBold", place);
   const side = Math.max(day.width, place.width + place.size * PIN);
@@ -256,7 +258,10 @@ export function mealLayout(format: CampaignFormat, fields: Record<string, string
   const base = wide ? [1796, 978] : ratio > 0.9 ? [1180, 1180] : [1080, 1380];
   const canvas = canvasAt(
     format,
-    Math.min(size.width / (base[0] ?? 1), size.height / (base[1] ?? 1)),
+    Math.max(
+      wide ? LEAST_SCALE : 0,
+      Math.min(size.width / (base[0] ?? 1), size.height / (base[1] ?? 1)),
+    ),
   );
   const { safe } = canvas;
   const inset = wide ? 58 : 44;
@@ -266,18 +271,25 @@ export function mealLayout(format: CampaignFormat, fields: Record<string, string
   const top = safe.top + LOCKUP.height + (wide ? 34 : 40);
   const bottom = safe.top + safe.height;
   const headline = fields.headline ?? "";
-  const head = wide ? 200 : 180;
-  const place = wide
+  const smallestPlace = 2 * legible(0, canvas.scale) * LINE.place;
+  const head = wide ? Math.max(200, WHEN.box + WHEN.row + smallestPlace / WHEN.place) : 180;
+  const right = left + width;
+  // The place gets more of the row when it would be too small to read in its usual part.
+  const whenAt = (part: number) =>
+    whenIn(fields, { left: right - width * part, top, width: width * part, height: head }, "right");
+  const usual = wide ? whenAt(0.47) : null;
+  const isSmall = usual && fields.place && usual.place.size < legible(0, canvas.scale);
+  const place = usual
     ? {
         title: middle(
-          titleIn(headline, { left, top, width: width * 0.5, height: head }, 160),
+          titleIn(
+            headline,
+            { left, top, width: width * (isSmall ? 0.44 : 0.5), height: head },
+            160,
+          ),
           head,
         ),
-        when: whenIn(
-          fields,
-          { left: left + width * 0.53, top, width: width * 0.47, height: head },
-          "right",
-        ),
+        when: isSmall ? whenAt(0.53) : usual,
         under: top + head + 34,
       }
     : {

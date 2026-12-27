@@ -1,6 +1,7 @@
 import "./env.js";
 import { CAMPAIGN_FORMAT_IDS } from "@hackos/shared/campaign-render";
-import type { CampaignRender } from "@hackos/shared/campaigns";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
+import { CAMPAIGN_RENDER_MAX_PENDING, type CampaignRender } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
@@ -219,7 +220,8 @@ describe("asking for renders (H53, #1420)", () => {
     const changed = await ask(headers, older);
     expect(changed.statusCode).toBe(409);
     expect(changed.json().error.details).toMatchObject({
-      ...{ code: "campaign_template_changed", currentVersion: 3 },
+      code: "campaign_template_changed",
+      currentVersion: CAMPAIGN_TEMPLATES.announcement.version,
     });
     const unknown = await ask(headers, await createPiece(headers, id, { template: "to-string" }));
     expect(unknown.statusCode).toBe(400);
@@ -257,7 +259,7 @@ describe("asking for renders (H53, #1420)", () => {
     expect(await renderCount()).toBe(0);
   });
 
-  it("lets a person have 72 pending and refuses the next without adding any", async () => {
+  it("lets a person have two whole pieces pending and refuses the next without adding any", async () => {
     const { headers, id, piece } = await producerWithPiece();
     const content = { es: notice(), gl: notice(), en: notice() };
     const [first, second] = [
@@ -268,10 +270,13 @@ describe("asking for renders (H53, #1420)", () => {
     await asked(headers, second, EVERYTHING);
     const res = await ask(headers, piece);
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.details).toMatchObject({ code: "campaign_render_limit", limit: 72 });
+    expect(res.json().error.details).toMatchObject({
+      code: "campaign_render_limit",
+      limit: CAMPAIGN_RENDER_MAX_PENDING,
+    });
     expect(await asked(headers, first)).toHaveLength(1);
     expect(await asked(asUser(await createProducer()), piece)).toHaveLength(1);
-    expect(await renderCount()).toBe(73);
+    expect(await renderCount()).toBe(CAMPAIGN_RENDER_MAX_PENDING + 1);
   });
 });
 

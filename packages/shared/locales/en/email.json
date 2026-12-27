@@ -148,6 +148,12 @@
         "location": "Location: {{location}}"
       }
     },
+    "campaign": {
+      "scheduleFailed": {
+        "subject": "Your scheduled email \"{{deliveryName}}\" wasn't sent",
+        "body": "{{reason}}\n\nOpen the campaign in hackOS to schedule it again or send it now."
+      }
+    },
     "helpdesk": {
       "request": {
         "subject": "Help requested: {{topics}}",

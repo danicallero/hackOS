@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
+import {
+  CAMPAIGN_FORMATS,
+  type CampaignFormatId,
+  campaignOutputFormat,
+} from "@hackos/shared/campaign-render";
 import type { CampaignRender } from "@hackos/shared/campaigns";
 import type { PoolClient } from "pg";
 import { renderFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
@@ -28,7 +32,7 @@ const TYPES = {
 const NAME_LENGTH = 60;
 
 function factsOf(task: RenderTask, made: MadeFile): FileFacts {
-  const { width, height } = CAMPAIGN_FORMATS[task.format];
+  const { width, height } = campaignOutputFormat(CAMPAIGN_FORMATS[task.format], task.output);
   const piece = [...safeFileStem(task.pieceName.replace(/[\\/]/g, "-"), /$/)]
     .slice(0, NAME_LENGTH)
     .join("")

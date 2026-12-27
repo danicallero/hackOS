@@ -586,7 +586,11 @@
       "test_requested": "{actor} sent a test of the email {thing}",
       "recipients_viewed": "{actor} looked at who receives the email {thing}",
       "send_started": "{actor} sent the email {thing}",
-      "send_stopped": "{actor} stopped the send of the email {thing}"
+      "send_stopped": "{actor} stopped the send of the email {thing}",
+      "send_scheduled": "{actor} scheduled the email {thing}",
+      "send_rescheduled": "{actor} changed the time of the email {thing}",
+      "send_schedule_canceled": "{actor} canceled the scheduled send of the email {thing}",
+      "send_schedule_failed": "The scheduled send of the email {thing} did not go out"
     }
   },
   "self": {

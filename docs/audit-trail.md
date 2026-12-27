@@ -115,7 +115,9 @@ revision, the ids of the files and whether the approver confirmed a result that 
 public, never the name; an edit of an email names the languages it changed, never their
 text, and a test send keeps how many people and messages, never the addresses. Starting and stopping a campaign send, and opening the
 list of who would receive it (`send_started`, `send_stopped`, `recipients_viewed`), keep
-only numbers and, for a stop, the reason.
+only numbers and, for a stop, the reason. Scheduling an email (`send_scheduled`,
+`send_rescheduled`, `send_schedule_canceled`, `send_schedule_failed`) keeps the time, the zone, the
+number of recipients and why it was canceled or failed.
 
 `source` says where it came from: `app` when the request comes from the mobile app, `web` or
 `admin` from the website, `system`, `device`, or the kind of link.
