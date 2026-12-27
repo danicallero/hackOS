@@ -363,7 +363,8 @@ form field-for-field, same as `ScheduleFormModal` does for schedule items.
 `lib/announcements-admin.ts` holds the admin API client, including
 `fetchAnnouncementRecipientCandidates` against the `ANNOUNCEMENTS_MANAGE`-scoped
 candidates endpoint above. Its translate action opens the shared
-`TranslationReviewSheet`. Each language's Title
+`TranslationReviewSheet`, which also opens before saving when a language is
+missing ([Translations](./translations.md#where-it-appears)). Each language's Title
 field has `returnKeyType="next"` chained to its own Message field
 (`bodyRefs`) — a multiline field's own return key inserts a newline instead,
 so the chain stops there rather than trying to jump languages.
