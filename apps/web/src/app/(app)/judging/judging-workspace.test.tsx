@@ -365,7 +365,8 @@ describe("after the presentation (H33, H36, H37)", () => {
     const called_at = new Date(Date.now() - 4 * 60_000).toISOString();
     show({ active: queueEntry(20, "in_room"), called: [queueEntry(30, "called", { called_at })] });
     await open(JUDGE_PANEL);
-    await screen.shows(text("judgingNextAtDoorFor", { team: "Team 30", count: 4 }));
+    const waiting = text("judgingNextAtDoorFor", { team: "Team 30", count: 4 });
+    await screen.until(() => expect(pageText()).toContain(waiting));
   });
 
   it("takes a judge who was reading another evaluation to the team that comes in", async () => {

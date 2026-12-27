@@ -45,7 +45,7 @@ const loops = /(?<![\w-])infinite(?![\w-])/;
 
 function valueProblems(value) {
   if (loops.test(value)) return [];
-  const times = [...value.matchAll(/(?<![\w.#-])(\d*\.?\d+)(ms|s)(?![\w-])/g)];
+  const times = [...value.matchAll(/(?<![\w.#-])(\d+(?:\.\d+)?|\.\d+)(ms|s)(?![\w-])/g)];
   return [
     // A hundredth of a millisecond is how CSS says "now" and still fires its end event.
     times.some(([, amount, unit]) => Number(amount) * (unit === "s" ? 1000 : 1) > 0.01) && TIME,
@@ -58,7 +58,7 @@ export function cssProblems(file, text) {
   const css = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
   const found = [];
   for (const match of css.matchAll(
-    /(?<![\w-])(--[\w-]+|transition(?:-[a-z]+)*|animation(?:-[a-z]+)*)\s*:\s*([^;{}]+)[;}]/g,
+    /(?<![\w-])(--[\w-]+|transition(?:-[a-z]+)*|animation(?:-[a-z]+)*)\s*:([^;{}]+)/g,
   )) {
     const [, property, value] = match;
     // Shows the page when the language never loads; nothing moves.
@@ -72,8 +72,15 @@ export function cssProblems(file, text) {
   return found;
 }
 
-const layoutProperty =
-  /^transition-\[(?:.*[,_])?(?:width|height|top|left|right|bottom|inset|margin|padding)[\w-]*(?:[,_].*)?\]$/;
+const layoutProperty = /^(?:width|height|top|left|right|bottom|inset|margin|padding)[\w-]*$/;
+
+const animatesLayout = (name) =>
+  name.startsWith("transition-[") &&
+  name.endsWith("]") &&
+  name
+    .slice("transition-[".length, -1)
+    .split(/[,_]/)
+    .some((property) => layoutProperty.test(property));
 
 function classProblems(file, text, styled) {
   const still = /motion-reduce:animate-none/.test(text);
@@ -83,7 +90,7 @@ function classProblems(file, text, styled) {
     if (/^ease-(?:(?:in|out|in-out|linear)$|\[)/.test(name)) return [CURVE];
     if (name === "transition-all" || (styled && name === "transition")) return [ALL];
     if (/^animate-(?:in|out|bounce|ping)$/.test(name)) return [KEYFRAME];
-    if (layoutProperty.test(name) && !resizes.has(file) && !file.startsWith(venue)) return [LAYOUT];
+    if (animatesLayout(name) && !resizes.has(file) && !file.startsWith(venue)) return [LAYOUT];
     if (!/^animate-(?!none$)[\w[(-]/.test(name) || !styled) return [];
     const problems = /^animate-\[/.test(name) ? valueProblems(name.replaceAll("_", " ")) : [];
     return still || token.includes("motion-safe:") ? problems : [...problems, STILL];
