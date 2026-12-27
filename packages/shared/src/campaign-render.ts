@@ -102,6 +102,62 @@ export interface CampaignRenderResult {
   path: string;
 }
 
+/** The cap of every image hackOS stores. */
+export const CAMPAIGN_RENDER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const CAMPAIGN_RENDER_MAX_IMAGES = 4;
+
+const base64Length = (bytes: number) => Math.ceil(bytes / 3) * 4;
+
+/** What the render worker takes (docs/campaign-render.md § Render worker). */
+export const campaignRenderJobSchema = z.strictObject({
+  request: campaignRenderRequestSchema,
+  /** The bytes of each image in base64, by the name the template gives it. */
+  images: z
+    .record(
+      z.string().regex(/^[a-z][A-Za-z0-9]{0,63}$/),
+      z.string().max(base64Length(CAMPAIGN_RENDER_IMAGE_MAX_BYTES), {
+        error: `Up to ${CAMPAIGN_RENDER_IMAGE_MAX_BYTES / 1024 / 1024} MB for each image`,
+      }),
+    )
+    .refine((images) => Object.keys(images).length <= CAMPAIGN_RENDER_MAX_IMAGES, {
+      error: `Up to ${CAMPAIGN_RENDER_MAX_IMAGES} images`,
+    })
+    .default({}),
+});
+
+export type CampaignRenderJob = z.infer<typeof campaignRenderJobSchema>;
+
+/** The largest body that can hold a valid job, with room for its text. */
+export const CAMPAIGN_RENDER_JOB_MAX_BYTES =
+  CAMPAIGN_RENDER_MAX_IMAGES * base64Length(CAMPAIGN_RENDER_IMAGE_MAX_BYTES) + 1024 * 1024;
+
+/**
+ * The lines the worker answers an accepted job with. `progress` repeats while nothing
+ * changes, so silence means the worker is gone; the other two are the last line, and the
+ * `result.bytes` bytes of the file come right after `rendered`.
+ */
+export type CampaignRenderEvent =
+  | { type: "progress"; percent: number }
+  | { type: "rendered"; result: Omit<CampaignRenderResult, "path"> }
+  | { type: "failed"; code: "failed" | "timeout" | "stopping"; message: string };
+
+/** The JSON of any other answer. A 503 clears by itself and says when to try in `Retry-After`. */
+export interface CampaignRenderRefusal {
+  code:
+    | "unauthorized"
+    | "bad_request"
+    | "too_large"
+    /** The template cannot draw this request; the same one will never work. */
+    | "invalid_request"
+    | "failed"
+    | "busy"
+    | "not_ready"
+    | "stopping";
+  message: string;
+  /** Names of what an `invalid_request` is about. */
+  parts?: Partial<Record<"fields" | "images" | "confirmedPublic", readonly string[]>>;
+}
+
 /**
  * One piece of a batch: a render request for several formats and outputs at once. It takes
  * the rest of the request as it is, so what the request learns to carry works here too.

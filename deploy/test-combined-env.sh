@@ -11,5 +11,14 @@ cp "$deploy_dir/.env.example" "$config_file"
 perl -0pi -e 's/sha-0{40}/sha-1111111111111111111111111111111111111111/g; s/CHANGE_ME/test-secret-value-0123456789abcdef/g' "$config_file"
 chmod 600 "$config_file"
 
-bash "$deploy_dir/scripts/check-env.sh" "$config_file" >/dev/null
+check() { bash "$deploy_dir/scripts/check-env.sh" "$config_file" 2>&1; }
+check >/dev/null
+
+# The render worker needs its secret and its brand folder only where it is enabled (#1420).
+sed -i.bak 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=render/' "$config_file"
+grep -q 'RENDER_SECRET is missing' <<<"$(check || true)" || { echo 'an enabled render worker must need its secret' >&2; exit 1; }
+sed -i.bak "s/^RENDER_SECRET=.*/RENDER_SECRET=test-secret-value-0123456789abcdef/; s|^HACKOS_BRAND_DIR=.*|HACKOS_BRAND_DIR=$test_dir/none|" "$config_file"
+grep -q 'HACKOS_BRAND_DIR must be' <<<"$(check || true)" || { echo 'an enabled render worker must need its brand folder' >&2; exit 1; }
+mkdir "$test_dir/none"
+check >/dev/null
 echo 'combined env contract: passed'

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   CAMPAIGN_FIELD_MAX_LENGTH,
   CAMPAIGN_FORMATS,
+  CAMPAIGN_RENDER_IMAGE_MAX_BYTES,
+  CAMPAIGN_RENDER_JOB_MAX_BYTES,
+  campaignRenderJobSchema,
   campaignRenderRequestSchema,
 } from "./campaign-render";
 
@@ -53,5 +56,36 @@ describe("campaignRenderRequestSchema", () => {
     ["a field over the limit", { fields: { title: "a".repeat(CAMPAIGN_FIELD_MAX_LENGTH + 1) } }],
   ])("rejects %s", (_, change) => {
     expect(campaignRenderRequestSchema.safeParse({ ...request, ...change }).success).toBe(false);
+  });
+});
+
+// #1420: what the render worker takes in one request.
+describe("campaignRenderJobSchema", () => {
+  const request = {
+    template: "sample",
+    format: "square",
+    locale: "es",
+    output: "png",
+    fields: { title: "Hola" },
+  };
+  const image = "A".repeat((CAMPAIGN_RENDER_IMAGE_MAX_BYTES / 3) * 4);
+  const named = (names: string[]) => Object.fromEntries(names.map((name) => [name, image]));
+  const accepts = (job: unknown) => campaignRenderJobSchema.safeParse(job).success;
+
+  it("needs no images", () => {
+    expect(campaignRenderJobSchema.parse({ request }).images).toEqual({});
+  });
+
+  it("fits its largest valid job in the body the worker reads", () => {
+    const images = named(["a", "b", "c", "d"]);
+    expect(accepts({ request, images })).toBe(true);
+    expect(JSON.stringify({ request, images }).length).toBeLessThan(CAMPAIGN_RENDER_JOB_MAX_BYTES);
+  });
+
+  it("refuses a fifth image, a larger one, a name that is a path and unknown keys", () => {
+    expect(accepts({ request, images: named(["a", "b", "c", "d", "e"]) })).toBe(false);
+    expect(accepts({ request, images: { logo: `${image}AAAA` } })).toBe(false);
+    expect(accepts({ request, images: { "../logo": "AAAA" } })).toBe(false);
+    expect(accepts({ request, outPath: "/tmp/x.png" })).toBe(false);
   });
 });
