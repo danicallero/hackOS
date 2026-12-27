@@ -108,6 +108,11 @@ describe("renderCampaign", () => {
       { template: "countdown", fields: { number, after: "días" } },
       "a whole number from 1 to 999 in number",
     ]),
+    ...["0", "080", "10000"].map((count): [string, object, string] => [
+      `"${count}" as a number of places`,
+      { template: "places-left", fields: { count } },
+      "a whole number from 1 to 9999 in count",
+    ]),
   ])("refuses %s before starting the engine", async (_, change, message) => {
     const attempt = renderCampaign(
       { ...request, ...change },

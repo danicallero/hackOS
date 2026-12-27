@@ -160,9 +160,9 @@ function VariantInputs({
   ];
   return (
     <div className="grid items-start gap-4 sm:grid-cols-2">
-      {template.requiredFields.map(field)}
+      {names.requiredFields.map(field)}
       {names.images.map(image)}
-      {template.optionalFields.map(field)}
+      {names.optionalFields.map(field)}
       {names.fields.length + names.images.length === 0 && <NothingToFill />}
       {old.map((input) => (
         <OldInput
