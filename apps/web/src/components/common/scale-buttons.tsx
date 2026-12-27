@@ -59,8 +59,6 @@ export function ScaleButtons({
           type="button"
           size={clearSize ?? "default"}
           variant="ghost"
-          // Its place is kept, so the first score moves nothing.
-          className={cn("text-muted-foreground", value === null && "invisible")}
           disabled={disabled || value === null}
           onClick={(event) => {
             // Focus moves to a score before Clear disables: its stable DOM node keeps outside-event
