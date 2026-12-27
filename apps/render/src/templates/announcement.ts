@@ -82,6 +82,20 @@ export const announcementTemplate: CampaignTemplate = {
     organizer: 16,
     partners: 16,
   },
+  sampleFields: {
+    headline: "¡Inscripciones abiertas!",
+    edition: "5ª edición",
+    lead: "Demuestra tus habilidades, conecta con empresas y desafía tus límites.",
+    place: "Facultad Informática (UDC)",
+    dates: "26 - 28 Febrero 2027",
+    people: "500 Hackers",
+    duration: "36 horas",
+    infoLabel: "Más info en:",
+    cta: "www.hackudc.com",
+    stamp: "Regístrate ahora",
+    organizer: "Organiza:",
+    partners: "Colabora:",
+  },
   compose: composeAnnouncement,
 };
 

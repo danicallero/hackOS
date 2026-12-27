@@ -15,6 +15,8 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `information`, `activity`, `countdown`, `meal`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
+| `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
+| `apps/render/src/lab/` | The template lab: a local server and its page; `lab.ts` is its command line |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
 `mp4`) and the template's text fields. The result repeats the request and adds the template
@@ -443,6 +445,132 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 itself, then every process it started (Chrome, FFmpeg) is killed, and only after that is the
 work folder removed. On Windows they are all killed at once.
 
+## Exporting a batch
+
+`batch` renders a list of pieces, each in the formats and outputs it asks for, into one
+folder:
+
+```sh
+pnpm --silent --filter @hackos/render batch --request launch.json --out renders/launch
+```
+
+```json
+{
+  "pieces": [
+    {
+      "template": "sample",
+      "name": "open",
+      "locale": "gl",
+      "fields": { "title": "Inscricións abertas" },
+      "formats": "all",
+      "outputs": ["png"]
+    },
+    {
+      "template": "sample",
+      "name": "open-video",
+      "locale": "es",
+      "fields": { "title": "Inscripciones abiertas" },
+      "formats": ["story", "screen"],
+      "outputs": ["mp4"]
+    }
+  ]
+}
+```
+
+A piece is a render request with `formats` (a list, or `"all"` for the six) and `outputs`
+in place of one format and one output. Two keys are optional: `name`, which starts the file
+names and is the template's id when left out, and `images`, the path of each image the
+template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
+
+- **File names** are `<name>-<locale>-<format>.<png|mp4>`, only lower case letters, digits
+  and dashes. Two pieces that would write the same file are refused.
+- **Everything is checked first**: the request, the fields of each template and the brand
+  files it uses. All the problems come out together, and nothing is written.
+- **Progress** goes to stderr, a line per change: files finished and total, the file, the
+  percentage of a video as HyperFrames reports it, and the time spent on that file.
+- **Failures** do not stop the rest. A render that breaks is tried once more; one that uses
+  up its `--timeout` (seconds for each file, default 300) is not. A finished file is moved
+  into place whole, so a failure leaves nothing new under that name. A file from an earlier
+  run stays there: the manifest says which ones belong to this run.
+- **`manifest.json`**, beside the files and on stdout, has an entry for each file asked
+  for, in order: `rendered` with the same result as the single command (request, template
+  and engine versions, brand files, size, bytes, SHA-256), `failed` with the reason, or
+  `canceled`. The exit code is 0 only when every file was rendered.
+- **Ctrl+C**, SIGTERM and SIGHUP stop the renders in course with all their processes, start
+  no more, and still write the manifest.
+- **`--concurrency`** goes from 1 (default) to 3. On 5 threads of a laptop, three videos
+  of 4 s took 55 s and 1.0 GB one by one, and 35 s and 1.8 GB at the same time.
+  HyperFrames keeps one video at a time per user account by itself; above 1 the batch turns
+  that queue off, because waiting in it would use up the timeout.
+
+`exportBatch(request, options)` does the same from code: it takes the engine, an
+`AbortSignal` and an `onEvent` callback, and returns the manifest.
+
+## Template lab
+
+A page to design a template or fill one in, and see the piece change while typing:
+
+```sh
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render lab
+```
+
+It prints its address, http://127.0.0.1:4180/ (`--port` changes it), and needs neither FFmpeg
+nor HyperFrames' own Chrome until something is exported: the browser it is opened in draws the
+piece. Restart it after changing the code of a template.
+
+- **The form** comes from what each template declares: its fields with their maximum or their
+  set values, its images and what it reveals. A template added to `TEMPLATES` appears by itself.
+  `sampleFields` holds the made-up values it opens with; without them, each required field
+  gets its first set value or its own name. An image a template needs starts as a gray card
+  with its name.
+- **The preview** is what `composePiece` returns, the same function a render calls, in a frame
+  of the format's real size scaled to fit. The page holds every animation at one moment
+  and sets `text-rendering: geometricPrecision`, as HyperFrames does. With the same Chromium,
+  the preview at 100% and the PNG differ in the rounding of gradients and shape edges; another
+  browser draws letters its own way.
+- **A request that is not valid** shows the renderer's reason beside the field, image or
+  statement it is about, and fades the last piece. `RenderRequestError.parts` carries the names;
+  a check that leaves them out has its message over the preview instead.
+- **What a piece reveals** has to be confirmed by hand, off at the start and again when the field
+  is emptied. As in the command, it is a statement, not a check.
+- **Safe area** marks the format's safe zone over the piece.
+- **The timeline** opens held at `stillAtSeconds`, which has a mark and a button to go back to
+  it. It plays in a loop at the 30 frames per second of the MP4 (`VIDEO_FPS`), and each step of
+  the slider is one of its frames; the arrow keys move one at a time. The page sets the time of
+  each animation, so the piece still runs no script. Changing a field, the format or the
+  language keeps the moment; another template starts over. A template with no animation has no
+  timeline, and the page says so.
+- **Reduced motion** shows what someone who avoids motion should get; see below. It starts on
+  when the system of whoever uses the lab asks for it, and turning it off allows playing.
+- **Export** renders what the form holds, in the language chosen and the formats and kinds of
+  file checked, through `exportBatch`: the same checks, names, retry and timeout as the `batch`
+  command, one file at a time. It shows the progress and the reason of a failure for each file,
+  and links the finished ones to download. They are in a private folder inside the system's
+  temporary one (`TMPDIR` moves it) until the next export starts or the lab stops. There is one export
+  at a time for the whole lab. Canceling it, closing its page or stopping the lab ends its
+  processes; what was already finished stays until then.
+
+It is a tool for one person's computer, not a service. It listens on 127.0.0.1 only and
+refuses any other `Host` or `Origin`. It serves its page and, for each of the last 12 previews,
+the files that composition links, looked up by name and never as a path. The frame runs no
+scripts, and the content security policy leaves both pages without network. Picked images (25 MB
+each, the last 20 used) go to a temporary folder that is removed when the lab stops; a lab
+killed by force leaves it, and an export in course, to the system. No image or app imports `src/lab`, and nothing should.
+
+## People who avoid motion
+
+The templates have no version with less motion, and the renderer does not look for one: no
+template uses `prefers-reduced-motion`, and an MP4 cannot know who is watching, so it plays the
+same for everyone. The equivalent is the PNG, taken once every entrance has settled, with every
+word of the piece. So:
+
+- Publish the PNG wherever only one file fits and the words matter, and as the still beside a
+  video, in the same post or as its cover.
+- On a page of our own, show the PNG under `prefers-reduced-motion: reduce` and do not start the
+  MP4 by itself; give it controls.
+- On a venue screen everyone sees the same, so a video there must be calm by design, as `notice`
+  is (see its motion rules).
+
 ## Constraints
 
 - **One Chrome worker per render** and outside files refused: the composition can only
@@ -453,7 +581,8 @@ work folder removed. On Windows they are all killed at once.
   HyperFrames binary is found through package resolution, so the same code runs from `tsx`,
   a bundle or a container (#1258, #1561).
 - **Work folder next to the output**, removed afterwards, never the system temp folder:
-  renders write many frames and the hosts keep `/tmp` small.
+  renders write many frames and the hosts keep `/tmp` small. The lab, which runs on a personal
+  computer, is the exception.
 
 ## Not done yet
 
@@ -461,7 +590,5 @@ work folder removed. On Windows they are all killed at once.
   staging host belong to the second milestone, after the question on where it runs.
 - The places-left counter comes in its own PR, as does a 1.91:1 format for LinkedIn and link
   previews; `sample` stays as a neutral smoke test.
-- A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
-  PRs; today the PNG is a still of the template's settled moment.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
   local folder.
