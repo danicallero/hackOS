@@ -210,6 +210,7 @@
   "apiError_library_value_not_found": "Uno de estos valores ya no existe.",
   "apiError_library_merge_target_selected": "Elige un valor que conservar y al menos otro para fusionar con él.",
   "incorrectCredentials": "El correo o la contraseña no son correctos.",
+  "accountBeingRemoved": "Esta cuenta se está eliminando.",
   "couldNotSignIn": "No se ha podido iniciar sesión.",
   "dietaryDataHandlingNote": "Solo se usa para pedir la comida del evento.",
   "dismiss": "Descartar",

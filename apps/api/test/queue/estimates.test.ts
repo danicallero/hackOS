@@ -88,7 +88,7 @@ async function put(team: Team, stage: Stage, roomId: number, minutes = 0) {
 }
 
 const pauseRoom = (roomId: number) =>
-  pool.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+  pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
 
 /** The waits of the teams still in the queue, in order. */
 async function waits(roomId: number): Promise<Array<number | null>> {

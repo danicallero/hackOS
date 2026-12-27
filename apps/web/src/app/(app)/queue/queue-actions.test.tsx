@@ -6,6 +6,7 @@ import { apiFailure, json } from "@/test/network";
 import { queueEntry, roomView } from "@/test/room-view";
 import { pageText, setupScreen, text } from "@/test/screen";
 import { AllRoomsMenu } from "./all-rooms-menu";
+import { JudgingHoursNotice } from "./judging-hours-notice";
 import { QueueOperatorConsole } from "./operator-console";
 import { TeamQueueSearch } from "./team-queue-search";
 
@@ -238,9 +239,81 @@ describe("finding one team across the queues (H29, H31, H37)", () => {
   });
 });
 
+const pausedRoom = (id: number) =>
+  roomView(id, { state: { is_paused: true } as ReturnType<typeof roomView>["state"] });
+
+describe("one room of the list (H35)", () => {
+  const onChanged = vi.fn();
+  const open = (view: ReturnType<typeof roomView>) => {
+    onChanged.mockClear();
+    // A judge may pause a room without running its queue.
+    return screen.open(
+      <QueueOperatorConsole rooms={[view]} canOperate={false} connected onChanged={onChanged} />,
+    );
+  };
+
+  it("asks before pausing, naming the room", async () => {
+    await open(roomView(1));
+    await screen.click("button", text("pauseRoom"));
+    await screen.shows(text("pauseRoomQuestion", { room: "Room 1" }));
+    expect(screen.net.writes()).toEqual([]);
+    await screen.click("button", text("pauseRoom"));
+    await screen.shows(text("roomPaused"));
+    expect(screen.net.writes()).toEqual([["POST /api/queue/rooms/1/pause", {}]]);
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("resumes in one press", async () => {
+    await open(pausedRoom(3));
+    await screen.click("button", text("resumeRoom"));
+    await screen.shows(text("roomResumed"));
+    expect(screen.net.writes()).toEqual([["POST /api/queue/rooms/3/resume", {}]]);
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("says when it could not", async () => {
+    await open(pausedRoom(3));
+    screen.net.reply("POST /api/queue/rooms/3/resume", () => apiFailure(500, "internal"));
+    await screen.click("button", text("resumeRoom"));
+    await screen.shows(text("apiErrorServer"));
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe("outside the judging hours (H35, H39)", () => {
+  const HOUR = 3_600_000;
+  const open = (start: number | null, end: number | null) => {
+    const at = (hours: number | null) =>
+      hours === null ? null : new Date(Date.now() + hours * HOUR).toISOString();
+    screen.net.reply("GET /api/queue/settings", {
+      schedule_start_at: at(start),
+      schedule_end_at: at(end),
+    });
+    return screen.open(<JudgingHoursNotice canEdit />);
+  };
+  const before = text("judgingHoursNotStarted").split("{")[0];
+  const after = text("judgingHoursOver").split("{")[0];
+
+  it.each([
+    ["before they start", 1, 2, before],
+    ["once they are over", -2, -1, after],
+  ])("says that open rooms call nobody %s", async (_, start, end, message) => {
+    await open(start, end);
+    await screen.shows(message);
+  });
+
+  it.each([
+    ["during them", -1, 1],
+    ["without any", null, null],
+  ])("says nothing %s", async (_, start, end) => {
+    await open(start, end);
+    await vi.waitFor(() => expect(screen.net.requests("GET /api/queue/settings")).toHaveLength(1));
+    expect(pageText()).not.toContain(before);
+    expect(pageText()).not.toContain(after);
+  });
+});
+
 describe("every room at once (H35)", () => {
-  const pausedRoom = (id: number) =>
-    roomView(id, { state: { is_paused: true } as ReturnType<typeof roomView>["state"] });
   const onChanged = vi.fn();
   const open = (views: ReturnType<typeof roomView>[]) => {
     onChanged.mockClear();
