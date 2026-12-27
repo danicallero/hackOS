@@ -3,21 +3,22 @@ import type { CampaignEmail } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { pool } from "../../src/db/pool.js";
+import { pool, withTransaction } from "../../src/db/pool.js";
+import { notify } from "../../src/modules/notifications/service.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { emailWorld, mail } from "./email-fixtures.js";
 import { mp4, png } from "./files.js";
 import { auditRows, createEditor, reason, whileCampaignIsLocked } from "./fixtures.js";
-import { dispatch, fakeRelay, makeMailDue, outbox } from "./mail-fixtures.js";
+import { dispatch, dispatchTests, fakeRelay, makeMailDue, outbox } from "./mail-fixtures.js";
 import type { Headers } from "./render-fixtures.js";
-import { publishWinners, winnerWorld } from "./winner-fixtures.js";
+import { nameTeam, winnerWorld } from "./winner-fixtures.js";
 
 const getApp = useTestApp();
 const world = emailWorld(getApp);
 const { call, createCampaign, producerWithPiece, uploaded, rendered, create, detail } = world;
 const { save, withEmail, withApprovedEmail } = world;
-const { winner } = winnerWorld(world);
+const { winner, winnersPiece } = winnerWorld(world);
 const relay = fakeRelay();
 
 const addressOf = async (userId: number): Promise<string> =>
@@ -59,6 +60,8 @@ async function refused(response: ReturnType<typeof request>, status: number, cod
   return res.json().error.details;
 }
 
+const hideNames = () => pool.query("UPDATE user_public_profiles SET directory_visible = false");
+
 const lastRow = async () => (await outbox()).at(-1);
 
 describe("a test of a campaign email (H52, #1420)", () => {
@@ -67,7 +70,7 @@ describe("a test of a campaign email (H52, #1420)", () => {
     const before = await detail(headers, path);
     expect(await accepted(test())).toEqual({ revision: 2, messages: 1 });
     expect(relay.sent).toEqual([]);
-    expect(await dispatch()).toMatchObject({ claimed: 1, sent: 1 });
+    expect(await dispatchTests()).toMatchObject({ claimed: 1, sent: 1 });
 
     const [message] = relay.sent;
     expect(message).toMatchObject({ to: own, subject: "[Prueba] Inscripciones abiertas" });
@@ -92,7 +95,7 @@ describe("a test of a campaign email (H52, #1420)", () => {
     const { headers, path, producer } = await withApprovedEmail();
     const before = await detail(headers, path);
     await accepted(request(headers, path, [await addressOf(producer)]));
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent).toHaveLength(1);
     expect(await detail(headers, path)).toEqual(before);
     expect(before.status).toBe("approved");
@@ -108,7 +111,7 @@ describe("a test of a campaign email (H52, #1420)", () => {
     expect(await accepted(test(undefined, ["en", "gl", "es"]))).toMatchObject({
       messages: 3,
     });
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent.map((message) => message.subject).sort()).toEqual([
       `[Proba] ${subject}`,
       `[Prueba] ${subject}`,
@@ -119,7 +122,7 @@ describe("a test of a campaign email (H52, #1420)", () => {
   it("leaves from the notices sender with no way to unsubscribe", async () => {
     const { test } = await withTester();
     await accepted(test());
-    await dispatch();
+    await dispatchTests();
     const { config } = await import("../../src/config.js");
     const [message] = relay.sent;
     expect(message?.from).toBe(`${config.MAIL_FROM_NAME} <${config.MAIL_FROM_ADDRESS}>`);
@@ -137,7 +140,7 @@ describe("a test of a campaign email (H52, #1420)", () => {
     const saved = await call(headers, "PATCH", path, { basedOn: 2, items, email });
     expect(saved.statusCode, saved.body).toBe(200);
     await accepted(test(undefined, ["gl"]));
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent[0]?.attachments?.map(({ cid }) => cid)).toEqual([
       `campaign-image-${other.id}@hackos`,
     ]);
@@ -161,7 +164,7 @@ describe("what can be tested (H18, H60, #1420)", () => {
       ...["subject_missing", "unsupported_in_email"],
     ]);
     await accepted(test());
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent[0]).toMatchObject({ subject: "[Prueba]" });
     expect(relay.sent[0]?.attachments).toHaveLength(1);
   });
@@ -184,11 +187,12 @@ describe("what can be tested (H18, H60, #1420)", () => {
     expect(details.problems).toEqual([{ assetId: null, language: "gl", reason: expected }]);
   });
 
-  /** The email of a draft that shows a result, public until told otherwise. */
+  /** The email of a draft that shows a result nobody has announced, and a name its owner shows. */
   async function withResult() {
     const context = await winner();
-    await publishWinners(true);
-    const { headers, id, winners, producer } = context;
+    await nameTeam(context.memberIds);
+    const { headers, id, producer } = context;
+    const winners = await winnersPiece(headers, id, { members: "Ana" });
     const made = await rendered(headers, id, winners);
     const { id: deliveryId } = await create(headers, id, [made], "email");
     const path = `/${id}/deliveries/${deliveryId}`;
@@ -198,13 +202,20 @@ describe("what can be tested (H18, H60, #1420)", () => {
     return { made, test: (language: string) => request(headers, path, to, [language]) };
   }
 
-  it("does not show a result that is not public, only the text without it", async () => {
+  it("shows the team a result before it is public", async () => {
+    const { test } = await withResult();
+    await accepted(test("es"));
+    expect(await dispatchTests()).toMatchObject({ sent: 1 });
+    expect(relay.sent).toMatchObject([{ attachments: [{ filename: "image.png" }] }]);
+  });
+
+  it("does not show a name its owner hides, only the text without it", async () => {
     const { made, test } = await withResult();
-    await publishWinners(false);
+    await hideNames();
     const details = await refused(test("es"), 409, "campaign_delivery_not_ready");
-    expect(details.problems).toEqual([{ assetId: made, reason: "not_public" }]);
+    expect(details.problems).toContainEqual({ assetId: made, reason: "name_not_public" });
     await accepted(test("en"));
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent).toMatchObject([{ attachments: [] }]);
   });
 
@@ -215,11 +226,11 @@ describe("what can be tested (H18, H60, #1420)", () => {
     expect(details.problems).toEqual([{ assetId: made, reason: "source_unknown" }]);
   });
 
-  it("does not send a result that was hidden while the test was waiting", async () => {
+  it("does not send a name that was hidden while the test was waiting", async () => {
     const { test } = await withResult();
     await accepted(test("es"));
-    await publishWinners(false);
-    expect(await dispatch()).toMatchObject({ superseded: 1, sent: 0 });
+    await hideNames();
+    expect(await dispatchTests()).toMatchObject({ superseded: 1, sent: 0 });
     expect(relay.sent).toEqual([]);
   });
 
@@ -249,7 +260,7 @@ describe("who can receive a test (H54, #1420)", () => {
     const admin = await addressOf(await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]));
     const to = [own, reader.toUpperCase(), ` ${reader} `, admin];
     expect(await accepted(test(to))).toMatchObject({ messages: 3 });
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent.map((message) => message.to).sort()).toEqual([own, reader, admin].sort());
   });
 
@@ -304,7 +315,7 @@ describe("who can receive a test (H54, #1420)", () => {
     const reader = await createReader();
     await accepted(test([await addressOf(reader)]));
     await pool.query("DELETE FROM user_roles WHERE user_id = $1", [reader]);
-    expect(await dispatch()).toMatchObject({ superseded: 1 });
+    expect(await dispatchTests()).toMatchObject({ superseded: 1 });
     expect(relay.sent).toEqual([]);
   });
 
@@ -343,6 +354,21 @@ describe("who can receive a test (H54, #1420)", () => {
 });
 
 describe("tests that repeat, fail or cross with a change (#1420)", () => {
+  it("leaves the account and event messages their own queue", async () => {
+    const { test, producer } = await withTester();
+    await accepted(test());
+    await withTransaction((client) =>
+      notify(client, {
+        ...{ userId: producer, category: "schedule", channels: ["in_app" as const] },
+        payload: { title: "Taller", body: "Empieza ya" },
+      }),
+    );
+    expect(await dispatch()).toMatchObject({ claimed: 1, sent: 1 });
+    expect(relay.sent).toEqual([]);
+    expect(await dispatchTests()).toMatchObject({ claimed: 1, sent: 1 });
+    expect(relay.sent).toHaveLength(1);
+  });
+
   it("sends once when the request is repeated", async () => {
     const { test, own } = await withTester();
     const first = await accepted(test([own], ["es"], "same"));
@@ -358,18 +384,18 @@ describe("tests that repeat, fail or cross with a change (#1420)", () => {
     const { test, id } = await withTester();
     await accepted(test());
     relay.fail("relay down");
-    expect(await dispatch()).toMatchObject({ failed: 1 });
+    expect(await dispatchTests()).toMatchObject({ failed: 1 });
     expect(await lastRow()).toMatchObject({ status: "queued", last_error: "relay down" });
     await makeMailDue();
-    expect(await dispatch()).toMatchObject({ sent: 1 });
+    expect(await dispatchTests()).toMatchObject({ sent: 1 });
     await makeMailDue();
-    expect(await dispatch()).toMatchObject({ claimed: 0 });
+    expect(await dispatchTests()).toMatchObject({ claimed: 0 });
     expect(relay.sent).toHaveLength(1);
 
     await accepted(test());
     const { deletePrefix } = await import("../../src/lib/storage.js");
     await deletePrefix(`campaigns/${id}/`);
-    expect(await dispatch()).toMatchObject({ superseded: 1 });
+    expect(await dispatchTests()).toMatchObject({ superseded: 1 });
     expect(relay.sent).toHaveLength(1);
   });
 
@@ -377,16 +403,16 @@ describe("tests that repeat, fail or cross with a change (#1420)", () => {
     const { headers, id, path, test } = await withTester();
     await accepted(test());
     await save(headers, path, { es: mail({ subject: "Otro asunto" }) }, 2);
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent.map((message) => message.subject)).toEqual(["[Prueba] Otro asunto"]);
 
     await accepted(test());
     await call(headers, "POST", `/${id}/archive`);
-    expect(await dispatch()).toMatchObject({ superseded: 1 });
+    expect(await dispatchTests()).toMatchObject({ superseded: 1 });
     await call(headers, "POST", `/${id}/restore`);
     await accepted(test());
     await call(headers, "POST", `${path}/cancel`);
-    expect(await dispatch()).toMatchObject({ superseded: 1 });
+    expect(await dispatchTests()).toMatchObject({ superseded: 1 });
     expect(relay.sent).toHaveLength(1);
   });
 
@@ -398,7 +424,7 @@ describe("tests that repeat, fail or cross with a change (#1420)", () => {
     expect(archived.statusCode).toBe(200);
     expect(await outbox()).toHaveLength(tested.statusCode === 202 ? 1 : 0);
     expect([202, 409]).toContain(tested.statusCode);
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent).toEqual([]);
     expect(reason(await test())).toBe("campaign_archived");
   });
@@ -440,12 +466,12 @@ describe("tests and editions (#1420)", () => {
     const own = await addressOf(admin);
     await refused(request(scoped(admin), path, [own]), 404, "campaign_not_found");
     await accepted(request(inOld, path, [own]));
-    await dispatch();
+    await dispatchTests();
     expect(relay.sent).toHaveLength(1);
 
     await accepted(request(inOld, path, [own]));
     await closeOld();
-    expect(await dispatch()).toMatchObject({ superseded: 1 });
+    expect(await dispatchTests()).toMatchObject({ superseded: 1 });
     expect(relay.sent).toHaveLength(1);
     const closed = await request(inOld, path, [own]);
     expect(closed.json()).toMatchObject({ error: { code: "edition_closed" } });
@@ -477,7 +503,7 @@ it("shows a photo with its own type", async () => {
   await save(headers, path, { en: mail({ body: `![Photo](asset:${photo.id})` }) });
   const reader = await addressOf(await createReader());
   await accepted(request(headers, path, [reader], ["en"]));
-  await dispatch();
+  await dispatchTests();
   expect(relay.sent[0]?.attachments).toMatchObject([
     { filename: "image.jpg", contentType: "image/jpeg", content: bytes },
   ]);

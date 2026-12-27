@@ -26,6 +26,7 @@ const PAGES: [string, MessageKey][] = [
   ["/applications/duplicate", "shareDuplicate"],
   ["/applications", "applications"],
   ["/audit", "auditLog"],
+  ["/campaigns", "campaigns"],
   ["/certificates/settings", "certificateSettingsTitle"],
   ["/certificates", "certificates"],
   ["/challenges", "challenges"],

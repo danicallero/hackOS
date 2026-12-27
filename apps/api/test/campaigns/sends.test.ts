@@ -5,6 +5,7 @@ import { pool, withTransaction } from "../../src/db/pool.js";
 import {
   assignRole,
   asUser,
+  createRole,
   createUser,
   createUserWithCapabilities,
   expectIdempotentReplay,
@@ -46,6 +47,30 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
     const kept = await call(headers, "PATCH", path, { basedOn: 4, audience });
     expect(kept.json().revision).toBe(4);
     expect(same.audience).not.toEqual(audience);
+  });
+
+  it("needs applications:review to be chosen by application state (H54)", async () => {
+    const { headers, path, producer } = await withEmail();
+    const { rows } = await pool.query(
+      "INSERT INTO applications (name, template, event_key) VALUES ('Form', '[]', current_edition()) RETURNING id",
+    );
+    const audience = {
+      ...{ version: 1, exclude: [] },
+      include: [{ type: "application", applicationIds: [rows[0].id], statuses: ["rejected"] }],
+    };
+    const choose = () => call(headers, "PATCH", path, { basedOn: 2, audience });
+    const refused = await choose();
+    expect(refused.statusCode).toBe(403);
+    expect(reason(refused)).toBe("campaign_audience_application_forbidden");
+    await assignRole(producer, await createRole([CAPABILITIES.APPLICATIONS_REVIEW]));
+    expect((await choose()).json()).toMatchObject({ audience, revision: 3 });
+    // Another change of the email does not choose the audience again.
+    await pool.query(
+      "DELETE FROM user_roles WHERE user_id = $1 AND role_id = (SELECT max(id) FROM roles)",
+      [producer],
+    );
+    const renamed = await call(headers, "PATCH", path, { basedOn: 3, name: "Otro", audience });
+    expect(renamed.statusCode).toBe(200);
   });
 
   it("is needed to approve an email and only fits in one", async () => {

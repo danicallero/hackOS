@@ -9,12 +9,14 @@ import {
   type CampaignAudienceRange,
 } from "@hackos/shared/campaign-audience";
 import type { CampaignRecipientPage } from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { pool, type Queryable } from "../../db/pool.js";
+import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { liveUserSql } from "../../lib/sql-predicates.js";
-import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { maskStatus } from "../applications/application-reads.js";
 import { RESPONSE_STATUSES } from "../applications/response-list-query.js";
 import { listAudienceRoles } from "../logistics/schedule.js";
@@ -152,7 +154,10 @@ export async function readScope(db: Queryable, campaignId: number): Promise<Audi
   return rows[0];
 }
 
-async function readOptions(db: Queryable, eventKey: string): Promise<CampaignAudienceOptions> {
+async function readOptions(
+  db: Queryable,
+  eventKey: string,
+): Promise<Pick<CampaignAudienceOptions, "applications" | "roles">> {
   const { rows: applications } = await db.query<{ id: number; name: string }>(
     "SELECT id, name FROM applications WHERE event_key = $1 ORDER BY name, id",
     [eventKey],
@@ -207,6 +212,25 @@ export async function audienceProblem(
   if (!audience) return "audience_missing";
   const scope = await readScope(db, campaignId);
   return (await unavailableGroups(db, scope, audience)) && "audience_unavailable";
+}
+
+const canUseApplications = (auth: AuthorizationContext) =>
+  userHasCapability(auth, CAPABILITIES.APPLICATIONS_REVIEW);
+
+/**
+ * H54: two counts of overlapping groups can differ in one person, so choosing by application state
+ * tells a decision to whoever compares them, however the numbers are rounded.
+ */
+export async function assertCanUseAudience(
+  auth: AuthorizationContext,
+  audience: CampaignAudience,
+): Promise<void> {
+  const groups = [...audience.include, ...audience.exclude];
+  if (!groups.some((group) => group.type === "application")) return;
+  if (await canUseApplications(auth)) return;
+  throw new ForbiddenError("Choosing people by their application needs applications:review", {
+    code: ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
+  });
 }
 
 function range(count: number): CampaignAudienceRange {
@@ -277,23 +301,24 @@ export async function leftOutNow(
 }
 
 export async function campaignAudienceOptions(
+  auth: AuthorizationContext,
   actorId: number,
   campaignId: number,
 ): Promise<CampaignAudienceOptions> {
   await getCampaign(actorId, campaignId);
-  return readOptions(pool, (await readScope(pool, campaignId)).eventKey);
+  const options = await readOptions(pool, (await readScope(pool, campaignId)).eventKey);
+  return { ...options, canUseApplications: await canUseApplications(auth) };
 }
 
-/**
- * Steps of five and ignoring small groups keep the answer from telling anything about one person,
- * also when two counts that differ in one group are compared.
- */
+/** Steps of five and ignoring small groups keep a single count from pointing at one person. */
 export async function countCampaignAudience(
+  auth: AuthorizationContext,
   actorId: number,
   campaignId: number,
   audience: CampaignAudience,
 ): Promise<CampaignAudienceCount> {
   await getCampaign(actorId, campaignId);
+  await assertCanUseAudience(auth, audience);
   const scope = await readScope(pool, campaignId);
   await assertGroupsAvailable(pool, scope, audience);
   const { sql, params } = audienceQuery(scope, audience, "large");

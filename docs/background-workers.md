@@ -38,8 +38,9 @@ queue no matter how many times scheduling runs (idempotent scheduling).
 
 | Queue (`jobId`) | File | Tick | What it drains |
 | --- | --- | --- | --- |
-| `notifications-outbox` | `notifications/dispatcher.ts` | **5 s** | `notification_outbox` rows that are `queued AND next_attempt_at <= now()`, except promotional ones → renders + sends via the channel adapter |
+| `notifications-outbox` | `notifications/dispatcher.ts` | **5 s** | `notification_outbox` rows that are `queued AND next_attempt_at <= now()`, except those of the next two queues → renders + sends via the channel adapter |
 | `notifications-promotional` | `notifications/dispatcher.ts` | **5 s** | The `promotional` rows of the same table, which the queue above never reads, at `CAMPAIGN_EMAIL_PER_MINUTE` for all the workers together; see [campaign sends](./campaigns.md#sending-an-email) |
+| `notifications-email-tests` | `notifications/dispatcher.ts` | **5 s** | the same for the rows of category `campaign.test`, which the first queue skips: a test carries its images inside and must not delay account and event messages; see [test send](./campaigns.md#test-send) |
 | `push-receipts` | `notifications/channels/push-receipts.ts` | on demand, 15 min after a push send | Expo receipts of the accepted tickets → drops `DeviceNotRegistered` tokens; retried while the lookup fails or receipts are pending (three attempts) |
 | `announcements-publisher` | `notifications/announcements-publisher.ts` | **15 s** | announcements whose `publish_at` has passed → reveals their configured screen placement and, when selected, fans out inbox/email/push through each recipient's preferences exactly once |
 | `applications-expirer` | `applications/expirer.ts` | **60 s** | accepted responses whose confirmation window elapsed → `expired` (`expireDueConfirmations`, re-exported by `applications/service.ts` from `applications/expirations.ts`; skipped while the current edition is closed), then H15 confirmation reminders at half the window, 48 h and 24 h before the deadline (`sendDueConfirmationReminders` in `applications/confirmation-reminders.ts`, same edition guard; see [notifications](notifications.md#lifecycle-reminders-h1-h12-h52)), then scoped wallet tokens dead for over a day (`purgeExpiredWalletAccessTokens`, issue #369), then expired `idempotency_keys` rows in 1000-row batches (`purgeExpiredIdempotencyKeys`, issue #994; window in [idempotency-matrix](idempotency-matrix.md#retention)); both purges run regardless of edition status |
@@ -124,18 +125,18 @@ The **`notification_outbox` table is the real queue.** Relevant columns:
 `next_attempt_at WHERE status='queued'` keeps the claim query cheap.
 
 **Retry / backoff** (`dispatcher.ts`):
-- `MAX_ATTEMPTS = 8`, `BASE_DELAY_MS = 30 s`, `MAX_DELAY_MS = 30 min`.
+- `maxAttemptsOf(row)`: 8, about an hour, or 54 for promotional email, about a day (#1420); `BASE_DELAY_MS = 30 s`, `MAX_DELAY_MS = 30 min`.
 - `backoffDelayMs(attempts) = min(BASE_DELAY_MS * 2^(attempts-1), MAX_DELAY_MS)`
   — exponential backoff, capped at 30 min.
-- On failure with `attempts < MAX_ATTEMPTS`: `attempts++`, `last_error` set,
+- On failure with `attempts < maxAttemptsOf(row)`: `attempts++`, `last_error` set,
   `next_attempt_at` pushed out — **status stays `queued`**, so the next tick
   retries it after the backoff.
 
 **Dead-letter (DLQ) strategy.** There is no separate BullMQ DLQ. A message is
 **parked** by setting `status='failed'` when either:
-- `attempts` reaches `MAX_ATTEMPTS`, or
+- `attempts` reaches `maxAttemptsOf(row)`, or
 - a `PermanentDispatchError` is thrown (e.g. Discord "channel not configured") —
-  fail fast, don't waste 8 attempts.
+  fail fast, don't waste the attempts.
 
 Parked rows are **never deleted**; `last_error` is retained so an admin/audit
 surface can inspect and (if desired) requeue them. That `status='failed'` set is
