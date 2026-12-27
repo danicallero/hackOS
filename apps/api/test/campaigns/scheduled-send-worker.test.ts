@@ -81,7 +81,9 @@ describe("when the time comes (H51, H52, H53, #1420)", () => {
   it("works in the edition of the delivery, whatever the current one is", async () => {
     const { deliveryId } = await due();
     const { rows } = await pool.query("SELECT event_key FROM campaigns");
-    await pool.query("INSERT INTO event_config (id, event_key, name) VALUES (1, 'next', 'Next')");
+    await pool.query(
+      "INSERT INTO editions (event_key, name, status) VALUES ('next', 'Next', 'active')",
+    );
     await work();
     const sends = await pool.query("SELECT event_key, delivery_id FROM campaign_sends");
     expect(sends.rows).toEqual([{ event_key: rows[0].event_key, delivery_id: deliveryId }]);
