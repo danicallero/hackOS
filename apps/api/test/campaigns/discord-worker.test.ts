@@ -1,4 +1,5 @@
 import "./env.js";
+import { EventEmitter, once } from "node:events";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import type { CampaignPublication } from "@hackos/shared/campaigns";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -21,22 +22,23 @@ const sentToDiscord = () =>
 
 /** The files take longer than the lease, so another worker publishes before the first one goes on. */
 async function takenFromSlowStorage(): Promise<void> {
-  const reading = Promise.withResolvers<void>();
-  const answered = Promise.withResolvers<void>();
+  const storage = new EventEmitter();
+  const reading = once(storage, "reading");
+  const answered = once(storage, "answered");
   let isFirst = true;
   interceptStorage(GetObjectCommand, async (send) => {
     if (isFirst) {
       isFirst = false;
-      reading.resolve();
-      await answered.promise;
+      storage.emit("reading");
+      await answered;
     }
     return send();
   });
   const slow = work();
-  await reading.promise;
+  await reading;
   await makeDue();
   await work();
-  answered.resolve();
+  storage.emit("answered");
   await slow;
 }
 
