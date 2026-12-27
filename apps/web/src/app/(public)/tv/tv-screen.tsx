@@ -14,6 +14,7 @@ import { TV_OUTLINE, TV_TONE } from "./tv-blocks";
  * H41: nobody can scroll a TV, and views size in `em` because rem stays pinned to the browser root.
  */
 import { TvMark } from "./tv-mark";
+import { TvVisitor } from "./tv-visitor";
 
 /** The widest header (lockup, mode title, countdown, clock) needs this much on one row. */
 const ONE_ROW_HEADER_EM = 100;
@@ -112,6 +113,7 @@ export function TvHeader({
           <EventLockup className="h-[3.4em] shrink-0" />
           <TvMark />
           <span className="sr-only">{eventName}</span>
+          <TvVisitor />
         </div>
         {title && (
           <div

@@ -8,6 +8,7 @@
 @import "../styles/card-handover.css";
 @import "../styles/auth-cast.css";
 @import "../styles/drawings.css";
+@import "../styles/tv-idle.css";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -340,8 +340,9 @@ team or a public screen asks there:
 - Review accounts (H54), other editions and a closed edition are never hidden.
 
 Hidden means not sent. `GET /api/queue/me` answers `hidden: { startsAt }` with no position, estimate,
-total or rooms, and the project reads answer a null position. `/api/tv/rooms` leaves out every room
-with nobody called or inside, and the upcoming teams of the rest. Pre-call warnings wait too. Staff
+total or rooms, and the project reads answer a null position. `/api/tv/rooms` marks every room
+with nobody called or inside as `idle`, without its queue, and leaves out the upcoming teams of the
+rest; an idle room still names its company and challenges when they are public (H45). Pre-call warnings wait too. Staff
 reads are never cut, also for staff who take part, except on their own participant screens. Entry ids
 follow the project, not the drawn order.
 

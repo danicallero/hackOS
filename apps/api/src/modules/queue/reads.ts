@@ -660,6 +660,33 @@ export async function roomAssignments(roomId: number) {
  * H41: mapped field by field so a new operational field cannot leak to the public screens. H38:
  * before the judging starts, only the rooms with somebody called or inside.
  */
+/** H41, H45: who sits where, naming only companies and challenges that are public. */
+async function publicRoomHosts(roomIds: number[]) {
+  const { rows } = await pool.query<{
+    room_id: number;
+    enterprise_name: string | null;
+    challenges: string[];
+  }>(
+    `SELECT rm.id AS room_id, e.name AS enterprise_name,
+            ARRAY(SELECT c.title
+                    FROM queue_group_challenges qgc
+                    JOIN challenges c ON c.id = qgc.challenge_id
+                   WHERE qgc.queue_group_id = rm.queue_group_id
+                     AND c.visibility = 'visible' AND c.is_test_account = false
+                   ORDER BY c.id) AS challenges
+       FROM rooms rm
+       LEFT JOIN enterprises e ON e.id = rm.enterprise_id AND e.visibility = 'visible'
+      WHERE rm.id = ANY($1::int[])`,
+    [roomIds],
+  );
+  return new Map(
+    rows.map((row) => [
+      Number(row.room_id),
+      { enterprise_name: row.enterprise_name, challenges: row.challenges },
+    ]),
+  );
+}
+
 export async function publicRoomViews() {
   const places = await readPlaces(pool);
   // Synthetic and mixed room graphs are omitted entirely rather than shown as empty rooms.
@@ -693,22 +720,28 @@ export async function publicRoomViews() {
       eventKey: view.room.event_key as string,
       synthetic: false,
     }) !== null;
-  const shown = views.filter((view) => !hides(view) || view.active || view.called.length > 0);
-  return shown.map((view) => ({
+  const idle = (view: (typeof views)[number]) =>
+    hides(view) && !view.active && view.called.length === 0;
+  const hosts = await publicRoomHosts(realRoomIds);
+  return views.map((view) => ({
     room: {
       id: view.room.id,
       ...roomTextsOf(view.room),
     },
     state: { is_paused: view.state?.is_paused ?? true },
-    challenge: view.challenge
-      ? {
-          id: view.challenge.id,
-          title: view.challenge.title,
-          enterprise_name: view.challenge.enterprise_name,
-          // H46: the TV clusters rooms by queue group.
-          queue_group_id: view.challenge.queue_group_id,
-        }
-      : null,
+    /** Judging has not reached this room: the wall shows where it is and who sits there. */
+    idle: idle(view),
+    host: hosts.get(Number(view.room.id)) ?? null,
+    challenge:
+      view.challenge && !idle(view)
+        ? {
+            id: view.challenge.id,
+            title: view.challenge.title,
+            enterprise_name: view.challenge.enterprise_name,
+            // H46: the TV clusters rooms by queue group.
+            queue_group_id: view.challenge.queue_group_id,
+          }
+        : null,
     active: entry(view.active),
     called: view.called.map((value: Record<string, unknown>) => entry(value)),
     next: hides(view) ? [] : view.next.map((value: Record<string, unknown>) => entry(value)),

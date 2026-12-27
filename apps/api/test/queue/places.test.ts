@@ -219,10 +219,31 @@ describe("staff who also take part", () => {
 });
 
 describe("public TV", () => {
+  it("says who sits in each room only where company and challenge are public", async () => {
+    await judgingStartsIn(120);
+    const { challengeId } = await queueOf(1);
+    const host = async () => {
+      const { invalidateSharedCache } = await import("../../src/lib/shared-cache.js");
+      await invalidateSharedCache("tv");
+      return (await get("/api/tv/rooms"))[0].host;
+    };
+    await sql(`UPDATE enterprises SET visibility = 'hidden'`);
+    await sql(`UPDATE challenges SET visibility = 'hidden'`);
+    expect(await host()).toEqual({ enterprise_name: null, challenges: [] });
+    await sql(`UPDATE enterprises SET visibility = 'visible'`);
+    await sql(`UPDATE challenges SET visibility = 'visible' WHERE id = $1`, [challengeId]);
+    expect(await host()).toEqual({
+      enterprise_name: expect.any(String),
+      challenges: [expect.any(String)],
+    });
+  });
+
   it("names nobody before the start except a team that was called", async () => {
     await judgingStartsIn(120);
     const { roomId } = await queueOf(3);
-    expect(await get("/api/tv/rooms")).toEqual([]);
+    expect(await get("/api/tv/rooms")).toMatchObject([
+      { idle: true, challenge: null, active: null, called: [], next: [] },
+    ]);
     await callByHand(roomId);
     const { invalidateSharedCache } = await import("../../src/lib/shared-cache.js");
     await invalidateSharedCache("tv");
@@ -251,7 +272,10 @@ describe("the first call of a room (H29)", () => {
 
     await callByHand(roomId);
     expect(await called(views, operatorId)).toEqual([true, false]);
-    expect(await called("/api/tv/rooms")).toEqual([true]);
+    expect((await get("/api/tv/rooms")).map((view: { idle: boolean }) => view.idle)).toEqual([
+      false,
+      true,
+    ]);
 
     await sql(`UPDATE queue_entries SET status = 'waiting', assigned_room_id = NULL`);
     expect(await called(views, operatorId), "its door is empty again").toEqual([true, false]);

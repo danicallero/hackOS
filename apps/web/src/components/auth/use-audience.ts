@@ -1,9 +1,9 @@
 "use client";
 
 import { type RefObject, useEffect, useState } from "react";
+import type { Eyes } from "@/components/common/emilia";
 
 /** The mascots watch whoever fills in the form, except at a hidden password. */
-export type Eyes = "open" | "closed" | "peek";
 
 /** After the last key they steal one quick look. */
 const PEEK_AFTER_MS = 2_200;
