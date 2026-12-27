@@ -102,6 +102,34 @@ describe("renderCampaign", () => {
     expect(engine.jobs).toEqual([]);
   });
 
+  it("refuses an image the template does not take", async () => {
+    const attempt = renderCampaign(request, {
+      ...brand,
+      engine,
+      images: { photo: join(dir, "photo.png") },
+      outPath: join(dir, "x.png"),
+      timeoutMs: 1000,
+    });
+    await expect(attempt).rejects.toThrow('Template "sample" has no image photo');
+    expect(engine.jobs).toEqual([]);
+  });
+
+  it.each([
+    ["no logo", {}, {}, "needs image logo"],
+    ["an unknown surface", { logoSurface: "red" }, {}, "takes light or dark in logoSurface"],
+  ])("refuses a sponsor piece with %s", async (_, extra, images, message) => {
+    const attempt = renderCampaign(
+      {
+        ...request,
+        template: "sponsor",
+        fields: { headline: "Benvido!", sponsor: "Nimbora", ...extra },
+      },
+      { ...brand, engine, images, outPath: join(dir, "x.png"), timeoutMs: 1000 },
+    );
+    await expect(attempt).rejects.toThrow(message);
+    expect(engine.jobs).toEqual([]);
+  });
+
   it("refuses an output path whose extension does not match the output", async () => {
     const attempt = renderCampaign(request, {
       ...brand,
