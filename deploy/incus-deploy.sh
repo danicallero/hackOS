@@ -675,6 +675,12 @@ check_planned_stop() {
     echo "ERROR: a planned stop needs the deployment proxy running" >&2
     return 1
   fi
+  # Docker creates a missing bind mount as root, and staging does not deploy as root.
+  local dir="$data_dir/maintenance" probe
+  if ! { install -d -m 755 "$dir" && probe="$(mktemp "$dir/.state.XXXXXX")" && rm -f "$probe"; }; then
+    echo "ERROR: $(id -un) cannot write in $dir, so there would be no maintenance screen; nothing was stopped" >&2
+    return 1
+  fi
   for name in ${planned_forward[@]+"${planned_forward[@]}"}; do
     if migration_applied "$name"; then continue; fi
     if ! report="$(in_api_image "$api_image_tag" "cat db/planned-stops/$name.check.sql" | psql_live)"; then

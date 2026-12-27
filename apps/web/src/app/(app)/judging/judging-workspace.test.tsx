@@ -188,22 +188,27 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     );
   });
 
-  const canEditCapacity = () => screen.has("button", text("roomCapacityChange"));
+  /** One beside the times, one beside the teams at the door. */
+  const queueLinks = () =>
+    [...document.querySelectorAll(`a[aria-label="${text("changeInQueue")}"]`)].map((link) =>
+      link.getAttribute("href"),
+    );
 
   it.each([
     CAPABILITIES.QUEUE_ADMIN,
     CAPABILITIES.SPONSORS_MANAGE,
-  ])("lets %s change the waiting room's capacity", async (capability) => {
+  ])("sends %s to the queue to change its times and the teams at the door", async (capability) => {
+    screen.net.reply("GET /api/queue/rooms/3/pace", pace);
     await open(QUEUE_OPERATE, capability);
-    await screen.shows("Team 21");
-    expect(canEditCapacity()).toBe(true);
+    await screen.shows(text("preparationTime"));
+    expect(queueLinks()).toEqual(["/queue/queues/3", "/queue/queues/3"]);
   });
 
-  it("lets a company change the capacity of its own rooms only", async () => {
+  it("sends a company to its own queues only", async () => {
     const rep = { isSponsorRep: true, isEnterpriseJudge: true };
     screen.net.reply("GET /api/queue/groups", { groups: [{ id: 3 }] });
     await screen.open(desk, [], rep);
-    await screen.until(() => expect(canEditCapacity()).toBe(true));
+    await screen.until(() => expect(queueLinks()).toEqual(["/queue/queues/3"]));
   });
 
   it("hides it from a company in another one's room, and from who only judges", async () => {
@@ -213,13 +218,13 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
       expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(true),
     );
     await screen.shows("Team 21");
-    expect(canEditCapacity()).toBe(false);
+    expect(queueLinks()).toEqual([]);
   });
 
   it("neither offers it nor asks for the queues to a judge without a company", async () => {
     await screen.open(desk, [], { isEnterpriseJudge: true });
     await screen.shows("Team 21");
-    expect(canEditCapacity()).toBe(false);
+    expect(queueLinks()).toEqual([]);
     expect(screen.net.sent.some(({ path }) => path === "/api/queue/groups")).toBe(false);
   });
 });

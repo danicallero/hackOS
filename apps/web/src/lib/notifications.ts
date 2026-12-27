@@ -109,6 +109,8 @@ export interface AuditFilters {
   subjectUserId?: number;
   userId?: number;
   search?: string;
+  /** The history of one thing: "role:3", or "settings". */
+  about?: string;
   area?: AuditArea;
   /** Comma-separated `entityType:action` pairs. */
   events?: string;

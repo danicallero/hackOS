@@ -37,8 +37,13 @@ import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { space, type } from "@/theme";
 
 /** H4: says whether the credentials, the account or the connection is the problem. */
-function signInErrorKey(error: { code?: string; status?: number }): MessageKey {
+function signInErrorKey(error: {
+  code?: string;
+  status?: number;
+  error?: { details?: { code?: string } };
+}): MessageKey {
   const code = error.code?.toUpperCase();
+  if (error.error?.details?.code === "account_removal_pending") return "accountBeingRemoved";
   if (code === "EMAIL_NOT_VERIFIED") return "emailNotVerified";
   if (code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401) return "incorrectCredentials";
   return "couldNotSignIn";

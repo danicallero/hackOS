@@ -230,18 +230,11 @@ async function configureFixtureQueue(
   const enterpriseId = enterprise.rows[0]?.id;
   if (!enterpriseId) throw new Error("Review fixture company was not created");
 
-  const sponsor = await client.query<{ id: number }>(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id`,
-    [enterpriseId],
-  );
-  const sponsorId = sponsor.rows[0]?.id;
-  if (!sponsorId) throw new Error("Review fixture sponsor was not created");
-
   const challenge = await client.query<{ id: number }>(
-    `INSERT INTO challenges (author, title, description, is_test_account, visibility)
+    `INSERT INTO challenges (enterprise_id, title, description, is_test_account, visibility)
      VALUES ($1, $2, $3, true, 'hidden')
      RETURNING id`,
-    [sponsorId, "Synthetic judging queue", "Queue data for authorized participant review only."],
+    [enterpriseId, "Synthetic judging queue", "Queue data for authorized participant review only."],
   );
   const challengeId = challenge.rows[0]?.id;
   if (!challengeId) throw new Error("Review fixture challenge was not created");
@@ -271,9 +264,9 @@ async function configureFixtureQueue(
 
   await client.query(
     `INSERT INTO review_fixture_queues
-       (fixture_key, enterprise_id, sponsor_id, challenge_id, repo_id, queue_entry_id, generation)
-     VALUES ('participant-anonymize-outside', $1, $2, $3, $4, $5, $6)`,
-    [enterpriseId, sponsorId, challengeId, repoId, queueEntryId, generation],
+       (fixture_key, enterprise_id, challenge_id, repo_id, queue_entry_id, generation)
+     VALUES ('participant-anonymize-outside', $1, $2, $3, $4, $5)`,
+    [enterpriseId, challengeId, repoId, queueEntryId, generation],
   );
 }
 
@@ -300,16 +293,11 @@ async function configureFixtureExplorer(
     [`Review explorer ${generation}`],
     "enterprise",
   );
-  const sponsorId = await one(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id`,
-    [enterpriseId],
-    "sponsor",
-  );
   const challenge = (title: string, description: string) =>
     one(
-      `INSERT INTO challenges (author, title, description, is_test_account, visibility)
+      `INSERT INTO challenges (enterprise_id, title, description, is_test_account, visibility)
        VALUES ($1, $2, $3, true, 'visible') RETURNING id`,
-      [sponsorId, title, description],
+      [enterpriseId, title, description],
       `challenge ${title}`,
     );
   const openChallenge = await challenge("Open challenge (review)", "A synthetic open challenge.");
@@ -504,17 +492,15 @@ async function configureFixtureExplorer(
   ];
   await client.query(
     `INSERT INTO review_fixture_queues
-       (fixture_key, slot, enterprise_id, sponsor_id, challenge_id, repo_id, queue_entry_id,
-        room_id, generation)
-     SELECT $1::text, t.slot, t.enterprise_id, t.sponsor_id, t.challenge_id, t.repo_id, t.queue_entry_id,
-            t.room_id, $9::int
-       FROM unnest($2::text[], $3::int[], $4::int[], $5::int[], $6::int[], $7::int[], $8::int[])
-            AS t(slot, enterprise_id, sponsor_id, challenge_id, repo_id, queue_entry_id, room_id)`,
+       (fixture_key, slot, enterprise_id, challenge_id, repo_id, queue_entry_id, room_id, generation)
+     SELECT $1::text, t.slot, t.enterprise_id, t.challenge_id, t.repo_id, t.queue_entry_id,
+            t.room_id, $8::int
+       FROM unnest($2::text[], $3::int[], $4::int[], $5::int[], $6::int[], $7::int[])
+            AS t(slot, enterprise_id, challenge_id, repo_id, queue_entry_id, room_id)`,
     [
       key,
       pointers.map((pointer) => pointer.slot),
       pointers.map((pointer) => (pointer.shared ? enterpriseId : null)),
-      pointers.map((pointer) => (pointer.shared ? sponsorId : null)),
       pointers.map((pointer) => pointer.challengeId ?? null),
       pointers.map((pointer) => pointer.repoId ?? null),
       pointers.map((pointer) => pointer.entryId ?? null),

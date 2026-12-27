@@ -128,7 +128,9 @@ describe.each([
     const { rows } = await pool.query(
       "SELECT actor_id, entity_type, after FROM audit_log WHERE action = 'duplicates_dismissed'",
     );
-    expect(rows).toEqual([{ actor_id: manager, entity_type: entity, after: { ids } }]);
+    expect(rows).toEqual([
+      { actor_id: manager, entity_type: entity, after: { ids, names: CORUNA } },
+    ]);
     const [later] = await seed(["Universidade da Corunha"]);
     expect(await groups()).toEqual([[ids[1], later]]);
   });

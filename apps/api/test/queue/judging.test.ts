@@ -620,13 +620,13 @@ describe("manual search (H37)", () => {
     const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
       `Ent ${crypto.randomUUID()}`,
     ]);
-    const ownerSponsor = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterprise.rows[0].id, owner],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprise.rows[0].id,
+      owner,
+    ]);
     const challenge = await pool.query(
-      `INSERT INTO challenges (author, title, judging_panel_criteria) VALUES ($1, $2, $3) RETURNING id`,
-      [ownerSponsor.rows[0].id, "Sponsor Challenge", JSON.stringify(CRITERIA)],
+      `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria) VALUES ($1, $2, $3) RETURNING id`,
+      [enterprise.rows[0].id, "Sponsor Challenge", JSON.stringify(CRITERIA)],
     );
     const challengeId = challenge.rows[0].id;
 
@@ -686,7 +686,7 @@ describe("manual search (H37)", () => {
           SET is_test_account = true
          FROM sponsors s
         WHERE s.user_id = u.id
-          AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+          AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
       [challengeId],
     );
     const { repoId, memberIds } = await createRepoWithTeam(undefined, "Synthetic search team");
