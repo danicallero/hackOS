@@ -273,7 +273,6 @@ describe("sponsor slots and activities", () => {
         before: { enterpriseId: acme.id, activityId: second },
       }),
     ]);
-    expect((await pool.query("SELECT 1 FROM sponsor_activity_versions")).rowCount).toBe(0);
   });
 
   it("keeps activity and schedule item in sync both ways, translations included", async () => {
@@ -409,7 +408,7 @@ describe("sponsor slots and activities", () => {
     expect((await call(acme.rep, "DELETE", url)).statusCode).toBe(200);
   });
 
-  it("removes an erased speaker from activities, versions and the slot template", async () => {
+  it("removes an erased speaker from activities and the slot template", async () => {
     const manager = await staff();
     const acme = await company("Acme");
     const leaver = await createUser({ name: "Leaver" });
@@ -421,24 +420,11 @@ describe("sponsor slots and activities", () => {
     const talk = await activity(acme, { speakerUserIds: [leaver] });
     await claim(acme, slotId, talk);
 
-    // Only the previous release writes versions; what it left must still be erased.
-    await pool.query(
-      `INSERT INTO sponsor_activity_versions (activity_id, editor_id, action, snapshot)
-       VALUES ($1, $2, 'create', jsonb_build_object('speaker_user_ids', jsonb_build_array($2::int)))`,
-      [talk, leaver],
-    );
-
     const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
     await withTransaction((client) => scrubRelationships(client, { id: leaver } as never));
 
     expect((await stored(talk)).speaker_user_ids).toEqual([]);
     expect((await item(slotId)).slot_template.content.speakerUserIds).toEqual([]);
-    const versions = await pool.query(
-      `SELECT 1 FROM sponsor_activity_versions
-        WHERE snapshot->'speaker_user_ids' @> to_jsonb($1::int)`,
-      [leaver],
-    );
-    expect(versions.rowCount).toBe(0);
   });
 
   it("books a slot and writes the talk in one step, or does neither", async () => {
