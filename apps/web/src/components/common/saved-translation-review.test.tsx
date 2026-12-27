@@ -1,11 +1,15 @@
-import type { TranslateRequest } from "@hackos/shared/translation";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { CONTENT_TYPES, type TranslateRequest } from "@hackos/shared/translation";
 import { act, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ScheduleItemEditors } from "@/app/(app)/schedule/schedule-item-editors";
+import { useOfferScheduleTranslations } from "@/app/(app)/schedule/use-offer-schedule-translations";
+import SponsorFaqPage from "@/app/(app)/sponsor-faq/page";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { apiFailure, json, type SentRequest } from "@/test/network";
 import { setupScreen, text } from "@/test/screen";
-import { useSavedTranslationReview } from "./saved-translation-review";
-import { ScheduleItemEditors } from "./schedule-item-editors";
+import { SavedTranslationReviewProvider } from "./saved-translation-review";
 
 // H50, #2089
 
@@ -47,20 +51,17 @@ let reload: ReturnType<typeof vi.fn<() => void>>;
 let edit: () => void;
 function Screen() {
   const [editing, setEditing] = useState<PublicScheduleItem | null>(null);
-  const translations = useSavedTranslationReview(reload);
+  const offerTranslations = useOfferScheduleTranslations(reload);
   edit = () => setEditing(item);
   return (
-    <>
-      <ScheduleItemEditors
-        editingItem={editing}
-        setEditingItem={setEditing}
-        duplicatingItem={null}
-        setDuplicatingItem={vi.fn()}
-        onSaved={reload}
-        offerTranslations={translations.offer}
-      />
-      {translations.panel}
-    </>
+    <ScheduleItemEditors
+      editingItem={editing}
+      setEditingItem={setEditing}
+      duplicatingItem={null}
+      setDuplicatingItem={vi.fn()}
+      onSaved={reload}
+      offerTranslations={offerTranslations}
+    />
   );
 }
 
@@ -76,18 +77,23 @@ async function save(saved: Partial<PublicScheduleItem> = {}) {
   });
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   reload = vi.fn<() => void>();
   net.reply("GET /api/translations/availability", { available: true });
   net.reply("POST /api/translations/suggest", translated);
   net.reply("POST /api/translations/approve", { approved: 2 });
-  await open(<Screen />, ["schedule:manage"]);
-  await until(() => {
-    if (net.requests("GET /api/translations/availability").length === 0) throw new Error("Waiting");
-  });
 });
 
 describe("review after saving an activity", () => {
+  beforeEach(async () => {
+    await open(
+      <SavedTranslationReviewProvider>
+        <Screen />
+      </SavedTranslationReviewProvider>,
+      ["schedule:manage"],
+    );
+  });
+
   it("saves every missing text with one approval", async () => {
     await save();
     const place = await field("Location (English)");
@@ -171,4 +177,63 @@ describe("review after saving an activity", () => {
     expect((await field("Location (English)")).value).toBe("Room");
     expect(net.requests("POST /api/translations/suggest")).toHaveLength(asked + 1);
   });
+});
+
+describe("review after saving other records", () => {
+  const faq = (en: string) => ({
+    items: [
+      {
+        kind: "qa",
+        heading: { es: "Aparcamiento", gl: "", en: "Parking" },
+        body: { es: "Hay sitio", gl: "Hai sitio", en },
+      },
+    ],
+  });
+  const openFaq = async (capabilities: Parameters<typeof open>[1]) => {
+    net.reply("GET /api/sponsor-faq", faq(""));
+    net.reply("PUT /api/sponsor-faq", faq("There is room"));
+    await open(
+      <SavedTranslationReviewProvider>
+        <SponsorFaqPage />
+      </SavedTranslationReviewProvider>,
+      capabilities,
+    );
+  };
+
+  it("asks only for the texts that lack a language, by their stored path", async () => {
+    await openFaq(["sponsors:manage"]);
+    const [body] = await until(() => {
+      const fields = [...document.querySelectorAll("textarea")];
+      if (fields.length === 0) throw new Error("Not loaded");
+      return fields;
+    });
+    await act(async () => user.type(body as HTMLElement, "!"));
+    await click("button", text("saveChanges"));
+    await until(() => {
+      if (net.requests("POST /api/translations/suggest").length === 0) throw new Error("Not asked");
+    });
+    const asked = net
+      .requests("POST /api/translations/suggest")
+      .flatMap(({ body: sent }) => (sent as TranslateRequest).texts.map(({ key }) => key));
+    expect(asked).toEqual(["items/0/heading"]);
+  });
+});
+
+/** Why the web never offers these after saving. */
+const NOT_OFFERED = {
+  announcement: "saving sends it, so the review opens before",
+  certificate_type: "cannot be saved with a language missing",
+  food_intolerance: "cannot be saved with a language missing",
+  sponsor_activity: "written in one language by the company",
+};
+
+it("offers every content type after saving, or says why not (#2094)", () => {
+  const root = join(process.cwd(), "src");
+  const offered = readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
+    .map((file) => readFileSync(join(root, file), "utf8"))
+    .filter((source) => source.includes("useOfferTranslations()"))
+    .join("\n");
+  const missing = CONTENT_TYPES.filter((type) => !offered.includes(`"${type}"`));
+  expect(missing).toEqual(Object.keys(NOT_OFFERED));
 });

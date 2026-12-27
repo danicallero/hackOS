@@ -267,16 +267,18 @@ offline copies (§3).
 
 `guaranteedMinutesAtRemoval()` reads:
 
-- valid `time_logs` `in`/`out` events for the user; and
-- `activity_logs` events, which can confirm or renew a presence window under
-  the existing H24 policy.
+- valid `time_logs` `in`/`out` events for the user;
+- `activity_logs` events; and
+- help requests the user opened or solved, at `resolved_at` (H66). Like
+  activities, they can confirm or renew a presence window under the existing
+  H24 policy.
 
 It uses the PostgreSQL clock as cutoff and
 `editions.presence_certainty_window_minutes` (default 720 minutes). An
-interval receives permanent credit only when an exit or an in-window activity
-secures it. Expired provisional intervals and conflicts receive zero credit;
-invalid `time_logs.kind` values cannot survive the validated database
-constraint. The total is floored to complete minutes and stored in
+interval receives permanent credit only when an exit, an in-window activity or a
+help request solved in that window secures it. Expired provisional intervals and
+conflicts receive zero credit; invalid `time_logs.kind` values cannot survive the
+validated database constraint. The total is floored to complete minutes and stored in
 `anonymous_participants.guaranteed_presence_minutes` before raw activity rows
 are deleted.
 

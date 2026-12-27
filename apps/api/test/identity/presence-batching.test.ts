@@ -37,4 +37,38 @@ describe("presence at account removal (H54)", () => {
       client.release();
     }
   });
+
+  it.each([
+    "requester_id",
+    "claimed_by",
+  ])("keeps the hours a solved help request confirmed, by %s (H24, H66)", async (column) => {
+    await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const { guaranteedMinutesAtRemoval, guaranteedMinutesPerEdition } = await import(
+      "../../src/modules/account-removal/scrub.js"
+    );
+    const { userHours } = await import("../../src/modules/logistics/presence.js");
+    const user = await createUser();
+    await pool.query(
+      `INSERT INTO time_logs (user_id, kind, scanned_at) VALUES ($1, 'in', now() - interval '24 hours')`,
+      [user],
+    );
+    await pool.query(
+      `INSERT INTO help_requests (${column}, description, location, routing, status, resolved_at)
+       VALUES ($1, 'Sample', 'Hall', 'none', 'resolved', now() - interval '21 hours')`,
+      [user],
+    );
+    const shown = await userHours(user, { actorId: null, verifiedOnly: true });
+    const client = await pool.connect();
+    try {
+      const minutes = await guaranteedMinutesAtRemoval(client, user);
+      expect(minutes).toBe(180);
+      expect(minutes).toBe(shown.hours * 60);
+      expect((await guaranteedMinutesPerEdition(client, user)).map((e) => e.minutes)).toEqual([
+        180,
+      ]);
+    } finally {
+      client.release();
+    }
+  });
 });
