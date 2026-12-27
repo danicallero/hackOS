@@ -70,6 +70,7 @@ describe("final route-policy ledger", () => {
       "POST /api/applications/duplicate-merges/decide",
       "POST /api/applications/duplicate-merges/lookup",
       "POST /api/auth/resend-verification",
+      "POST /api/campaigns/email-events",
       "POST /api/github/webhook",
       "POST /api/invites/accept",
       "POST /api/unsubscribe",

@@ -48,6 +48,7 @@ const HIDDEN: readonly CampaignDeliveryProblem["reason"][] = [
 interface Recipient {
   id: string;
   userId: number;
+  messageKey: string | null;
   sendId: number;
   campaignId: number;
   deliveryId: number;
@@ -58,7 +59,8 @@ interface Recipient {
 async function findRecipient(userId: number, sendId: unknown): Promise<Recipient> {
   // Of any edition: the dispatcher works for all of them.
   const { rows } = await pool.query<Recipient>(
-    `SELECT r.id, r.user_id AS "userId", s.id AS "sendId", d.campaign_id AS "campaignId",
+    `SELECT r.id, r.user_id AS "userId", r.message_key AS "messageKey",
+            s.id AS "sendId", d.campaign_id AS "campaignId",
             d.id AS "deliveryId", s.event_key AS "eventKey", e.status = 'closed' AS "isEditionClosed"
        FROM campaign_send_recipients r JOIN campaign_sends s ON s.id = r.send_id
        JOIN campaign_deliveries d ON d.id = s.delivery_id
@@ -140,11 +142,19 @@ async function takeTurn(recipient: Recipient): Promise<Claimed> {
   return { delivery, person };
 }
 
-async function contactRelay({ userId }: Recipient, { delivery, person }: Claimed): Promise<void> {
+/** Returns the id the mail service gave to the message, or null when it reports nothing about it. */
+async function contactRelay(
+  { userId, messageKey }: Recipient,
+  { delivery, person }: Claimed,
+): Promise<string | null> {
   const unsubscribeUrl = unsubscribePageUrl(signUnsubscribeToken(userId));
   const { subject, html, text } = emailFor(delivery, person.language, { unsubscribeUrl });
-  await sendRenderedEmail(
-    { to: person.email, subject, html, text, headers: promotionalMailHeaders(userId) },
+  return sendRenderedEmail(
+    {
+      ...{ to: person.email, subject, html, text },
+      headers: promotionalMailHeaders(userId),
+      trackingKey: messageKey ?? undefined,
+    },
     CAMPAIGN_EMAIL_TEMPLATE,
   );
 }
@@ -152,6 +162,15 @@ async function contactRelay({ userId }: Recipient, { delivery, person }: Claimed
 /** After the relay answered, or did not: a closed edition or a removed account does not hide it. */
 const record = (work: (client: PoolClient) => Promise<unknown>) =>
   withTransaction((client) => withClosedEditionWrites(client, () => work(client)));
+
+/** Removing the account clears the id, so one that arrives later is not saved (H54). */
+const accept = (client: PoolClient, id: string, messageId: string | null) =>
+  client.query(
+    `UPDATE campaign_send_recipients
+        SET status = 'accepted', provider_message_id = CASE WHEN user_id IS NOT NULL THEN $2 END
+      WHERE id = $1 AND status IN ('waiting', 'sending', 'unconfirmed')`,
+    [id, messageId],
+  );
 
 /** Another attempt will follow, unless the send was stopped or the account removed meanwhile. */
 async function backToWaiting(client: PoolClient, { id, sendId }: Recipient): Promise<void> {
@@ -199,10 +218,11 @@ async function sendCampaignEmail(
   const context = { ...getRequestContext(), edition: recipient.eventKey };
   await runWithRequestContext(context, async () => {
     let hasClaimed = false;
+    let messageId: string | null;
     try {
       const claimed = await takeTurn(recipient);
       hasClaimed = true;
-      await contactRelay(recipient, claimed);
+      messageId = await contactRelay(recipient, claimed);
     } catch (error) {
       if (error instanceof SupersededDispatchError) throw error;
       if (error instanceof UnconfirmedDispatchError) {
@@ -213,7 +233,7 @@ async function sendCampaignEmail(
       await record((client) => recordFailure(client, recipient, { hasClaimed, isFinal }));
       throw error;
     }
-    await record((client) => settle(client, recipient.id, "accepted"));
+    await record((client) => accept(client, recipient.id, messageId));
   });
 }
 

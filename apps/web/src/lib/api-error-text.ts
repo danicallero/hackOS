@@ -1,4 +1,8 @@
-import { apiErrorCopyKey, errorDetailsValues } from "@hackos/shared/error-reasons";
+import {
+  apiErrorCopyKey,
+  errorDetailsValues,
+  errorReasonCopyKey,
+} from "@hackos/shared/error-reasons";
 import commonEn from "@hackos/shared/locales/en/common.json";
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { ApiError } from "@/lib/api";
@@ -11,6 +15,12 @@ export function apiErrorCopy(err: unknown, t: Translate): string | null {
   if (!(err instanceof ApiError)) return null;
   const key = apiErrorCopyKey(err.status, apiErrorReason(err), commonEn);
   return key && t(key, errorDetailsValues(err.details));
+}
+
+/** For a reason that a record keeps, instead of an error that a request answered. */
+export function apiReasonText(reason: string | null, t: Translate): string | null {
+  const key = reason && errorReasonCopyKey(reason);
+  return key && key in commonEn ? t(key as keyof typeof commonEn) : null;
 }
 
 export function apiErrorText(err: unknown, t: Translate, fallback: string): string {
