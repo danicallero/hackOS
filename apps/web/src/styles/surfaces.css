@@ -129,14 +129,18 @@ html {
   }
 
   /* Over a tint or an image, a wash of the canvas shows what is behind instead of a band. The tint
-     fills the window, so the wash does too and fades out: any edge of its own reads as a box. */
+     fills the window, so the wash does too and fades out: any edge of its own reads as a box. It
+     is `absolute`, not `fixed`: WebKit drops a fixed backdrop filter inside a sticky bar while it
+     scrolls. */
   [data-app-main] [data-hero-content][data-sticky-top]::before {
-    position: fixed;
-    inset: 0 0 auto;
-    height: calc(var(--sticky-top-offset) + 1.5rem);
+    inset: -0.75rem -100vw -1.5rem;
     background: color-mix(in srgb, var(--background) 70%, transparent);
     backdrop-filter: blur(24px);
     mask-image: linear-gradient(to top, transparent, #000 1.5rem);
+  }
+
+  [data-slot="sidebar-wrapper"]:has([data-hero-content][data-sticky-top]) {
+    overflow-x: clip;
   }
 
   /* The wash passes under the sidebar, as the tint does. */
