@@ -46,6 +46,11 @@ export function RenderPanel({
   const languages = available.filter((language) => !skipped.includes(language));
   const count = languages.length * formats.length * outputs.length;
 
+  function changeOpen(next: boolean) {
+    setFailure(null);
+    onOpenChange(next);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (pending || count === 0) return;
@@ -58,9 +63,9 @@ export function RenderPanel({
         outputs,
       });
       onRequested();
-      onOpenChange(false);
+      changeOpen(false);
     } catch (err) {
-      if (onRefused(err)) onOpenChange(false);
+      if (onRefused(err)) changeOpen(false);
       else setFailure(err);
     } finally {
       setPending(false);
@@ -70,7 +75,7 @@ export function RenderPanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       pending={pending}
       onCloseAutoFocus={onCloseAutoFocus}
       icon={ImagesIcon}

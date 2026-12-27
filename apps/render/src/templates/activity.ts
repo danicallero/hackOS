@@ -1,20 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
-  type Canvas,
-  canvasAt,
-  clamp,
-  type Fitted,
-  figure,
-  fitText,
-  flyingGull,
-  galleries,
-  gullHeight,
-  safeSize,
-  sceneDocument,
-  textBlock,
-} from "../blocks/canvas.js";
-import {
   ADDRESS_CSS,
   addressCard,
   at,
@@ -27,6 +13,20 @@ import {
   POSTER,
   px,
 } from "../blocks/poster.js";
+import {
+  type Canvas,
+  canvasAt,
+  clamp,
+  type Fitted,
+  figure,
+  fitText,
+  flyingGull,
+  galleries,
+  gullHeight,
+  safeSize,
+  sceneDocument,
+  textBlock,
+} from "../blocks/scene.js";
 import { fitSize, textWidth } from "../blocks/text-fit.js";
 import { ICONS } from "./announcement.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
@@ -344,7 +344,7 @@ export function activityLayout(
   const { safe } = canvas;
   const given = {
     hasPhoto,
-    hasPill: Boolean(fields.cta ?? fields.infoLabel),
+    hasPill: Boolean(fields.cta || fields.infoLabel),
   };
   const blocks =
     arrangement === "wide"
@@ -422,7 +422,7 @@ function bodyHalf(input: TemplateInput, { body, axis }: ActivityLayout["ticket"]
   const tag = kind
     ? `<div id="kind" style="width:${px(kind.width)};font-size:${px(kind.size)}">${escapeHtml(fields.kind ?? "")}</div>`
     : "";
-  const somebody = Boolean(fields.speaker ?? fields.role ?? images.photo);
+  const somebody = Boolean(fields.speaker || fields.role || images.photo);
   const last = `<div id="person" style="height:${px(row)}">${somebody ? person(input, body) : ""}</div>`;
   const words = `<div class="words" style="padding:${px(padding.top)} ${px(padding.x)} ${px(padding.bottom)}">${tag}${textBlock("title", title)}${last}</div>${somebody ? "" : mascots(input, body)}`;
   // The window keeps the body out of sight until it leaves the stub.

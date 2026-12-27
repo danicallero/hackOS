@@ -6,7 +6,6 @@ import { countdownTemplate } from "./countdown.js";
 import { informationTemplate } from "./information.js";
 import { mealTemplate } from "./meal.js";
 import { noticeTemplate } from "./notice.js";
-import { placesLeftTemplate } from "./places-left.js";
 import { sampleTemplate } from "./sample.js";
 import { sponsorTemplate } from "./sponsor.js";
 import type { CampaignTemplate } from "./template.js";
@@ -23,7 +22,6 @@ const byId = {
   activity: activityTemplate,
   countdown: countdownTemplate,
   meal: mealTemplate,
-  "places-left": placesLeftTemplate,
 } satisfies Record<CampaignTemplateId, CampaignTemplate>;
 
 export const TEMPLATES: ReadonlyMap<string, CampaignTemplate> = new Map(Object.entries(byId));

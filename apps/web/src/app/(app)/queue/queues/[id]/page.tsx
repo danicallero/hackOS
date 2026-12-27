@@ -12,6 +12,7 @@ import { restMinutesLeft } from "@hackos/shared/queue-ladder";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AuditHistory } from "@/components/audit/audit-history";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
@@ -161,7 +162,7 @@ export default function QueueDetailPage() {
         art={failed ? "unplugged" : "lost"}
         title={t(failed ? "couldNotLoadQueueSetup" : "queueNotFound")}
         description={failed ? apiErrorText(loadError, t, t("couldNotLoadQueueSetup")) : undefined}
-        back={{ href: "/queue?tab=queues", label: t("judgingQueues") }}
+        back={{ href: "/queue?tab=queues", label: t("queueTeamQueues") }}
         error={loadError}
         onRetry={failed ? () => load() : undefined}
       />
@@ -269,7 +270,7 @@ export default function QueueDetailPage() {
   return (
     <PageLayout width="workspace">
       <PageHeader
-        context={<BackLink href="/queue?tab=queues" label={t("judgingQueues")} />}
+        context={<BackLink href="/queue?tab=queues" label={t("queueTeamQueues")} />}
         title={queue.group.display_name}
         meta={queue.group.enterprise_name}
       />
@@ -461,6 +462,7 @@ export default function QueueDetailPage() {
           )}
         </PageSection>
       )}
+      <AuditHistory kind="queue" id={queueGroupId} />
     </PageLayout>
   );
 }

@@ -7,7 +7,8 @@ import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockw
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
@@ -41,20 +42,25 @@ export function PieceFiles({
   canRender,
   blocked,
   onRefused,
-  onCloseAutoFocus,
+  onRequested,
+  focusProblem,
 }: {
   piece: CampaignPieceDetail;
   canRender: boolean;
   /** Why new files cannot be asked for right now, already localized. */
   blocked: string | null;
   onRefused: (error: unknown) => boolean;
-  onCloseAutoFocus: (event: Event) => void;
+  onRequested: () => void;
+  /** Takes the person to the field of the last refusal; false when there is none. */
+  focusProblem: () => boolean;
 }) {
   const { t } = useLocale();
   const { campaignId, id: pieceId } = piece;
   const [offset, setOffset] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [notConfigured, setNotConfigured] = useState(false);
+  /** The newest file there was when the server said it cannot make them: a newer one proves it can. */
+  const [notConfiguredSince, setNotConfiguredSince] = useState<number | null>(null);
+  const failureToast = useRef<string>(undefined);
   const [busy, setBusy] = useState<number | null>(null);
   const [previewed, setPreviewed] = useState<CampaignRender | null>(null);
   const live = useLiveQuery(
@@ -65,21 +71,36 @@ export function PieceFiles({
   );
   const renders = live.data?.items ?? [];
   const pending = renders.filter(isPending).length;
+  const newest = Math.max(0, ...renders.map(({ id }) => id));
+  const notConfigured = notConfiguredSince !== null && newest <= notConfiguredSince;
 
   function refused(error: unknown): boolean {
     if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_RENDER_NOT_CONFIGURED) {
-      setNotConfigured(true);
+      setNotConfiguredSince(newest);
       return true;
     }
     return onRefused(error);
   }
 
+  function requested() {
+    onRequested();
+    setOffset(0);
+    void live.refetch();
+  }
+
   async function run(render: CampaignRender, failure: string, task: () => Promise<unknown>) {
     setBusy(render.id);
+    if (failureToast.current) toast.dismiss(failureToast.current);
     try {
       await task();
     } catch (err) {
-      if (!refused(err)) toast.error(apiErrorText(err, t, failure), renderTitle(render, t));
+      // The field can be in a language that is not on screen yet.
+      flushSync(() => void refused(err));
+      if (!focusProblem()) {
+        failureToast.current = toast.error(apiErrorText(err, t, failure), {
+          compactTitle: renderTitle(render, t),
+        });
+      }
     } finally {
       setBusy(null);
     }
@@ -102,8 +123,7 @@ export function PieceFiles({
         formats: [format],
         outputs: [output],
       });
-      setOffset(0);
-      void live.refetch();
+      requested();
     });
 
   function rowActions(render: CampaignRender): RowAction[] {
@@ -206,11 +226,10 @@ export function PieceFiles({
           piece={piece}
           open={panelOpen}
           onOpenChange={setPanelOpen}
-          onCloseAutoFocus={onCloseAutoFocus}
-          onRequested={() => {
-            setOffset(0);
-            void live.refetch();
+          onCloseAutoFocus={(event) => {
+            if (focusProblem()) event.preventDefault();
           }}
+          onRequested={requested}
           onRefused={refused}
         />
       )}

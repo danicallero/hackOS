@@ -40,8 +40,7 @@ const switchAll = (action: "pause" | "resume", userId = adminId, key?: string) =
   });
 
 const paused = async (roomId: number) =>
-  (await pool.query(`SELECT is_paused FROM room_queue_state WHERE room_id = $1`, [roomId])).rows[0]
-    .is_paused;
+  (await pool.query(`SELECT is_paused FROM rooms WHERE id = $1`, [roomId])).rows[0].is_paused;
 
 const audited = async (action: "pause" | "resume") =>
   (
@@ -248,7 +247,7 @@ describe("one CSV with every queue (H40, H46)", () => {
     await place(finished, doneRoom, "completed", 10);
     await enqueueRepo(next, repoId, 1);
     // The call would come at once: the free door has a place for the first team.
-    await pool.query(`UPDATE room_queue_state SET is_paused = false`);
+    await pool.query(`UPDATE rooms SET is_paused = false`);
     await pool.query(`UPDATE queue_settings SET handoff_buffer_minutes = 60 WHERE id = 1`);
     await pool.query(`UPDATE queue_entries SET completed_at = now() WHERE id = $1`, [finished]);
 

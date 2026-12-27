@@ -33,15 +33,12 @@ export interface BrandFont {
 export interface BrandLibrary {
   id: string;
   palette: Readonly<Record<string, string>>;
-  /** `heavy` holds the poster weights of the text family; a template asks for it by name. */
-  fonts: { display: BrandFont; text: BrandFont; heavy: BrandFont };
+  fonts: { display: BrandFont; text: BrandFont };
   /** Keyed `<layout>-<color>`, as in the official logo pack. */
   logos: Readonly<Record<string, BrandAsset>>;
   mark: BrandAsset;
   characters: Readonly<Record<string, BrandAsset>>;
   illustrations: Readonly<Record<string, BrandAsset>>;
-  /** Drawings of one size that play in order and start over. */
-  sequences: Readonly<Record<string, readonly BrandAsset[]>>;
   /** Organizer, partner and league logos, used as published. */
   partners: Readonly<Record<string, BrandAsset>>;
 }
@@ -109,9 +106,9 @@ export class BrandStage {
     return { src: this.add(asset.source), width: asset.width, height: asset.height };
   }
 
-  fontFaces(names: readonly (keyof BrandLibrary["fonts"])[] = ["display", "text"]): string {
-    return names
-      .map((name) => this.library.fonts[name])
+  fontFaces(): string {
+    const { display, text } = this.library.fonts;
+    return [display, text]
       .flatMap(({ family, files }) =>
         files.map(
           ({ weight, source }) =>

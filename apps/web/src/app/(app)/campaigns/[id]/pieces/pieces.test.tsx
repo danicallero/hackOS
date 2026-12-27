@@ -1,3 +1,4 @@
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type {
   Campaign,
   CampaignAsset,
@@ -14,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DISCARD_CONFIRMATION_EVENT } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api, apiDownload, apiFile, apiUpload } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
+import { toast } from "@/lib/toast";
 import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
 import { setupReactRoot } from "@/test/react-root";
 import CampaignPage from "../page";
@@ -46,7 +48,7 @@ vi.mock("@/lib/use-event-source", () => ({
     return { connected: true, hasConnected: true };
   },
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@/lib/i18n", () => {
   const t = (key: string, values: Record<string, string | number> = {}) =>
     [key, ...Object.values(values)].join(" ");
@@ -58,6 +60,8 @@ vi.mock("@/lib/i18n", () => {
 });
 
 const at = "2026-12-01T10:00:00.000Z";
+const { announcement, sponsor } = CAMPAIGN_TEMPLATES;
+const newerSponsor = sponsor.version + 1;
 const text = (fields: Record<string, string>, images: Record<string, number> = {}) => ({
   fields,
   images,
@@ -71,7 +75,7 @@ function piece(
   content: CampaignPieceContent = { en: text({ headline: "Hello", sponsor: "Example Labs" }) },
   {
     number = 1,
-    template = 1,
+    template = sponsor.version,
     ...changes
   }: Partial<CampaignPiece> & {
     number?: number;
@@ -108,7 +112,7 @@ const file = (changes: Partial<CampaignRender> = {}): CampaignRender => ({
   campaignId: 7,
   pieceId: 3,
   version: 1,
-  template: { id: "sponsor", version: 1 },
+  template: { id: "sponsor", version: sponsor.version },
   language: "en",
   format: "square",
   output: "png",
@@ -257,7 +261,7 @@ describe("pieces of a campaign (#1420)", () => {
         "/api/campaigns/7/pieces",
         {
           name: "Launch",
-          template: { id: "announcement", version: 2 },
+          template: { id: "announcement", version: announcement.version },
           content: { en: text({}) },
         },
       ],
@@ -310,7 +314,7 @@ describe("writing a piece (#1420)", () => {
       "/api/campaigns/7/pieces/3/versions",
       {
         basedOn: 1,
-        templateVersion: 1,
+        templateVersion: sponsor.version,
         content: {
           en: text({
             headline: "x".repeat(43),
@@ -346,6 +350,29 @@ describe("writing a piece (#1420)", () => {
       en: text({ headline: "Hello", sponsor: "Example Labs" }),
       gl: text({ headline: "Ola", sponsor: "Example Labs" }),
     });
+  });
+
+  it("removes a language with an Undo that lasts while it cannot overwrite anything", async () => {
+    stored.piece = piece({ en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) });
+    vi.mocked(toast.success).mockReturnValue("removed");
+    await open(<CampaignPiecePage />);
+    await choose("tab", /GL/);
+    await write("campaignField_headline", "Boas");
+    await press("campaignPieceRemoveLanguage GL");
+    shows("campaignPieceNoLanguage GL");
+    expect(document.activeElement).toBe(button("campaignPieceCopyLanguage EN"));
+
+    const [message, options] = vi.mocked(toast.success).mock.calls[0];
+    expect(message).toBe("campaignPieceLanguageRemoved GL");
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    await act(async () => options?.undo?.());
+    expect(input("campaignField_headline").value).toBe("Boas");
+
+    await press("campaignPieceRemoveLanguage GL");
+    vi.mocked(toast.dismiss).mockClear();
+    await press("campaignPieceBlankLanguage");
+    expect(toast.dismiss).toHaveBeenCalledWith("removed");
+    expect(document.activeElement).toBe(input("campaignField_headline"));
   });
 
   it("keeps as unsaved what is typed while a save is on its way", async () => {
@@ -477,12 +504,12 @@ describe("a piece that changes while someone writes (#1420)", () => {
   });
 
   it("saves with a template newer than this page, then asks to reload it", async () => {
-    await refused("campaign_template_changed", {}, { currentVersion: 2 });
+    await refused("campaign_template_changed", {}, { currentVersion: newerSponsor });
     shows("campaignPieceTemplateChanged");
     const mine = { en: text({ headline: "Mine", sponsor: "Example Labs" }) };
-    post.mockResolvedValue(piece(mine, { number: 2, template: 2 }));
+    post.mockResolvedValue(piece(mine, { number: 2, template: newerSponsor }));
     await press("campaignPieceSaveWithTemplate");
-    expect(lastPost()[1]).toMatchObject({ templateVersion: 2, content: mine });
+    expect(lastPost()[1]).toMatchObject({ templateVersion: newerSponsor, content: mine });
     hides("campaignPieceTemplateChanged");
     shows("campaignPieceOldPage");
   });
@@ -532,6 +559,62 @@ describe("images of a piece (#1420)", () => {
     await act(async () => user.upload(picker(), new File(["x"], "a.png", { type: "image/png" })));
     expect(vi.mocked(apiUpload).mock.calls[0][0]).toBe("/api/campaigns/7/assets");
     expect(getByRole(document.body, "img", { name: "campaignImage_logo" })).toBeTruthy();
+  });
+});
+
+describe("an upload that ends late (#1420)", () => {
+  let finish = (_asset: CampaignAsset) => {};
+  let signal: AbortSignal | undefined;
+
+  async function uploading(language: string) {
+    vi.mocked(apiUpload).mockImplementation(((
+      _path: string,
+      _body: FormData,
+      given: AbortSignal,
+    ) => {
+      signal = given;
+      return new Promise((resolve) => (finish = resolve as typeof finish));
+    }) as typeof apiUpload);
+    stored.assets = listOf(image(21));
+    const written = { en: text({ headline: "Hello" }), gl: text({ headline: "Ola" }) };
+    stored.piece = piece(written, { number: 2 });
+    stored.versions = { 1: piece(written).version, 2: stored.piece.version };
+    await open(<CampaignPiecePage />);
+    await choose("tab", new RegExp(language));
+    await press("campaignChooseImage");
+    const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await act(async () => user.upload(picker, new File(["x"], "a.png", { type: "image/png" })));
+  }
+  const content = async () => {
+    await act(async () => finish(image(30)));
+    expect(signal?.aborted).toBe(true);
+    post.mockResolvedValue(piece());
+    await save();
+    return lastPost()[1].content;
+  };
+
+  it("does not replace the image chosen meanwhile", async () => {
+    await uploading("EN");
+    await press("logo-21.png");
+    expect(await content()).toMatchObject({ en: { images: { logo: 21 } } });
+  });
+
+  it("does not bring back the language removed meanwhile", async () => {
+    await uploading("GL");
+    await press("campaignPieceRemoveLanguage GL");
+    expect(await content()).toEqual({ en: text({ headline: "Hello" }) });
+  });
+
+  it("does not change the version the piece started from meanwhile", async () => {
+    await uploading("EN");
+    await press("versionHistory");
+    await press(/^campaignPieceVersion 1/);
+    await press("campaignPieceStartFromVersion");
+    await write("campaignField_headline", "Mine");
+    expect(await content()).toEqual({
+      en: text({ headline: "Mine" }),
+      gl: text({ headline: "Ola" }),
+    });
   });
 });
 
@@ -626,6 +709,33 @@ describe("files of a piece (#1420)", () => {
     expect(getAllByRole(dom.container, "alert")).toHaveLength(1);
   });
 
+  it("takes to the problem that refuses to generate one again, until one is accepted", async () => {
+    stored.renders = listOf(file({ status: "failed", error: "campaign_render_timeout" }));
+    const problem = { language: "en", part: "field", name: "sponsor", reason: "missing" };
+    post.mockRejectedValueOnce(refusal("campaign_render_invalid", { problems: [problem] }, 400));
+    await open(<CampaignPiecePage />);
+    await press(/^campaignGenerateAgain/);
+    expect(document.activeElement).toBe(input("campaignField_sponsor"));
+    expect(getAllByRole(dom.container, "alert")).toHaveLength(1);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    post.mockResolvedValue(listOf(file()));
+    await press(/^campaignGenerateAgain/);
+    expect(queryByRole(dom.container, "alert")).toBeNull();
+  });
+
+  it("says why it cannot generate one again, until it can", async () => {
+    stored.renders = listOf(file({ status: "failed", error: "campaign_render_timeout" }));
+    vi.mocked(toast.error).mockReturnValue("failed");
+    post.mockRejectedValueOnce(refusal("campaign_render_limit"));
+    await open(<CampaignPiecePage />);
+    await press(/^campaignGenerateAgain/);
+    expect(vi.mocked(toast.error).mock.calls[0][0]).toBe("apiError_campaign_render_limit");
+    post.mockResolvedValue(listOf(file()));
+    await press(/^campaignGenerateAgain/);
+    expect(toast.dismiss).toHaveBeenCalledWith("failed");
+  });
+
   it("explains calmly that this server cannot generate files", async () => {
     post.mockRejectedValue(refusal("campaign_render_not_configured", {}, 503));
     await open(<CampaignPiecePage />);
@@ -633,6 +743,19 @@ describe("files of a piece (#1420)", () => {
     shows("campaignRenderNotConfigured");
     expect(queryByRole(document.body, "alert")).toBeNull();
     noButton("campaignGenerateFiles");
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      stored.renders = listOf(file());
+      await act(async () => {
+        view.live.notify();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    hides("campaignRenderNotConfigured");
+    expect(button("campaignGenerateFiles")).toBeTruthy();
   });
 
   it("keeps the panel and the choice when there are too many in the queue", async () => {

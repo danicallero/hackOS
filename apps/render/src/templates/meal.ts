@@ -1,17 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
-  type Canvas,
-  canvasAt,
-  type Fitted,
-  figure,
-  fitText,
-  galleries,
-  safeSize,
-  sceneDocument,
-  textBlock,
-} from "../blocks/canvas.js";
-import {
   at,
   type Box,
   EDITION_CSS,
@@ -24,6 +13,17 @@ import {
   title,
   titleIn,
 } from "../blocks/poster.js";
+import {
+  type Canvas,
+  canvasAt,
+  type Fitted,
+  figure,
+  fitText,
+  galleries,
+  safeSize,
+  sceneDocument,
+  textBlock,
+} from "../blocks/scene.js";
 import { textWidth } from "../blocks/text-fit.js";
 import { ICONS } from "./announcement.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";

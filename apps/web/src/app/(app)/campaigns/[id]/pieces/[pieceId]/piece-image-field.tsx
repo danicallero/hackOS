@@ -3,7 +3,7 @@
 import { CAMPAIGN_RENDER_IMAGE_MAX_BYTES } from "@hackos/shared/campaign-render";
 import type { CampaignAsset, CampaignRenderProblem } from "@hackos/shared/campaigns";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
@@ -27,6 +27,7 @@ const SHOWN = 12;
 
 export function PieceImageField({
   campaignId,
+  epoch,
   input,
   assetId,
   required,
@@ -35,6 +36,8 @@ export function PieceImageField({
   onChange,
 }: {
   campaignId: number;
+  /** Another value means that the piece starts from another version. */
+  epoch: number;
   input: PieceInput;
   assetId: number | undefined;
   required: boolean;
@@ -100,7 +103,7 @@ export function PieceImageField({
       )}
       {open && (
         <div id={`${id}-picker`}>
-          <ImagePicker campaignId={campaignId} chosen={assetId} onChoose={choose} />
+          <ImagePicker key={epoch} campaignId={campaignId} chosen={assetId} onChoose={choose} />
         </div>
       )}
     </fieldset>
@@ -171,6 +174,7 @@ function ImagePicker({
   );
 }
 
+/** Choosing another image, removing the language or starting from another version unmounts it. */
 function ImageUpload({
   campaignId,
   onUploaded,
@@ -182,6 +186,8 @@ function ImageUpload({
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const request = useRef<AbortController>(null);
+  useEffect(() => () => request.current?.abort(), []);
 
   async function upload(file: File) {
     setFailure(null);
@@ -189,11 +195,15 @@ function ImageUpload({
       setFailure(t("fileTooLarge", { maxMb: MAX_MB }));
       return;
     }
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
     setUploading(true);
     try {
-      onUploaded(await piecesApi.uploadImage(campaignId, file));
+      const asset = await piecesApi.uploadImage(campaignId, file, signal);
+      if (!signal.aborted) onUploaded(asset);
     } catch (err) {
-      setFailure(apiErrorText(err, t, t("uploadFailed")));
+      if (!signal.aborted) setFailure(apiErrorText(err, t, t("uploadFailed")));
     } finally {
       setUploading(false);
     }

@@ -21,12 +21,15 @@ export function ScheduleItemEditors({
   duplicatingItem,
   setDuplicatingItem,
   onSaved,
+  offerTranslations,
 }: {
   editingItem: PublicScheduleItem | null;
   setEditingItem: (item: PublicScheduleItem | null) => void;
   duplicatingItem: PublicScheduleItem | null;
   setDuplicatingItem: (item: PublicScheduleItem | null) => void;
   onSaved: () => void;
+  /** H50 */
+  offerTranslations?: (item: PublicScheduleItem) => void;
 }) {
   const { t, language } = useLocale();
   const { open: editOpen, value: edited, key: editKey } = useOverlayPresence(editingItem);
@@ -51,6 +54,7 @@ export function ScheduleItemEditors({
           scheduleId={edited.id}
           claim={edited.claimedBy}
           onAssigned={onSaved}
+          onSaved={offerTranslations}
           onSubmit={async (values) => {
             const updated = await logisticsApi.updateSchedule(edited.id, {
               ...cleanScheduleForm(values),
@@ -82,6 +86,7 @@ export function ScheduleItemEditors({
           submitLabel={t("scheduleDuplicateItem")}
           initial={scheduleDuplicateForm(duplicated, language, t)}
           initialSpeakers={duplicated.speakers}
+          onSaved={offerTranslations}
           onSubmit={async (values, pendingOwners, rsvp) => {
             const created = await logisticsApi.createSchedule({
               ...cleanScheduleForm(values),

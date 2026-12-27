@@ -4,8 +4,8 @@ import {
   type CampaignFormat,
 } from "@hackos/shared/campaign-render";
 import { expect } from "vitest";
-import type { Fitted } from "../src/blocks/canvas.js";
 import type { Box } from "../src/blocks/poster.js";
+import type { Fitted } from "../src/blocks/scene.js";
 import { type MeasuredFont, textWidth, wrappedLines } from "../src/blocks/text-fit.js";
 import type { CampaignTemplate } from "../src/templates/template.js";
 import { inside, overlap } from "./layout-checks.js";
@@ -62,7 +62,7 @@ export function unloadedWeights(html: string): string[] {
 /** When each leaving motion ends, in seconds. */
 export function endsOfMotion(html: string): number[] {
   const ends = [
-    ...html.matchAll(/(\d+)ms (?:linear|cubic-bezier\([^)]*\)) ([\d.]+)s forwards/g),
+    ...html.matchAll(/\b(\d{1,5})ms (?:linear|cubic-bezier\([^)]{1,60}\)) ([\d.]{1,8})s forwards/g),
   ].map(([, length, start]) => Number(length) / 1000 + Number(start));
   expect(ends.length).toBeGreaterThan(2);
   return ends;

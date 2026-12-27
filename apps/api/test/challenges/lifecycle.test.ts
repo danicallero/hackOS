@@ -23,14 +23,14 @@ async function createEnterprise(name = `ent-${crypto.randomUUID()}`): Promise<nu
 
 async function createOwnedChallenge(ownerUserId: number, visibility = "hidden"): Promise<number> {
   const enterpriseId = await createEnterprise();
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterpriseId, ownerUserId],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterpriseId,
+    ownerUserId,
+  ]);
   const challenge = await pool.query(
-    `INSERT INTO challenges (author, title, description, visibility)
+    `INSERT INTO challenges (enterprise_id, title, description, visibility)
      VALUES ($1, 'Owned Challenge', 'Draft details', $2) RETURNING id`,
-    [sponsor.rows[0].id, visibility],
+    [enterpriseId, visibility],
   );
   return challenge.rows[0].id;
 }
@@ -79,14 +79,10 @@ describe("challenge lifecycle (H43-H45)", () => {
     const publicBefore = await server.inject({ method: "GET", url: "/api/public/challenges" });
     expect(publicBefore.json().items).toHaveLength(0);
 
-    const author = await pool.query(
-      `SELECT s.enterprise_id
-         FROM challenges c
-         JOIN sponsors s ON s.id = c.author
-        WHERE c.id = $1`,
-      [created.json().id],
-    );
-    expect(author.rows[0].enterprise_id).toBe(enterpriseId);
+    const owner = await pool.query(`SELECT enterprise_id FROM challenges WHERE id = $1`, [
+      created.json().id,
+    ]);
+    expect(owner.rows[0].enterprise_id).toBe(enterpriseId);
 
     const versions = await pool.query(`SELECT count(*)::int AS n FROM challenge_versions`);
     expect(versions.rows[0].n).toBe(1);

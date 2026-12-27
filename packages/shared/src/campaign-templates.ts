@@ -21,8 +21,8 @@ export interface CampaignTemplateSpec {
   /** Fields that are a whole number from 1 to this, written in digits. */
   fieldMaxNumber?: Readonly<Record<string, number>>;
   /**
-   * What the piece tells the public just by existing (H60). The request has to say it is
-   * already public (`confirmedPublic`), or there is no render.
+   * What the piece tells the public just by existing (H60). The request has to say whether
+   * it is public already (`confirmedPublic` or `notPublicYet`), or there is no render.
    */
   reveals?: readonly CampaignPublicFact[];
   /** The same, only when the request fills the field. */
@@ -67,7 +67,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   "brand-sheet": {
     id: "brand-sheet",
-    version: 2,
+    version: 1,
     requiredFields: [],
     optionalFields: [],
   },
@@ -251,23 +251,6 @@ export const CAMPAIGN_TEMPLATES = {
     fieldValues: {
       illustration: ["lighthouse", "compass", "crab", "shrimp", "seagull", "bus"],
     },
-  },
-  "places-left": {
-    id: "places-left",
-    version: 1,
-    requiredFields: ["count"],
-    optionalFields: ["status", "before", "after", "dates", "place", "cta", "qr"],
-    optionalImages: ["photo"],
-    fieldMaxLength: {
-      status: 32,
-      before: 20,
-      after: 24,
-      dates: 28,
-      place: 48,
-      cta: 24,
-      qr: 120,
-    },
-    fieldMaxNumber: { count: 9999 },
   },
 } as const satisfies Record<string, CampaignTemplateSpec>;
 

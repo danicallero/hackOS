@@ -3,7 +3,12 @@
 // H53: what the audit sentences need to know about whoever reads them.
 
 import type { AuditFacts, AuditRef } from "@hackos/shared/audit-about";
-import type { AuditNames, AuditReader, AuditWords } from "@hackos/shared/audit-sentence";
+import {
+  type AuditNames,
+  type AuditReader,
+  type AuditWords,
+  auditArea,
+} from "@hackos/shared/audit-sentence";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { intlLocales, joinNames } from "@hackos/shared/intl";
 import en from "@hackos/shared/locales/en/audit.json";
@@ -12,7 +17,7 @@ import gl from "@hackos/shared/locales/gl/audit.json";
 import { useMemo } from "react";
 import { capabilityTitle } from "./capability-presentation";
 import { formatEventDate } from "./datetime";
-import { type MessageKey, useLocale } from "./i18n";
+import { type MessageKey, type Translate, useLocale } from "./i18n";
 import { useSessionContext } from "./session";
 import type { Language } from "./types";
 
@@ -32,20 +37,27 @@ const STEP_KEYS: Record<string, MessageKey> = {
   completion: "onboardingStepCompletion",
 };
 
+export function auditReader(names: AuditNames, t: Translate, language: Language): AuditReader {
+  return {
+    words: AUDIT_WORDS[language],
+    names,
+    date: (iso) => formatEventDate(iso, language, "dateTime"),
+    number: (value) => value.toLocaleString(intlLocales(language)),
+    list: (items) => joinNames(language, items),
+    capability: (key) => capabilityTitle(key, t),
+    step: (key) => (STEP_KEYS[key] ? t(STEP_KEYS[key]) : ""),
+  };
+}
+
 export function useAuditReader(names: AuditNames): AuditReader {
   const { t, language } = useLocale();
-  return useMemo(
-    () => ({
-      words: AUDIT_WORDS[language],
-      names,
-      date: (iso) => formatEventDate(iso, language, "dateTime"),
-      number: (value) => value.toLocaleString(intlLocales(language)),
-      list: (items) => joinNames(language, items),
-      capability: (key) => capabilityTitle(key, t),
-      step: (key) => (STEP_KEYS[key] ? t(STEP_KEYS[key]) : ""),
-    }),
-    [t, language, names],
-  );
+  return useMemo(() => auditReader(names, t, language), [t, language, names]);
+}
+
+/** The part of hackOS an entry belongs to; "" when it has none any more. */
+export function auditAreaLabel(row: AuditFacts, reader: AuditReader): string {
+  const area = auditArea(row.entity_type);
+  return area ? reader.words.areas[area] : "";
 }
 
 /** Where a person or a thing opens; null when it has no page or this reader may not open it. */

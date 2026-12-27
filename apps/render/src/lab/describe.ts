@@ -4,6 +4,7 @@ import {
   type CampaignPublicFact,
 } from "@hackos/shared/campaign-render";
 import { LANGS, type Language } from "@hackos/shared/locale";
+import { VIDEO_FPS } from "../engine.js";
 import type { CampaignTemplate } from "../templates/template.js";
 
 export interface LabField {
@@ -28,12 +29,14 @@ export interface LabTemplate {
   images: LabImage[];
   reveals: readonly CampaignPublicFact[];
   stillAtSeconds: number;
+  durationSeconds: number;
 }
 
 export interface LabCatalog {
   templates: LabTemplate[];
   formats: Record<string, CampaignFormat>;
   locales: readonly Language[];
+  framesPerSecond: number;
 }
 
 /** "infoLabel" becomes "Info label", so a template without samples opens with words in it. */
@@ -67,6 +70,7 @@ export function describeTemplate(template: CampaignTemplate): LabTemplate {
     })),
     reveals: template.reveals ?? [],
     stillAtSeconds: template.stillAtSeconds,
+    durationSeconds: template.durationSeconds,
   };
 }
 
@@ -74,4 +78,5 @@ export const describeCatalog = (templates: Iterable<CampaignTemplate>): LabCatal
   templates: [...templates].map(describeTemplate),
   formats: CAMPAIGN_FORMATS,
   locales: LANGS,
+  framesPerSecond: VIDEO_FPS,
 });

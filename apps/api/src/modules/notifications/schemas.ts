@@ -1,3 +1,4 @@
+import { AUDIT_HISTORIES, type AuditHistoryKind } from "@hackos/shared/audit-about";
 import { AUDIT_AREAS } from "@hackos/shared/audit-events";
 import { z } from "zod";
 
@@ -137,7 +138,20 @@ export const announcementTranslateBodySchema = z.object({
   targetLanguages: z.array(announcementLanguageSchema).min(1),
 });
 
-export const auditQuerySchema = z.object({
+/** "role:3", or "settings" alone. */
+const auditAboutSchema = z
+  .string()
+  .regex(/^(?:settings|[a-z]+:\d{1,9})$/)
+  .transform((value, context): { kind: AuditHistoryKind; id: string | null } => {
+    const [kind = "", id = null] = value.split(":");
+    if (Object.hasOwn(AUDIT_HISTORIES, kind) && (kind === "settings") === (id === null))
+      return { kind: kind as AuditHistoryKind, id };
+    context.addIssue({ code: "custom", message: "Nothing with this name has a history" });
+    return z.NEVER;
+  });
+
+const auditFilters = {
+  about: auditAboutSchema.optional(),
   requestId: z.string().uuid().optional(),
   entityType: z.string().optional(),
   entityId: z.string().optional(),
@@ -161,9 +175,17 @@ export const auditQuerySchema = z.object({
     .optional(),
   dateFrom: z.iso.datetime({ offset: true }).optional(),
   dateTo: z.iso.datetime({ offset: true }).optional(),
+  /** Permissions, exports, deletions and edition changes. */
+  sensitive: z.stringbool().optional(),
+};
+
+export const auditQuerySchema = z.object({
+  ...auditFilters,
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
+
+export const auditExportSchema = z.object(auditFilters);
 
 export const auditIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),

@@ -44,14 +44,9 @@ const brand = {
   logos: {},
   characters: {},
   illustrations: {},
-  sequences: {},
   partners: {},
   mark: { source: { from: "brand-dir", path: "mark.png" }, width: 1, height: 1 },
-  fonts: {
-    display: { family: "Arvo", files: [] },
-    text: { family: "Inter", files: [] },
-    heavy: { family: "Inter", files: [] },
-  },
+  fonts: { display: { family: "Arvo", files: [] }, text: { family: "Inter", files: [] } },
 } as unknown as BrandLibrary;
 
 type Render = (job: EngineJob, signal: AbortSignal) => Promise<void>;
@@ -319,7 +314,7 @@ describe("a caller that leaves", () => {
 
 describe("a render that goes wrong", () => {
   it("says it ran out of time", async () => {
-    await start({ timeoutMs: 1000 });
+    await start({ timeoutMs: 4000 });
     await untilReady();
     play = drawForever;
     const { events, file } = await readAnswer(await post({ request }));

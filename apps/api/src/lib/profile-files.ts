@@ -20,6 +20,11 @@ export function campaignFilesPrefix(campaignId: number): string {
   return `campaigns/${campaignId}/`;
 }
 
+/** Every try of a render stores its file here, at an address of its own. */
+export function renderFilesPrefix(campaignId: number, renderId: number): string {
+  return `${campaignFilesPrefix(campaignId)}render-${renderId}/`;
+}
+
 export const UPLOAD_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024;
 
 export function fieldUploadMaxBytes(field: { max_file_size_mb?: number | null }): number {
