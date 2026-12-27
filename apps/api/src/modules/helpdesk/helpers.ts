@@ -308,8 +308,7 @@ const CHOOSABLE_CHALLENGE = `c.is_test_account = false AND c.event_key = current
   AND (c.visibility = 'visible'
     OR EXISTS (
       SELECT 1 FROM sponsors own
-        JOIN sponsors author ON author.enterprise_id = own.enterprise_id
-       WHERE own.user_id = $1 AND author.id = c.author))`;
+       WHERE own.user_id = $1 AND own.enterprise_id = c.enterprise_id))`;
 
 /** H65 */
 async function eventChallengeOptions(

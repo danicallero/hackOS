@@ -61,6 +61,8 @@ agreement first. Add next to the migration, with its name:
   migration would refuse, `NOTE:` for what it settles, and a last `RESULT:`.
 - `db/planned-stops/NNNN_name.undo.sql`: rebuilds the previous schema from the
   new one, keeps what was written since, and deletes the row of `_migrations`.
+  A later migration that drops something this file creates again needs its row
+  deleted here too, or it would not run after the next deploy.
 
 The deploy finds the second file in the image and does the stop, the dump and the
 way back ([Parada planificada](../deploy/README.md#parada-planificada)). The
