@@ -1,3 +1,4 @@
+import type { CampaignAudience } from "@hackos/shared/campaign-audience";
 import type { CampaignEmail, CampaignEmailContent } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { expect } from "vitest";
@@ -13,6 +14,13 @@ export const mail = (change: Partial<CampaignEmailContent> = {}): CampaignEmailC
   ...change,
 });
 
+/** Nobody is a mentor unless a test makes them one. */
+export const MENTORS: CampaignAudience = {
+  version: 1,
+  include: [{ type: "attendance", kinds: ["mentor"] }],
+  exclude: [],
+};
+
 export function emailWorld(getApp: ReturnType<typeof useTestApp>) {
   const world = deliveryWorld(getApp);
   const { call, producerWithPiece, createApprover, uploaded, create, approve } = world;
@@ -22,10 +30,14 @@ export function emailWorld(getApp: ReturnType<typeof useTestApp>) {
     path: string,
     email: Partial<Record<Language, CampaignEmailContent | null>>,
     basedOn = 1,
-  ) => call(headers, "PATCH", path, { basedOn, email });
+    audience?: CampaignAudience,
+  ) => call(headers, "PATCH", path, { basedOn, email, audience });
 
-  /** A draft with an image, and `email` saved as its revision 2. */
-  async function withEmail(email?: (assetId: number) => CampaignEmail) {
+  /** A draft with an image, and `email` and its audience saved as its revision 2. */
+  async function withEmail(
+    email?: (assetId: number) => CampaignEmail,
+    audience: CampaignAudience | null = MENTORS,
+  ) {
     const context = { ...(await producerWithPiece()), ...(await createApprover()) };
     const { headers, id } = context;
     const file = await uploaded(headers, id);
@@ -34,13 +46,16 @@ export function emailWorld(getApp: ReturnType<typeof useTestApp>) {
     const content = email?.(file.id) ?? {
       es: mail({ subject: "Inscripciones abiertas", body: `Hola\n\n![Cartel](asset:${file.id})` }),
     };
-    const saved = await save(headers, path, content);
+    const saved = await call(headers, "PATCH", path, { basedOn: 1, email: content, audience });
     expect(saved.statusCode, saved.body).toBe(200);
     return { ...context, file, path, deliveryId, content };
   }
 
-  async function withApprovedEmail(email?: (assetId: number) => CampaignEmail) {
-    const context = await withEmail(email);
+  async function withApprovedEmail(
+    email?: (assetId: number) => CampaignEmail,
+    audience?: CampaignAudience,
+  ) {
+    const context = await withEmail(email, audience);
     const res = await approve(context.approverHeaders, context.path, 2);
     expect(res.statusCode, res.body).toBe(200);
     return context;

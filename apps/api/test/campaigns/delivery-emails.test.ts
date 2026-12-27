@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { emailWorld, mail } from "./email-fixtures.js";
+import { emailWorld, MENTORS, mail } from "./email-fixtures.js";
 import { mp4 } from "./files.js";
 import { auditRows, reason, whileCampaignIsLocked } from "./fixtures.js";
 import type { Headers } from "./render-fixtures.js";
@@ -37,7 +37,7 @@ describe("what an email delivery says (H52, #1420)", () => {
 
     const audit = await auditRows(deliveryId, "campaign_delivery");
     expect(audit.slice(1)).toMatchObject([
-      { actor_id: producer, changed_fields: ["email.es"] },
+      { actor_id: producer, changed_fields: ["email.es", "audience"] },
       { changed_fields: ["email.en"], after: { revision: 3 } },
       { changed_fields: ["email.es"], after: { revision: 4 } },
     ]);
@@ -130,7 +130,7 @@ describe("approving an email (H52, H53, #1420)", () => {
 
     const { id: textOnly } = await create(headers, id, [], "email");
     const textPath = `/${id}/deliveries/${textOnly}`;
-    await save(headers, textPath, { gl: mail() });
+    await save(headers, textPath, { gl: mail() }, 1, MENTORS);
     expect((await approve(approverHeaders, textPath, 2)).statusCode).toBe(200);
   });
 

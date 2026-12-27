@@ -12,6 +12,8 @@ export type NotificationChannel = "in_app" | "email" | "push";
 export const QUEUE_CATEGORY = "queue";
 export const REMINDER_CATEGORY = "schedule";
 export const CHALLENGE_CATEGORY = "challenge";
+/** Email only, and only for people who turned it on: no other default applies (H51, #1420). */
+export const PROMOTIONAL_CATEGORY = "promotional";
 
 /** Categories whose email is off while a mobile device is registered. */
 export const EMAIL_OPT_IN_CATEGORIES = [QUEUE_CATEGORY, REMINDER_CATEGORY, CHALLENGE_CATEGORY];
@@ -35,6 +37,7 @@ export function channelEnabled(
   const override = state.overrides.find(
     (row) => row.category === category && row.channel === channel,
   );
+  if (category === PROMOTIONAL_CATEGORY) return channel === "email" && override?.enabled === true;
   if (channel === "email" && state.emailOptInCategories.includes(category)) {
     // Queue notices always reach someone: without a device email can't be turned off.
     if (state.mandatoryCategories.includes(category) && !state.hasPushDevice) return true;

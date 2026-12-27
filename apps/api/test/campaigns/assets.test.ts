@@ -204,6 +204,31 @@ describe("campaign uploads (H53, #1420)", () => {
     expect(await uploaded(headers, id, { bytes })).toMatchObject({ width: 30, height: 40 });
   });
 
+  it.each([
+    "jpeg",
+    "png",
+    "webp",
+  ] as const)("keeps nothing a camera wrote in a %s (H54)", async (format) => {
+    const { headers, id } = await editorWithCampaign();
+    const bytes = await sharp(await png(40, 30))
+      .toFormat(format)
+      .withIccProfile("p3")
+      .withExif({ IFD0: { Make: "Example" }, IFD3: { GPSLatitude: "1/1 2/1 3/1" } })
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    expect((await sharp(bytes).metadata()).exif).toBeDefined();
+    const asset = await uploaded(headers, id, { bytes });
+    expect(asset).toMatchObject({ width: 30, height: 40 });
+    const file = await call(headers, "GET", `/${id}/assets/${asset.id}/file`);
+    expect([asset.sizeBytes, asset.sha256]).toEqual([
+      file.rawPayload.length,
+      sha256(file.rawPayload),
+    ]);
+    const stored = await sharp(file.rawPayload).metadata();
+    expect(stored).toMatchObject({ format, width: 30, height: 40, icc: expect.any(Buffer) });
+    expect([stored.exif, stored.xmp, stored.iptc]).toEqual([undefined, undefined, undefined]);
+  });
+
   it("refuses what is not one of its types, whatever it is called", async () => {
     const { headers, id } = await editorWithCampaign();
     const pngHead = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

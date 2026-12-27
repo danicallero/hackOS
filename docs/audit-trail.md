@@ -23,7 +23,7 @@ withdrawing from the waitlist. Those change what organizers act on.
 
 Consent is the other exception. A person's own change is audited when it grants or
 withdraws consent to share their data: directory visibility, sharing their CV,
-publishing as a helper or mentor, and declining networking in onboarding
+publishing as a helper or mentor, allowing or stopping promotional email, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
 from the member who held it is audited on that member.
 
@@ -113,7 +113,9 @@ piece, the version, the language, the format and the output. Delivery changes an
 approvals (`campaign_delivery`) keep the campaign, the kind, the status, the
 revision, the ids of the files and whether the approver confirmed a result that was not
 public, never the name; an edit of an email names the languages it changed, never their
-text, and a test send keeps how many people and messages, never the addresses.
+text, and a test send keeps how many people and messages, never the addresses. Starting and stopping a campaign send, and opening the
+list of who would receive it (`send_started`, `send_stopped`, `recipients_viewed`), keep
+only numbers and, for a stop, the reason.
 
 `source` says where it came from: `app` when the request comes from the mobile app, `web` or
 `admin` from the website, `system`, `device`, or the kind of link.

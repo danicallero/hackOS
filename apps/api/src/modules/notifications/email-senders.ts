@@ -1,6 +1,11 @@
 import type { EmailPayload } from "./templates.js";
 
-type EmailSender = (userId: number, payload: EmailPayload) => Promise<void>;
+/** `isLast`: the row is not tried again if this attempt fails. */
+type EmailSender = (
+  userId: number,
+  payload: EmailPayload,
+  attempt: { isLast: boolean },
+) => Promise<void>;
 
 /** The outbox category of what somebody tries out before sending it, which has its own lane. */
 export const EMAIL_TEST_CATEGORY = "campaign.test";

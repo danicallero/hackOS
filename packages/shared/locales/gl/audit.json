@@ -20,7 +20,9 @@
       "secondary_email_admin_set": "{actor} púxolle un segundo correo a {person}",
       "secondary_email_link_requested": "{actor} pediu vincular outro correo",
       "secondary_email_verification_requested": "{actor} pediu verificar outro correo",
-      "secondary_email_verified": "{actor} verificou outro correo"
+      "secondary_email_verified": "{actor} verificou outro correo",
+      "promotional_mail.allowed": "{actor} permitiu o correo promocional de {person}",
+      "promotional_mail.stopped": "{actor} desactivou o correo promocional de {person}"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retirou contido do perfil público de {person}",
@@ -581,7 +583,10 @@
       "approved": "{actor} aprobou a entrega {thing}",
       "approval_withdrawn": "{actor} retirou a aprobación da entrega {thing}",
       "canceled": "{actor} cancelou a entrega {thing}",
-      "test_requested": "{actor} enviou unha proba do correo {thing}"
+      "test_requested": "{actor} enviou unha proba do correo {thing}",
+      "recipients_viewed": "{actor} mirou quen recibe o correo {thing}",
+      "send_started": "{actor} enviou o correo {thing}",
+      "send_stopped": "{actor} detivo o envío do correo {thing}"
     }
   },
   "self": {
@@ -593,7 +598,9 @@
       "user.photo_removed": "{actor} quitou a súa foto",
       "user.photo_updated": "{actor} cambiou a súa foto",
       "account_removal_cancelled": "{actor} cancelou a eliminación da súa conta",
-      "removal_pin_requested": "{actor} pediu un código para eliminar a súa conta"
+      "removal_pin_requested": "{actor} pediu un código para eliminar a súa conta",
+      "promotional_mail.allowed": "{actor} permitiu o correo promocional",
+      "promotional_mail.stopped": "{actor} desactivou o correo promocional"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} cambiou a visibilidade do seu perfil público"
@@ -1064,7 +1071,10 @@
     "campaignId": "Campaña",
     "objective": "Obxectivo",
     "pieceId": "Peza",
-    "version": "Versión"
+    "version": "Versión",
+    "leftOut": "Fóra do envío",
+    "notSent": "Sen enviar",
+    "promotionalMail": "Correo promocional"
   },
   "values": {
     "draft": "borrador",
