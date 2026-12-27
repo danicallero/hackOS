@@ -195,10 +195,6 @@ function EnterpriseRecord({
           backHref={backHref}
           backLabel={backLabel}
           embedded={embedded}
-          about={<EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />}
-          properties={
-            <EnterpriseProperties enterprise={enterprise} canManage={canManage} onSaved={refetch} />
-          }
         />
         {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
       </HeroBackdrop>
@@ -206,6 +202,14 @@ function EnterpriseRecord({
         <EnterpriseOverview
           enterprise={enterprise}
           canManage={canManage}
+          about={
+            (enterprise.description_i18n ?? enterprise.description) ? (
+              <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
+            ) : undefined
+          }
+          properties={
+            <EnterpriseProperties enterprise={enterprise} canManage={canManage} onSaved={refetch} />
+          }
           onAddDescription={() => setDialog("description")}
           members={
             <MembersCard

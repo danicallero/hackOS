@@ -308,7 +308,7 @@ describe("RoleEditor capabilities", () => {
     search = new URLSearchParams();
   });
 
-  it("lists what the role allows first and names the lower roles an inherit depends on", () => {
+  it("keeps an allowed permission under its category and names the lower roles an inherit depends on", () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -346,11 +346,9 @@ describe("RoleEditor capabilities", () => {
     });
 
     const text = container.textContent ?? "";
-    expect(text.indexOf("capabilitiesAllowedByRole")).toBeLessThan(
+    // Allowed or not, a permission stays under its category.
+    expect(text.indexOf("capabilityGroupProgramme")).toBeLessThan(
       text.indexOf("capabilityDescriptionTvControl"),
-    );
-    expect(text.indexOf("capabilityDescriptionTvControl")).toBeLessThan(
-      text.indexOf("helpDeskTitle"),
     );
     expect(text).toContain("capabilityDescriptionUsersReadcapabilityInheritedFrom");
     expect(text).not.toContain("Leads");

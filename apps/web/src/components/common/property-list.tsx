@@ -59,20 +59,23 @@ function useCloseUnchanged() {
 
 const CompactContext = createContext(false);
 
+/** A list in a side column titles itself, so its rule sits level with the column beside it. */
+export const SideColumn = createContext<false | Beside>(false);
+
+/** What heads the column beside a list: a section heading, or a 36px search toolbar over a list. */
+export type Beside = "section" | "toolbar";
+
 /** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
-  heading = false,
   fold = true,
   stacked = false,
   compact = false,
   className,
   children,
 }: {
-  /** Only read aloud unless `heading`. */
+  /** Only read aloud: a side column shows the shared "Properties" title instead. */
   title: string;
-  /** Shows the title level with the controls beside it, so the first property meets the first row. */
-  heading?: boolean;
   fold?: boolean;
   stacked?: boolean;
   /** Read-only facts inside a row or panel: text size comes from the parent. */
@@ -81,6 +84,7 @@ export function PropertyList({
   children: ReactNode;
 }) {
   const { t } = useLocale();
+  const beside = useContext(SideColumn);
   const [expanded, setExpanded] = useState(false);
   const [editors] = useState(() => new Set<InlineTextFormHandle>());
   const rows = Children.toArray(children).filter(Boolean);
@@ -91,9 +95,14 @@ export function PropertyList({
       // A size container cannot be a subgrid, which compact lists use to share columns.
       className={cn("min-w-0", !compact && "@container/properties", className)}
     >
-      {heading && (
-        <div data-panel-heading="" className="mb-1 border-b pb-3">
-          <h2 className="flex min-h-control items-center type-section-title">{title}</h2>
+      {beside && (
+        <div
+          data-panel-heading=""
+          className={cn("border-b", beside === "toolbar" ? "mb-1 pb-3" : "mb-2 pb-2")}
+        >
+          <h2 className="flex min-h-control items-center type-section-title">
+            {t("propertiesTitle")}
+          </h2>
         </div>
       )}
       <CompactContext.Provider value={compact}>

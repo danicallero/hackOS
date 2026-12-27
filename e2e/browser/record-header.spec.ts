@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
-import { expectColumnsLevel, expectHeaderLevel, expectPanelLevel } from "./record-alignment";
+import { expectColumnsLevel, expectHeaderLevel } from "./record-alignment";
 
 // docs/ui-standard.md §1: no record's picture is shorter than its text.
 const text = (en: string) => ({ en, es: en, gl: en });
@@ -128,5 +128,5 @@ test("a project's columns start at the same height (H18, H55)", async ({ page })
 test("a challenge's prizes are level with its description (H45, H55)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/challenge/1");
-  await expectPanelLevel(page, "challenge");
+  await expectColumnsLevel(page, "challenge");
 });

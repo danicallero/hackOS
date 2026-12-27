@@ -9,6 +9,7 @@ import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { editableTableCellProps } from "@/components/common/editable-table-grid";
 import { InfoHint } from "@/components/common/info-hint";
 import { Modal } from "@/components/common/modal";
+import { PageSection } from "@/components/common/page-section";
 import {
   DateProperty,
   DialogProperty,
@@ -17,6 +18,7 @@ import {
   Property,
   PropertyList,
   SelectProperty,
+  SideColumn,
   TextProperty,
 } from "@/components/common/property-list";
 import { PublicationProperties } from "@/components/common/publication-properties";
@@ -702,12 +704,10 @@ function PropertyListDemo({
   locked = false,
   stacked = false,
   fold = true,
-  heading = false,
 }: {
   locked?: boolean;
   stacked?: boolean;
   fold?: boolean;
-  heading?: boolean;
 }) {
   const { t } = useLocale();
   const [status, setStatus] = useState<string | null>("confirmed");
@@ -718,7 +718,6 @@ function PropertyListDemo({
       title={t("propertiesTitle")}
       stacked={stacked}
       fold={fold}
-      heading={heading}
       className="w-full max-w-sm"
     >
       <SelectProperty
@@ -905,6 +904,22 @@ function LevelRecords({ level = true }: { level?: boolean }) {
   );
 }
 
+function SideRecord({ titled = true }: { titled?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="grid w-full grid-cols-2 items-start gap-4">
+      <PageSection prominent title={t("descriptionLabel")}>
+        <p className="text-sm">{t("designSystemSampleSentence")}</p>
+      </PageSection>
+      <SideColumn value={titled && "section"}>
+        <PropertyList title={t("propertiesTitle")} fold={false}>
+          <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
+        </PropertyList>
+      </SideColumn>
+    </div>
+  );
+}
+
 /** Without `glyphs`, the same values with nothing that says which ones can be changed. */
 function EditableValues({ glyphs = true }: { glyphs?: boolean }) {
   const { t } = useLocale();
@@ -973,8 +988,8 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
   purpose: "dsDocPropertyListPurpose",
   usage: "dsDocPropertyListUsage",
   accessibility: "dsDocPropertyListA11y",
-  playground: ({ stacked, fold, heading }) => (
-    <PropertyListDemo stacked={stacked === true} fold={fold === true} heading={heading === true} />
+  playground: ({ stacked, fold }) => (
+    <PropertyListDemo stacked={stacked === true} fold={fold === true} />
   ),
   preview: (
     <Preview>
@@ -1003,7 +1018,6 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("title", "string", "dsPropPropertyListTitle"),
-    booleanProp("heading", "dsPropPropertyListHeading"),
     prop("fold", "boolean", "dsPropPropertyListFold", "true"),
     booleanProp("stacked", "dsPropPropertyListStacked"),
     { ...booleanProp("compact", "dsPropPropertyListCompact"), fixed: true },
@@ -1107,6 +1121,11 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       rule: "dsRulePropertyLevel",
       do: { text: "dsRulePropertyLevelDo", demo: <LevelRecords /> },
       dont: { text: "dsRulePropertyLevelDont", demo: <LevelRecords level={false} /> },
+    },
+    {
+      rule: "dsRulePropertySide",
+      do: { text: "dsRulePropertySideDo", demo: <SideRecord /> },
+      dont: { text: "dsRulePropertySideDont", demo: <SideRecord titled={false} /> },
     },
     {
       do: { text: "dsDocPropertyListDo1", demo: <BlankProperty /> },

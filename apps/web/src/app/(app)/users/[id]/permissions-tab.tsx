@@ -25,7 +25,11 @@ import { useRoles } from "@/hooks/use-roles";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { capabilityTitle, roleSummary } from "@/lib/capability-presentation";
+import {
+  capabilityTitle,
+  filterCapabilityGroups,
+  roleSummary,
+} from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { rolesApi } from "@/lib/roles-api";
@@ -170,11 +174,22 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         {user.capabilities.length === 0 ? (
           <EmptyState art="locked" inline title={t("noCapabilities")} />
         ) : (
-          <ul className="grid gap-x-(--space-within-section) gap-y-2 text-sm sm:grid-cols-2">
-            {user.capabilities.map((c) => (
-              <li key={c}>{capabilityTitle(c, t)}</li>
-            ))}
-          </ul>
+          <div className="space-y-(--space-within-section)">
+            {filterCapabilityGroups("", t).map((group) => {
+              const held = group.capabilities.filter((c) => user.capabilities.includes(c));
+              if (held.length === 0) return null;
+              return (
+                <div key={group.label} className="space-y-2">
+                  <h3 className="type-subheading">{t(group.label)}</h3>
+                  <ul className="grid gap-x-(--space-within-section) gap-y-2 text-sm sm:grid-cols-2">
+                    {held.map((c) => (
+                      <li key={c}>{capabilityTitle(c, t)}</li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
         )}
       </PageSection>
     </div>
