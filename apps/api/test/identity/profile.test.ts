@@ -742,24 +742,10 @@ describe("self-service account removal (H54)", () => {
       emailVerified: false,
     });
     await addCredentialPassword(user);
-    const { rows: enterpriseRows } = await pool.query(
-      `INSERT INTO enterprises (name) VALUES ($1) RETURNING id`,
-      [`Removal invite redemption ${user}`],
-    );
-    const { rows: enterpriseLinks } = await pool.query(
-      `INSERT INTO enterprise_invite_links (token, enterprise_id)
-       VALUES ($1, $2) RETURNING id`,
-      [`removal-enterprise-link-${user}`, enterpriseRows[0].id],
-    );
     const { rows: userLinks } = await pool.query(
       `INSERT INTO user_invite_links (token, kind)
        VALUES ($1, 'participant') RETURNING id`,
       [`removal-user-link-${user}`],
-    );
-    await pool.query(
-      `INSERT INTO enterprise_invite_link_redemptions (link_id, user_id, email, name)
-       VALUES ($1, $2, $3, 'Invited Unassigned')`,
-      [enterpriseLinks[0].id, user, email],
     );
     await pool.query(
       `INSERT INTO user_invite_link_redemptions (link_id, user_id, email, name)
@@ -785,22 +771,8 @@ describe("self-service account removal (H54)", () => {
 
     await expectSelfDeletion(a, user, "invited-delete");
     expect(
-      (
-        await pool.query(`SELECT 1 FROM enterprise_invite_link_redemptions WHERE user_id = $1`, [
-          user,
-        ])
-      ).rowCount,
-    ).toBe(0);
-    expect(
       (await pool.query(`SELECT 1 FROM user_invite_link_redemptions WHERE user_id = $1`, [user]))
         .rowCount,
-    ).toBe(0);
-    expect(
-      (
-        await pool.query(`SELECT 1 FROM enterprise_invite_link_redemptions WHERE email = $1`, [
-          email,
-        ])
-      ).rowCount,
     ).toBe(0);
     expect(
       (await pool.query(`SELECT 1 FROM user_invite_link_redemptions WHERE email = $1`, [email]))

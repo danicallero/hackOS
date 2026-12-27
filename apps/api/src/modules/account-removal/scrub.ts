@@ -308,11 +308,6 @@ export async function scrubRelationships(
   await client.query(`DELETE FROM submissions WHERE user_id = $1`, [userId]);
   // The FK becomes NULL on user deletion, which would strand the denormalized details.
   await client.query(
-    `DELETE FROM enterprise_invite_link_redemptions
-      WHERE user_id = $1`,
-    [userId],
-  );
-  await client.query(
     `DELETE FROM user_invite_link_redemptions
       WHERE user_id = $1`,
     [userId],
@@ -348,9 +343,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE user_roles SET assigned_by = NULL WHERE assigned_by = $1`, [userId]);
   await client.query(`UPDATE universities SET proposed_by = NULL WHERE proposed_by = $1`, [userId]);
   await client.query(`UPDATE university_degrees SET proposed_by = NULL WHERE proposed_by = $1`, [
-    userId,
-  ]);
-  await client.query(`UPDATE enterprise_invite_links SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
   await client.query(`UPDATE user_invite_links SET created_by = NULL WHERE created_by = $1`, [
@@ -401,18 +393,6 @@ export async function scrubRelationships(
   await client.query(
     `UPDATE sponsor_activities SET speaker_user_ids = array_remove(speaker_user_ids, $1)
       WHERE $1 = ANY(speaker_user_ids)`,
-    [userId],
-  );
-  // Nothing writes these versions any more; erase what earlier releases stored until #2045 drops them.
-  await client.query(`UPDATE sponsor_activity_versions SET editor_id = NULL WHERE editor_id = $1`, [
-    userId,
-  ]);
-  await client.query(
-    `UPDATE sponsor_activity_versions
-        SET snapshot = jsonb_set(snapshot, '{speaker_user_ids}', COALESCE(
-              (SELECT jsonb_agg(v) FROM jsonb_array_elements(snapshot->'speaker_user_ids') v
-                WHERE v <> to_jsonb($1::int)), '[]'::jsonb))
-      WHERE snapshot->'speaker_user_ids' @> to_jsonb($1::int)`,
     [userId],
   );
   await client.query(

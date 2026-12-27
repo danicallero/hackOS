@@ -64,15 +64,16 @@ const projectRoots = [
 const projectTokens =
   /devpost|project[ /_-]+import|imported (?:project|participant|email)|apiError_project_locked|import operators|teamDetailLinkHint|projects:import|PROJECTS_IMPORT|\/api\/projects\/imports|projectReconciliation|projectPossibleTeamSize|projectResolveIdentities|projectIdentityReview|projectParticipantsDiffer|projectUseInternal|projectLinkConsequences|provideBothCsvExports|importDeniedDesc|resolveImports/gi;
 // H54: removing or anonymizing an account deletes its row, so `account_state` alone says whether it
-// is live. The column waits for its drop (#2045).
+// is live. Migration 1045 dropped the column.
 const migrationTests = new Set([
-  "apps/api/test/migrations.test.ts",
   "apps/api/test/edition-settings-migration.test.ts",
+  "apps/api/test/migrations.test.ts",
+  "apps/api/test/retired-schema-migration.test.ts",
   "apps/api/test/rooms-one-row-migration.test.ts",
 ]);
 const retiredColumns = /\banonymized_?at\b/gi;
-// H45: `event_config` is a copy for the previous release that waits for its drop (#2045). The audit
-// log keeps it as an entity type, which is not SQL.
+// H45: migration 1045 dropped `event_config`. The audit log keeps it as an entity type, which is not
+// SQL.
 const retiredSettings =
   /\b(?:FROM|JOIN|INTO|UPDATE|TABLE|NULL::)\s*(?:public\.)?event_config\b|\bsettings_snapshot\b/gi;
 // H29, H35, H46: migration 1038 moved them to `rooms`.

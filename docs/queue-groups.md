@@ -124,9 +124,6 @@ all read it from there.
   function `room_change_queue()` does it, whoever moves the room.
 - Restoring a challenge version skips the capacity while its queue is shared.
 
-`challenges.max_in_waiting_area` is no longer read. It stays for the release
-that may have to be rolled back to (#2045).
-
 ## Invariants enforced in the database
 
 1. **A group never spans enterprises.** Every member challenge's owning

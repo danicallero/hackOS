@@ -151,10 +151,6 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
        VALUES ($1, 1, $2, $3, $4)`,
       [repo.rows[0].id, ek === "e1" ? 9001 : 9002, `example/${ek}`, userId],
     );
-    await c.query(`INSERT INTO enterprises (name, director_id) VALUES ($1, $2)`, [
-      `Org ${ek}`,
-      userId,
-    ]);
     await c.query(`INSERT INTO announcements (title, body, author_id) VALUES ('t', 'b', $1)`, [
       userId,
     ]);
