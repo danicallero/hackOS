@@ -130,7 +130,9 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   const tagsHeading = page.getByRole("heading", { name: "Tags" });
   const memberBox = await memberHeading.boundingBox();
   const tagsBox = await tagsHeading.boundingBox();
-  const companyDataBox = await companyData.locator(".max-w-3xl").boundingBox();
+  const companyDataBox = await page
+    .getByText("Autonomous systems for a more resilient, sustainable world.")
+    .boundingBox();
   if (!memberBox || !tagsBox || !companyDataBox)
     throw new Error("Company data or management sections have no geometry");
   expect(Math.abs(memberBox.x - tagsBox.x)).toBeLessThan(1);
