@@ -152,7 +152,8 @@ describe("sponsors template", () => {
     for (const format of Object.values(CAMPAIGN_FORMATS)) {
       const layout = sponsorsLayout(format, fields, 12);
       const { html } = compose(fields, ["logo1", "logo2"], format);
-      const sizes = [layout.title.size, layout.tag.size, layout.lead.size, fontSize(html, "cta")];
+      const drawn = [fontSize(html, "cta"), fontSize(html, "info-label")];
+      const sizes = [layout.title.size, layout.tag.size, layout.lead.size, ...drawn];
       for (const size of sizes) expect(size * layout.scale).toBeGreaterThanOrEqual(20);
     }
   });

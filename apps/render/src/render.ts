@@ -7,6 +7,7 @@ import {
   type CampaignPublicFact,
   type CampaignRenderRequest,
   type CampaignRenderResult,
+  campaignOutputFormat,
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
 import {
@@ -119,7 +120,7 @@ export async function composePiece(
   checkReveals(template, request);
   const images = await readImages(template, imagePaths ?? {});
 
-  const format = CAMPAIGN_FORMATS[request.format];
+  const format = campaignOutputFormat(CAMPAIGN_FORMATS[request.format], request.output);
   const stage = new BrandStage(brand, brandRoots);
   const html = template.compose({
     formatId: request.format,
@@ -143,7 +144,7 @@ export async function prepareRender(
   if (extname(target) !== `.${request.output}`) {
     throw new RenderRequestError(`The output path must end in .${request.output}`);
   }
-  const format = CAMPAIGN_FORMATS[request.format];
+  const format = campaignOutputFormat(CAMPAIGN_FORMATS[request.format], request.output);
   const identity = { id: template.id, version: template.version };
 
   return {

@@ -25,7 +25,6 @@ import {
   type InformationLayout,
   type Item,
   informationLayout,
-  itemsOf,
   LEAD_LINE,
   type Pane,
   TEXT,
@@ -89,14 +88,13 @@ function point(item: Item, index: number, pane: Pane, grid: Grid): string {
         </div></div>`;
 }
 
-function facade(input: TemplateInput, { facade: f }: InformationLayout): string {
+function facade(input: TemplateInput, { items, facade: f }: InformationLayout): string {
   const wall = {
     left: f.box.left + 14,
     top: f.top.top + f.top.height - 2,
     width: f.box.width - 28,
     height: (f.base.height ? f.base.top : f.box.top + f.box.height) - f.top.top - f.top.height + 4,
   };
-  const items = itemsOf(input.fields);
   return `<div id="wall" style="${at(wall)}"></div>
       ${galleryCut(input, f.top, 0, "cornice")}
       ${f.base.height ? galleryCut(input, f.base, GALLERY.base.from, "base") : ""}

@@ -272,7 +272,7 @@ archive or delete its asset first. A failed or canceled render is made again by 
   render was canceled in that same minute, the file goes when the campaign is deleted. The asset has `origin` `generated` and keeps the author.
   `made_with` keeps the brand files with their hashes and the engine version.
 - **Turns.** The next render is of whoever was served longest ago, so a long list delays the
-  others by one render each. A person can have 72 pending, two pieces in everything.
+  others by one render each. A person can have 84 pending, two pieces in everything.
 
 `error` holds a reason with its copy in the three languages: why it failed or was canceled,
 or what a queued one is waiting for.
@@ -807,7 +807,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
 | `campaign_template_changed` | 409 | The template has another version since the piece was saved; `currentVersion` |
-| `campaign_render_limit` | 409 | The person already has 72 renders pending |
+| `campaign_render_limit` | 409 | The person already has 84 renders pending |
 | `campaign_render_not_found` | 404 | The campaign has no such render |
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
 | `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |

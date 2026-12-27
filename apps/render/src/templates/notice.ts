@@ -10,6 +10,7 @@ import {
   huggedCard,
   img,
   LOCKUP,
+  legible,
   need,
   POSTER,
   px,
@@ -271,7 +272,7 @@ function onStreetlight(
 }
 
 /** Under the panel, one row: the facts over the address, the character and the QR code. */
-function rowBelow(fields: Record<string, string>, { safe, canvas, arrangement }: Scene) {
+function rowBelow(fields: Record<string, string>, { safe, canvas, scale, arrangement }: Scene) {
   const wide = arrangement === "wide";
   const bottom = safe.top + safe.height;
   const { hasPill, hasQr, count } = given(fields);
@@ -283,7 +284,7 @@ function rowBelow(fields: Record<string, string>, { safe, canvas, arrangement }:
   const width = castRight - castWidth - GAP - safe.left;
   const pillWidth = count > 0 ? width : Math.min(width, 620);
   const pill = hasPill
-    ? huggedCard(fields, pillAt(safe.left, bottom, pillWidth), LABEL_CARD_SIZE)
+    ? huggedCard(fields, pillAt(safe.left, bottom, pillWidth), legible(LABEL_CARD_SIZE, scale))
     : NOWHERE;
   const factsBottom = hasPill ? pill.top - GAP : bottom;
   const factsHeight = Math.min(factsBottom - top, wide ? 190 : height);
@@ -409,7 +410,7 @@ function composeNotice(input: TemplateInput): string {
       ${text("headline", fields.headline, layout.headline)}
       ${text("detail", fields.detail, layout.detail)}
       ${facts.join("")}
-      ${addressCard(fields, layout.pill, { labelSize: LABEL_CARD_SIZE })}
+      ${addressCard(fields, layout.pill, { labelSize: legible(LABEL_CARD_SIZE, layout.scale) })}
       ${target ? qrCard(target, layout.qr) : ""}
       ${character(brand, level.character.name, layout.character)}`;
   return page(input, layout, { duration: DURATION, css: styles(level), stage });
