@@ -1,19 +1,27 @@
+import { campaignAudienceSchema } from "@hackos/shared/campaign-audience";
 import {
   CAMPAIGN_ALT_TEXT_MAX_LENGTH,
   CAMPAIGN_POST_TEXT_MAX_LENGTH,
 } from "@hackos/shared/campaign-networks";
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
+  CAMPAIGN_ASSET_KINDS,
+  CAMPAIGN_ASSET_ORIGINS,
   CAMPAIGN_DELIVERY_KINDS,
   CAMPAIGN_DELIVERY_MAX_ITEMS,
   CAMPAIGN_DELIVERY_STATUSES,
+  CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
+  CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
+  CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
   CAMPAIGN_PLACEMENTS,
   CAMPAIGN_PUBLICATION_RISKS,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
+import { EMAIL_CONTENT_FORMATS, EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
 import { isValidTimeZone } from "@hackos/shared/event-time";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
@@ -62,12 +70,28 @@ export type UpdateCampaignInput = z.infer<typeof updateCampaignBody>;
 export const assetParams = campaignParams.extend({ assetId: campaignParams.shape.id });
 export type AssetParams = z.infer<typeof assetParams>;
 
+export const assetListQuery = campaignListQuery.extend({
+  origin: z.enum(CAMPAIGN_ASSET_ORIGINS).optional(),
+  kind: z.enum(CAMPAIGN_ASSET_KINDS).optional(),
+  q: name.optional(),
+});
+export type AssetListQuery = z.infer<typeof assetListQuery>;
+
+/** `<img>` and `<video>` cannot send the `X-Edition` header. */
+export const assetFileQuery = z.object({ edition: z.string().optional() });
+
+export const assetZipQuery = z.object({
+  ids: z
+    .string()
+    .transform((value) => [...new Set(value.split(",").map(Number))])
+    .pipe(z.array(z.number().int().positive().max(MAX_INT4))),
+});
+
 /**
  * Storage limits, wider than what any template takes: which names, lengths and images are
  * valid is checked against the template when the piece is rendered.
  */
 const MAX_NAMES = 30;
-const MAX_TEXT_LENGTH = 2000;
 
 const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
 
@@ -80,7 +104,7 @@ const storableText = (maxLength: number) =>
       message: "Must not contain null characters or broken emoji",
     });
 
-const fieldText = storableText(MAX_TEXT_LENGTH);
+const fieldText = storableText(CAMPAIGN_PIECE_TEXT_MAX_LENGTH);
 
 const withinNames = (values: object) => Object.keys(values).length <= MAX_NAMES;
 const tooManyNames = { message: `Must not have more than ${MAX_NAMES} names` };
@@ -127,6 +151,8 @@ export const createPieceBody = z
   })
   .strict();
 export type CreatePieceInput = z.infer<typeof createPieceBody>;
+
+export const renamePieceBody = z.object({ name }).strict();
 
 export const savePieceVersionBody = z
   .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })
@@ -201,23 +227,83 @@ const post = z
   })
   .strict();
 
+/** H52: the subject is a header of the message, so a line break in it could add another one. */
+const emailLine = (maxLength: number) =>
+  storableText(maxLength)
+    .refine((value) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value), { message: "Must be a single line" })
+    .trim();
+
+const emailContent = z
+  .object({
+    subject: emailLine(CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH),
+    preheader: emailLine(CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null),
+    format: z.enum(EMAIL_CONTENT_FORMATS),
+    body: storableText(EMAIL_CONTENT_LENGTH.html),
+  })
+  .strict()
+  .refine(({ format, body }) => body.length <= EMAIL_CONTENT_LENGTH[format], {
+    message: "Too long for its format",
+    path: ["body"],
+  });
+
+const languageChange = emailContent.nullable().optional();
+
 export const updateDeliveryBody = z
   .object({
     basedOn: revision,
     name: name.optional(),
     items: deliveryItems.optional(),
+    email: z
+      .object({ es: languageChange, gl: languageChange, en: languageChange })
+      .strict()
+      .optional(),
+    audience: campaignAudienceSchema.nullable().optional(),
     post: post.optional(),
   })
   .strict()
-  .refine(({ basedOn: _, ...change }) => Object.values(change).some(Boolean), {
-    message: "Nothing to update",
-  });
+  .refine(
+    ({ basedOn: _, ...change }) => Object.values(change).some((value) => value !== undefined),
+    { message: "Nothing to update" },
+  );
 export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
+
+export const previewEmailBody = z
+  .object({
+    language: z.enum(LANGS),
+    content: emailContent.optional(),
+    items: deliveryItems.optional(),
+  })
+  .strict();
+export type PreviewEmailInput = z.infer<typeof previewEmailBody>;
+
+export const emailTestBody = z
+  .object({
+    to: z
+      .array(z.string().trim().max(254).pipe(z.email()))
+      .min(1)
+      .max(CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS),
+    languages: someOf(LANGS),
+  })
+  .strict();
+export type EmailTestInput = z.infer<typeof emailTestBody>;
+
+export const emailImageParams = z.object({ token: z.string().max(100) });
 
 export const approveDeliveryBody = z
   .object({ revision, confirmUnpublishedResult: z.boolean().optional() })
   .strict();
 export type ApproveDeliveryInput = z.infer<typeof approveDeliveryBody>;
+
+export const sendDeliveryBody = z
+  .object({ revision, recipients: z.number().int().positive().max(MAX_INT4) })
+  .strict();
+export type SendDeliveryInput = z.infer<typeof sendDeliveryBody>;
+
+export const recipientListQuery = campaignListQuery.omit({ status: true });
+export type RecipientListQuery = z.infer<typeof recipientListQuery>;
 
 /**
  * An instant and never a local time, which can happen twice or not at all when the clocks change:

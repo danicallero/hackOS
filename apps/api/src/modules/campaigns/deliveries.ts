@@ -15,9 +15,12 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import type { AuthorizationContext } from "../../lib/capabilities.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, joinPerson, presentAuthor } from "./author.js";
-import { assertNotGoingOut } from "./delivery-errors.js";
+import { audienceChanges, readAudience, saveAudience } from "./delivery-audiences.js";
+import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
+import { assertNotGoingOut, deliveryAlreadySent, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { postToSave, readPost, savePost } from "./delivery-posts.js";
 import { readLastPublication } from "./publication-state.js";
@@ -30,6 +33,7 @@ import type {
   DeliveryParams,
   UpdateDeliveryInput,
 } from "./schemas.js";
+import { readSendStatuses } from "./send-state.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 import { type ChannelsNow, channelsNow } from "./social/channels.js";
 
@@ -57,8 +61,12 @@ const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d
       THEN jsonb_build_object('name', approver.name, 'surname', approver.surname) END AS approver
   ${FROM_DELIVERIES}`;
 
-function present(row: DeliveryRow): CampaignDelivery {
-  return {
+async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDelivery[]> {
+  const sends = await readSendStatuses(
+    db,
+    rows.map(({ id }) => id),
+  );
+  return rows.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
     kind: row.kind,
@@ -73,7 +81,8 @@ function present(row: DeliveryRow): CampaignDelivery {
     },
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
-  };
+    send: sends.get(row.id) ?? null,
+  }));
 }
 
 const notFound = () =>
@@ -90,14 +99,17 @@ export async function findDelivery(
     `${SELECT_DELIVERY} AND d.campaign_id = $1 AND d.id = $2`,
     [campaignId, deliveryId],
   );
-  if (!rows[0]) throw notFound();
-  const delivery = present(rows[0]);
+  const [delivery] = await present(db, rows);
+  if (!delivery) throw notFound();
   const items = await readItems(db, delivery);
+  const email = await readEmail(db, delivery);
+  const audience = email && (await readAudience(db, delivery));
   const post = await readPost(db, delivery);
   const publication =
     delivery.kind === "social" ? await readLastPublication(db, delivery.id) : undefined;
   const content = {
     ...{ ...delivery, items },
+    ...(email && { email, audience }),
     ...(post && { post }),
     ...(publication !== undefined && { publication }),
   };
@@ -137,7 +149,7 @@ export async function listDeliveries(
     `SELECT count(*)::int AS total ${FROM_DELIVERIES} ${matching}`,
     filter,
   );
-  return { items: rows.map(present), total: counted[0]?.total ?? 0 };
+  return { items: await present(pool, rows), total: counted[0]?.total ?? 0 };
 }
 
 export async function getDelivery(
@@ -221,7 +233,7 @@ async function writeDelivery(
   );
 }
 
-function assertNotCanceled({ status }: CampaignDelivery): void {
+export function assertNotCanceled({ status }: CampaignDelivery): void {
   if (status === "canceled") {
     throw new ConflictError("Delivery is canceled", {
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_CANCELED,
@@ -289,9 +301,10 @@ const postChanges = (saved: CampaignPost | undefined, wanted: CampaignPost | und
 
 /** An approved delivery goes back to draft in the same step, before its content changes. */
 export async function updateDelivery(
+  auth: AuthorizationContext,
   actorId: number,
   params: DeliveryParams,
-  { basedOn, name, items, post: chosen }: UpdateDeliveryInput,
+  { basedOn, name, items, email, audience, post: chosen }: UpdateDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
   const post = chosen && (await postToSave(actorId, await getDelivery(actorId, params), chosen));
   return changeDelivery(actorId, params, async (client, before) => {
@@ -299,15 +312,21 @@ export async function updateDelivery(
     assertSeen(before, basedOn);
     const changesName = name !== undefined && name !== before.name;
     const changesItems = items && !isDeepStrictEqual(items, itemsOf(before));
+    const changesEmail = emailChanges(before, email);
+    const changesAudience = audienceChanges(before, audience);
     const changesPost = postChanges(before.post, post);
     const changedFields = [
       ...(changesName ? ["name"] : []),
       ...(changesItems ? ["items"] : []),
+      ...changesEmail.map(([language]) => `email.${language}`),
+      ...(changesAudience ? ["audience"] : []),
       ...changesPost,
     ];
     if (changedFields.length === 0) return null;
     await writeDelivery(client, before, { status: "draft", name: name ?? before.name });
     if (changesItems) await replaceItems(client, before, items);
+    await saveEmail(client, before.id, changesEmail);
+    if (changesAudience) await saveAudience(client, auth, before, audience);
     if (post && changesPost.length > 0) await savePost(client, before.id, post);
     if (before.status === "approved") changedFields.push("status");
     return { action: "updated", changedFields };
@@ -319,12 +338,7 @@ async function assertCanGoOut(
   problems: readonly CampaignDeliveryProblem[],
 ): Promise<void> {
   await assertEditionOpen(client);
-  if (problems.length > 0) {
-    throw new ConflictError("The delivery cannot go out as it is", {
-      code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_READY,
-      problems,
-    });
-  }
+  if (problems.length > 0) throw deliveryNotReady(problems);
 }
 
 /**
@@ -413,6 +427,7 @@ export async function lockDeliveryToSend(
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
     });
   }
+  if (delivery.send) throw deliveryAlreadySent();
   await assertCanGoOut(client, delivery.problems);
   return delivery;
 }

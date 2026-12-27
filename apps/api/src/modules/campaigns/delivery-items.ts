@@ -1,9 +1,9 @@
 import type { CampaignFormatId } from "@hackos/shared/campaign-render";
 import type {
   CampaignDelivery,
+  CampaignDeliveryDetail,
   CampaignDeliveryItem,
   CampaignDeliveryProblem,
-  CampaignPost,
   CampaignStatus,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
@@ -12,7 +12,10 @@ import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
+import { audienceProblem } from "./audience.js";
 import { deliveryNotSocial, postProblems } from "./delivery-posts.js";
+import { worksInEmail } from "./email-images.js";
+import { type EmailSource, emailProblems } from "./email-render.js";
 import { unpublishedFactsOf } from "./renders.js";
 import type { DeliveryItemInput } from "./schemas.js";
 import type { ChannelsNow } from "./social/channels.js";
@@ -57,11 +60,12 @@ export async function readItems(
       WHERE i.delivery_id = $1 ORDER BY i.position`,
     [id],
   );
-  const assets = await findAssets(
+  const files = await findAssets(
     db,
     campaignId,
     rows.map((row) => row.asset_id),
   );
+  const assets = new Map(files.map(({ asset }) => [asset.id, asset]));
   return rows.flatMap((row) => {
     const asset = assets.get(row.asset_id);
     if (!asset) return [];
@@ -105,9 +109,11 @@ async function problemsOfItem(
   return reasons;
 }
 
-interface DeliveryContent extends OfDelivery {
+interface DeliveryContent
+  extends EmailSource,
+    OfDelivery,
+    Pick<CampaignDeliveryDetail, "audience" | "post"> {
   items: readonly CampaignDeliveryItem[];
-  post?: CampaignPost;
 }
 
 /** Everything that stops this content from going out now, in one go. */
@@ -116,11 +122,17 @@ export async function deliveryProblems(
   content: DeliveryContent,
   channels: ChannelsNow,
 ): Promise<CampaignDeliveryProblem[]> {
-  const { kind, items } = content;
-  if (kind === "email" && items.length === 0) return [{ assetId: null, reason: "empty" }];
-  const problems = kind === "social" ? await postProblems(db, content, channels) : [];
+  const { kind, items, email, campaignId, audience = null } = content;
+  if (kind === "email" && Object.keys(email ?? items).length === 0) {
+    return [{ assetId: null, reason: "empty" }];
+  }
+  const problems =
+    kind === "social" ? await postProblems(db, content, channels) : emailProblems(content);
+  const unready = email && (await audienceProblem(db, campaignId, audience));
+  if (unready) problems.push({ assetId: null, reason: unready });
   for (const item of items) {
     const reasons = await problemsOfItem(db, item);
+    if (email && !worksInEmail(item.asset)) reasons.push("unsupported_in_email");
     problems.push(...reasons.map((reason) => ({ assetId: item.asset.id, reason })));
   }
   return problems;

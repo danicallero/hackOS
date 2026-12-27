@@ -8,6 +8,7 @@ import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { cancelScheduled } from "./publication-state.js";
 import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import type { CampaignListQuery, CreateCampaignInput, UpdateCampaignInput } from "./schemas.js";
+import { stopSends } from "./send-state.js";
 
 interface CampaignRow {
   id: number;
@@ -156,6 +157,7 @@ export async function setCampaignStatus(
     if (status === "archived") {
       const reason = ERROR_REASONS.CAMPAIGN_ARCHIVED;
       canceled = await cancelPendingRenders(client, { campaignId: id }, reason);
+      await stopSends(client, { campaignId: id }, { actorId, reason });
       await cancelScheduled(client, { campaignId: id }, { actorId, reason });
     }
     const campaign = await saveCampaign(client, { ...before, status });

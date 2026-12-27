@@ -13,8 +13,8 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the notice and winners pieces |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `information`, `activity`, `countdown`, `meal`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the sponsors, notice and winners pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -52,6 +52,7 @@ git named by `HACKOS_BRAND_DIR`:
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
+| `characters/` | `emilia-beacon-1.png` … `emilia-beacon-9.png`: Emilia with the lit V16 beacon, one turn of the light from its darkest drawing, 560 × 760 each and not trimmed | Frames 10, 11 and 3 to 9 of the "few places left" notice of hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
@@ -145,6 +146,30 @@ galleries behind. It takes one image, `logo` (required).
 - **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
+
+### `sponsors`
+
+Thanks to every sponsor at once (H50): the logos fill the piece, one white card each and all the
+same size, in the look of the 2027 poster. Emilia stands on the address card,
+or on the frame when there is none. It takes from two to twelve images, `logo1` to `logo12`: the
+first two are required and they are drawn by their number, so the order of the sponsors is the
+one of the form.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The thanks, in Arvo capitals as large as their place allows |
+| `lead` | 100 | A short paragraph, shrunk to its box |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+| `logoSurface` | | `light` (white, the default) or `dark` (navy): every card at once |
+
+- **The grid.** As many columns as make the logos largest for their number and the format; a
+  last row that is not full goes centered.
+- **The logos.** Whole and in their proportions, with about the same surface whatever their
+  shape, so a square one does not look bigger than a long one. Give them cropped to the
+  drawing, as in `sponsor`.
+- **8 seconds.** The logos come in one after another by 2.6 s; the still is taken at 4 s and
+  everything has left by 7.4 s, so the last frame is the first.
 
 ### `information`
 
@@ -303,6 +328,39 @@ It **reveals a result**, so it needs `--confirm-public winners`, and `members` n
 project and the medal, then who made it; from 7.2 s the words leave, while the rays, the
 confetti and the trophy close their own cycles, so a screen can loop it.
 
+### `places-left`
+
+How many places are left, a copy of the covers HackUDC made for the last weeks of the 2027
+registration: the group photo under navy, the status pill, a huge number in the amber of the
+beacon between its words, the date, place and red web address, and Emilia with the V16
+beacon lit.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
+| `before`, `after` | 20, 24 | The words over and under the number, in Arvo capitals of one size. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left" |
+| `status` | 32 | The amber pill at the top, with its light |
+| `dates` | 28 | The date, on one line |
+| `place` | 48 | The line under the date; on two lines when one would be too small |
+| `cta` | 24 | The web address, in the red pill |
+| `qr` | 120 | What a QR code opens. Unlike in `announcement`, the web address alone does not add a code, because the covers have none |
+
+The `photo` image is optional (`--image photo=group.jpg`). It fills the frame at any
+proportion, cropped around its center, and the navy over it follows the texts: at least 80 %
+opaque under each of them, which keeps 4.5:1 for the texts and 3:1 for the number over a plain
+white photo, and nearly clear over the people. Without it the ground is plain navy with the
+beam of the beacon, and Emilia grows into the free space. A photo of people needs their
+permission to be published and never goes in the repo.
+
+- **Layout by shape.** Wide formats put the texts on the left, the date and address in a row
+  at the bottom and Emilia on the right; the others stack them, with Emilia in the bottom
+  right corner. The sizes are the covers', and shrink to the safe zone. With a QR code Emilia
+  stands on its card, or beside it when wide.
+- **8 seconds.** The beacon turns once a second for the whole video, under the three flashes
+  a second of WCAG 2.3.1. The words come in, the number lands at 0.7 s and everything is
+  settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
+  matches the first, with the photo and Emilia, and a screen can loop the MP4.
+
 ## What a piece reveals
 
 No campaign or screen may show the public a winner before its publication (H60), or a member's name
@@ -322,7 +380,7 @@ browser: it fills them in after looking these up
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
 | `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts`, on `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
+| `member-names` | Each member is active and has a public profile they agreed to (`directory_visible` with `consented_at`); the surname also needs `show_surname` | `NAME_SHARED_SQL` and `SURNAME_SHARED_SQL` in `apps/api/src/lib/shared-identity.ts` |
 
 It looks again before the render and before giving the file out, and a delivery must do it
 too, because a person can withdraw their name in between and a result can still be hidden. Free text is outside this guard: a winner typed
@@ -441,6 +499,13 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template places-left --format story --locale es --output mp4 --image photo=group.jpg \
+  --field status="La baliza está encendida" --field before=Quedan --field count=80 \
+  --field after=plazas --field dates="26-28 FEB 2027" \
+  --field place="A Coruña, 5ª edición, 500 hackers" --field cta=hackudc.com \
+  --out renders/places-left-story.mp4
 ```
 
 A template that takes images lists them in `requiredImages` or `optionalImages`, and the
@@ -609,7 +674,7 @@ The contract is in `packages/shared/src/campaign-render.ts`; its caller is
 }
 ```
 
-Images travel as bytes, never as a path or an address: up to 4, of 5 MB and 50 million pixels
+Images travel as bytes, never as a path or an address: up to 12, of 5 MB and 50 million pixels
 each. The whole body has 60 s to arrive.
 
 **An accepted render answers 200** at once, and its body is written as the render goes: one
@@ -670,7 +735,10 @@ ships: the brand folder is mounted read-only on `/brand`.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still
   took from 4 to 7 s, and `/tmp` never held more than 21 MB. The timeout of 300 s leaves room
-  for a slower host.
+  for a slower host. The largest job, twelve images of 5 MB, fits too: under the same limits, a
+  `sponsors` video at 1920×1080 peaked at 1.4 GB while the worker also answered previews of the
+  same twelve images, without touching the swap. Twelve images of 50 million pixels stayed under
+  1.1 GB.
 - **Chrome's own sandbox is off.** It needs to create user namespaces, which Docker's default
   seccomp profile denies without `CAP_SYS_ADMIN`; its older setuid helper cannot work with
   `no-new-privileges`. Allowing either means a custom seccomp profile on every host and a
@@ -709,7 +777,6 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
 ## Not done yet
 
 - The worker has not been checked on the ARM64 staging host.
-- The places-left counter comes in its own PR, as does a 1.91:1 format for LinkedIn and link
-  previews; `sample` stays as a neutral smoke test.
+- A 1.91:1 format for LinkedIn and link previews comes in its own PR; `sample` stays as a neutral smoke test.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
   folder of the host, mounted read-only.

@@ -81,9 +81,13 @@ code when there is no reason.
 | `campaign_name_not_public` | 409 | A rendered file shows a name its owner does not share now (H18, #1420) |
 | `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet needs `confirmUnpublishedResult` (H60, #1420) |
 | `campaign_delivery_not_found` / `campaign_delivery_canceled` | 404/409 | No such delivery in this campaign / it is final (#1420) |
+| `campaign_delivery_not_email` | 400 | Email content, its preview or its test in a social delivery (H52, #1420) |
+| `campaign_email_test_recipient_refused` | 400 | A test only goes to verified accounts that can see campaigns; `details.refused` has the positions of the others in `to` (H54, #1420) |
+| `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `details.maxMb` together (#1420) |
+| `email_content_empty` / `email_content_too_long` / `email_content_too_complex` | 400 | The body of a campaign email has nothing to send / is over a limit / has too many or too deep elements (H52, #1420) |
 | `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
 | `campaign_delivery_not_social` / `campaign_channel_unknown` | 400 | A post or an alternative text in an email delivery / the social provider has no such channel, or the caller cannot see it (#1420) |
-| `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file / only an approved one can go out (#1420) |
+| `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file or by language of the email / only an approved one can go out (#1420) |
 | `campaign_delivery_scheduled` / `campaign_delivery_sent` | 409 | The delivery has a schedule, to be canceled first / it already started to go out and cannot change (#1420) |
 | `campaign_schedule_past` | 400 | The time of a schedule has passed (#1420) |
 | `campaign_publication_not_found` / `campaign_publication_not_scheduled` / `campaign_publication_not_in_doubt` | 404/409/409 | No such publication of this delivery / it started or ended, `details.status` / nobody has to say how it ended, `details.status` (#1420) |
