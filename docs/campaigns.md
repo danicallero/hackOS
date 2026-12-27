@@ -16,7 +16,8 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
 | **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
 | **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
-| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**. An email also has its content, its audience, one [send](#sending-an-email) and a [schedule](#scheduling-an-email); social channels do not exist yet |
+| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**. An email also has its content, its audience, one [send](#sending-an-email) and a [schedule](#scheduling-an-email). A post has its [channel and its text](./campaigns/social-posts.md#social-post) |
+| **Publication** | One attempt to publish a social delivery, now or at a time | **Exists** |
 
 Rules every part follows:
 
@@ -127,6 +128,7 @@ hackOS and `generated` for a [rendered piece](#render).
 | `width`, `height` | In pixels, as the file is seen: a turned photo or phone video has them already swapped |
 | `durationMs` | Videos only |
 | `sha256` | Of the stored bytes, which never change. An image with [metadata](#metadata-h54) is cleaned before it is stored |
+| `mayCarryLocation` | Only when an uploaded file may say where it was taken: see [metadata](#metadata-h54) |
 | `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
 | `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
 | `madeFrom` | For a generated file, the piece, version, language and format of its render. It is read from the render, not stored, and is null for an uploaded one |
@@ -147,7 +149,8 @@ API, like every other upload: the bucket is never reachable from the browser.
    (`apps/api/src/lib/mp4.ts`), gives the size and duration. An MP4 that is cut
    short, or has no video track, size or duration, is refused. The frames are not
    decoded, so a file with damaged frames is accepted.
-5. With the campaign locked, the row and the audit entry are written, the object is
+5. An image loses its [metadata](#metadata-h54) before it is stored.
+6. With the campaign locked, the row and the audit entry are written, the object is
    completed and the transaction commits.
 
 If the upload fails or is cut at any point, the parts are discarded and the same
@@ -314,6 +317,25 @@ Off unless `RENDER_WORKER_URL` and `RENDER_SECRET` are set: asking answers 503
 [`deploy/README.md`](../deploy/README.md#render-worker-optional-1420). On your computer, run
 `pnpm --filter @hackos/render worker` and give the API its address and secret.
 
+### Metadata (H54)
+
+A photo can say where and when it was taken, and with which device. `withoutMetadata` in
+`image-metadata.ts` removes EXIF, XMP, IPTC and comments once, when the image is uploaded. So the
+stored file, the one a delivery pins, the one someone approves and the one a network or an email
+gets are the same bytes with the same `sha256`, and nobody has to remember to clean it on the way
+out.
+
+- An image without metadata is stored byte for byte.
+- One with metadata is encoded again: a PNG without loss, a JPEG or WebP at quality 90. The turn
+  of a phone photo becomes part of the pixels, and the color profile stays. Over 50 megapixels it
+  is refused as unreadable.
+- A video is not changed. If its description has a place in one of the ways phones write it, the
+  file is marked.
+
+`mayCarryLocation` marks those videos and the images uploaded before this existed. A marked file
+cannot go out in any delivery (`may_carry_location`): upload the photo again, or export the
+video without its location. Another way of hiding a place in a video is not detected.
+
 ## Delivery
 
 Tables `campaign_deliveries` and `campaign_delivery_items` (migration
@@ -325,13 +347,15 @@ post on two channels is two deliveries.
 | `kind` | `email` or `social`. It never changes |
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
-| `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience or the status |
+| `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience, the post or the status |
 | `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
-| `items` | Up to 20 files in order, without repeats |
+| `items` | Up to 20 files in order, without repeats. In a social delivery each one can have an `altText` |
 | `email` | Only in an email: [what it says](#email-content) in each language |
 | `audience` | Only in an email: [who it is for](#email-audience), or null while nobody chose |
 | `send` | Null until its [send](#sending-an-email) starts, then its status and when it started |
 | `scheduledSend` | The last time somebody [scheduled it](#scheduling-an-email) and what came of it, or null. Also in the list |
+| `post` | Only in a social delivery: [what it says and where](./campaigns/social-posts.md#social-post) |
+| `publication` | Only in a social delivery: its last attempt to [publish](./campaigns/social-posts.md#publication), or null. The list only has its revision, status and schedule |
 
 An item is a file of the campaign (`asset_id`) and, when it was rendered, the version of the
 piece it was made from (`version_id`). The version comes from the file's render: a caller
@@ -354,8 +378,8 @@ draft or approved --cancel--> canceled
   arrives first is never approved unseen, and an edit that arrives later has to be made
   again over the approved one. So the approval always belongs to one exact content.
 - **Canceling** is final. To use the files again, create another delivery.
-- **The database refuses** any change to the name, the items, the email or the audience of an approved
-  delivery, and any way back from canceled, even with SQL. Only the author and the approver can be
+- **The database refuses** any change to the name, the items, the email, the audience or the post of
+  an approved delivery, and any way back from canceled, even with SQL. Only the author and the approver can be
   cleared (H54).
 
 ### Who approves
@@ -374,9 +398,10 @@ in `approveDelivery`, without changing the tables.
 
 | Reason | When |
 |---|---|
-| `empty` | It has no files or, in an email, no language |
+| `empty` | It has no files and, in a post, no text either. An email, no language |
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
+| `may_carry_location` | An uploaded file that may say where it was taken: see [metadata](#metadata-h54) |
 | `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
 | `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
 | `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
@@ -387,12 +412,14 @@ in `approveDelivery`, without changing the tables.
 | `audience_missing` | An email that does not say who it is for |
 | `audience_unavailable` | Its audience names a form or role that is gone |
 
-With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The last one
+A post has [more reasons](./campaigns/social-posts.md#what-a-network-refuses).
+
+With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. `result_not_public`
 alone answers 409 `campaign_result_not_public` instead, and approving with
 `confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
 result is announced. That decision belongs to that approval. An edit asks for it again, and a
 result that is hidden after a normal approval stops the delivery. The
-approval is not enough later: **`lockDeliveryToSend(client, deliveryId)`** in
+approval is not enough later: **`lockDeliveryToSend(client, deliveryId, channels)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved, was already
 sent or waits for its [schedule](#scheduling-an-email) and any problem of the table, and returns the delivery with its files. Rules for its callers:
@@ -402,6 +429,8 @@ sent or waits for its [schedule](#scheduling-an-email) and any problem of the ta
   archive. Commit before calling a provider.
 - A worker calls it in the delivery's edition (`runWithRequestContext`), like the render
   worker: another edition's delivery is not found.
+- For a post, `channels` is what `channelsNow()` (`social/channels.ts`) answered before the
+  transaction. An email leaves it out.
 - It does not say who may send. A route checks its capability and `lockActiveCampaign`
   first, and a worker leaves out campaigns of review accounts.
 
@@ -518,6 +547,10 @@ minutes, and account and queue messages do not wait behind them.
 **Limits.** 10 requests an hour per person, where refused ones count, and 30 an hour per
 campaign. Like every limit of the API, they let requests through while Valkey is down.
 
+### Social post
+
+The post of a social delivery, what each network refuses and how it is published: [Social posts](./campaigns/social-posts.md).
+
 ### What happens to it
 
 | Event | Effect |
@@ -530,17 +563,13 @@ campaign. Like every limit of the API, they let requests through while Valkey is
 | The author or the approver removes their account | It keeps its status and the date of the approval, without the name. Their audit entries go too, so nobody can tell who approved it (H54) |
 | A review account is removed | It is deleted with the campaign |
 
-### What later parts add
+### Once it goes out
 
 `status` is only about the approval. A sent delivery is still `approved`, and its
-[send](#sending-an-email) is a row of another table that points at it, with states of its own.
-Once there is one, `changeDelivery` refuses any change with `campaign_delivery_sent`. A
-[schedule](#scheduling-an-email) is a third table, and while it waits any change is refused with
-`campaign_delivery_scheduled`. The part that is missing fits in the same way:
-
-| Part | Where it hooks in |
-|---|---|
-| Social channel and text | A row per delivery with its channel and text, changed and checked like the [email content](#email-content): through `changeDelivery` and `writeDelivery`, with its checks in `deliveryProblems` |
+[send](#sending-an-email), its [schedule](#scheduling-an-email) and its
+[publications](./campaigns/social-posts.md#publication) are rows of other tables that point at it, with states of their own.
+`assertNotGoingOut` in `delivery-errors.ts` refuses to edit or cancel what is scheduled or went out.
+`changeDelivery` calls it, and is the one place that every change goes through.
 
 ## Email audience
 
@@ -793,83 +822,7 @@ as a number: a report that arrives later is ignored. The outbox rows of that per
 
 ## Scheduling an email
 
-Migration `1058_campaign_scheduled_sends.sql`. `campaign_scheduled_sends` has one row per schedule,
-with the approved `revision`, and at most one of a delivery is waiting or started. The last row is
-the delivery's `scheduledSend`; the older ones are its history.
-
-```text
-POST …/scheduled-sends                    { revision, recipients, schedule: { at, timeZone } }
-POST …/scheduled-sends/:id/reschedule     { recipients, schedule }
-POST …/scheduled-sends/:id/cancel
-GET  …/deliveries?scheduled=true          what waits in a campaign, the next one first
-```
-
-| `status` | Meaning |
-|---|---|
-| `scheduled` | It waits for its time. The delivery cannot be edited, withdrawn, canceled, sent by hand or scheduled again: 409 `campaign_delivery_scheduled`. Cancel the schedule first |
-| `started` | Its [send](#sending-an-email) started. How that goes is in `send`, and stopping it is the only thing left |
-| `failed` | It did not start, and `error` says why. The delivery is free again |
-| `canceled` | Somebody canceled it, or archived the campaign (`error` is `campaign_archived`). Restoring does not bring it back |
-
-### The time
-
-`at` is an instant with its offset (`2027-03-28T10:00:00+02:00`) and is returned in UTC.
-`timeZone` is the IANA zone whose clock the person was looking at, and is only used to show the time
-again. A local time without an offset is refused, because on the days the clocks change it can happen
-twice or never. Whoever shows the clock turns it into an instant with `wallClockToInstant`
-(`@hackos/shared/event-time`):
-
-- On the day an hour repeats, the two 02:30 are two different instants, and both can be scheduled.
-- On the day an hour is skipped, 02:30 becomes 03:30. The answer has it, so the person sees it.
-- If a country changes its time zone afterwards, the instant stays, and the clock shows another hour.
-
-It has to be in the future (400 `campaign_schedule_past`) and at most 90 days away (400
-`campaign_schedule_too_far`), counted in days of 24 hours.
-
-### When its time comes
-
-The queue `campaign-scheduled-sends` looks every 5 seconds, in all the editions. For each one
-that is due it checks everything again and calls `startSend`:
-
-1. The edition is open, and whoever scheduled it still has an active account with
-   `campaigns:send`. Otherwise `edition_closed` or `campaign_schedule_unauthorized`.
-2. It is at most 15 minutes late. After that nobody knows whether it still makes sense, so it
-   fails with `campaign_schedule_missed` and a person decides.
-3. `startSend` checks what it checks by hand: campaign, approval, revision and problems.
-4. The audience is **the one of that moment**, not the one of when it was scheduled: people join and
-   leave, and the consent of each one is what counts. The confirmed number is only there to notice
-   a surprise. It fails with `campaign_send_recipients_changed` if there is nobody, or if the number
-   differs from the confirmed one by more than half of it **and** by more than 5 people. With 100
-   confirmed, it goes out to anything from 50 to 150; with 4, to anything from 1 to 9.
-
-A schedule does not wait for its time to fail when the edition closes or the account behind it is
-removed: it ends within seconds, so reopening the edition does not send anything by surprise.
-
-**A failure is final.** It is not tried again: the person who scheduled it gets a notice (category
-`campaigns`, template `campaign.scheduleFailed`) that says the reason, or everyone with `campaigns:send` if that person
-cannot send any more. Only an unexpected error, such as a lost database connection, is tried
-again on the next tick, until the 15 minutes end.
-
-### One start
-
-Starting only writes to the database, so one transaction holds all of it: `started`, the send, its
-recipients and their messages. A worker that dies before the commit leaves nothing, and another one
-repeats it. After the commit it is started, and nobody finds it due. There is no lease.
-
-The worker locks the account of whoever scheduled it, the campaign and the schedule, in that order, and
-looks again at whether it is due. Canceling and rescheduling lock the campaign too, so one of
-them comes first:
-
-| First | Then |
-|---|---|
-| Cancel or reschedule | The worker finds nothing due |
-| The worker | 409 `campaign_send_not_scheduled`, with the `status` it has now |
-
-### Who answers for it
-
-Scheduling and rescheduling need `campaigns:send`, the current number of `recipients` and a delivery
-that could go out right now. Whoever reschedules it answers for it from then on. Anyone with
-`campaigns:send` can cancel it.
+An approved email can go out at a time, once: [Scheduling an email](./campaigns/email-schedule.md).
 
 ## Routes
 
@@ -879,6 +832,7 @@ Request and response shapes are in `/documentation`.
 |---|---|---|
 | `GET /api/campaigns` | `campaigns:read` | One page, newest first, with `total`. `status`, `limit` (1..200, 50 by default) and `offset` |
 | `POST /api/campaigns` | `campaigns:write` | 201 with the new active campaign |
+| `GET /api/campaigns/channels` | `campaigns:read` | The connected social accounts, see [Social channels](#social-channels) |
 | `GET /api/campaigns/:id` | `campaigns:read` | The campaign, archived or not |
 | `PATCH /api/campaigns/:id` | `campaigns:write` | Changes the given fields only |
 | `POST /api/campaigns/:id/archive` | `campaigns:write` | The archived campaign |
@@ -925,6 +879,12 @@ Request and response shapes are in `/documentation`.
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
 | `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name, and whether the person may choose by application (`canUseApplications`) |
 | `POST /api/campaigns/:id/audience/count` | `campaigns:read`, and `applications:review` for a group by application | Ranges of recipients and of people left out, by reason. Writes nothing |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:send` | 202 with the publication, `scheduled`. `revision` and an optional `schedule` |
+| `GET /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:read` | One page of attempts, newest first, with `total`. The last one also comes with the delivery |
+| `POST …/publications/:publicationId/reschedule` | `campaigns:send` | The publication with another `schedule`, or null for now. `author` becomes whoever moved it |
+| `POST …/publications/:publicationId/cancel` | `campaigns:send` | The canceled publication |
+| `POST …/publications/:publicationId/resolve` | `campaigns:send` | The publication in doubt, `published` or `failed` |
+| `POST /api/campaigns/channels/webhook` | The provider's signature | 202 |
 
 | Reason (`details.code`) | Status | When |
 |---|---|---|
@@ -956,18 +916,41 @@ Request and response shapes are in `/documentation`.
 | `campaign_email_test_recipient_refused` | 400 | An address of a test does not belong to someone who can see campaigns; `refused` has their positions |
 | `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `maxMb` together |
 | `email_content_empty`, `email_content_too_long`, `email_content_too_complex` | 400 | Previewing a body that cannot be read |
-| `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved |
-| `campaign_delivery_sent` | 409 | Changing, approving, canceling or sending a delivery whose send started, or listing who would receive it |
-| `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](#when-its-time-comes) |
+| `campaign_delivery_not_approved` | 409 | Sending or publishing a delivery that is not approved |
+| `campaign_delivery_sent` | 409 | Changing, approving, canceling, sending or publishing a delivery that started to go out, or listing who would receive it |
+| `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](./campaigns/email-schedule.md#when-its-time-comes) |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
 | `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
 | `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience, by someone who cannot send campaigns |
-| `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending or scheduling a delivery that is scheduled |
+| `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending, publishing or scheduling a delivery that is scheduled |
 | `campaign_schedule_past`, `campaign_schedule_too_far` | 400 | The time is not in the future, or is more than `maxDays` away |
 | `campaign_scheduled_send_not_found` | 404 | The delivery has no such scheduled send |
 | `campaign_send_not_scheduled` | 409 | Canceling or rescheduling one that started, failed or, to reschedule, was canceled; `status` says which |
 | `campaign_schedule_missed`, `campaign_schedule_unauthorized` | In `error` | It could not start within 15 minutes of its time, or whoever scheduled it cannot send any more |
 | `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
+| `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
+| `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
+| `campaign_publication_not_found` | 404 | The delivery has no such publication |
+| `campaign_publication_not_scheduled` | 409 | Rescheduling or canceling one that started or ended; `status` says how it is |
+| `campaign_publication_not_in_doubt` | 409 | Saying how one ended that is not `unknown`; `status` |
+| `campaign_publication_risk` | 409 | Saying that it was not published without accepting the current `risk` |
+| `campaign_publication_missed`, `campaign_publication_unauthorized`, `campaign_publication_declared_failed`, `social_channel_disconnected`, `social_content_rejected`, `social_payment_required`, `social_rate_limited` | In `error` of a publication | It was too late / whoever chose its time cannot publish now / a person said that it was not published / what the provider or the network answered |
+| `social_provider_not_configured` | 503 | `details.variable` is not set |
+| `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
+| `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
+
+## Social channels
+
+The Instagram, LinkedIn and X accounts of the organization, connected at the
+provider and not in hackOS. They are the same in every edition. Each one has an
+`id`, a `network`, a `name` and a `status`: `connected`, or
+`needs_reconnection` when someone has to connect it again at the provider.
+
+The answer, or the failure, is kept for a minute for everyone. Review accounts
+get an empty list. Without `ZERNIO_API_KEY` and `ZERNIO_PROFILE_ID` it answers
+503, nothing is scheduled or published, and the rest of campaigns works the same. The
+provider, its contract and how each environment stays apart are in
+[Social provider](./campaigns/social-provider.md).
 
 ## Permissions (H8)
 
@@ -980,131 +963,15 @@ its own capability because a render takes the only render worker for minutes.
 organization says in public. It includes neither reading nor writing. A [test](#test-send) is part
 of writing, because it only reaches people who can already see the draft.
 
-`campaigns:send` starts, schedules and stops a send, and reads who receives it and its exact numbers. It is
-only the Event Director's by default too: it reaches real people and cannot be taken back. It
-includes no other capability, and approving does not include it, so an organization can ask two
-people for the two steps.
+`campaigns:send` starts, schedules and stops the send of an email, and reads who receives it and its
+exact numbers. It also publishes and schedules a post, and says how one in doubt ended. It is only
+the Event Director's by default too: it reaches real people and cannot be taken back. It includes no
+other capability, and approving does not include it, so an organization can ask two people for the
+two steps.
 
 ## Web
 
-Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
-campaigns a page, newest first, in two views: Active and Archived
-(`?view=archived`). `/campaigns/:id` is the campaign's page, with two views.
-Overview has the name and dates in the side panel, and the objective, the pieces and the
-deliveries in the main column. Files (`?view=files`) is the campaign's library.
-
-`campaigns:write` adds New campaign, the edits in place, Archive and Restore.
-Archiving runs at once with Undo. An archived campaign and a closed edition only
-read. If someone archives a campaign while another person edits it, the save is
-refused, the text stays in the editor and Restore appears so it can be saved.
-
-The list of campaigns has no search: the API does not have one, and the web would only
-search the page on screen. Changes made in another browser appear when the page is
-opened again; only a render that finishes refreshes the open library.
-
-### Files
-
-24 files a page, newest first, active ones unless the filter says otherwise. Search and
-filters (status, type, origin) run in the API. A file opens in a panel with a larger
-preview and its details: for a generated one, the piece, version, language and format.
-
-- **Previews are the files themselves**, because there are no thumbnails. In the grid an
-  image loads when it is about to be seen and a video reads only its start and its index,
-  a few MB at most. The panel plays the video by ranges. Making small versions on upload
-  is the next step if campaigns grow to hundreds of large images.
-- **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
-  again and shows the reason, for example `campaign_name_not_public`. A temporary failure
-  offers Retry.
-- **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
-  are checked before sending. Canceling one reads the list again, because it can be stored already.
-- **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
-  the person changes view and stop, after a warning, when they leave the campaign.
-- **Selection** lasts across pages. One file is downloaded as it is, several as
-  a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
-  refusal can name the files at fault.
-- **Deleting** asks first. If a piece uses the file, the answer offers to archive it.
-
-### Editor of a piece
-
-`/campaigns/:id/pieces/:pieceId` has a form per language and, below it, the files of the
-piece. The form comes from `packages/shared/src/campaign-templates.ts`: a new template needs
-no page. It needs its names in the three languages (`campaignTemplate_`, `campaignField_`,
-`campaignImage_` and `campaignValue_` in `web.json`), and typecheck fails in
-`campaign-template-copy.ts` until they exist. The form follows the order the template declares,
-with the required ones first; a field named after another one, as `item1Detail` after `item1`,
-comes right after it.
-
-- **The preview** draws what is being written, saved or not, in the format chosen, 0.8 s after the
-  last key. It is the moment of the image; the video is only seen in its file. While something
-  required is missing the last one stays, faded. Results that are not public can be previewed,
-  because the page only shows what its author typed, but not made into a file (H60).
-- **Saving is not rendering.** A text over its limit, or a required one that is missing, can
-  be saved. When a render is refused, each problem appears in its language, beside its field.
-- **What was written is never lost.** The page only takes a newer version by itself when
-  nothing was changed. After a `campaign_piece_changed` it offers to save one's own version
-  on top, to read the other one, or to discard one's own. After an archive it offers Restore, and
-  after a `campaign_template_changed`, to save with the new template version.
-- **Removing a language** happens at once, with Undo. The Undo goes away when the language is
-  added again or the form starts from another version.
-- **History** only reads. Starting from an old version loads it in the form, unsaved.
-- **Images** are the campaign's active, uploaded ones, or one uploaded there. They are read
-  through the API and shown from memory, because `<img>` cannot send the viewed edition.
-  An upload is canceled when another image is chosen, its language is removed or the form
-  starts from another version, so it never replaces a later choice.
-- **Files** follow `campaign.render.changed` and are read again after a reconnection. They
-  are made from the saved version, so unsaved changes have to be saved first. Asking and
-  canceling need `campaigns:render`; downloading only needs `campaigns:read`.
-
-### Editor of an email
-
-`/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
-share and the preview. A social delivery only shows its files there. Under it goes who
-receives it. Saves send only the languages the person changed, and the audience if they changed
-it, so saving over someone else's edit keeps what only the other person wrote. Of the images, it
-only adds and removes the ones that person did (`rebaseDraft`), and one that a language still
-shows stays.
-
-- **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
-  approval or the name changed just asks to save again. A canceled email cannot be saved, so
-  its text goes to a new one.
-- **An approved email is locked** until Edit, which first says that saving removes the approval.
-  Approve sends the `revision` on screen and waits until everything is saved.
-- **Images** are the campaign's active PNG and JPEG, uploaded or generated. Inserting one asks for
-  its description, writes the `asset:<id>` and attaches the file. One that a language shows cannot be
-  removed.
-- **Removing a language**, here and in a piece, can be undone from its toast, until the text starts
-  again or the editor is left.
-- **Problems** appear in their language, beside their field, until that field is written again.
-  `result_not_public` does not stop the approval: the API answers `campaign_result_not_public` and
-  the editor asks before approving it anyway (H60).
-- **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
-  session and links that go nowhere. It follows the text after a 2.5 second pause, under the
-  API's 30 a minute. The frame cannot read the images of a draft nor the event's font, so the
-  web reads them and writes them in the page.
-- **Dark** shows the email's own dark colors, by replacing its two `color-scheme` rules
-  (`campaign-email-page.ts`). It does not imitate mail apps that change the colors by themselves.
-
-### Sending from the web
-
-- **Recipients** are part of the draft of the email. A group without values, or an audience that
-  only excludes, stays on screen and cannot be saved. The page shows the ranges of
-  `audience/count` two seconds after the last change.
-- **Send test** uses what is saved and says so when there is something unsaved. It starts with the
-  person's own address, and names the addresses that the API refuses by position.
-- **Review and send** appears for `campaigns:send` once the email is approved and nobody is editing
-  it. The button says the exact number, and that number is what it sends as `recipients`. If the API
-  answers that it changed, the list is read again and the person confirms the new one.
-- **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
-  waits. Sending the same thing again starts from a copy, which keeps the audience. If the API no
-  longer accepts that audience, the copy keeps the text and says that it has no recipients.
-- **Schedule** asks for the day and time on the event's clock and confirms the number in the same way.
-  Until its time the email only reads, the page and the list say when it goes out, and whoever has
-  `campaigns:send` can change the time or cancel the schedule. When the time comes the page reads the
-  delivery again. If it did not go out, the list says so and the page says why, until somebody
-  approves the email again. A time that a clock change skips or repeats says when it goes out before
-  it is confirmed, and one that cannot be read is never sent.
-- **Results** show what the mail service reported about the accepted messages. Without reports the
-  page says so instead of showing zeros.
+What each screen does: [Campaigns on the web](./campaigns/web.md).
 
 ## Concurrency and retries
 
@@ -1149,9 +1016,15 @@ out), `send_stopped` (who or hackOS, why and how many messages did not leave) an
 `send_rescheduled` (time, zone and recipients), `send_schedule_canceled` and
 `send_schedule_failed`, by hackOS and with the reason. The `send_started` of a schedule is by hackOS
 too, on behalf of whoever scheduled it. An entry keeps the campaign, the kind, the status, the
-revision and the ids of the files, never the name. A change of an email names the languages
-(`email.es`), never what they say. The files are there because a later edit
+revision, the ids of the files and, in a post, the id of the channel, the network, the placement and
+the language, never the name or any text. An edit names what it changed (`email.es`, `post.text`).
+The files and the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
+
+Its publications are audited there too: `publication_requested`, `publication_rescheduled`,
+`publication_canceled` and `publication_resolved` by a person, and `publication_accepted`,
+`publication_published`, `publication_failed` and `publication_unknown` by the system. An entry keeps
+the id of the publication, the revision, the schedule and the reason, never the text or the provider's words.
 
 ## Closed editions
 
@@ -1171,7 +1044,7 @@ clears `created_by` in every edition, closed ones included, and keeps the
 campaign. The versions they saved and the files they uploaded also stay, with a
 null author, and so do the renders they asked for: a pending one is still made.
 The deliveries they created or approved keep their status, without the name. A send they
-started goes on, but what they scheduled does not go out: nobody answers for it, so it fails and the
+started goes on, but no email or post they scheduled goes out: nobody answers for it, so it fails and the
 others who can send are told. A recipient who removes the account gets nothing more, and their row stays
 without the id.
 

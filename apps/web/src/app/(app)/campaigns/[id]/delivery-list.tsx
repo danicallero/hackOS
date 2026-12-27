@@ -12,7 +12,8 @@ import { SectionRecords } from "@/components/common/section-records";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { DELIVERY_PAGE_SIZE, deliveriesApi, deliveryListKey } from "@/lib/campaign-deliveries";
-import { DELIVERY_KIND, deliveryState } from "@/lib/campaign-delivery-copy";
+import { DELIVERY_COPY, DELIVERY_KIND, deliveryState } from "@/lib/campaign-delivery-copy";
+import { isUnpublished } from "@/lib/campaign-posts";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -32,10 +33,11 @@ export function DeliveryList({
     deliveriesApi.list(campaignId, offset, signal),
   );
   const goesOut = (delivery: CampaignDelivery) => {
-    const waiting = waitingSchedule(delivery);
-    if (!waiting) return null;
-    const date = formatEventDate(waiting.schedule.at, language, "dateTime");
-    return t("campaignGoesOut", { date });
+    const { publication } = delivery;
+    const at =
+      waitingSchedule(delivery)?.schedule.at ??
+      (publication?.status === "scheduled" ? publication.schedule?.at : undefined);
+    return at && t("campaignGoesOut", { date: formatEventDate(at, language, "dateTime") });
   };
   const [canceling, setCanceling] = useState<CampaignDelivery | null>(null);
 
@@ -55,9 +57,9 @@ export function DeliveryList({
                 href={`/campaigns/${campaignId}/deliveries/${delivery.id}`}
                 control={
                   canChange &&
-                  delivery.kind === "email" &&
                   delivery.status !== "canceled" &&
                   !delivery.send &&
+                  isUnpublished(delivery) &&
                   !waitingSchedule(delivery) && (
                     <RowActions
                       menuOnly
@@ -65,7 +67,7 @@ export function DeliveryList({
                       actions={[
                         {
                           id: "cancel",
-                          label: t("campaignEmailCancel"),
+                          label: t(DELIVERY_COPY[delivery.kind].cancel),
                           icon: <ProhibitIcon aria-hidden="true" />,
                           destructive: true,
                           onSelect: () => setCanceling(delivery),

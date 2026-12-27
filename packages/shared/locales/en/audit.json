@@ -591,7 +591,15 @@
       "send_scheduled": "{actor} scheduled the email {thing}",
       "send_rescheduled": "{actor} changed the time of the email {thing}",
       "send_schedule_canceled": "{actor} canceled the scheduled send of the email {thing}",
-      "send_schedule_failed": "The scheduled send of the email {thing} did not go out"
+      "send_schedule_failed": "The scheduled send of the email {thing} did not go out",
+      "publication_requested": "{actor} asked to publish the post {thing}",
+      "publication_rescheduled": "{actor} changed the time of the post {thing}",
+      "publication_canceled": "{actor} canceled the scheduled post {thing}",
+      "publication_resolved": "{actor} said whether the post {thing} was published",
+      "publication_accepted": "The post {thing} is on its way to the network",
+      "publication_published": "The post {thing} was published",
+      "publication_failed": "The post {thing} could not be published",
+      "publication_unknown": "It is not known whether the post {thing} was published"
     }
   },
   "self": {

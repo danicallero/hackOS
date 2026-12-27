@@ -14,6 +14,12 @@ process.env.GOOGLE_TRANSLATE_API_KEY = "";
 process.env.LIBRETRANSLATE_URL = "";
 process.env.LIBRETRANSLATE_API_KEY = "";
 
+// Nor publish on real social accounts (#1420).
+process.env.ZERNIO_API_KEY = "";
+process.env.ZERNIO_PROFILE_ID = "";
+process.env.ZERNIO_WEBHOOK_SECRET = "";
+process.env.ZERNIO_API_URL = "http://127.0.0.1:9";
+
 // #897
 process.env.SSE_NAMESPACE = `test-${process.pid}`;
 

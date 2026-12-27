@@ -7,7 +7,6 @@ import type {
   CampaignEmailContent,
 } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
-import { useState } from "react";
 import { audienceOrNone } from "@/lib/campaign-audience";
 import {
   contentOf,
@@ -19,33 +18,16 @@ import {
 } from "@/lib/campaign-deliveries";
 import { showsImage } from "@/lib/campaign-email-body";
 import { useLanguageUndo } from "../../use-language-undo";
+import { type DraftRules, useRevisionDraft } from "./use-revision-draft";
 
 const BLANK: CampaignEmailContent = { subject: "", preheader: null, format: "markdown", body: "" };
 
-/**
- * What the person is writing, over the revision they started from. A newer one is taken only while
- * it does not touch their text: an approval or another name, or anything if they wrote nothing.
- * Otherwise `conflict` is true and their text stays.
- */
-export function useEmailDraft(latest: CampaignDeliveryDetail) {
-  const [draft, setDraft] = useState({ base: latest, content: contentOf(latest), round: 0 });
-  const languageUndo = useLanguageUndo();
-  const { base, content } = draft;
-  const dirty = !sameDraft(content, contentOf(base));
-  const isNewer = latest.revision > base.revision;
-  const takesTheirs =
-    !dirty ||
-    sameDraft(rebaseDraft(contentOf(base), content, contentOf(latest)), contentOf(latest));
-  if (isNewer && takesTheirs) setDraft({ ...draft, base: latest, content: contentOf(latest) });
-  else if (isNewer && sameDraft(contentOf(base), contentOf(latest))) {
-    setDraft({ ...draft, base: latest });
-  }
+const RULES: DraftRules<EmailDraftContent> = { contentOf, same: sameDraft, rebase: rebaseDraft };
 
-  const change = (next: (current: EmailDraftContent) => Partial<EmailDraftContent>) =>
-    setDraft((current) => ({
-      ...current,
-      content: { ...current.content, ...next(current.content) },
-    }));
+export function useEmailDraft(latest: CampaignDeliveryDetail) {
+  const { change, over, startFrom, ...draft } = useRevisionDraft(latest, RULES);
+  const languageUndo = useLanguageUndo();
+  const { content } = draft;
   const setEmail = (language: Language, own: CampaignEmailContent | undefined) =>
     change(({ email }) => ({ email: { ...email, [language]: own } }));
 
@@ -64,17 +46,10 @@ export function useEmailDraft(latest: CampaignDeliveryDetail) {
   }
 
   return {
-    content,
-    base,
-    dirty,
-    conflict: isNewer && dirty,
+    ...draft,
     /** Whether the API would store it. */
     fits: draftFits(content),
-    /** Over `onto`, which is `base` unless someone else saved meanwhile. */
-    changes: (onto: CampaignDeliveryDetail) =>
-      emailChanges(contentOf(onto), rebaseDraft(contentOf(base), content, contentOf(onto))),
-    /** Another one each time the text starts again, so nothing half done goes into it. */
-    round: draft.round,
+    changes: (onto: CampaignDeliveryDetail) => emailChanges(contentOf(onto), over(onto)),
     write: (language: Language, part: Partial<CampaignEmailContent>) =>
       change(({ email }) => ({
         email: { ...email, [language]: { ...(email[language] ?? BLANK), ...part } },
@@ -93,18 +68,8 @@ export function useEmailDraft(latest: CampaignDeliveryDetail) {
     aimAt: (audience: CampaignAudience) => change(() => ({ audience: audienceOrNone(audience) })),
     startFrom: (delivery: CampaignDeliveryDetail) => {
       languageUndo.forget();
-      setDraft(({ round }) => ({
-        base: delivery,
-        content: contentOf(delivery),
-        round: round + 1,
-      }));
+      startFrom(delivery);
     },
-    saved: (delivery: CampaignDeliveryDetail, sent: EmailDraftContent) =>
-      setDraft((current) => ({
-        ...current,
-        base: delivery,
-        content: rebaseDraft(sent, current.content, contentOf(delivery)),
-      })),
   };
 }
 

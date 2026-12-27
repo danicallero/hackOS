@@ -91,6 +91,9 @@ function describe(moov: Buffer): Mp4Info | null {
   return isPlayable ? { width, height, durationMs } : null;
 }
 
+/** H54: how phones and cameras write where a video was taken. */
+const PLACE_MARKS = ["\u00a9xyz", "loci", "com.apple.quicktime.location"];
+
 export class Mp4Reader {
   private header = Buffer.alloc(0);
   private remaining = 0;
@@ -116,6 +119,11 @@ export class Mp4Reader {
       if (err instanceof RangeError) return null;
       throw err;
     }
+  }
+
+  namesAPlace(): boolean {
+    const moov = Buffer.concat(this.moov);
+    return PLACE_MARKS.some((mark) => moov.includes(mark, 0, "latin1"));
   }
 
   private readBody(bytes: Buffer): Buffer {

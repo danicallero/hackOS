@@ -1,0 +1,27 @@
+"use client";
+
+import type { CampaignPost } from "@hackos/shared/campaigns";
+import { NETWORK, PLACEMENT } from "@/lib/campaign-delivery-copy";
+import { placementsOf } from "@/lib/campaign-posts";
+import { languageName, useLocale } from "@/lib/i18n";
+
+/** What the post says and where, only to read. */
+export function PostContent({ post }: { post: CampaignPost }) {
+  const { t } = useLocale();
+  const { channel, placement, language, text } = post;
+  const isOnlyPlacement = placementsOf(channel.network).length === 1;
+  return (
+    <div className="space-y-2">
+      <p className="flex flex-wrap gap-x-3 gap-y-1 type-meta">
+        <span>{`${NETWORK[channel.network]}: ${channel.name}`}</span>
+        {!isOnlyPlacement && <span>{t(PLACEMENT[placement])}</span>}
+        <span>{languageName(language)}</span>
+      </p>
+      {text && (
+        <p lang={language} className="text-sm whitespace-pre-wrap wrap-anywhere">
+          {text}
+        </p>
+      )}
+    </div>
+  );
+}

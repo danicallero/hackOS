@@ -8,6 +8,7 @@ import type {
   CampaignDeliveryPage,
   CampaignDeliveryProblem,
   CampaignDeliveryStatus,
+  CampaignPost,
   CampaignStatus,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
@@ -21,17 +22,21 @@ import { audienceChanges, readAudience, saveAudience } from "./delivery-audience
 import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
 import { assertNotGoingOut, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
+import { postToSave, readPost, savePost } from "./delivery-posts.js";
+import { readLastPublication, readLastPublicationStates } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
 import { readLastScheduledSends } from "./scheduled-send-state.js";
 import type {
   ApproveDeliveryInput,
   CreateDeliveryInput,
+  DeliveryItemInput,
   DeliveryListQuery,
   DeliveryParams,
   UpdateDeliveryInput,
 } from "./schemas.js";
 import { readSendStatuses } from "./send-state.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
+import { type ChannelsNow, channelsNow } from "./social/channels.js";
 
 interface DeliveryRow extends AuthorRow {
   id: number;
@@ -61,6 +66,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
   const ids = rows.map(({ id }) => id);
   const scheduled = await readLastScheduledSends(db, ids);
   const sends = await readSendStatuses(db, ids);
+  const publications = await readLastPublicationStates(db, ids);
   return rows.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
@@ -78,6 +84,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
     updatedAt: row.updated_at.toISOString(),
     scheduledSend: scheduled.get(row.id) ?? null,
     send: sends.get(row.id) ?? null,
+    ...(row.kind === "social" && { publication: publications.get(row.id) ?? null }),
   }));
 }
 
@@ -89,28 +96,52 @@ const tellsHiddenResult = ({ reason }: CampaignDeliveryProblem) => reason === "r
 export async function findDelivery(
   db: Queryable,
   { id: campaignId, deliveryId }: DeliveryParams,
+  channels: ChannelsNow,
 ): Promise<CampaignDeliveryDetail> {
   const { rows } = await db.query<DeliveryRow>(
     `${SELECT_DELIVERY} AND d.campaign_id = $1 AND d.id = $2`,
     [campaignId, deliveryId],
   );
-  const [delivery] = await present(db, rows);
-  if (!delivery) throw notFound();
+  const [listed] = await present(db, rows);
+  if (!listed) throw notFound();
+  const { publication: _, ...delivery } = listed;
   const items = await readItems(db, delivery);
   const email = await readEmail(db, delivery);
   const audience = email && (await readAudience(db, delivery));
-  const content = { ...delivery, items, ...(email && { email, audience }) };
+  const post = await readPost(db, delivery);
+  const publication =
+    delivery.kind === "social" ? await readLastPublication(db, delivery.id) : undefined;
+  const content = {
+    ...{ ...delivery, items },
+    ...(email && { email, audience }),
+    ...(post && { post }),
+    ...(publication !== undefined && { publication }),
+  };
   // A canceled delivery never goes out, so nothing can stop it.
-  const found = delivery.status === "canceled" ? [] : await deliveryProblems(db, content);
+  const found = delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
   const problems = delivery.approval?.unpublishedResult
     ? found.filter((problem) => !tellsHiddenResult(problem))
     : found;
   return { ...content, problems };
 }
 
-/** Null unless it waits for its time. */
-const SCHEDULED_FOR = `(SELECT s.send_at FROM campaign_scheduled_sends s
-  WHERE s.delivery_id = d.id AND s.status = 'scheduled')`;
+/** Outside the transaction, and only for a post that can still go out. */
+export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow> {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM campaign_deliveries
+      WHERE event_key = current_edition() AND campaign_id = $1 AND id = $2
+        AND kind = 'social' AND status <> 'canceled'`,
+    [id, deliveryId],
+  );
+  return rowCount ? channelsNow() : null;
+}
+
+/** Null unless it waits for its time. A post without a zone goes out at once. */
+const SCHEDULED_FOR = `COALESCE(
+  (SELECT s.send_at FROM campaign_scheduled_sends s
+    WHERE s.delivery_id = d.id AND s.status = 'scheduled'),
+  (SELECT p.publish_at FROM campaign_publications p
+    WHERE p.delivery_id = d.id AND p.status = 'scheduled' AND p.time_zone IS NOT NULL))`;
 
 export async function listDeliveries(
   actorId: number,
@@ -139,17 +170,28 @@ export async function getDelivery(
   params: DeliveryParams,
 ): Promise<CampaignDeliveryDetail> {
   await getCampaign(actorId, params.id);
-  return findDelivery(pool, params);
+  return findDelivery(pool, params, await channelsFor(params));
 }
 
-const assetIdsOf = ({ items }: CampaignDeliveryDetail) => items.map(({ asset }) => asset.id);
+const itemsOf = ({ items }: CampaignDeliveryDetail): DeliveryItemInput[] =>
+  items.map(({ asset: { id: assetId }, altText }) =>
+    altText ? { assetId, altText } : { assetId },
+  );
 
-/** H53: the files too, because a later edit replaces them and nothing else remembers them. */
+/** H53: the files and the channel too, because a later edit replaces them and nothing else remembers. */
 const auditState = (delivery: CampaignDeliveryDetail) => ({
   status: delivery.status,
   revision: delivery.revision,
-  assetIds: assetIdsOf(delivery),
+  assetIds: delivery.items.map(({ asset }) => asset.id),
   ...(delivery.approval?.unpublishedResult && { unpublishedResult: true }),
+  ...(delivery.post && {
+    post: {
+      channelId: delivery.post.channel.id,
+      network: delivery.post.channel.network,
+      placement: delivery.post.placement,
+      language: delivery.post.language,
+    },
+  }),
 });
 
 export async function createDelivery(
@@ -165,12 +207,8 @@ export async function createDelivery(
       [campaignId, kind, name, actorId],
     );
     const { id: deliveryId } = rows[0] as { id: number };
-    await insertItems(
-      client,
-      { id: deliveryId, campaignId },
-      items.map(({ assetId }) => assetId),
-    );
-    const delivery = await findDelivery(client, { id: campaignId, deliveryId });
+    await insertItems(client, { id: deliveryId, campaignId, kind }, items);
+    const delivery = await findDelivery(client, { id: campaignId, deliveryId }, null);
     await audit(client, {
       actorId,
       entityType: "campaign_delivery",
@@ -237,13 +275,15 @@ async function changeDelivery(
     before: CampaignDeliveryDetail,
   ) => Promise<{ action: AuditActionOf<"campaign_delivery">; changedFields?: string[] } | null>,
 ): Promise<CampaignDeliveryDetail> {
+  const channels = await channelsFor(params);
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, params.id);
-    const before = await findDelivery(client, params);
+    const before = await findDelivery(client, params, channels);
+    // What is about to go out, or did, has to stay as it was approved.
     assertNotGoingOut(before);
     const done = await change(client, before);
     if (!done) return before;
-    const after = await findDelivery(client, params);
+    const after = await findDelivery(client, params, channels);
     await audit(client, {
       actorId,
       entityType: "campaign_delivery",
@@ -259,38 +299,48 @@ async function changeDelivery(
 async function replaceItems(
   client: PoolClient,
   delivery: CampaignDelivery,
-  assetIds: readonly number[],
+  items: readonly DeliveryItemInput[],
 ): Promise<void> {
   await client.query("DELETE FROM campaign_delivery_items WHERE delivery_id = $1", [delivery.id]);
-  await insertItems(client, delivery, assetIds);
+  await insertItems(client, delivery, items);
 }
+
+const POST_FIELDS = ["channel", "placement", "language", "text"] as const;
+
+const postChanges = (saved: CampaignPost | undefined, wanted: CampaignPost | undefined) =>
+  POST_FIELDS.filter((field) => wanted && !isDeepStrictEqual(wanted[field], saved?.[field])).map(
+    (field) => `post.${field}`,
+  );
 
 /** An approved delivery goes back to draft in the same step, before its content changes. */
 export async function updateDelivery(
   auth: AuthorizationContext,
   actorId: number,
   params: DeliveryParams,
-  { basedOn, name, items, email, audience }: UpdateDeliveryInput,
+  { basedOn, name, items, email, audience, post: chosen }: UpdateDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
+  const post = chosen && (await postToSave(actorId, await getDelivery(actorId, params), chosen));
   return changeDelivery(actorId, params, async (client, before) => {
     assertNotCanceled(before);
     assertSeen(before, basedOn);
-    const assetIds = items?.map(({ assetId }) => assetId);
     const changesName = name !== undefined && name !== before.name;
-    const changesItems = assetIds && !isDeepStrictEqual(assetIds, assetIdsOf(before));
+    const changesItems = items && !isDeepStrictEqual(items, itemsOf(before));
     const changesEmail = emailChanges(before, email);
     const changesAudience = audienceChanges(before, audience);
+    const changesPost = postChanges(before.post, post);
     const changedFields = [
       ...(changesName ? ["name"] : []),
       ...(changesItems ? ["items"] : []),
       ...changesEmail.map(([language]) => `email.${language}`),
       ...(changesAudience ? ["audience"] : []),
+      ...changesPost,
     ];
     if (changedFields.length === 0) return null;
     await writeDelivery(client, before, { status: "draft", name: name ?? before.name });
-    if (changesItems) await replaceItems(client, before, assetIds);
+    if (changesItems) await replaceItems(client, before, items);
     await saveEmail(client, before.id, changesEmail);
     if (changesAudience) await saveAudience(client, auth, before, audience);
+    if (post && changesPost.length > 0) await savePost(client, before.id, post);
     if (before.status === "approved") changedFields.push("status");
     return { action: "updated", changedFields };
   });
@@ -366,10 +416,12 @@ export async function cancelDelivery(
  * right before, in the transaction that records the send and in the delivery's edition: approval
  * can be old, and since then a file may have been archived or a result hidden. The campaign stays
  * locked, so until that transaction ends nobody edits, withdraws, cancels or archives anything.
+ * For a post, give it what `channelsNow` said before the transaction.
  */
 export async function lockDeliveryToSend(
   client: PoolClient,
   deliveryId: number,
+  channels: ChannelsNow = null,
 ): Promise<CampaignDeliveryDetail> {
   const { rows } = await client.query<{ id: number; status: CampaignStatus }>(
     `SELECT c.id, c.status FROM campaigns c
@@ -382,13 +434,14 @@ export async function lockDeliveryToSend(
   if (campaign.status === "archived") {
     throw new ConflictError("Campaign is archived", { code: ERROR_REASONS.CAMPAIGN_ARCHIVED });
   }
-  const delivery = await findDelivery(client, { id: campaign.id, deliveryId });
+  const delivery = await findDelivery(client, { id: campaign.id, deliveryId }, channels);
   if (delivery.status !== "approved") {
     throw new ConflictError("Delivery is not approved", {
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
     });
   }
-  assertNotGoingOut(delivery);
+  // A worker calls it for a post whose publication has already started, and checks that one itself.
+  assertNotGoingOut({ ...delivery, publication: null });
   await assertCanGoOut(client, delivery.problems);
   return delivery;
 }

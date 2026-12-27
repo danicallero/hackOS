@@ -591,7 +591,15 @@
       "send_scheduled": "{actor} programou o correo {thing}",
       "send_rescheduled": "{actor} cambiou a hora do correo {thing}",
       "send_schedule_canceled": "{actor} cancelou o envío programado do correo {thing}",
-      "send_schedule_failed": "O envío programado do correo {thing} non saíu"
+      "send_schedule_failed": "O envío programado do correo {thing} non saíu",
+      "publication_requested": "{actor} pediu publicar a publicación {thing}",
+      "publication_rescheduled": "{actor} cambiou a hora da publicación {thing}",
+      "publication_canceled": "{actor} cancelou a publicación programada {thing}",
+      "publication_resolved": "{actor} indicou se se publicou a publicación {thing}",
+      "publication_accepted": "A publicación {thing} vai camiño da rede",
+      "publication_published": "A publicación {thing} publicouse",
+      "publication_failed": "A publicación {thing} non se puido publicar",
+      "publication_unknown": "Non se sabe se a publicación {thing} saíu"
     }
   },
   "self": {

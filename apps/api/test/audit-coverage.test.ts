@@ -63,6 +63,7 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/queue/entries/:entryId/session",
     "DELETE /api/queue/entries/:entryId/session",
   ],
+  "only brings forward work that audits what it changes": ["POST /api/campaigns/channels/webhook"],
   "technical reports": ["POST /api/telemetry/refetch-storm", "POST /api/wallet/apple/v1/log"],
 };
 

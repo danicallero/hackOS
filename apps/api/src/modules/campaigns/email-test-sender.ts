@@ -46,7 +46,7 @@ async function messageFor(
 ): Promise<Omit<MailMessage, "from">> {
   await assertEditionOpen(pool);
   const reader = await findTestReader(pool, userId);
-  const delivery = await findDelivery(pool, { id: campaignId, deliveryId });
+  const delivery = await findDelivery(pool, { id: campaignId, deliveryId }, null);
   const { images, ...email } = testEmail(delivery, normalizeLanguage(payload.language));
   const attachments: Attachment[] = [];
   for (const image of images) attachments.push(await attach(campaignId, image));

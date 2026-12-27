@@ -227,6 +227,14 @@ La integración con GitHub es opcional: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`,
 últimos son secretos) y solo las recibe `api`. Ver
 [GitHub activity](../docs/github-activity.md).
 
+La publicación en redes sociales (#1420) es opcional: `ZERNIO_API_KEY` y
+`ZERNIO_PROFILE_ID` van juntas, y `ZERNIO_WEBHOOK_SECRET` necesita las dos. La
+clave y el secreto del webhook son secretos (en staging van en
+`hackos.secrets`) y los reciben `api` y `worker`, que es quien publica. Cada entorno usa su propio perfil de
+Zernio, llamado exactamente como su `WEB_DOMAIN`, y una clave limitada a ese
+perfil: con los valores de otro entorno, hackOS se niega a publicar. Ver
+[Social provider](../docs/campaigns/social-provider.md).
+
 Las Live Activities (#966) son opcionales: `APNS_KEY_ID` y `APNS_AUTH_KEY_P8`
 (base64 del fichero `.p8`, secreto; en staging va en `hackos.secrets`) se
 configuran juntas y requieren `APPLE_TEAM_IDENTIFIER`. `APNS_BUNDLE_ID`

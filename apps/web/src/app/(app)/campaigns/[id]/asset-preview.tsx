@@ -61,6 +61,26 @@ export function RetryPreview({
   );
 }
 
+/** Beside a preview too small to say why it does not show. */
+export function PreviewFailure({
+  asset,
+  preview,
+}: {
+  asset: CampaignAsset;
+  preview: AssetPreviewState;
+}) {
+  const { t } = useLocale();
+  if (!preview.failure) return null;
+  return (
+    <>
+      <p className="type-meta">
+        {apiErrorText(preview.failure.error, t, t("couldNotLoadCampaignFile"))}
+      </p>
+      <RetryPreview asset={asset} preview={preview} />
+    </>
+  );
+}
+
 /**
  * The file itself: there are no thumbnails yet. In the grid (`controls` off) an image loads when it
  * is about to be seen, and a video reads only its start.

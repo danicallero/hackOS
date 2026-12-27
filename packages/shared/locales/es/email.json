@@ -149,6 +149,14 @@
       }
     },
     "campaign": {
+      "postNotPublished": {
+        "subject": "La publicación «{{deliveryName}}» no ha salido",
+        "body": "{{reason}}\n\nÁbrela en hackOS para publicarla o volver a programarla."
+      },
+      "postInDoubt": {
+        "subject": "No sabemos si «{{deliveryName}}» se ha publicado",
+        "body": "La red social no lo ha confirmado. Mira allí si ha salido e indícalo en hackOS antes de publicarla otra vez."
+      },
       "scheduleFailed": {
         "subject": "El correo programado «{{deliveryName}}» no se ha enviado",
         "body": "{{reason}}\n\nAbre la campaña en hackOS para volver a programarlo o enviarlo ahora."
