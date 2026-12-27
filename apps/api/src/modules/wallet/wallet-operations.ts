@@ -28,7 +28,7 @@ export async function createWalletOperation(
     const synthetic = await isSyntheticOperator(client, actorId);
     await ensureWalletSettings(client);
     // H28/H53: serialize broadcasts and quotas; persist delivery work in the
-    // same transaction as its audit. Providers are called outside this lock.
+    // same transaction as the audit of an alert. Providers are called outside this lock.
     await client.query(
       `SELECT event_key FROM wallet_settings WHERE event_key = current_edition() FOR UPDATE`,
     );
@@ -71,13 +71,14 @@ export async function createWalletOperation(
       )::text WHERE p.platform='apple' AND p.id IN (SELECT pass_id FROM wallet_operation_passes WHERE operation_id=$1)`,
       [id],
     );
-    await audit(client, {
-      actorId,
-      entityType: "wallet_operation",
-      entityId: id,
-      action: kind === "alert" ? "alert_queued" : "refresh_queued",
-      after: { kind, translations },
-    });
+    if (kind === "alert")
+      await audit(client, {
+        actorId,
+        entityType: "wallet_operation",
+        entityId: id,
+        action: "alert_queued",
+        after: { kind, translations },
+      });
     return operationSummary(id, client);
   });
 }

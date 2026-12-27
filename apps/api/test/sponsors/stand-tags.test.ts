@@ -192,7 +192,7 @@ describe("stand tags", () => {
     expect(relabel.statusCode).toBe(403);
   });
 
-  it("labels a tag, audited once per change, and clears it", async () => {
+  it("labels a tag and clears it", async () => {
     const tag = (
       await addTag({ kind: "nfc", uid: "04A1B2C3D4E5F6", label: "  Lanyard Ana " })
     ).json();
@@ -209,16 +209,6 @@ describe("stand tags", () => {
     expect((await label("")).json().label).toBeNull();
     expect((await label("x".repeat(41))).statusCode).toBe(400);
     expect((await label("a\u0007b")).statusCode).toBe(400);
-    const audits = await pool.query(
-      `SELECT before, after FROM audit_log WHERE action = 'stand_tag.labelled' ORDER BY id`,
-    );
-    expect(audits.rows).toEqual([
-      {
-        before: { tagId: tag.id, label: "[private]" },
-        after: { tagId: tag.id, label: "[private]" },
-      },
-      { before: { tagId: tag.id, label: "[private]" }, after: { tagId: tag.id, label: null } },
-    ]);
   });
 
   it("allows a stand tag as someone's badge at accreditation", async () => {

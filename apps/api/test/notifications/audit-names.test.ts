@@ -167,20 +167,18 @@ describe("names of several things (H53)", () => {
       JSON.stringify([textField("logo", "Imagen")]),
       JSON.stringify([textField("logo", "Logotipo")]),
     ]);
-    await audit(pool, {
-      actorId: reader,
-      entityType: "form_library",
-      entityId: library,
-      action: "propose",
-      after: { id: answer },
-    });
-    await audit(pool, {
-      actorId: reader,
-      entityType: "project",
-      entityId: await project("Marea"),
-      action: "file_upload",
-      after: { key: "projects/1/x.png", fieldKey: "logo" },
-    });
+    // Earlier releases wrote these two actions.
+    await pool.query(
+      `INSERT INTO audit_log (actor_id, entity_type, entity_id, action, after)
+       VALUES ($1, 'form_library', $2, 'propose', $3), ($1, 'project', $4, 'file_upload', $5)`,
+      [
+        reader,
+        library,
+        { id: answer },
+        await project("Marea"),
+        { key: "projects/1/x.png", fieldKey: "logo" },
+      ],
+    );
     const { names } = await read(reader);
     expect(names).toMatchObject({
       [`library:${library}`]: { name: "Ciudad" },
@@ -251,12 +249,17 @@ describe("names of several things (H53)", () => {
 describe("the history of one thing (H53)", () => {
   it("only has its own entries, also those stored under two ids", async () => {
     const reader = await readerWith();
-    const write = (entityType: "role" | "room" | "event_config", entityId: number) =>
+    const write = (entityType: "role" | "room", entityId: number) =>
       audit(pool, { actorId: reader, entityType, entityId, action: "update" });
     await write("role", 3);
     await write("role", 33);
     await write("room", 3);
-    await write("event_config", 1);
+    await audit(pool, {
+      actorId: reader,
+      entityType: "event_config",
+      entityId: 1,
+      action: "updated",
+    });
     await audit(pool, {
       actorId: reader,
       entityType: "application",

@@ -202,7 +202,7 @@ worker never imports the pass builder.
 
 Pass bookkeeping in `wallet/wallet-passes.ts` shares the role-graph/user
 lock and entitlement check across issuance and Google resource migration. A
-single local helper inserts and audits new pass records inside the caller’s
+single local helper inserts new pass records inside the caller’s
 transaction; provider payloads and signing remain unchanged (#1135).
 
 ### How a device learns about a change (H28)
@@ -465,7 +465,7 @@ controls how its client renders the app/open/install affordance.
 
 `POST /api/event/wallet/operations` accepts either `{kind:"refresh"}` or
 `{kind:"alert",translations:{es:{title,body},gl:{title,body},en:{title,body}}}`.
-Both require `WALLET_MANAGE`, are audited, support Idempotency-Key, and return
+Both require `WALLET_MANAGE`, support Idempotency-Key (only the alert is audited), and return
 202 with a durable operation ID and delivery counts. Recipients are active,
 entitled passes in the operator's real/synthetic scope. Event-wide settings
 and graphics cannot be modified by synthetic operators. A row lock serializes

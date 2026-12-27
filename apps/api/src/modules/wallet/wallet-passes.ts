@@ -2,9 +2,7 @@ import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import { config } from "../../config.js";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
 import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
-import { getRequestContext } from "../../runtime/request-context.js";
 import { hasEventAccess } from "../access/role.js";
 import { lockRoleGraph } from "../access/role-authority.js";
 
@@ -134,18 +132,6 @@ async function createPassRecord(
       Date.now().toString(),
     ],
   );
-  await audit(client, {
-    actorId: getRequestContext() ? userId : null,
-    actorKind: getRequestContext()
-      ? getRequestContext()?.getActorId?.()
-        ? "user"
-        : "token"
-      : "system",
-    entityType: "wallet_pass",
-    entityId: created.rows[0].id,
-    action: "issued",
-    after: { purpose, platform, serialNumber: serial, googleObjectId, googleObjectType },
-  });
   return created.rows[0];
 }
 
@@ -237,14 +223,6 @@ export async function ensureGooglePassRecord(
         WHERE id = $1`,
       [row.id],
     );
-    await audit(client, {
-      actorId: userId,
-      entityType: "wallet_pass",
-      entityId: row.id,
-      action: "voided",
-      before: { purpose, platform: "google", googleObjectId: row.google_object_id },
-      reason: "migrate Google Wallet resource type",
-    });
 
     const pass = await createPassRecord(
       client,

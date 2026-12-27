@@ -84,7 +84,7 @@ describe("what a removed account did stays, without the person (H53, H54)", () =
       actorId: null,
       initiatedBy: staff,
       source: "system",
-      action: "refresh_queued",
+      action: "alert_queued",
     });
     const own = await write({
       ...role,

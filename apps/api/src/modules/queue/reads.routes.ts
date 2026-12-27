@@ -361,7 +361,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
         body: tvModeBody,
       },
     },
-    async (req) => setTvMode(req.body.mode, req.body.payload, req.userId),
+    async (req) => setTvMode(req.body.mode, req.body.payload),
   );
 
   typed.delete(
@@ -374,7 +374,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
         description: "Clears the manual display selection and returns every screen to rooms.",
       },
     },
-    async (req) => clearTvMode(req.userId),
+    () => clearTvMode(),
   );
 
   typed.get(
@@ -402,6 +402,6 @@ export function registerReadsRoutes(app: FastifyInstance): void {
         body: tvConfigBody,
       },
     },
-    async (req) => setTvLanguage(req.body.language, req.userId),
+    async (req) => setTvLanguage(req.body.language),
   );
 }
