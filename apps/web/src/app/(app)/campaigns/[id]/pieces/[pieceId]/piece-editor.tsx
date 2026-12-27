@@ -115,6 +115,15 @@ export function PieceEditor({
     return false;
   }
 
+  /** False when no field on the page has the problem. */
+  function focusProblem(): boolean {
+    const field = problemToFocus.current && document.getElementById(problemToFocus.current);
+    problemToFocus.current = null;
+    if (!field) return false;
+    field.focus();
+    return true;
+  }
+
   async function save(basedOn = draft.base.number) {
     if (saving.current) return;
     saving.current = true;
@@ -320,13 +329,8 @@ export function PieceEditor({
         canRender={mayRender && !archived && template !== null}
         blocked={blockedReason}
         onRefused={answered}
-        onCloseAutoFocus={(event) => {
-          const field = problemToFocus.current && document.getElementById(problemToFocus.current);
-          problemToFocus.current = null;
-          if (!field) return;
-          event.preventDefault();
-          field.focus();
-        }}
+        onRequested={() => draft.setProblems([])}
+        focusProblem={focusProblem}
       />
       <PieceHistory
         piece={piece}

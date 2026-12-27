@@ -232,7 +232,11 @@ export function apiFetch<T = unknown>(path: string, options: RequestOptions = {}
 }
 
 /** `apiFetch` JSON-stringifies bodies, which cannot carry `FormData`. */
-export async function apiUpload<T = unknown>(path: string, body: FormData): Promise<T> {
+export async function apiUpload<T = unknown>(
+  path: string,
+  body: FormData,
+  callerSignal?: AbortSignal,
+): Promise<T> {
   const intent = `POST ${path} ${[...body.entries()]
     .map(([name, value]) =>
       value instanceof File
@@ -240,7 +244,7 @@ export async function apiUpload<T = unknown>(path: string, body: FormData): Prom
         : `${name}:${value}`,
     )
     .join("|")}`;
-  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, null, async (signal) => {
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, callerSignal, async (signal) => {
     const res = await fetch(buildUrl(path), {
       method: "POST",
       credentials: "include",
