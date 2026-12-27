@@ -1,3 +1,18 @@
+diff --git a/build/layouts/stack-utils/toolbar/StackToolbarMenu/index.js b/build/layouts/stack-utils/toolbar/StackToolbarMenu/index.js
+index c9610599791ea4f624ac4fe42fb6b0d813d45286..10c20fa0f8019709e129d772d40820e27e1917f8 100644
+--- a/build/layouts/stack-utils/toolbar/StackToolbarMenu/index.js
++++ b/build/layouts/stack-utils/toolbar/StackToolbarMenu/index.js
+@@ -161,7 +161,9 @@ function convertStackToolbarSubmenuMenuPropsToRNHeaderItem(props) {
+     if (props.destructive !== undefined) {
+         item.destructive = props.destructive;
+     }
+-    // TODO: Add elementSize to react-native-screens
++    if (props.elementSize !== undefined) {
++        item.elementSize = props.elementSize;
++    }
+     if (sharedProps.icon) {
+         if (sharedProps.icon.type === 'sfSymbol') {
+             item.icon = sharedProps.icon;
 diff --git a/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.d.ts b/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.d.ts
 index d03050ddea8de7445305854549cb035c15ddd187..9cbb87505accfd7eeebb323fa13d377ab6a699a6 100644
 --- a/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.d.ts
@@ -81,7 +96,7 @@ index 876060a7d68ff3f7620edf101421701f491ba7eb..b7b43d1ed6520c3706101f025ca0924f
  function NativeStackView({ state, navigation, descriptors, describe, unstable_nativeProps, }) {
      const { colors } = (0, native_1.useTheme)();
 diff --git a/build/react-navigation/native-stack/views/useHeaderConfigProps.js b/build/react-navigation/native-stack/views/useHeaderConfigProps.js
-index 578fa67..d48a414 100644
+index 578fa679c6f1137fb550d2d8fd36d86897b241e6..d48a41472b62df8d1a591df5303b175766d1f423 100644
 --- a/build/react-navigation/native-stack/views/useHeaderConfigProps.js
 +++ b/build/react-navigation/native-stack/views/useHeaderConfigProps.js
 @@ -3,6 +3,7 @@

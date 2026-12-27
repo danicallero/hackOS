@@ -47,6 +47,8 @@ export interface CampaignTemplate {
   reveals?: readonly CampaignPublicFact[];
   /** The same, only when the request fills the field. */
   fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
+  /** Fields that are not free text: what they must match, and how the refusal says it. */
+  fieldRules?: Readonly<Record<string, { pattern: RegExp; hint: string }>>;
   compose(input: TemplateInput): string;
 }
 

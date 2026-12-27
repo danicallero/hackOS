@@ -25,6 +25,9 @@ const mockActivity = {
 } as unknown as ScheduleItem;
 mockData.push(mockActivity);
 
+jest.mock("@/components/saved-translation-review", () => ({
+  useSavedTranslationReview: () => ({ offer: jest.fn(), review: null }),
+}));
 jest.mock("@/lib/use-rsvp-attending", () => ({
   useRsvpAttending: () => ({ count: 12, error: null, load: jest.fn() }),
 }));

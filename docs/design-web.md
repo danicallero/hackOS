@@ -1040,10 +1040,12 @@ General conventions: [`apps/web/README.md`](../apps/web/README.md) (including it
   `canRetry` (R038). An error toast takes
   `showErrorToast(error, title, { retry })`, which applies the same rule.
 - Multilingual text fields show one writing locale at a time with the shared
-  `WritingLanguageMenu`; filled locales carry a marker and the active locale a
-  check. After an edit, a sparkle button beside the menu opens the translation
+  `WritingLanguageMenu`; the button carries a dot while a language is missing, the
+  menu names the missing ones and the active locale has a check. In a form where
+  several fields share the language, each field shows the menu with its `field`. After an edit, a sparkle button beside the menu opens the translation
   review. No expandable translation grids per form. Machine translations enter a
-  form only through `TranslationReview` ([Translations](./translations.md)).
+  form only through `TranslationReview`, and a form that can be saved with a language
+  missing calls `useOfferTranslations` after saving ([Translations](./translations.md)).
 - Domain models and pure logic live in `lib/<domain>.ts` with colocated tests;
   visual behavior that encodes a state machine (workflow tabs, judging access,
   nav gating) is unit-tested.

@@ -17,7 +17,7 @@ export interface QueueTiming {
   observedPreparationMinutes: number | null;
 }
 
-type RoomRow = EstimateRoom & { teamEntryId: number | null };
+type RoomRow = EstimateRoom & { roomId: number; teamId: number | null; teamEntryId: number | null };
 
 type EstimateRow = {
   queue_group_id: number | null;
@@ -56,7 +56,7 @@ function estimateOf(row: EstimateRow, startingEntryId: number | undefined) {
     preparationMinutes: timing.estimatedCycleMinutes - presentationMinutes,
     startsInMinutes: row.starts_in_minutes,
     started: row.called && !row.starts_in_minutes,
-    rooms: row.rooms.map(({ teamEntryId, ...room }) =>
+    rooms: row.rooms.map(({ roomId: _room, teamId: _team, teamEntryId, ...room }) =>
       // #926: the entry being started has finished preparing.
       teamEntryId !== null && teamEntryId === startingEntryId
         ? { ...room, team: { presenting: true, elapsedMinutes: 0 } }
@@ -67,6 +67,8 @@ function estimateOf(row: EstimateRow, startingEntryId: number | undefined) {
   return {
     queue,
     timing,
+    /** The team inside each of `queue.rooms`, in the same order. */
+    inside: row.rooms.map(({ roomId, teamId }) => ({ roomId, teamId })),
     /**
      * Minutes until the team with this `call_rank` (positions.ts) is called; null once called.
      * `restEndsAt` comes from rest.ts, null when the team is not resting.
@@ -117,17 +119,18 @@ export async function readQueueEstimates(
       CROSS JOIN LATERAL queue_group_timing(g.id) t
       CROSS JOIN LATERAL (
         SELECT COALESCE(jsonb_agg(jsonb_build_object(
-                 'paused', COALESCE(rqs.is_paused, true),
+                 'paused', rm.is_paused,
                  'capacity', ${ROOM_WAITING_CAPACITY_SQL},
                  'atDoor', (SELECT count(*) FROM queue_entries door
-                             WHERE door.assigned_room_id = rqg.room_id AND door.status = 'called'),
+                             WHERE door.assigned_room_id = rm.id AND door.status = 'called'),
+                 'roomId', rm.id,
+                 'teamId', inside.repo_id,
                  'teamEntryId', inside.id,
                  'team', inside.team)), '[]'::jsonb) AS rooms
-          FROM room_queue_groups rqg
-          JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-          LEFT JOIN room_queue_state rqs ON rqs.room_id = rqg.room_id
+          FROM rooms rm
+          JOIN queue_groups qg ON qg.id = rm.queue_group_id
           LEFT JOIN LATERAL (
-            SELECT qe.id, jsonb_build_object(
+            SELECT qe.id, qe.repo_id, jsonb_build_object(
                      'presenting', qe.status = 'presenting',
                      'elapsedMinutes', GREATEST(0, COALESCE(EXTRACT(EPOCH FROM
                        CASE WHEN qe.status = 'presenting'
@@ -136,10 +139,10 @@ export async function readQueueEstimates(
                          ELSE now() - COALESCE(qe.room_entered_at, qe.called_at) END), 0)) / 60
                    ) AS team
               FROM queue_entries qe
-             WHERE qe.assigned_room_id = rqg.room_id AND qe.status IN ('in_room', 'presenting')
+             WHERE qe.assigned_room_id = rm.id AND qe.status IN ('in_room', 'presenting')
              LIMIT 1
           ) inside ON true
-         WHERE rqg.queue_group_id = g.id
+         WHERE rm.queue_group_id = g.id
       ) serving`,
     [ids],
   );

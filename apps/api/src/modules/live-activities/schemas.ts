@@ -137,6 +137,7 @@ const queueLivePropsSchema = z.object({
     minutes: z.string(),
     called: z.string().optional(),
     estimating: z.string().optional(),
+    soon: z.string().optional(),
     stageInLine: z.string().optional(),
     stageCalled: z.string().optional(),
     stageInRoom: z.string().optional(),

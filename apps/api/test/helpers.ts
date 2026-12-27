@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeEach, expect, vi } from "vitest";
 import type { App } from "../src/app.js";
-import { pool } from "../src/db/pool.js";
+import { pool, withTransaction } from "../src/db/pool.js";
 
 type IdempotencyReplayRequest = {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -112,6 +112,17 @@ async function buildResetStatement(): Promise<string> {
         WHERE s.seqrelid = ANY ('{${sequences.join(",")}}'::regclass[])
           AND pg_sequence_last_value(s.seqrelid) IS NOT NULL;
     END $reset$`;
+}
+
+/** The database refuses to change what an entry says, so a test that ages one goes around it (H53). */
+export async function ageAuditEntry(id: number, interval: string): Promise<void> {
+  await withTransaction(async (client) => {
+    await client.query("SET LOCAL session_replication_role = replica");
+    await client.query("UPDATE audit_log SET created_at = now() - $2::interval WHERE id = $1", [
+      id,
+      interval,
+    ]);
+  });
 }
 
 export async function createUser(

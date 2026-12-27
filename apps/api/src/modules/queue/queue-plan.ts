@@ -3,7 +3,7 @@ import type { Queryable } from "../../db/pool.js";
 import type { DrawState } from "./draw-state.js";
 import { finishTime, type QueueEstimate, readQueueEstimates } from "./estimates.js";
 import { countPendingTeams } from "./reads.js";
-import { countDrafts } from "./wish-hours.js";
+import { readDrafts } from "./wish-hours.js";
 
 /** A smaller lead over the next queue is not worth another room. */
 const LEAD_WORTH_A_ROOM_MINUTES = 30;
@@ -13,9 +13,8 @@ async function freeRoomsOf(client: Queryable, queueGroupIds: number[]) {
   const { rows } = await client.query<{ id: number; rooms: number }>(
     `SELECT qg.id, count(*)::int AS rooms
        FROM queue_groups qg
-       JOIN room_enterprises pooled ON pooled.enterprise_id = qg.enterprise_id
+       JOIN rooms rm ON rm.enterprise_id = qg.enterprise_id AND rm.queue_group_id IS NULL
       WHERE qg.id = ANY($1::int[])
-        AND NOT EXISTS (SELECT 1 FROM room_queue_groups rqg WHERE rqg.room_id = pooled.room_id)
       GROUP BY qg.id`,
     [queueGroupIds],
   );
@@ -29,7 +28,7 @@ async function freeRoomsOf(client: Queryable, queueGroupIds: number[]) {
 export async function queuePlan(client: Queryable, state: DrawState) {
   const ids = state.targets.map((group) => group.id);
   const estimates = await readQueueEstimates(client, ids);
-  const drafts = await countDrafts(client, ids);
+  const drafts = await readDrafts(client, ids);
   const freeRooms = await freeRoomsOf(client, ids);
   const toPlace = new Map(state.input.queues.map((queue) => [queue.id, queue.toPlace.length]));
   const minutesToClose =
@@ -40,7 +39,7 @@ export async function queuePlan(client: Queryable, state: DrawState) {
   const planned = [];
   for (const { id, challengeIds } of state.targets) {
     const pending = await countPendingTeams(client, challengeIds, state.fixtureMarker);
-    const teams = pending + (toPlace.get(id) ?? 0) + (drafts.get(id) ?? 0);
+    const teams = pending + (toPlace.get(id) ?? 0) + (drafts.get(id)?.length ?? 0);
     if (teams === 0) continue;
     const { queue, timing } = estimates.get(id) as QueueEstimate;
     const { requiredMinutes, insufficientTime } = paceFigures(queue, {

@@ -1,4 +1,5 @@
 import type { ColorValue } from "react-native";
+import { FILTER_SYMBOL, filterShape, singleFilterLabel } from "@/lib/filter-shape";
 import type { SymbolName } from "@/lib/symbol-names";
 import { colors } from "@/theme/colors";
 
@@ -25,6 +26,8 @@ export interface PaneBarButton {
   badge?: QueueBadge;
   /** The one key action of the bar. */
   variant?: "prominent";
+  /** It is a switch, and it is on. */
+  selected?: boolean;
   onPress: () => void;
 }
 
@@ -42,7 +45,8 @@ export interface PaneBarSubmenu {
   label: string;
   icon?: Icon;
   inline?: boolean;
-  layout?: "default" | "palette";
+  /** `medium` draws its rows side by side, the name under the symbol. Read by our patches. */
+  elementSize?: "medium";
   items: Array<PaneBarMenuAction | PaneBarSubmenu>;
 }
 
@@ -165,42 +169,82 @@ function filterMenuItems(
   ];
 }
 
+interface BarFilter {
+  accessibilityLabel: string;
+  active: boolean;
+  onSelect: (id: string) => void;
+  items: FilterRow[];
+}
+
 /** The filter menu: sections, choices and dropdowns, kept open between selections. */
 export function filterMenuBarItem({
   accessibilityLabel,
   active,
   onSelect,
   items: rows,
-}: {
-  accessibilityLabel: string;
-  active: boolean;
-  onSelect: (id: string) => void;
-  items: FilterRow[];
-}): PaneBarMenu {
+}: BarFilter): PaneBarMenu {
   const titles = [...new Set(rows.flatMap((row) => (row.section ? [row.section] : [])))];
-  const loose = rows.filter((row) => !row.section);
+  const loose = filterMenuItems(
+    rows.filter((row) => !row.section),
+    onSelect,
+  );
+  const sections = titles.map((title) => {
+    const own = rows.filter((row) => row.section === title);
+    return { title, choice: own.every((row) => row.choice), items: filterMenuItems(own, onSelect) };
+  });
   return {
     type: "menu",
     label: accessibilityLabel,
     accessibilityLabel,
-    icon: { type: "sfSymbol", name: "line.3.horizontal.decrease" },
+    icon: { type: "sfSymbol", name: FILTER_SYMBOL },
     ...(active ? { tintColor: colors.accent } : {}),
     menu: {
       items: [
-        ...filterMenuItems(loose, onSelect),
-        ...titles.map((title): PaneBarSubmenu => {
-          const own = rows.filter((row) => row.section === title);
-          return {
-            type: "submenu",
-            label: title,
-            inline: true,
-            ...(own.every((row) => row.choice) ? { layout: "palette" as const } : {}),
-            items: filterMenuItems(own, onSelect),
-          };
-        }),
+        // As in Photos: how the list is drawn comes first, as wide buttons without a title.
+        ...sections
+          .filter(({ choice }) => choice)
+          .map(
+            ({ items }): PaneBarSubmenu => ({
+              type: "submenu",
+              label: "",
+              inline: true,
+              elementSize: "medium",
+              items,
+            }),
+          ),
+        ...loose,
+        ...sections
+          .filter(({ choice }) => !choice)
+          .map(
+            ({ title, items }): PaneBarSubmenu => ({
+              type: "submenu",
+              label: title,
+              inline: true,
+              items,
+            }),
+          ),
       ],
     },
   };
+}
+
+/** The filter of a bar as `FilterMenu` draws it: a menu, one button for one option, or nothing. */
+export function filterBarItems(filter: BarFilter): Array<PaneBarButton | PaneBarMenu> {
+  const shape = filterShape(filter);
+  if (shape === "none") return [];
+  if (shape === "menu") return [filterMenuBarItem(filter)];
+  const label = singleFilterLabel(filter, shape);
+  return [
+    {
+      type: "button",
+      label,
+      accessibilityLabel: label,
+      icon: { type: "sfSymbol", name: FILTER_SYMBOL },
+      selected: shape.selected,
+      ...(shape.selected ? { tintColor: colors.accent } : {}),
+      onPress: () => filter.onSelect(shape.id),
+    },
+  ];
 }
 
 /** Puts a gap between neighboring actions so iOS 26 draws a separate glass circle for each. */
