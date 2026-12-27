@@ -252,6 +252,10 @@ if [[ -n "$apns_key_id" || -n "$apns_key" ]]; then
   [[ -n "$(value APPLE_TEAM_IDENTIFIER)" ]] || die 'APNS_KEY_ID requires APPLE_TEAM_IDENTIFIER'
 fi
 
+if [[ -n "$(value ZERNIO_API_KEY)$(value ZERNIO_PROFILE_ID)$(value ZERNIO_WEBHOOK_SECRET)" ]]; then
+  [[ -n "$(value ZERNIO_API_KEY)" && -n "$(value ZERNIO_PROFILE_ID)" ]] || die 'ZERNIO_API_KEY and ZERNIO_PROFILE_ID must be set together, and ZERNIO_WEBHOOK_SECRET needs both'
+fi
+
 render_url="$(value RENDER_WORKER_URL)"
 if [[ -n "$render_url" ]]; then
   [[ "$render_url" =~ ^https?://[^/]+$ ]] || die 'RENDER_WORKER_URL must be an origin, such as http://render:3002'
@@ -266,9 +270,5 @@ case ",$(value COMPOSE_PROFILES)," in
     [[ "$brand_dir" == /* && -d "$brand_dir" ]] || die 'HACKOS_BRAND_DIR must be the absolute path of the brand folder on this host'
     ;;
 esac
-
-if [[ -n "$(value ZERNIO_API_KEY)$(value ZERNIO_PROFILE_ID)$(value ZERNIO_WEBHOOK_SECRET)" ]]; then
-  [[ -n "$(value ZERNIO_API_KEY)" && -n "$(value ZERNIO_PROFILE_ID)" ]] || die 'ZERNIO_API_KEY and ZERNIO_PROFILE_ID must be set together, and ZERNIO_WEBHOOK_SECRET needs both'
-fi
 
 printf 'check-env: configuration and secrets are valid for %s (%s)\n' "$api_domain" "$image_tag"
