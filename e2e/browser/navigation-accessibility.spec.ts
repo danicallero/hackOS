@@ -204,9 +204,13 @@ test("320px sidebar sheet exposes all destinations and closes on keyboard naviga
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  // The focused toggle's tooltip takes the first Escape (WCAG 1.4.13).
+  // Opening moved the focus, not the person, so the hint waits until they step onto the toggle.
   const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   await expect(tooltip).toBeVisible();
+  // A focused hint takes the first Escape (WCAG 1.4.13).
   await page.keyboard.press("Escape");
   await expect(tooltip).toHaveCount(0);
   await expect(dialog).toBeVisible();

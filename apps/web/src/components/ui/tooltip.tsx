@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
+import { flushSync } from "react-dom"
 
 import { WINDOW_MARGIN } from "@/components/ui/surface"
 import { cn } from "@/lib/utils"
@@ -11,6 +12,8 @@ import { cn } from "@/lib/utils"
  * someone arriving with the keyboard.
  */
 let steppedHere = true
+/** Whether the hint on screen answers the keyboard, not a pointer. */
+let shownByFocus = false
 const watchSteps = () => {
   const onKey = ({ key }: KeyboardEvent) => {
     steppedHere = !["Enter", " ", "Escape"].includes(key)
@@ -88,10 +91,12 @@ function TooltipTrigger({
       onFocus={(event) => {
         onFocus?.(event)
         if (!steppedHere || !isOwn(event)) event.preventDefault()
+        else shownByFocus = true
       }}
       onPointerMove={(event) => {
         onPointerMove?.(event)
         if (!isOwn(event)) event.preventDefault()
+        else shownByFocus = false
       }}
       // Radix closes on the press too, but not when the button opens a menu and prevents it.
       onPointerDownCapture={(event) => {
@@ -103,6 +108,24 @@ function TooltipTrigger({
   )
 }
 
+/**
+ * Someone who arrived with the keyboard dismisses the hint first (WCAG 1.4.13). For a pointer that
+ * merely rests on a button, Escape is for the dialog below, and Radix gives it only to the top layer.
+ */
+function passEscape(event: KeyboardEvent, hint: HTMLElement | null, close: () => void) {
+  if (shownByFocus) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  const { target } = event
+  flushSync(close)
+  hint?.dispatchEvent(new AnimationEvent("animationend", { animationName: "leaving" }))
+  setTimeout(() =>
+    target?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    ),
+  )
+}
+
 function TooltipContent({
   className,
   sideOffset = 6,
@@ -110,10 +133,14 @@ function TooltipContent({
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  const close = React.use(CloseContext)
+  const hint = React.useRef<HTMLDivElement>(null)
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
+        ref={hint}
         data-slot="tooltip-content"
+        onEscapeKeyDown={(event) => passEscape(event, hint.current, close)}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(

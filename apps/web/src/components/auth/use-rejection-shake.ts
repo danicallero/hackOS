@@ -1,7 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect } from "react";
-import { canMove, motionMs } from "@/lib/motion";
+import { animate } from "@/lib/motion";
 
 const SHAKE_PX = [0, -8, 7, -5, 3, 0];
 
@@ -12,10 +12,11 @@ export function useRejectionShake(
 ) {
   useEffect(() => {
     const card = form.current?.closest("[data-auth-card]");
-    if (!refusal || !card || !canMove(card)) return;
-    card.animate(
+    if (!refusal || !card) return;
+    animate(
+      card,
       SHAKE_PX.map((x) => ({ transform: `translateX(${x}px)` })),
-      { duration: motionMs("--motion-travel") },
+      { time: "--motion-travel", curve: "linear" },
     );
   }, [form, refusal]);
 }

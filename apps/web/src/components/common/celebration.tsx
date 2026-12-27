@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ConfettiBurst } from "@/components/common/confetti";
 import { EmptyArt } from "@/components/common/empty-art";
 
-/** Where `celebration` in globals.css starts to fade out. */
+/** Where `celebration` in drawings.css starts to fade out. */
 const FADE_OUT_AT = 0.89;
 
 /** H12, H20: takes over the screen for a moment and leaves by itself; any click or key skips it. */

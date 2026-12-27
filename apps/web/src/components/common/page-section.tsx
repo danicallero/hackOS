@@ -2,13 +2,14 @@
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
-import { Children, isValidElement, type ReactNode, useId, useState } from "react";
+import { Children, isValidElement, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CountChip } from "@/components/common/count-chip";
 import { InlineEmptyScope } from "@/components/common/empty-state";
 import { RowStatus } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { CompactLabels } from "@/components/ui/tooltip";
+import { useClosingGap } from "@/hooks/use-closing-gap";
 import { useCompactActions } from "@/hooks/use-compact-actions";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -98,8 +99,10 @@ export function PageSection({
 }
 
 export function RowList({ children }: { children: ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  useClosingGap(list);
   return (
-    <ul data-slot="row-list" className="divide-y divide-border">
+    <ul ref={list} data-slot="row-list" className="divide-y divide-border">
       {Children.toArray(children).map((child, index) => (
         <li key={isValidElement(child) ? child.key : index} className="min-w-0">
           {child}

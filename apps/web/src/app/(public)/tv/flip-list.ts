@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import { canMove, motionMs, motionToken } from "@/lib/motion";
+import { animate } from "@/lib/motion";
 
 /** Rows must carry `data-flip-key`. */
 export function useFlipList(ref: RefObject<HTMLElement | null>, order: string) {
@@ -16,10 +16,10 @@ export function useFlipList(ref: RefObject<HTMLElement | null>, order: string) {
       next.set(key, top);
       const before = tops.current.get(key);
       if (before === undefined || before === top) continue;
-      if (!canMove(row)) continue;
-      row.animate(
+      animate(
+        row,
         [{ transform: `translateY(${before - top}px)` }, { transform: "translateY(0)" }],
-        { duration: motionMs("--tv-motion-move"), easing: motionToken("--tv-ease-in-out") },
+        { time: "--tv-motion-move", curve: "--tv-ease-in-out" },
       );
     }
     tops.current = next;

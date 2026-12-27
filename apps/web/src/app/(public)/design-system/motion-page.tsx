@@ -11,6 +11,7 @@ import {
   ChoiceTry,
   DialogTry,
   FoldTry,
+  GapTry,
   HintTry,
   MenuTry,
   PanelTry,
@@ -30,12 +31,14 @@ export const DURATIONS = [
   "--motion-base",
   "--motion-slow",
   "--motion-travel",
+  "--motion-mark",
 ] as const;
 export const EASINGS = ["--ease-fade", "--ease-move"] as const;
 export const VENUE_MOTION = [
   "--tv-motion-enter",
   "--tv-motion-update",
   "--tv-motion-move",
+  "--tv-motion-mark",
   "--tv-ease-out",
   "--tv-ease-in-out",
 ] as const;
@@ -49,11 +52,13 @@ const USES: Record<Token, MessageKey> = {
   "--motion-base": "dsUseMotionBase",
   "--motion-slow": "dsUseMotionSlow",
   "--motion-travel": "dsUseMotionTravel",
+  "--motion-mark": "dsUseMotionMark",
   "--ease-fade": "dsUseEaseFade",
   "--ease-move": "dsUseEaseMove",
   "--tv-motion-enter": "dsUseTvEnter",
   "--tv-motion-update": "dsUseTvUpdate",
   "--tv-motion-move": "dsUseTvMove",
+  "--tv-motion-mark": "dsUseTvMark",
   "--tv-ease-out": "dsUseEaseFade",
   "--tv-ease-in-out": "dsUseEaseMove",
 };
@@ -115,6 +120,12 @@ const MOVES: readonly MotionEvent[] = [
     note: "dsMotionQueueNote",
     enter: "--motion-travel",
     Try: QueueTry,
+  },
+  {
+    title: "dsMotionGap",
+    note: "dsMotionGapNote",
+    enter: "--motion-base",
+    Try: GapTry,
   },
   {
     title: "dsMotionSort",
@@ -185,6 +196,18 @@ const ADDING = [
   "dsMotionAdd5",
 ] as const satisfies readonly MessageKey[];
 
+/** What already moves by itself, so nobody writes it again. */
+const PIECES: readonly (readonly [piece: string, use: MessageKey])[] = [
+  ["Modal, Sheet, DropdownMenu, Popover, HoverHint", "dsMotionUseOverlay"],
+  ["Disclosure, Fold", "dsMotionUseFold"],
+  ["RowList", "dsMotionUseList"],
+  ["useTravel", "dsMotionUseTravel"],
+  ["sortTransition", "dsMotionUseSort"],
+  ["useSlidingMark", "dsMotionUseMark"],
+  ["transition-colors, transition-opacity", "dsMotionUseColour"],
+  ["animate()", "dsMotionUseAnimate"],
+];
+
 const SPEEDS = { real: 1, slowed: 6 } as const;
 type Speed = keyof typeof SPEEDS;
 
@@ -250,6 +273,23 @@ function Lines({ items }: { items: readonly MessageKey[] }) {
   );
 }
 
+function Pieces() {
+  const { t } = useLocale();
+  return (
+    <ul className="divide-y divide-border text-sm">
+      {PIECES.map(([piece, use]) => (
+        <li
+          key={piece}
+          className="grid gap-x-6 gap-y-1 py-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"
+        >
+          <code className="font-mono type-meta">{piece}</code>
+          <span className="text-pretty">{t(use)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TokenRows({ tokens }: { tokens: readonly Token[] }) {
   const { t } = useLocale();
   return (
@@ -300,6 +340,7 @@ export function MotionPage() {
         <Lines items={STILL} />
       </DocSection>
       <DocSection id="adding" title="dsMotionAdd">
+        <Pieces />
         <Lines items={ADDING} />
       </DocSection>
       <DocSection id="tokens" title="dsMotionTokens">

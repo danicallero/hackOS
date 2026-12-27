@@ -429,8 +429,18 @@ added there in the same change. How it is built:
 - `useSlidingMark` does the same for the mark of a segmented control or an
   underline nav. `data-enter` is only for a state that replaces another in the
   same place, never for a page that loads.
-- An animation written in JavaScript asks `canMove` first and reads its times
-  with `motionMs` and `motionToken` (`lib/motion.ts`).
+- `RowList` closes the gap when one row leaves and opens it when one enters
+  (`useClosingGap`). Several rows at once are a search or a new order, and never
+  move.
+- Code animates through `animate(element, frames, { time, curve })` in
+  `lib/motion.ts`, which asks for both tokens and does nothing with reduced
+  motion. `mark(element)` tints something for a moment.
+- `pnpm check:motion` (`scripts/check-motion.mjs`, in `pnpm lint`) fails on a time
+  or curve written by hand, `transition-all`, a keyframe entrance, keyframes
+  without a still version, an animated width or position, a direct
+  `element.animate()` and an animation library. Loops have no duration to share,
+  and the drawings (`styles/drawings.css`, `auth-cast.css` and the files the
+  script names) act at their own pace.
 - Under `prefers-reduced-motion`, one global rule leaves transitions only colour,
   opacity and shadow. A keyframe animation of your own adds
   `motion-reduce:animate-none`.

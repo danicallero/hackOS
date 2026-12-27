@@ -208,6 +208,27 @@ test("the hint of a button that opens a menu leaves with the press", async ({ pa
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`a row that leaves lets the ones below close the gap, ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await open(page, "motion");
+    await slowDown(page);
+    const rows = page.locator("[data-slot=row-list] > li");
+    const top = () =>
+      rows.nth(0).evaluate((row) => {
+        const list = row.parentElement as HTMLElement;
+        return row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      });
+    const kept = await rows.nth(1).textContent();
+    await rows.nth(0).getByRole("button").click();
+    await expect(rows.nth(0)).toHaveText(kept ?? "");
+    const moving = await rows.nth(0).evaluate((row) => row.getAnimations().length);
+    expect(moving).toBe(reducedMotion === "reduce" ? 0 : 1);
+    await expect.poll(top, { timeout: 10_000 }).toBeCloseTo(0, 0);
+  });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`a team called travels to its new list (H30): ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     await open(page, "motion");

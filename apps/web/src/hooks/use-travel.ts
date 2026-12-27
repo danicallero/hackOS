@@ -1,14 +1,12 @@
 "use client";
 
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import { canMove, motionMs, motionToken } from "@/lib/motion";
+import { animate, mark } from "@/lib/motion";
 
 interface Place {
   left: number;
   top: number;
 }
-
-const MARK_MS = 2500;
 
 /** Where it rests, without whatever is moving it now. */
 function placeOf(element: HTMLElement, origin: Place): Place & { moved: DOMMatrix } {
@@ -56,15 +54,15 @@ export function useTravel(
     const [furthest] = [...trips].sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y));
     for (const { traveller, x, y } of trips) {
       const leads = traveller === furthest.traveller;
-      if (canMove(traveller))
-        traveller.animate(
-          [
-            { transform: `translate(${x}px, ${y}px)`, zIndex: leads ? 1 : 0 },
-            { transform: "none", zIndex: leads ? 1 : 0 },
-          ],
-          { duration: motionMs("--motion-travel"), easing: motionToken("--ease-move") },
-        );
-      if (leads) traveller.animate?.([{ backgroundColor: "var(--row-pressed)" }, {}], MARK_MS);
+      animate(
+        traveller,
+        [
+          { transform: `translate(${x}px, ${y}px)`, zIndex: leads ? 1 : 0 },
+          { transform: "none", zIndex: leads ? 1 : 0 },
+        ],
+        { time: "--motion-travel", curve: "--ease-move" },
+      );
+      if (leads) mark(traveller);
     }
   });
 }

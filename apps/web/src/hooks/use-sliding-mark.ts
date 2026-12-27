@@ -1,7 +1,7 @@
 "use client";
 
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import { canMove, motionMs, motionToken } from "@/lib/motion";
+import { animate } from "@/lib/motion";
 
 interface Place {
   element: Element;
@@ -28,8 +28,9 @@ export function useSlidingMark(
     const before = last.current;
     const { offsetLeft: left, offsetWidth: width } = element;
     last.current = { element, left, width };
-    if (!before || before.element === element || !width || !canMove(element)) return;
-    element.animate(
+    if (!before || before.element === element || !width) return;
+    animate(
+      element,
       [
         {
           transformOrigin: "left",
@@ -38,9 +39,9 @@ export function useSlidingMark(
         { transformOrigin: "left", transform: "none" },
       ],
       {
-        duration: motionMs("--motion-base"),
-        easing: motionToken("--ease-move"),
-        pseudoElement: pseudo,
+        time: "--motion-base",
+        curve: "--ease-move",
+        pseudo,
       },
     );
   });

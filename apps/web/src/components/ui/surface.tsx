@@ -66,7 +66,9 @@ const attachedList = cn(
   "**:data-[slot=command-item]:data-[selected=true]:bg-muted **:data-[slot=command-item]:data-[selected=true]:text-foreground",
   "**:data-[slot=select-item]:focus:bg-muted **:data-[slot=select-item]:focus:text-foreground",
 );
-const attachedTrigger = "data-[state=open]:bg-background data-[state=open]:hover:bg-background";
+/** It changes at once, as its list does, or they would not look like one box. */
+const attachedTrigger =
+  "data-[state=open]:bg-background data-[state=open]:hover:bg-background data-[state=open]:duration-0";
 
 type SurfaceProps = React.ComponentProps<"div"> &
   VariantProps<typeof surfaceVariants> & {

@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
-import { motionMs, motionToken } from "@/lib/motion";
+import { motionCurve, motionMs } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /** dnd-kit's KeyboardSensor: Space/Enter picks up, arrows move, Escape cancels. */
@@ -113,7 +113,7 @@ export function SortableItem({
 /** Without dnd-kit's default scale, which reads as a jump on short rows. */
 const dropAnimation = () => ({
   duration: motionMs("--motion-base"),
-  easing: motionToken("--ease-move"),
+  easing: motionCurve("--ease-move"),
 });
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";

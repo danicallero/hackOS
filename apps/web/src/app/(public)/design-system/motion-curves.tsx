@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { canMove, motionMs, motionToken } from "@/lib/motion";
+import { animate, motionCurve } from "@/lib/motion";
 import { Code } from "./doc-kit";
 
 const STEPS = 60;
@@ -40,14 +40,11 @@ function CurveExample({ token, use, from, to }: (typeof CURVES)[number]) {
   const [path, setPath] = useState("");
   const piece = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (typeof KeyframeEffect === "function") setPath(curvePath(motionToken(token)));
+    if (typeof KeyframeEffect === "function") setPath(curvePath(motionCurve(token)));
   }, [token]);
   function play() {
-    if (!piece.current || !canMove(piece.current)) return;
-    piece.current.animate([from, to], {
-      duration: motionMs("--motion-travel"),
-      easing: motionToken(token),
-    });
+    if (piece.current)
+      animate(piece.current, [from, to], { time: "--motion-travel", curve: token });
   }
   return (
     <div className="min-w-0 space-y-3 text-sm">

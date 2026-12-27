@@ -10,6 +10,7 @@ import { useRejectionShake } from "@/components/auth/use-rejection-shake";
 import { Disclosure } from "@/components/common/disclosure-button";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { Modal } from "@/components/common/modal";
+import { RowList } from "@/components/common/page-section";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { SortableArea } from "@/components/common/sortable-area";
 import { StarButton } from "@/components/common/star-button";
@@ -211,6 +212,40 @@ export function RefusalTry() {
 export function PressTry() {
   const { t } = useLocale();
   return <Button>{t("saveChanges")}</Button>;
+}
+
+export function GapTry() {
+  const { t } = useLocale();
+  const [teams, setTeams] = useState(TEAMS);
+  return (
+    <div className="max-w-xs space-y-3">
+      <RowList>
+        {teams.map((team) => (
+          <div key={team} className="flex items-center justify-between gap-2 py-1 text-sm">
+            {team}
+            <IconButton
+              label={`${t("remove")} ${team}`}
+              onClick={() => setTeams((now) => now.filter((one) => one !== team))}
+            >
+              <TrashIcon aria-hidden="true" />
+            </IconButton>
+          </div>
+        ))}
+      </RowList>
+      <Button
+        variant="outline"
+        disabled={teams.length === TEAMS.length}
+        onClick={() =>
+          setTeams((now) => {
+            const missing = TEAMS.find((team) => !now.includes(team));
+            return TEAMS.filter((team) => team === missing || now.includes(team));
+          })
+        }
+      >
+        {t("undo")}
+      </Button>
+    </div>
+  );
 }
 
 export function SortTry() {
