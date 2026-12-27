@@ -46,7 +46,9 @@ preview and its details: for a generated one, the piece, version, language and f
 piece. The form comes from `packages/shared/src/campaign-templates.ts`: a new template needs
 no page. It needs its names in the three languages (`campaignTemplate_`, `campaignField_`,
 `campaignImage_` and `campaignValue_` in `web.json`), and typecheck fails in
-`campaign-template-copy.ts` until they exist.
+`campaign-template-copy.ts` until they exist. The form follows the order the template declares,
+with the required ones first; a field named after another one, as `item1Detail` after `item1`,
+comes right after it.
 
 - **Saving is not rendering.** A text over its limit, or a required one that is missing, can
   be saved. When a render is refused, each problem appears in its language, beside its field.

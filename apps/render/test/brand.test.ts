@@ -95,6 +95,12 @@ describe("BrandStage", () => {
     });
   });
 
+  it("keeps the drawings of a sequence at one size", () => {
+    const { emiliaBeacon } = HACKUDC_2027.sequences;
+    expect(emiliaBeacon).toHaveLength(9);
+    for (const { width, height } of emiliaBeacon!) expect([width, height]).toEqual([560, 760]);
+  });
+
   it("asks for the brand folder when a template uses art kept out of git", () => {
     const stage = new BrandStage(HACKUDC_2027, { repo, brandDir: null });
     expect(() => stage.use(HACKUDC_2027.characters.emilia!)).toThrow("HACKOS_BRAND_DIR");
@@ -114,6 +120,8 @@ describe("BrandStage", () => {
     expect(css).toContain('font-family: "Arvo"; font-weight: 700; src: url("assets/');
     expect(css).toContain('font-family: "Inter"; font-weight: 400; src: url("assets/');
     expect(css).not.toContain(repo);
+    expect(css).not.toContain("font-weight: 900");
+    expect(stage.fontFaces(["heavy"])).toContain('font-family: "Inter"; font-weight: 900;');
   });
 });
 
@@ -129,12 +137,13 @@ describe("brandSheetTemplate", () => {
       brand: stage,
     });
     const images = html.match(/<img src="assets\/[^"]+"/g) ?? [];
-    const { logos, characters, illustrations } = HACKUDC_2027;
+    const { logos, characters, illustrations, sequences } = HACKUDC_2027;
     expect(images).toHaveLength(
       1 +
         Object.keys(logos).length +
         Object.keys(characters).length +
-        Object.keys(illustrations).length,
+        Object.keys(illustrations).length +
+        Object.keys(sequences).length,
     );
     expect(html).not.toContain("/brand/");
   });
