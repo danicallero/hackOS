@@ -39,6 +39,7 @@ import { ScheduleView } from "./schedule-view";
 import { SponsorPlate } from "./sponsor-mark";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
+import { WifiArt } from "./wifi-art";
 import { WifiQr } from "./wifi-qr";
 
 /** Matches the sponsor wall's `gap-[1.25em]` at 1x scale. */
@@ -155,21 +156,22 @@ function WifiView({
             <div className="flex min-h-0 flex-1 items-center overflow-hidden p-[2.5em]">
               <div
                 className={cn(
-                  "mx-auto grid w-full max-w-[78em] items-center gap-[4em]",
-                  portrait
-                    ? "grid-cols-1 justify-items-center text-center"
-                    : "grid-cols-[minmax(0,1fr)_auto]",
+                  "mx-auto grid w-full max-w-[94em] items-center gap-[4em]",
+                  portrait ? "grid-cols-1 justify-items-center" : "grid-cols-[minmax(0,1fr)_auto]",
                 )}
               >
-                <div className="flex min-w-0 flex-col gap-[1.5em]">
-                  <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
-                    {ssid}
-                  </p>
-                  {password && (
-                    <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
-                      {password}
+                <div className="flex min-w-0 items-center gap-[3em]">
+                  <WifiArt className="h-[11em] w-[13em] text-(--brand-ink)" />
+                  <div className="flex min-w-0 flex-col gap-[1.5em]">
+                    <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
+                      {ssid}
                     </p>
-                  )}
+                    {password && (
+                      <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
+                        {password}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 {/* Only from venue config: a QR built from a half-typed operator payload would
                   fail to connect. */}
