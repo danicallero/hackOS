@@ -1,5 +1,6 @@
 import { type SavedScheduleItem, savedScheduleTexts } from "@hackos/shared/schedule-form";
 import {
+  lacksTranslation,
   postponeTranslations,
   shouldOfferTranslations,
   TranslationDrafts,
@@ -38,12 +39,14 @@ export function useSavedTranslationReview(onSaved: () => void) {
   const left = useRef<ReviewText[]>([]);
 
   async function offer(item: SavedActivity) {
-    const texts = savedScheduleTexts(item).map(({ key, values }) => ({
-      key,
-      label: t(FIELD_LABELS[key]),
-      values,
-      detectSource: true,
-    }));
+    const texts = savedScheduleTexts(item)
+      .filter(lacksTranslation)
+      .map(({ key, values }) => ({
+        key,
+        label: t(FIELD_LABELS[key]),
+        values,
+        detectSource: true,
+      }));
     try {
       const postponed = await Storage.getItem(POSTPONED_KEY);
       if (!shouldOfferTranslations(postponed, String(item.id), texts)) return;

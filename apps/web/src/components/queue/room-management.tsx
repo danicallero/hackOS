@@ -13,6 +13,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form-panel";
 import { useRoomSwitch } from "@/components/queue/room-switch";
 import { RoomsTable } from "@/components/queue/rooms-table";
@@ -43,6 +44,7 @@ export function RoomManagement({
   const { t, language } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
+  const offerTranslations = useOfferTranslations();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [enterprises, setEnterprises] = useState<EnterpriseSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,13 +99,18 @@ export function RoomManagement({
       locationI18n: location,
       ...(chosen !== (room?.enterprise_id ?? null) && { enterpriseId: chosen }),
     };
-    if (room) await updateRoom(room.id, body);
-    else await createRoom(body);
+    const saved = room ? await updateRoom(room.id, body) : await createRoom(body);
     toast.success(t(room ? "roomUpdated" : "roomCreated"), {
       compactTitle: t(room ? "saveRoom" : "createRoom"),
     });
     setEditing(null);
     void load();
+    offerTranslations({
+      type: "room",
+      id: saved.id,
+      content: { name: saved.name_i18n, location: saved.location_i18n },
+      onApproved: () => void load(),
+    });
   };
 
   const removeRoom = async () => {
