@@ -1,7 +1,7 @@
 import "./profile-page-mocks";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { Alert, Linking, Platform, StyleSheet } from "react-native";
+import { Alert, Dimensions, Linking, Platform, StyleSheet } from "react-native";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -10,6 +10,7 @@ import type { DirectoryEntry } from "@/lib/directory";
 import { HEADLINE_MAX } from "@/lib/networking-profile";
 import { clearProfileSeeds, personSeed, seedPeople, seedRequester } from "@/lib/profile-seed";
 import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
+import { bandLead } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 import { renderMobile } from "./render";
 
@@ -699,7 +700,10 @@ describe("progressive load (#935)", () => {
     expect(screen.getByText("Ana Souto")).toBeTruthy();
     const role = screen.getByTestId("person-profile-role");
     expect(within(role).getByText("Mentor")).toBeTruthy();
-    expect(StyleSheet.flatten(role.props.style)).toMatchObject({ position: "absolute", right: 16 });
+    expect(StyleSheet.flatten(role.props.style)).toMatchObject({
+      position: "absolute",
+      right: bandLead(Dimensions.get("window").width, { left: 0, right: 0 }),
+    });
   });
 
   it("opens a requester's profile from the request's seed (H64)", async () => {

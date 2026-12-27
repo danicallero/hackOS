@@ -61,6 +61,8 @@ describe("the line of a scrolled title, on Back's (H55, #1935)", () => {
 });
 
 describe("the band behind a scrolled title (H18, H61, H55, #1915)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it("paints the page's wash behind the whole title beside a side column", async () => {
     await renderTitle(COLUMN);
     expect(band().bottom).toBeGreaterThanOrEqual(title().bottom);
@@ -92,6 +94,18 @@ describe("the band behind a scrolled title (H18, H61, H55, #1915)", () => {
     await renderTitle(NO_SIDE_REGION, { backdrop });
     expect(screen.getByTestId("edge-backdrop")).toBeTruthy();
     expect(JSON.stringify(screen.toJSON())).not.toContain('"intensity"');
+  });
+
+  it("shows the band before the title on Android too, so nothing passes over the clock", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await renderTitle(NO_SIDE_REGION, {
+      progress: { value: 0 } as never,
+      bandProgress: { value: 1 } as never,
+    });
+    const [layer] = screen.getByTestId("page").children;
+    if (!layer || typeof layer === "string") throw new Error("no band");
+    expect(StyleSheet.flatten(layer.props.style).opacity).toBe(1);
+    expect(title().opacity).toBe(0);
   });
 
   it("stops the band where dates are pinned under the bar, solid to its end", async () => {

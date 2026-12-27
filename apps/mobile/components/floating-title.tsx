@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedStyle,
@@ -172,7 +172,7 @@ export function ScrollBarTitle({
   progress: SharedValue<number>;
   /** The route pads this page clear of the side column, and its wash runs under it. */
   padded?: boolean;
-  /** iOS: how much of the band shows, when it comes before the title. */
+  /** How much of the band shows, when it comes before the title. */
   bandProgress?: SharedValue<number>;
   /** Where headers pinned under the bar start: the band stops there, so it never covers them. */
   pinnedAt?: number;
@@ -190,10 +190,9 @@ export function ScrollBarTitle({
   const controlsRoom = useWindowControlsRoom();
   const windowControls = besideList ? 0 : controlsRoom;
   const reduceMotion = useReducedMotion();
-  const android = process.env.EXPO_OS === "android";
+  const android = Platform.OS === "android";
   const height = top + BAR_ROW_HEIGHT + space.xxl;
-  const shown = android ? progress : bandProgress;
-  const band = useAnimatedStyle(() => ({ opacity: shown.value }));
+  const band = useAnimatedStyle(() => ({ opacity: bandProgress.value }));
   const name = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: reduceMotion ? 0 : (1 - progress.value) * RISE }],
