@@ -215,6 +215,8 @@
   "apiError_campaign_delivery_canceled": "Esta entrega está cancelada. Crea otra.",
   "apiError_campaign_delivery_not_approved": "Esta entrega no está aprobada.",
   "apiError_campaign_delivery_not_ready": "Esta entrega todavía no puede salir. Revisa su contenido.",
+  "apiError_campaign_delivery_not_social": "Esta entrega es un correo. Los canales y los textos alternativos son solo para redes sociales.",
+  "apiError_campaign_channel_unknown": "Este canal ya no está conectado. Elige otro.",
   "apiError_campaign_delivery_not_email": "Esta entrega no es un correo.",
   "apiError_campaign_email_test_recipient_refused": "Solo puedes enviar pruebas a personas con acceso a campañas y el correo verificado.",
   "apiError_campaign_email_test_too_heavy": "Las imágenes de este correo pesan demasiado para una prueba. El máximo es {{maxMb}} MB por idioma.",

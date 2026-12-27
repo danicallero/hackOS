@@ -130,6 +130,8 @@ export interface CampaignAsset {
   /** Null for an image. */
   durationMs: number | null;
   sha256: string;
+  /** H54: only on an upload that may say where it was taken: no delivery can send it. */
+  mayCarryLocation?: true;
   fileName: string;
   status: CampaignStatus;
   author: CampaignAuthor | null;
@@ -295,6 +297,19 @@ export interface CampaignDeliveryItem {
     language: Language;
     format: CampaignFormatId;
   } | null;
+  /** Only in a social delivery: what the file shows, for whoever cannot see it. */
+  altText?: string;
+}
+
+/** #1420: what a social delivery says and where. Its files are the delivery's, in order. */
+export interface CampaignPost {
+  /** As it was when it was chosen; `problems` says if it is not connected now. */
+  channel: Pick<CampaignChannel, "id" | "network" | "name">;
+  placement: CampaignPlacement;
+  /** Of the text and the alternative texts. */
+  language: Language;
+  /** Can be blank: a draft, or a post with only files. */
+  text: string;
 }
 
 /** What stops a delivery from being approved, or from going out once approved. */
@@ -326,7 +341,32 @@ export interface CampaignDeliveryProblem {
     /** An email has to say who it is for. */
     | "audience_missing"
     /** Its audience names a form or role that is gone. */
-    | "audience_unavailable";
+    | "audience_unavailable"
+    /** An uploaded file that may say where it was taken (H54): uploading it again may clean it. */
+    | "may_carry_location"
+    /** The rest are only for a post on a social network. */
+    | "channel_not_chosen"
+    /** It is not at the provider any more. */
+    | "channel_missing"
+    /** Someone has to connect it again at the provider. */
+    | "channel_disconnected"
+    | "placement_not_supported"
+    | "text_too_long"
+    /** The placement would drop the text without a word. */
+    | "text_not_shown"
+    | "file_missing"
+    | "too_many_files"
+    /** The network takes a video only without other files. */
+    | "video_not_alone"
+    /** A lone video in an Instagram feed is always a reel. */
+    | "video_needs_reel"
+    | "reel_needs_video"
+    | "type_not_supported"
+    | "file_too_heavy"
+    | "dimensions_not_supported"
+    | "proportions_not_supported"
+    | "duration_not_supported"
+    | "alt_text_not_supported";
 }
 
 export const CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH = 150;
@@ -456,6 +496,8 @@ export interface CampaignDeliveryDetail extends CampaignDelivery {
   email?: CampaignEmail;
   /** Only in an email: who it is for, or null while nobody chose. */
   audience?: CampaignAudience | null;
+  /** Only in a social delivery, once it has a channel. */
+  post?: CampaignPost;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
 }
@@ -508,6 +550,10 @@ export function missingCampaignPieceContent(
 export const CAMPAIGN_NETWORKS = ["instagram", "linkedin", "x"] as const;
 
 export type CampaignNetwork = (typeof CAMPAIGN_NETWORKS)[number];
+
+export const CAMPAIGN_PLACEMENTS = ["feed", "story", "reel"] as const;
+
+export type CampaignPlacement = (typeof CAMPAIGN_PLACEMENTS)[number];
 
 /** A social account of the organization, connected at the provider. */
 export interface CampaignChannel {

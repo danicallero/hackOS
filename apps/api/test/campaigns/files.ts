@@ -36,11 +36,19 @@ interface VideoOptions {
   handler?: string;
   isTurned?: boolean;
   isLong?: boolean;
+  /** Says where it was taken, as an iPhone does. */
+  hasPlace?: boolean;
 }
 
 /** The boxes that describe a 640x360 video, laid out as in ISO/IEC 14496-12. */
 export function moov(options: VideoOptions = {}): Buffer {
-  const { durationMs = 2500, handler = "vide", isTurned = false, isLong = false } = options;
+  const {
+    durationMs = 2500,
+    handler = "vide",
+    isTurned = false,
+    isLong = false,
+    hasPlace = false,
+  } = options;
   const version = uint32(isLong ? 0x01000000 : 0);
   const dates = Buffer.alloc(isLong ? 16 : 8);
   const duration = isLong ? uint32(0, durationMs) : uint32(durationMs);
@@ -49,7 +57,8 @@ export function moov(options: VideoOptions = {}): Buffer {
   const size = uint32(640 * 65536, 360 * 65536);
   const track = [version, dates, uint32(1, 0), duration, Buffer.alloc(16), matrix, size];
   const hdlr = box("hdlr", uint32(0, 0), Buffer.from(handler), Buffer.alloc(13));
-  return box("moov", mvhd, box("trak", box("tkhd", ...track), box("mdia", hdlr)));
+  const place = hasPlace ? [box("udta", box("\u00a9xyz", Buffer.from("+00.0000+000.0000/")))] : [];
+  return box("moov", mvhd, box("trak", box("tkhd", ...track), box("mdia", hdlr)), ...place);
 }
 
 export const mp4 = (options?: VideoOptions) =>

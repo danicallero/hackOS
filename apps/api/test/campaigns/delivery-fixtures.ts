@@ -5,14 +5,40 @@ import type {
 } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { expect } from "vitest";
+import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, type useTestApp } from "../helpers.js";
 import { campaignFiles } from "./files.js";
 import { type Headers, renderWorld, work } from "./render-fixtures.js";
+
+export const POST_ON_X = {
+  channel: { id: "account-x", network: "x", name: "examplehack" },
+  placement: "feed",
+  language: "en",
+  text: "",
+};
+export const AUDITED_POST = {
+  channelId: "account-x",
+  network: "x",
+  placement: "feed",
+  language: "en",
+};
+
+/** On X, which takes any small image. The provider is off here, so nobody asks it. */
+export const giveChannel = (deliveryId: number) =>
+  pool.query(
+    `INSERT INTO campaign_delivery_posts
+       (delivery_id, channel_id, network, channel_name, placement, language, text)
+     VALUES ($1, 'account-x', 'x', 'examplehack', 'feed', 'en', '')`,
+    [deliveryId],
+  );
 
 export function deliveryWorld(getApp: ReturnType<typeof useTestApp>) {
   const world = renderWorld(getApp);
   const { call, producerWithPiece, asked, read } = world;
   const { uploaded } = campaignFiles(getApp);
+
+  const detail = async (headers: Headers, path: string): Promise<CampaignDeliveryDetail> =>
+    (await call(headers, "GET", path)).json();
 
   /** The file of the first version of a piece. */
   async function rendered(headers: Headers, campaignId: number, piece: string): Promise<number> {
@@ -32,7 +58,9 @@ export function deliveryWorld(getApp: ReturnType<typeof useTestApp>) {
       items: assetIds.map((assetId) => ({ assetId })),
     });
     expect(res.statusCode, res.body).toBe(201);
-    return res.json();
+    const { id } = res.json();
+    if (kind === "social") await giveChannel(id);
+    return detail(headers, `/${campaignId}/deliveries/${id}`);
   }
 
   async function createApprover() {
@@ -60,9 +88,6 @@ export function deliveryWorld(getApp: ReturnType<typeof useTestApp>) {
     expect(res.statusCode, res.body).toBe(200);
     return { ...context, delivery: res.json() as CampaignDeliveryDetail };
   }
-
-  const detail = async (headers: Headers, path: string): Promise<CampaignDeliveryDetail> =>
-    (await call(headers, "GET", path)).json();
 
   return {
     ...world,

@@ -2,6 +2,10 @@ import {
   CAMPAIGN_AUDIENCE_MAX_PEOPLE,
   campaignAudienceSchema,
 } from "@hackos/shared/campaign-audience";
+import {
+  CAMPAIGN_ALT_TEXT_MAX_LENGTH,
+  CAMPAIGN_POST_TEXT_MAX_LENGTH,
+} from "@hackos/shared/campaign-networks";
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
   CAMPAIGN_ASSET_KINDS,
@@ -15,6 +19,7 @@ import {
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
+  CAMPAIGN_PLACEMENTS,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
@@ -201,8 +206,17 @@ export const deliveryListQuery = campaignListQuery.extend({
 });
 export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
 
+const deliveryItem = z
+  .object({
+    assetId: z.number().int().positive().max(MAX_INT4),
+    altText: storableText(CAMPAIGN_ALT_TEXT_MAX_LENGTH).trim().optional(),
+  })
+  .strict()
+  .transform(({ assetId, altText }) => (altText ? { assetId, altText } : { assetId }));
+export type DeliveryItemInput = z.infer<typeof deliveryItem>;
+
 const deliveryItems = z
-  .array(z.object({ assetId: z.number().int().positive().max(MAX_INT4) }).strict())
+  .array(deliveryItem)
   .max(CAMPAIGN_DELIVERY_MAX_ITEMS)
   .refine((items) => new Set(items.map(({ assetId }) => assetId)).size === items.length, {
     message: "Must not repeat a file",
@@ -214,6 +228,17 @@ export const createDeliveryBody = z
   .object({ kind: z.enum(CAMPAIGN_DELIVERY_KINDS), name, items: deliveryItems.optional() })
   .strict();
 export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
+
+const post = z
+  .object({
+    channelId: z.string().min(1).max(200),
+    placement: z.enum(CAMPAIGN_PLACEMENTS),
+    language: z.enum(LANGS),
+    text: storableText(CAMPAIGN_POST_TEXT_MAX_LENGTH)
+      .transform((value) => value.replaceAll("\r\n", "\n"))
+      .pipe(z.string().trim()),
+  })
+  .strict();
 
 /** H52: the subject is a header of the message, so a line break in it could add another one. */
 const emailLine = (maxLength: number) =>
@@ -249,6 +274,7 @@ export const updateDeliveryBody = z
       .strict()
       .optional(),
     audience: campaignAudienceSchema.nullable().optional(),
+    post: post.optional(),
   })
   .strict()
   .refine(

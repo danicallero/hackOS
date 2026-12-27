@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
+import { campaignFilesProblem } from "@hackos/shared/campaign-networks";
 import type { CampaignChannel, CampaignNetwork } from "@hackos/shared/campaigns";
 import { z } from "zod";
 import { askProvider, NotSentError, type ProviderAnswer, type ProviderRequest } from "./http.js";
@@ -77,11 +78,8 @@ const isVideo = (media: { type: SocialMediaType }) => media.type.startsWith("vid
 
 /** Zernio picks the format from the media, so a wrong pair would publish something else. */
 function fitsPlacement(network: CampaignNetwork, { placement, media }: PublishInput): boolean {
-  const [first, ...others] = media;
-  const single = first !== undefined && others.length === 0;
-  if (placement === "feed") return !(network === "instagram" && single && isVideo(first));
-  if (network !== "instagram" || !single) return false;
-  return placement === "story" || isVideo(first);
+  const kinds = media.map((file) => (isVideo(file) ? "video" : "image"));
+  return campaignFilesProblem(network, placement, kinds) === null;
 }
 
 function postBody(network: CampaignNetwork, input: PublishInput) {

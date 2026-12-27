@@ -1,29 +1,19 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { FAKE_PROFILE, FakeSocialProvider, zernioError } from "./fake-social-provider.js";
+import { FAKE_PROFILE, zernioError } from "./fake-social-provider.js";
+import { useFakeSocialProvider } from "./social-fixtures.js";
 
 const getApp = useTestApp();
-const fake = new FakeSocialProvider();
+const fake = useFakeSocialProvider();
 let reader: Record<string, string>;
 
-beforeAll(() => fake.start());
-afterAll(() => fake.stop());
 beforeEach(async () => {
-  fake.reset();
-  await invalidateSharedCache("social-channels");
-  const { apiUrl, apiKey, profileId } = fake.settings();
-  config.ZERNIO_API_URL = apiUrl;
-  config.ZERNIO_API_KEY = apiKey;
-  config.ZERNIO_PROFILE_ID = profileId;
-  config.WEB_URL = `http://${FAKE_PROFILE.name}`;
   reader = asUser(await createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ]));
-  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  return () => logged.mockRestore();
 });
 
 async function read(headers = reader) {

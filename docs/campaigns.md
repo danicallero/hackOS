@@ -16,7 +16,7 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
 | **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
 | **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
-| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**. An email also has its content, its audience, one [send](#sending-an-email) and a [schedule](#scheduling-an-email); social channels do not exist yet |
+| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**. An email also has its content, its audience, one [send](#sending-an-email) and a [schedule](#scheduling-an-email). A post has its [channel and its text](./campaigns/social-posts.md#social-post), but cannot be published yet |
 
 Rules every part follows:
 
@@ -127,6 +127,7 @@ hackOS and `generated` for a [rendered piece](#render).
 | `width`, `height` | In pixels, as the file is seen: a turned photo or phone video has them already swapped |
 | `durationMs` | Videos only |
 | `sha256` | Of the stored bytes, which never change. An image with [metadata](#metadata-h54) is cleaned before it is stored |
+| `mayCarryLocation` | Only when an uploaded file may say where it was taken: see [metadata](#metadata-h54) |
 | `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
 | `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
 | `madeFrom` | For a generated file, the piece, version, language and format of its render. It is read from the render, not stored, and is null for an uploaded one |
@@ -147,7 +148,8 @@ API, like every other upload: the bucket is never reachable from the browser.
    (`apps/api/src/lib/mp4.ts`), gives the size and duration. An MP4 that is cut
    short, or has no video track, size or duration, is refused. The frames are not
    decoded, so a file with damaged frames is accepted.
-5. With the campaign locked, the row and the audit entry are written, the object is
+5. An image loses its [metadata](#metadata-h54) before it is stored.
+6. With the campaign locked, the row and the audit entry are written, the object is
    completed and the transaction commits.
 
 If the upload fails or is cut at any point, the parts are discarded and the same
@@ -314,6 +316,25 @@ Off unless `RENDER_WORKER_URL` and `RENDER_SECRET` are set: asking answers 503
 [`deploy/README.md`](../deploy/README.md#render-worker-optional-1420). On your computer, run
 `pnpm --filter @hackos/render worker` and give the API its address and secret.
 
+### Metadata (H54)
+
+A photo can say where and when it was taken, and with which device. `withoutMetadata` in
+`image-metadata.ts` removes EXIF, XMP, IPTC and comments once, when the image is uploaded. So the
+stored file, the one a delivery pins, the one someone approves and the one a network or an email
+gets are the same bytes with the same `sha256`, and nobody has to remember to clean it on the way
+out.
+
+- An image without metadata is stored byte for byte.
+- One with metadata is encoded again: a PNG without loss, a JPEG or WebP at quality 90. The turn
+  of a phone photo becomes part of the pixels, and the color profile stays. Over 50 megapixels it
+  is refused as unreadable.
+- A video is not changed. If its description has a place in one of the ways phones write it, the
+  file is marked.
+
+`mayCarryLocation` marks those videos and the images uploaded before this existed. A marked file
+cannot go out in any delivery (`may_carry_location`): upload the photo again, or export the
+video without its location. Another way of hiding a place in a video is not detected.
+
 ## Delivery
 
 Tables `campaign_deliveries` and `campaign_delivery_items` (migration
@@ -325,13 +346,14 @@ post on two channels is two deliveries.
 | `kind` | `email` or `social`. It never changes |
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
-| `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience or the status |
+| `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience, the post or the status |
 | `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
-| `items` | Up to 20 files in order, without repeats |
+| `items` | Up to 20 files in order, without repeats. In a social delivery each one can have an `altText` |
 | `email` | Only in an email: [what it says](#email-content) in each language |
 | `audience` | Only in an email: [who it is for](#email-audience), or null while nobody chose |
 | `send` | Null until its [send](#sending-an-email) starts, then its status and when it started |
 | `scheduledSend` | The last time somebody [scheduled it](#scheduling-an-email) and what came of it, or null. Also in the list |
+| `post` | Only in a social delivery: [what it says and where](./campaigns/social-posts.md#social-post) |
 
 An item is a file of the campaign (`asset_id`) and, when it was rendered, the version of the
 piece it was made from (`version_id`). The version comes from the file's render: a caller
@@ -354,8 +376,8 @@ draft or approved --cancel--> canceled
   arrives first is never approved unseen, and an edit that arrives later has to be made
   again over the approved one. So the approval always belongs to one exact content.
 - **Canceling** is final. To use the files again, create another delivery.
-- **The database refuses** any change to the name, the items, the email or the audience of an approved
-  delivery, and any way back from canceled, even with SQL. Only the author and the approver can be
+- **The database refuses** any change to the name, the items, the email, the audience or the post of
+  an approved delivery, and any way back from canceled, even with SQL. Only the author and the approver can be
   cleared (H54).
 
 ### Who approves
@@ -374,9 +396,10 @@ in `approveDelivery`, without changing the tables.
 
 | Reason | When |
 |---|---|
-| `empty` | It has no files or, in an email, no language |
+| `empty` | It has no files and, in a post, no text either. An email, no language |
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
+| `may_carry_location` | An uploaded file that may say where it was taken: see [metadata](#metadata-h54) |
 | `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
 | `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
 | `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
@@ -387,12 +410,14 @@ in `approveDelivery`, without changing the tables.
 | `audience_missing` | An email that does not say who it is for |
 | `audience_unavailable` | Its audience names a form or role that is gone |
 
-With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The last one
-alone answers 409 `campaign_result_not_public` instead, and approving with
+A post has [more reasons](./campaigns/social-posts.md#what-a-network-refuses).
+
+With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. A
+`result_not_public` alone answers 409 `campaign_result_not_public` instead, and approving with
 `confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
 result is announced. That decision belongs to that approval. An edit asks for it again, and a
 result that is hidden after a normal approval stops the delivery. The
-approval is not enough later: **`lockDeliveryToSend(client, deliveryId)`** in
+approval is not enough later: **`lockDeliveryToSend(client, deliveryId, channels)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved, was already
 sent or waits for its [schedule](#scheduling-an-email) and any problem of the table, and returns the delivery with its files. Rules for its callers:
@@ -402,6 +427,8 @@ sent or waits for its [schedule](#scheduling-an-email) and any problem of the ta
   archive. Commit before calling a provider.
 - A worker calls it in the delivery's edition (`runWithRequestContext`), like the render
   worker: another edition's delivery is not found.
+- For a post, `channels` is what `channelsNow()` (`social/channels.ts`) answered before the
+  transaction. An email leaves it out.
 - It does not say who may send. A route checks its capability and `lockActiveCampaign`
   first, and a worker leaves out campaigns of review accounts.
 
@@ -518,6 +545,10 @@ minutes, and account and queue messages do not wait behind them.
 **Limits.** 10 requests an hour per person, where refused ones count, and 30 an hour per
 campaign. Like every limit of the API, they let requests through while Valkey is down.
 
+### Social post
+
+The post of a social delivery and what each network refuses: [Social posts](./campaigns/social-posts.md).
+
 ### What happens to it
 
 | Event | Effect |
@@ -540,7 +571,7 @@ Once there is one, `changeDelivery` refuses any change with `campaign_delivery_s
 
 | Part | Where it hooks in |
 |---|---|
-| Social channel and text | A row per delivery with its channel and text, changed and checked like the [email content](#email-content): through `changeDelivery` and `writeDelivery`, with its checks in `deliveryProblems` |
+| Social publishing | A row with the delivery, its `revision` and the key of the attempt. The post, its files and their alternative texts are what `lockDeliveryToSend` returns |
 
 ## Email audience
 
@@ -952,6 +983,8 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
 | `campaign_delivery_not_ready` | 409 | Approving or sending a delivery with `problems` |
+| `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
+| `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
 | `campaign_delivery_not_email` | 400 | Saving, previewing, testing or sending an email, or its audience, in a social delivery |
 | `campaign_email_test_recipient_refused` | 400 | An address of a test does not belong to someone who can see campaigns; `refused` has their positions |
 | `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `maxMb` together |
@@ -1161,8 +1194,9 @@ out), `send_stopped` (who or hackOS, why and how many messages did not leave) an
 `send_rescheduled` (time, zone and recipients), `send_schedule_canceled` and
 `send_schedule_failed`, by hackOS and with the reason. The `send_started` of a schedule is by hackOS
 too, on behalf of whoever scheduled it. An entry keeps the campaign, the kind, the status, the
-revision and the ids of the files, never the name. A change of an email names the languages
-(`email.es`), never what they say. The files are there because a later edit
+revision, the ids of the files and, in a post, the id of the channel, the network, the placement and
+the language, never the name or any text. An edit names what it changed (`email.es`, `post.text`).
+The files and the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
 
 ## Closed editions

@@ -560,6 +560,7 @@ erDiagram
 | `campaign_delivery_items` | A file of a delivery, in order, pinned to the version it came from | campaigns |
 | `campaign_delivery_emails` | The subject and body of an email delivery in one language | campaigns |
 | `campaign_delivery_audiences` | Who an email delivery is for, kept as filters and not as people | campaigns |
+| `campaign_delivery_posts` | The network, placement, language and text of a social delivery | campaigns |
 | `campaign_sends` | The only send a delivery can have, and why it stopped | campaigns; a worker |
 | `campaign_send_recipients` | One person of that send and what happened with their message, without name or address | campaigns; a worker |
 | `campaign_scheduled_sends` | A time chosen to send an email, with the number of people confirmed | campaigns; a worker |

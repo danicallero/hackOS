@@ -75,6 +75,24 @@ function configuredProvider(): SocialProvider {
   }
 }
 
+/** What the provider says, or null when it does not say. */
+export type ChannelsNow = readonly CampaignChannel[] | null;
+
+/**
+ * For checking a chosen channel, never inside a transaction: it may wait for the provider. Null
+ * when the provider is off, down or refuses us. That stops nobody from approving, because it says
+ * nothing about the channel and `publish` asks again before every post.
+ */
+export async function channelsNow(): Promise<ChannelsNow> {
+  try {
+    const outcome = await readChannels(socialProvider());
+    return "channels" in outcome ? outcome.channels : null;
+  } catch (error) {
+    failureOf(error);
+    return null;
+  }
+}
+
 /** H54: the channels are the organization's real accounts, so a review account sees none. */
 export async function listCampaignChannels(actorId: number): Promise<CampaignChannelList> {
   const provider = configuredProvider();

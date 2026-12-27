@@ -41,7 +41,7 @@ export async function listRecipients(
 ): Promise<CampaignRecipientPage> {
   await getCampaign(actorId, params.id);
   await assertEditionOpen(pool);
-  const { kind, audience, send } = await findDelivery(pool, params);
+  const { kind, audience, send } = await findDelivery(pool, params, null);
   if (kind !== "email") throw deliveryNotEmail();
   // Whoever the filters find today is not who a send that started reached.
   if (send) throw deliveryAlreadySent();
@@ -164,7 +164,7 @@ export async function sendDelivery(
 ): Promise<CampaignSend> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, params.id);
-    const { kind } = await findDelivery(client, params);
+    const { kind } = await findDelivery(client, params, null);
     if (kind !== "email") throw deliveryNotEmail();
     const accepts = (reached: number) => reached === recipients;
     await startSend(client, params.deliveryId, { actorId, revision, accepts });
@@ -174,7 +174,7 @@ export async function sendDelivery(
 
 export async function getSend(actorId: number, params: DeliveryParams): Promise<CampaignSend> {
   await getCampaign(actorId, params.id);
-  await findDelivery(pool, params);
+  await findDelivery(pool, params, null);
   return findSend(params);
 }
 
