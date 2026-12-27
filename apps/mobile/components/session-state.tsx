@@ -6,7 +6,7 @@ import { AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
 import { ActionButton } from "@/components/native-ui";
 import { forceLocalSignOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { isTransientError } from "@/lib/offline-error";
+import { isOfflineError, isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 
 /** H4 */
@@ -71,7 +71,7 @@ export function SessionState({
   return (
     <AuthScreen scrollable={false}>
       <AuthHeader
-        art="unplugged"
+        art={isOfflineError(error) ? "noSignal" : "unplugged"}
         title={t("sessionRecoveryTitle")}
         description={t("sessionRecoveryDescription")}
       />

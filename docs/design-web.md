@@ -848,7 +848,8 @@ The `EmptyState` and `PageState` contract is in
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
   column or panel that holds it, smaller inside sections and overlays. The kinds are those of `EMILIA_ART`
   (`packages/shared/src/mascot-art.ts`), one set for the web and the app: add a drawing there, never a web-only one.
-  `lost` is for a missing page or record only and `unplugged` for what could not load. A kind with several drawings
+  `lost` is for a missing page or record only and `unplugged` for what could not load, which takes turns with `robotConfused` and `rack`;
+  `StateColumn` and `LoadFailure` turn it into `noSignal` on a device without a connection (`useFailureArt`). A kind with several drawings
   takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map.
   Every mascot drawing plays one short story (get ready, act, settle), not a lone bob or pulse: `turn-*` classes in the markup, its keyframes in `styles/drawings.css`
   and the same motion in `mascot-motion.ts`; `mascot-motion.test.ts` fails on a still drawing.
