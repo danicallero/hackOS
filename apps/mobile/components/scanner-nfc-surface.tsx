@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { BarColumn, usePageBarInset } from "@/components/bar-column";
 import { FixedLayout } from "@/components/fixed-layout";
 import { PageBarTitle, PageTitle, usePageTitle, usePageTop } from "@/components/page-title";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -93,6 +94,7 @@ export function NfcScannerSurface({
   const [readerHeight, setReaderHeight] = useState<number | null>(null);
   const baseLayout = useOperatorLayout(columnWidth);
   const page = usePageTitle({ root: !back });
+  const barInset = usePageBarInset(back);
   // Beside a side column iOS stands the bar's own items in the column.
   const barInColumn = useBarInSideColumn();
   const top = usePageTop();
@@ -270,9 +272,10 @@ export function NfcScannerSurface({
         backdrop={null}
         column={column}
         back={back}
-        end={barInColumn ? 0 : barEnd}
+        end={barInColumn ? 0 : barEnd + (barInset ? column.lead - content.paddingHorizontal : 0)}
         padded
       />
+      {back ? <BarColumn inset={barInset} /> : null}
       <ScannerCodeEntry
         visible={manualEntryVisible}
         onClose={() => setManualEntryVisible(false)}

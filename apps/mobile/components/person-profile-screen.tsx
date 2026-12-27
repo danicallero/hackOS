@@ -60,7 +60,7 @@ import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { ACCOUNT_WALLET_BUTTON_INSET, accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { bandLead, useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
 const BACK_ROOM = 16 + 44 + 8;
@@ -312,7 +312,9 @@ function PersonProfile({
     helper?.visibleRoleName ??
     person?.roleName ??
     (person || source !== "helpDesk" ? null : seed?.roleName);
-  const roleRoom = window.width - side.left - side.right - BACK_ROOM - ACCOUNT_WALLET_BUTTON_INSET;
+  // H55: it ends with the rows, as the bar's own buttons do.
+  const roleInset = Math.max(ACCOUNT_WALLET_BUTTON_INSET, bandLead(window.width, side));
+  const roleRoom = window.width - side.left - side.right - BACK_ROOM - roleInset;
   const roleWidth = roleName ? Math.min(rolePillWidth(roleName, window.fontScale), roleRoom) : 0;
   // H55: the profile page as Account's: the pull that opens the photo is also its refresh.
   const page = useProfilePage({
@@ -548,7 +550,7 @@ function PersonProfile({
   const backInBar =
     floatingBack || preview !== undefined || process.env.EXPO_OS !== "ios" || !sideRegion.edge;
   const titleRoom = {
-    left: backInBar ? Math.max(0, BACK_ROOM - side.left) : 0,
+    left: Math.max(bandLead(window.width, side), backInBar ? BACK_ROOM - side.left : 0),
     right: 0,
   };
 
@@ -622,7 +624,7 @@ function PersonProfile({
               {
                 maxWidth: roleRoom,
                 position: "absolute",
-                right: side.right + ACCOUNT_WALLET_BUTTON_INSET,
+                right: side.right + roleInset,
                 top: barTop,
                 zIndex: zIndex.control,
               },

@@ -7,7 +7,7 @@ import {
   URGENT_STEPS,
 } from "@hackos/shared/queue-ladder";
 import { memo } from "react";
-import { Text, useColorScheme, View } from "react-native";
+import { Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { Section, StatusPill } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
@@ -42,15 +42,19 @@ function positionType(position: number) {
 
 const PILL_STEPS: readonly QueueStep[] = ["getReady", "goToDoor", "enterNow"];
 
-function StepState({ step }: { step: QueueStep }) {
+/** `beside` is the name it stands next to: both are centred on its first line. */
+function StepState({ step, beside }: { step: QueueStep; beside: { lineHeight: number } }) {
   const { t } = useLocale();
+  const firstLine = beside.lineHeight * useWindowDimensions().fontScale;
   const look = LOOK[step];
   const name = t(QUEUE_STEP_NAME[step]);
   if (PILL_STEPS.includes(step))
     return (
-      <StatusPill icon={look.symbol} pulse={URGENT_STEPS.includes(step)} tone={look.tone}>
-        {name}
-      </StatusPill>
+      <View style={{ justifyContent: "center", minHeight: firstLine }}>
+        <StatusPill icon={look.symbol} pulse={URGENT_STEPS.includes(step)} tone={look.tone}>
+          {name}
+        </StatusPill>
+      </View>
     );
   return (
     <View
@@ -60,6 +64,7 @@ function StepState({ step }: { step: QueueStep }) {
         alignSelf: "flex-start",
         flexDirection: "row",
         gap: space.xs,
+        minHeight: firstLine,
       }}
     >
       <SymbolView accessible={false} name={look.symbol} size={13} tintColor={colors[look.ink]} />
@@ -161,7 +166,11 @@ export const QueueRow = memo(function QueueRow({
       >
         <Section>
           <View style={{ gap: space.md, padding: space.lg }}>
-            <TitleLine align="flex-start" gap={space.md} trailing={<StepState step={step} />}>
+            <TitleLine
+              align="flex-start"
+              gap={space.md}
+              trailing={<StepState step={step} beside={type.title} />}
+            >
               <View style={{ gap: space.hair }}>
                 {item.room ? (
                   <>
@@ -217,7 +226,8 @@ export const QueueRow = memo(function QueueRow({
     <PressableFeedback
       accessibilityLabel={label}
       accessibilityRole={onPress ? "button" : undefined}
-      feedback="row"
+      feedback={onPress ? "row" : "none"}
+      flush
       onPress={onPress}
       style={{
         alignItems: "center",
@@ -263,7 +273,7 @@ export const QueueRow = memo(function QueueRow({
         <TitleLine
           align="flex-start"
           gap={space.md}
-          trailing={done ? null : <StepState step={step} />}
+          trailing={done ? null : <StepState step={step} beside={type.headline} />}
         >
           <View style={{ gap: space.hair }}>
             <Text

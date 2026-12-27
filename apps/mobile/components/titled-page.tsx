@@ -352,6 +352,7 @@ export function TitledPage({
           column={column}
           back={Boolean(back)}
           solid={band > 0}
+          pinnedAt={inset}
           // Beside a detail the route's own bar ends over the detail, not over this pane.
           end={
             glass && pane === "drawn"

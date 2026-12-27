@@ -4,6 +4,7 @@ import { type ColorValue, type LayoutChangeEvent, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
+import { BarColumn, usePageBarInset } from "@/components/bar-column";
 import { FloatingBackButton, useOpenedWithNothingBelow } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
@@ -28,8 +29,7 @@ import { SkeletonGroup, SkeletonProfileHeader, SkeletonSection } from "@/compone
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { space } from "@/theme";
-import type { ReadingColumn } from "@/theme/layout-participant";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { type ReadingColumn, useReadingColumn } from "@/theme/layout-participant";
 
 export const DETAIL_ART = 96;
 
@@ -69,8 +69,6 @@ export interface DetailPane {
   top: number;
   /** What the title and the content stand in, when it is not the reading column. */
   column?: ReadingColumn;
-  /** The pane's own native bar already softens what passes under it. */
-  nativeBar?: boolean;
   /** Trailing room that keeps the content clear of the side column. */
   paddingRight: number;
   /** How far the scroll view itself runs under that column. */
@@ -87,6 +85,7 @@ export function DetailPage({
   subtitle,
   backdrop,
   hero,
+  barBackdrop = backdrop,
   barHero = hero,
   barEnd = space.lg,
   barAccessory,
@@ -105,6 +104,8 @@ export function DetailPage({
   backdrop: ReactNode;
   /** The wash that scrolls with the content. */
   hero: ReactNode;
+  /** The washes as the bar title's band paints them, for a page that draws its own elsewhere. */
+  barBackdrop?: ReactNode;
   barHero?: ReactNode;
   /** Trailing room for the bar's own buttons. */
   barEnd?: number;
@@ -121,10 +122,12 @@ export function DetailPage({
   const insets = useSafeAreaInsets();
   const side = useSideInsets();
   const bottom = useRouterTabBarBottomInset();
-  const readable = useParticipantLayout("detail");
-  const column = pane?.column ?? { content: readable.content, lead: readable.gutter };
+  const readable = useReadingColumn();
+  const column = pane?.column ?? readable;
+  const paneEnd = pane ? pane.paddingRight - pane.bleedRight : -column.content.paddingHorizontal;
   const floatingBack = useFloatingBack() && !pane;
   const nativeEdge = !pane && !floatingBack && hasNativeScrollEdge();
+  const barInset = usePageBarInset(!pane);
   const refreshControl = usePullRefresh(() => onRefresh?.());
   const page = usePageTitle({ floatingBack });
   const ink = useWashInk();
@@ -138,7 +141,8 @@ export function DetailPage({
     <GlassBackdrop>
       <GlassBackdropContent>
         {wash}
-        <ScrollEdge enabled={nativeEdge} active={page.scrolled}>
+        {/* The system's edge is of one colour, which draws a stripe over a wash; the bar title's band has the wash. */}
+        <ScrollEdge enabled={nativeEdge} active={false}>
           <Scroll
             testID={testID}
             onScroll={(event) => {
@@ -178,20 +182,19 @@ export function DetailPage({
       {title ? (
         <PageBarTitle
           page={page}
-          nativeEdge={nativeEdge}
           floatingBack={floatingBack}
           title={title}
           subtitle={subtitle}
-          // A pane has no back circle to stand clear of.
-          column={pane ? column : undefined}
-          solid={pane?.nativeBar}
+          column={column}
+          back={!pane}
           besideList={Boolean(pane)}
-          end={barEnd + (pane ? pane.paddingRight - pane.bleedRight : 0)}
+          end={barEnd + barInset + paneEnd}
           padded={padded}
-          backdrop={backdrop}
+          backdrop={barBackdrop}
           hero={barHero}
         />
       ) : null}
+      {pane ? null : <BarColumn inset={barInset} />}
       {page.scrolled ? barAccessory?.(page.shown) : null}
     </GlassBackdrop>
   );

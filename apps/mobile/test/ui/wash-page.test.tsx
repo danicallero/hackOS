@@ -164,3 +164,13 @@ it("draws its symbol under the Duo's side column and keeps its content beside it
   });
   await act(async () => restore());
 });
+
+it("fades what passes under Back into its own wash, never into a blur alone (H55)", async () => {
+  await renderMobile(
+    <WashPage wash="destructive" title="Page">
+      <Text>Row</Text>
+    </WashPage>,
+  );
+  expect(screen.getByTestId("edge-backdrop")).toBeTruthy();
+  expect(JSON.stringify(screen.toJSON())).not.toContain('"intensity"');
+});

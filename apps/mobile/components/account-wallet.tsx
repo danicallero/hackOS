@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BarColumn, usePageBarInset } from "@/components/bar-column";
 import { HeaderActions } from "@/components/header-actions";
 import {
   type RevealController,
@@ -24,15 +25,19 @@ export function useAccountWallet(label: string) {
 
 export function AccountWalletButton({ wallet }: { wallet: RevealController }) {
   const chrome = accountWalletChrome(useSafeAreaInsets().top);
+  const barInset = usePageBarInset();
   const { t } = useLocale();
   // Beside a side column the in-page capsule cannot join the system's vertical bar; a native
   // toolbar item can. UIKit draws an item's symbol or its title, never both, so it keeps the
   // symbol and carries the word as its accessible name.
   if (useToolbarRevealButton()) {
     return (
-      <HeaderActions
-        right={[{ icon: "wallet.pass", label: t("ticketLabel"), onPress: wallet.show }]}
-      />
+      <>
+        <BarColumn inset={barInset} />
+        <HeaderActions
+          right={[{ icon: "wallet.pass", label: t("ticketLabel"), onPress: wallet.show }]}
+        />
+      </>
     );
   }
   return (

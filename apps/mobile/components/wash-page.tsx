@@ -5,8 +5,6 @@ import Animated, {
   FadeInDown,
   FadeOutDown,
   interpolate,
-  runOnJS,
-  useAnimatedReaction,
   useAnimatedScrollHandler,
   useSharedValue,
 } from "react-native-reanimated";
@@ -99,15 +97,6 @@ export function WashPage({
   const onScroll = useAnimatedScrollHandler((event) => {
     scrolled.value = interpolate(event.contentOffset.y, [0, space.xl], [0, 1], "clamp");
   });
-  // iOS 26 draws its own edge under the bar, a solid band unless told otherwise.
-  const nativeEdge = hasNativeScrollEdge();
-  const [underBar, setUnderBar] = useState(false);
-  useAnimatedReaction(
-    () => scrolled.value > 0,
-    (under, previous) => {
-      if (under !== previous) runOnJS(setUnderBar)(under);
-    },
-  );
   const showField = fieldSearch !== undefined && fieldOpen;
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
@@ -129,7 +118,8 @@ export function WashPage({
                 />
               </View>
             ) : null}
-            <ScrollEdge enabled={nativeEdge && !showField} active={underBar}>
+            {/* iOS 26 draws an edge of one colour under the bar unless told not to; the band has the wash. */}
+            <ScrollEdge enabled={hasNativeScrollEdge() && !showField} active={false}>
               <Animated.ScrollView
                 ref={scroll}
                 // The field of a page that searches is in its bar, not at its end.
@@ -185,14 +175,14 @@ export function WashPage({
           </View>
         </KeyboardRoomView>
       </InkContext.Provider>
-      {nativeEdge ? null : (
-        <TopEdgeBlur
-          dark
-          height={band + space.lg}
-          progress={scrolled}
-          backdrop={<ActivityBackdrop dark type={wash} vivid />}
-        />
-      )}
+      <TopEdgeBlur
+        dark
+        strong
+        painted={process.env.EXPO_OS === "ios"}
+        height={showField ? band : band + space.lg}
+        progress={scrolled}
+        backdrop={<ActivityBackdrop dark type={wash} vivid />}
+      />
       {fieldSearch ? (
         <HeaderActions
           right={[

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -20,7 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Logo } from "@/components/company-logo";
-import { Section } from "@/components/native-ui";
+import { Section, Separator } from "@/components/native-ui";
 import { PageRowText, SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -359,17 +359,15 @@ export function HelpGroup({
   children: ReactNode;
 }) {
   const rows = Children.toArray(children);
+  const margin = flush ? space.lg : 0;
   const body = (
-    <View style={flush ? { marginHorizontal: -space.lg } : undefined}>
+    <View style={flush ? { marginHorizontal: -margin } : undefined}>
       {rows.map((row, index) => (
         <View
           // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
           key={index}
-          style={{
-            borderTopColor: colors.separator,
-            borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
-          }}
         >
+          {index > 0 ? <Separator inset={margin} trailingInset={margin} /> : null}
           {row}
         </View>
       ))}

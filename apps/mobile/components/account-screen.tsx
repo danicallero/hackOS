@@ -28,6 +28,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { AuthLink } from "@/components/auth-ui";
+import { usePageBarInset } from "@/components/bar-column";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { GlassCircle } from "@/components/glass-icon-button";
@@ -72,7 +73,7 @@ import {
   accountAvatarDrop,
 } from "@/lib/wallet-reveal";
 import { colors, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { bandLead, useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
 /** H51: the sheet dismissal and push transition must end before the visible scroll. */
@@ -114,6 +115,7 @@ function Account() {
     });
   }, [navigation, nativeHeader]);
   const { width: windowWidth, fontScale } = useWindowDimensions();
+  const barInset = usePageBarInset();
   const ticketWidth = rolePillWidth(t("ticketLabel"), fontScale);
   // H28, H55: the avatar starts below the ticket capsule when it shares the bar's row; the
   // native bar carries no title, so nothing else does.
@@ -264,11 +266,11 @@ function Account() {
             userId={me.id}
             persist
             titleRoom={{
-              left: 0,
+              left: bandLead(windowWidth, sideInsets),
               // Beside a side column the native ticket item stands in it, outside the band.
               right: side.edge
                 ? 0
-                : ACCOUNT_WALLET_BUTTON_INSET + ticketWidth + ACCOUNT_WALLET_BUTTON_GAP,
+                : barInset + ACCOUNT_WALLET_BUTTON_INSET + ticketWidth + ACCOUNT_WALLET_BUTTON_GAP,
             }}
             avatarControl={
               <ProfilePhotoMenu

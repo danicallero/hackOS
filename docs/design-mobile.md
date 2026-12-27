@@ -154,6 +154,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **A long list loads by itself (H55).** The next page is read when the end is reached
   (`useInfiniteList`, `useEndReached`) and the list ends in `ListFooter`. No "Load more" button and
   no gesture of its own.
+- **The highlight of a pressed row keeps clear of its content (H55).** `PressableFeedback` with
+  `feedback="row"` either has a side padding of its own or is `flush`: its content starts at the page's
+  line, and the highlight reaches 12 pt past it into the margin. Never move the content in to make
+  room. `test/row-highlight.test.ts` fails on a row with neither.
 - **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
   (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
   (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
@@ -166,8 +170,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   solid fill or hard clip, and no native bar added just to get a background. If
   the strength or reach is off, tune its height; do not swap the technique.
   Android paints the page color instead. A screen with a native transparent header uses iOS 26's
-  soft scroll edge instead (`ScrollEdge` in `components/scroll-edge.tsx`,
-  `fixedScrollHeaderOptions`) and draws no band of its own.
+  soft scroll edge (`ScrollEdge` in `components/scroll-edge.tsx`, `fixedScrollHeaderOptions`).
+  **Under a title the edge is `painted`**: the page's own wash, solid behind the words and soft below, so
+  nothing shows through them (`docs/mobile/ui.md` § Detail bar titles). `ScrollBarTitle` does it by itself.
   Android blurs there inside a `GlassBackdrop` (12+). Still pass the page's wash as
   `backdrop`: older versions paint it so the band matches the page. Never give a content page an opaque header bar.
   Actions fixed at the bottom of a wash page go in `FloatingDock` (`components/floating-dock.tsx`): the content
@@ -178,10 +183,6 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `WashPage` takes it as `dock` and lifts both above the keyboard. **A page's Save floats there while there are unsaved changes, never loose at the
   end of the scroll**: pass `null` when there is nothing to save, which keeps its room so the page never moves
   when it comes or goes.
-  The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
-  `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
-  Beside a side column the native bar is in the column and draws no edge over the page, so every
-  scrolled title gets that painted band (#1915, `docs/mobile/ui.md` § Detail bar titles).
 - **Mobile typography.** Auth headings and page titles
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.

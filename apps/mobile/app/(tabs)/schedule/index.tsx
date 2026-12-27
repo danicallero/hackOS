@@ -787,7 +787,7 @@ export default function ScheduleScreen() {
                                   title={section.title}
                                   listShown={listShown}
                                   horizontalInset={gutter}
-                                  style={{ ...headerStyle, backgroundColor: colors.transparent }}
+                                  style={{ ...headerStyle, backgroundColor: colors.background }}
                                 >
                                   {title}
                                 </ScrollEdgeContainer>

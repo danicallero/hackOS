@@ -12,7 +12,7 @@ import type { GithubStatus } from "@/lib/github";
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
-import { colors } from "@/theme";
+import { colors, space } from "@/theme";
 
 const openUrl = (url: string) => void WebBrowser.openBrowserAsync(url);
 const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -91,7 +91,7 @@ export function ProjectGithubLink({
           />
           {locked ? null : (
             <>
-              <Separator />
+              <Separator trailingInset={space.lg} />
               <ActionButton
                 label={t("githubUnlinkRepo")}
                 destructive
@@ -107,7 +107,7 @@ export function ProjectGithubLink({
           {repoUrl ? (
             <>
               <InfoRow symbol="link" label={displayUrl(repoUrl)} onPress={() => openUrl(repoUrl)} />
-              <Separator />
+              <Separator trailingInset={space.lg} />
             </>
           ) : null}
           <InfoRow

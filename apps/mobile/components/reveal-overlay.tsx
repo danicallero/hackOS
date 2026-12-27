@@ -28,6 +28,7 @@ import { isPadIdiom } from "@/lib/tabs";
 import { measureTarget } from "@/lib/target-frame";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import {
+  ACCOUNT_WALLET_BUTTON_INSET,
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountWalletChrome,
   FLIGHT_CORNER_RADIUS,
@@ -41,6 +42,7 @@ import {
 } from "@/lib/wallet-reveal";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
+import { bandLead } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 import { space } from "@/theme/tokens";
 
@@ -163,6 +165,8 @@ export function RevealOverlay({
       edge: place?.edge ?? "right",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
+  // H55: with a title, the row stands on the lines of the page's column, as in every other bar.
+  const rowInset = title ? bandLead(screen.width, side) : ACCOUNT_WALLET_BUTTON_INSET;
   // H55: beside a trailing side column the X stands in it, where the button that opened it was,
   // unless the page has a title: the title and its buttons are one bar row (H38).
   const closeInColumn = trailingClose && side.right > 0 && !title;
@@ -170,7 +174,7 @@ export function RevealOverlay({
     ? toolbarWalletRect({ screenWidth: screen.width, safeAreaTop: insets.top, edge: "right", side })
         .x
     : trailingClose
-      ? screen.width - 16 - side.right - ACCOUNT_WALLET_BUTTON_SIZE
+      ? screen.width - rowInset - side.right - ACCOUNT_WALLET_BUTTON_SIZE
       : toolbarWalletRect({
           screenWidth: screen.width,
           safeAreaTop: insets.top,
@@ -322,9 +326,9 @@ export function RevealOverlay({
                 {
                   height: ACCOUNT_WALLET_BUTTON_SIZE,
                   justifyContent: "center",
-                  left: 16 + side.left,
+                  left: rowInset + side.left,
                   position: "absolute",
-                  right: 16 + side.right + 2 * ACCOUNT_WALLET_BUTTON_SIZE + 2 * space.sm,
+                  right: rowInset + side.right + 2 * ACCOUNT_WALLET_BUTTON_SIZE + 2 * space.sm,
                   top: rowTop,
                 },
                 titleStyle,
@@ -348,7 +352,7 @@ export function RevealOverlay({
                   maxWidth: "60%",
                   position: "absolute",
                   right:
-                    16 +
+                    rowInset +
                     side.right +
                     (trailingClose && !closeInColumn ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
                   top: rowTop,

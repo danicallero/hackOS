@@ -179,7 +179,7 @@ export default function QueueScreen({
           flexGrow: 1,
           gap: space.xl,
           paddingBottom: insets.bottom + space.xl,
-          paddingTop: contentTopInset + space.sm,
+          paddingTop: contentTopInset + space.lg,
           ...readable.content,
         }}
       >
@@ -214,7 +214,7 @@ export default function QueueScreen({
           </RowList>
         ) : null}
       </ScrollView>
-      <TopEdgeBlur height={contentTopInset + space.sm} />
+      <TopEdgeBlur strong painted height={contentTopInset + space.lg} />
       <QueueTutorial visible={tutorialVisible} onDismiss={dismissTutorial} />
     </>
   );

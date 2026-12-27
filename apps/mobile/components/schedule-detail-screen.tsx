@@ -2,7 +2,15 @@ import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Platform,
   StyleSheet,
@@ -11,7 +19,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+} from "react-native-reanimated";
 import { type ActivityAction, ActivityActions } from "@/components/activity-actions";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ActivityStatus } from "@/components/activity-status";
@@ -23,7 +35,7 @@ import { MarkdownText } from "@/components/markdown-text";
 import { Section, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { PageSection, SectionTitle } from "@/components/page-section";
-import { usePageTop } from "@/components/page-title";
+import { scrolledEdgeProgress, useBarBandHeight, usePageTop } from "@/components/page-title";
 import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
 import { ProfileRow, ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -38,6 +50,7 @@ import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { StatTile, StatTiles } from "@/components/stat-tile";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
 import { alert } from "@/lib/alert";
@@ -389,18 +402,21 @@ export function ScheduleDetailScreen({
     ];
   });
 
-  // Native pane: the list pane's own bar composition (fixed scroll header, soft edge blur) so both
+  // Native pane: the list pane's own bar composition (fixed scroll header) so both
   // bars sit at the same height. Edit joins the bar once its tile has scrolled away; the reminder stays on its tile, so the bar never overflows.
   // The pane overshoots the reported column by `PANE_BLEED_OVERSHOOT` (see PaneNativeStack).
   const bleed = nativePane ? side.right : 0;
   // The mark scrolls with the content but is drawn in the pane-wide backdrop, so it reaches the same edges as the wash.
   const heroScroll = useSharedValue(0);
   const heroStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -heroScroll.value }] }));
+  const bandHeight = useBarBandHeight();
+  const heroBand = useDerivedValue(() => scrolledEdgeProgress(heroScroll.value));
   const bleedPadding = bleed > 0 ? bleed + PANE_BLEED_OVERSHOOT : 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneRootOptions = useMemo(
     () => ({
       ...fixedScrollHeaderOptions(shownTitle),
+      scrollEdgeEffects: { top: "hidden" as const },
       // Edit joins the bar as a real glass item once its tile scrolls away (a native item cannot take
       // a wrapper without losing its glass, so the system animates it in). The reminder stays on its tile:
       // the host's alerts bell already sits in the bar or the system column, and two bells confuse.
@@ -427,6 +443,8 @@ export function ScheduleDetailScreen({
   );
   // With a system column the pane runs under it; its content stays clear of it.
 
+  // Its wash is drawn behind the pane stack, which stands in from both edges.
+  const paneInset = nativePane ? PANE_BAR_INSET : 0;
   const page = (
     <DetailPage
       testID="schedule-detail-scroll"
@@ -436,12 +454,22 @@ export function ScheduleDetailScreen({
         detailItem && !nativePane ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null
       }
       hero={detailItem && !nativePane ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
-      barHero={<ActivityHero dark={dark} showSymbol={false} type={detailItem?.type ?? null} />}
+      barBackdrop={
+        detailItem ? (
+          <PaneWash inset={paneInset}>
+            <ActivityBackdrop dark={dark} type={detailItem.type} />
+          </PaneWash>
+        ) : null
+      }
+      barHero={
+        <PaneWash inset={paneInset}>
+          <ActivityHero dark={dark} showSymbol={false} type={detailItem?.type ?? null} />
+        </PaneWash>
+      }
       pane={
         embedded
           ? {
               top: nativePane ? paneBarHeight + space.sm : pageTop,
-              nativeBar: nativePane,
               paddingRight: nativePane ? bleedPadding : side.right + PANE_BLEED_OVERSHOOT,
               bleedRight: nativePane ? 0 : side.right + PANE_BLEED_OVERSHOOT,
               // The wash and its mark belong to the whole pane; only the text is bounded.
@@ -770,6 +798,21 @@ export function ScheduleDetailScreen({
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, heroStyle]}>
               <ActivityHero dark={dark} type={detailItem.type} />
             </Animated.View>
+            {/* The page's own band stops with the stack, short of the pane's edges. */}
+            <TopEdgeBlur
+              strong
+              painted
+              height={bandHeight}
+              progress={heroBand}
+              backdrop={
+                <>
+                  <ActivityBackdrop dark={dark} type={detailItem.type} />
+                  <Animated.View style={[StyleSheet.absoluteFill, heroStyle]}>
+                    <ActivityHero dark={dark} showSymbol={false} type={detailItem.type} />
+                  </Animated.View>
+                </>
+              }
+            />
           </SideBleed>
         </View>
       ) : null}
@@ -778,6 +821,10 @@ export function ScheduleDetailScreen({
       </PaneNativeStack>
     </>
   );
+}
+
+function PaneWash({ inset, children }: { inset: number; children: ReactNode }) {
+  return <View style={[StyleSheet.absoluteFill, { left: -inset, right: -inset }]}>{children}</View>;
 }
 
 /** Reports the pane bar's height from inside the pane's own screen, where the context lives. */

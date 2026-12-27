@@ -3,6 +3,7 @@ import { Text } from "react-native";
 import { AppText } from "@/components/app-text";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { colors, pointer, pressed, radius, type } from "@/theme";
+import { screenGutter } from "@/theme/layout";
 
 const flatten = (style: unknown): Record<string, unknown> =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
@@ -54,6 +55,19 @@ describe("PressableFeedback pointer and keyboard feedback (H55, H59)", () => {
     expect(flatten(screen.getByRole("button").props.style).backgroundColor).toBe(colors.hover);
     await fireEvent(screen.getByRole("button"), "hoverOut");
     expect(flatten(screen.getByRole("button").props.style).backgroundColor).toBeUndefined();
+  });
+
+  it("reaches past a flush row's content without moving it", async () => {
+    await render(press("row", { flush: true, style: { paddingVertical: 12 } }));
+    const button = screen.getByRole("button");
+    const atRest = flatten(button.props.style);
+    expect(screen.queryByTestId("row-highlight")).toBeNull();
+    await fireEvent(button, "hoverIn");
+    const highlight = flatten(screen.getByTestId("row-highlight").props.style);
+    expect(highlight.left).toBeLessThan(0);
+    expect(highlight.right).toBe(highlight.left);
+    expect(-Number(highlight.left)).toBeLessThan(screenGutter(320));
+    expect(flatten(screen.getByRole("button").props.style)).toEqual(atRest);
   });
 
   it("highlights over a caller background", async () => {

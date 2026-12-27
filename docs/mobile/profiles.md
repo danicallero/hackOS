@@ -67,10 +67,8 @@ the mascot is drawn only when there is no photo.
   truncated line; a status too wide for the bar's room does the same, so neither runs under
   the keys. Once the content passes under the bar, a band in the page's own tint (its wash, or
   the page colour on Account) fades in under the title: opaque through the bar, then soft,
-  never the pale chrome material. Where the screen has a native bar on iOS 26 (a person's
-  page), the system's soft scroll edge takes its place, as on company and activity pages: the
-  titles are drawn over the scroll view, so the edge never blurs them. Beside a side column that
-  bar draws no edge over the page, so the page's own band stays (#1915). The system's own scroll-edge blur is off: the header is in the scroll view
+  never the pale chrome material, on every width. The docked title starts on the line of the
+  rows (`bandLead`), past the back circle where that comes first. The system's own scroll-edge blur is off: the header is in the scroll view
   and would blur its own titles.
 - **Opening the photo.** Pulling past the top resists (`0.55·d / (1 + d/600)`) and, 120 pt
   of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of

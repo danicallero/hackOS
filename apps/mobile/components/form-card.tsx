@@ -63,7 +63,14 @@ export function ImmersiveHeader({
   return (
     <>
       <DarkPageBars />
-      <TopEdgeBlur dark firm height={band} backdrop={backdrop} />
+      <TopEdgeBlur
+        dark
+        firm
+        strong={backdrop != null}
+        painted={backdrop != null}
+        height={band}
+        backdrop={backdrop}
+      />
       <CardDragArea>
         <View
           collapsable={false}
