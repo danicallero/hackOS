@@ -73,7 +73,7 @@ import { useQueueChanges } from "@/lib/use-queue-changes";
 import { useRead } from "@/lib/use-read";
 import { useWaitClock } from "@/lib/use-wait-clock";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, isAccessibilityTextSize, MIN_TARGET, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, isAccessibilityTextSize, MIN_TARGET, space, type } from "@/theme";
 
 /** `embedded` (two-pane Gallery) takes the project from props and leaves the header alone. */
 export function ProjectDetailScreen({
@@ -411,7 +411,7 @@ function ChallengeStates({
               <SymbolView
                 accessible={false}
                 name="chevron.right"
-                size={12}
+                size={CHEVRON_SIZE}
                 tintColor={colors.washTertiaryLabel}
               />
             </PressableFeedback>

@@ -557,3 +557,22 @@ function underlinedTabs(tree: ts.SourceFile) {
 it("views and queues are not underlined tabs (H55)", () => {
   expect(countIn(["app", "components"], underlinedTabs)).toEqual({});
 });
+
+/** A chevron that opens or follows a row. The one back is a control of its own. */
+function chevronsOfAnotherSize(tree: ts.SourceFile) {
+  return countTags((node) => {
+    if (node.tagName.getText() !== "SymbolView") return false;
+    const attribute = (name: string) =>
+      node.attributes.properties
+        .find((part) => ts.isJsxAttribute(part) && part.name.getText() === name)
+        ?.getText() ?? "";
+    return (
+      /chevron\.(right|up|down)/.test(attribute("name")) &&
+      attribute("size") !== "size={CHEVRON_SIZE}"
+    );
+  })(tree);
+}
+
+it("a row's chevron has one size (H55)", () => {
+  expect(countIn(["app", "components"], chevronsOfAnotherSize)).toEqual({});
+});

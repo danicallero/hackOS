@@ -21,7 +21,7 @@ import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { space, type } from "@/theme/tokens";
+import { CHEVRON_SIZE, space, type } from "@/theme/tokens";
 
 /** #935, R008: `sponsors:manage` only, like the web Company tags page. */
 export function StandsScreen() {
@@ -95,7 +95,11 @@ export function StandsScreen() {
       {nfcStatus === "unsupported" ? (
         <Text
           selectable
-          style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize, lineHeight: 20 }}
+          style={{
+            color: colors.secondaryLabel,
+            fontSize: type.subhead.fontSize,
+            lineHeight: type.subhead.lineHeight,
+          }}
         >
           {t("standsNfcUnavailable")}
         </Text>
@@ -240,7 +244,7 @@ function StandRow({
         <SymbolView
           accessible={false}
           name="chevron.right"
-          size={13}
+          size={CHEVRON_SIZE}
           weight="semibold"
           tintColor={colors.tertiaryLabel}
         />

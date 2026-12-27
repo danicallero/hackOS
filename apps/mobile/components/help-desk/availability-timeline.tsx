@@ -15,7 +15,7 @@ import {
   type PlanDay,
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius } from "@/theme";
+import { colors, radius, space } from "@/theme";
 import { AppText } from "../app-text";
 
 const TRACK_HEIGHT = 40;
@@ -41,7 +41,7 @@ export function AvailabilityTimeline({
   const { t, language } = useLocale();
   const ink = useInk();
   return (
-    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
+    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: space.md }}>
       {days.map((day) => {
         const pieces = dayPieces(intervals, day.key);
         const dimmed = minutesBefore(day.key, notBefore);
@@ -259,7 +259,7 @@ export function AvailabilityOverview({
   language: string;
 }) {
   return (
-    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
+    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: space.md }}>
       {days.map((day) => {
         const pieces = dayPieces(intervals, day.key);
         return (

@@ -291,7 +291,7 @@ function CompanyBadge({
           color: collected ? colors.label : colors.secondaryLabel,
           fontSize: type.footnote.fontSize,
           fontWeight: collected ? "600" : "500",
-          lineHeight: 16,
+          lineHeight: type.footnote.lineHeight,
           textAlign: "center",
         }}
       >

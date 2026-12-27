@@ -16,9 +16,12 @@ import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { type DirectoryEntry, displayUrl, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, MIN_TARGET, radius, space, type } from "@/theme";
 
 const CHIP_LIMIT = 4;
+const LINK_GLYPH = 22;
+/** What the 44 pt target of a link reaches past its glyph, so the glyph keeps the margin. */
+export const LINK_BLEED = (MIN_TARGET - LINK_GLYPH) / 2;
 
 const wrap = { flexDirection: "row", flexWrap: "wrap", gap: space.sm } as const;
 const chip = {
@@ -35,7 +38,7 @@ const prominentChip = {
   borderRadius: radius.full,
   flexDirection: "row",
   minHeight: 34,
-  paddingHorizontal: 14,
+  paddingHorizontal: space.md,
   paddingVertical: 6,
 } as const;
 
@@ -72,7 +75,7 @@ export function IdentityButtons({
           busy={false}
           onPress={() => void Linking.openURL(link.url)}
         >
-          <SocialGlyph kind={link.kind} size={22} color={tint as string} />
+          <SocialGlyph kind={link.kind} size={LINK_GLYPH} color={tint as string} />
         </Item>
       ))}
     </>
@@ -82,11 +85,11 @@ export function IdentityButtons({
       <View
         style={{ alignItems: "center", alignSelf: "stretch", flexDirection: "row", gap: space.sm }}
       >
-        <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", marginLeft: -11 }}>
+        <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", marginLeft: -LINK_BLEED }}>
           {items}
         </View>
         {trailing ? (
-          <View style={{ flexDirection: "row", marginRight: -11 }}>{trailing}</View>
+          <View style={{ flexDirection: "row", marginRight: -LINK_BLEED }}>{trailing}</View>
         ) : null}
       </View>
     );
@@ -287,7 +290,12 @@ export function EntryRow({ label, onPress }: { label: string; onPress: () => voi
       }}
     >
       <Text style={{ ...type.body, color: ink.label, flex: 1 }}>{label}</Text>
-      <SymbolView accessible={false} name="chevron.right" size={13} tintColor={ink.tertiaryLabel} />
+      <SymbolView
+        accessible={false}
+        name="chevron.right"
+        size={CHEVRON_SIZE}
+        tintColor={ink.tertiaryLabel}
+      />
     </PressableFeedback>
   );
 }

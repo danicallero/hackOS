@@ -183,7 +183,7 @@ export function StandDetailScreen() {
                 style={{
                   color: colors.secondaryLabel,
                   fontSize: type.subhead.fontSize,
-                  lineHeight: 20,
+                  lineHeight: type.subhead.lineHeight,
                 }}
               >
                 {t("standsNfcUnavailable")}

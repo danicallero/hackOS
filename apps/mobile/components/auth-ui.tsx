@@ -46,7 +46,7 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { haptic } from "@/lib/haptics";
-import { colors, MIN_TARGET, radius, type } from "@/theme";
+import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
 /**
  * The gutters and the frame's extra padding sit OUTSIDE the form's 440 pt cap. Put on the capped
@@ -112,7 +112,7 @@ export function AuthScreen({
       contentContainerStyle={{
         flexGrow: 1,
         ...authGutters(extra),
-        paddingTop: safe.top + 40,
+        paddingTop: safe.top + space.xxxl,
         paddingBottom: safe.bottom + 16,
       }}
       style={{ backgroundColor: backdrop ? colors.transparent : colors.background }}
@@ -122,7 +122,9 @@ export function AuthScreen({
           // Hung from the bottom over a footer of one height, so each screen's button and link
           // land where the previous screen's were.
           <>
-            <View style={{ flexGrow: 1, gap: 28, justifyContent: "flex-end" }}>{children}</View>
+            <View style={{ flexGrow: 1, gap: space.xxl, justifyContent: "flex-end" }}>
+              {children}
+            </View>
             <View style={{ height: windowHeight * 0.14 }} />
             <View style={{ justifyContent: "flex-end", minHeight: FLOW_FOOTER_HEIGHT }}>
               {footer}
@@ -130,7 +132,9 @@ export function AuthScreen({
           </>
         ) : (
           <>
-            <View style={{ flexGrow: 1, gap: 28, justifyContent: "center" }}>{children}</View>
+            <View style={{ flexGrow: 1, gap: space.xxl, justifyContent: "center" }}>
+              {children}
+            </View>
             <AuthFooter>{footer}</AuthFooter>
           </>
         )}
@@ -245,7 +249,7 @@ export function AuthHeader({
   const ink = useInk();
   const leading = align === "leading";
   return (
-    <View style={{ alignItems: leading ? "flex-start" : "center", gap: 14 }}>
+    <View style={{ alignItems: leading ? "flex-start" : "center", gap: space.md }}>
       <EmptyArt
         kind={art}
         fallback={

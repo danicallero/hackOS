@@ -13,7 +13,7 @@ import { jsonBody } from "@/lib/json-body";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
-import { type } from "@/theme/tokens";
+import { CHEVRON_SIZE, type } from "@/theme/tokens";
 import { useInk } from "./form-ink";
 import { SymbolView } from "./symbol";
 
@@ -107,7 +107,7 @@ export function FieldLibraryPicker({
           <SymbolView
             name="chevron.right"
             tintColor={ink.tertiaryLabel}
-            size={12}
+            size={CHEVRON_SIZE}
             weight="semibold"
             accessible={false}
           />

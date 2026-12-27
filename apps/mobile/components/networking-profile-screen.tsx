@@ -52,7 +52,7 @@ import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useGithubLink } from "@/lib/use-github-link";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, pressed, radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, pressed, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { rowShare } from "@/theme/row-share";
@@ -361,7 +361,7 @@ export default function NetworkingProfileScreen() {
     // An application CV is read-only here; only an upload can be replaced or removed.
     const manageCv = current.cv?.source === "upload";
     const actions = (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: space.md }}>
         {/* #934: favorite and note belong to whoever scans you, so they are inert here. */}
         <ActionTiles>
           <View
@@ -556,7 +556,7 @@ export default function NetworkingProfileScreen() {
                         <SymbolView
                           accessible={false}
                           name="chevron.right"
-                          size={11}
+                          size={CHEVRON_SIZE}
                           tintColor={colors.onBackdrop}
                         />
                       </PressableFeedback>
@@ -587,7 +587,7 @@ export default function NetworkingProfileScreen() {
                 >
                   {NOTICE.map((point) => (
                     <View key={point.title} style={{ flexDirection: "row", gap: space.md }}>
-                      <View style={{ alignItems: "center", paddingTop: 1, width: 28 }}>
+                      <View style={{ alignItems: "center", paddingTop: space.hair, width: 28 }}>
                         <SymbolView
                           accessible={false}
                           name={point.icon}

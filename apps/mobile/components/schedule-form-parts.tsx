@@ -516,7 +516,7 @@ export function DescriptionEditor({
               color: ink.label,
               flex: 1,
               fontSize: type.body.fontSize,
-              lineHeight: 24,
+              lineHeight: type.body.lineHeight,
               paddingVertical: space.lg,
               ...page,
               textAlignVertical: "top",

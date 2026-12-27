@@ -30,7 +30,7 @@ import { toError } from "@/lib/to-error";
 import { useFirstRowBelowBar } from "@/lib/use-first-row-below-bar";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
-import { colors, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import type { ListPane } from "@/theme/layout-participant";
 
@@ -478,7 +478,7 @@ const PersonRow = memo(function PersonRow({
         gap: space.md,
         minHeight: participantWarning ? 98 : 84,
         paddingHorizontal: gutter,
-        paddingVertical: 9,
+        paddingVertical: space.row,
       }}
     >
       <PersonAvatar
@@ -498,7 +498,7 @@ const PersonRow = memo(function PersonRow({
         style={{ flex: 1 }}
       >
         {participantWarning ? (
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 5 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: space.xxs }}>
             <SymbolView
               name="exclamationmark.circle.fill"
               tintColor={colors.destructiveText}
@@ -518,7 +518,7 @@ const PersonRow = memo(function PersonRow({
           </View>
         ) : null}
       </PageRowText>
-      <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={14} />
+      <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={CHEVRON_SIZE} />
     </Row>
   );
 });

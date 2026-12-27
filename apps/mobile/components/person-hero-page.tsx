@@ -128,7 +128,7 @@ export function PersonHeroPage({
         contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
         contentContainerStyle={{
           alignSelf: embedded ? "stretch" : column.alignSelf,
-          gap: 22,
+          gap: space.xxl,
           maxWidth: embedded ? undefined : column.maxWidth,
           paddingBottom: Math.max(40, tabBarBottomInset + 16),
           paddingLeft: CONTENT_PADDING + contentSideInsets.left,
@@ -176,7 +176,7 @@ export function PersonHeroPage({
             </View>
           )}
           {identity ? (
-            <View style={{ alignItems: "center", gap: 14 }}>
+            <View style={{ alignItems: "center", gap: space.md }}>
               <PersonAvatar
                 testID="person-avatar"
                 userId={userId}

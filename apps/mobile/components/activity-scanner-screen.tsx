@@ -742,7 +742,7 @@ function ActivityResultPanel({
                 alignItems: "center",
                 borderTopColor: colors.separator,
                 borderTopWidth: StyleSheet.hairlineWidth,
-                paddingTop: 14,
+                paddingTop: space.md,
               }}
             >
               <Text
@@ -766,7 +766,7 @@ function ActivityResultPanel({
                   borderCurve: "continuous",
                   borderRadius: radius.control,
                   gap: 12,
-                  padding: 14,
+                  padding: space.lg,
                 }}
               >
                 <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>

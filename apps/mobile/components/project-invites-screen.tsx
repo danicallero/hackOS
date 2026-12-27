@@ -12,7 +12,7 @@ import { useLocale } from "@/lib/i18n";
 import type { ProjectInvite } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 /** H19 */
 export function ProjectInvitesScreen() {
@@ -69,7 +69,7 @@ export function ProjectInvitesScreen() {
           {invites.map((invite, index) => (
             <View key={invite.id}>
               {index > 0 ? <Separator inset={0} /> : null}
-              <View style={{ gap: 12, paddingVertical: 14 }}>
+              <View style={{ gap: 12, paddingVertical: space.md }}>
                 <View style={{ gap: 2 }}>
                   <Text
                     style={{

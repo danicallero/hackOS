@@ -19,7 +19,7 @@ import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { useLocale } from "@/lib/i18n";
-import { type } from "@/theme";
+import { CHEVRON_SIZE, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 export {
@@ -76,7 +76,7 @@ export function FormModalShell({
         style={{ flex: 1 }}
         contentContainerStyle={{
           ...readable.content,
-          gap: 22,
+          gap: space.xxl,
           paddingBottom: Math.max(32, insets.bottom + 16),
           paddingTop: nativeHeader ? 16 : SHEET_BAR_HEIGHT,
         }}
@@ -222,7 +222,7 @@ export function FormModalTranslationsDisclosure({
           <SymbolView
             name="chevron.right"
             tintColor={ink.secondaryLabel}
-            size={13}
+            size={CHEVRON_SIZE}
             weight="semibold"
             style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
           />

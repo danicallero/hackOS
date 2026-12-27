@@ -18,7 +18,7 @@ import { useLocale } from "@/lib/i18n";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
 import { toError } from "@/lib/to-error";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
-import { space, type } from "@/theme";
+import { CHEVRON_SIZE, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -229,7 +229,7 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
       accessibilityLabel={`${subject}, ${sourceLabel}, ${context}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={{ gap: 7, paddingHorizontal: 16, paddingVertical: 14 }}
+      style={{ gap: space.sm, paddingHorizontal: 16, paddingVertical: space.md }}
     >
       <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
         <SymbolView
@@ -264,7 +264,7 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
         <SymbolView
           name="chevron.right"
           tintColor={colors.tertiaryLabel}
-          size={13}
+          size={CHEVRON_SIZE}
           accessible={false}
         />
       </View>

@@ -140,7 +140,7 @@ export function StandLinkResult({
             color: success ? colors.onSuccessSurface : colors.onWarningSurface,
             flex: 1,
             fontSize: type.subhead.fontSize,
-            lineHeight: 20,
+            lineHeight: type.subhead.lineHeight,
           }}
         >
           {outcome.text}

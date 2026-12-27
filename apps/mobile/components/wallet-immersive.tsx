@@ -9,7 +9,7 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView } from "@/components/symbol";
 import { slideIn, slideOut } from "@/lib/slide-transition";
 import { colors } from "@/theme/colors";
-import { radius, type } from "@/theme/tokens";
+import { radius, space, type } from "@/theme/tokens";
 
 /** H28: `RevealOverlay` paints the stage behind it, edge to edge. */
 export function WalletImmersive({
@@ -88,8 +88,8 @@ export function WalletImmersive({
                   borderCurve: "continuous",
                   borderRadius: radius.pass,
                   gap: 20,
-                  padding: 36,
-                  paddingBottom: 28,
+                  padding: space.xxxl,
+                  paddingBottom: space.xxl,
                   width: cardWidth,
                 }}
               >

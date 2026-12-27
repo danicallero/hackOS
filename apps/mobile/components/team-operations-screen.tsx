@@ -801,7 +801,7 @@ function QueueDetailView({
         {named ? (
           <TitleLine
             align="flex-start"
-            style={{ paddingHorizontal: 16, paddingVertical: 14 }}
+            style={{ paddingHorizontal: 16, paddingVertical: space.md }}
             trailing={status}
           >
             <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
@@ -812,7 +812,9 @@ function QueueDetailView({
             </Text>
           </TitleLine>
         ) : (
-          <View style={{ alignItems: "flex-start", paddingHorizontal: 16, paddingVertical: 14 }}>
+          <View
+            style={{ alignItems: "flex-start", paddingHorizontal: 16, paddingVertical: space.md }}
+          >
             {status}
           </View>
         )}

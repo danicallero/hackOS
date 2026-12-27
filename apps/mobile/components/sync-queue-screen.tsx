@@ -340,9 +340,7 @@ function QueueFigures({
           <Text style={{ ...FIGURE, color: count > 0 ? color : colors.secondaryLabel }}>
             {count}
           </Text>
-          <Text style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
-            {label}
-          </Text>
+          <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>{label}</Text>
         </View>
       ))}
     </View>
@@ -381,7 +379,7 @@ const QueueRow = memo(function QueueRow({
     .join(", ");
   const time = formatDateTime(scan.createdAt, language);
   return (
-    <View style={{ gap: space.md, paddingHorizontal: 16, paddingVertical: 14 }}>
+    <View style={{ gap: space.md, paddingHorizontal: 16, paddingVertical: space.md }}>
       <View
         accessible
         accessibilityLabel={[title, detail, state.label, time].join(", ")}
@@ -402,9 +400,7 @@ const QueueRow = memo(function QueueRow({
           </TitleLine>
           <Text style={{ ...type.compact, color: colors.secondaryLabel }}>{detail}</Text>
           {scan.status === "acknowledged" ? null : (
-            <Text style={{ ...type.footnote, color: state.color, lineHeight: 18 }}>
-              {state.label}
-            </Text>
+            <Text style={{ ...type.footnote, color: state.color }}>{state.label}</Text>
           )}
         </View>
       </View>
@@ -452,7 +448,9 @@ const ErrorHistoryRow = memo(function ErrorHistoryRow({
     ? `${subjectLabel(scan, peopleIndex) ?? scannerOperationLabel(scan, t)}, ${detailLabel(scan, activitiesById, t)}`
     : scannerOperationLabel(entry, t);
   return (
-    <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingVertical: 14 }}>
+    <View
+      style={{ flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingVertical: space.md }}
+    >
       <SymbolView
         accessible={false}
         name={rejected ? "xmark.circle.fill" : "arrow.clockwise"}
@@ -475,7 +473,7 @@ const ErrorHistoryRow = memo(function ErrorHistoryRow({
         <Text selectable style={{ ...type.compact, color: colors.secondaryLabel }}>
           {scanFailureText(entry.message, t)}
         </Text>
-        <Text selectable style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
+        <Text selectable style={{ ...type.footnote, color: colors.secondaryLabel }}>
           {context}
         </Text>
       </View>
@@ -504,13 +502,11 @@ function ClockSkewBanner() {
         size={20}
         accessible={false}
       />
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ flex: 1, gap: space.hair }}>
         <Text style={{ ...type.subhead, color: colors.label, fontWeight: "700" }}>
           {t("clockSkewTitle")}
         </Text>
-        <Text style={{ ...type.footnote, color: colors.label, lineHeight: 18 }}>
-          {t("clockSkewBody")}
-        </Text>
+        <Text style={{ ...type.footnote, color: colors.label }}>{t("clockSkewBody")}</Text>
       </View>
     </View>
   );

@@ -33,7 +33,7 @@ import { showFailure } from "@/lib/show-failure";
 import { canOperateQueues } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useHeldList } from "@/lib/use-held-list";
-import { radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -402,7 +402,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
               )
             }
           >
-            <View style={{ gap: 3 }}>
+            <View style={{ gap: space.hair }}>
               <Text
                 selectable
                 numberOfLines={accessibilityText ? undefined : 1}
@@ -445,7 +445,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
                       {t("queuePossibleRoomsLabel")}
                     </Text>
                   </View>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
                     {rooms.map((room) => (
                       <RoomChip key={room.id} room={room} />
                     ))}
@@ -468,11 +468,11 @@ function RoomChip({ room }: { room: QueueRoom }) {
         backgroundColor: colors.background,
         borderCurve: "continuous",
         borderRadius: radius.chip,
-        columnGap: 5,
+        columnGap: space.xxs,
         flexDirection: "row",
         flexWrap: "wrap",
         paddingHorizontal: 10,
-        paddingVertical: 7,
+        paddingVertical: space.sm,
       }}
     >
       <Text selectable style={{ ...type.footnote, color: colors.label, fontWeight: "600" }}>
@@ -545,7 +545,7 @@ const RoomCard = memo(function RoomCard({
               </View>
             }
           >
-            <View style={{ gap: 3 }}>
+            <View style={{ gap: space.hair }}>
               <Text
                 selectable
                 numberOfLines={accessibilityText ? undefined : 1}
@@ -563,7 +563,7 @@ const RoomCard = memo(function RoomCard({
             </View>
           </TitleLine>
 
-          <View style={{ gap: 3 }}>
+          <View style={{ gap: space.hair }}>
             <Text
               selectable
               style={{ ...type.caption, color: colors.secondaryLabel, fontWeight: "600" }}
@@ -645,7 +645,11 @@ const RoomCard = memo(function RoomCard({
                           accessible={false}
                         />
                       ) : null}
-                      <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={13} />
+                      <SymbolView
+                        name="chevron.right"
+                        tintColor={colors.tertiaryLabel}
+                        size={CHEVRON_SIZE}
+                      />
                     </PressableFeedback>
                     <ActionButton
                       busy={busyEntryId === entry.id}
@@ -758,7 +762,7 @@ function QueueSlot({
           borderCurve: "continuous",
           borderRadius: radius.control,
           borderWidth: 2,
-          gap: 5,
+          gap: space.xxs,
           padding: 12,
         }}
       >
@@ -775,7 +779,7 @@ function QueueSlot({
         borderCurve: "continuous",
         borderRadius: radius.control,
         borderWidth: 2,
-        gap: 5,
+        gap: space.xxs,
         padding: 12,
       }}
     >

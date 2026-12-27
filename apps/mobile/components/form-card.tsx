@@ -190,7 +190,7 @@ export function FormCard({
                 alwaysBounceVertical
                 contentContainerStyle={{
                   ...readable.content,
-                  gap: 22,
+                  gap: space.xxl,
                   paddingBottom: Math.max(32, insets.bottom + 16) + contentRoom,
                   paddingLeft: readable.gutter + side.left,
                   paddingRight: readable.gutter + side.right,

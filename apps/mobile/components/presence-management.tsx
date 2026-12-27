@@ -57,6 +57,8 @@ interface SignalDraft {
 }
 
 /** Lets the page that draws the timeline read it again on a pull. */
+const SIGNAL_TILE = 30;
+
 export interface PresenceManagementHandle {
   reload: () => Promise<void>;
 }
@@ -216,7 +218,7 @@ export function PresenceManagement({
   const groups = groupRowsByDay(rows, language, t);
 
   return (
-    <View style={{ gap: 22 }}>
+    <View style={{ gap: space.xxl }}>
       {accredited || rows.length > 0 ? (
         <Section title={t("presenceSummary")}>
           <InfoRow
@@ -323,7 +325,6 @@ export function PresenceManagement({
               ...type.footnote,
               color: colors.secondaryLabel,
 
-              lineHeight: 18,
               paddingHorizontal: 16,
             }}
           >
@@ -337,7 +338,6 @@ export function PresenceManagement({
               ...type.footnote,
               color: colors.secondaryLabel,
 
-              lineHeight: 18,
               paddingHorizontal: 16,
             }}
           >
@@ -519,9 +519,9 @@ function SignalCard({
             backgroundColor: background,
             borderCurve: "continuous",
             borderRadius: radius.chip,
-            height: 30,
+            height: SIGNAL_TILE,
             justifyContent: "center",
-            width: 30,
+            width: SIGNAL_TILE,
           }}
         >
           <SymbolView name={icon} tintColor="white" size={15} accessible={false} />
@@ -555,7 +555,7 @@ function SignalCard({
                 ...type.caption,
                 color: colors.interactiveText,
                 fontWeight: "600",
-                marginTop: 1,
+                marginTop: space.hair,
               }}
             >
               {t("presenceOpenedFromHistory")}
@@ -565,7 +565,7 @@ function SignalCard({
             <Text
               selectable
               numberOfLines={1}
-              style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
+              style={{ ...type.caption, color: colors.secondaryLabel, marginTop: space.hair }}
             >
               {recordedBy}
             </Text>
@@ -573,7 +573,7 @@ function SignalCard({
         </TitleLine>
       </View>
 
-      <View style={{ gap: 8, marginLeft: 42 }}>
+      <View style={{ gap: 8, marginLeft: SIGNAL_TILE + space.md }}>
         {window ? (
           <View style={{ alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <View

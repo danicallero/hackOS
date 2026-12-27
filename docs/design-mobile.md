@@ -287,11 +287,12 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Navigation stays the custom `RouterTabs` shell with the overflow menu; this
   system does not change it.
 - **Drift ratchet.** `pnpm check:mobile-tokens` fails when a file gains raw hex
-  or `rgba(` colors, `fontSize` or `borderRadius` literals, an `elevation`, or a `zIndex`
+  or `rgba(` colors, `fontSize`, `lineHeight` or `borderRadius` literals, padding, margin or gap off the
+  `space` scale, an `elevation`, or a `zIndex`
   that is not a step of the ladder, beyond
   `scripts/mobile-token-baseline.json`. Migrating a file lowers its count; run
   `node scripts/check-mobile-tokens.mjs --update` to record it. Migrate a screen
-  when you touch it. The font-size budget is zero (#1165); the guard checks
+  when you touch it. The font-size (#1165), line-height and spacing budgets are zero; the guard checks
   numeric values in conditional branches too and rejects weights 800/900.
   Avatar initials sized proportionally to their artwork remain geometry-derived.
 - **Design for width, not for a device.** Layouts answer to the window the app has

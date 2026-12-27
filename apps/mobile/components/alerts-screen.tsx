@@ -39,7 +39,7 @@ import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useHeldList } from "@/lib/use-held-list";
 import { useEndReached, useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
-import { colors, radius, type } from "@/theme";
+import { CHEVRON_SIZE, colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 interface InboxItem {
@@ -500,9 +500,9 @@ function NotificationRow({
         }}
         style={{
           backgroundColor: colors.surface,
-          gap: 9,
+          gap: space.sm,
           paddingHorizontal: 16,
-          paddingVertical: 14,
+          paddingVertical: space.md,
         }}
       >
         <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 10 }}>
@@ -518,7 +518,7 @@ function NotificationRow({
               width: 8,
             }}
           />
-          <View style={{ flex: 1, gap: 5 }}>
+          <View style={{ flex: 1, gap: space.xxs }}>
             <TitleLine
               align="baseline"
               trailing={
@@ -557,7 +557,7 @@ function NotificationRow({
                 style={{
                   color: colors.secondaryLabel,
                   fontSize: type.compact.fontSize,
-                  lineHeight: 20,
+                  lineHeight: type.compact.lineHeight,
                 }}
               >
                 {body}
@@ -569,7 +569,7 @@ function NotificationRow({
                   backgroundColor: colors.background,
                   borderCurve: "continuous",
                   borderRadius: radius.chip,
-                  gap: 7,
+                  gap: space.sm,
                   padding: 10,
                 }}
               >
@@ -600,7 +600,7 @@ function NotificationRow({
           <SymbolView
             name={expanded ? "chevron.up" : "chevron.down"}
             tintColor={colors.tertiaryLabel}
-            size={14}
+            size={CHEVRON_SIZE}
             accessible={false}
           />
         </View>

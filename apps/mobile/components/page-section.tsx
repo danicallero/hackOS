@@ -7,7 +7,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { usePressOnce } from "@/lib/use-press-once";
-import { colors, MIN_TARGET, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { rowShare } from "@/theme/row-share";
 
@@ -245,7 +245,7 @@ export function PageRow({
       <SymbolView
         accessible={false}
         name="chevron.right"
-        size={compact ? 12 : 14}
+        size={CHEVRON_SIZE}
         tintColor={ink.tertiaryLabel}
       />
     </PressableFeedback>

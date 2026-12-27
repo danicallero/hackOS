@@ -9,7 +9,15 @@ import { FILL } from "@/components/title-line";
 import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
-import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
+import {
+  CHEVRON_SIZE,
+  colors,
+  isAccessibilityTextSize,
+  MIN_TARGET,
+  radius,
+  space,
+  type,
+} from "@/theme";
 import { rowShare } from "@/theme/row-share";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
@@ -162,7 +170,7 @@ function RsvpCard({
                   <SymbolView
                     accessible={false}
                     name={open ? "chevron.up" : "chevron.down"}
-                    size={14}
+                    size={CHEVRON_SIZE}
                     tintColor={ink.secondaryLabel}
                   />
                 }

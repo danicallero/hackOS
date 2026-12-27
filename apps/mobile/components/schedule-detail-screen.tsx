@@ -813,7 +813,11 @@ function DetailTextSection({ label, value }: { label: string; value: string }) {
         selectable
         style={[
           noTextShadow,
-          { color: colors.label, fontSize: type.callout.fontSize, lineHeight: 24 },
+          {
+            color: colors.label,
+            fontSize: type.callout.fontSize,
+            lineHeight: type.callout.lineHeight,
+          },
         ]}
       >
         {collapseBlankLines(value)}

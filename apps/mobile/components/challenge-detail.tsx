@@ -27,7 +27,7 @@ import { type ChallengeDetail, fetchChallengeDetail, type GalleryPage } from "@/
 import { toError } from "@/lib/to-error";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, space, type } from "@/theme";
 
 function useChallenge(id: number) {
   const { language } = useLocale();
@@ -184,7 +184,7 @@ export function ChallengeDetailScreen() {
                     <SymbolView
                       accessible={false}
                       name="chevron.right"
-                      size={11}
+                      size={CHEVRON_SIZE}
                       tintColor={titleColor ?? colors.washTertiaryLabel}
                     />
                   </PressableFeedback>

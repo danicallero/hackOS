@@ -45,6 +45,7 @@ import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import {
+  CHEVRON_SIZE,
   CONTROL_INSET,
   colors,
   isAccessibilityTextSize,
@@ -322,7 +323,7 @@ function Disclosure() {
     <SymbolView
       name="chevron.right"
       tintColor={ink.tertiaryLabel}
-      size={12}
+      size={CHEVRON_SIZE}
       weight="semibold"
       accessible={false}
       style={{ alignSelf: "center", marginLeft: space.sm }}
@@ -398,7 +399,7 @@ export function MenuRow({
       <SymbolView
         accessible={false}
         name="chevron.up.chevron.down"
-        size={type.footnote.fontSize}
+        size={CHEVRON_SIZE}
         weight="medium"
         tintColor={ink.secondaryLabel}
       />
@@ -604,7 +605,7 @@ export function InfoRow({
         <SymbolView
           name={accessory}
           tintColor={accessoryColor ?? ink.tertiaryLabel}
-          size={accessoryColor ? 18 : 12}
+          size={accessoryColor ? 18 : CHEVRON_SIZE}
           weight="semibold"
           accessibilityLabel={accessoryLabel}
         />
@@ -755,7 +756,7 @@ export function StatusPill({
           flexDirection: "row",
           gap: 4,
           paddingHorizontal: 10,
-          paddingVertical: 5,
+          paddingVertical: space.xxs,
         },
         style,
       ]}
@@ -1146,7 +1147,7 @@ export function EmptyState({
         justifyContent: "center",
         minHeight: rest?.minHeight,
         paddingHorizontal: 32,
-        paddingVertical: rest ? 24 : 52,
+        paddingVertical: rest ? space.xxl : space.xxxl,
       }}
     >
       <EmptyArt
@@ -1191,7 +1192,7 @@ export function EmptyState({
           style={{
             color: ink.secondaryLabel,
             fontSize: type.subhead.fontSize,
-            lineHeight: 21,
+            lineHeight: type.subhead.lineHeight,
             maxWidth: EMPTY_TEXT_WIDTH,
             textAlign: "center",
           }}

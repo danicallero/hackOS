@@ -6,7 +6,7 @@ import { ActionButton } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
 import { space, type } from "@/theme";
 
-const textStyle = { fontSize: type.callout.fontSize, lineHeight: 23 } as const;
+const textStyle = { fontSize: type.callout.fontSize, lineHeight: type.callout.lineHeight } as const;
 
 export function ExpandableText({
   text,

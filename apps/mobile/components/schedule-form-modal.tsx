@@ -94,6 +94,8 @@ type ContentField = keyof typeof CONTENT_FIELD_LABELS;
 const TITLE_LINE = 64;
 const TIMELINE_RAIL = ROW_SYMBOL_SIZE + space.md;
 
+const NODE_SIZE = 10;
+
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
   const ink = useInk();
   return (
@@ -154,17 +156,17 @@ function TimelineMarker({ kind }: { kind: "start" | "end" }) {
             ? {
                 backgroundColor: ink.tertiaryLabel,
                 borderRadius: radius.full,
-                height: 10,
-                marginTop: center - 5,
-                width: 10,
+                height: NODE_SIZE,
+                marginTop: center - NODE_SIZE / 2,
+                width: NODE_SIZE,
               }
             : {
                 borderColor: ink.tertiaryLabel,
                 borderRadius: radius.full,
                 borderWidth: 1.5,
-                height: 10,
-                marginTop: center - 5,
-                width: 10,
+                height: NODE_SIZE,
+                marginTop: center - NODE_SIZE / 2,
+                width: NODE_SIZE,
               }
         }
       />

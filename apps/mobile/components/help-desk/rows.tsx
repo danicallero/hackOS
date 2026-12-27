@@ -30,7 +30,7 @@ import { SymbolView } from "@/components/symbol";
 import type { HelperCard, HelpRequest } from "@/lib/help-desk";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { StateTone } from "@/lib/projects";
-import { colors, motion, radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, motion, radius, space, type } from "@/theme";
 
 /** A canceled request has no tone, so it stays quiet. */
 export const HELP_STATUS: Record<
@@ -72,7 +72,7 @@ function Chevron() {
     <SymbolView
       name="chevron.right"
       tintColor={colors.tertiaryLabel}
-      size={12}
+      size={CHEVRON_SIZE}
       weight="semibold"
       accessible={false}
     />
@@ -207,7 +207,7 @@ function GroupChevron({ expanded }: { expanded: boolean }) {
       <SymbolView
         name="chevron.right"
         tintColor={colors.secondaryLabel}
-        size={13}
+        size={CHEVRON_SIZE}
         weight="semibold"
         accessible={false}
       />

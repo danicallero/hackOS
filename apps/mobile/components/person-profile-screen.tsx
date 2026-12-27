@@ -58,7 +58,7 @@ import { isPadIdiom } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
-import { colors, space, type } from "@/theme";
+import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -597,7 +597,7 @@ function PersonProfile({
                 paddingBottom: Math.max(40, tabBarBottomInset + 24),
                 paddingLeft: side.left,
                 paddingRight: side.right,
-                paddingTop: insets.top + 64,
+                paddingTop: insets.top + MIN_TARGET + space.xl,
               }}
             >
               {content}
