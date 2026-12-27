@@ -12,6 +12,7 @@ import {
   replaceQueueGroupRooms,
 } from "./group-merge.js";
 import { scheduleTopUps } from "./pump.js";
+import { lockRooms } from "./room-lock.js";
 import { insertRoom, moveRoomToEnterprise } from "./room-moves.js";
 import { readRoomAssignments } from "./rooms.js";
 import { setChallengeTiming } from "./timing.routes.js";
@@ -44,13 +45,11 @@ async function lockPlan(client: PoolClient, queueIds: number[], roomIds: number[
     `SELECT id FROM queue_groups
       WHERE event_key = current_edition()
         AND (enterprise_id IN (SELECT enterprise_id FROM queue_groups WHERE id = ANY($1::int[]))
-             OR id IN (SELECT queue_group_id FROM room_queue_groups WHERE room_id = ANY($2::int[])))
+             OR id IN (SELECT queue_group_id FROM rooms WHERE id = ANY($2::int[])))
       ORDER BY id FOR UPDATE`,
     [queueIds, roomIds],
   );
-  await client.query(`SELECT id FROM rooms WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`, [
-    roomIds,
-  ]);
+  await lockRooms(client, roomIds);
   await client.query(
     `SELECT c.id FROM challenges c JOIN queue_group_challenges qgc ON qgc.challenge_id = c.id
       WHERE qgc.queue_group_id = ANY($1::int[]) ORDER BY c.id FOR UPDATE OF c`,
@@ -114,11 +113,11 @@ function assertStillTrue(plan: PlanChanges, now: Now, queueIds: number[]) {
 }
 
 async function roomsServing(client: PoolClient, queueId: number): Promise<number[]> {
-  const { rows } = await client.query<{ room_id: number }>(
-    `SELECT room_id FROM room_queue_groups WHERE queue_group_id = $1 ORDER BY room_id`,
+  const { rows } = await client.query<{ id: number }>(
+    `SELECT id FROM rooms WHERE queue_group_id = $1 ORDER BY id`,
     [queueId],
   );
-  return rows.map((row) => row.room_id);
+  return rows.map((row) => row.id);
 }
 
 /** The rooms leave first, so that each one takes the places at the door of its new queue. */
