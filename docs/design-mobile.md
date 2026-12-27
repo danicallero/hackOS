@@ -448,7 +448,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   keeps turning while the session is checked, and her open eyes blink every few seconds. With Reduce Motion nothing
   moves. The web plays the same motions as keyframes in `styles/drawings.css`, and `mascot-motion.test.ts` there fails when
   the two differ. `EMILIA_BOX` is what the app cuts a drawing to: `e2e/browser/empty-art-bounds.spec.ts` checks that
-  every drawing stays inside it, also while it moves.
+  every drawing stays inside it, also while it moves. A nested `<svg>` crops part of a drawing; `EmptyArt` turns it
+  into a clip path, because the native renderers ignore its place and shift whatever is drawn after it.
 - **An empty state with `art` centres itself** in the space left under what comes before it, so its parent
   never centres it or adds padding to move it.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia
