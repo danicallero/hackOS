@@ -6,7 +6,7 @@ import { pool } from "../../src/db/pool.js";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { FAKE_PROFILE, zernioError } from "./fake-social-provider.js";
-import { useFakeSocialProvider } from "./social-fixtures.js";
+import { useFakeSocialProvider, useSecondPublisher } from "./social-fixtures.js";
 
 const getApp = useTestApp();
 const fake = useFakeSocialProvider();
@@ -40,6 +40,7 @@ describe("social channels (#1420)", () => {
         },
         { id: "account-4", network: "linkedin", name: "Restricted", status: "needs_reconnection" },
       ],
+      unavailable: [],
     });
     const query = Object.fromEntries(fake.requests("GET /accounts")[0]?.query ?? []);
     expect(query).toMatchObject({ profileId: FAKE_PROFILE.id, include: "profile" });
@@ -110,7 +111,58 @@ describe("social channels (#1420)", () => {
     fake.connect();
     const reviewer = await createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ]);
     await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [reviewer]);
-    expect((await read(asUser(reviewer))).json()).toEqual({ items: [] });
+    expect((await read(asUser(reviewer))).json()).toEqual({ items: [], unavailable: [] });
     expect(fake.received).toHaveLength(0);
+  });
+});
+
+describe("social channels of several providers (#1420)", () => {
+  const second = useSecondPublisher();
+  const named = async () => {
+    const { items, unavailable } = (await read()).json();
+    return { names: items.map(({ name }: { name: string }) => name), unavailable };
+  };
+
+  beforeEach(() => {
+    fake.connect({ displayName: "On Instagram" });
+    second.connect({ platform: "twitter", displayName: "On X" });
+  });
+
+  it("lists them together, each network from the provider that publishes there", async () => {
+    fake.connect({ platform: "twitter", displayName: "X at the other one" });
+    expect(await named()).toEqual({ names: ["On Instagram", "On X"], unavailable: [] });
+  });
+
+  it("keeps the others when one fails, and says which networks are missing", async () => {
+    second.failNext("GET /accounts", zernioError(500, "internal_error"));
+    expect(await named()).toEqual({
+      names: ["On Instagram"],
+      unavailable: [{ networks: ["x"], code: "social_provider_unavailable" }],
+    });
+    config.ZERNIO_API_KEY = "sk_revoked_value";
+    await invalidateSharedCache("social-channels");
+    expect(await named()).toEqual({
+      names: ["On X"],
+      unavailable: [
+        {
+          networks: ["instagram", "linkedin"],
+          code: "social_provider_refused",
+          variable: "ZERNIO_API_KEY",
+        },
+      ],
+    });
+  });
+
+  it("says nothing about one that is not set up", async () => {
+    config.ZERNIO_API_KEY = undefined;
+    expect(await named()).toEqual({ names: ["On X"], unavailable: [] });
+  });
+
+  it("fails when every one that is set up does", async () => {
+    config.ZERNIO_API_KEY = undefined;
+    second.failNext("GET /accounts", zernioError(500, "internal_error"));
+    const res = await read();
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.details).toEqual({ code: "social_provider_unavailable" });
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  CampaignNetwork,
   CampaignPublication,
   CampaignPublicationStatus,
   CampaignPublishedContent,
@@ -181,6 +182,8 @@ export interface PublicationClaim {
   token: string;
   eventKey: string;
   deliveryId: number;
+  /** It cannot change while the publication is alive. */
+  network: CampaignNetwork;
   revision: number;
   /** Whoever chose its time. Null once their account is closed. */
   createdBy: number | null;
@@ -208,7 +211,9 @@ export async function claimNextPublication(): Promise<PublicationClaim | null> {
           SET lease_token = gen_random_uuid(), due_at = now() + interval '1 second' * $1
          FROM due WHERE p.id = due.id
        RETURNING p.id, p.lease_token AS token, p.event_key AS "eventKey",
-         p.delivery_id AS "deliveryId", p.revision, p.created_by AS "createdBy", p.status, p.publish_at AS "publishAt",
+         p.delivery_id AS "deliveryId",
+         (SELECT network FROM campaign_delivery_posts d WHERE d.delivery_id = p.delivery_id) AS network,
+         p.revision, p.created_by AS "createdBy", p.status, p.publish_at AS "publishAt",
          p.attempt_key AS key, p.content, p.called_at AS "calledAt",
          p.provider_post_id AS "providerPostId", p.is_doubt_told AS "isDoubtTold"`,
       [LEASE_SECONDS],

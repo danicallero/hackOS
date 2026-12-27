@@ -7,7 +7,7 @@ import { audit } from "../../lib/audit.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { assertSeen, channelsFor, findDelivery, lockDeliveryToSend } from "./deliveries.js";
 import { assertNotGoingOut } from "./delivery-errors.js";
-import { deliveryNotSocial } from "./delivery-posts.js";
+import { assertCanPublish, deliveryNotSocial } from "./delivery-posts.js";
 import { readLastPublication, readPublication, readPublications } from "./publication-state.js";
 import type {
   DeliveryParams,
@@ -18,7 +18,6 @@ import type {
   ResolvePublicationInput,
 } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
-import { configuredProvider } from "./social/channels.js";
 
 /** `null` is as soon as possible, which nobody can be late for. */
 function assertStillToCome(schedule: DeliveryScheduleInput | null): void {
@@ -43,7 +42,7 @@ export async function publishDelivery(
   assertStillToCome(schedule);
   const { id: campaignId, deliveryId } = params;
   await getCampaign(actorId, campaignId);
-  configuredProvider();
+  await assertCanPublish(params);
   const channels = await channelsFor(params);
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
@@ -146,7 +145,7 @@ export async function reschedulePublication(
 ): Promise<CampaignPublication> {
   assertStillToCome(schedule);
   await getCampaign(actorId, params.id);
-  configuredProvider();
+  await assertCanPublish(params);
   return changePublication(actorId, params, async (client, before) => {
     assertScheduled(before);
     await client.query(
