@@ -66,9 +66,14 @@ export function ScheduleStatusBadge({
   status: ReturnType<typeof scheduleStatus>;
 }) {
   const { t, language } = useLocale();
-  const badge = (
-    <StatusBadge tone={SCHEDULE_STATUS_TONES[status]}>{scheduleStatusLabel(status, t)}</StatusBadge>
-  );
+  const badge =
+    status === "public" ? (
+      <span className="text-sm">{scheduleStatusLabel(status, t)}</span>
+    ) : (
+      <StatusBadge tone={SCHEDULE_STATUS_TONES[status]}>
+        {scheduleStatusLabel(status, t)}
+      </StatusBadge>
+    );
   if (status === "scheduled" && item.publishAt) {
     return (
       <HoverHint text={formatEventDate(item.publishAt, language, "dateTime")}>

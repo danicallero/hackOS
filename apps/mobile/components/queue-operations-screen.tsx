@@ -7,6 +7,7 @@ import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react
 import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { QueueStatus } from "@/components/queue-status";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -21,7 +22,6 @@ import { useMeContext } from "@/lib/me-context";
 import {
   findQueueEntries,
   type QueueEntry,
-  type QueueRoom,
   type QueueSearchResult,
   type RoomView,
 } from "@/lib/queue-search";
@@ -346,31 +346,6 @@ export function QueueOperationsScreen() {
   );
 }
 
-function queueStatusLabel(status: string, t: ReturnType<typeof useLocale>["t"]): string {
-  switch (status) {
-    case "called":
-      return t("queueStatusCalled");
-    case "in_room":
-      return t("queueStatusInRoom");
-    case "presenting":
-      return t("queueStatusPresenting");
-    case "completed":
-      return t("queueStatusCompleted");
-    case "disqualified":
-      return t("queueStatusDisqualified");
-    default:
-      return t("queueStatusWaiting");
-  }
-}
-
-function statusTone(status: string): "neutral" | "accent" | "success" | "warning" | "destructive" {
-  if (status === "called") return "success";
-  if (status === "waiting") return "accent";
-  if (status === "disqualified") return "destructive";
-  if (status === "completed") return "neutral";
-  return "warning";
-}
-
 function SearchResultCount({ count }: { count: number }) {
   const { t } = useLocale();
   return (
@@ -419,15 +394,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
         padding: 16,
       }}
     >
-      <TitleLine
-        align="flex-start"
-        gap={10}
-        trailing={
-          <StatusPill tone={statusTone(entry.status)}>
-            {queueStatusLabel(entry.status, t)}
-          </StatusPill>
-        }
-      >
+      <TitleLine align="flex-start" gap={10} trailing={<QueueStatus status={entry.status} t={t} />}>
         <View style={{ gap: 3 }}>
           <Text
             selectable
@@ -494,11 +461,11 @@ const TeamQueueCard = memo(function TeamQueueCard({
                   {t("queuePossibleRoomsLabel")}
                 </Text>
               </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
-                {rooms.map((room) => (
-                  <RoomChip key={room.id} room={room} />
-                ))}
-              </View>
+              <Text selectable style={{ ...type.footnote, color: colors.label, fontWeight: "600" }}>
+                {rooms
+                  .map((room) => (room.location ? `${room.name}, ${room.location}` : room.name))
+                  .join("\n")}
+              </Text>
             </View>
           ) : null}
         </>
@@ -544,33 +511,6 @@ function QueueMetric({
       >
         {value}
       </Text>
-    </View>
-  );
-}
-
-function RoomChip({ room }: { room: QueueRoom }) {
-  return (
-    <View
-      style={{
-        alignItems: "baseline",
-        backgroundColor: colors.background,
-        borderCurve: "continuous",
-        borderRadius: radius.chip,
-        columnGap: 5,
-        flexDirection: "row",
-        flexWrap: "wrap",
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-      }}
-    >
-      <Text selectable style={{ ...type.footnote, color: colors.label, fontWeight: "600" }}>
-        {room.name}
-      </Text>
-      {room.location ? (
-        <Text selectable style={{ ...type.caption, color: colors.secondaryLabel }}>
-          {room.location}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -647,12 +587,7 @@ const RoomCard = memo(function RoomCard({
                 </Text>
               </View>
             ) : null}
-            <StatusPill
-              tone={paused ? "neutral" : "success"}
-              icon={paused ? "pause.circle" : undefined}
-            >
-              {paused ? t("queueOpsPaused") : t("queueOpsLive")}
-            </StatusPill>
+            {paused ? <StatusPill icon="pause.circle">{t("queueOpsPaused")}</StatusPill> : null}
           </View>
         }
       >

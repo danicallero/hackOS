@@ -418,7 +418,7 @@ it("shows several projects as compact rows with the state and what needs action 
   await renderMobile(<MyProjectsScreen />);
   expect(await screen.findByText(/queueStatusCalled/)).toBeTruthy();
   expect(screen.getByText("projectShortDraft")).toBeTruthy();
-  expect(screen.getByText("projectShortSent")).toBeTruthy();
+  expect(screen.queryByText("projectShortSent")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: /^Lander/ }));
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
 });
@@ -585,7 +585,7 @@ it("reports a gallery project from a native sheet, never the team's own (H18)", 
       }),
     ),
   );
-  await waitFor(() => expect(alert).toHaveBeenCalledWith("reportSent", "reportSentBody"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("reportSent"));
   sheet.mockRestore();
   alert.mockRestore();
 });

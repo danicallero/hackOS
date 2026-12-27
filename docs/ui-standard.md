@@ -309,7 +309,9 @@ entry, so the phone's back button returns to the list.
   the title when it wraps. `state` holds only a status: facts and save states go
   in `meta`, the unsaved mark on its view (`UnderlineNav` `unsaved`).
   `titleControl` holds a control, such as the judging room selector.
-- `StatusBadge` for state that changes: one icon per tone (check, warning, cross,
+- A badge marks what needs attention. The expected state is plain text or
+  nothing, and the domain wrapper or predicate decides, not each caller.
+- `StatusBadge` has one icon per tone (check, warning, cross,
   info, record) in the tone's colour and the word in the text colour, from one tone
   map per domain. An `icon` of its own replaces the tone's. A domain wrapper
   (`QueueStatusBadge`) only picks the word and tone and renders `StatusBadge`; it
@@ -320,10 +322,10 @@ entry, so the phone's back button returns to the list.
   drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
   in a table's phone rows, and in a `PageRow` with `actions` on a phone, it joins
   the facts under the name.
-- The neutral tone has no icon and muted text, unless its domain gives one. A state
+- Every tone has an icon; a domain may give its own. A state
   somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
-- Counts are a `CountChip`. At most two statuses per row, and never two
-  that say the same thing.
+- A `CountChip` is for pending or hidden work, never a total of what is on
+  screen. At most two statuses per row, and never two that say the same thing.
 
 **Controls.**
 - Switch applies immediately (optimistic, rolls back with a toast on error).

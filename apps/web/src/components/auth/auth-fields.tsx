@@ -40,14 +40,12 @@ export function AuthTextField<T extends FieldValues>({
   autoComplete,
   readOnly,
   testId,
-  hint,
 }: FieldProps<T> & {
   label: string;
   type?: "text" | "email";
   autoComplete?: string;
   readOnly?: boolean;
   testId?: string;
-  hint?: ReactNode;
 }) {
   return (
     <FormField
@@ -66,7 +64,6 @@ export function AuthTextField<T extends FieldValues>({
               {...field}
             />
           </FormControl>
-          {hint ? <p className="type-meta">{hint}</p> : null}
           <FormMessage />
         </FormItem>
       )}
@@ -75,7 +72,7 @@ export function AuthTextField<T extends FieldValues>({
 }
 
 export function AuthEmailField<T extends FieldValues>(
-  props: FieldProps<T> & { label: string; readOnly?: boolean; testId?: string; hint?: ReactNode },
+  props: FieldProps<T> & { label: string; readOnly?: boolean; testId?: string },
 ) {
   return <AuthTextField {...props} type="email" autoComplete="email" />;
 }

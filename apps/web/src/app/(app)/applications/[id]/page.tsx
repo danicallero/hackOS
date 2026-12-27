@@ -261,7 +261,7 @@ export default function ApplicationDetailPage() {
           nav={views}
           context={<BackLink href="/applications" label={t("applications")} />}
           title={form ? form.name : t("applicationNumber", { id })}
-          state={w && <StatusBadge tone={w.tone}>{w.label}</StatusBadge>}
+          state={w?.exception ? <StatusBadge tone={w.tone}>{w.label}</StatusBadge> : undefined}
           secondaryActions={
             canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered ? (
               <Button variant="outline" onClick={() => void newDecisionWave(sendTarget.wave)}>

@@ -15,7 +15,6 @@ import {
   Dock,
   Failure,
   GuidePage,
-  Lead,
   type Point,
   PointList,
   StepLoading,
@@ -268,7 +267,6 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
           // While it is hidden the server does not name it, so the card cannot either.
           unnamedProject={draft.showProject && !stored.showProject}
         />
-        <Lead text="sharePreviewMore" />
       </GuidePage>
     );
   }

@@ -703,12 +703,12 @@ export function ProjectEditor({
     : null;
   const state = projectStateOf(project);
   const saveCaption = !canEdit
-    ? { label: t("projectEditingClosed"), tone: "neutral" as const }
+    ? t("projectEditingClosed")
     : draft.state === "saved"
-      ? { label: t("projectSaved"), tone: "success" as const }
+      ? t("projectSaved")
       : draft.state === "saving"
-        ? { label: t("projectSaving"), tone: "neutral" as const }
-        : { label: t("projectUnsaved"), tone: "warning" as const };
+        ? t("projectSaving")
+        : t("projectUnsaved");
   return (
     <WashInk>
       <DetailPage
@@ -740,9 +740,11 @@ export function ProjectEditor({
             >
               <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
               {canEdit ? (
-                <LockedMark label={saveCaption.label} showLock={false} />
+                <Text style={[type.footnote, { color: colors.washSecondaryLabel }]}>
+                  {saveCaption}
+                </Text>
               ) : (
-                <LockedMark label={saveCaption.label} />
+                <LockedMark label={saveCaption} />
               )}
             </View>
           }

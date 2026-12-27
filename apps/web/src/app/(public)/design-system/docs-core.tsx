@@ -693,7 +693,7 @@ function PageRowVariants() {
             href={designSystemHref("record")}
             title="Open Campus"
             subtitle="Ada Lovelace, Grace Hopper"
-            status={<PersonStatus confirmed />}
+            status={<PersonStatus confirmed={false} />}
           />
         </div>
       </MatrixRow>
@@ -754,7 +754,7 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
 function PageRowStatusGuideline({ apart }: { apart: boolean }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(true);
-  const status = <PersonStatus confirmed />;
+  const status = <PersonStatus confirmed={false} />;
   return (
     <div className="min-w-0 flex-1 border-y">
       <PageRow

@@ -108,11 +108,8 @@ export function CertificateTypesManager({
         .join(", ") || t("certificateNoRecipientRoles")
     );
   };
-  const statusOf = (type: CertificateType) => (
-    <StatusBadge tone={type.enabled ? "success" : "neutral"}>
-      {t(type.enabled ? "certificateTypeEnabled" : "certificateTypeDisabled")}
-    </StatusBadge>
-  );
+  const statusOf = (type: CertificateType) =>
+    type.enabled ? null : <StatusBadge>{t("certificateTypeDisabled")}</StatusBadge>;
   const editButton = (type: CertificateType) => (
     <Button
       variant="ghost"
@@ -138,7 +135,10 @@ export function CertificateTypesManager({
       className: "whitespace-normal",
       cell: recipientsOf,
     },
-    { id: "status", header: t("statusColumn"), width: "w-36", cell: statusOf },
+    // A column with nothing but blanks would read as missing data.
+    ...(catalog.data?.items.some((type) => !type.enabled)
+      ? [{ id: "status", header: t("statusColumn"), width: "w-36", cell: statusOf }]
+      : []),
   ];
   return (
     <>

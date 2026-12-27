@@ -108,13 +108,10 @@ function HelpDeskNavigation() {
           label,
           current: active,
           badge:
-            href === "/help-desk/helpers" && directory.data ? (
+            href === "/help-desk/helpers" && directory.data && available === 0 ? (
               <HoverHint text={t("helpDeskAvailableCount", { count: available })}>
                 <CountChip>
-                  <Dot
-                    tone={available > 0 ? "success" : "neutral"}
-                    className={available > 0 ? undefined : "opacity-50"}
-                  />
+                  <Dot tone="warning" />
                   <span aria-hidden="true">{available}</span>
                   <span className="sr-only">
                     {t("helpDeskAvailableCount", { count: available })}

@@ -244,11 +244,7 @@ export function CreateAccount({
         )}
         {steps.panel(
           "credentials",
-          <CredentialFields
-            control={form.control}
-            emailLocked={!lookup.reusable}
-            emailHint={lookup.reusable ? t("enterpriseInviteEmailNote") : undefined}
-          />,
+          <CredentialFields control={form.control} emailLocked={!lookup.reusable} />,
         )}
         {asksForEvent &&
           steps.panel(

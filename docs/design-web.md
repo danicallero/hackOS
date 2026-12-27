@@ -886,6 +886,10 @@ The `EmptyState` and `PageState` contract is in
 
 ### Status and toasts
 
+- A badge marks what needs attention. The expected state is plain text or
+  nothing. A domain wrapper decides which of its states get a badge
+  (`QueueStatusBadge`, `applicationStatusNeedsAction`).
+- A count chip is for pending or hidden work, never a total of what is on screen.
 - A `StatusBadge` has one marker: the tone's icon, or an `icon` in its place when
   another names the state better. Shape and colour both tell the state. In a page
   header it sits in a small tinted box, drawn by `PageHeader`; nowhere else does it

@@ -197,14 +197,11 @@ export function QueueOperatorConsole({
       </LiveBar>
       {above}
       {activeRooms.length > 0 && (
-        <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          {board(activeRooms)}
-        </LaneSection>
+        <LaneSection title={t("roomStateActive")}>{board(activeRooms)}</LaneSection>
       )}
       {pausedRooms.length > 0 && (
         <LaneSection
           title={t("roomStatePaused")}
-          count={pausedRooms.length}
           headingLevel={2}
           action={
             <LinkButton variant="outline" size="xs" href="/judging">
@@ -312,12 +309,7 @@ function RoomLane({
           </div>
           <RoomSwitchButton room={room} {...switching} />
         </div>
-        <LaneSection
-          title={t("judgingAtDoor")}
-          count={called.length}
-          headingLevel={4}
-          className="mt-2"
-        >
+        <LaneSection title={t("judgingAtDoor")} headingLevel={4} className="mt-2">
           <LaneRows
             numbered
             entries={called}
@@ -334,7 +326,7 @@ function RoomLane({
           />
         </LaneSection>
       </div>
-      <LaneSection title={t("nextInQueue")} count={queued.length} headingLevel={4}>
+      <LaneSection title={t("nextInQueue")} headingLevel={4}>
         <LaneRows
           numbered
           entries={queued}

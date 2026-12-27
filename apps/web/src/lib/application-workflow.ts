@@ -73,6 +73,17 @@ export function applicationStatusTone(status: string): Tone {
   return STATUS_TONE[status] ?? "neutral";
 }
 
+/**
+ * H12-H15: whether the viewer, or the applicant they act for, still has something to do about it.
+ */
+export function applicationStatusNeedsAction(
+  status: string,
+  viewer: "staff" | "applicant",
+): boolean {
+  if (viewer === "applicant") return ["draft", "accepted", "waitlist"].includes(status);
+  return status === "review" || status.endsWith("_internal");
+}
+
 /** H14. */
 export function applicationStatusLabel(status: string, t: Translate, returnOnSend = false): string {
   if (status === "rejected_internal" && returnOnSend) return t("rejectedForResubmission");

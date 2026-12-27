@@ -162,7 +162,7 @@ function useSampleForm(error?: string) {
   });
 }
 
-function SampleEmail(props: { readOnly?: boolean; hint?: ReactNode }) {
+function SampleEmail(props: { readOnly?: boolean }) {
   const { t } = useLocale();
   return (
     <SampleFields>
@@ -301,13 +301,7 @@ function PasswordStates() {
             label={t("password")}
             labelAction={<span className="type-meta">{t("atLeastEight")}</span>}
           />
-          <AuthEmailField
-            control={form.control}
-            name="email"
-            label={t("email")}
-            readOnly
-            hint={t("enterpriseInviteEmailNote")}
-          />
+          <AuthEmailField control={form.control} name="email" label={t("email")} readOnly />
         </div>
       </Preview>
     </Form>
@@ -433,12 +427,7 @@ export const AUTH_FIELDS_DOC: ComponentDoc = {
       <FieldsDemo />
     </Preview>
   ),
-  playground: (values) => (
-    <SampleEmail
-      readOnly={values["AuthEmailField readOnly"] === true}
-      hint={String(values["AuthEmailField hint"])}
-    />
-  ),
+  playground: (values) => <SampleEmail readOnly={values["AuthEmailField readOnly"] === true} />,
   variantNotes: [
     {
       label: "AuthPasswordField",
@@ -475,10 +464,6 @@ export const AUTH_FIELDS_DOC: ComponentDoc = {
       '"new-password"',
     ),
     booleanProp("AuthEmailField readOnly", "dsPropAuthFieldReadOnly"),
-    {
-      ...prop("AuthEmailField hint", "ReactNode", "dsPropAuthFieldHint"),
-      sample: "enterpriseInviteEmailNote",
-    },
     { ...booleanProp("CredentialFields emailLocked", "dsPropAuthFieldReadOnly"), fixed: true },
     requiredProp("AuthNameFields nameKey / surnameKey", "FieldPath", "dsPropAuthFieldNames"),
   ],

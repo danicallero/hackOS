@@ -132,7 +132,7 @@ describe("queue operations search (H29-H31)", () => {
     expect(screen.getByText("Retos GPUL")).toBeTruthy();
     expect(screen.getByText("Possible rooms")).toBeTruthy();
     for (const name of ["Aula 3.0", "Aula 3.1", "Aula 3.6", "Aula 3.9"]) {
-      expect(screen.getByText(name)).toBeTruthy();
+      expect(screen.getByText(new RegExp(name.replace(".", "\\.")))).toBeTruthy();
     }
   });
 
@@ -144,19 +144,19 @@ describe("queue operations search (H29-H31)", () => {
       return Promise.reject(new Error(`unexpected request ${path}`));
     });
     await renderMobile(<QueueOperationsScreen />);
-    await waitFor(() => expect(screen.getByText("Aula 3.1")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Aula 3\.1/)).toBeTruthy());
     await select("queueOpsFilterLive");
-    expect(screen.queryByText("Aula 3.1")).toBeNull();
+    expect(screen.queryByText(/Aula 3\.1/)).toBeNull();
     await select("queueOpsFilterPaused");
-    expect(screen.getByText("Aula 3.1")).toBeTruthy();
-    expect(screen.getByText("Aula 3.0")).toBeTruthy();
+    expect(screen.getByText(/Aula 3\.1/)).toBeTruthy();
+    expect(screen.getByText(/Aula 3\.0/)).toBeTruthy();
     await select("queueOpsFilterLive");
-    expect(screen.queryByText("Aula 3.0")).toBeNull();
+    expect(screen.queryByText(/Aula 3\.0/)).toBeNull();
     await search("daniel");
-    expect(screen.getByText("Aula 3.1")).toBeTruthy();
-    expect(screen.queryByText("Aula 3.0")).toBeNull();
+    expect(screen.getByText(/Aula 3\.1/)).toBeTruthy();
+    expect(screen.queryByText(/Aula 3\.0/)).toBeNull();
     await select("queueOpsFilterAll");
-    expect(screen.getByText("Aula 3.0")).toBeTruthy();
+    expect(screen.getByText(/Aula 3\.0/)).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "queueOpsFilterAll" }).props.isOn).toBe(true);
   });
 

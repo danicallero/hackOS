@@ -278,7 +278,6 @@ export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepPr
             unnamedProject={draft.showProject && !stored.showProject}
           />
         </JourneyCard>
-        <p className="max-w-prose text-muted-foreground text-pretty">{t("sharePreviewMore")}</p>
       </GuidePage>
     );
 

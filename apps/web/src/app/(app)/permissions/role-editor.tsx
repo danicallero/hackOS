@@ -365,7 +365,6 @@ export function RoleEditor({
             href: hrefFor(value),
             label,
             current: tab === value,
-            count: value === "members" ? role.memberIds.length : undefined,
           }))}
         />
       }

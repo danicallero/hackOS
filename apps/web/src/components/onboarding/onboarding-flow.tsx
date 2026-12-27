@@ -272,8 +272,14 @@ export function OnboardingFlow() {
         }
         lead={
           <>
-            <p>{resuming ? t("onboardingResumeSub", { done, total: steps.length }) : joiningAs}</p>
-            {message && <p className="text-foreground mt-4 whitespace-pre-line">{message}</p>}
+            {resuming ? (
+              <p>{t("onboardingResumeSub", { done, total: steps.length })}</p>
+            ) : (
+              joiningAs && <p>{joiningAs}</p>
+            )}
+            {message && (
+              <p className="text-foreground mt-4 whitespace-pre-line first:mt-0">{message}</p>
+            )}
           </>
         }
         segments={resuming ? segments : undefined}
@@ -400,7 +406,7 @@ function joiningLine(
   companies: readonly { name: string }[],
   language: Language,
   t: Translate,
-): string {
+): string | undefined {
   const kind = me?.attendanceKind ?? null;
   if (kind === "sponsor" && companies.length > 0) {
     const names = joinNames(
@@ -409,7 +415,7 @@ function joiningLine(
     );
     return t("onboardingJoiningAsRep", { companies: names });
   }
-  return kind ? t(JOINING_AS[kind]) : t("onboardingIntroSub");
+  return kind ? t(JOINING_AS[kind]) : undefined;
 }
 
 const JOINING_AS: Record<NonNullable<Me["attendanceKind"]>, MessageKey> = {

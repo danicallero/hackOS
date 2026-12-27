@@ -46,7 +46,6 @@ import {
   MAX_INLINE_ROLLED_HOURS,
   ownerNames,
   SPONSORSHIP_LABEL_KEYS,
-  SPONSORSHIP_TONES,
   scheduleDuration,
   scheduleStatus,
   scheduleTimeOfDay,
@@ -315,13 +314,19 @@ export function ActivityRow({
             <ScheduleLinks item={links} className="mt-1" />
             {sponsorship.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                {sponsorship.map((state) => (
-                  <StatusBadge key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
-                    <span className="truncate">
-                      {state === "held" ? item.claimedBy?.name : t(SPONSORSHIP_LABEL_KEYS[state])}
+                {sponsorship.map((state) => {
+                  const label =
+                    state === "held" ? item.claimedBy?.name : t(SPONSORSHIP_LABEL_KEYS[state]);
+                  return state === "free" || state === "noActivity" ? (
+                    <StatusBadge key={state} tone="warning" className="max-w-full">
+                      <span className="truncate">{label}</span>
+                    </StatusBadge>
+                  ) : (
+                    <span key={state} className="max-w-full truncate text-sm">
+                      {label}
                     </span>
-                  </StatusBadge>
-                ))}
+                  );
+                })}
               </span>
             )}
           </PlainButton>

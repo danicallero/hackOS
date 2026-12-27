@@ -218,6 +218,7 @@ describe("queuePlaceOf (H29, H38)", () => {
       eta: "queueEtaMinutes(25)",
       etaAtTime: "queueEtaAtTime(queueEtaMinutes(25)|+25)",
       next: false,
+      urgent: false,
       position: 3,
       short: "3",
     });
@@ -230,6 +231,7 @@ describe("queuePlaceOf (H29, H38)", () => {
     expect(queuePlaceOf({ status: "called", position: 1, room }, at, t)).toMatchObject({
       eta: null,
       next: false,
+      urgent: true,
       position: null,
       short: "queueListDoor(2.4)",
       tone: "warning",

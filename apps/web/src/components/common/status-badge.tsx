@@ -3,6 +3,7 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
+import { MinusCircleIcon } from "@phosphor-icons/react/dist/csr/MinusCircle";
 import { RecordIcon } from "@phosphor-icons/react/dist/csr/Record";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
@@ -13,7 +14,8 @@ import { cn } from "@/lib/utils";
 /** docs/ui-standard.md §3: only `PageHeader` provides it, so no caller chooses the look. */
 export const ContainedStatusContext = createContext(false);
 
-const TONE_MARK: Record<Exclude<Tone, "neutral">, PhosphorIcon> = {
+const TONE_MARK: Record<Tone, PhosphorIcon> = {
+  neutral: MinusCircleIcon,
   success: CheckCircleIcon,
   warning: WarningIcon,
   danger: XCircleIcon,
@@ -21,7 +23,7 @@ const TONE_MARK: Record<Exclude<Tone, "neutral">, PhosphorIcon> = {
   brand: RecordIcon,
 };
 
-/** docs/ui-standard.md §3: neutral has no mark, since one on every resting state says nothing. */
+/** docs/ui-standard.md §3: a badge marks an exception, so every tone carries a mark. */
 export function StatusBadge({
   tone = "neutral",
   icon,
@@ -35,8 +37,8 @@ export function StatusBadge({
   className?: string;
 }) {
   const contained = useContext(ContainedStatusContext);
-  const Mark = tone === "neutral" ? null : TONE_MARK[tone];
-  const mark = icon ?? (Mark && <Mark aria-hidden="true" weight="fill" />);
+  const Mark = TONE_MARK[tone];
+  const mark = icon ?? <Mark aria-hidden="true" weight="fill" />;
   return (
     <span
       data-slot="status-badge"
@@ -49,21 +51,19 @@ export function StatusBadge({
               TONE_WASH[tone],
             )
           : "text-sm",
-        mark ? "text-foreground" : "text-muted-foreground",
+        "text-foreground",
         className,
       )}
     >
-      {mark && (
-        <span
-          className={cn(
-            "inline-flex shrink-0 [&>svg]:size-3.5",
-            contained && "-my-1",
-            TONE_ICON[tone],
-          )}
-        >
-          {mark}
-        </span>
-      )}
+      <span
+        className={cn(
+          "inline-flex shrink-0 [&>svg]:size-3.5",
+          contained && "-my-1",
+          TONE_ICON[tone],
+        )}
+      >
+        {mark}
+      </span>
       <span className="self-baseline">{children}</span>
     </span>
   );

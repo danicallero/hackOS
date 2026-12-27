@@ -64,7 +64,6 @@ export default function ForgotPasswordScreen() {
   return (
     <AuthFormScreen
       title={t("resetPassword")}
-      description={t("resetPasswordDescription")}
       error={error}
       onDismissError={dismissError}
       onBack={back}

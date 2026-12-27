@@ -236,6 +236,8 @@ function AnswerBadge({
 
 function Answer({ state }: { state: AnswerState }) {
   const { t } = useLocale();
+  if (state === "yes" || state === "no")
+    return <span className="text-sm">{t(ANSWER_STATES[state].label)}</span>;
   return <AnswerBadge state={state}>{t(ANSWER_STATES[state].label)}</AnswerBadge>;
 }
 
@@ -244,9 +246,9 @@ export function CompactTotals({ totals }: { totals: AskedActivity["totals"] }) {
   return (
     <span className="flex flex-col gap-1">
       {ANSWER_ORDER.filter((state) => totals[state] > 0).map((state) => (
-        <AnswerBadge key={state} state={state} className="whitespace-nowrap">
+        <span key={state} className="whitespace-nowrap text-sm">
           <span className="tabular-nums">{totals[state]}</span> {t(ANSWER_STATES[state].label)}
-        </AnswerBadge>
+        </span>
       ))}
     </span>
   );

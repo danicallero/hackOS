@@ -182,7 +182,7 @@ function InlineSelectDemo({
                 labelForOption={(role) => t(SAMPLE_ROLE_LABELS[role])}
                 renderValue={
                   badges
-                    ? (role) => <StatusBadge tone="info">{t(SAMPLE_ROLE_LABELS[role])}</StatusBadge>
+                    ? (role) => <span className="type-label">{t(SAMPLE_ROLE_LABELS[role])}</span>
                     : undefined
                 }
                 emptyLabel={clearable || required ? t("notSet") : undefined}

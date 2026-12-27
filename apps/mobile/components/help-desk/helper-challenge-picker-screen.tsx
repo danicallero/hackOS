@@ -103,7 +103,6 @@ function HelperChallengePickerScreenBody() {
             selected: selected.length === 0,
             onPress: () => choose([]),
           }}
-          footer={t("helpChallengeAlertsNote")}
           empty={
             query.trim() ? undefined : (
               <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />

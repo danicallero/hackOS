@@ -108,7 +108,7 @@ function ZoneGlance() {
 
 function StatusGlance() {
   const { t } = useLocale();
-  return <StatusBadge tone="success">{t("confirmed")}</StatusBadge>;
+  return <StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>;
 }
 
 function StackGlance() {
@@ -207,7 +207,7 @@ export const GLANCES: Record<string, ReactNode> = {
   "status-badge": <StatusGlance />,
   "count-chip": <CountChip>12</CountChip>,
   "save-status": <SaveStatus state="unsaved" />,
-  "connection-indicator": <ConnectionIndicator connected />,
+  "connection-indicator": <ConnectionIndicator connected={false} />,
   spinner: <Spinner className="size-5" />,
   skeleton: <Skeleton className="h-4 w-32" />,
   progress: <Progress value={60} aria-label="Progress" className="w-32" />,

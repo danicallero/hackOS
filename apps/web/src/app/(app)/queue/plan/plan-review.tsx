@@ -130,7 +130,6 @@ export function PlanReview({
         if (!next) onClose();
       }}
       title={t("judgingPlanApply")}
-      description={t("judgingPlanApplyHelp")}
       footer={
         <>
           <Button variant="outline" disabled={pending} onClick={onClose}>
@@ -150,9 +149,7 @@ export function PlanReview({
         {error && conflicts.length === 0 && <ContextualError message={error} />}
         {conflicts.length > 0 && (
           <div className="space-y-2">
-            <Alert variant="warning" title={t("judgingPlanConflicts")}>
-              {t("judgingPlanConflictsHelp")}
-            </Alert>
+            <Alert variant="warning" title={t("judgingPlanConflicts")} />
             {rows(conflicts)}
             <div className="flex flex-wrap gap-2">
               <Button
