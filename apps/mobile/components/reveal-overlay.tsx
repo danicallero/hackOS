@@ -41,7 +41,7 @@ import {
 } from "@/lib/wallet-reveal";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { readingColumn } from "@/theme/layout-participant";
+import { bandLead } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 import { space } from "@/theme/tokens";
 
@@ -165,11 +165,7 @@ export function RevealOverlay({
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
   // H55: with a title, the row stands on the lines of the page's column, as in every other bar.
-  const { content: column } = readingColumn(screen.width);
-  const room = screen.width - side.left - side.right;
-  const rowInset = title
-    ? column.paddingHorizontal + Math.max(0, (room - column.maxWidth) / 2)
-    : ACCOUNT_WALLET_BUTTON_INSET;
+  const rowInset = title ? bandLead(screen.width, side) : ACCOUNT_WALLET_BUTTON_INSET;
   // H55: beside a trailing side column the X stands in it, where the button that opened it was,
   // unless the page has a title: the title and its buttons are one bar row (H38).
   const closeInColumn = trailingClose && side.right > 0 && !title;

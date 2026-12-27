@@ -57,7 +57,7 @@ import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { bandLead, useParticipantLayout } from "@/theme/layout-participant";
 
 const BACK_ROOM = 16 + 44 + 8;
 const EDGE_SWIPE_WIDTH = 32;
@@ -542,7 +542,7 @@ function PersonProfile({
   const backInBar =
     floatingBack || preview !== undefined || process.env.EXPO_OS !== "ios" || !sideRegion.edge;
   const titleRoom = {
-    left: backInBar ? Math.max(0, BACK_ROOM - side.left) : 0,
+    left: Math.max(bandLead(window.width, side), backInBar ? BACK_ROOM - side.left : 0),
     right: 0,
   };
 

@@ -29,8 +29,7 @@ import { SkeletonGroup, SkeletonProfileHeader, SkeletonSection } from "@/compone
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { space } from "@/theme";
-import type { ReadingColumn } from "@/theme/layout-participant";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { type ReadingColumn, useReadingColumn } from "@/theme/layout-participant";
 
 export const DETAIL_ART = 96;
 
@@ -124,8 +123,9 @@ export function DetailPage({
   const insets = useSafeAreaInsets();
   const side = useSideInsets();
   const bottom = useRouterTabBarBottomInset();
-  const readable = useParticipantLayout("detail");
-  const column = pane?.column ?? { content: readable.content, lead: readable.gutter };
+  const readable = useReadingColumn();
+  const column = pane?.column ?? readable;
+  const paneEnd = pane ? pane.paddingRight - pane.bleedRight : -column.content.paddingHorizontal;
   const floatingBack = useFloatingBack() && !pane;
   const nativeEdge = !pane && !floatingBack && hasNativeScrollEdge();
   const barInset = usePageBarInset(!pane);
@@ -185,11 +185,11 @@ export function DetailPage({
           floatingBack={floatingBack}
           title={title}
           subtitle={subtitle}
-          // A pane has no back circle to stand clear of.
-          column={pane ? column : undefined}
+          column={column}
+          back={!pane}
           solid={pane?.nativeBar}
           besideList={Boolean(pane)}
-          end={barEnd + barInset + (pane ? pane.paddingRight - pane.bleedRight : 0)}
+          end={barEnd + barInset + paneEnd}
           padded={padded}
           backdrop={backdrop}
           hero={barHero}

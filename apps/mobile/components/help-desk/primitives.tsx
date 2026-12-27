@@ -36,7 +36,7 @@ import { seedTopicSelection, useTopicSelection } from "@/lib/help-topic-selectio
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { colors, space } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { useReadingColumn } from "@/theme/layout-participant";
 import { HelpBackdrop, HelpHero, HelpInk, HelpMesh, type HelpTone } from "./surface";
 
 const HELP_DESK = "/(tabs)/help-desk";
@@ -139,7 +139,7 @@ export function HelpRequestPage({
   trailing?: ReactElement;
   children: ReactNode;
 }) {
-  const layout = useParticipantLayout("detail");
+  const column = useReadingColumn();
   const bleed = useScrollBleed();
   const bottom = useRouterTabBarScrollBottomInset();
   const top = usePageTop();
@@ -167,7 +167,7 @@ export function HelpRequestPage({
                 <HelpHero tone={tone} />
                 <View
                   style={{
-                    ...layout.content,
+                    ...column.content,
                     gap: space.xxl,
                     paddingBottom: bottom + space.xxxl,
                     paddingTop: top,
@@ -182,7 +182,9 @@ export function HelpRequestPage({
             page={page}
             title={title}
             subtitle={subtitle}
-            end={barEnd + barInset}
+            column={column}
+            back
+            end={barEnd + barInset - column.content.paddingHorizontal}
             besideBarItems={besideBarItems}
             padded
             backdrop={<HelpBackdrop tone={tone} />}

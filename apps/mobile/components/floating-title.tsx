@@ -177,6 +177,7 @@ export function ScrollBarTitle({
   const top = useBarTitleTop({ besideBarItems, floatingBack });
   const side = useSideInsets();
   const barInColumn = useBarInSideColumn();
+  const ownSide = padded || besideList ? NO_INSETS : side;
   const { left, right } = barTitleInsets(
     end,
     padded ? NO_INSETS : side,
@@ -199,9 +200,9 @@ export function ScrollBarTitle({
   const row = {
     height: BAR_ROW_HEIGHT,
     justifyContent: "center",
-    left: column ? 0 : left,
+    left: column ? ownSide.left : left,
     position: "absolute",
-    right: column ? 0 : right,
+    right: column ? ownSide.right : right,
     top,
     zIndex: zIndex.bandContent,
   } as const;
