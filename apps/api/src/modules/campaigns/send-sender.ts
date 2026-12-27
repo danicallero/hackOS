@@ -132,7 +132,7 @@ interface Claimed {
 async function takeTurn(recipient: Recipient): Promise<Claimed> {
   const { campaignId, deliveryId, isEditionClosed } = recipient;
   if (isEditionClosed) return stopForEveryone(recipient, "edition_closed");
-  const delivery = await findDelivery(pool, { id: campaignId, deliveryId });
+  const delivery = await findDelivery(pool, { id: campaignId, deliveryId }, null);
   if (delivery.problems.some(({ reason }) => HIDDEN.includes(reason)))
     return stopForEveryone(recipient, "not_public");
   const person = await withTransaction((client) => claim(client, recipient));
