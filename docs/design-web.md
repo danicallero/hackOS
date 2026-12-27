@@ -1004,6 +1004,8 @@ Rules:
 - Never claim a browser or screen-reader command: ⌘F stays the browser's find,
   and ⌘L/⌘T/⌘W/⌘R/⌘P/⌘D are off limits. Extra modifiers (⌥, ⌘⇧, Ctrl on a
   Mac) never match, and IME composition is ignored.
+- The number keys score on the judging desk (`judging/use-score-keys.ts`, H36). They belong to that
+  form and not to the registry, which holds the ones that work on every page.
 - Single keys never fire while focus is in an input, textarea, select,
   contenteditable or textbox/combobox role; only chorded keys may, and ⌘Z does not.
 - Save goes through the form's own submit (`requestSubmit`), so validation,

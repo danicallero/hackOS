@@ -236,6 +236,7 @@ export class JudgingDemoEngine {
         ...this.publicEntry(entry),
         review_status: (this.reviews.get(entry.id)?.status ??
           null) as EvaluatedEntry["review_status"],
+        scores: this.reviews.get(entry.id)?.scores ?? null,
       }))
       .sort(
         (a, b) =>
@@ -479,6 +480,12 @@ export class JudgingDemoEngine {
     const current = this.review(entryId);
     const scores = { ...current.scores, ...Object.fromEntries(answers) };
     const notes = typeof patch.notes === "string" ? patch.notes : current.notes;
+    const privateNotes =
+      typeof patch.privateNotes === "string" ? patch.privateNotes : current.private_notes;
+    if (privateNotes !== current.private_notes) {
+      current.private_notes = privateNotes;
+      this.reviews.set(entryId, current);
+    }
     if (notes === current.notes && JSON.stringify(scores) === JSON.stringify(current.scores))
       return current;
 

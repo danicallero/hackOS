@@ -25,6 +25,8 @@ import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+const COUNT_FROM = 0.8;
+
 export function QuestionField({
   question,
   value,
@@ -55,12 +57,19 @@ export function QuestionField({
   const errorId = `${id}-error`;
   const countId = `${id}-count`;
   const textValue = typeof value === "string" ? value : "";
-  const counted = question.kind === "long_text";
-  const invalid = Boolean(error) || (counted && overLimit(textValue, question.maxLength));
+  // Loose in a sheet, the count waits until the limit is near.
+  const counted =
+    question.kind === "long_text" &&
+    (framed || textValue.length >= question.maxLength * COUNT_FROM);
+  const invalid =
+    Boolean(error) || (question.kind === "long_text" && overLimit(textValue, question.maxLength));
   const describedBy =
     [description && descriptionId, counted && countId, error && errorId]
       .filter(Boolean)
       .join(" ") || undefined;
+  const buttons = question.kind === "scale" && question.max - question.min <= 10;
+  // Short answers fit beside their question, so a whole sheet is in sight.
+  const inRow = !framed && !description && (buttons || question.kind === "boolean");
   const controlAria = {
     "aria-labelledby": labelId,
     "aria-describedby": describedBy,
@@ -72,15 +81,20 @@ export function QuestionField({
     <fieldset
       aria-labelledby={labelId}
       data-question={question.key}
-      className={cn("min-w-0 space-y-2", framed ? surfaceVariants() : "py-4")}
+      className={cn(
+        "min-w-0 space-y-2",
+        framed ? surfaceVariants() : "py-2",
+        inRow &&
+          (buttons
+            ? "@xl:flex @xl:flex-wrap @xl:items-center @xl:justify-between @xl:gap-x-4 @xl:space-y-0"
+            : "@xs:flex @xs:flex-wrap @xs:items-center @xs:justify-between @xs:gap-x-4 @xs:space-y-0"),
+      )}
     >
       <div className="flex items-baseline justify-between gap-3">
         <Label
           id={labelId}
           htmlFor={
-            question.kind === "multi_choice" ||
-            question.kind === "boolean" ||
-            (question.kind === "scale" && question.max - question.min <= 10)
+            question.kind === "multi_choice" || question.kind === "boolean" || buttons
               ? undefined
               : id
           }
@@ -92,7 +106,7 @@ export function QuestionField({
         {aside && <span className="type-meta shrink-0 tabular-nums">{aside}</span>}
       </div>
       {description && <Hint id={descriptionId}>{description}</Hint>}
-      {question.kind === "scale" && question.max - question.min <= 10 ? (
+      {buttons ? (
         <ScaleButtons
           aria-labelledby={labelId}
           aria-describedby={describedBy}
@@ -102,7 +116,8 @@ export function QuestionField({
           value={typeof value === "number" ? value : null}
           onChange={(v) => onChange(v ?? "")}
           disabled={disabled}
-          clearSize="xs"
+          clearSize={framed ? "xs" : undefined}
+          toggles={!framed}
           className="flex-wrap gap-1 overflow-x-visible pb-0"
         />
       ) : question.kind === "scale" || question.kind === "integer" || question.kind === "float" ? (
@@ -184,7 +199,7 @@ export function QuestionField({
             disabled={disabled}
             onChange={(event) => onChange(event.target.value)}
           />
-          <CharacterCount id={countId} value={textValue} max={question.maxLength} />
+          {counted && <CharacterCount id={countId} value={textValue} max={question.maxLength} />}
         </>
       ) : (
         <Input

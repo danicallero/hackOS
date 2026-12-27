@@ -8,6 +8,7 @@ import { DocSection } from "./doc-kit";
 import { Note, TokenExamples, TokenValue } from "./foundation-kit";
 import { CurveExamples } from "./motion-curves";
 import {
+  ArrivalTry,
   ChoiceTry,
   DialogTry,
   FoldTry,
@@ -122,6 +123,12 @@ const MOVES: readonly MotionEvent[] = [
     Try: QueueTry,
   },
   {
+    title: "dsMotionArrival",
+    note: "dsMotionArrivalNote",
+    enter: "--motion-slow",
+    Try: ArrivalTry,
+  },
+  {
     title: "dsMotionGap",
     note: "dsMotionGapNote",
     enter: "--motion-base",
@@ -202,6 +209,7 @@ const PIECES: readonly (readonly [piece: string, use: MessageKey])[] = [
   ["Disclosure, Fold", "dsMotionUseFold"],
   ["RowList", "dsMotionUseList"],
   ["useTravel", "dsMotionUseTravel"],
+  ["useArrival", "dsMotionUseArrival"],
   ["sortTransition", "dsMotionUseSort"],
   ["useSlidingMark", "dsMotionUseMark"],
   ["transition-colors, transition-opacity", "dsMotionUseColour"],

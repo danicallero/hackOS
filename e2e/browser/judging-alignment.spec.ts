@@ -3,8 +3,8 @@ import { expect, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
 // H36
-for (const layout of ["on", "off"]) {
-  test(`judging cards share one left edge, expanded ${layout} (R017)`, async ({ page }) => {
+for (const width of [1600, 1280, 1024]) {
+  test(`the two columns of the judging desk are level at ${width} px (R017)`, async ({ page }) => {
     await setupJudging(page, {
       entry: {
         status: "presenting",
@@ -51,39 +51,35 @@ for (const layout of ["on", "off"]) {
       ];
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     });
-    await page.addInitScript(
-      (value) => localStorage.setItem("hackos.judging.focus-layout", value),
-      layout,
-    );
+    await page.setViewportSize({ width, height: 800 });
     await page.goto("/judging");
     await expect(
       page.getByRole("link", { name: `GitHub ${webEn.opensInNewTab}`, exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "6", exact: true }).click();
     await expect(page.getByText(webEn.evaluationComplete, { exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: webEn.projectLabel, exact: true }).click();
     const edges = await page.evaluate(() => {
-      const rect = (el: Element | null | undefined) => el?.getBoundingClientRect();
-      const team = [...document.querySelectorAll("h2")].find(
-        (h) => h.textContent === "Deterministic Team" && !h.closest("aside"),
-      );
-      const card = team?.closest("section") as HTMLElement;
-      const review = document.querySelector("aside[aria-label='Scoring']") as HTMLElement;
-      const text = (root: Element, value: string) =>
-        [...root.querySelectorAll("*")].find(
-          (el) => el.children.length === 0 && el.textContent === value,
-        );
+      const rect = (el: Element | null | undefined) => el?.getBoundingClientRect() as DOMRect;
+      const bar = document.querySelector("[data-stage] > div") as HTMLElement;
+      const project = document.querySelector("[data-judging-anchor='project']") as HTMLElement;
+      const scoring = [...document.querySelectorAll("h3")].find(
+        (title) => title.textContent === "Scoring",
+      )?.parentElement;
       return {
-        title: rect(team)?.left,
-        clock: rect(card.querySelector("[data-judging-anchor='timers']"))?.left,
-        fact: rect(text(card, "Members"))?.left,
-        link: rect(card.querySelector("a[href='https://github.com/team/repo']"))?.left,
-        reviewFooterRight: rect(review.querySelector("footer > :last-child"))?.right,
-        reviewHeaderRight: (() => {
-          const header = review.querySelector("header") as HTMLElement;
-          return (
-            header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight)
-          );
-        })(),
+        lefts: [
+          bar,
+          document.querySelector("h2"),
+          document.querySelector("[role='tab']"),
+          project.querySelector("dt"),
+        ].map((element) => rect(element).left),
+        rules: [
+          document.querySelector("[role='tablist']")?.closest("nav, [role='tablist']"),
+          scoring,
+        ].map((element) => rect(element).bottom),
+        rights: [bar, scoring].map((element) => rect(element).right),
+        barBottom: rect(bar).bottom,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
     // H29: challenges sharing the room's queue are named, never the shared queue that groups them.
@@ -91,10 +87,9 @@ for (const layout of ["on", "off"]) {
       "FOSS, Rookie, Best use of AI, Sustainability",
     );
     await expect(page.getByText("Open", { exact: true })).toHaveCount(0);
-    const lefts = [edges.title, edges.clock, edges.fact] as number[];
-    expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs((edges.reviewFooterRight ?? 0) - (edges.reviewHeaderRight ?? 0)),
-    ).toBeLessThanOrEqual(1);
+    for (const level of [edges.lefts, edges.rules, edges.rights])
+      expect(Math.max(...level) - Math.min(...level)).toBeLessThanOrEqual(1);
+    expect(edges.barBottom).toBeLessThanOrEqual(800);
+    expect(edges.overflow).toBeLessThanOrEqual(0);
   });
 }

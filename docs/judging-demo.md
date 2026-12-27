@@ -5,9 +5,9 @@ practising the queue, the waiting room, presentations and evaluations. It is
 available to anyone who can open Judging or write judging forms (sponsor
 representatives, `sponsors:manage` and `challenges:manage`).
 
-| Opened from | Form | Leave demo |
+| Opened from | Form | **Leave** |
 |---|---|---|
-| Graduation cap in Judging's top bar, same tab | The room's, saved | Judging |
+| **Demo mode** in Judging's **More actions**, same tab | The room's, saved | Judging |
 | **Try in the demo** in the section of any judging form, new tab | As it stands in the editor, saved or not | Closes the tab |
 | `/judging/demo`, or any of the above while the form has no questions | The demo's own | Judging, or Challenges for who cannot open it |
 
@@ -39,8 +39,7 @@ The demo differs from the live workspace only in these points:
 - everyone can evaluate; queue operation and administration follow the person's
   own capabilities;
 - there are no exports, and no companion evaluation window, because another
-  document cannot see the simulation;
-- View project is not remembered.
+  document cannot see the simulation.
 
 ## Trying a judging form
 

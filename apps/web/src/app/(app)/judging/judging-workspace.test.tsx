@@ -139,7 +139,9 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
 
   it("pauses the room only after confirming it", async () => {
     await open(JUDGE_PANEL);
-    await screen.click("button", text("pauseRoom"));
+    await screen.shows("Team 21");
+    await screen.press(document.querySelectorAll(`[aria-label="${text("moreActions")}"]`)[0]);
+    await screen.click("menuitem", text("pauseRoom"));
     await screen.find("alertdialog", text("pauseRoomTitle"));
     expect(screen.net.writes()).toEqual([]);
     await screen.click("button", text("pauseRoom"));
@@ -154,7 +156,7 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     await open(...capabilities);
     await screen.shows("Team 21");
     await screen.press(document.querySelectorAll(`[aria-label="${text("moreActions")}"]`)[0]);
-    await screen.find("menuitemcheckbox", text("judgingExpanded"));
+    await screen.find("menuitem", text("judgingDemoMode"));
     expect(screen.has("menuitem", text("judgingExportEvaluations"))).toBe(offered);
   });
 
@@ -166,30 +168,22 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
     pendingCount: 0,
   };
 
-  it("names both configured times", async () => {
-    screen.net.reply("GET /api/queue/rooms/3/pace", pace);
-    await open(QUEUE_OPERATE);
-    await screen.shows(`${text("presentationTime")}7.5 min`);
-    expect(pageText()).toContain(`${text("preparationTime")}1 min`);
-  });
-
   it.each([
-    [4, text("presentationTimeShortened", { time: "4 min", configured: "7.5 min" })],
-    [7.5, "7.5 min"],
-  ])("with %s advised minutes, the presentation time reads %s", async (advised, expected) => {
+    [4, true],
+    [7.5, false],
+  ])("with %s advised minutes of 7.5, says the time was shortened: %s", async (advised, said) => {
     screen.net.reply("GET /api/queue/rooms/3/pace", {
       ...pace,
       effectiveMinutesPerTeam: advised,
       autoAdjusted: true,
+      estimatedFinishAt: "2026-01-01T12:00:00.000Z",
     });
     await open(QUEUE_OPERATE);
-    await screen.shows(text("preparationTime"));
-    expect(pageText()).toContain(
-      `${text("presentationTime")}${expected}${text("preparationTime")}`,
-    );
+    await screen.shows(text("queueStatsEstFinish"));
+    const shortened = text("presentationTimeShortened", { time: "4 min", configured: "7.5 min" });
+    expect(pageText().includes(shortened)).toBe(said);
   });
 
-  /** One beside the times, one beside the teams at the door. */
   const queueLinks = () =>
     [...document.querySelectorAll(`a[aria-label="${text("changeInQueue")}"]`)].map((link) =>
       link.getAttribute("href"),
@@ -198,11 +192,9 @@ describe("the judging desk (H29, H30, H35, H40)", () => {
   it.each([
     CAPABILITIES.QUEUE_ADMIN,
     CAPABILITIES.SPONSORS_MANAGE,
-  ])("sends %s to the queue to change its times and the teams at the door", async (capability) => {
-    screen.net.reply("GET /api/queue/rooms/3/pace", pace);
+  ])("sends %s to the queue to change its times", async (capability) => {
     await open(QUEUE_OPERATE, capability);
-    await screen.shows(text("preparationTime"));
-    expect(queueLinks()).toEqual(["/queue/queues/3", "/queue/queues/3"]);
+    await screen.until(() => expect(queueLinks()).toEqual(["/queue/queues/3"]));
   });
 
   it("sends a company to its own queues only", async () => {
@@ -274,7 +266,8 @@ describe("after the presentation (H33, H36, H37)", () => {
       ...queueEntry(id, "completed", { completed_at: "2026-01-01T10:00:00.000Z" }),
       review_status,
     }) as EvaluatedEntry;
-  const notes = () => document.querySelector<HTMLElement>("[data-judging-anchor='notes'] textarea");
+  const form = () => document.querySelector<HTMLElement>("[data-question='score']");
+  const bringIn = text("judgingBringInTeam", { team: "Team 30" });
 
   beforeEach(() => {
     for (const id of [20, 30]) {
@@ -283,77 +276,143 @@ describe("after the presentation (H33, H36, H37)", () => {
     }
   });
 
-  it("ends the presentation and keeps the same form open, also when the next team comes in", async () => {
-    show({ active: queueEntry(20, "presenting") });
-    await open(JUDGE_PANEL);
-    const field = await screen.until(() => {
-      const found = notes();
+  const formOpen = () =>
+    screen.until(() => {
+      const found = form();
       if (!found) throw new Error("No form yet");
       return found;
     });
+
+  it("ends the presentation and keeps the same form open", async () => {
+    show({ active: queueEntry(20, "presenting") });
+    await open(JUDGE_PANEL);
+    const field = await formOpen();
     screen.net.reply("POST /api/queue/entries/20/complete", () => {
       show({ next: [queueEntry(21, "waiting")], evaluated: [ended(20, "draft")] });
       return json({});
     });
     await screen.click("button", text("endPresentation"));
-    await screen.shows(text("evaluationUnfinished"));
-    expect(notes()).toBe(field);
-
-    screen.net.reply("POST /api/queue/entries/21/manual-call", () => {
-      show({ active: queueEntry(30, "in_room"), evaluated: [ended(20, "draft")] });
-      return json({});
-    });
-    await screen.click("button", text("call"));
-    await screen.shows(text("otherTeamInRoom", { team: "Team 30" }));
-    expect(notes()).toBe(field);
+    await screen.shows(text("judgingPresentationOver"));
+    expect(form()).toBe(field);
   });
 
-  it("moves on to the next team once the evaluation is complete", async () => {
-    show({ active: queueEntry(20, "presenting") });
+  const door = [queueEntry(30, "called")];
+  const showTeam30 = () =>
+    show({ active: queueEntry(30, "in_room"), evaluated: [ended(20, "draft")] });
+
+  it("offers the next team only once the presentation has ended", async () => {
+    show({ active: queueEntry(20, "presenting"), called: door });
     await open(JUDGE_PANEL);
-    await screen.until(() => expect(notes()).not.toBeNull());
+    const field = await formOpen();
+    expect(screen.has("button", bringIn)).toBe(false);
     screen.net.reply("POST /api/queue/entries/20/complete", () => {
-      show({ next: [queueEntry(21, "waiting")], evaluated: [ended(20, "submitted")] });
+      show({ called: door, evaluated: [ended(20, "draft")] });
+      return json({});
+    });
+    screen.net.reply("POST /api/queue/entries/30/bring-in", () => {
+      showTeam30();
       return json({});
     });
     await screen.click("button", text("endPresentation"));
-    await screen.until(() => expect(screen.has("button", text("endPresentation"))).toBe(false));
-    expect(notes()).not.toBeNull();
+    await screen.find("button", bringIn);
+    expect(form()).toBe(field);
+    expect(screen.net.requests("POST /api/queue/entries/30/bring-in")).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await screen.click("button", bringIn);
+    await screen.find("button", text("startPresentation"));
+    expect(form()).not.toBe(field);
+  });
 
-    screen.net.reply("POST /api/queue/entries/21/manual-call", () => {
-      show({ active: queueEntry(30, "in_room"), evaluated: [ended(20, "submitted")] });
+  it("sends the team inside back to the door only after confirming it", async () => {
+    show({ active: queueEntry(20, "in_room") });
+    await open(JUDGE_PANEL);
+    await formOpen();
+    await screen.press(document.querySelectorAll(`[aria-label="${text("moreActions")}"]`)[0]);
+    await screen.click("menuitem", text("judgingSendTeamBack"));
+    await screen.find("alertdialog", text("confirmSendBackTitle", { team: "Team 20" }));
+    expect(screen.net.requests("POST /api/queue/entries/20/send-back")).toEqual([]);
+    await screen.click("button", text("requeueWaitingRoom"));
+    await screen.until(() =>
+      expect(screen.net.requests("POST /api/queue/entries/20/send-back")).toHaveLength(1),
+    );
+  });
+
+  it("shows no error when another judge ended the turn first", async () => {
+    show({ active: queueEntry(20, "presenting"), called: door });
+    await open(JUDGE_PANEL);
+    await formOpen();
+    screen.net.reply("POST /api/queue/entries/20/complete", () => {
+      showTeam30();
+      return apiFailure(409, "conflict", {});
+    });
+    await screen.click("button", text("endPresentation"));
+    await screen.find("button", text("startPresentation"));
+    expect(pageText()).not.toContain(text("queueActionFailed"));
+  });
+
+  it("shows the queue beside the form while a team is inside", async () => {
+    show({ active: queueEntry(20, "presenting"), next: [queueEntry(21, "waiting")] });
+    await open(JUDGE_PANEL);
+    await formOpen();
+    expect(pageText()).not.toContain("Team 21");
+    await screen.click("tab", new RegExp(`^${text("judgingQueue")}`));
+    await screen.shows("Team 21");
+    await screen.click("tab", text("scoring"));
+    await formOpen();
+  });
+
+  it("says before starting how long the next team has been at the door", async () => {
+    const called_at = new Date(Date.now() - 4 * 60_000).toISOString();
+    show({ active: queueEntry(20, "in_room"), called: [queueEntry(30, "called", { called_at })] });
+    await open(JUDGE_PANEL);
+    await screen.shows(text("judgingNextAtDoorFor", { team: "Team 30", count: 4 }));
+  });
+
+  it("takes a judge who was reading another evaluation to the team that comes in", async () => {
+    show({ called: door, evaluated: [ended(20, "submitted")] });
+    await open(JUDGE_PANEL);
+    await screen.click("button", text("open"));
+    const field = await formOpen();
+    screen.net.reply("POST /api/queue/entries/30/bring-in", () => {
+      showTeam30();
       return json({});
     });
-    await screen.click("button", text("call"));
-    await screen.shows(text("submitReviewNotStarted"));
-    expect(pageText()).not.toContain(text("otherTeamInRoom", { team: "Team 30" }));
+    await screen.click("button", bringIn);
+    await screen.find("button", text("startPresentation"));
+    await screen.until(() => expect(form()).not.toBeNull());
+    expect(form()).not.toBe(field);
+    expect(screen.has("button", text("judgingBackToTeam", { team: "Team 30" }))).toBe(false);
   });
 
   it("shows no form, and nothing to finish, where only the queue is used (H44)", async () => {
     show({ active: queueEntry(20, "presenting"), evaluated: [ended(30, null)] }, "none");
     await open(JUDGE_PANEL);
-    await screen.shows("Team 30");
+    await screen.shows("Team 20");
     await screen.find("button", text("endPresentation"));
-    expect(notes()).toBeNull();
+    await screen.click("tab", new RegExp(`^${text("judgingQueue")}`));
+    await screen.shows("Team 30");
+    expect(form()).toBeNull();
     expect(pageText()).not.toContain(text("evaluationUnfinished"));
+    expect(pageText()).not.toContain(text("judgingToFinish"));
     expect(screen.has("button", text("open"))).toBe(false);
   });
 
   it("names the team in the room when another evaluation is open, and goes to it", async () => {
     show({ active: queueEntry(30, "in_room"), evaluated: [ended(20, "submitted")] });
     await open(JUDGE_PANEL);
+    await formOpen();
+    await screen.click("tab", new RegExp(`^${text("judgingQueue")}`));
     await screen.click("button", text("open"));
-    await screen.shows(text("otherTeamInRoom", { team: "Team 30" }));
-    await screen.click("button", text("goToTeamEvaluation"));
-    await screen.shows(text("submitReviewNotStarted"));
-    expect(pageText()).not.toContain(text("otherTeamInRoom", { team: "Team 30" }));
+    await screen.click("button", text("judgingBackToTeam", { team: "Team 30" }));
+    await screen.until(() => expect(form()).not.toBeNull());
+    expect(screen.has("button", text("judgingBackToTeam", { team: "Team 30" }))).toBe(false);
   });
 
   it("opens a finished evaluation without calling the team", async () => {
     show({ evaluated: [ended(20, "submitted")] });
     await open(JUDGE_PANEL);
     await screen.click("button", text("open"));
-    await screen.until(() => expect(notes()).not.toBeNull());
+    await screen.until(() => expect(form()).not.toBeNull());
     expect(screen.net.writes().filter((write) => String(write).includes("manual-call"))).toEqual(
       [],
     );
@@ -362,6 +421,7 @@ describe("after the presentation (H33, H36, H37)", () => {
   it("calls a finished team back", async () => {
     show({ evaluated: [ended(20, "submitted")] });
     await open(JUDGE_PANEL);
+    await screen.click("button", text("open"));
     await screen.click("button", text("callTeamBack"));
     await screen.shows(text("teamCalled"));
     expect(screen.net.requests("POST /api/queue/entries/20/manual-call")[0].body).toMatchObject({

@@ -363,6 +363,27 @@ describe("one sheet per judge (H36)", () => {
   });
 });
 
+describe("private notes (H36)", () => {
+  const SECRET = "ask about the API";
+
+  it("only their judge reads them, and they are not an evaluation", async () => {
+    const { entryId } = await setupRoomEntry("each_judge");
+    const noted = await save(entryId, judgeA, { privateNotes: SECRET });
+    expect(noted.json()).toMatchObject({ private_notes: SECRET, status: "draft", notes: null });
+    expect((await read(entryId, judgeB)).peers).toEqual([]);
+
+    for (const judge of [judgeA, judgeB])
+      await save(entryId, judge, { scores: { idea: 8, demo: 3 } });
+    expect((await read(entryId, judgeA)).private_notes).toBe(SECRET);
+    const seen = [
+      await read(entryId, judgeB),
+      await versionsOf(entryId),
+      await teamResultOf(entryId),
+    ];
+    expect(JSON.stringify(seen)).not.toContain(SECRET);
+  });
+});
+
 describe("one scorer per room (H36)", () => {
   it("the first to write scores, the others watch and keep private notes", async () => {
     const { entryId } = await setupRoomEntry("room_scorer");

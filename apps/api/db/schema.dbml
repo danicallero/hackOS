@@ -1046,6 +1046,7 @@ Table judging_sheets {
   id integer [pk, increment, not null]
   judge_id integer
   notes text
+  private_notes text [note: 'H36: only the sheet\'s judge reads them; never part of the result, its history or an export.']
   scores jsonb [not null, default: `'{}'::jsonb`]
   shared boolean [not null, default: `false`, note: 'H36: filled in by the room\'s scorer. Next to a shared sheet, a judge\'s own sheet only holds private notes.']
   updated_at "timestamp with time zone" [not null, default: `now()`]

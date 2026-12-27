@@ -11,41 +11,32 @@ import {
   weightedTotal,
 } from "@hackos/shared/judging-scores";
 import type { Question } from "@hackos/shared/questions";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AvatarStack } from "@/components/common/avatar-stack";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
-import { useSaveMade } from "@/hooks/use-save-made";
+import { Hint } from "@/components/ui/hint";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { Challenge } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { collaborationState } from "@/lib/judging-workspace";
-import {
-  type Answers,
-  answerProblems,
-  focusQuestion,
-  normalizeAnswers,
-} from "@/lib/question-answers";
+import { type Answers, answerProblems, normalizeAnswers } from "@/lib/question-answers";
 import type { AttemptReview, JudgingSession, QueueEntry } from "@/lib/queue";
 import { type ReviewEdit, reviewPatch } from "@/lib/review-draft";
 import { toast } from "@/lib/toast";
 import { useEventSource } from "@/lib/use-event-source";
 import { cn } from "@/lib/utils";
-import { EvaluationSheet, PeerEvaluations, WatchedSheet } from "./evaluation-sheet";
+import { EvaluationSheet, PeerEvaluations, PrivateNotes, WatchedSheet } from "./evaluation-sheet";
 import { EMPTY_PANEL, entryLabel, judgeName } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 import { DroppedAnswersAlert, ReviewConflictAlert } from "./review-conflict-alert";
-import { NotStartedNotice, OtherTeamInRoomNotice } from "./review-notices";
+import { NotStartedNotice } from "./review-notices";
 import { saveReviewEdits } from "./save-review-edits";
+import { SheetProgress } from "./sheet-status";
 import { useReviewEdits } from "./use-review-edits";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
@@ -58,13 +49,10 @@ export function ReviewForm({
   roomId,
   scorerId = null,
   canJudge,
-  onClose,
-  past = false,
-  teamInRoom = null,
   preparationSeconds = null,
   starting = false,
   onStart,
-  standalone = false,
+  layout,
   onUnsavedEditsAtRisk,
 }: {
   entry: QueueEntry;
@@ -78,19 +66,20 @@ export function ReviewForm({
   /** Who scores for the room, where one judge does. */
   scorerId?: number | null;
   canJudge: boolean;
-  onClose?: () => void;
-  /** The team is no longer in the room, so the form names it. */
-  past?: boolean;
-  /** The team that is in the room instead of this one; `onClose` goes to its evaluation. */
-  teamInRoom?: QueueEntry | null;
   preparationSeconds?: number | null;
   starting?: boolean;
   onStart?: () => void;
-  standalone?: boolean;
+  /** Where the desk puts each part. Without it the form is alone in its own window. */
+  layout?: (parts: {
+    status: React.ReactNode;
+    form: React.ReactNode;
+    notes: React.ReactNode;
+  }) => React.ReactNode;
   /** #1014 */
   onUnsavedEditsAtRisk?: (atRisk: boolean) => void;
 }) {
   const { t } = useLocale();
+  const standalone = layout === undefined;
   const { api, demo, reviewScope } = useJudgingSource();
   const entryId = entry.id;
   const panel = roomPanel ?? challenge?.judging_panel_criteria ?? EMPTY_PANEL;
@@ -313,7 +302,6 @@ export function ReviewForm({
   };
 
   const syncState = collaborationState({ online, saving, conflict, dirty });
-  const saveMade = useSaveMade(saveError ? "error" : syncState);
   const syncLabel = {
     saving: t("saveStateSaving"),
     saved: t("saved"),
@@ -322,182 +310,171 @@ export function ReviewForm({
     unsaved: t("unsavedChanges"),
   }[syncState];
 
-  return (
-    <aside
+  const untouched = !answered(notes) && panel.every((question) => !answered(scores[question.key]));
+  const progress = review && !watching && (
+    <SheetProgress untouched={untouched} left={missing.length} complete={complete} total={total} />
+  );
+  const unsafe = saveError !== null || syncState === "offline" || syncState === "conflict";
+  const saveLabel = saveError
+    ? t("notSaved")
+    : syncState !== "saved" || !untouched || answered(privateNotes)
+      ? syncLabel
+      : undefined;
+
+  const judges = sessions.length > 1 && (
+    <AvatarStack
+      label={t("activeJudges")}
+      people={sessions.map((session) => ({
+        key: session.id,
+        userId: session.judge_id,
+        name: judgeName(session, t),
+        image: session.photoUrl,
+      }))}
+    />
+  );
+  const status = (
+    <div className="flex min-w-0 items-center gap-3">
+      {progress}
+      {judges}
+    </div>
+  );
+  const privateNotesField = review && (
+    <PrivateNotes
+      value={privateNotes}
+      disabled={!canJudge}
+      onChange={(value) => {
+        setPrivateNotes(value);
+        edit("privateNotes", value, true);
+      }}
+    />
+  );
+  const finished = entry.status === "completed";
+  const sheet =
+    loading || !review ? (
+      loading && (
+        <SkeletonRegion>
+          <SkeletonForm fields={3} />
+        </SkeletonRegion>
+      )
+    ) : (
+      <>
+        {watching ? (
+          <WatchedSheet
+            questions={panel}
+            review={review}
+            onTakeOver={canJudge && roomId !== null ? takeOver : undefined}
+            takingOver={takingOver}
+          />
+        ) : (
+          <EvaluationSheet
+            questions={panel}
+            scores={scores}
+            notes={notes}
+            problems={problems}
+            missing={new Set(finished ? missing.map(({ key }) => key) : [])}
+            disabled={!canJudge || !review.editable}
+            onScore={(question, value) => {
+              setScores((current) => ({ ...current, [question.key]: value }));
+              edit(
+                `scores.${question.key}`,
+                value,
+                question.kind === "short_text" || question.kind === "long_text",
+              );
+            }}
+            keys={!standalone}
+            onNotes={(value) => {
+              setNotes(value);
+              edit("notes", value, true);
+            }}
+          />
+        )}
+        <PeerEvaluations
+          peers={review.peers}
+          questions={panel}
+          ownComplete={review.status === "submitted"}
+        />
+      </>
+    );
+  /** Raised states come after the criteria, which never move (H72). */
+  const notices = (
+    <div className="space-y-2 pt-2 empty:hidden">
+      {finished && !complete && !watching && <Hint>{t("judgingFinishLater")}</Hint>}
+      {saveLabel && !saveError && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={cn("text-sm", unsafe ? "text-warning font-medium" : "text-muted-foreground")}
+        >
+          {saveLabel}
+        </p>
+      )}
+      {standalone && showsNotStarted && (
+        <NotStartedNotice
+          entry={entry}
+          // A team called back comes in with its evaluation already filled in (H33).
+          answered={
+            editCount > 0 ||
+            (review?.status !== "submitted" &&
+              (answered(notes) || panel.some((question) => answered(scores[question.key]))))
+          }
+          preparationSeconds={preparationSeconds}
+          starting={starting}
+          onStart={onStart}
+        />
+      )}
+      {saveError && (
+        <ContextualError
+          message={saveError}
+          // #1014: also for a refused save, because autosave stays paused until one succeeds.
+          error={null}
+          onRetry={(dirty || !synced) && canJudge && online ? retry : undefined}
+        />
+      )}
+      {syncState === "offline" && (
+        <Alert variant="warning" role="status">
+          {t(kept ? "offlineEvaluationKept" : "offlineEvaluationPending")}
+        </Alert>
+      )}
+      {conflict && syncState === "conflict" && (
+        <ReviewConflictAlert
+          problem="changed"
+          onDiscard={() => {
+            edits.discard();
+            void syncWithServer();
+          }}
+          onKeep={() => void save()}
+        />
+      )}
+      {dropped && <DroppedAnswersAlert answers={dropped} onDismiss={() => setDropped(null)} />}
+    </div>
+  );
+  const form = (
+    <section
       {...judgingAnchor(JUDGING_ANCHORS.review, entryId)}
       aria-label={t("scoring")}
-      className={cn(
-        "@container relative flex min-h-0 flex-col",
-        standalone ? "h-dvh overflow-hidden" : "h-full",
-      )}
+      className="@container flex grow flex-col pb-4"
     >
-      <header
-        className={cn(
-          "flex shrink-0 items-center gap-3 border-b",
-          standalone ? "min-h-12 px-(--inset-surface) py-2" : "h-10",
-        )}
-      >
-        <h2
-          className={cn("mr-auto truncate", standalone ? "type-section-title" : "type-subheading")}
-        >
-          {standalone || past ? entryLabel(entry, t) : t("scoring")}
-        </h2>
-        <AvatarStack
-          label={t("activeJudges")}
-          people={sessions.map((session) => ({
-            key: session.id,
-            userId: session.judge_id,
-            name: judgeName(session, t),
-            image: session.photoUrl,
-          }))}
-        />
-        {!standalone && onClose && (
-          <IconButton
-            type="button"
-            variant="ghost"
-            className="text-muted-foreground"
-            onClick={onClose}
-            label={t("close")}
-          >
-            <XIcon aria-hidden="true" />
-          </IconButton>
-        )}
+      {sheet}
+      {!standalone && notices}
+    </section>
+  );
+  if (layout) return layout({ status, form, notes: privateNotesField });
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <header className="flex min-h-12 shrink-0 items-center justify-end gap-3 border-b px-(--inset-surface) py-2">
+        <h2 className="type-section-title mr-auto truncate">{entryLabel(entry, t)}</h2>
+        {status}
       </header>
-      <div
-        className={cn(
-          "relative min-h-0 flex-1 overflow-y-auto overscroll-contain",
-          standalone ? "p-(--inset-surface)" : "-mx-1 px-1 py-4",
-        )}
-      >
-        {loading || !review ? (
-          loading && (
-            <SkeletonRegion>
-              <SkeletonForm fields={3} />
-            </SkeletonRegion>
-          )
-        ) : (
-          <div className="space-y-(--space-within-section)">
-            {watching ? (
-              <WatchedSheet
-                questions={panel}
-                review={review}
-                privateNotes={privateNotes}
-                onPrivateNotes={(value) => {
-                  setPrivateNotes(value);
-                  edit("privateNotes", value, true);
-                }}
-                onTakeOver={canJudge && roomId !== null ? takeOver : undefined}
-                takingOver={takingOver}
-              />
-            ) : (
-              <EvaluationSheet
-                questions={panel}
-                scores={scores}
-                notes={notes}
-                problems={problems}
-                disabled={!canJudge || !review.editable}
-                onScore={(question, value) => {
-                  setScores((current) => ({ ...current, [question.key]: value }));
-                  edit(
-                    `scores.${question.key}`,
-                    value,
-                    question.kind === "short_text" || question.kind === "long_text",
-                  );
-                }}
-                onNotes={(value) => {
-                  setNotes(value);
-                  edit("notes", value, true);
-                }}
-              />
-            )}
-            <PeerEvaluations
-              peers={review.peers}
-              questions={panel}
-              ownComplete={review.status === "submitted"}
-            />
+      <div className="flex min-h-0 flex-1 flex-col gap-(--space-within-section) overflow-y-auto overscroll-contain p-(--inset-surface)">
+        {form}
+        {privateNotesField && (
+          <div className="flex min-h-56 shrink-0 flex-col gap-2">
+            <h3 className="type-label">{t("privateNotesLabel")}</h3>
+            {privateNotesField}
           </div>
         )}
       </div>
-      <footer
-        className={cn(
-          "bg-background sticky bottom-0 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-t py-3",
-          standalone && "px-(--inset-surface)",
-        )}
-      >
-        {/* Raised states live in the footer, which never moves the criteria above it (H72). */}
-        <div
-          className={cn(
-            "w-full space-y-2 empty:hidden",
-            // #1868: on a phone the bar stays one line high until a notice needs an answer. The
-            // companion window is as narrow, but has no other Start button.
-            !standalone && "max-sm:has-[>[data-quiet]:only-child]:hidden",
-          )}
-        >
-          {showsNotStarted && (
-            <NotStartedNotice
-              entry={entry}
-              // A team called back comes in with its evaluation already filled in (H33).
-              answered={
-                editCount > 0 ||
-                (review?.status !== "submitted" &&
-                  (answered(notes) || panel.some((question) => answered(scores[question.key]))))
-              }
-              preparationSeconds={preparationSeconds}
-              starting={starting}
-              onStart={onStart}
-            />
-          )}
-          {teamInRoom && onClose && <OtherTeamInRoomNotice entry={teamInRoom} onOpen={onClose} />}
-          {saveError && (
-            <ContextualError
-              message={saveError}
-              // #1014: also for a refused save, because autosave stays paused until one succeeds.
-              error={null}
-              onRetry={(dirty || !synced) && canJudge && online ? retry : undefined}
-            />
-          )}
-          {syncState === "offline" && (
-            <Alert variant="warning" role="status">
-              {t(kept ? "offlineEvaluationKept" : "offlineEvaluationPending")}
-            </Alert>
-          )}
-          {conflict && syncState === "conflict" && (
-            <ReviewConflictAlert
-              problem="changed"
-              onDiscard={() => {
-                edits.discard();
-                void syncWithServer();
-              }}
-              onKeep={() => void save()}
-            />
-          )}
-          {dropped && <DroppedAnswersAlert answers={dropped} onDismiss={() => setDropped(null)} />}
-        </div>
-        <span
-          role="status"
-          aria-live="polite"
-          className="text-muted-foreground mr-auto inline-flex items-center gap-(--space-related) text-sm"
-        >
-          {syncState === "offline" && <WifiSlashIcon aria-hidden="true" className="size-4" />}
-          {(syncState !== "saved" || saveMade) && syncLabel}
-        </span>
-        {review && !watching && missing.length > 0 && (
-          <Button variant="link" onClick={() => focusQuestion(missing[0])}>
-            {t(missing.length === 1 ? "answersLeftOne" : "answersLeftOther", {
-              count: missing.length,
-            })}
-          </Button>
-        )}
-        {review && complete && (
-          <span className="inline-flex items-center gap-(--space-related) text-sm">
-            <CheckIcon aria-hidden="true" className="text-success size-4" />
-            {t("evaluationComplete")}
-          </span>
-        )}
-        {total !== null && (
-          <span className="type-section-title tabular-nums">{t("totalOutOf100", { total })}</span>
-        )}
-      </footer>
-    </aside>
+      <footer className="bg-background border-t px-(--inset-surface) pb-3">{notices}</footer>
+    </div>
   );
 }

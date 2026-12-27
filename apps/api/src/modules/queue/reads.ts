@@ -286,8 +286,12 @@ const JUDGE_SHEET_STATUS_SQL = `
                 CASE WHEN bool_or(s.shared AND s.completed_at IS NOT NULL) THEN 'submitted' ELSE 'draft' END
               WHEN bool_or(s.judge_id = $2 AND s.completed_at IS NOT NULL) THEN 'submitted'
               WHEN bool_or(s.judge_id = $2) THEN 'draft'
-         END AS status
-    FROM judging_sheets s WHERE s.attempt_id = qe.id`;
+         END AS status,
+         COALESCE(max(s.scores::text) FILTER (WHERE s.shared),
+                  max(s.scores::text) FILTER (WHERE s.judge_id = $2))::jsonb AS scores
+    FROM judging_sheets s
+   WHERE s.attempt_id = qe.id
+     AND (s.shared OR s.scores <> '{}'::jsonb OR s.notes <> '')`;
 
 /** H36 */
 async function roomScorer(roomId: number) {
@@ -302,7 +306,7 @@ async function roomScorer(roomId: number) {
 /** The judge's sheets still to finish first, then the latest team out of the room. */
 async function evaluatedInRoom(roomId: number, judgeId: number) {
   const { rows } = await pool.query(
-    `SELECT qe.*, r.name AS repo_name, sheet.status AS review_status
+    `SELECT ${QUEUE_ENTRY_SELECT}, sheet.status AS review_status, sheet.scores
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false

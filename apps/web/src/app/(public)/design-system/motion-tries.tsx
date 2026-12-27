@@ -35,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
+import { useArrival } from "@/hooks/use-arrival";
 import { useTravel } from "@/hooks/use-travel";
 import { useLocale } from "@/lib/i18n";
 import { SAMPLE_PEOPLE } from "./samples";
@@ -172,6 +173,23 @@ export function QueueTry() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+export function ArrivalTry() {
+  const { t } = useLocale();
+  const name = useRef<HTMLParagraphElement>(null);
+  const [team, setTeam] = useState(0);
+  useArrival(name, team);
+  return (
+    <div className="flex items-center gap-6">
+      <Button variant="outline" onClick={() => setTeam((team + 1) % TEAMS.length)}>
+        {t("bringIn")}
+      </Button>
+      <p ref={name} className="type-page-title">
+        {TEAMS[team]}
+      </p>
     </div>
   );
 }

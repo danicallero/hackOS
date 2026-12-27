@@ -42,12 +42,11 @@ to the queue and resuming does not call them again. Sending a team in the room
 back to waiting is confirmed too: it clears the presentation clock, which
 nothing restores.
 
-On the judging desk, **End presentation** lets the team go and frees the room without
-submitting the evaluation (H36). The form stays open for every judge who had it, also when the
-next team comes in, until it is submitted or closed. **Evaluated** lists the teams that finished in
-that room, the evaluations still to submit first. **Open** edits one without calling anybody;
-**Call back** sends the team to the door again with a new presentation clock and the same
-evaluation (H33, H37), asking first when the team is resting.
+On the judging desk, **End presentation** empties the room and the same button then says
+**Bring in** and the name of the first team at the door (H33, H36). Neither submits the evaluation: each
+judge's own unfinished ones wait under **To finish**, the rest under **Evaluated**. **Open** edits
+one without calling anybody; **Call back** sends the team to the door again with a new
+presentation clock and the same evaluation (H37), asking first when the team is resting.
 
 Queue administrators can also pause or resume every room of the edition at once,
 from **More actions** on the Rooms tab. The confirmation says how many
@@ -370,74 +369,97 @@ database connection and should be run during a quiet operational window.
 
 ## Judging panel layout and evaluation
 
-The top bar of `/judging` holds the room selector, live figures (scored,
-average time per team, estimated finish, judging close and pacing target),
-a link to the times of the queue, **Demo mode**, and a direct **Pause** or **Resume** control.
-The **More actions** menu holds exports and view preferences, not room state.
-The bar stays visible in both layouts. Below `md` the page title sits above it,
-beside the sidebar button.
+One line at the top of `/judging` holds the room selector, how many teams are evaluated, the
+estimated finish with a link to the queue's times, and **More actions**. The page has no visible title
+of its own (its `h1` is for screen readers), so the team's name is the only big one. A shortened
+presentation time, too little time left and a lost connection appear only when they happen. **More
+actions** holds **Pause room**, **Send the team back to the door**, **Demo mode**, the exports, **Hide
+the sidebar** and the evaluation-window preference; a paused room shows **Resume** beside it.
 
-While nobody is inside, the right column says what the room is waiting for:
+The page is always one team's: its name, its members, its links and two halves of the same width
+(`team-page.tsx`).
+
+| Half | Holds |
+|---|---|
+| Left | Three tabs: **Private notes**, **Project** and **Queue** |
+| Right | The evaluation, or a clock to read from across the room where only the queue is used |
+
+With nobody in the room yet, the left is the queue and the right the project of the team about to
+come in. Under `lg` the right half is one more tab, the first one. The project shows what the team
+wrote (`project-panel.tsx`): the description, the video and images, the short answers with its
+challenges and its commits and pull requests during the hacking window (`projects:read`), and then
+the long answers.
+
+The bar at the bottom stays in view whatever is open (`team-stage.tsx`): the clock, with its pause
+button beside it, what is happening, who is at the door and for how long, and one main button, always
+in the same corner, that says the step that comes now (`stage-actions.tsx`).
+
+| Room | Main button |
+|---|---|
+| Empty, a team at the door | **Bring in** and its name, with **Mark no-show** beside it |
+| Empty, nobody at the door | **Call** and the name of the first one that can be called |
+| A team preparing | **Start presentation**, and the whole bar is yellow until it is pressed |
+| Presenting | **End presentation** |
+
+The button ignores presses for a second after the step changes, so a double press or another
+judge's never triggers the one that follows. When two judges press at once, the second one's
+request answers 409, that desk reads the room again and shows no error.
+
+Every judge in the room has the same team. One that comes in takes all the desks to it
+(`use-desk-team.ts`), also those reading another evaluation and the companion window. What was
+typed is already saved, and what was left unfinished waits under **To finish**. When the room
+is left empty the form stays open. While another team's evaluation is open, the bar still names the
+one in the room and **Back to** returns to it.
+
+Number keys score the question in focus, or the first one without a score; 1 and 0 typed together
+are a 10, and Enter goes to the next question (`use-score-keys.ts`). They do nothing while
+writing, or in the moment after the team changes.
+
+With nobody in the room, at the door or in the queue, the page says why, beside the evaluated teams:
 
 | State | Shown |
 |---|---|
 | Queue with evaluated teams and none left, here or in another room | **No teams left to evaluate**, with a link to Reviews for `queue:admin` and sponsor representatives |
-| Room paused, as every room starts | **Room paused** and **Resume** |
-| Otherwise | The next team, to notify or bring in |
+| Room paused, as every room starts | **Room paused** |
+| Otherwise | **Nobody in the room** |
 
-A paused room with a team inside keeps that team on screen and says it is paused in a
-notice under the top bar. On phones that notice also holds **Resume**.
-
-The right column is the team in the room. Its header carries the team name and a
-small **Open project** link, then the preparation time as text, one thin
-presentation bar with `elapsed / target` above it and its alerts (Wrap up, Time
-limit exceeded, Timer paused) beside the time, and the Start/Pause and Re-queue
-actions aligned to the bar. Below: members (one per line), *Presenting for*
-(every challenge the project is queued in, the one in the room first, each with its
-state as a dot and label), commits and pull requests during the hacking window
-(`projects:read`) beside the links (repository and any URL-validated or **Judging
-panel link** question, never a YouTube video, which stays embedded in the project
-information). The card never shows project information: the summary, answers,
-technologies and demo video appear only in **View project**. The card scrolls inside its own container.
-
-By default the right column stacks the project (top) and the evaluation form
-(bottom), each scrolling inside its own container, with the queues on the left.
-**View project** is a standing preference (remembered per browser): while a
-team is in the room, the queue hides, the sidebar collapses, the project fills the
-left with its details unfolded and the evaluation form sits on the right; when the
-team leaves, the queue view returns with a short transition, and View project comes
-back with the next team. A
-project link opens the project in a new tab first and the evaluation follows in its
-own small window (`/judging-popup/:entryId`, Document Picture-in-Picture where
+With the preference on, a project link opens the project in a new tab first and the evaluation
+follows in its own small window (`/judging-popup/:entryId`, Document Picture-in-Picture where
 available); it closes when you return to the judging tab.
 
 Criteria read in the judge's language, or in English where they are not translated.
 No criterion starts answered, a yes or no one included, and a cleared one is
 unanswered again.
 
-There is nothing to submit and no confirmation (H36). Everything saves as it is
-typed, and the bar under the form says how many answers are left, with a button that
-goes to the next one, or that the evaluation is complete. Completing it does not end
-the presentation, and ending the presentation does not close the form: it stays open
-until the next team comes in. If it is still unfinished then, it stays and a notice
-offers the team in the room (`use-followed-team.ts`). **Evaluated** lists the
-unfinished ones first.
+There is nothing to submit and no confirmation (H36). Everything saves as it is typed. The
+evaluation always says two things:
 
-With a weighted form the bar shows the total out of 100 once every weighted criterion
+| | Shown |
+|---|---|
+| How far it is, beside its title (`sheet-status.tsx`) | **Not filled in**, **n answers left** or **Complete** |
+| Whether it is kept, under the form | **Saving…**, **Saved**, **Unsaved changes**, **Offline**, **Conflict** or **Not saved** |
+
+Once the team has finished, each required answer without one says **Missing**.
+
+Under **To finish**, a team without any answer says **Not filled in**. A complete one shows its total or its
+first two scores.
+Completing an evaluation does not end the presentation.
+
+With a weighted form it also shows the total out of 100 once every weighted criterion
 has a score, and each criterion says what part of the total it decides.
 
 How a challenge is judged is chosen in its form (H44):
 
 | Kind | Judging desk |
 |---|---|
-| Just the queue | Queue, project and clock; no form, and nothing is left to finish |
-| Notes | One notes field |
-| Score sheet | The criteria and notes |
+| Just the queue | The team, its clock and who comes next; no form, and nothing is left to finish |
+| Notes | One text field |
+| Score sheet | The criteria |
 | Weighted score | The same, with a total |
 
 Each judge fills in their own evaluation and sees the others' once theirs is
-complete. Where one judge scores for the room, the rest watch the answers arrive, keep
-private notes and can take over with **Take over scoring**; whoever was scoring turns
+complete. Private notes are each judge's own in every kind with an evaluation, and nobody else reads
+them (`judging_sheets.private_notes`). Where one judge scores for the room, the rest watch the answers arrive and can take over with **Take over scoring**; whoever was scoring turns
 into a watcher, and is shown any text that had not been saved.
 
 ### Unsaved evaluations

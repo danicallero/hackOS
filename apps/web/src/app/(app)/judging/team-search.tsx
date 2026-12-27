@@ -30,6 +30,7 @@ export function TeamSearch({
   onAddTop,
   onAddWaiting,
   onReEnter,
+  roomOccupied,
   onBringIn,
   onCallBack,
   onOpenReview,
@@ -47,6 +48,8 @@ export function TeamSearch({
   onAddTop: (entry: QueueSearchResult) => void;
   onAddWaiting: (entry: QueueSearchResult) => void;
   onReEnter: (entry: QueueSearchResult, position: "top" | "bottom") => void;
+  /** H32: the presentation inside has to end first. */
+  roomOccupied: boolean;
   onBringIn: (entry: QueueSearchResult) => void;
   onCallBack: (entry: QueueSearchResult) => void;
   onOpenReview: (entry: QueueSearchResult) => void;
@@ -178,7 +181,12 @@ export function TeamSearch({
                     <Button
                       variant="outline"
                       className="col-span-2"
-                      disabled={busy != null || !canJudge || Boolean(entry.blocked_by_room_name)}
+                      disabled={
+                        busy != null ||
+                        !canJudge ||
+                        roomOccupied ||
+                        Boolean(entry.blocked_by_room_name)
+                      }
                       onClick={() => onBringIn(entry)}
                       loading={busy === `manual-${entry.id}`}
                     >

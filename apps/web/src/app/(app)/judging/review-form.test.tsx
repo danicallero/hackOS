@@ -18,7 +18,6 @@ const queue = vi.hoisted(() => ({
   saveReview: vi.fn(),
 }));
 vi.mock("@/lib/queue", () => queue);
-vi.mock("./presentation-panel", () => ({ ProjectInfo: () => null }));
 window.matchMedia = ((query: string) => ({
   matches: false,
   media: query,
@@ -54,15 +53,7 @@ const entry = { id: 501 } as QueueEntry;
 let container: HTMLDivElement;
 let root: Root;
 const form = (props: Partial<React.ComponentProps<typeof ReviewForm>> = {}) => (
-  <ReviewForm
-    onClose={() => undefined}
-    entry={entry}
-    challenge={null}
-    panel={panel}
-    roomId={7}
-    canJudge
-    {...props}
-  />
+  <ReviewForm entry={entry} challenge={null} panel={panel} roomId={7} canJudge {...props} />
 );
 const show = (props: Partial<React.ComponentProps<typeof ReviewForm>> = {}) =>
   act(async () => root.render(form(props)));
@@ -70,9 +61,12 @@ const team = (id: number, status = "presenting") => ({ id, status }) as QueueEnt
 const press = (name: string) =>
   act(async () => fireEvent.click(getByRole(document.body, "button", { name })));
 const write = (label: string, value: string) =>
-  act(async () => fireEvent.change(getByLabelText(document.body, label), { target: { value } }));
+  act(async () =>
+    fireEvent.change(getByRole(document.body, "textbox", { name: label }), { target: { value } }),
+  );
 const waitPastAutosave = () => act(() => vi.advanceTimersByTimeAsync(900));
 const footer = () => container.querySelector("footer")?.textContent;
+const header = () => container.querySelector("header")?.textContent;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -119,9 +113,9 @@ it("saves only what changed, by itself (H36)", async () => {
   await act(async () => saved.resolve(attemptReview({ scores: { score: 6 } })));
   expect(queue.saveReview.mock.calls).toEqual([[501, { scores: { score: 6 } }]]);
   expect(footer()).toContain("saved");
-  await write("notesLabel", "Good demo");
+  await write("privateNotesLabel", "Good demo");
   await waitPastAutosave();
-  expect(queue.saveReview).toHaveBeenLastCalledWith(501, { notes: "Good demo" });
+  expect(queue.saveReview).toHaveBeenLastCalledWith(501, { privateNotes: "Good demo" });
 });
 
 it("keeps edits made while a previous save is in flight (H36)", async () => {
@@ -188,19 +182,25 @@ it("keeps a failed autosave visible with a retry until a save succeeds (#1014)",
   expect(atRisk).toHaveBeenLastCalledWith(false);
 });
 
-it("counts what is left, goes to it, and says when it is complete (H36)", async () => {
+it("counts what is left, and once the team has finished says which one (H36)", async () => {
   const required = panel.map((question) => ({ ...question, required: question.key === "score" }));
   await show({ entry: team(502), panel: required });
-  expect(footer()).not.toContain("evaluationComplete");
-  await press("answersLeftOne");
-  expect(document.activeElement?.closest("[data-question]")?.getAttribute("data-question")).toBe(
-    "score",
+  expect(header()).toContain("evaluationEmpty");
+  await write("Text", "Clear");
+  expect(header()).toContain("answersLeftOne");
+  expect(document.body.textContent).not.toContain("answerMissing");
+  await show({ entry: team(502, "completed"), panel: required });
+  expect(container.querySelector('[data-question="score"]')?.textContent).toContain(
+    "answerMissing",
+  );
+  expect(container.querySelector('[data-question="text"]')?.textContent).not.toContain(
+    "answerMissing",
   );
   await press("0");
-  expect(queryByRole(document.body, "button", { name: "answersLeftOne" })).toBeNull();
-  expect(footer()).toContain("evaluationComplete");
+  expect(header()).toContain("evaluationComplete");
+  expect(document.body.textContent).not.toContain("answerMissing");
   await waitPastAutosave();
-  expect(queue.saveReview).toHaveBeenLastCalledWith(502, { scores: { score: 0 } });
+  expect(queue.saveReview).toHaveBeenLastCalledWith(502, { scores: { score: 0, text: "Clear" } });
 });
 
 it("does not send a number out of its range (H36)", async () => {
@@ -228,9 +228,9 @@ it("shows the total only once every weighted criterion is scored (H36)", async (
   ] as Question[];
   await show({ entry: team(502), panel: weighted });
   await press("5");
-  expect(footer()).not.toContain("totalOutOf100");
+  expect(header()).not.toContain("totalOutOf100");
   await press("24");
-  expect(footer()).toContain("totalOutOf100");
+  expect(header()).toContain("totalOutOf100");
 });
 
 const watched = attemptReview({
@@ -261,7 +261,7 @@ it("lets the other judges watch, keep their own notes and take over (H36)", asyn
 });
 
 it("turns into the scorer's view when someone takes over, and shows the lost text (H36)", async () => {
-  await write("notesLabel", "Half a thought");
+  await write("Text", "Half a thought");
   queue.saveReview.mockRejectedValueOnce(
     new ApiError(409, "conflict", "Not the scorer", { code: ERROR_REASONS.NOT_THE_SCORER }),
   );
@@ -292,9 +292,13 @@ it("keeps the other judges' answers out of sight until this one is complete (H36
   expect(container.querySelector("table")?.textContent).toContain("Too slow");
 });
 
-it("says the presentation has not started, louder once the judge scores, and starts it (H32)", async () => {
+it("warns that the presentation has not started once the judge scores, and starts it (H32)", async () => {
   const onStart = vi.fn();
-  await show({ entry: team(503, "in_room"), onStart });
+  // The desk has its own bar for this.
+  await show({ entry: team(503, "in_room"), onStart, layout: ({ form }) => form });
+  await press("6");
+  expect(document.body.textContent).not.toContain("submitReviewNotStarted");
+  await show({ entry: team(504, "in_room"), onStart });
   expect(document.body.textContent).toContain("submitReviewNotStarted");
   expect(queryByRole(document.body, "alert")).toBeNull();
   await press("6");
