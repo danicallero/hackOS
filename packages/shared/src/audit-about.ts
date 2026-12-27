@@ -14,6 +14,8 @@ export interface AuditFacts {
   after: unknown;
   changed_fields?: string[] | null;
   subject_user_id?: number | null;
+  /** The several people or things it is about, when only the database knows them. */
+  things?: AuditRef[];
 }
 
 export interface AuditRef {
@@ -32,6 +34,7 @@ export const AUDIT_SLOTS = [
   "application",
   "edition",
   "activity",
+  "question",
   "thing",
 ] as const;
 export type AuditSlot = (typeof AUDIT_SLOTS)[number];
@@ -87,6 +90,19 @@ const OWN_REF: Record<string, readonly [AuditSlot, AuditRefKind]> = {
   university: ["thing", "university"],
   university_degree: ["thing", "degree"],
   food_intolerance: ["thing", "intolerance"],
+  form_library: ["thing", "library"],
+};
+
+/** Their ids are not numbers. */
+const TEXT_ID_KINDS: ReadonlySet<AuditRefKind> = new Set(["edition", "library"]);
+
+/** What the ids of a list are when an entry is about several things at once. */
+const LISTED_KIND: Record<string, AuditRefKind> = {
+  help_topic: "topic",
+  university: "university",
+  university_degree: "degree",
+  form_library: "answer",
+  schedule: "schedule",
 };
 
 export const auditOwnSlot = (entityType: string) => OWN_REF[entityType]?.[0];
@@ -132,12 +148,42 @@ export function auditAbout(row: AuditFacts): AuditAbout {
     const id = payloadId(facts, names);
     if (id !== null && !(slot === "person" && about.person)) about[slot] = { kind, id };
   }
+  const field = facts[0]?.fieldKey;
+  if (row.entity_type === "project" && typeof field === "string" && !isPrivateValue(field))
+    about.question = { kind: "question", id: field };
   const own = OWN_REF[row.entity_type];
+  if (!own) return about;
   // Two ids in one: a form and a person, an activity and whoever runs it.
-  const ownId = row.entity_id.split(":")[0] ?? "";
-  if (own && (own[1] === "edition" || /^\d+$/.test(ownId)))
-    about[own[0]] = { kind: own[1], id: own[1] === "edition" ? row.entity_id : ownId };
+  const ownId = TEXT_ID_KINDS.has(own[1]) ? row.entity_id : (row.entity_id.split(":")[0] ?? "");
+  if (TEXT_ID_KINDS.has(own[1]) || /^\d+$/.test(ownId)) about[own[0]] = { kind: own[1], id: ownId };
   return about;
+}
+
+/** What several things became: the answer they were merged into. */
+export function auditMergeTarget(row: AuditFacts): AuditRef | null {
+  const [id] = auditIds(auditData(auditData(row.after).merge).targetId);
+  return row.entity_type === "form_library" && id ? { kind: "answer", id } : null;
+}
+
+/** The several things an entry is about: the names it recorded, or the ids to look up. */
+export function auditThings(row: AuditFacts): (AuditRef | string)[] {
+  if (row.things) return row.things;
+  const kind = LISTED_KIND[row.entity_type];
+  if (!kind) return [];
+  const after = byFieldName(row.after);
+  const recorded = [byFieldName(row.before).names, after.names, after.name].find(
+    (value) => value !== undefined && !isPrivateValue(value),
+  );
+  if (Array.isArray(recorded)) {
+    const names = recorded.filter((name) => typeof name === "string" && !isPrivateValue(name));
+    if (names.length > 0) return names as string[];
+  }
+  if (row.action === "propose" && typeof recorded === "string") return [recorded];
+  const merge = auditData(after.merge);
+  const lists = [after.ids, after.mergedIds, after.deleteIds, after.renames, merge.sourceIds];
+  const own = row.action === "propose" ? [after.id] : [];
+  const ids = [...lists, ...own].flatMap((list) => (list == null ? [] : auditIds(list)));
+  return [...new Set(ids)].map((id) => ({ kind, id }));
 }
 
 export interface AuditChange {
@@ -324,8 +370,11 @@ function isListed(row: AuditFacts, field: string): boolean {
 
 /** Everything the entry names, for one lookup per kind. */
 export function auditRefs(row: AuditFacts): AuditRef[] {
+  const target = auditMergeTarget(row);
   return [
     ...Object.values(auditAbout(row)),
+    ...auditThings(row).filter((thing) => typeof thing !== "string"),
+    ...(target ? [target] : []),
     ...auditChanges(row).flatMap((change) => {
       const kind = auditRefKind(change.type);
       if (!kind) return [];
@@ -335,3 +384,24 @@ export function auditRefs(row: AuditFacts): AuditRef[] {
     }),
   ];
 }
+
+/** The things whose page shows their own history, and what their entries are stored under. */
+export const AUDIT_HISTORIES = {
+  role: ["role"],
+  room: ["room"],
+  queue: ["queue_group"],
+  project: ["project", "project_github_link", "repo"],
+  application: ["application", "application_field_export", "application_late_grant"],
+  response: ["application_response"],
+  settings: [
+    "event_config",
+    "edition",
+    "queue_settings",
+    "notification_automation_settings",
+    "live_activity_settings",
+    "event_email_reminder",
+    "wallet_settings",
+    "wallet_artwork",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+export type AuditHistoryKind = keyof typeof AUDIT_HISTORIES;

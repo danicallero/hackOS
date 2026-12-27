@@ -19,12 +19,27 @@ import { matchesAllTokens } from "../../lib/like.js";
 interface NameSource {
   table: string;
   name: string;
+  /** A column whose ids are text. */
   id?: string;
   /** True when the row survives its deletion. */
   gone?: string;
   /** True when its name is not for everybody who reads the log. */
   hidden?: string;
 }
+
+/** The questions of the project form, each as its latest version words it. */
+const PROJECT_QUESTIONS = `(SELECT DISTINCT ON (field->>'key') field->>'key' AS key,
+      field->'label'->>'es' AS name
+    FROM project_form_versions version CROSS JOIN LATERAL jsonb_array_elements(version.template) field
+   ORDER BY field->>'key', version.id DESC)`;
+
+/** A list of answers is known by the question it belongs to. */
+const ANSWER_LISTS = `(SELECT library.id::text AS key, field->'label'->>'es' AS name
+    FROM form_libraries library
+    LEFT JOIN applications application ON application.id = library.application_id
+    CROSS JOIN LATERAL jsonb_array_elements(COALESCE(application.template,
+      (SELECT template FROM project_form_versions ORDER BY id DESC LIMIT 1))) field
+   WHERE field->>'key' = library.field_key)`;
 
 const SOURCES: Record<AuditRefKind, NameSource> = {
   // An account being removed is already nobody's name.
@@ -61,6 +76,9 @@ const SOURCES: Record<AuditRefKind, NameSource> = {
       OR EXISTS (SELECT 1 FROM announcement_recipients r WHERE r.announcement_id = x.id)`,
   },
   talk: { table: "sponsor_activities", name: "x.title" },
+  question: { table: PROJECT_QUESTIONS, name: "x.name", id: "key" },
+  library: { table: ANSWER_LISTS, name: "x.name", id: "key" },
+  answer: { table: "form_library_values", name: "x.name" },
 };
 
 /** What the reader may see beyond the log itself. */
@@ -111,7 +129,7 @@ function recordedName(...snapshots: unknown[]): string | null {
 /** People and projects are not recovered: their names left with them. */
 const UNRECOVERABLE: ReadonlySet<AuditRefKind> = new Set(["user", "project"]);
 
-/** The deletion kept the last name of what is gone. */
+/** What it was called the last time an entry said it. */
 async function recoverNames(db: Queryable, refs: AuditRef[], names: AuditNames) {
   const missing = refs.filter(
     (ref) => !names[auditRefKey(ref)]?.name && !UNRECOVERABLE.has(ref.kind),
@@ -120,11 +138,16 @@ async function recoverNames(db: Queryable, refs: AuditRef[], names: AuditNames) 
   const pairs = missing.flatMap((ref) =>
     auditEntityTypesOf(ref.kind).map((type) => ({ ref, type })),
   );
-  const { rows } = await db.query<{ entity_type: string; entity_id: string; before: unknown }>(
-    `SELECT al.entity_type, al.entity_id, al.before
+  const { rows } = await db.query<{
+    entity_type: string;
+    entity_id: string;
+    before: unknown;
+    after: unknown;
+  }>(
+    `SELECT al.entity_type, al.entity_id, al.before, al.after
        FROM unnest($1::text[], $2::text[]) AS wanted(entity_type, entity_id)
        JOIN audit_log al USING (entity_type, entity_id)
-      WHERE al.action IN ('delete', 'deleted') AND al.before IS NOT NULL
+      WHERE al.action IN ('create', 'created', 'update', 'updated', 'renamed', 'delete', 'deleted')
       ORDER BY al.id`,
     [pairs.map(({ type }) => type), pairs.map(({ ref }) => ref.id)],
   );
@@ -132,7 +155,7 @@ async function recoverNames(db: Queryable, refs: AuditRef[], names: AuditNames) 
     const pair = pairs.find(
       ({ type, ref }) => type === row.entity_type && ref.id === row.entity_id,
     );
-    const name = recordedName(row.before);
+    const name = recordedName(row.after, row.before);
     if (pair && name) names[auditRefKey(pair.ref)] = { name, gone: true };
   }
 }
@@ -186,6 +209,13 @@ function presentName(kind: AuditRefKind, row: NameRow | undefined): AuditName {
   return { name: kind === "user" ? null : row.name, gone: true };
 }
 
+interface DuplicateCase {
+  id: string;
+  application_id: number;
+  kept: number | null;
+  people: number[];
+}
+
 interface Turn {
   id: string;
   repo_id: number;
@@ -198,7 +228,7 @@ export async function addAuditContext(db: Queryable, rows: AuditDbRow[]): Promis
     rows
       .filter((row) => types.includes(row.entity_type) && isNumeric(row.entity_id))
       .map((row) => row.entity_id);
-  const [turns, responses, visits] = await Promise.all([
+  const [turns, responses, visits, duplicates] = await Promise.all([
     readRows<Turn>(
       db,
       "SELECT id::text, repo_id, challenge_id FROM queue_entries WHERE id = ANY($1::int[])",
@@ -214,6 +244,15 @@ export async function addAuditContext(db: Queryable, rows: AuditDbRow[]): Promis
       "SELECT id::text, activity_id FROM activity_logs WHERE id = ANY($1::int[])",
       idsOf("presence_activity"),
     ),
+    readRows<DuplicateCase>(
+      db,
+      `SELECT c.id::text, c.application_id,
+              (SELECT user_id FROM application_responses WHERE id = c.kept_response_id) AS kept,
+              ARRAY(SELECT user_id FROM application_responses
+                     WHERE id IN (c.first_response_id, c.second_response_id) ORDER BY id) AS people
+         FROM application_duplicate_cases c WHERE c.id = ANY($1::int[])`,
+      idsOf("application_duplicate_case"),
+    ),
   ]);
   for (const row of rows) {
     const about: AuditAbout = {};
@@ -227,6 +266,12 @@ export async function addAuditContext(db: Queryable, rows: AuditDbRow[]): Promis
     if (response) about.application = { kind: "application", id: String(response.application_id) };
     const visit = type === "presence_activity" && visits.get(row.entity_id);
     if (visit) about.activity = { kind: "activity", id: String(visit.activity_id) };
+    const duplicate = type === "application_duplicate_case" && duplicates.get(row.entity_id);
+    if (duplicate) {
+      about.application = { kind: "application", id: String(duplicate.application_id) };
+      if (duplicate.kept) about.person = { kind: "user", id: String(duplicate.kept) };
+      row.things = duplicate.people.map((id) => ({ kind: "user", id: String(id) }));
+    }
     row.about = about;
   }
 }

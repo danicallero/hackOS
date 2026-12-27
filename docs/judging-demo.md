@@ -24,7 +24,7 @@ The screens are the real ones. Components under
 
 | Member | Live | Demo |
 |---|---|---|
-| `api` | `@/lib/queue`, projects and timing routes | the engine |
+| `api` | `@/lib/queue` and projects routes | the engine |
 | `demo` | `false` | `true` |
 | `cacheScope` | `"judging"` | `"judging-demo-<n>"`, new for each run |
 | `queueScope`, `reviewScope(entryId)` | realtime scopes | empty: no stream |
@@ -33,9 +33,6 @@ The screens are the real ones. Components under
 
 A new request in the judging workspace goes into `JudgingApi`, with an answer in
 `demo/demo-source.ts`. TypeScript fails until both exist.
-
-`TrackTiming` is shared with the challenge page, so it takes its source as the
-optional `source` prop.
 
 The demo differs from the live workspace only in these points:
 
@@ -74,7 +71,6 @@ const engine = new JudgingDemoEngine(content, judge, now?);
 | `moveTo(id, rank)` | Move to a place in the queue |
 | `setPaused(paused)` | Pause or resume the room |
 | `saveReview(id, patch)` | Save or submit an evaluation |
-| `setTiming(…)` | Change the target and preparation times |
 | `tick()` | The pump's periodic pass; `JudgingDemo` calls it every 5 seconds |
 | `roomView()`, `pace()`, `progress()`, `search()`, `review()`… | Reads, in the API's shapes |
 

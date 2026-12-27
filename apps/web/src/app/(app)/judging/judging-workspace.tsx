@@ -181,10 +181,11 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     },
   );
   const roomQueueId = roomView.data?.challenge?.queue_group_id ?? null;
-  const canEditCapacity =
-    roomQueueId !== null &&
-    (managesAllQueues ||
-      (isRep && (demo || Boolean(ownQueues.data?.some((queue) => queue.id === roomQueueId)))));
+  const canOpenQueue =
+    !demo &&
+    (managesAllQueues || (isRep && ownQueues.data?.some((queue) => queue.id === roomQueueId)));
+  const queueHref =
+    roomQueueId !== null && canOpenQueue ? `/queue/queues/${roomQueueId}` : undefined;
 
   const activeChallenge = useMemo(
     () => challenges.find((c) => c.id === effectiveChallengeId) ?? null,
@@ -229,7 +230,6 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     void roomView.refetch();
   }, [activeRoomId, cacheScope, roomView]);
 
-  // No queue event covers a timing change, which affects pace.
   const refreshLive = useCallback(() => {
     if (activeRoomId) {
       invalidateServerState([cacheScope, "room-view", activeRoomId]);
@@ -527,8 +527,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           hasConnected={roomView.hasConnected}
           progress={progress.data}
           pace={pace.data}
-          challengeId={effectiveChallengeId}
-          onTimingSaved={refreshLive}
+          queueHref={queueHref}
         />
       )}
 
@@ -636,16 +635,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                       t("teamReentered"),
                     )
                   }
-                  onSaveQuota={
-                    canEditCapacity && activeRoomId
-                      ? (quota) =>
-                          mutate(
-                            "room-capacity",
-                            () => api.setRoomWaitingQuota(activeRoomId, quota),
-                            t("roomCapacitySaved"),
-                          )
-                      : undefined
-                  }
+                  queueHref={queueHref}
                   onOpenReview={selectReviewEntry}
                 />
               </TabsContent>

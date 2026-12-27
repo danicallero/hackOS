@@ -100,17 +100,35 @@ Activities (H48) and company talks (H69) keep one text in its main language
   changes it for the whole form. A dot on the button and "missing" beside a
   language say what that text lacks; a text nobody wrote lacks nothing. Its
   "Translate all" opens the review of the three.
-- **After saving an activity.** If a text lacks a language and there is a
-  provider, the same review opens over the saved activity
-  (`useSavedTranslationReview`, one per client). "Save translations" stores all
-  the missing ones in one step through `approve`. "Later", or closing it, leaves
-  the activity as it is, and the same texts are not offered again on that device
-  until one changes (`shouldOfferTranslations`, `postponeTranslations`).
-- **Written translations in an activity.** The button for all never includes a
+- **After saving.** If a saved text lacks a language and there is a provider, the
+  same review opens over the saved record. "Save translations" stores all the
+  missing ones in one step through `approve`. "Later", or closing it, leaves the
+  record as it is, and the same texts are not offered again on that device until
+  one changes (`shouldOfferTranslations`, `postponeTranslations`). A text without
+  letters, such as the room "2.4", is never offered.
+  - On the web every form calls `useOfferTranslations`
+    (`components/common/saved-translation-review.tsx`) with the type, the id and
+    the stored texts: activities and their RSVP question, challenges and their
+    judging panel, companies, sponsor FAQ and page instructions, application and
+    project questions, judging rooms, the event tagline and the welcome message.
+    It opens above the pages, so it survives a form that closes or a change of
+    page. A challenge offers only what was just saved, because judging freezes the
+    panel.
+  - On the phone the schedule has its own `useSavedTranslationReview`.
+  - Only whoever may approve that type sees it (`CONTENT_CAPABILITIES`). Company
+    representatives do not (H44).
+- **Before publishing an announcement.** Saving sends it, so the review opens
+  before, on the web and on the phone: "Save with translations" or "Save without
+  translating". Closing it returns to the form and sends nothing. An edit that
+  leaves the texts alone does not ask.
+- **Where nothing is offered.** Challenge alerts, Wallet alerts, dietary needs and
+  certificate types cannot be saved with a language missing.
+- **Written translations.** After saving, before publishing and in the activity form, the button for all never includes a
   result that would replace a written text. That one shows old and new, and is
   approved on its own or by typing over it (`keepsWritten`).
-- **Failures.** Each text is asked for separately (`TranslationDrafts.loadEach`),
-  so one that fails leaves the others in the review, with a retry for the rest.
+- **Failures.** Texts are asked for in up to six separate requests
+  (`TranslationDrafts.loadEach`), so one that fails leaves the others in the
+  review, with a retry for the rest.
 - **Closing by mistake.** The form keeps the results and any corrections
   (`TranslationDrafts`), so reopening the dialog shows them without another
   request. A text that changed is translated again.
@@ -178,6 +196,9 @@ per language in `schedule.location_i18n`, `rooms.name_i18n` and
    module: `list` reads the records, `edit` locks one and saves it with audit.
 3. Add its type to `CONTENT_TYPES` and `CONTENT_CAPABILITIES`, the source to
    `modules/translation-review/review.ts` and its name to `CONTENT_TYPE_LABELS`.
+   A singleton of the current edition also goes in `CURRENT_EDITION_CONTENT`.
+4. If it can be saved with a language missing, call `useOfferTranslations` after
+   saving, with the content under the same names as `list`.
 
 ## Translation memory
 

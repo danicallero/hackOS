@@ -1,27 +1,24 @@
 # Queue operator console
 
-The **All rooms overview** tab in Queue operations is the room-first console for queue
+The **Rooms** tab in Queue operations is the room-first console for queue
 operators. Its live bar counts active rooms, teams at the door, and teams in
-judging queues. Active rooms and paused rooms are shown in separate groups; each room lane
-then answers two questions in order: who is waiting at the door, and which teams
-are next in the queue?
+judging queues. Active rooms and paused rooms are shown in separate groups. Until its first
+call a room is one line: its name, its queue, the teams waiting and its **Pause room** or
+**Resume room** button. From then on it is a lane that answers two questions in order: who is
+waiting at the door, and which teams are next in the queue? A call from before the queue was
+cleared does not count, and a door that empties again keeps the lane.
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
-**Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
+**Room setup** tab; `/queue/rooms` remains the standalone stable URL.
 Event-wide judging hours belong to Event settings → Dates and times, and so does
 the [rest between rooms](#rest-between-rooms).
 
-Room configuration supports inline name, location and enterprise edits in the
-desktop table. At narrow widths, each row shows the room name and actions,
-with location, enterprise and status below. Use the side panel to edit those
-details in the narrow list. **Create
-room** sits with the search and filter controls on desktop. On mobile, use the plus button
-at the right edge of the title row. The Queue operations tabs wrap their labels
-on mobile. **Edit** opens the side panel from a row button at desktop widths
-or from the actions menu in a stacked row. **Delete room** lives in the actions
-menu and requires confirmation. The side panel
-shows room status, editable room details and the enterprise assignment,
-including the queue it serves when assigned.
+Room setup is a table with the location, the company, the queue and the status of each
+room. A column with the same value in every room is hidden. At narrow widths each row has
+the room name and actions, with the rest below. Nothing is edited in a row: pressing it
+opens the side panel with the name, the location and the company. The queue is chosen on
+the queue's own page. **Create room** is in the title row, and **Delete room** in the
+actions menu, with a confirmation.
 
 Judging shows **No judging rooms available** after a successful room lookup
 returns an empty list. A failed setup request shows its error.
@@ -31,7 +28,7 @@ paused. **Open judging desk** links to `/judging`, where an operator can resume
 the selected room (H35). With no paused rooms, that group and action are absent.
 
 Each room of the overview has its own **Pause room** or **Resume room** button, and
-so does each row of Room configuration. Pausing names the room and asks first;
+so does each row of Room setup. Pausing names the room and asks first;
 resuming does not ask.
 
 Outside the judging hours (H39) an open room calls nobody by itself, though a team can still
@@ -53,7 +50,7 @@ that room, the evaluations still to submit first. **Open** edits one without cal
 evaluation (H33, H37), asking first when the team is resting.
 
 Queue administrators can also pause or resume every room of the edition at once,
-from **More actions** on the All rooms overview tab. The confirmation says how many
+from **More actions** on the Rooms tab. The confirmation says how many
 rooms change; rooms already in that state are left alone and get no audit record.
 Each room behaves as when it is paused or resumed alone: a team inside finishes,
 called teams go back to the top of their queue in the order they were called, also
@@ -73,13 +70,15 @@ waiting list, and the numbered **Next in queue** list. The active/paused group
 provides room state, and the list headings show their counts. Location is
 intentionally omitted from this operational view.
 
-Each queue has one waiting room capacity (H46), set on the queue page. A
-challenge with a queue of its own can also change it from the challenge page; in
-a shared queue the challenge page only shows it and links to the queue. When
-several rooms serve the queue, whoever can change the queue's can give one room
-its own capacity, on the queue page or with the pencil beside **At the door** in
-the judging desk: queue and sponsor administrators, and representatives of the
-company in the rooms serving its queues.
+The queue page is the only place that changes how many teams wait at the door and the
+times of a queue (H39, H46). The judging desk and the challenge page show both and link
+to the queue, for whoever may open it: queue and sponsor administrators, and
+representatives of the company that owns it. Who only judges sees the values without the
+link. The [plan](#queues-and-plan) can try other numbers, which change the queue when it is
+applied.
+
+Each queue has one waiting room capacity (H46). When several rooms serve it, whoever can
+change the queue's can also give one room its own, on the same page.
 Changing the queue's leaves that room as it is; emptying the room's on the queue
 page returns it to the queue's.
 
@@ -100,7 +99,7 @@ Adding a team to a waiting area, prioritizing it, or sending it to the end of
 the queue are exceptional actions shown in the team lookup when the row has
 room for them.
 
-The search icon beside the Rooms / Judging queues tabs opens a shared team
+The search icon of the Rooms and Queues tabs opens a shared team
 lookup. It searches the teams currently visible to the operator, then loads
 every active queue membership for the selected team, including its position,
 plain-text queue status, and approximate call time when available. Teams at the
@@ -163,7 +162,7 @@ are. Empty, teams can choose from the creation of the project.
 
 ## Queues and plan
 
-**Judging queues** lists every queue of the event in one table: its company, its teams, its
+The **Queues** tab lists every queue of the event in one table: its company, its teams, its
 rooms and when it ends (H29, H39, H46). The answer is on top: between which two times the
 judging ends, a usual day and a bad one, and whether there is time. During the judging the
 teams already evaluated come first. A queue without enough rooms says how many it lacks beside
@@ -254,8 +253,11 @@ asks to confirm. The rules are in
 
 ## Data contract
 
-The board consumes the live `RoomView[]` projection returned by
-`GET /api/tv/rooms` through `getAllRoomViews()`. It deliberately searches the
+The board consumes the live `RoomView[]` projection of `GET /api/queue/rooms/views`
+through `getOperatorRoomViews()`, which has every room also before the judging starts.
+A judge without `queue:operate` or `queue:admin` gets the public `GET /api/tv/rooms`,
+which leaves a room out until teams can see their places or it calls one. `has_called` says
+whether the room has made its first call. The team lookup deliberately searches the
 projection already on screen instead of calling the per-challenge search API.
 That matters for shared queues: `RoomView.next` is already deduplicated by the
 queue group, while a per-challenge search would miss teams belonging to the
@@ -370,7 +372,7 @@ database connection and should be run during a quiet operational window.
 
 The top bar of `/judging` holds the room selector, live figures (scored,
 average time per team, estimated finish, judging close and pacing target),
-**Track timing**, **Demo mode**, and a direct **Pause** or **Resume** control.
+a link to the times of the queue, **Demo mode**, and a direct **Pause** or **Resume** control.
 The **More actions** menu holds exports and view preferences, not room state.
 The bar stays visible in both layouts. Below `md` the page title sits above it,
 beside the sidebar button.

@@ -6,7 +6,6 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { type Question, validateAnswers } from "@hackos/shared/questions";
 import { callEstimates, type EstimateQueue, paceFigures } from "@hackos/shared/queue-estimate";
-import type { TrackTimingValues } from "@/components/projects/track-timing";
 import { ApiError } from "@/lib/api";
 import type {
   AttemptReviewVersion,
@@ -93,8 +92,7 @@ export type JudgingDemoAction =
   | "pause-room"
   | "resume-room"
   | "review-saved"
-  | "review-submitted"
-  | "timing";
+  | "review-submitted";
 
 export interface JudgingDemoEvent {
   action: JudgingDemoAction;
@@ -138,9 +136,8 @@ export class JudgingDemoEngine {
   private sessions = new Map<number, JudgingSession>();
   private leases = new Map<string, ReviewFieldLease>();
   private paused = false;
-  private waitingQuota = MAX_IN_WAITING_AREA;
-  private targetSeconds = 6 * 60;
-  private preparationSeconds = 2 * 60;
+  private readonly targetSeconds = 6 * 60;
+  private readonly preparationSeconds = 2 * 60;
   private readonly startedAt: number;
   private readonly closesAt: number;
   private sequence = 0;
@@ -200,7 +197,7 @@ export class JudgingDemoEngine {
       state: {
         room_id: DEMO_ROOM_ID,
         is_paused: this.paused,
-        max_in_waiting_area: this.waitingQuota,
+        max_in_waiting_area: MAX_IN_WAITING_AREA,
         updated_at: this.iso(),
       },
       challenge: {
@@ -222,6 +219,7 @@ export class JudgingDemoEngine {
         eta_minutes: Math.round(callIn(index + 1)),
       })),
       firstWaitingPosition: this.called().length + 1,
+      has_called: true,
       crossRoomSkips: this.waiting()
         .filter((entry) => this.isBusy(entry))
         .map((entry) => ({
@@ -324,11 +322,6 @@ export class JudgingDemoEngine {
 
   // H35
 
-  setWaitingQuota(quota = MAX_IN_WAITING_AREA): void {
-    this.waitingQuota = quota;
-    this.topUp();
-  }
-
   setPaused(paused: boolean): void {
     if (this.paused === paused) return;
     this.paused = paused;
@@ -341,28 +334,6 @@ export class JudgingDemoEngine {
     }
     this.emit(paused ? "pause-room" : "resume-room", null);
     this.topUp();
-  }
-
-  timing(): TrackTimingValues {
-    const durations = this.presentedMinutes();
-    const average = durations.length
-      ? durations.reduce((total, minutes) => total + minutes, 0) / durations.length
-      : null;
-    return {
-      targetSeconds: this.targetSeconds,
-      preparationSeconds: this.preparationSeconds,
-      target_minutes: String(this.targetSeconds / 60),
-      estimated_cycle_minutes: String((this.targetSeconds + this.preparationSeconds) / 60),
-      sample_count: String(durations.length),
-      observed_presentation_minutes: average === null ? null : String(average),
-      observed_preparation_minutes: null,
-    };
-  }
-
-  setTiming(timing: { targetSeconds: number; preparationSeconds: number }): void {
-    this.targetSeconds = timing.targetSeconds;
-    this.preparationSeconds = timing.preparationSeconds;
-    this.emit("timing", null);
   }
 
   // H29-H34, H37
@@ -741,7 +712,7 @@ export class JudgingDemoEngine {
       rooms: [
         {
           paused: this.paused,
-          capacity: this.waitingQuota,
+          capacity: MAX_IN_WAITING_AREA,
           atDoor: this.called().length,
           team: active ? this.teamInRoom(active, startingEntryId) : null,
         },
@@ -828,7 +799,7 @@ export class JudgingDemoEngine {
 
   /** H29, H30: busy teams are skipped in place. */
   private topUp(): void {
-    while (!this.paused && this.withStatus("called").length < this.waitingQuota) {
+    while (!this.paused && this.withStatus("called").length < MAX_IN_WAITING_AREA) {
       const next = this.waiting().find((entry) => !this.isBusy(entry));
       if (!next) return;
       next.status = "called";

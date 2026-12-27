@@ -292,11 +292,11 @@ describe("GET /api/me (H7)", () => {
     const { rows: ent } = await pool.query(
       `INSERT INTO enterprises (name) VALUES ('BothCo') RETURNING id`,
     );
-    const { rows: sponsor } = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [ent[0].id, both],
-    );
-    await pool.query(`INSERT INTO challenges (author, title) VALUES ($1, 'x')`, [sponsor[0].id]);
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      ent[0].id,
+      both,
+    ]);
+    await pool.query(`INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'x')`, [ent[0].id]);
     await pool.query(`INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)`, [
       ent[0].id,
       both,
@@ -1952,7 +1952,7 @@ describe("self-service account removal (H54)", () => {
     }
   });
 
-  it("severs a sponsor identity without deleting a challenge author anchor", async () => {
+  it("removes a representative and keeps the challenge of the company", async () => {
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");
     const admin = await createUserWithCapabilities(["*"]);
@@ -1960,13 +1960,13 @@ describe("self-service account removal (H54)", () => {
     const { rows: enterprise } = await pool.query(
       `INSERT INTO enterprises (name) VALUES ('Removal Anchor Co') RETURNING id`,
     );
-    const { rows: sponsor } = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterprise[0].id, sponsorUser],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprise[0].id,
+      sponsorUser,
+    ]);
     const { rows: challenge } = await pool.query(
-      `INSERT INTO challenges (author, title) VALUES ($1, 'Keep this challenge') RETURNING id`,
-      [sponsor[0].id],
+      `INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'Keep this challenge') RETURNING id`,
+      [enterprise[0].id],
     );
     await pool.query(
       `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-SPONSOR', $2)`,
@@ -1981,11 +1981,17 @@ describe("self-service account removal (H54)", () => {
 
     expect(removed.statusCode).toBe(200);
     expect(
-      (await pool.query(`SELECT user_id FROM sponsors WHERE id = $1`, [sponsor[0].id])).rows,
-    ).toEqual([{ user_id: null }]);
+      (
+        await pool.query(
+          `SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id IS NOT NULL`,
+          [enterprise[0].id],
+        )
+      ).rowCount,
+    ).toBe(0);
     expect(
-      (await pool.query(`SELECT id FROM challenges WHERE id = $1`, [challenge[0].id])).rowCount,
-    ).toBe(1);
+      (await pool.query(`SELECT enterprise_id FROM challenges WHERE id = $1`, [challenge[0].id]))
+        .rows,
+    ).toEqual([{ enterprise_id: enterprise[0].id }]);
     expect((await pool.query(`SELECT 1 FROM users WHERE id = $1`, [sponsorUser])).rowCount).toBe(0);
   });
 });

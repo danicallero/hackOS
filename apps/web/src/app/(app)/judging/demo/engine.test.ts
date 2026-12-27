@@ -220,13 +220,6 @@ describe("timers (H37, H39)", () => {
     engine.entryAction(1, "bring-in");
     expect(engine.entryAction(1, "start").presentation_total_seconds).toBeLessThan(360);
   });
-
-  it("uses a changed target from the next start", () => {
-    engine.setTiming({ targetSeconds: 240, preparationSeconds: 60 });
-    expect(engine.timing()).toMatchObject({ targetSeconds: 240, estimated_cycle_minutes: "5" });
-    engine.entryAction(1, "bring-in");
-    expect(engine.entryAction(1, "start").presentation_total_seconds).toBe(240);
-  });
 });
 
 describe("evaluation (H36)", () => {
