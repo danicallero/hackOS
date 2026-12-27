@@ -116,6 +116,8 @@ describe("ConnectionsGraph", () => {
         "Date",
       ],
     });
+    // Slot 0 is the overview, so the step below lands on a section whenever the suite runs.
+    vi.setSystemTime(0);
     try {
       const nodes: TvConnectionNode[] = [];
       const edges: TvConnectionEdge[] = [];
