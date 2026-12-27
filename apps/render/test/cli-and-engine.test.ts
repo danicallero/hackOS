@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseCliArgs } from "../src/cli-args.js";
 import { hyperframesArgs } from "../src/hyperframes.js";
@@ -19,6 +20,8 @@ describe("parseCliArgs", () => {
       "subtitle=",
       "--image",
       "photo=./group=1.jpg",
+      "--confirm-public",
+      "winners",
       "--out",
       "renders/square.mp4",
       "--timeout",
@@ -31,6 +34,7 @@ describe("parseCliArgs", () => {
         locale: "en",
         output: "mp4",
         fields: { title: "Doors open = 9:00", subtitle: "" },
+        confirmedPublic: ["winners"],
       },
       images: { photo: "./group=1.jpg" },
       outPath: "renders/square.mp4",
@@ -57,9 +61,11 @@ describe("hyperframesArgs", () => {
       "render",
       "/work/.render-1",
       "--output",
-      "/work/out.mp4",
+      join("/work/.render-1", "render.mp4"),
       "--format",
       "mp4",
+      "--fps",
+      "30",
       "--quality",
       "looks",
       "--workers",
@@ -77,7 +83,7 @@ describe("hyperframesArgs", () => {
       "2",
       "--no-end",
       "--output",
-      "/work/.render-1/still",
+      join("/work/.render-1", "still"),
     ]);
   });
 });

@@ -1,5 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import type { Box } from "../blocks/box.js";
+import type { Box } from "../blocks/poster.js";
 import { qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth } from "../blocks/text-fit.js";
 

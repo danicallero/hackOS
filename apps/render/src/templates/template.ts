@@ -1,4 +1,8 @@
-import type { CampaignFormat, CampaignFormatId } from "@hackos/shared/campaign-render";
+import type {
+  CampaignFormat,
+  CampaignFormatId,
+  CampaignPublicFact,
+} from "@hackos/shared/campaign-render";
 import type { Language } from "@hackos/shared/locale";
 import type { BrandAsset, BrandStage } from "../brand/library.js";
 
@@ -30,8 +34,19 @@ export interface CampaignTemplate {
   /** Images the request must or can bring (`--image name=path`); none when left out. */
   requiredImages?: readonly string[];
   optionalImages?: readonly string[];
+  /** Made-up values the template lab opens with (docs/campaign-render.md § Template lab). */
+  sampleFields?: Readonly<Record<string, string>>;
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
+  /** Fields that choose between set values instead of showing words. */
+  fieldValues?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What the piece tells the public just by existing (H60). The request has to say it is
+   * already public (`confirmedPublic`), or there is no render.
+   */
+  reveals?: readonly CampaignPublicFact[];
+  /** The same, only when the request fills the field. */
+  fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
   /** Fields that are not free text: what they must match, and how the refusal says it. */
   fieldRules?: Readonly<Record<string, { pattern: RegExp; hint: string }>>;
   compose(input: TemplateInput): string;

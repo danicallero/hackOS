@@ -126,11 +126,16 @@ export class BrandStage {
     return [...this.staged.values()].map(({ source }) => describeSource(source));
   }
 
+  /** Path on disk of each file, by the name the composition links it with. */
+  files(): ReadonlyMap<string, string> {
+    return new Map([...this.staged].map(([path, { name }]) => [name, path]));
+  }
+
   async copyTo(projectDir: string): Promise<UsedAsset[]> {
+    this.checkFiles();
     await mkdir(join(projectDir, "assets"), { recursive: true });
     const used: UsedAsset[] = [];
     for (const [path, { name, source }] of this.staged) {
-      if (!existsSync(path)) throw new Error(`Brand file missing: ${describeSource(source)}`);
       await copyFile(path, join(projectDir, name));
       const sha256 = createHash("sha256")
         .update(await readFile(path))
@@ -138,6 +143,13 @@ export class BrandStage {
       used.push({ source: describeSource(source), sha256 });
     }
     return used;
+  }
+
+  /** Says which file is missing before a render, or a whole batch, starts without it. */
+  checkFiles(): void {
+    for (const [path, { source }] of this.staged) {
+      if (!existsSync(path)) throw new Error(`Brand file missing: ${describeSource(source)}`);
+    }
   }
 
   private add(source: AssetSource): string {

@@ -7,6 +7,7 @@ import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "../src/brand/library.js";
 import type { EngineJob, RenderEngine } from "../src/engine.js";
 import { RenderRequestError, renderCampaign } from "../src/render.js";
+import { writeStandInArt } from "./stand-in-art.js";
 
 // #1420: the contract around the engine. The engine itself is a stand-in that writes the
 // composition it was given, so these tests run without Chrome or FFmpeg; the real
@@ -43,6 +44,16 @@ describe("renderCampaign", () => {
     engine = new RecordingEngine();
   });
   afterEach(() => rm(dir, { recursive: true, force: true }));
+
+  it("draws a blank field as one left out", async () => {
+    const { subtitle: _, ...fields } = request.fields;
+    const outPath = join(dir, "blank.png");
+    const render = (given: Record<string, string>) =>
+      renderCampaign({ ...request, fields: given }, { ...brand, engine, outPath, timeoutMs: 1000 });
+    await render(fields);
+    await render({ ...fields, subtitle: "  " });
+    expect(engine.jobs[1]?.html).toBe(engine.jobs[0]?.html);
+  });
 
   it("renders the template at the format size and reports how to reproduce it", async () => {
     const outPath = join(dir, "out", "story.png");
@@ -92,7 +103,12 @@ describe("renderCampaign", () => {
       { template: "announcement", fields: { headline: "a".repeat(41) } },
       "fewer characters in headline (40)",
     ],
-    ...["0", "-3", "080", "1.5", "80 ", "ochenta"].map((count): [string, object, string] => [
+    ...["0", "-3", "03", "1.5", "3 ", "tres", "1000"].map((number): [string, object, string] => [
+      `"${number}" as what is left`,
+      { template: "countdown", fields: { number, after: "días" } },
+      "a whole number from 1 to 999 in number",
+    ]),
+    ...["0", "080", "10000"].map((count): [string, object, string] => [
       `"${count}" as a number of places`,
       { template: "places-left", fields: { count } },
       "a whole number from 1 to 9999 in count",
@@ -119,6 +135,34 @@ describe("renderCampaign", () => {
     expect(engine.jobs).toEqual([]);
   });
 
+  it.each([
+    ["no logo", {}, {}, "needs image logo"],
+    ["an unknown surface", { logoSurface: "red" }, {}, "takes light or dark in logoSurface"],
+  ])("refuses a sponsor piece with %s", async (_, extra, images, message) => {
+    const attempt = renderCampaign(
+      {
+        ...request,
+        template: "sponsor",
+        fields: { headline: "Benvido!", sponsor: "Nimbora", ...extra },
+      },
+      { ...brand, engine, images, outPath: join(dir, "x.png"), timeoutMs: 1000 },
+    );
+    await expect(attempt).rejects.toThrow(message);
+    expect(engine.jobs).toEqual([]);
+  });
+
+  it.each([
+    ["no level", {}, "needs level"],
+    ["a level of its own", { level: "panic" }, "takes info or change or urgent in level"],
+  ])("refuses a notice with %s", async (_, extra, message) => {
+    const attempt = renderCampaign(
+      { ...request, template: "notice", fields: { headline: "Cea servida", ...extra } },
+      { ...brand, engine, outPath: join(dir, "x.png"), timeoutMs: 1000 },
+    );
+    await expect(attempt).rejects.toThrow(message);
+    expect(engine.jobs).toEqual([]);
+  });
+
   it("refuses an output path whose extension does not match the output", async () => {
     const attempt = renderCampaign(request, {
       ...brand,
@@ -141,5 +185,75 @@ describe("renderCampaign", () => {
     });
     await expect(attempt).rejects.toThrow("Chrome crashed");
     expect(await readdir(dir)).toEqual([]);
+  });
+});
+
+// H60: this layer cannot look a result up, so it asks the caller and keeps the answer.
+describe("what a piece reveals", () => {
+  let dir: string;
+  const engine = new RecordingEngine();
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "hackos-render-test-"));
+    engine.jobs = [];
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+
+  const winner = { prize: "Mellor proxecto", project: "Marea" };
+  const render = async (template: string, fields: Record<string, string>, confirmed?: string[]) => {
+    // What matters here is whether the engine starts.
+    const art = join(dir, "art");
+    await writeStandInArt(art);
+    return renderCampaign(
+      {
+        template,
+        format: "screen",
+        locale: "gl",
+        output: "png",
+        fields,
+        confirmedPublic: confirmed,
+      },
+      {
+        brand: HACKUDC_2027,
+        brandRoots: { ...brand.brandRoots, brandDir: art },
+        engine,
+        outPath: join(dir, "x.png"),
+        timeoutMs: 1000,
+      },
+    );
+  };
+
+  it.each([
+    ["the winners", winner, undefined, "reveals winners;"],
+    ["the winners, with another statement", winner, ["member-names"], "reveals winners;"],
+    ["the names", { ...winner, members: "Uxía" }, ["winners"], "reveals member-names;"],
+    ["either", { ...winner, members: "Uxía" }, [], "reveals winners, member-names;"],
+  ])("refuses a piece when nobody says %s may be shown", async (_, fields, confirmed, message) => {
+    const attempt = render("winners", fields, confirmed);
+    await expect(attempt).rejects.toThrow(RenderRequestError);
+    await expect(attempt).rejects.toThrow(message);
+    expect(engine.jobs).toEqual([]);
+  });
+
+  it("refuses a statement about something the piece does not show", async () => {
+    await expect(render("winners", winner, ["winners", "member-names"])).rejects.toThrow(
+      "does not reveal member-names",
+    );
+    await expect(render("notice", { headline: "Cea", level: "info" }, ["winners"])).rejects.toThrow(
+      "does not reveal winners",
+    );
+    await expect(render("winners", winner, ["everything"])).rejects.toThrow("confirmedPublic");
+    expect(engine.jobs).toEqual([]);
+  });
+
+  it("renders once both are confirmed, and the result keeps the statement", async () => {
+    const confirmed = ["winners", "member-names"];
+    const result = await render("winners", { ...winner, members: "Uxía Lema" }, confirmed);
+    expect(result.request.confirmedPublic).toEqual(confirmed);
+    expect(engine.jobs).toHaveLength(1);
+  });
+
+  it("asks nothing of a piece that reveals nothing", async () => {
+    const result = await render("notice", { headline: "Cea servida", level: "info" });
+    expect(result.request.confirmedPublic).toBeUndefined();
   });
 });

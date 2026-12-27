@@ -54,10 +54,9 @@ const widths = Object.fromEntries(
 const FIRST = 32;
 
 function charWidth(font: MeasuredFont, char: string): number {
-  // Marks outside the table, as a character in it that no brand font draws narrower.
-  const listed = { "¡": "!", "¿": "o", "·": "(", "–": "0" }[char] ?? char;
+  const mirrored = { "¡": "!", "¿": "o" }[char] ?? char;
   // An unknown character counts as a full em, wider than nearly every letter.
-  return (widths[font][(listed.codePointAt(0) ?? 0) - FIRST] ?? 1000) / 1000;
+  return (widths[font][(mirrored.codePointAt(0) ?? 0) - FIRST] ?? 1000) / 1000;
 }
 
 /** The text's width as a multiple of the font size. Accents add nothing to their letter. */
