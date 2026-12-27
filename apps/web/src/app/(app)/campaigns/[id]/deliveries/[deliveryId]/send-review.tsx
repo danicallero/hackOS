@@ -36,8 +36,11 @@ export function SendReview({
   const [offset, setOffset] = useState(0);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const page = useServerResource(recipientsKey(delivery.id, delivery.revision, offset), (signal) =>
-    sendsApi.recipients(delivery, offset, signal),
+  // Pages read before the number changed must not put the old one back on the button.
+  const [round, setRound] = useState(0);
+  const page = useServerResource(
+    recipientsKey(delivery.id, delivery.revision, round, offset),
+    (signal) => sendsApi.recipients(delivery, offset, signal),
   );
   // The number stays on the button while another page of names loads.
   const [seen, setSeen] = useState<CampaignRecipientPage | null>(null);
@@ -71,8 +74,9 @@ export function SendReview({
         return;
       }
       if (reason === ERROR_REASONS.CAMPAIGN_SEND_RECIPIENTS_CHANGED) {
+        setRound(round + 1);
         setOffset(0);
-        await page.reload();
+        setSeen(null);
       }
       setFailure(error);
     } finally {

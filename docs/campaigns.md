@@ -947,7 +947,8 @@ shows stays.
   it. The button says the exact number, and that number is what it sends as `recipients`. If the API
   answers that it changed, the list is read again and the person confirms the new one.
 - **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
-  waits. Sending the same thing again starts from a copy, which keeps the audience.
+  waits. Sending the same thing again starts from a copy, which keeps the audience. If the API no
+  longer accepts that audience, the copy keeps the text and says that it has no recipients.
 
 ## Concurrency and retries
 

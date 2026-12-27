@@ -30,6 +30,12 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_DELIVERY_SENT,
 ];
 
+/** The audience can stop being usable after it was saved, and the API then refuses the whole copy. */
+const AUDIENCE_REFUSED: readonly (string | null)[] = [
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
+];
+
 const FAILED: Record<Action, MessageKey> = {
   save: "couldNotSaveCampaignEmail",
   approve: "couldNotApproveCampaignEmail",
@@ -123,15 +129,28 @@ export function useEmailActions(
         delivery.name,
         content.files,
       );
-      const changes = emailChanges(
-        { email: {}, files: content.files, audience: null },
-        audienceFits(content.audience) ? content : { ...content, audience: null },
-      );
-      const created =
-        Object.keys(changes).length > 0
-          ? await deliveriesApi.save(copy.current, copy.current.revision, changes)
-          : copy.current;
-      done(created, "campaignEmailCreated", "campaignEmailCopy");
+      const target = copy.current;
+      const fill = async (audience: EmailDraftContent["audience"]) => {
+        const changes = emailChanges(
+          { email: {}, files: content.files, audience: null },
+          { ...content, audience },
+        );
+        return Object.keys(changes).length > 0
+          ? deliveriesApi.save(target, target.revision, changes)
+          : target;
+      };
+      let created: CampaignDeliveryDetail;
+      try {
+        created = await fill(audienceFits(content.audience) ? content.audience : null);
+        done(created, "campaignEmailCreated", "campaignEmailCopy");
+      } catch (error) {
+        if (!AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
+        created = await fill(null);
+        storeDelivery(created);
+        toast.warning(t("campaignEmailCreatedWithoutAudience"), {
+          compactTitle: t("campaignEmailCopy"),
+        });
+      }
       if (!mounted.current) return;
       // The text is in the copy: leaving must not ask about unsaved changes.
       flushSync(() => draft.startFrom(delivery));
