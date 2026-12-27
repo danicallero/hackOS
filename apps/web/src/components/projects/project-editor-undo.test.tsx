@@ -98,6 +98,7 @@ describe("Undo pressed after leaving the project (#2120)", () => {
     await leave();
     await screen.click("button", text("undo"));
     await screen.shows(text("apiErrorForbidden"));
+    expect(project.submissionStatus).toBe("draft");
   });
 
   it("shows the earlier name in the page opened since then (H18)", async () => {

@@ -11,6 +11,7 @@ test("styles take their times and curves from the tokens", () => {
   assert.equal(css("a { transition: opacity .3s ease-out; }"), 2);
   assert.equal(css("a { transition-timing-function: cubic-bezier(0, 0, 1, 1) }"), 1);
   assert.equal(css("a { --enter: 120ms; }"), 1);
+  assert.equal(css("a { --enter:1.5s }"), 1);
   assert.equal(css("a { transition: all var(--motion-fast); }"), 1);
 });
 
@@ -37,6 +38,8 @@ test("classes take theirs from the tokens too", () => {
   assert.equal(code('<a className="transition" />'), 1);
   assert.equal(code('<a className="data-[state=open]:animate-in" />'), 1);
   assert.equal(code('<a className="transition-[opacity,height]" />'), 1);
+  assert.equal(code('<a className="transition-[margin-top_120ms]" />'), 1);
+  assert.equal(code('<a className="transition-[opacity,max-height]" />'), 0);
   assert.equal(code('<a className="motion-safe:animate-[hop_900ms_var(--ease-move)]" />'), 1);
 });
 
