@@ -3,6 +3,7 @@
 import {
   detectSections,
   type Section,
+  TV_NAME_EVERYONE_MAX,
   type TvConnectionEdge,
   type TvConnectionNode,
 } from "@hackos/shared/tv-connections";
@@ -20,6 +21,7 @@ import {
   type LabelCandidate,
   layoutGraph,
   linkAlpha,
+  linkWidth,
   nodeRadius,
   type Obstacle,
   type Positions,
@@ -354,7 +356,7 @@ export function ConnectionsGraph({
         sc.nodes.set(node.id, {
           x: p.x,
           y: p.y,
-          o: hubs && node.kind === "person" && !hubs.has(node.id) ? 0 : 0.92,
+          o: hubs && node.kind === "person" && !hubs.has(node.id) ? 0 : 1,
           s: 1,
           d: 0,
         });
@@ -372,7 +374,8 @@ export function ConnectionsGraph({
     }
     if (!first)
       for (const edge of edges)
-        if (!sc.edges.has(edgeKey(edge))) sc.edges.set(edgeKey(edge), { o: 0, w: 0.7 * unit });
+        if (!sc.edges.has(edgeKey(edge)))
+          sc.edges.set(edgeKey(edge), { o: 0, w: linkWidth(edges.length, false, unit) });
   }, [nodes, edges, world, adjacency, unit, width, height, hubs]);
 
   const history = useRef<{ cur: Snapshot; prev: Snapshot | null }>({
@@ -434,7 +437,7 @@ export function ConnectionsGraph({
       if (ghost || !w) to = { x: st.x, y: st.y, o: 0, s: 0.3, d: st.d };
       else if (!lit) {
         const quiet = hubs && el.dataset.company === undefined && !hubs.has(id);
-        to = { x: w.x, y: w.y, o: quiet ? 0 : 0.92, s: 1, d: 0 };
+        to = { x: w.x, y: w.y, o: quiet ? 0 : 1, s: 1, d: 0 };
       } else {
         const company = el.dataset.company !== undefined;
         const r = nodeRadius(degrees.get(id) ?? 0, company ? "company" : "person", unit);
@@ -488,7 +491,10 @@ export function ConnectionsGraph({
         : false;
       let es = sc.edges.get(key);
       if (!es) {
-        es = { o: Number(el.getAttribute("stroke-opacity")) || 0, w: (on ? 1.4 : 0.7) * unit };
+        es = {
+          o: Number(el.getAttribute("stroke-opacity")) || 0,
+          w: linkWidth(edges.length, on, unit),
+        };
         sc.edges.set(key, es);
       }
       const ghost = el.dataset.ghost !== undefined;
@@ -498,8 +504,13 @@ export function ConnectionsGraph({
             o:
               entryById.get(aId)?.to.o === 0 || entryById.get(bId)?.to.o === 0
                 ? 0
-                : linkAlpha(pd, lit ? (on ? "focus" : "dim") : "overview", companyDegree(aId, bId)),
-            w: (on ? 1.4 : 0.7) * unit,
+                : linkAlpha(
+                    pd,
+                    lit ? (on ? "focus" : "dim") : "overview",
+                    companyDegree(aId, bId),
+                    edges.length,
+                  ),
+            w: linkWidth(edges.length, on, unit),
           };
       edgeEntries.push({
         el,
@@ -656,7 +667,7 @@ export function ConnectionsGraph({
           x2={b.x}
           y2={b.y}
           stroke={palette.edge}
-          strokeWidth={now?.w ?? 0.7 * unit}
+          strokeWidth={now?.w ?? linkWidth(edges.length, false, unit)}
           vectorEffect="non-scaling-stroke"
           strokeOpacity={
             now?.o ??
@@ -664,6 +675,7 @@ export function ConnectionsGraph({
               personDegree(edge.source, edge.target),
               "overview",
               companyDegree(edge.source, edge.target),
+              edges.length,
             )
           }
         />
@@ -791,7 +803,14 @@ export function ConnectionsGraph({
     const em = ref.current ? Number.parseFloat(getComputedStyle(ref.current).fontSize) || 16 : 16;
     const fontSize = Math.max(20, em * 1.9);
     return {
-      labels: selectLabels(candidates, width, height, fontSize, shownSection ? 14 : 8, obstacles),
+      labels: selectLabels(
+        candidates,
+        width,
+        height,
+        fontSize,
+        shownSection ? 14 : candidates.length <= TV_NAME_EVERYONE_MAX ? TV_NAME_EVERYONE_MAX : 8,
+        obstacles,
+      ),
       fontSize,
     };
   }, [rest, shownSection, world, width, height, nodes, unit, ref, hubs, adjacency]);

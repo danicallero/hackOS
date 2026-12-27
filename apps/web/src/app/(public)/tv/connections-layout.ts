@@ -85,17 +85,27 @@ export function linkAlpha(
   personDegree: number,
   mode: "overview" | "focus" | "dim",
   companyDegree?: number,
+  totalEdges = Number.POSITIVE_INFINITY,
 ): number {
   const hub = Math.sqrt(Math.max(1, personDegree));
   if (companyDegree !== undefined) {
     // A sponsor has hundreds of spokes, so in the overview its ink is shared over its degree.
     if (mode === "dim") return 0.02;
     if (mode === "focus") return 0.4 / (1 + 0.05 * hub);
-    return Math.min(0.03, 3 / Math.max(1, companyDegree));
+    return Math.max(Math.min(0.03, 3 / Math.max(1, companyDegree)), sparseAlpha(totalEdges));
   }
   if (mode === "dim") return 0.06;
   if (mode === "focus") return 0.85 / (1 + 0.05 * hub);
-  return 0.2 / (1 + 0.2 * hub);
+  return Math.max(0.2 / (1 + 0.2 * hub), sparseAlpha(totalEdges));
+}
+
+/** Faint lines only add up to a shape when there are many of them; a few must read one by one. */
+const sparseAlpha = (totalEdges: number) => Math.min(0.8, 60 / Math.max(1, totalEdges));
+
+/** Screen pixels: the lines are drawn with `non-scaling-stroke`. */
+export function linkWidth(totalEdges: number, focused: boolean, unit: number): number {
+  const sparse = Math.min(3, Math.max(0.7, 24 / Math.sqrt(Math.max(1, totalEdges))));
+  return (focused ? Math.max(1.4, sparse) : sparse) * unit;
 }
 
 /** Runs a bounded simulation once; `previous` positions are only gently relaxed. */

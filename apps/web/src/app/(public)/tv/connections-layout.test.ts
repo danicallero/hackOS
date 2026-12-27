@@ -13,6 +13,7 @@ import {
   diffSnapshots,
   layoutGraph,
   linkAlpha,
+  linkWidth,
   nodeRadius,
   personRadius,
   placeCompanyAngles,
@@ -584,5 +585,15 @@ describe("spawnPoint", () => {
       y: 200,
     });
     expect(spawnPoint({ x: 300, y: 200 }, [{ x: Number.NaN, y: 1 }])).toEqual({ x: 300, y: 200 });
+  });
+});
+
+describe("links of a sparse graph", () => {
+  it("stay readable with a handful and fade back as they pile up", () => {
+    expect(linkAlpha(5, "overview", undefined, 8)).toBeGreaterThanOrEqual(0.8);
+    expect(linkAlpha(5, "overview", 4, 8)).toBeGreaterThanOrEqual(0.8);
+    expect(linkAlpha(5, "overview", 300, 24_000)).toBeLessThanOrEqual(0.01);
+    expect(linkWidth(8, false, 1)).toBeGreaterThanOrEqual(3);
+    expect(linkWidth(24_000, false, 1)).toBe(0.7);
   });
 });
