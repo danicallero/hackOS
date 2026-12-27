@@ -5,6 +5,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import {
   CAMPAIGN_FORMATS,
   type CampaignPublicFact,
+  type CampaignRenderRequest,
   type CampaignRenderResult,
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
@@ -14,13 +15,26 @@ import {
   type BrandRoots,
   BrandStage,
 } from "./brand/library.js";
-import type { RenderEngine } from "./engine.js";
+import { type EngineJob, EngineStoppedError, type RenderEngine } from "./engine.js";
 import { inputImage } from "./input-image.js";
 import { TEMPLATES } from "./templates/index.js";
 import type { CampaignTemplate } from "./templates/template.js";
 
 /** A request that can never render as given; retrying it is pointless. */
 export class RenderRequestError extends Error {}
+
+/** The render used up its time; another attempt would most likely use it up again. */
+export class RenderTimeoutError extends Error {}
+
+/** `survivors` are the PIDs of the render that could not be ended. */
+export class RenderCanceledError extends Error {
+  constructor(
+    readonly survivors: readonly number[],
+    options?: ErrorOptions,
+  ) {
+    super("The render was canceled", options);
+  }
+}
 
 export interface RenderOptions {
   engine: RenderEngine;
@@ -32,10 +46,31 @@ export interface RenderOptions {
   timeoutMs: number;
 }
 
+export interface RunOptions extends Pick<EngineJob, "onProgress" | "parallel"> {
+  /** Cancels the render; the timeout counts apart. */
+  signal?: AbortSignal;
+}
+
+/** A request already checked and composed: running it is all that is left. */
+export interface PreparedRender {
+  request: CampaignRenderRequest;
+  template: CampaignRenderResult["template"];
+  run(options?: RunOptions): Promise<CampaignRenderResult>;
+}
+
 export async function renderCampaign(
   input: unknown,
-  { engine, brand, brandRoots, images: imagePaths, outPath, timeoutMs }: RenderOptions,
+  options: RenderOptions,
 ): Promise<CampaignRenderResult> {
+  const render = await prepareRender(input, options);
+  return render.run();
+}
+
+/** Throws whatever is wrong with the request, without writing or starting anything. */
+export async function prepareRender(
+  input: unknown,
+  { engine, brand, brandRoots, images: imagePaths, outPath, timeoutMs }: RenderOptions,
+): Promise<PreparedRender> {
   const parsed = campaignRenderRequestSchema.safeParse(input);
   if (!parsed.success) throw new RenderRequestError(parsed.error.message);
   const request = parsed.data;
@@ -60,41 +95,75 @@ export async function renderCampaign(
     images,
     brand: stage,
   });
-  await mkdir(dirname(target), { recursive: true });
-  // Next to the output, not in the system temp folder: renders write hundreds of MB of
-  // frames and the hosts keep /tmp small.
-  const projectDir = await mkdtemp(join(dirname(target), ".render-"));
-  let assets: CampaignRenderResult["assets"];
-  try {
-    await writeFile(join(projectDir, "index.html"), html);
-    assets = await stage.copyTo(projectDir);
-    await engine.render(
-      {
-        projectDir,
-        output: request.output,
-        outPath: target,
-        stillAtSeconds: template.stillAtSeconds,
-      },
-      AbortSignal.timeout(timeoutMs),
-    );
-  } finally {
-    // Windows frees the files of a process a moment after it has ended.
-    await rm(projectDir, { recursive: true, force: true, maxRetries: 10 });
-  }
+  stage.checkFiles();
+  const identity = { id: template.id, version: template.version };
 
   return {
     request,
-    template: { id: template.id, version: template.version },
-    brand: brand.id,
-    assets,
-    engine: { name: engine.name, version: engine.version },
-    width: format.width,
-    height: format.height,
-    durationSeconds: request.output === "mp4" ? template.durationSeconds : null,
-    bytes: (await stat(target)).size,
-    sha256: await sha256Of(target),
-    path: target,
+    template: identity,
+    async run({ signal, onProgress, parallel } = {}) {
+      await mkdir(dirname(target), { recursive: true });
+      // Next to the output, not in the system temp folder: renders write hundreds of MB of
+      // frames and the hosts keep /tmp small.
+      const projectDir = await mkdtemp(join(dirname(target), ".render-"));
+      let assets: CampaignRenderResult["assets"];
+      try {
+        await writeFile(join(projectDir, "index.html"), html);
+        assets = await stage.copyTo(projectDir);
+        await renderInTime(
+          engine,
+          {
+            projectDir,
+            output: request.output,
+            outPath: target,
+            stillAtSeconds: template.stillAtSeconds,
+            onProgress,
+            parallel,
+          },
+          timeoutMs,
+          signal,
+        );
+      } finally {
+        // Windows frees the files of a process a moment after it has ended.
+        await rm(projectDir, { recursive: true, force: true, maxRetries: 10 });
+      }
+
+      return {
+        request,
+        template: identity,
+        brand: brand.id,
+        assets,
+        engine: { name: engine.name, version: engine.version },
+        width: format.width,
+        height: format.height,
+        durationSeconds: request.output === "mp4" ? template.durationSeconds : null,
+        bytes: (await stat(target)).size,
+        sha256: await sha256Of(target),
+        path: target,
+      };
+    },
   };
+}
+
+async function renderInTime(
+  engine: RenderEngine,
+  job: EngineJob,
+  timeoutMs: number,
+  canceled: AbortSignal | undefined,
+): Promise<void> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  try {
+    await engine.render(job, canceled ? AbortSignal.any([canceled, timeout]) : timeout);
+  } catch (error) {
+    if (canceled?.aborted) {
+      const survivors = error instanceof EngineStoppedError ? error.survivors : [];
+      throw new RenderCanceledError(survivors, { cause: error });
+    }
+    if (timeout.aborted && error instanceof Error) {
+      throw new RenderTimeoutError(error.message, { cause: error });
+    }
+    throw error;
+  }
 }
 
 /** A blank field is one left out: a template would draw an empty shape for it. */

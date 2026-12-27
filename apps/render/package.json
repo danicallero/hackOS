@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "render": "tsx src/cli.ts",
+    "batch": "tsx src/batch-cli.ts",
     "brand:check": "tsx src/brand-check.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
