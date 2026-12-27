@@ -63,6 +63,15 @@ export function formatEventTime(
   return formatClock(value, timeZone, locale, options);
 }
 
+/** The two halves of "on Sunday 9 at 10:00", in the event's time. */
+export const eventMoment = (locale: string) => ({
+  clock: (instant: string) =>
+    formatEventTime(instant, locale, { hour: "2-digit", minute: "2-digit" }),
+  // Together, some languages put the number first: "9 Sunday".
+  day: (instant: string) =>
+    `${formatEventTime(instant, locale, { weekday: "long" })} ${formatEventTime(instant, locale, { day: "numeric" })}`,
+});
+
 export function eventDayKey(
   value: string | number | Date,
   timeZone: string = getEventTimeZone(),

@@ -30,6 +30,7 @@ import { NoResultsState } from "@/components/no-results-state";
 import { PaneNativeStack } from "@/components/pane-native-stack";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { useSavedTranslationReview } from "@/components/saved-translation-review";
 import { ScheduleDetailScreen } from "@/components/schedule-detail-screen";
 import { useScheduleFilterMenu } from "@/components/schedule-filter-menu";
 import {
@@ -58,7 +59,7 @@ import { ApiError } from "@/lib/api";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { filterMenuBarItem, type PaneBarItem, withBarGaps } from "@/lib/pane-header-items";
+import { filterBarItems, type PaneBarItem, withBarGaps } from "@/lib/pane-header-items";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import {
   type AdminScheduleItem,
@@ -475,9 +476,11 @@ export default function ScheduleScreen() {
     return result;
   }
 
+  const translations = useSavedTranslationReview(() => void load());
   function finishFormSave(updated: AdminScheduleItem) {
     setData((current) => upsertScheduleItem(current, updated));
     setFormTarget(null);
+    translations.offer(updated);
   }
 
   function finishFormDelete(id: number) {
@@ -512,8 +515,8 @@ export default function ScheduleScreen() {
   }, [twoPane, selectedVisible, firstItemId, selectNonce]);
   const listOptions = useMemo(() => fixedScrollHeaderOptions(t("tabSchedule")), [t]);
   const listItems = useMemo(
-    () => [
-      filterMenuBarItem({
+    () =>
+      filterBarItems({
         accessibilityLabel: scheduleFilter.accessibilityLabel,
         active: scheduleFilter.active,
         onSelect: scheduleFilter.onSelect,
@@ -523,7 +526,6 @@ export default function ScheduleScreen() {
           selected: row.selected,
         })),
       }),
-    ],
     [scheduleFilter],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
@@ -873,6 +875,7 @@ export default function ScheduleScreen() {
           onSubmit={submitForm}
         />
       ) : null}
+      {translations.review}
     </View>
   );
 }

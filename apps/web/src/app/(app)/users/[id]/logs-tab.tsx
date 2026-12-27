@@ -25,15 +25,15 @@ export function LogsTab({ userId }: { userId: number }) {
   const { t } = useLocale();
   const canAudit = useCan(CAPABILITIES.AUDIT_READ);
   const [relation, setRelation] = useState<Relation>("");
-  const [actorQuery, setActorQuery] = useState("");
+  const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
-  const debouncedActor = useDebouncedValue(actorQuery, SEARCH_DEBOUNCE_MS);
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
 
   const query = {
     userId: relation === "" ? userId : undefined,
     subjectUserId: relation === "about" ? userId : undefined,
     actorId: relation === "by" ? userId : undefined,
-    actorQuery: debouncedActor.trim() || undefined,
+    search: debouncedSearch.trim() || undefined,
     limit: LIMIT,
     offset,
   };
@@ -54,7 +54,7 @@ export function LogsTab({ userId }: { userId: number }) {
     );
   }
 
-  const filtered = Boolean(relation || actorQuery.trim());
+  const filtered = Boolean(relation || search.trim());
   const filters: FilterDefinition[] = [
     {
       id: "relation",
@@ -78,12 +78,12 @@ export function LogsTab({ userId }: { userId: number }) {
     <div className="space-y-4">
       <ListToolbar
         search={{
-          id: "user-audit-actor",
-          label: t("auditSearchActor"),
-          placeholder: t("auditSearchActor"),
-          value: actorQuery,
+          id: "user-audit-search",
+          label: t("auditSearch"),
+          placeholder: t("auditSearch"),
+          value: search,
           onValueChange: (value) => {
-            setActorQuery(value);
+            setSearch(value);
             setOffset(0);
           },
         }}
@@ -91,6 +91,7 @@ export function LogsTab({ userId }: { userId: number }) {
       />
       <AuditTable
         items={data?.items ?? []}
+        names={data?.names}
         total={data?.total ?? 0}
         offset={offset}
         limit={LIMIT}
@@ -107,7 +108,7 @@ export function LogsTab({ userId }: { userId: number }) {
           active: filtered,
           onClear: () => {
             setRelation("");
-            setActorQuery("");
+            setSearch("");
             setOffset(0);
           },
         }}

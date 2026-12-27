@@ -334,15 +334,15 @@ describe("challenge ranking on the TV board", () => {
       `INSERT INTO enterprises (name) VALUES ($1) RETURNING id`,
       [`tv-enterprise-${crypto.randomUUID()}`],
     );
-    const { rows: sponsors } = await pool.query(
-      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-      [enterprises[0].id, ownerId],
-    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprises[0].id,
+      ownerId,
+    ]);
     const challenge = async (title: string, mandatory: boolean) =>
       (
         await pool.query(
-          `INSERT INTO challenges (author, title, mandatory) VALUES ($1, $2, $3) RETURNING id`,
-          [sponsors[0].id, title, mandatory],
+          `INSERT INTO challenges (enterprise_id, title, mandatory) VALUES ($1, $2, $3) RETURNING id`,
+          [enterprises[0].id, title, mandatory],
         )
       ).rows[0].id as number;
     const sponsorA = await challenge("Sponsor A", false);

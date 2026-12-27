@@ -2,7 +2,12 @@ import { expect, it } from "vitest";
 import { resolveAuditActor } from "../src/lib/audit-actor.js";
 import { runWithRequestContext } from "../src/runtime/request-context.js";
 
-const entry = { actorId: 42, entityType: "user", entityId: 42, action: "updated" };
+const entry = {
+  actorId: 42,
+  entityType: "user",
+  entityId: 42,
+  action: "profile_update",
+} as const;
 // H53: a subject id is never stronger evidence than the authenticated operator.
 it("attributes a request to its verified operator rather than its target", () => {
   const resolved = runWithRequestContext({ getActorId: () => 7 }, () => resolveAuditActor(entry));

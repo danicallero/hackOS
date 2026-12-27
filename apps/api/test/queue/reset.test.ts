@@ -216,8 +216,6 @@ describe("POST /api/queue/admin/reset", () => {
       "judging_session",
       "challenge_winners",
       "enterprise_judges",
-      "room_queue_groups",
-      "room_enterprises",
     ];
     for (const table of emptyTables) {
       const { rows } = await pool.query(`SELECT count(*)::int AS count FROM ${table}`);
@@ -236,12 +234,14 @@ describe("POST /api/queue/admin/reset", () => {
     expect(challenges[1].title).toMatch(/^Challenge 2 /);
     expect(challenges.every((row) => row.group_members === 1)).toBe(true);
 
-    const roomState = (
-      await pool.query(`SELECT * FROM room_queue_state WHERE room_id = $1`, [roomId])
-    ).rows[0];
-    expect(roomState).toMatchObject({
+    const room = (await pool.query(`SELECT * FROM rooms WHERE id = $1`, [roomId])).rows[0];
+    expect(room).toMatchObject({
       is_paused: true,
-      max_in_waiting_area: 2,
+      enterprise_id: null,
+      enterprise_assigned_at: null,
+      queue_group_id: null,
+      queue_assigned_at: null,
+      max_in_waiting_area: null,
     });
     const settings = (await pool.query(`SELECT * FROM queue_settings WHERE id = 1`)).rows[0];
     expect(settings).toMatchObject({

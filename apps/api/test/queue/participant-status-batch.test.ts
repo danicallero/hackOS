@@ -1,5 +1,5 @@
 import "./env.js";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { countQueries, createUser, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
@@ -7,11 +7,14 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  judgingStartsIn,
 } from "./fixtures.js";
 
 /** #966 */
 
 useTestApp();
+
+beforeEach(() => judgingStartsIn(-60));
 
 describe("participantQueueStatusesMany", () => {
   it("matches the per-user read for users in mixed states", async () => {
