@@ -54,7 +54,7 @@ describe("1050 drop previous release schema (H12, H44, H59, #2045)", () => {
           AND prosrc ~ '\\mauthor\\M|sponsor_id|sponsor_activity_versions|enterprise_invite_link'`,
     );
     expect(rows).toEqual([]);
-    await client.query("UPDATE editions SET status = 'open', closed_at = NULL WHERE is_current");
+    await client.query("UPDATE editions SET status = 'active', closed_at = NULL WHERE is_current");
     await client.query(
       "INSERT INTO challenges (enterprise_id, title) SELECT id, 'Another' FROM enterprises",
     );
