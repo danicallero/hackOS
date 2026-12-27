@@ -19,7 +19,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+} from "react-native-reanimated";
 import { type ActivityAction, ActivityActions } from "@/components/activity-actions";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ActivityStatus } from "@/components/activity-status";
@@ -31,7 +35,7 @@ import { MarkdownText } from "@/components/markdown-text";
 import { Section, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { PageSection, SectionTitle } from "@/components/page-section";
-import { usePageTop } from "@/components/page-title";
+import { scrolledEdgeProgress, useBarBandHeight, usePageTop } from "@/components/page-title";
 import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
 import { ProfileRow, ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -46,6 +50,7 @@ import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { StatTile, StatTiles } from "@/components/stat-tile";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
 import { alert } from "@/lib/alert";
@@ -403,6 +408,8 @@ export function ScheduleDetailScreen({
   // The mark scrolls with the content but is drawn in the pane-wide backdrop, so it reaches the same edges as the wash.
   const heroScroll = useSharedValue(0);
   const heroStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -heroScroll.value }] }));
+  const bandHeight = useBarBandHeight();
+  const heroBand = useDerivedValue(() => scrolledEdgeProgress(heroScroll.value));
   const bleedPadding = bleed > 0 ? bleed + PANE_BLEED_OVERSHOOT : 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneRootOptions = useMemo(
@@ -790,6 +797,21 @@ export function ScheduleDetailScreen({
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, heroStyle]}>
               <ActivityHero dark={dark} type={detailItem.type} />
             </Animated.View>
+            {/* The page's own band stops with the stack, short of the pane's edges. */}
+            <TopEdgeBlur
+              strong
+              painted
+              height={bandHeight}
+              progress={heroBand}
+              backdrop={
+                <>
+                  <ActivityBackdrop dark={dark} type={detailItem.type} />
+                  <Animated.View style={[StyleSheet.absoluteFill, heroStyle]}>
+                    <ActivityHero dark={dark} showSymbol={false} type={detailItem.type} />
+                  </Animated.View>
+                </>
+              }
+            />
           </SideBleed>
         </View>
       ) : null}

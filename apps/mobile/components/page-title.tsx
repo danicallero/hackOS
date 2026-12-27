@@ -18,6 +18,17 @@ import { colors, SCREEN_TITLE, space, type } from "@/theme";
 import type { ReadingColumn } from "@/theme/layout-participant";
 import { MIN_TARGET, zIndex } from "@/theme/tokens";
 
+/** H55: how much of the band under a bar title shows at this scroll. */
+export function scrolledEdgeProgress(offset: number) {
+  "worklet";
+  return Math.min(1, Math.max(0, (offset - 8) / 8));
+}
+
+/** H55: the band under a bar title, for a wash that a screen draws outside its page. */
+export function useBarBandHeight() {
+  return useBarTitleTop() + BAR_ROW_HEIGHT + space.xxl;
+}
+
 /** From the top safe area to the content of a page, clear of the bar's buttons. */
 export const PAGE_TOP_GAP = 56;
 
@@ -208,7 +219,7 @@ export function PageBarTitle({
 >) {
   const { besideBarItems, column, end } = props;
   const { inBar, scrollY } = page;
-  const scrolledEdge = useDerivedValue(() => Math.min(1, Math.max(0, (scrollY.value - 8) / 8)));
+  const scrolledEdge = useDerivedValue(() => scrolledEdgeProgress(scrollY.value));
   return (
     <>
       {page.scrolled ? (
