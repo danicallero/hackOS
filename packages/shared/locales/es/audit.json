@@ -586,7 +586,11 @@
       "test_requested": "{actor} envió una prueba del correo {thing}",
       "recipients_viewed": "{actor} miró quién recibe el correo {thing}",
       "send_started": "{actor} envió el correo {thing}",
-      "send_stopped": "{actor} detuvo el envío del correo {thing}"
+      "send_stopped": "{actor} detuvo el envío del correo {thing}",
+      "send_scheduled": "{actor} programó el correo {thing}",
+      "send_rescheduled": "{actor} cambió la hora del correo {thing}",
+      "send_schedule_canceled": "{actor} canceló el envío programado del correo {thing}",
+      "send_schedule_failed": "El envío programado del correo {thing} no salió"
     }
   },
   "self": {

@@ -6,6 +6,8 @@ import { registerCampaignPieceRoutes } from "./piece-routes.js";
 import { registerCampaignRenderRoutes } from "./render-routes.js";
 import { scheduleCampaignRenders } from "./render-worker.js";
 import { registerCampaignRoutes } from "./routes.js";
+import { registerCampaignScheduledSendRoutes } from "./scheduled-send-routes.js";
+import { scheduleCampaignScheduledSends } from "./scheduled-send-worker.js";
 import { registerCampaignSendRoutes } from "./send-routes.js";
 
 export async function registerCampaignsModule(app: FastifyInstance): Promise<void> {
@@ -16,5 +18,7 @@ export async function registerCampaignsModule(app: FastifyInstance): Promise<voi
   registerCampaignDeliveryRoutes(app);
   registerCampaignEmailRoutes(app);
   registerCampaignSendRoutes(app);
+  registerCampaignScheduledSendRoutes(app);
   await scheduleCampaignRenders();
+  await scheduleCampaignScheduledSends();
 }
