@@ -9,7 +9,12 @@ import type { Question } from "@hackos/shared/questions";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId, useRef, useState } from "react";
-import { BuilderList, BuilderRowMenu } from "@/components/common/builder-row";
+import {
+  BuilderList,
+  BuilderRowMenu,
+  closeForDrag,
+  rowUnderPointer,
+} from "@/components/common/builder-row";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { SortableArea } from "@/components/common/sortable-area";
@@ -211,7 +216,11 @@ function CriteriaTable({
 
   return (
     <div className="space-y-2">
-      <SortableArea onDragEnd={reorder}>
+      <SortableArea
+        modifiers={[rowUnderPointer]}
+        onDragStart={(event) => closeForDrag(event, () => setOpenKey(null))}
+        onDragEnd={reorder}
+      >
         <BuilderList>
           <div
             aria-hidden="true"
@@ -318,7 +327,7 @@ function CriterionRow({
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be the grid its columns need.
-    <div role="group" aria-label={name} className="bg-background">
+    <div role="group" aria-label={name} data-builder-item="" className="bg-background">
       <div className={cn(rowGrid(weighted), "py-2")}>
         {dragHandle}
         <MultilingualInput
@@ -398,6 +407,7 @@ function CriterionRow({
         </div>
         <div className="col-start-3 row-start-1 flex justify-end @3xl:col-auto @3xl:row-auto">
           <IconButton
+            data-builder-toggle=""
             variant="ghost"
             label={t("criterionSettings", { name })}
             aria-expanded={open}
