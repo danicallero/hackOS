@@ -245,8 +245,8 @@ export interface CampaignScheduledSend {
   finishedAt: string | null;
 }
 
-/** Up to this many people more or fewer is never a surprise, however small the audience. */
-const AUDIENCE_USUAL_CHANGE = 50;
+/** In a handful of people half is one or two, and that many come and go any day. */
+const AUDIENCE_USUAL_CHANGE = 5;
 
 /**
  * Whether so many people is no longer what somebody confirmed when they scheduled an email. People

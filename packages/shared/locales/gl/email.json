@@ -151,7 +151,7 @@
     "campaign": {
       "scheduleFailed": {
         "subject": "O correo programado «{{deliveryName}}» non se enviou",
-        "body": "Non saíu á súa hora. Abre a campaña en hackOS para ver o motivo e volve programalo ou envíao agora."
+        "body": "{{reason}}\n\nAbre a campaña en hackOS para volver programalo ou envialo agora."
       }
     },
     "helpdesk": {

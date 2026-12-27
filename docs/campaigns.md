@@ -769,14 +769,14 @@ that is due it checks everything again and calls `startSend`:
 4. The audience is **the one of that moment**, not the one of when it was scheduled: people join and
    leave, and the consent of each one is what counts. The confirmed number is only there to notice
    a surprise. It fails with `campaign_send_recipients_changed` if there is nobody, or if the number
-   differs from the confirmed one by more than half of it **and** by more than 50 people. With 100
-   confirmed, it goes out to anything from 50 to 150.
+   differs from the confirmed one by more than half of it **and** by more than 5 people. With 100
+   confirmed, it goes out to anything from 50 to 150; with 4, to anything from 1 to 9.
 
 A schedule does not wait for its time to fail when the edition closes or the account behind it is
 removed: it ends within seconds, so reopening the edition does not send anything by surprise.
 
 **A failure is final.** It is not tried again: the person who scheduled it gets a notice (category
-`campaigns`, template `campaign.scheduleFailed`), or everyone with `campaigns:send` if that person
+`campaigns`, template `campaign.scheduleFailed`) that says the reason, or everyone with `campaigns:send` if that person
 cannot send any more. Only an unexpected error, such as a lost database connection, is tried
 again on the next tick, until the 15 minutes end.
 

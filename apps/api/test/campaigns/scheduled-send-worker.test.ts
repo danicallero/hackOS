@@ -191,8 +191,9 @@ describe("a schedule that cannot start (H52, H53, H54, #1420)", () => {
     const [row] = await outbox();
     expect(row).toMatchObject({
       payload: {
-        ...{ template: "campaign.scheduleFailed", vars: { deliveryName: "Post" } },
         ...{ campaignId: context.id, deliveryId: context.deliveryId },
+        template: "campaign.scheduleFailed",
+        vars: { deliveryName: "Post", reasonCode: "campaign_delivery_not_ready" },
       },
     });
   });
@@ -289,12 +290,17 @@ describe("a schedule that cannot start (H52, H53, H54, #1420)", () => {
     await expectFailure(context, "campaign_schedule_unauthorized", [reviewer]);
   });
 
-  it("writes the notice in every language", () => {
-    const payload = { template: "campaign.scheduleFailed", vars: { deliveryName: "Launch" } };
+  it.each([
+    "campaign_schedule_missed",
+    "a_code_without_copy",
+  ])("writes the notice in every language with its reason: %s", (reasonCode) => {
+    const vars = { deliveryName: "Launch", reasonCode };
+    const payload = { template: "campaign.scheduleFailed", vars };
     const subjects = LANGS.map((language) => {
       const { subject, text } = renderEmailTemplate(payload, language);
       expect(subject).toContain("Launch");
-      expect(`${subject}${text}`).not.toContain("{{");
+      expect(`${subject}${text}`).not.toMatch(/\{\{|apiError|undefined/);
+      expect(text).toBe(text.trim());
       return subject;
     });
     expect(new Set(subjects).size).toBe(LANGS.length);
@@ -318,11 +324,13 @@ describe("an audience that is not the confirmed one (H51, #1420)", () => {
     await expectFailure(empty, "campaign_send_recipients_changed", [empty.sender]);
   });
 
-  it("is more than a half and more than 50 people away", () => {
+  it("is more than a half and more than 5 people away", () => {
     const usual = [
       ...[
-        [1, 51],
-        [51, 1],
+        [1, 6],
+        [6, 1],
+        [40, 60],
+        [40, 20],
         [100, 150],
         [100, 50],
         [1000, 1500],
@@ -331,8 +339,10 @@ describe("an audience that is not the confirmed one (H51, #1420)", () => {
     ] as const;
     const surprising = [
       ...[
-        [1, 52],
-        [52, 1],
+        [1, 7],
+        [7, 1],
+        [40, 61],
+        [40, 19],
         [100, 151],
         [100, 49],
         [1000, 1501],
