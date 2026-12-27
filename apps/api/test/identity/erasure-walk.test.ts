@@ -158,7 +158,24 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
     await c.query(`INSERT INTO announcements (title, body, author_id) VALUES ('t', 'b', $1)`, [
       userId,
     ]);
-    await c.query(`INSERT INTO campaigns (name, created_by) VALUES ('c', $1)`, [userId]);
+    await c.query(
+      `WITH campaign AS (
+         INSERT INTO campaigns (name, created_by) VALUES ('c', $1) RETURNING id
+       ), asset AS (
+         INSERT INTO campaign_assets (campaign_id, origin, kind, mime_type, size_bytes, width,
+                                      height, sha256, file_name, storage_key, created_by)
+         SELECT id, 'uploaded', 'image', 'image/png', 1, 1, 1, repeat('0', 64), 'a.png',
+                'campaigns/' || id || '/seed', $1
+           FROM campaign
+       ), piece AS (
+         INSERT INTO campaign_pieces (campaign_id, name, template_id)
+         SELECT id, 'p', 'sample' FROM campaign RETURNING id
+       )
+       INSERT INTO campaign_piece_versions
+         (piece_id, number, template_id, template_version, content, created_by)
+       SELECT id, 1, 'sample', 1, '{}', $1 FROM piece`,
+      [userId],
+    );
     await c.query(
       `INSERT INTO certificate_approvals (user_id, certified_hours, reason, approved_by)
        VALUES ($1, 12, 'seeded', $2)`,
@@ -278,6 +295,8 @@ describe("erasure walk across editions (H54)", () => {
       "activity_logs",
       "activity_rsvps",
       "campaigns",
+      "campaign_piece_versions",
+      "campaign_assets",
     ]) {
       expect(before, table).toContain(table);
     }

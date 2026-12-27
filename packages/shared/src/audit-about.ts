@@ -88,6 +88,7 @@ const OWN_REF: Record<string, readonly [AuditSlot, AuditRefKind]> = {
   help_topic: ["thing", "topic"],
   sponsor_activity: ["thing", "talk"],
   campaign: ["thing", "campaign"],
+  campaign_piece: ["thing", "campaignPiece"],
   university: ["thing", "university"],
   university_degree: ["thing", "degree"],
   food_intolerance: ["thing", "intolerance"],
@@ -122,6 +123,7 @@ const PAYLOAD_REFS: readonly (readonly [AuditSlot, AuditRefKind, readonly string
   ["company", "company", ["enterpriseId"]],
   ["application", "application", ["applicationId"]],
   ["activity", "activity", ["activityId"]],
+  ["thing", "campaign", ["campaignId"]],
 ];
 
 function byFieldName(value: unknown): AuditData {

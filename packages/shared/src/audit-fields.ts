@@ -38,6 +38,7 @@ export const AUDIT_REF_KINDS = [
   "library",
   "answer",
   "campaign",
+  "campaignPiece",
 ] as const;
 export type AuditRefKind = (typeof AUDIT_REF_KINDS)[number];
 
@@ -316,5 +317,7 @@ export const AUDIT_FIELDS = {
   languages: "list",
   campaignId: "campaign",
   objective: "long",
+  pieceId: "campaignPiece",
+  version: "number",
 } as const satisfies Record<string, AuditFieldType>;
 export type AuditField = keyof typeof AUDIT_FIELDS;

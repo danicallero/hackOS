@@ -556,6 +556,20 @@
       "updated": "{actor} edited the campaign {thing}",
       "archived": "{actor} archived the campaign {thing}",
       "restored": "{actor} restored the campaign {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} created the piece {thing}",
+      "updated": "{actor} edited the piece {thing}",
+      "version_saved": "{actor} saved a version of the piece {thing}",
+      "archived": "{actor} archived the piece {thing}",
+      "restored": "{actor} restored the piece {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} uploaded a file to the campaign {thing}",
+      "generated": "{actor} generated a file of the campaign {thing}",
+      "archived": "{actor} archived a file of the campaign {thing}",
+      "restored": "{actor} restored a file of the campaign {thing}",
+      "deleted": "{actor} deleted a file of the campaign {thing}"
     }
   },
   "self": {
@@ -1036,7 +1050,9 @@
     "mode": "View",
     "languages": "Languages",
     "campaignId": "Campaign",
-    "objective": "Objective"
+    "objective": "Objective",
+    "pieceId": "Piece",
+    "version": "Version"
   },
   "values": {
     "draft": "draft",

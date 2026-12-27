@@ -77,6 +77,7 @@ const SOURCES: Record<AuditRefKind, NameSource> = {
   },
   talk: { table: "sponsor_activities", name: "x.title" },
   campaign: { table: "campaigns", name: "x.name" },
+  campaignPiece: { table: "campaign_pieces", name: "x.name" },
   question: { table: PROJECT_QUESTIONS, name: "x.name", id: "key" },
   library: { table: ANSWER_LISTS, name: "x.name", id: "key" },
   answer: { table: "form_library_values", name: "x.name" },
