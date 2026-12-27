@@ -87,12 +87,50 @@ describe("renderCampaign", () => {
     ["an unknown field", { fields: { title: "a", sponsor: "b" } }, "has no field sponsor"],
     ["a missing required field", { fields: { title: "  " } }, "needs title"],
     ["an invalid format", { format: "banner" }, "format"],
+    [
+      "a field longer than the template allows",
+      { template: "announcement", fields: { headline: "a".repeat(41) } },
+      "fewer characters in headline (40)",
+    ],
+    ...["0", "-3", "03", "1.5", "3 ", "tres", "1000"].map((number): [string, object, string] => [
+      `"${number}" as what is left`,
+      { template: "countdown", fields: { number, after: "días" } },
+      "a whole number from 1 to 999 in number",
+    ]),
   ])("refuses %s before starting the engine", async (_, change, message) => {
     const attempt = renderCampaign(
       { ...request, ...change },
       { ...brand, engine, outPath: join(dir, "x.png"), timeoutMs: 1000 },
     );
     await expect(attempt).rejects.toThrow(RenderRequestError);
+    await expect(attempt).rejects.toThrow(message);
+    expect(engine.jobs).toEqual([]);
+  });
+
+  it("refuses an image the template does not take", async () => {
+    const attempt = renderCampaign(request, {
+      ...brand,
+      engine,
+      images: { photo: join(dir, "photo.png") },
+      outPath: join(dir, "x.png"),
+      timeoutMs: 1000,
+    });
+    await expect(attempt).rejects.toThrow('Template "sample" has no image photo');
+    expect(engine.jobs).toEqual([]);
+  });
+
+  it.each([
+    ["no logo", {}, {}, "needs image logo"],
+    ["an unknown surface", { logoSurface: "red" }, {}, "takes light or dark in logoSurface"],
+  ])("refuses a sponsor piece with %s", async (_, extra, images, message) => {
+    const attempt = renderCampaign(
+      {
+        ...request,
+        template: "sponsor",
+        fields: { headline: "Benvido!", sponsor: "Nimbora", ...extra },
+      },
+      { ...brand, engine, images, outPath: join(dir, "x.png"), timeoutMs: 1000 },
+    );
     await expect(attempt).rejects.toThrow(message);
     expect(engine.jobs).toEqual([]);
   });

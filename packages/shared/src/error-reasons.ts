@@ -192,6 +192,10 @@ export const ERROR_REASONS = {
   EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
   /** 400: the email source is nested too deeply or has too many elements (H52). */
   EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
+  /** 404: no such campaign in the viewed edition (#1420). */
+  CAMPAIGN_NOT_FOUND: "campaign_not_found",
+  /** 409: an archived campaign is read-only until it is restored (#1420). */
+  CAMPAIGN_ARCHIVED: "campaign_archived",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
