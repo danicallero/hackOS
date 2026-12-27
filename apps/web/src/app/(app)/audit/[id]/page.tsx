@@ -9,7 +9,6 @@ import {
   auditGivenReason,
   auditSentence,
   auditSentenceText,
-  isAuditUnchanged,
 } from "@hackos/shared/audit-sentence";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import Link from "next/link";
@@ -181,7 +180,6 @@ export default function AuditEntryPage() {
         </PropertyList>
       )}
 
-      {isAuditUnchanged(entry) && <p className="text-sm">{t("auditNothingChanged")}</p>}
       <AuditChanges row={entry} reader={reader} />
 
       {entry.related.length > 0 && (

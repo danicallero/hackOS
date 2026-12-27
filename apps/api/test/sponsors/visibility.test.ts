@@ -11,15 +11,15 @@ async function company(name: string, rep: number) {
     name,
   ]);
   const enterpriseId = Number(rows[0].id);
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterpriseId, rep],
-  );
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterpriseId,
+    rep,
+  ]);
   const challenge = await pool.query(
-    `INSERT INTO challenges (author, title, description, criteria, prizes, judging_panel_criteria)
+    `INSERT INTO challenges (enterprise_id, title, description, criteria, prizes, judging_panel_criteria)
      VALUES ($1, $2, 'Build it', 'Originality', $3, $4) RETURNING id`,
     [
-      sponsor.rows[0].id,
+      enterpriseId,
       `${name} challenge`,
       JSON.stringify([{ name: `${name} prize`, link: "https://example.com/prize" }]),
       JSON.stringify([{ key: "secret", type: "text", label: "Secret rubric" }]),
@@ -31,7 +31,6 @@ async function company(name: string, rep: number) {
   );
   return {
     id: enterpriseId,
-    sponsorId: Number(sponsor.rows[0].id),
     challengeId: Number(challenge.rows[0].id),
     merchId: Number(merch.rows[0].id),
   };
