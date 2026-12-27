@@ -61,7 +61,9 @@ Screens are read-only, unattended and viewed from across a room.
   at a time with its names and companies, the rest faded; there is no caption. Never hover, focus or roam. Labels are collision-free and capped,
   node positions stay stable between refreshes, the tour pauses while the page
   is hidden, and `prefers-reduced-motion` steps without animating. All
-  people share one color and are sized strongly by degree; companies are their
+  people share one color and are sized strongly by degree; links must read from across the
+  room at any size; with few people the best connected one sits in the middle and
+  nothing is stretched to the edges; companies are their
   logo (negative variant on dark, a cream plate with the name as fallback). The
   canvas is always the brand ink.
 - **TV motion tokens.** Transitions use `--tv-motion-*` and `--tv-ease-*`
