@@ -37,7 +37,12 @@ const overwrite = z.object({ id, allow: z.string(), deny: z.string() });
 export const discordAnswers = {
   me: z.object({ id, username: z.string() }),
   application: z.object({
+    id,
     verify_key: z.string(),
+    redirect_uris: z
+      .array(z.string())
+      .nullish()
+      .transform((list) => list ?? []),
     interactions_endpoint_url: z.string().nullish(),
   }),
   servers: z.array(z.object({ id, name: z.string() })),
@@ -189,15 +194,6 @@ export function createDiscordApi(settings: DiscordSettings) {
     /** What is already gone counts as removed. */
     async remove(operation: string, path: string): Promise<void> {
       await ask(operation, "provider_unavailable", { method: "DELETE", path, timeoutMs });
-    },
-
-    /** A message that is not a campaign's post. */
-    async send(path: string, message: object): Promise<{ id: string }> {
-      const body = JSON.stringify(message);
-      const answer = await ask("send", "provider_unavailable", {
-        ...{ method: "POST", path, body, timeoutMs },
-      });
-      return understood("send", discordAnswers.created, answer, "provider_unavailable");
     },
 
     async create(path: string, body: FormData): Promise<{ id: string }> {

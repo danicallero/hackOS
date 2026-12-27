@@ -8,7 +8,7 @@ import {
 import { SocialProviderError } from "./provider.js";
 
 /** https://docs.discord.com/developers/topics/permissions */
-const ADMINISTRATOR = 1n << 3n;
+export const ADMINISTRATOR = 1n << 3n;
 const VIEW_CHANNEL = 1n << 10n;
 const SEND_MESSAGES = 1n << 11n;
 /** Without it Discord shows a link without its preview. */

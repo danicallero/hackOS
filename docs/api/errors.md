@@ -87,8 +87,8 @@ code when there is no reason.
 | `email_content_empty` / `email_content_too_long` / `email_content_too_complex` | 400 | The body of a campaign email has nothing to send / is over a limit / has too many or too deep elements (H52, #1420) |
 | `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
 | `campaign_delivery_not_social` / `campaign_channel_unknown` / `campaign_forum_tag_unknown` / `campaign_mention_unknown` | 400 | A post or an alternative text in an email delivery / the social provider has no such channel, or the caller cannot see it / the channel is not a forum with those tags / it cannot notify one of those roles or people (#1420) |
-| `discord_link_invalid` | 400 | hackOS did not sign the link to ask for the sponsor role in Discord, or it is more than two hours old (H43, #1420) |
-| `discord_sponsors_closed` / `discord_account_taken` | 409 | The edition does not give that role in that server / another hackOS account uses that Discord account (H43, #1420) |
+| `discord_link_failed` | 400 | Discord did not confirm the account, the answer is not of the caller, or it took more than 15 minutes (H43, #1420) |
+| `discord_roles_closed` | 409 | The edition gives no roles in Discord (H43, #1420) |
 | `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file or by language of the email / only an approved one can go out (#1420) |
 | `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience takes `campaigns:send` (#1420) |
 | `campaign_delivery_scheduled` | 409 | The delivery is scheduled; cancel the schedule to change it or send it by hand (#1420) |

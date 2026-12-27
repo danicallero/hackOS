@@ -24,9 +24,12 @@
       "promotional_mail.allowed": "{actor} permitió el correo promocional de {person}",
       "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}",
       "promotional_mail.address_failed": "El correo promocional de {person} se paró porque su dirección no funciona",
-      "discord_role_requested": "{actor} pidió el rol de sponsor en Discord para {person}",
-      "discord_role_given": "{person} recibió el rol de sponsor en Discord",
-      "discord_role_taken": "{person} perdió el rol de sponsor en Discord"
+      "discord_linked": "{actor} vinculó la cuenta de Discord de {person}",
+      "discord_unlinked": "{actor} desvinculó la cuenta de Discord de {person}",
+      "discord_sponsor_role_given": "{person} recibió el rol de sponsor en Discord",
+      "discord_sponsor_role_taken": "{person} perdió el rol de sponsor en Discord",
+      "discord_organizer_role_given": "{person} recibió el rol de organizador en Discord",
+      "discord_organizer_role_taken": "{person} perdió el rol de organizador en Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
@@ -620,7 +623,8 @@
       "removal_pin_requested": "{actor} pidió un código para eliminar su cuenta",
       "promotional_mail.allowed": "{actor} permitió el correo promocional",
       "promotional_mail.stopped": "{actor} desactivó el correo promocional",
-      "discord_role_requested": "{actor} pidió el rol de sponsor en Discord"
+      "discord_linked": "{actor} vinculó su cuenta de Discord",
+      "discord_unlinked": "{actor} desvinculó su cuenta de Discord"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} cambió la visibilidad de su perfil público"
@@ -1096,8 +1100,9 @@
     "leftOut": "Fuera del envío",
     "notSent": "Sin enviar",
     "promotionalMail": "Correo promocional",
-    "discordSponsorChannel": "Canal del botón de sponsors",
-    "discordSponsorRole": "Rol de sponsor en Discord"
+    "discordSponsorRole": "Rol de sponsor en Discord",
+    "discordOrganizerRole": "Rol de organizador en Discord",
+    "discordOrganizerFrom": "Quién recibe el rol de organizador"
   },
   "values": {
     "draft": "borrador",

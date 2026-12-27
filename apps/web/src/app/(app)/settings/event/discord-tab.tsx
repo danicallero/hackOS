@@ -2,9 +2,16 @@
 
 // #1420, R011
 
-import type { DiscordServerSettings } from "@hackos/shared/campaigns";
+import {
+  canGiveDiscordRole,
+  type DiscordRoleKind,
+  type DiscordRoleOption,
+  type DiscordRoleSettings,
+  type DiscordServerSettings,
+} from "@hackos/shared/campaigns";
 import { useEffect, useState } from "react";
-import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { FieldRow, RowGroup } from "@/components/common/form-rows";
+import { MultiSelect } from "@/components/common/multi-select";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { Hint } from "@/components/ui/hint";
@@ -21,7 +28,7 @@ import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { ConfigForm } from "./config-form";
 import { SettingsLoadState } from "./settings-load-state";
@@ -31,20 +38,29 @@ const PATH = "/api/campaigns/discord";
 const NONE = "none";
 const ID = "discord-server";
 
-type Sponsors = {
-  channelId: string | null;
-  roleId: string | null;
-};
-
 type Draft = {
   serverId: string | null;
-  sponsors: Sponsors | null;
+  roles: DiscordRoleSettings;
+};
+
+const NO_ROLES: DiscordRoleSettings = {
+  sponsorRoleId: null,
+  organizerRoleId: null,
+  organizerFrom: [],
 };
 
 const isSame = (a: Draft, b: Draft) =>
   a.serverId === b.serverId &&
-  a.sponsors?.channelId === b.sponsors?.channelId &&
-  a.sponsors?.roleId === b.sponsors?.roleId;
+  a.roles.sponsorRoleId === b.roles.sponsorRoleId &&
+  a.roles.organizerRoleId === b.roles.organizerRoleId &&
+  a.roles.organizerFrom.length === b.roles.organizerFrom.length &&
+  a.roles.organizerFrom.every((id) => b.roles.organizerFrom.includes(id));
+
+const isRepeated = ({ sponsorRoleId, organizerRoleId }: DiscordRoleSettings) =>
+  organizerRoleId !== null && organizerRoleId === sponsorRoleId;
+
+const lacksOrganizers = ({ organizerRoleId, organizerFrom }: DiscordRoleSettings) =>
+  organizerRoleId !== null && organizerFrom.length === 0;
 
 export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
@@ -56,9 +72,9 @@ export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
     Draft
   >({
     resource,
-    toDraft: ({ serverId, sponsors }) => ({ serverId, sponsors }),
+    toDraft: ({ serverId, roles }) => ({ serverId, roles }),
     isSame,
-    isInvalid: ({ sponsors }) => sponsors !== null && !(sponsors.channelId && sponsors.roleId),
+    isInvalid: ({ roles }) => isRepeated(roles) || lacksOrganizers(roles),
     write: (next) => api.put<DiscordServerSettings>(PATH, next),
     titleKey: "discord",
     saveErrorKey: "couldNotSaveDiscordSettings",
@@ -111,17 +127,17 @@ export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
               onChange={(serverId) =>
                 update(() => ({
                   serverId,
-                  sponsors: serverId === data.serverId ? data.sponsors : null,
+                  roles: serverId === data.serverId ? data.roles : NO_ROLES,
                 }))
               }
             />
-            {data.bot && data.sponsorOptions && draft.serverId === data.serverId && (
-              <SponsorRole
+            {data.bot && data.roleOptions && draft.serverId === data.serverId && (
+              <Roles
                 bot={data.bot.name}
-                options={data.sponsorOptions}
-                sponsors={draft.sponsors}
+                options={data.roleOptions}
+                chosen={draft.roles}
                 showMissing={showMissing}
-                onChange={(sponsors) => update((current) => ({ ...current, sponsors }))}
+                onChange={(roles) => update((current) => ({ ...current, roles }))}
               />
             )}
           </div>
@@ -181,94 +197,154 @@ function ServerChoice({
   );
 }
 
-function SponsorRole({
+type RoleOptions = NonNullable<DiscordServerSettings["roleOptions"]>;
+
+/** H43 */
+function Roles({
   bot,
-  options: { channels, roles, inviteUrl },
-  sponsors,
+  options: { roles, organizerFrom, inviteUrl, needsSecret, missingRedirect },
+  chosen,
   showMissing,
   onChange,
 }: {
   bot: string;
-  options: NonNullable<DiscordServerSettings["sponsorOptions"]>;
-  sponsors: Sponsors | null;
+  options: RoleOptions;
+  chosen: DiscordRoleSettings;
   showMissing: boolean;
-  onChange: (sponsors: Sponsors | null) => void;
+  onChange: (roles: DiscordRoleSettings) => void;
 }) {
   const { t } = useLocale();
-  const canGive = !inviteUrl && roles.length > 0;
+  const isReady = !inviteUrl && !needsSecret && !missingRedirect;
+  const cannotGive = !roles.some((role) => canGiveDiscordRole(role, "organizer"));
+  const missing = showMissing && lacksOrganizers(chosen) ? t("fieldRequired") : undefined;
+  const repeated = isRepeated(chosen) ? t("discordRoleRepeated") : undefined;
   return (
     <div className="space-y-3">
-      <RowGroup>
-        <SwitchRow
-          id="discord-sponsors"
-          label={t("discordSponsorRole")}
-          hint={t("discordSponsorRoleHint", { bot })}
-          checked={sponsors !== null}
-          disabled={!sponsors && !canGive}
-          onCheckedChange={(on) => onChange(on ? { channelId: null, roleId: null } : null)}
+      <RowGroup title={t("discordRoles")}>
+        <RoleChoice
+          kind="sponsor"
+          bot={bot}
+          roles={roles}
+          value={chosen.sponsorRoleId}
+          disabled={!isReady}
+          onChange={(sponsorRoleId) => onChange({ ...chosen, sponsorRoleId })}
         />
-        {sponsors && (
-          <>
-            <Choice
-              id="discord-sponsor-channel"
-              label={t("discordSponsorChannel")}
-              options={channels}
-              value={sponsors.channelId}
-              showMissing={showMissing}
-              onChange={(channelId) => onChange({ ...sponsors, channelId })}
+        <RoleChoice
+          kind="organizer"
+          bot={bot}
+          roles={roles}
+          value={chosen.organizerRoleId}
+          error={repeated}
+          disabled={!isReady}
+          onChange={(organizerRoleId) =>
+            onChange({
+              ...chosen,
+              organizerRoleId,
+              organizerFrom: organizerRoleId ? chosen.organizerFrom : [],
+            })
+          }
+        />
+        {chosen.organizerRoleId && (
+          <FieldRow
+            id="discord-organizer-from"
+            label={t("discordOrganizerFrom")}
+            error={missing}
+            required
+          >
+            <MultiSelect
+              id="discord-organizer-from"
+              className="w-full"
+              options={organizerFrom.map(({ id, name }) => ({ value: String(id), label: name }))}
+              value={chosen.organizerFrom.map(String)}
+              placeholder={t("discordOrganizerFromPlaceholder")}
+              aria-invalid={Boolean(missing)}
+              onChange={(ids) => onChange({ ...chosen, organizerFrom: ids.map(Number) })}
             />
-            <Choice
-              id="discord-sponsor-role"
-              label={t("discordSponsorRoleField")}
-              options={roles}
-              value={sponsors.roleId}
-              showMissing={showMissing}
-              onChange={(roleId) => onChange({ ...sponsors, roleId })}
-            />
-          </>
+          </FieldRow>
         )}
       </RowGroup>
+      <Hint>{t("discordRolesHint", { bot })}</Hint>
       {inviteUrl ? (
         <LinkButton href={inviteUrl} newTab variant="outline">
           {t("discordInviteRoles", { bot })}
         </LinkButton>
       ) : (
-        roles.length === 0 && <Hint>{t("discordNoRoles", { bot })}</Hint>
+        cannotGive && <Hint>{t("discordNoRoles", { bot })}</Hint>
+      )}
+      {needsSecret && <Hint>{t("discordNeedsSecret")}</Hint>}
+      {missingRedirect && (
+        <Hint>
+          {t("discordNeedsRedirect")}
+          <code className="block break-all">{missingRedirect}</code>
+        </Hint>
       )}
     </div>
   );
 }
 
-function Choice({
-  id,
-  label,
-  options,
+const LABEL: Record<DiscordRoleKind, MessageKey> = {
+  sponsor: "discordSponsorRole",
+  organizer: "discordOrganizerRole",
+};
+
+const PROBLEMS: Record<
+  NonNullable<DiscordRoleOption["problem"]>,
+  { inList: MessageKey; chosen: MessageKey }
+> = {
+  above_bot: { inList: "discordRoleOptionAboveBot", chosen: "discordRoleAboveBot" },
+  administrator: { inList: "discordRoleOptionAdministrator", chosen: "discordRoleAdministrator" },
+  powerful: { inList: "discordRoleOptionPowerful", chosen: "discordRolePowerful" },
+};
+
+function RoleChoice({
+  kind,
+  bot,
+  roles,
   value,
-  showMissing,
+  error,
+  disabled,
   onChange,
 }: {
-  id: string;
-  label: string;
-  options: readonly { id: string; name: string }[];
+  kind: DiscordRoleKind;
+  bot: string;
+  roles: readonly DiscordRoleOption[];
   value: string | null;
-  showMissing: boolean;
-  onChange: (id: string) => void;
+  error?: string;
+  disabled: boolean;
+  onChange: (id: string | null) => void;
 }) {
   const { t } = useLocale();
-  const isGone = value !== null && !options.some((option) => option.id === value);
-  const missing = showMissing && !value ? t("fieldRequired") : undefined;
+  const id = `discord-${kind}-role`;
+  const saved = roles.find((role) => role.id === value);
+  const problemOf = (role: DiscordRoleOption) =>
+    role.problem && !canGiveDiscordRole(role, kind) ? PROBLEMS[role.problem] : null;
+  const problem = saved && problemOf(saved);
+  const stopped = problem ? t(problem.chosen, { role: saved.name, bot }) : undefined;
+  const isGone = value !== null && !saved;
   return (
-    <FieldRow id={id} label={label} error={isGone ? t("discordSponsorGone") : missing} required>
-      <Select value={isGone ? "" : (value ?? "")} onValueChange={onChange}>
+    <FieldRow
+      id={id}
+      label={t(LABEL[kind])}
+      error={isGone ? t("discordRoleGone") : (stopped ?? error)}
+    >
+      <Select
+        value={isGone ? "" : (value ?? NONE)}
+        disabled={disabled && value === null}
+        onValueChange={(next) => onChange(next === NONE ? null : next)}
+      >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue placeholder={t("discordSponsorChoose")} />
+          <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.name}
-            </SelectItem>
-          ))}
+          <SelectItem value={NONE}>{t("discordRoleNone")}</SelectItem>
+          {roles.map((role) => {
+            const reason = problemOf(role);
+            return (
+              <SelectItem key={role.id} value={role.id} disabled={reason !== null}>
+                {reason ? `${role.name} (${t(reason.inList)})` : role.name}
+              </SelectItem>
+            );
+          })}
         </SelectContent>
       </Select>
     </FieldRow>

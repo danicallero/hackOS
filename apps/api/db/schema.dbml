@@ -840,31 +840,39 @@ Table diary_entries {
   Note: '#935 private event diary: people and sponsor stands an attendee saved. Cards are projected live; only the owner\'s favourite flag and note are stored.'
 }
 
-Table discord_settings {
-  event_key text [pk, not null, default: `current_edition()`]
-  guild_id text
-  sponsor_channel_id text
-  sponsor_message_id text
-  sponsor_role_id text
-  updated_at "timestamp with time zone" [not null, default: `now()`]
+Table discord_accounts {
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  discord_user_id text [unique, not null]
+  user_id integer [pk, not null]
+  username text [not null]
 }
 
-Table discord_sponsors {
+Table discord_given_roles {
   attempts integer [not null, default: `0`]
   created_at "timestamp with time zone" [not null, default: `now()`]
   discord_user_id text [not null]
   event_key text [not null, default: `current_edition()`]
-  given_guild_id text
-  given_role_id text
+  guild_id text
   id integer [pk, increment, not null]
+  is_outside boolean [not null, default: `false`]
+  kind text [not null]
   leased_until "timestamp with time zone"
   next_try_at "timestamp with time zone" [not null, default: `now()`]
+  role_id text
   user_id integer
 
   indexes {
-  (event_key, discord_user_id) [unique]
-  (event_key, user_id) [unique]
+  (event_key, discord_user_id, kind) [unique]
   }
+}
+
+Table discord_settings {
+  event_key text [pk, not null, default: `current_edition()`]
+  guild_id text
+  organizer_from "integer[]" [not null, default: `'{}'::integer[]`]
+  organizer_role_id text
+  sponsor_role_id text
+  updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
 Table edition_participation {
@@ -2449,9 +2457,10 @@ Ref: diary_entries.enterprise_id > enterprises.id
 Ref: diary_entries.event_key > editions.event_key
 Ref: diary_entries.owner_id > users.id
 Ref: diary_entries.target_user_id > users.id
+Ref: discord_accounts.user_id > users.id
+Ref: discord_given_roles.event_key > editions.event_key
+Ref: discord_given_roles.user_id > users.id
 Ref: discord_settings.event_key > editions.event_key
-Ref: discord_sponsors.event_key > editions.event_key
-Ref: discord_sponsors.user_id > users.id
 Ref: email_verification_tokens.enterprise_id > enterprises.id
 Ref: email_verification_tokens.user_id > users.id
 Ref: enterprise_invite_link_redemptions.link_id > enterprise_invite_links.id

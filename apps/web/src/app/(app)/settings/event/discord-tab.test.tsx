@@ -16,11 +16,16 @@ vi.mock("@/lib/i18n", () => import("./notifications-test-harness"));
 
 const SERVER = { id: "100000000000000001", name: "Example Hackathon" };
 const bot = { name: "example-bot", inviteUrl: "https://discord.com/invite-bot", servers: [SERVER] };
-const OFF = { bot, sponsors: null, sponsorOptions: null };
-const sponsorOptions = {
-  channels: [{ id: "31", name: "#welcome" }],
-  roles: [{ id: "41", name: "Sponsor" }],
-  inviteUrl: null,
+const NO_ROLES = { sponsorRoleId: null, organizerRoleId: null, organizerFrom: [] };
+const OFF = { bot, roles: NO_ROLES, roleOptions: null };
+const roleOptions = {
+  roles: [
+    { id: "40", name: "Boss", problem: "above_bot" },
+    { id: "41", name: "Sponsor", problem: null },
+    { id: "42", name: "Team", problem: "powerful" },
+  ],
+  organizerFrom: [{ id: 7, name: "Organization" }],
+  ...{ inviteUrl: null, needsSecret: false, missingRedirect: null },
 };
 const get = vi.mocked(api.get);
 const put = vi.mocked(api.put);
@@ -62,7 +67,7 @@ describe("DiscordTab", () => {
     await act(async () => user.click(button("saveChanges")));
     expect(put).toHaveBeenCalledWith("/api/campaigns/discord", {
       serverId: SERVER.id,
-      sponsors: null,
+      roles: NO_ROLES,
     });
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(false);
   });
@@ -99,57 +104,74 @@ describe("DiscordTab", () => {
     expect(text()).toContain(SERVER.name);
   });
 
-  describe("the role of the sponsors (H43)", () => {
-    const toggle = () => section.container.querySelector("#discord-sponsors") as HTMLButtonElement;
+  describe("the roles of sponsors and organizers (H43)", () => {
     const load = (changes: object = {}) =>
-      get.mockResolvedValue({ ...OFF, serverId: SERVER.id, sponsorOptions, ...changes });
+      get.mockResolvedValue({ ...OFF, serverId: SERVER.id, roleOptions, ...changes });
+    const field = (id: string) => section.container.querySelector(id) as HTMLButtonElement;
+    const SPONSOR = "#discord-sponsor-role";
+    const ORGANIZER = "#discord-organizer-role";
 
-    it("is turned on with its channel and its role, and not without them", async () => {
+    it("chooses both, and asks who is an organizer before saving", async () => {
       load();
       await render();
-      const user = userEvent.setup();
-      await act(async () => user.click(toggle()));
+      const user = await choose("Sponsor", SPONSOR);
+      await choose("Team", ORGANIZER);
       await act(async () => user.click(button("saveChanges")));
       expect(put).not.toHaveBeenCalled();
       expect(text()).toContain("fieldRequired");
-      await choose("#welcome", "#discord-sponsor-channel");
-      await choose("Sponsor", "#discord-sponsor-role");
+      await choose("Organization", "#discord-organizer-from");
       await act(async () => user.click(button("saveChanges")));
       expect(put).toHaveBeenCalledWith("/api/campaigns/discord", {
         serverId: SERVER.id,
-        sponsors: { channelId: "31", roleId: "41" },
+        roles: { sponsorRoleId: "41", organizerRoleId: "42", organizerFrom: [7] },
       });
     });
 
-    it("asks for the permission first when the bot does not have it", async () => {
-      load({ sponsorOptions: { ...sponsorOptions, inviteUrl: "https://discord.com/more" } });
+    it("says in the list why a role cannot be given", async () => {
+      load();
       await render();
-      expect(toggle().disabled).toBe(true);
+      await act(async () => userEvent.setup().click(field(SPONSOR)));
+      const disabled = [...document.querySelectorAll("[role=option][aria-disabled=true]")];
+      expect(disabled.map((option) => option.textContent)).toEqual([
+        ...["Boss (discordRoleOptionAboveBot)", "Team (discordRoleOptionPowerful)"],
+      ]);
+    });
+
+    it("says why the chosen role stopped working, or that it is gone", async () => {
+      load({ roles: { sponsorRoleId: "40", organizerRoleId: "99", organizerFrom: [7] } });
+      await render();
+      expect(text()).toContain("discordRoleAboveBot");
+      expect(text()).toContain("discordRoleGone");
+    });
+
+    it("does not save the same role for both", async () => {
+      load({ roles: { ...NO_ROLES, sponsorRoleId: "41" } });
+      await render();
+      const user = await choose("Sponsor", ORGANIZER);
+      expect(text()).toContain("discordRoleRepeated");
+      await act(async () => user.click(button("saveChanges")));
+      expect(put).not.toHaveBeenCalled();
+    });
+
+    it("says everything that is missing before it can be turned on", async () => {
+      const missing = { inviteUrl: "https://discord.com/more", needsSecret: true };
+      load({ roleOptions: { ...roleOptions, ...missing, missingRedirect: "https://hackos/x" } });
+      await render();
+      expect(field(SPONSOR).disabled).toBe(true);
       expect(section.container.querySelector("a[href='https://discord.com/more']")).not.toBeNull();
-    });
-
-    it("says why there is no role to choose", async () => {
-      load({ sponsorOptions: { ...sponsorOptions, roles: [] } });
-      await render();
-      expect(toggle().disabled).toBe(true);
-      expect(text()).toContain("discordNoRoles");
-    });
-
-    it("says when the saved role is no longer there", async () => {
-      load({ sponsors: { channelId: "31", roleId: "99" } });
-      await render();
-      expect(text()).toContain("discordSponsorGone");
+      expect(text()).toContain("discordNeedsSecret");
+      expect(text()).toContain("https://hackos/x");
     });
 
     it("goes away with the server", async () => {
-      load({ sponsors: { channelId: "31", roleId: "41" } });
+      load({ roles: { ...NO_ROLES, sponsorRoleId: "41" } });
       await render();
       const user = await choose("discordServerNone");
-      expect(toggle()).toBeNull();
+      expect(field(SPONSOR)).toBeNull();
       await act(async () => user.click(button("saveChanges")));
       expect(put).toHaveBeenCalledWith("/api/campaigns/discord", {
         serverId: null,
-        sponsors: null,
+        roles: NO_ROLES,
       });
     });
   });

@@ -296,16 +296,14 @@ export const ERROR_REASONS = {
   DISCORD_SERVER_NOT_CHOSEN: "discord_server_not_chosen",
   /** 400: the bot is not in that server (#1420). */
   DISCORD_SERVER_UNKNOWN: "discord_server_unknown",
-  /** 400: the bot cannot give that role, or cannot write in that channel (H43, #1420). */
-  DISCORD_SPONSORS_REFUSED: "discord_sponsors_refused",
+  /** 400: the bot cannot give those roles, or something is still missing (H43, #1420). */
+  DISCORD_ROLES_REFUSED: "discord_roles_refused",
   /** 400: Discord called this hackOS at its public address and got no good answer (H43, #1420). */
   DISCORD_CANNOT_REACH: "discord_cannot_reach",
-  /** 400: hackOS did not sign the link of the bot, or it has expired (H43, #1420). */
-  DISCORD_LINK_INVALID: "discord_link_invalid",
-  /** 409: the edition does not give the sponsor role in that server (H43, #1420). */
-  DISCORD_SPONSORS_CLOSED: "discord_sponsors_closed",
-  /** 409: another account asked with the same Discord account (H43, #1420). */
-  DISCORD_ACCOUNT_TAKEN: "discord_account_taken",
+  /** 400: Discord did not confirm the account, or it took too long (H43, #1420). */
+  DISCORD_LINK_FAILED: "discord_link_failed",
+  /** 409: the edition gives no roles in Discord (H43, #1420). */
+  DISCORD_ROLES_CLOSED: "discord_roles_closed",
   /** Why a post was not published, only in a publication's `error` (#1420). */
   SOCIAL_CHANNEL_DISCONNECTED: "social_channel_disconnected",
   SOCIAL_CONTENT_REJECTED: "social_content_rejected",

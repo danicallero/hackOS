@@ -4,41 +4,44 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
 import DiscordRolePage from "./page";
 
-// #1420, H43
+// H43, #2155
 
-const ALICE = { id: 1, name: "Alice", surname: null, email: "alice@example.org", image: null };
 const session = vi.hoisted(() => ({ me: null as object | null, status: "authenticated" }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
-}));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/i18n", () => {
+  const t = (key: string) => key;
+  return { useLocale: () => ({ t }) };
+});
 vi.mock("@/lib/session", () => ({ useSessionContext: () => session }));
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
-  api: { post: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn() },
 }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
+const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
-const PATH = "/api/discord/sponsor-role";
+const API = "/api/me/discord";
+const NOBODY = { isAvailable: true, username: null, roles: [] };
+const linked = (status: string) => ({
+  ...{ isAvailable: true, username: "al", roles: [{ kind: "sponsor", status }] },
+});
 
-describe("asking for the sponsor role in Discord", () => {
+describe("the role in Discord", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  const open = async (hash = "#token=signed") => {
-    window.history.replaceState(null, "", `/discord-role${hash}`);
+  const open = async (query = "") => {
+    window.history.replaceState(null, "", `/discord-role${query}`);
     await act(async () => root.render(<DiscordRolePage />));
   };
-  const confirm = () => container.querySelector("button") as HTMLButtonElement;
-  const answer = (role: () => Promise<unknown>) =>
-    post.mockImplementation((path) => (path === PATH ? role() : Promise.resolve({ name: "al" })));
+  const text = () => container.textContent;
 
   beforeEach(() => {
-    Object.assign(session, { me: ALICE, status: "authenticated" });
+    Object.assign(session, { me: { id: 1 }, status: "authenticated" });
+    get.mockResolvedValue(NOBODY);
     container = document.body.appendChild(document.createElement("div"));
     root = createRoot(container);
   });
@@ -46,54 +49,80 @@ describe("asking for the sponsor role in Discord", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
-    sessionStorage.clear();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+  });
+
+  it("asks to sign in first and comes back here", async () => {
+    Object.assign(session, { me: null, status: "unauthenticated" });
+    await open();
+    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs.join()).toMatch(/^\/login\?.*discord-role,\/signup\?.*discord-role$/);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("starts at Discord", async () => {
+    await open();
+    post.mockRejectedValueOnce(
+      new ApiError(503, "x", "x", { code: "social_provider_unavailable" }),
+    );
+    await act(async () => container.querySelector("button")?.click());
+    expect(post).toHaveBeenCalledWith(`${API}/connect`);
+    expect(text()).toContain("apiError_social_provider_unavailable");
+  });
+
+  it("links with what Discord sent back, once, and takes it out of the address", async () => {
+    get.mockResolvedValue(linked("given"));
+    post.mockResolvedValue(linked("given"));
+    await open("?code=c&state=s");
+    expect(post).toHaveBeenCalledWith(API, { code: "c", state: "s" });
+    expect(window.location.search).toBe("");
+    expect(text()).toContain("@al");
+    expect(text()).toContain("discordRoleStatus_given");
+  });
+
+  it.each(["given", "pending", "outside"])("checks again on every visit: %s", async (status) => {
+    get.mockResolvedValue(linked("pending"));
+    post.mockResolvedValue(linked(status));
+    await open();
+    expect(post.mock.calls).toEqual([[`${API}/check`]]);
+    expect(text()).toContain(`discordRoleStatus_${status}`);
+  });
+
+  it("says that nothing corresponds", async () => {
+    const none = { ...linked("given"), roles: [] };
+    get.mockResolvedValue(none);
+    post.mockResolvedValue(none);
+    await open();
+    expect(text()).toContain("discordRoleNothing");
+  });
+
+  it("says why it could not be linked, or that they cancelled, and lets them try again", async () => {
+    post.mockRejectedValueOnce(new ApiError(400, "x", "x", { code: "discord_link_failed" }));
+    await open("?code=c&state=s");
+    expect(text()).toContain("apiError_discord_link_failed");
+    expect(text()).toContain("discordRoleConnect");
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await open("?error=access_denied&state=s");
+    expect(text()).toContain("discordRoleCancelled");
+    expect(window.location.search).toBe("");
   });
 
   it.each([
-    ["given", "discordRoleGiven"],
-    ["pending", "discordRolePending"],
-    ["waiting", "discordRoleWaiting"],
-  ])("shows both accounts, asks when confirmed and says it is %s", async (status, title) => {
-    answer(async () => ({ status }));
+    [503, 1],
+    [403, 0],
+  ])("says why it could not be read, and offers to retry only what can change: %s", async (status, buttons) => {
+    get.mockRejectedValue(new ApiError(status, "x", "x"));
     await open();
-    expect(container.textContent).toContain("alice@example.org");
-    expect(container.textContent).toContain("@al");
-    expect(window.location.hash).toBe("");
-    expect(post).not.toHaveBeenCalledWith(PATH, expect.anything());
-    await act(async () => confirm().click());
-    expect(post).toHaveBeenCalledWith(PATH, { token: "signed" });
-    expect(container.textContent).toContain(title);
+    expect(text()).toContain("discordRoleTitleapiError");
+    expect(container.querySelectorAll("button")).toHaveLength(buttons);
   });
 
-  it("keeps the link while the person signs in", async () => {
-    Object.assign(session, { me: null, status: "unauthenticated" });
+  it("offers nothing while the event gives no roles", async () => {
+    get.mockResolvedValue({ ...NOBODY, isAvailable: false });
     await open();
-    expect(post).not.toHaveBeenCalled();
-    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs.join()).toMatch(/^\/login\?.*discord-role,\/signup\?.*discord-role$/);
-    await act(async () => root.unmount());
-
-    Object.assign(session, { me: ALICE, status: "authenticated" });
-    answer(async () => ({ status: "given" }));
-    root = createRoot(container);
-    await open("");
-    expect(container.textContent).toContain("@al");
-  });
-
-  it("says why it could not be done and stays there", async () => {
-    answer(() =>
-      Promise.reject(new ApiError(409, "conflict", "x", { code: "discord_account_taken" })),
-    );
-    await open();
-    await act(async () => confirm().click());
-    expect(container.textContent).toContain("apiError_discord_account_taken");
-    expect(container.textContent).toContain("discordRoleConfirm");
-  });
-
-  it("needs a link", async () => {
-    await open("");
-    expect(container.textContent).toContain("apiError_discord_link_invalid");
-    expect(post).not.toHaveBeenCalled();
+    expect(text()).toContain("apiError_discord_roles_closed");
+    expect(container.querySelector("button")).toBeNull();
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/");
   });
 });

@@ -1,28 +1,26 @@
-import type { DiscordServerSettings } from "@hackos/shared/campaigns";
+import { canGiveDiscordRole, type DiscordServerSettings } from "@hackos/shared/campaigns";
 import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
-import type { Language } from "@hackos/shared/locale";
 import { config } from "../../../config.js";
 import { pool, type Queryable, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { lockEventSettings } from "../../../lib/event-info.js";
 import { BadRequestError, ConflictError } from "../../../runtime/errors.js";
-import { normalizeLanguage } from "../../notifications/templates.js";
 import {
   type DiscordEditionSettings,
-  putButton,
+  givesRoles,
+  putCommand,
   readDiscordSettings,
-  readSponsorOptions,
-  receiveButtons,
-  removeButton,
-  type SponsorSettings,
-} from "../discord-sponsors/settings.js";
+  readRoleOptions,
+  removeCommand,
+} from "../discord-roles/settings.js";
 import { socialUnavailable } from "./channels.js";
 import { createDiscordApi, discordAnswers } from "./discord-api.js";
 import { BOT_PERMISSIONS } from "./discord-channels.js";
 import { discordBot } from "./index.js";
 import { SocialProviderError } from "./provider.js";
 
-type ServerChoice = Pick<DiscordServerSettings, "serverId" | "sponsors">;
+type ServerChoice = Pick<DiscordServerSettings, "serverId" | "roles">;
+type RoleOptions = DiscordServerSettings["roleOptions"];
 
 const inviteUrl = (botId: string) => (permissions: bigint) => {
   const query = new URLSearchParams({
@@ -41,7 +39,7 @@ async function asking<T>(ask: () => Promise<T>): Promise<T> {
 }
 
 async function readServer(serverId: string | null) {
-  if (!config.DISCORD_BOT_TOKEN) return { bot: null, sponsorOptions: null };
+  if (!config.DISCORD_BOT_TOKEN) return { bot: null, roleOptions: null };
   const api = createDiscordApi(discordBot());
   const [me, servers] = await Promise.all([
     api.read("read bot", discordAnswers.me, "/users/@me"),
@@ -51,13 +49,13 @@ async function readServer(serverId: string | null) {
   const isThere = servers.some(({ id }) => id === serverId);
   return {
     bot: { name: me.username, inviteUrl: invite(BOT_PERMISSIONS), servers },
-    sponsorOptions: serverId && isThere ? await readSponsorOptions(api, serverId, invite) : null,
+    roleOptions: serverId && isThere ? await readRoleOptions(api, serverId, invite) : null,
   };
 }
 
-const choiceOf = ({ guildId, sponsors }: DiscordEditionSettings): ServerChoice => ({
+const choiceOf = ({ guildId, roles }: DiscordEditionSettings): ServerChoice => ({
   serverId: guildId,
-  sponsors: sponsors && { channelId: sponsors.channelId, roleId: sponsors.roleId },
+  roles,
 });
 
 export async function getDiscordServer(): Promise<DiscordServerSettings> {
@@ -67,98 +65,106 @@ export async function getDiscordServer(): Promise<DiscordServerSettings> {
 
 const refuse = (code: ErrorReason, message: string) => new BadRequestError(message, { code });
 
-/** The button moves only when its channel does. It is there before anything is saved. */
-async function placeButton(
-  actorId: number,
-  before: DiscordEditionSettings,
-  { serverId, sponsors }: ServerChoice,
-): Promise<SponsorSettings | null> {
-  if (!sponsors) return null;
-  const stays = before.guildId === serverId && before.sponsors?.channelId === sponsors?.channelId;
-  if (before.sponsors && stays) return { ...before.sponsors, ...sponsors };
+function assertCanGive({ roles }: ServerChoice, options: RoleOptions): void {
+  if (!givesRoles(roles)) return;
+  const { sponsorRoleId, organizerRoleId, organizerFrom } = roles;
+  const isGiven = (roleId: string | null, kind: "sponsor" | "organizer") =>
+    !roleId || options?.roles.some((role) => role.id === roleId && canGiveDiscordRole(role, kind));
+  const isReady =
+    options && !options.inviteUrl && !options.needsSecret && options.missingRedirect === null;
+  const isWhole =
+    sponsorRoleId !== organizerRoleId &&
+    (organizerRoleId !== null) === organizerFrom.length > 0 &&
+    organizerFrom.every((id) => options?.organizerFrom.some((role) => role.id === id));
+  if (
+    isReady &&
+    isWhole &&
+    isGiven(sponsorRoleId, "sponsor") &&
+    isGiven(organizerRoleId, "organizer")
+  )
+    return;
+  throw refuse(ERROR_REASONS.DISCORD_ROLES_REFUSED, "The bot cannot give those roles");
+}
+
+/** The command is in the server while the edition gives roles there. */
+async function moveCommand(from: ServerChoice, to: ServerChoice): Promise<void> {
+  if (!config.DISCORD_BOT_TOKEN) return;
   const api = createDiscordApi(discordBot());
-  await receiveButtons(api).catch((error) => {
-    throw error instanceof SocialProviderError && error.code === "content_rejected"
-      ? refuse(ERROR_REASONS.DISCORD_CANNOT_REACH, "Discord cannot reach this hackOS")
-      : error;
+  if (to.serverId && givesRoles(to.roles)) {
+    await putCommand(api, to.serverId).catch((error) => {
+      throw error instanceof SocialProviderError && error.code === "content_rejected"
+        ? refuse(ERROR_REASONS.DISCORD_CANNOT_REACH, "Discord cannot reach this hackOS")
+        : error;
+    });
+    if (from.serverId === to.serverId) return;
+  }
+  if (!from.serverId || !givesRoles(from.roles)) return;
+  await removeCommand(api, from.serverId).catch((error) => {
+    // `api` logs it. A command that stays says that the event gives no roles.
+    if (!(error instanceof SocialProviderError)) throw error;
   });
-  const messageId = await putButton(api, sponsors.channelId, await languageOf(actorId));
-  return { ...sponsors, messageId };
 }
 
-async function languageOf(userId: number): Promise<Language> {
-  const { rows } = await pool.query<{ language: string | null }>(
-    "SELECT language FROM users WHERE id = $1",
-    [userId],
-  );
-  return normalizeLanguage(rows[0]?.language);
-}
-
-const save = (client: Queryable, guildId: string | null, sponsors: SponsorSettings | null) =>
+const save = (client: Queryable, { serverId, roles }: ServerChoice) =>
   client.query(
-    `INSERT INTO discord_settings
-       (guild_id, sponsor_channel_id, sponsor_role_id, sponsor_message_id) VALUES ($1, $2, $3, $4)
+    `INSERT INTO discord_settings (guild_id, sponsor_role_id, organizer_role_id, organizer_from)
+     VALUES ($1, $2, $3, $4)
      ON CONFLICT (event_key) DO UPDATE
-       SET guild_id = excluded.guild_id, sponsor_channel_id = excluded.sponsor_channel_id,
-           sponsor_role_id = excluded.sponsor_role_id,
-           sponsor_message_id = excluded.sponsor_message_id`,
-    [guildId, sponsors?.channelId, sponsors?.roleId, sponsors?.messageId],
+       SET guild_id = excluded.guild_id, sponsor_role_id = excluded.sponsor_role_id,
+           organizer_role_id = excluded.organizer_role_id, organizer_from = excluded.organizer_from`,
+    [serverId, roles.sponsorRoleId, roles.organizerRoleId, roles.organizerFrom],
   );
+
+const isSame = (left: ServerChoice, right: ServerChoice) =>
+  JSON.stringify(left) === JSON.stringify(right);
 
 /** #1420, H53: Discord is asked before the transaction, which never waits for it. */
 export async function chooseDiscordServer(
   actorId: number,
-  { serverId, sponsors }: ServerChoice,
+  { serverId, roles }: ServerChoice,
 ): Promise<DiscordServerSettings> {
-  const { bot, sponsorOptions } = await asking(() => readServer(serverId));
+  const chosen: ServerChoice = {
+    serverId,
+    roles: { ...roles, organizerFrom: [...new Set(roles.organizerFrom)].sort((a, b) => a - b) },
+  };
+  const { bot, roleOptions } = await asking(() => readServer(serverId));
   if (serverId && !bot?.servers.some(({ id }) => id === serverId)) {
     throw refuse(ERROR_REASONS.DISCORD_SERVER_UNKNOWN, "The bot is not in that Discord server");
   }
-  const nameIn = (list: readonly { id: string; name: string }[] | undefined, id?: string | null) =>
-    list?.find((one) => one.id === id)?.name ?? id ?? null;
-  const { channels, roles, inviteUrl: missesPermission } = sponsorOptions ?? {};
-  const isOffered =
-    !missesPermission &&
-    channels?.some(({ id }) => id === sponsors?.channelId) &&
-    roles?.some(({ id }) => id === sponsors?.roleId);
-  if (sponsors && !isOffered) {
-    throw refuse(
-      ERROR_REASONS.DISCORD_SPONSORS_REFUSED,
-      "The bot cannot give that role or write in that channel",
-    );
-  }
-  const found = await readDiscordSettings(pool);
-  const isSame = JSON.stringify(choiceOf(found)) === JSON.stringify({ serverId, sponsors });
-  if (isSame) return { serverId, sponsors, bot, sponsorOptions };
-  const placed = await asking(() => placeButton(actorId, found, { serverId, sponsors }));
-  const removeUnless = async (kept: SponsorSettings | null, button: SponsorSettings | null) => {
-    if (!button || button.messageId === kept?.messageId || !config.DISCORD_BOT_TOKEN) return;
-    await removeButton(createDiscordApi(discordBot()), button);
-  };
+  const found = choiceOf(await readDiscordSettings(pool));
+  const result = { ...chosen, bot, roleOptions };
+  if (isSame(found, chosen)) return result;
+  assertCanGive(chosen, roleOptions);
+  await asking(() => moveCommand(found, chosen));
+  const nameOf = (list: readonly { id: string; name: string }[] | undefined, id: string | null) =>
+    list?.find((one) => one.id === id)?.name ?? id;
   const named = (choice: ServerChoice) => ({
-    discordServer: nameIn(bot?.servers, choice.serverId),
-    discordSponsorChannel: nameIn(channels, choice.sponsors?.channelId),
-    discordSponsorRole: nameIn(roles, choice.sponsors?.roleId),
+    discordServer: nameOf(bot?.servers, choice.serverId),
+    discordSponsorRole: nameOf(roleOptions?.roles, choice.roles.sponsorRoleId),
+    discordOrganizerRole: nameOf(roleOptions?.roles, choice.roles.organizerRoleId),
+    discordOrganizerFrom:
+      choice.roles.organizerFrom
+        .map((id) => roleOptions?.organizerFrom.find((role) => role.id === id)?.name ?? id)
+        .join(", ") || null,
   });
   await withTransaction(async (client) => {
     await lockEventSettings(client);
-    const before = await readDiscordSettings(client);
-    if (JSON.stringify(before) !== JSON.stringify(found)) {
+    const before = choiceOf(await readDiscordSettings(client));
+    if (!isSame(before, found)) {
       throw new ConflictError("Somebody else changed the Discord settings at the same time");
     }
-    await save(client, serverId, placed);
+    await save(client, chosen);
     await audit(client, {
       actorId,
       entityType: "discord_settings",
       entityId: "server",
       action: "updated",
-      before: named(choiceOf(before)),
-      after: named({ serverId, sponsors }),
+      before: named(before),
+      after: named(chosen),
     });
   }).catch(async (error) => {
-    await removeUnless(found.sponsors, placed);
+    await moveCommand(chosen, choiceOf(await readDiscordSettings(pool)));
     throw error;
   });
-  await removeUnless(placed, found.sponsors);
-  return { serverId, sponsors, bot, sponsorOptions };
+  return result;
 }

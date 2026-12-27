@@ -6,6 +6,7 @@ import { requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
+import { NO_ROLES } from "./discord-roles/settings.js";
 import { actorOf } from "./route-access.js";
 import { discordPeopleQuery } from "./schemas.js";
 import { searchDiscordPeople } from "./social/discord-people.js";
@@ -18,11 +19,14 @@ const discordId = z.string().min(1).max(20);
 const discordServerBody = z
   .object({
     serverId: discordId.nullable(),
-    sponsors: z
-      .object({ channelId: discordId, roleId: discordId })
+    roles: z
+      .object({
+        sponsorRoleId: discordId.nullable(),
+        organizerRoleId: discordId.nullable(),
+        organizerFrom: z.array(z.number().int().positive()).max(50),
+      })
       .strict()
-      .nullable()
-      .default(null),
+      .default(NO_ROLES),
   })
   .strict();
 
@@ -37,7 +41,7 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read the Discord server of the edition",
         description:
-          "Which Discord server campaigns publish in (`serverId`, null when none is chosen) and the deployment's bot: its name, the link that invites it with the permissions it needs, and the servers it is in. `bot` is null without `DISCORD_BOT_TOKEN`. `sponsors` is the channel where sponsors ask for their role and that role, null while it is off, and `sponsorOptions` has the channels and roles of the server that can be chosen: a role that the bot can give and that gives no power over the server. Its `inviteUrl` is there when the bot still needs the permission to manage roles. Discord is asked every time, so a server shows up as soon as someone invites the bot: 503 `social_provider_refused` when it refuses the token and `social_provider_unavailable` when it does not answer. The token is never returned (#1420).",
+          "Which Discord server campaigns publish in (`serverId`, null when none is chosen) and the deployment's bot: its name, the link that invites it with the permissions it needs, and the servers it is in. `bot` is null without `DISCORD_BOT_TOKEN`. `roles` has the role of the server that sponsors get, the one that organizers get, and the roles of hackOS that make somebody an organizer (H43); null while one is off. `roleOptions` has what can be chosen and what is missing: `problem` says why hackOS does not give a role (`above_bot`, `administrator`, or `powerful`, which only stops the one of the sponsors), `inviteUrl` is there when the bot needs the permission to manage roles, `needsSecret` without `DISCORD_CLIENT_SECRET`, and `missingRedirect` is the address that has to be added in Discord's portal. Discord is asked every time, so a server shows up as soon as someone invites the bot: 503 `social_provider_refused` when it refuses the token and `social_provider_unavailable` when it does not answer. The token is never returned (#1420).",
       },
     },
     async () => getDiscordServer(),
@@ -52,7 +56,7 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
         body: discordServerBody,
         summary: "Choose the Discord server of the edition",
         description:
-          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. `sponsors` turns on the role of the sponsors (H43): the bot leaves a message with a button in that channel, and takes it away when the channel changes or it is turned off. 400 `discord_sponsors_refused` for a channel or a role that is not in `sponsorOptions`, and 400 `discord_cannot_reach` when Discord cannot call this hackOS. Audited (H53, #1420).",
+          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. `roles` turns on the roles of sponsors and organizers (H43): the bot adds the command `/role` to the server, and takes it away when they are turned off. 400 `discord_roles_refused` for a role with a problem, the same role for both, or something still missing in `roleOptions`, and 400 `discord_cannot_reach` when Discord cannot call this hackOS. Audited (H53, #1420).",
       },
     },
     async (req) => chooseDiscordServer(actorOf(req), req.body),

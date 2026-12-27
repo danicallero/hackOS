@@ -24,9 +24,12 @@
       "promotional_mail.allowed": "{actor} allowed promotional email for {person}",
       "promotional_mail.stopped": "{actor} stopped promotional email for {person}",
       "promotional_mail.address_failed": "Promotional email for {person} stopped because the address does not work",
-      "discord_role_requested": "{actor} asked for the sponsor role in Discord for {person}",
-      "discord_role_given": "{person} got the sponsor role in Discord",
-      "discord_role_taken": "{person} lost the sponsor role in Discord"
+      "discord_linked": "{actor} linked the Discord account of {person}",
+      "discord_unlinked": "{actor} unlinked the Discord account of {person}",
+      "discord_sponsor_role_given": "{person} got the sponsor role in Discord",
+      "discord_sponsor_role_taken": "{person} lost the sponsor role in Discord",
+      "discord_organizer_role_given": "{person} got the organizer role in Discord",
+      "discord_organizer_role_taken": "{person} lost the organizer role in Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} took down content from the public profile of {person}",
@@ -620,7 +623,8 @@
       "removal_pin_requested": "{actor} asked for a code to delete their account",
       "promotional_mail.allowed": "{actor} allowed promotional email",
       "promotional_mail.stopped": "{actor} stopped promotional email",
-      "discord_role_requested": "{actor} asked for the sponsor role in Discord"
+      "discord_linked": "{actor} linked their Discord account",
+      "discord_unlinked": "{actor} unlinked their Discord account"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} changed who can see their public profile"
@@ -1096,8 +1100,9 @@
     "leftOut": "Left out",
     "notSent": "Not sent",
     "promotionalMail": "Promotional email",
-    "discordSponsorChannel": "Channel of the sponsor button",
-    "discordSponsorRole": "Sponsor role in Discord"
+    "discordSponsorRole": "Sponsor role in Discord",
+    "discordOrganizerRole": "Organizer role in Discord",
+    "discordOrganizerFrom": "Who gets the organizer role"
   },
   "values": {
     "draft": "draft",

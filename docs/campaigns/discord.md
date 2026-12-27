@@ -32,43 +32,61 @@ Table `discord_settings` (migration `1062_discord.sql`), one row per edition. `G
 /api/campaigns/discord` read and change it with `event:manage`, and it is audited. Only a server where the
 bot is can be chosen. Without one, or without the token, Discord does not appear among the channels.
 
-## The role of the sponsors (H43)
+## Roles for sponsors and organizers (H43)
 
-Optional, in the same settings: a channel and a role. The bot leaves a message with a button in the channel, and
-whoever represents a company gets the role without anybody of the team doing it by hand.
+Optional, in the same settings: which role of the server sponsors get, and which one organizers. hackOS decides and
+Discord only shows it. A role put by hand in Discord gives nothing in hackOS.
 
-1. They press the button. Discord calls `POST /api/discord/interactions`, and the answer, which only they see, has a
-   link to `/discord-role` that lasts two hours. hackOS signs it with their Discord account inside.
-2. They sign in to hackOS there, check that both accounts are theirs and confirm.
-3. If their account represents a company of the edition, they get the role at once. If not, whoever has
-   `sponsors:manage` gets a notification, once, and the role arrives by itself when they are added to one.
+1. The person types `/role` in the server (`/rol` with Discord in Spanish). The answer, which only they see, has a link
+   to `/discord-role`. The same page opens from the security section of the profile.
+2. They sign in to hackOS there and continue with Discord, which asks them to accept that hackOS reads who they are.
+3. They get the roles that correspond at once, and the page says which ones.
 
-The link proves whose Discord account it is, because Discord only shows it to who pressed the button. So nobody types
-a username, and nobody can ask in the name of another person. A Discord account belongs to one hackOS account
-and the other way round; asking again from another Discord account moves the role to it.
+| Role | Who gets it |
+|---|---|
+| Sponsor | Who represents a company of the edition: a row in `sponsors` |
+| Organizer | Who holds one of the roles of hackOS chosen in the settings (H8) |
 
-Table `discord_sponsors` (migration `1065_discord_sponsors.sql`) has who asked and the role that each one has from
-hackOS. Who should have it is never stored: it follows from `sponsors`. The worker `discord-sponsor-roles` compares both
-every minute and gives or takes the role, so it also goes away when somebody leaves the company or deletes their
-account, moves when the edition chooses another role, and arrives late but arrives if Discord was down.
+**Why a sign-in and not the link of the bot.** A link can be passed to somebody else, and then their role would go to
+another Discord account. Signing in to Discord (OAuth2, scope `identify`) is the proof, and the link of the bot is
+the same for everybody. The `state` belongs to the person who started, and lasts 15 minutes. The token of Discord is
+used once and is not stored.
 
-- **Turning it off** takes the button away. Who already has the role keeps it while they represent a company.
+A Discord account goes with one person and the other way round. The last person who signs in to it keeps it, so
+nobody is left out because they once used the wrong account of hackOS.
+
+### Keeping it up to date
+
+`discord_accounts` has the account of each person, for every edition. `discord_given_roles` has what hackOS gave in one
+edition (migration `1065_discord_roles.sql`). Who should have a role is never stored: it follows from `sponsors` and
+`user_roles`. The worker `discord-roles` compares both every minute, so a role also goes away when it stops
+corresponding, the account is unlinked or the person deletes theirs, and it moves when the edition chooses another one.
+It never touches any other role.
+
+- **Using the command again** opens the page, which checks the roles again and gives back one that somebody took
+  away by hand in Discord.
+- **Somebody who is not in the server** gets their role after they join, in an hour at most, or at once from the page.
+- **Turning a role off** gives no more. Who already has it keeps it while it corresponds to them.
 - **A finished edition** changes nothing any more: its roles stay in Discord until somebody deletes them there.
-- **A role taken away by hand in Discord** is not given back until the person asks again.
 
 ### What it needs
+
+The settings say what is missing, and it cannot be turned on until then.
 
 | What | How |
 |---|---|
 | The bot can manage roles | The settings give an invitation with that permission. The usual one does not ask for it |
-| The bot's role is above the one of the sponsors | Someone with Manage Roles moves it, in the roles of the server. The ones above are not offered |
-| Discord can call hackOS | `BETTER_AUTH_URL` is public and has HTTPS. hackOS tells Discord the address by itself when this is turned on, and Discord checks it then: `discord_cannot_reach` if it fails |
+| The bot's role is above the ones it gives | Someone with Manage Roles moves it, in the roles of the server |
+| `DISCORD_CLIENT_SECRET` | In Discord's developer portal: the application of the bot, OAuth2, Client Secret |
+| The address of the page | In the same place, Redirects: `WEB_URL` followed by `/discord-role` |
+| Discord can call hackOS | `BETTER_AUTH_URL` is public and has HTTPS. hackOS tells Discord the address and adds the command by itself. Discord checks it then: `discord_cannot_reach` if it fails |
 
-A role that gives power over the server (administrator, or managing, kicking, banning or timing out) is never offered, because people
-get this one by themselves.
+The list of roles says which ones cannot be chosen and why: above the bot, or administrator. A role that can
+manage part of the server (kick, ban, time out, or manage channels, messages, nicknames, roles or webhooks) can be the
+one of the organizers but never the one of the sponsors, because each company chooses who represents it.
 
-Every call of Discord is signed with the key of the bot's application (Ed25519). One without that signature, or more than five minutes old,
-answers 401.
+Discord signs every call with the key of the bot's application (Ed25519). `POST /api/discord/interactions` answers 401 to
+one without that signature or more than five minutes old.
 
 ## Channels
 

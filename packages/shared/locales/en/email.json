@@ -197,12 +197,6 @@
         "subject": "Tell us if you're coming",
         "body": "Tell us if you are coming to these activities. The deadline to answer each one is in parentheses.\n\n{{items}}\n\nRespond: {{url}}"
       }
-    },
-    "sponsors": {
-      "discordRoleAsked": {
-        "subject": "{{person}} asks for the sponsor role in Discord",
-        "body": "Their account doesn't represent any company. If they do, add them to theirs in hackOS and they'll get the role by themselves."
-      }
     }
   },
   "push": {
@@ -278,10 +272,9 @@
     }
   },
   "discord": {
-    "sponsorInvitation": "Do you represent a company? Get your sponsor role here.",
-    "sponsorButton": "I'm a sponsor",
-    "sponsorPrivateLink": "This link is only for you and lasts two hours. Sign in to hackOS to get the role.",
-    "sponsorOpen": "Open hackOS",
-    "sponsorClosed": "This event isn't giving roles right now."
+    "roleCommand": "Get your sponsor or organizer role",
+    "roleAnswer": "Sign in to hackOS and link your Discord account to get your role.",
+    "openHackos": "Open hackOS",
+    "rolesClosed": "This event isn't giving roles right now."
   }
 }

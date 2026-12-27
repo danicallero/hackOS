@@ -477,6 +477,8 @@ const envSchema = z.object({
    * named after the host of WEB_URL: a value copied from another environment is refused.
    */
   DISCORD_BOT_TOKEN: optionalText,
+  /** Of the same application: people prove with it which Discord account is theirs. */
+  DISCORD_CLIENT_SECRET: optionalText,
   /** Like `ZERNIO_API_URL`. */
   DISCORD_API_URL: z.string().url().default(DISCORD_API_URL),
   ZERNIO_API_KEY: optionalText,

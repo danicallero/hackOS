@@ -8,6 +8,7 @@ import { buffer } from "node:stream/consumers";
 export const FAKE_BOT = { id: "900000000000000001", username: "example-bot" };
 export const FAKE_GUILD = { id: "100000000000000001", name: "Example Hackathon" };
 export const FAKE_TOKEN = "fake.discord.token";
+export const FAKE_SECRET = "fake-client-secret";
 const BOT_ROLE = "200000000000000001";
 
 export const PERMISSIONS = {
@@ -69,7 +70,6 @@ interface FakeMessage {
   nonce: string | null;
   attachments: { filename: string; description?: string; bytes: number; type: string }[];
   allowedMentions: unknown;
-  components?: unknown;
 }
 
 export interface DiscordRequest {
@@ -90,6 +90,10 @@ interface Answer {
 }
 
 const missingAccess: Answer = { status: 403, body: { message: "Missing Access", code: 50001 } };
+const unknownMember: Answer = {
+  status: 404,
+  body: { message: "Unknown Member", code: 10007 },
+};
 const DISCORD_EPOCH = 1_420_070_400_000;
 
 const keys = generateKeyPairSync("ed25519");
@@ -97,6 +101,11 @@ const keys = generateKeyPairSync("ed25519");
 export class FakeDiscord {
   members = new Map<string, Set<string>>();
   interactionsUrl: string | null = null;
+  redirects: string[] = [];
+  /** Of the server, by name. */
+  commands: string[] = [];
+  /** What Discord hands to the page after somebody signs in, and whose account it is. */
+  signedIn = new Map<string, { id: string; username: string }>();
   guilds = [FAKE_GUILD];
   channels: FakeChannel[] = [];
   messages: FakeMessage[] = [];
@@ -105,6 +114,7 @@ export class FakeDiscord {
   people: FakePerson[] = [];
   received: DiscordRequest[] = [];
   botPermissions = 0n;
+  private readonly tokens = new Map<string, { id: string; username: string }>();
   private faults: { route: string; fault: Fault }[] = [];
   private lastId = 0n;
   private readonly server: Server = createServer((req, res) => {
@@ -134,6 +144,7 @@ export class FakeDiscord {
   reset(): void {
     Object.assign(this, { guilds: [FAKE_GUILD], channels: [], messages: [], threads: [] });
     Object.assign(this, { roles: [], people: [], members: new Map(), interactionsUrl: null });
+    Object.assign(this, { redirects: [], commands: [], signedIn: new Map() });
     this.received = [];
     this.faults = [];
     this.botPermissions = view | send | attach | history;
@@ -217,6 +228,12 @@ export class FakeDiscord {
     query: URLSearchParams,
     req: import("node:http").IncomingMessage,
   ): Promise<Answer | "cut"> {
+    if (route === "POST /oauth2/token") {
+      const fault = this.takeFault(route);
+      return !fault || fault === "publish_then_cut" ? this.exchange(req) : fault;
+    }
+    const bearer = req.headers.authorization?.split("Bearer ")[1];
+    if (bearer) return { status: 200, body: this.tokens.get(bearer) };
     if (req.headers.authorization !== `Bot ${FAKE_TOKEN}`) {
       return { status: 401, body: { message: "401: Unauthorized", code: 0 } };
     }
@@ -231,29 +248,51 @@ export class FakeDiscord {
     if (route.startsWith("PATCH ")) {
       this.interactionsUrl = JSON.parse((await buffer(req)).toString()).interactions_endpoint_url;
     }
-    if (/^(PUT|DELETE) /.test(route)) return this.change(route);
+    if (route.startsWith("PUT /applications/")) {
+      this.commands = JSON.parse((await buffer(req)).toString()).map(
+        ({ name }: { name: string }) => name,
+      );
+      return { status: 200, body: [] };
+    }
+    if (/^(PUT|DELETE) /.test(route)) {
+      return this.change(route);
+    }
     return this.read(route, query);
   }
 
   private change(route: string): Answer {
-    const [method, scope, id = "", what, userId = "", , roleId = ""] = route.split("/");
-    if (scope === "guilds" && what === "members") {
-      const had = this.members.get(userId) ?? new Set();
-      if (method?.startsWith("PUT")) this.members.set(userId, had.add(roleId));
-      else had.delete(roleId);
-    } else {
-      this.messages = this.messages.filter(
-        (message) => message.channelId !== id || message.id !== userId,
-      );
+    const [method, , guildId = "", , userId = "", , roleId = ""] = route.split("/");
+    if (!this.guilds.some(({ id }) => id === guildId)) return missingAccess;
+    if (!this.people.some(({ user }) => user.id === userId)) return unknownMember;
+    const had = this.members.get(userId) ?? new Set();
+    if (method?.startsWith("PUT")) this.members.set(userId, had.add(roleId));
+    else had.delete(roleId);
+    return { status: 204 };
+  }
+
+  private async exchange(req: import("node:http").IncomingMessage): Promise<Answer> {
+    const form = new URLSearchParams((await buffer(req)).toString());
+    if (form.get("client_id") !== FAKE_BOT.id || form.get("client_secret") !== FAKE_SECRET) {
+      return { status: 401, body: { error: "invalid_client" } };
     }
-    return { status: 200 };
+    const code = form.get("code") ?? "";
+    const account = this.signedIn.get(code);
+    const isKnown = this.redirects.includes(form.get("redirect_uri") ?? "");
+    if (!account || !isKnown) return { status: 400, body: { error: "invalid_grant" } };
+    this.signedIn.delete(code);
+    const token = `token-of-${code}`;
+    this.tokens.set(token, account);
+    return { status: 200, body: { access_token: token } };
   }
 
   private read(route: string, query: URLSearchParams): Answer {
     if (route.endsWith(" /applications/@me")) {
       const verifyKey = keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-      const interactions = { interactions_endpoint_url: this.interactionsUrl };
-      return { status: 200, body: { verify_key: verifyKey.toString("hex"), ...interactions } };
+      const body = {
+        ...{ id: FAKE_BOT.id, verify_key: verifyKey.toString("hex") },
+        ...{ redirect_uris: this.redirects, interactions_endpoint_url: this.interactionsUrl },
+      };
+      return { status: 200, body };
     }
     if (route === "GET /users/@me") return { status: 200, body: FAKE_BOT };
     if (route === "GET /users/@me/guilds") return { status: 200, body: this.guilds };
@@ -277,9 +316,7 @@ export class FakeDiscord {
       }
       if (what === "members" && messageId !== FAKE_BOT.id) {
         const person = this.people.find(({ user }) => user.id === messageId);
-        return person
-          ? { status: 200, body: person }
-          : { status: 404, body: { message: "Unknown Member", code: 10007 } };
+        return person ? { status: 200, body: person } : unknownMember;
       }
       if (what === "threads") {
         return this.listThreads(this.threads.filter(({ archivedAt }) => archivedAt === null));
@@ -313,12 +350,6 @@ export class FakeDiscord {
     req: import("node:http").IncomingMessage,
   ): Promise<Answer> {
     const headers = { "content-type": String(req.headers["content-type"]) };
-    if (headers["content-type"] === "application/json") {
-      const { content, components } = JSON.parse((await buffer(req)).toString());
-      const said = this.say(channelId, content);
-      Object.assign(said, { components });
-      return { status: 200, body: said };
-    }
     const form = await new Response(new Uint8Array(await buffer(req)), { headers }).formData();
     const sent = JSON.parse(String(form.get("payload_json")));
     const payload = isThread ? { ...sent.message, nonce: null } : sent;

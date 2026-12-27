@@ -207,13 +207,17 @@ export async function buildExportBundle(
       ])
     ).rows[0] ?? null;
   // H43, #1420
-  const discordSponsorAccounts = (
-    await db.query(
-      `SELECT event_key, discord_user_id, created_at FROM discord_sponsors
-        WHERE user_id = $1 ORDER BY id`,
+  const [discordAccount, discordRoles] = await Promise.all([
+    db.query(
+      "SELECT discord_user_id, username, created_at FROM discord_accounts WHERE user_id = $1",
       [subjectUserId],
-    )
-  ).rows;
+    ),
+    db.query(
+      `SELECT event_key, discord_user_id, kind, created_at FROM discord_given_roles
+        WHERE user_id = $1 AND role_id IS NOT NULL ORDER BY id`,
+      [subjectUserId],
+    ),
+  ]);
   const announcementReads = (
     await db.query(
       `SELECT an.announcement_id, a.title, an.read_at
@@ -269,7 +273,7 @@ export async function buildExportBundle(
     helperProfiles,
     helpRequests,
     diary,
-    discordSponsorAccounts,
+    discord: { account: discordAccount.rows[0] ?? null, roles: discordRoles.rows },
     judgingParticipation,
     presence: { activityLogs, checkInLogs, timeLogs },
     meals: { redemptions: mealRedemptions },

@@ -444,13 +444,13 @@ describe("the Discord server of an edition (#1420)", () => {
     await call("PUT", { serverId: FAKE_GUILD.id });
     expect((await call("GET")).json().serverId).toBe(FAKE_GUILD.id);
     expect(await audits()).toHaveLength(1);
+    const noRoles = {
+      ...{ discordSponsorRole: null, discordOrganizerRole: null, discordOrganizerFrom: null },
+    };
     expect((await audits())[0]).toEqual({
       actor_id: organizer,
-      before: { discordServer: null, discordSponsorChannel: null, discordSponsorRole: null },
-      after: {
-        discordServer: FAKE_GUILD.name,
-        ...{ discordSponsorChannel: null, discordSponsorRole: null },
-      },
+      before: { discordServer: null, ...noRoles },
+      after: { discordServer: FAKE_GUILD.name, ...noRoles },
     });
     expect((await call("PUT", { serverId: null })).json().serverId).toBeNull();
     expect(await audits()).toHaveLength(2);
@@ -476,7 +476,8 @@ describe("the Discord server of an edition (#1420)", () => {
   it("works without a bot, and says when Discord fails", async () => {
     config.DISCORD_BOT_TOKEN = undefined;
     expect((await call("GET")).json()).toEqual({
-      ...{ serverId: null, bot: null, sponsors: null, sponsorOptions: null },
+      ...{ serverId: null, bot: null, roleOptions: null },
+      roles: { sponsorRoleId: null, organizerRoleId: null, organizerFrom: [] },
     });
     config.DISCORD_BOT_TOKEN = "revoked.token";
     const res = await call("GET");

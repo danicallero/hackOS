@@ -7,11 +7,16 @@ import { routeAccessOption } from "../../../lib/route-policy.js";
 import { UnauthorizedError } from "../../../runtime/errors.js";
 import { normalizeLanguage } from "../../notifications/templates.js";
 import { socialUnavailable } from "../social/channels.js";
-import { createDiscordApi, discordAnswers } from "../social/discord-api.js";
+import { createDiscordApi } from "../social/discord-api.js";
 import { discordBot } from "../social/index.js";
 import { SocialProviderError } from "../social/provider.js";
-import { signDiscordAccount, sponsorPageUrl } from "./link.js";
-import { readDiscordSettings, SPONSOR_BUTTON } from "./settings.js";
+import {
+  COMMAND,
+  discordPageUrl,
+  givesRoles,
+  readApplication,
+  readDiscordSettings,
+} from "./settings.js";
 
 const BODY_LIMIT = 64 * 1024;
 const TOLERANCE_SECONDS = 300;
@@ -25,11 +30,7 @@ let known: { token: string; key: KeyObject } | undefined;
 async function publicKey(): Promise<KeyObject> {
   const bot = discordBot();
   if (known?.token === bot.token) return known.key;
-  const { verify_key: hex } = await createDiscordApi(bot).read(
-    "read application",
-    discordAnswers.application,
-    "/applications/@me",
-  );
+  const { verify_key: hex } = await readApplication(createDiscordApi(bot));
   const der = Buffer.concat([ED25519_PREFIX, Buffer.from(hex, "hex")]);
   known = { token: bot.token, key: createPublicKey({ key: der, format: "der", type: "spki" }) };
   return known.key;
@@ -53,39 +54,33 @@ async function assertFromDiscord({ headers }: FastifyRequest, body: Buffer): Pro
 
 /** https://docs.discord.com/developers/interactions/receiving-and-responding */
 const PING = 1;
-const COMPONENT = 3;
+const USED_COMMAND = 2;
 const PONG = { type: 1 };
-const ONLY_FOR_WHO_PRESSED = 1 << 6;
+const ONLY_FOR_WHO_ASKED = 1 << 6;
 
 const interaction = z.object({
   type: z.number(),
   guild_id: z.string().optional(),
   locale: z.string().default("en"),
-  data: z.object({ custom_id: z.string().optional() }).optional(),
-  member: z.object({ user: z.object({ id: z.string(), username: z.string() }) }).optional(),
+  data: z.object({ name: z.string().optional() }).optional(),
 });
 
 const answer = (content: string, components: object[] = []) => ({
   type: 4,
-  data: { flags: ONLY_FOR_WHO_PRESSED, content, components, allowed_mentions: { parse: [] } },
+  data: { flags: ONLY_FOR_WHO_ASKED, content, components, allowed_mentions: { parse: [] } },
 });
 
 async function answerTo(received: z.infer<typeof interaction>): Promise<object> {
   if (received.type === PING) return PONG;
-  const { guild_id: guildId, member, locale } = received;
-  const language = normalizeLanguage(locale.slice(0, 2));
+  const language = normalizeLanguage(received.locale.slice(0, 2));
   const say = (key: string) => translateEmail(`discord.${key}`, language, {});
-  const isTheButton = received.type === COMPONENT && received.data?.custom_id === SPONSOR_BUTTON;
-  const settings = await readDiscordSettings(pool);
-  if (!isTheButton || !member || !guildId || !settings.sponsors || settings.guildId !== guildId) {
-    return answer(say("sponsorClosed"));
+  const { guildId, roles } = await readDiscordSettings(pool);
+  const isOurs = received.type === USED_COMMAND && received.data?.name === COMMAND;
+  if (!isOurs || !guildId || guildId !== received.guild_id || !givesRoles(roles)) {
+    return answer(say("rolesClosed"));
   }
-  const { id, username: name } = member.user;
-  const link = {
-    ...{ type: 2, style: 5, label: say("sponsorOpen") },
-    url: sponsorPageUrl(signDiscordAccount({ guildId, id, name })),
-  };
-  return answer(say("sponsorPrivateLink"), [{ type: 1, components: [link] }]);
+  const link = { type: 2, style: 5, label: say("openHackos"), url: discordPageUrl() };
+  return answer(say("roleAnswer"), [{ type: 1, components: [link] }]);
 }
 
 /** This scope keeps the raw body for the signature. */
@@ -102,7 +97,7 @@ export async function registerDiscordInteractions(app: FastifyInstance): Promise
         schema: {
           summary: "Discord interactions",
           description:
-            "Discord says that somebody pressed a button of the bot. The Ed25519 signature over the raw body is the only credential: 401 when it is not valid or is more than 5 minutes old, 413 over 64 KB, and 503 without `DISCORD_BOT_TOKEN` or when Discord does not give its key. The answer to the button of the sponsor role has a link that only that person sees, and stores nothing (H43, #1420).",
+            "Discord says that somebody used the command of the bot. The Ed25519 signature over the raw body is the only credential: 401 when it is not valid or is more than 5 minutes old, 413 over 64 KB, and 503 without `DISCORD_BOT_TOKEN` or when Discord does not give its key. The answer, which only that person sees, has a link to `/discord-role`: it is the same for everybody, so it proves nothing about who opens it. Stores nothing (H43, #1420).",
         },
       },
       async (req) => {

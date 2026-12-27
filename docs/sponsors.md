@@ -54,8 +54,8 @@ organisation's text entries from the sponsor FAQ; questions remain in FAQ.
 
 ## Role in Discord (H43)
 
-Representatives can get the sponsor role of the event's Discord server by themselves, from a button in a
-channel. It follows their `sponsors` rows: see [Discord](./campaigns/discord.md#the-role-of-the-sponsors-h43).
+Representatives who link their Discord account get the sponsor role of the event's server. It follows
+their `sponsors` rows: see [Discord](./campaigns/discord.md#roles-for-sponsors-and-organizers-h43).
 
 ## H71 cross-company reads
 
