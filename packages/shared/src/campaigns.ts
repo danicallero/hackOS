@@ -1,6 +1,6 @@
-import type { CampaignFormatId, CampaignRenderOutput } from "./campaign-render.js";
-import type { CampaignInputProblem } from "./campaign-templates.js";
-import { LANGS, type Language } from "./locale.js";
+import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
+import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
+import { LANGS, type Language } from "@hackos/shared/locale";
 
 /** #1420: the campaign contract shared by the API and the web. */
 export const CAMPAIGN_STATUSES = ["active", "archived"] as const;
