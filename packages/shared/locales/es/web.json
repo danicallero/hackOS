@@ -766,7 +766,6 @@
   "couldNotTranslate": "No se pudo traducir automáticamente. Puedes completarlo a mano.",
   "announcementRolesPlaceholder": "Selecciona roles…",
   "searchRoles": "Buscar roles…",
-  "noRoles": "No hay roles disponibles.",
   "announcementNoRecipientsYet": "Sin destinatarios",
   "announcementScreenTargetingDisabledHint": "En pantalla llega a todo el mundo; no se eligen destinatarios.",
   "couldNotLoadTvMode": "No se ha podido cargar el modo de TV actual",

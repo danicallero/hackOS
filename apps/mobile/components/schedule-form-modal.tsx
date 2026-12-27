@@ -412,7 +412,7 @@ export function ScheduleFormModal({
     visible ? fetchTranslationAvailability : null,
     setTranslateAvailable,
   );
-  const failedRead = [roleRead, rsvpRead, translateRead].find((read) => read.error);
+  const failedRead = [roleRead, rsvpRead, translateRead, companies.read].find((read) => read.error);
 
   const read = (language: Language, field: ContentField) =>
     (field === "location"
@@ -738,6 +738,7 @@ export function ScheduleFormModal({
           <Section>
             <RoleChoices
               roles={roles}
+              read={roleRead}
               selectedIds={audienceIds}
               onChange={(ids) =>
                 setValues((current) => ({
@@ -845,6 +846,7 @@ export function ScheduleFormModal({
               <RoleChoices
                 follows
                 roles={roles}
+                read={roleRead}
                 selectedIds={rsvpRoleIds}
                 onChange={setRsvpRoleIds}
               />
@@ -1036,19 +1038,34 @@ export function ScheduleFormModal({
   );
 }
 
-/** `roles` is null while loading. */
+/** `roles` is null until `read` answers. */
 function RoleChoices({
   roles,
+  read,
   selectedIds,
   onChange,
   follows,
 }: {
   follows?: boolean;
   roles: { id: number; name: string }[] | null;
+  read: { error: Error | null; retry: () => Promise<void> };
   selectedIds: number[];
   onChange: (ids: number[]) => void;
 }) {
-  if (!roles || roles.length === 0) return null;
+  const { t } = useLocale();
+  const ink = useInk();
+  if (!roles)
+    return (
+      <View testID="roles-status" style={{ padding: space.md }}>
+        <RequestFeedback compact loading={!read.error} error={read.error} onRetry={read.retry} />
+      </View>
+    );
+  if (roles.length === 0)
+    return (
+      <Text style={{ ...type.body, color: ink.secondaryLabel, padding: space.lg }}>
+        {t("noRoles")}
+      </Text>
+    );
   return (
     <ChoiceRows follows={follows}>
       {roles.map((role) => (

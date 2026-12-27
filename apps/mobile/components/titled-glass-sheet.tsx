@@ -7,6 +7,7 @@ import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { ActionButton } from "@/components/native-ui";
 import { SheetScaffold } from "@/components/sheet-scaffold";
+import { NoticeSurface } from "@/components/status-notice";
 import { ROW_MIN_HEIGHT, space } from "@/theme";
 
 export interface SheetConfirm {
@@ -73,7 +74,7 @@ export function TitledGlassSheet({
           ) : null
         }
       >
-        {children}
+        <NoticeSurface>{children}</NoticeSurface>
       </SheetScaffold>
     </InkContext.Provider>
   );

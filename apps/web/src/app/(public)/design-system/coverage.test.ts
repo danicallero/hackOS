@@ -80,6 +80,8 @@ const INTERNAL: Record<string, string> = {
   TranslateButton: "requests translations through the API",
   SponsorPageSettings: "edits sponsor pages through the API",
   WalletButtons: "issues wallet passes through the API",
+  AudienceRolesStatus:
+    "failed, loading or empty role list, drawn with ContextualError and SkeletonRows",
   RsvpAudienceRows: "audience rows bound to the RSVP settings model",
   BuilderRowMenu: "question actions of the builders; shown through JudgingFormEditor",
   BuilderRowPreview: "drag copy of BuilderRow; exists only during a drag",

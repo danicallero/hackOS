@@ -766,7 +766,6 @@
   "couldNotTranslate": "Could not translate automatically. You can still fill these in by hand.",
   "announcementRolesPlaceholder": "Select roles…",
   "searchRoles": "Search roles…",
-  "noRoles": "No roles available.",
   "announcementNoRecipientsYet": "No recipients",
   "announcementScreenTargetingDisabledHint": "On screens it reaches everyone; recipients can't be chosen.",
   "couldNotLoadTvMode": "Could not load the current TV mode",

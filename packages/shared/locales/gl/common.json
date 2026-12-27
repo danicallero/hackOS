@@ -221,6 +221,7 @@
   "announcementPlacementFullscreen": "Pantalla completa",
   "announcementTranslationsRequired": "Completa o título e a mensaxe en polo menos un idioma.",
   "announcementChannelsLabel": "Canles",
+  "noRoles": "Non hai roles dispoñibles.",
   "couldNotLoadAnnouncementTargeting": "Non se puideron cargar os destinatarios.",
   "announcementTargetingSpecific": "Persoas concretas",
   "announcementSendAtLabel": "Enviar ás",

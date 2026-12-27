@@ -26,7 +26,12 @@ jest.mock("@/components/project-ui", () => ({
 }));
 jest.mock("@/components/skeleton", () => ({ SkeletonBar: () => null, SkeletonGroup: () => null }));
 jest.mock("@/components/app-sheet", () => ({ SheetModal: () => null }));
-jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/components/RequestFeedback", () => ({
+  RequestFeedback: ({ onRetry }: { onRetry: () => void }) => {
+    const { Pressable } = require("react-native");
+    return <Pressable accessibilityLabel="retry" onPress={onRetry} />;
+  },
+}));
 jest.mock("@/components/no-results-state", () => ({ NoResultsState: () => null }));
 jest.mock("@/components/searchable-picker", () => {
   const { TextInput, View } = require("react-native");
@@ -244,9 +249,11 @@ describe("entity picker (H48, H50, H59)", () => {
     expect(companyEntity({ id: 2, name: "Globex" }).key).toBe("company:2");
   });
 
-  it("companies: renders nothing when the list cannot be loaded", async () => {
-    mockApiFetch.mockRejectedValue(new Error("offline"));
-    await renderMobile(<Companies enterpriseIds={[]} onChange={jest.fn()} />);
-    await waitFor(() => expect(screen.queryByText("scheduleCompaniesLabel")).toBeNull());
+  it("companies: a list that cannot be loaded says so and loads on retry", async () => {
+    mockApiFetch.mockRejectedValueOnce(new Error("offline"));
+    mockApiFetch.mockResolvedValue({ enterprises: [{ id: 1, name: "Acme" }] });
+    await renderMobile(<Companies enterpriseIds={[1]} onChange={jest.fn()} />);
+    await fireEvent.press(await screen.findByLabelText("retry"));
+    await waitFor(() => expect(screen.getByText("Acme")).toBeTruthy());
   });
 });

@@ -37,6 +37,7 @@ import { NativeFormSheet } from "@/components/native-form-sheet";
 import { AppSwitch, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
+import { NoticeSurface } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
@@ -357,7 +358,7 @@ export function EditorScreen({
     <InkContext.Provider value={BACKDROP_INK}>
       <HeaderBackdropContext.Provider value={ambient}>
         {ambient}
-        {children}
+        <NoticeSurface>{children}</NoticeSurface>
       </HeaderBackdropContext.Provider>
     </InkContext.Provider>
   );
