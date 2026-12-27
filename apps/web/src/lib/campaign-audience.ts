@@ -91,7 +91,7 @@ export function audienceWithout(
   userIds: readonly number[],
 ): CampaignAudience | null {
   const without = (groups: CampaignAudienceGroup[]) =>
-    groups.flatMap((group) => {
+    groups.flatMap((group): CampaignAudienceGroup[] => {
       if (group.type !== "people") return [group];
       const kept = group.userIds.filter((id) => !userIds.includes(id));
       return kept.length > 0 ? [{ ...group, userIds: kept }] : [];
