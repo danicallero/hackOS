@@ -48,6 +48,14 @@ export const CONTENT_CAPABILITIES: Record<ContentType, readonly Capability[]> = 
   sponsor_faq: [CAPABILITIES.SPONSORS_MANAGE],
   sponsor_page: [CAPABILITIES.SPONSORS_MANAGE],
 };
+/** Singletons without an edition of their own: they only describe the current one. */
+export const CURRENT_EDITION_CONTENT: readonly ContentType[] = [
+  "certificate_type",
+  "event",
+  "onboarding",
+  "sponsor_faq",
+];
+
 export const TRANSLATION_CAPABILITIES: Capability[] = [
   ...new Set(Object.values(CONTENT_CAPABILITIES).flat()),
 ];
@@ -226,9 +234,14 @@ type KeyedText = Pick<TranslatableText, "key" | "values">;
 
 const MAX_POSTPONED_RECORDS = 50;
 
+/** A text without letters, such as the room "2.4", reads the same in every language. */
+export const lacksTranslation = ({ values }: Pick<KeyedText, "values">): boolean =>
+  missingLanguages(values).length > 0 &&
+  TRANSLATION_SOURCE_ORDER.some((item) => /\p{L}/u.test(values[item]));
+
 const missingTexts = (texts: readonly KeyedText[]): string[] =>
   texts
-    .filter((text) => missingLanguages(text.values).length > 0)
+    .filter(lacksTranslation)
     .map(({ key, values }) =>
       JSON.stringify([key, ...TRANSLATION_SOURCE_ORDER.map((item) => values[item].trim())]),
     );
@@ -315,6 +328,9 @@ export function withLocalizedText<T>(root: T, field: string, target: Language, v
 
 type RequestedText = Pick<TranslatableText, "key" | "values" | "source">;
 
+/** `/api/translations/suggest` takes 30 a minute, and a form can hold hundreds of texts. */
+const MAX_REQUESTS_PER_REVIEW = 6;
+
 const isSameRequest = (kept: RequestedText, text: RequestedText) =>
   kept.source === text.source &&
   TRANSLATION_SOURCE_ORDER.every((language) => kept.values[language] === text.values[language]);
@@ -344,12 +360,16 @@ export class TranslationDrafts {
     return texts.flatMap((text) => this.kept.get(text.key)?.translation ?? []);
   }
 
-  /** One request per text, so a failure does not take away the ones that did arrive. */
+  /** Separate requests, so a failure does not take away the texts that did arrive. */
   async loadEach<T extends RequestedText>(
     texts: readonly T[],
     suggest: (texts: T[]) => Promise<TextTranslation[]>,
   ): Promise<{ translations: TextTranslation[]; error: unknown }> {
-    const results = await Promise.allSettled(texts.map((text) => this.load([text], suggest)));
+    const size = Math.max(1, Math.ceil(texts.length / MAX_REQUESTS_PER_REVIEW));
+    const groups = Array.from({ length: Math.ceil(texts.length / size) }, (_, index) =>
+      texts.slice(index * size, (index + 1) * size),
+    );
+    const results = await Promise.allSettled(groups.map((group) => this.load(group, suggest)));
     return {
       translations: results.flatMap((result) =>
         result.status === "fulfilled" ? result.value : [],

@@ -3,6 +3,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import {
   type ApproveTranslations,
   CONTENT_CAPABILITIES,
+  CURRENT_EDITION_CONTENT,
   collectLocalizedTexts,
   type TranslatableContent,
   type TranslationChange,
@@ -61,7 +62,7 @@ const mayEdit = (context: AuthorizationContext, source: LocalizedContentSource) 
   userHasAnyCapability(context, CONTENT_CAPABILITIES[source.type]);
 
 const inViewedEdition = (source: LocalizedContentSource) =>
-  !source.currentEditionOnly || requestEditionOverride() === null;
+  !CURRENT_EDITION_CONTENT.includes(source.type) || requestEditionOverride() === null;
 
 /** H50: every multilingual text the caller may edit, with what each one still needs. */
 export async function listTranslatableContent(

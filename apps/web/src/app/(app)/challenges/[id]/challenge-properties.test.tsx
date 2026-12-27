@@ -15,7 +15,10 @@ vi.mock("@/lib/i18n", async (importOriginal) => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
-  api: { get: vi.fn().mockResolvedValue({ available: false }), patch: vi.fn() },
+  api: {
+    get: vi.fn().mockResolvedValue({ available: false }),
+    patch: vi.fn().mockResolvedValue({}),
+  },
 }));
 vi.mock("@/hooks/use-unsaved-changes-guard", () => ({
   useUnsavedChangesGuard: () => {},
