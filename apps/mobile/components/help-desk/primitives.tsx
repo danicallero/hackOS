@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
+import { BarColumn, usePageBarInset } from "@/components/bar-column";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import {
   DrawnHeaderActions,
@@ -142,6 +143,7 @@ export function HelpRequestPage({
   const bleed = useScrollBleed();
   const bottom = useRouterTabBarScrollBottomInset();
   const top = usePageTop();
+  const barInset = usePageBarInset();
   const page = usePageTitle({ besideBarItems });
   const refreshControl = usePullRefresh(refresh, undefined, top);
   return (
@@ -180,7 +182,7 @@ export function HelpRequestPage({
             page={page}
             title={title}
             subtitle={subtitle}
-            end={barEnd}
+            end={barEnd + barInset}
             besideBarItems={besideBarItems}
             padded
             backdrop={<HelpBackdrop tone={tone} />}
@@ -202,6 +204,7 @@ export function HelpRequestPage({
                 : null),
             }}
           />
+          <BarColumn inset={barInset} />
           <EntryBackToolbar fallback={HELP_DESK} />
         </View>
       </GlassBackdrop>

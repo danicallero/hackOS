@@ -6,7 +6,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
 } from "react-native-reanimated";
-import { hasNativeScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { nativeBarHeight } from "@/lib/native-bar-height";
 import { useBarInSideColumn } from "@/lib/side-region";
@@ -129,8 +128,9 @@ function PageWash({
 }
 
 /**
- * Android has no blur, so it draws the page's wash itself as the edge. So does iOS beside a side
- * column, where no native bar draws one (H55, #1915).
+ * H55: the band under the title is the page's own wash, solid behind the words and soft under them,
+ * so what scrolls is gone before it reaches the title. A blur alone, the system's included, leaves
+ * shapes behind the words and a pale box where a card passes (#1915).
  */
 export function ScrollBarTitle({
   title,
@@ -141,7 +141,7 @@ export function ScrollBarTitle({
   scrollY,
   progress,
   padded = false,
-  nativeEdge = hasNativeScrollEdge(),
+  systemEdge = false,
   floatingBack = false,
   besideBarItems = false,
   column,
@@ -171,8 +171,8 @@ export function ScrollBarTitle({
   progress: SharedValue<number>;
   /** The route pads this page clear of the side column, and its wash runs under it. */
   padded?: boolean;
-  /** False for a screen without a native header region, which keeps the custom band. */
-  nativeEdge?: boolean;
+  /** Headers pinned under the bar carry the system's edge down with them, so no band covers them. */
+  systemEdge?: boolean;
 } & BarTitlePlace) {
   const top = useBarTitleTop({ besideBarItems, floatingBack });
   const side = useSideInsets();
@@ -230,7 +230,7 @@ export function ScrollBarTitle({
         >
           <TopEdgeBlur strong height={height} backdrop={backdrop} />
         </Animated.View>
-      ) : barInColumn || (besideList && backdrop) ? (
+      ) : systemEdge && !barInColumn ? null : (
         <View
           pointerEvents="none"
           style={{
@@ -250,8 +250,6 @@ export function ScrollBarTitle({
             backdrop={<PageWash backdrop={backdrop} hero={hero} scrollY={scrollY} bleed={bleed} />}
           />
         </View>
-      ) : nativeEdge ? null : (
-        <TopEdgeBlur strong height={height} progress={progress} />
       )}
       {title ? (
         <Animated.View

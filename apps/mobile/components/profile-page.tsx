@@ -88,7 +88,6 @@ import {
   PROFILE_PHOTO_RELEASE_SPRING,
   profileScreenCornerRadius,
 } from "@/lib/profile-photo-expansion";
-import { useBarInSideColumn } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
@@ -553,7 +552,6 @@ export function ProfilePage({
     return Math.min(1, Math.max(0, (scroll - layout.collapsedScroll) / BAR_BLUR_FADE));
   });
   const systemEdge = nativeBar && hasNativeScrollEdge();
-  const barInColumn = useBarInSideColumn();
   const [underBar, setUnderBar] = useState(false);
   useAnimatedReaction(
     () => barBlur.value > 0,
@@ -619,17 +617,15 @@ export function ProfilePage({
         </GestureDetector>
       </ScrollEdge>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, overScroll]}>
-        {systemEdge && !barInColumn ? null : (
-          <View style={StyleSheet.absoluteFill}>
-            <TopEdgeBlur
-              height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
-              strong
-              painted
-              backdrop={barBackdrop}
-              progress={barBlur}
-            />
-          </View>
-        )}
+        <View style={StyleSheet.absoluteFill}>
+          <TopEdgeBlur
+            height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
+            strong
+            painted
+            backdrop={barBackdrop}
+            progress={barBlur}
+          />
+        </View>
         {/* The band's zIndex reaches past its wrapper on Android. */}
         <View style={[StyleSheet.absoluteFill, { zIndex: zIndex.bandContent }]}>
           <ProfileTitles

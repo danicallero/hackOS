@@ -294,14 +294,10 @@ function topBands(node: HostNode): HostNode[] {
   );
 }
 
-it.each<[string, SideRegion, number]>([
-  [
-    "paints its own band beside a side column, where the bar draws no edge",
-    { edge: "right", size: 84 },
-    1,
-  ],
-  ["leaves the edge to the native bar elsewhere", NO_SIDE_REGION, 0],
-])("%s (H55, #1915)", async (_name, region, bands) => {
+it.each<[string, SideRegion]>([
+  ["beside a side column, where the bar draws no edge", { edge: "right", size: 84 }],
+  ["under a native bar, whose blur leaves shapes behind the name", NO_SIDE_REGION],
+])("paints its own band %s (H55, #1915)", async (_name, region) => {
   const glass = jest.spyOn(require("@/components/glass-view"), "isRealLiquidGlassAvailable");
   glass.mockReturnValue(true);
   try {
@@ -311,7 +307,7 @@ it.each<[string, SideRegion, number]>([
       </SideRegionProvider>,
     );
     await screen.findByText("Ana Souto");
-    expect(topBands(screen.getByTestId("person-profile"))).toHaveLength(bands);
+    expect(topBands(screen.getByTestId("person-profile"))).toHaveLength(1);
   } finally {
     glass.mockRestore();
   }

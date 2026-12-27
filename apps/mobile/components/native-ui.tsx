@@ -616,6 +616,7 @@ export function InfoRow({
   return (
     <PressableFeedback
       feedback="row"
+      flush={flush}
       accessibilityLabel={[label, detail, value].filter(Boolean).join(", ")}
       accessibilityRole={external ? "link" : "button"}
       accessibilityState={

@@ -823,6 +823,12 @@ export const PAGE_ROW_DOC: ComponentDoc = {
       do: { text: "dsDocPageRowDo2", demo: <PageRowStatusGuideline apart /> },
       dont: { text: "dsDocPageRowDont2", demo: <PageRowStatusGuideline apart={false} /> },
     },
+    {
+      rule: "dsRuleAppPress",
+      why: "dsRuleAppPressWhy",
+      do: { text: "dsRuleAppPressDo" },
+      dont: { text: "dsRuleAppPressDont" },
+    },
   ],
   related: ["page-section", "limited-section", "data-table", "mobile-row", "sortable-item"],
 };

@@ -208,7 +208,7 @@ export function PageBarTitle({
 >) {
   const { besideBarItems, column, end } = props;
   const { inBar, scrollY } = page;
-  const scrolledEdge = useDerivedValue(() => Math.min(1, Math.max(0, (scrollY.value - 8) / 16)));
+  const scrolledEdge = useDerivedValue(() => Math.min(1, Math.max(0, (scrollY.value - 8) / 8)));
   return (
     <>
       {page.scrolled ? (

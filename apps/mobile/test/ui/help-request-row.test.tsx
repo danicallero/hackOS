@@ -90,7 +90,28 @@ describe("help request row (H64)", () => {
   });
 });
 
+/** The line between a row and the one above it. */
+function lineOver(row: string) {
+  const [line] = screen.getByText(row).parent?.children ?? [];
+  const style = typeof line === "string" ? undefined : StyleSheet.flatten(line?.props.style);
+  return style?.height === StyleSheet.hairlineWidth ? style : undefined;
+}
+
 describe("HelpGroup", () => {
+  it("ends the lines of rows with a margin of their own on the page's column (H67)", async () => {
+    await render(
+      <HelpGroup flush>
+        <Text>Morning</Text>
+        <Text>Evening</Text>
+      </HelpGroup>,
+    );
+    const pulledOut = StyleSheet.flatten(
+      screen.getByText("Evening").parent?.parent?.props.style,
+    ).marginHorizontal;
+    expect(lineOver("Evening")).toMatchObject({ marginLeft: -pulledOut, marginRight: -pulledOut });
+    expect(pulledOut).toBeLessThan(0);
+  });
+
   it("renders a plain header with count and no chevron when not collapsible", async () => {
     await render(
       <HelpGroup title="Helpers" count={3}>
@@ -116,10 +137,8 @@ describe("HelpGroup", () => {
     expect(button.props.accessibilityState).toMatchObject({ expanded: true });
     expect(screen.getByText(/\/ 2/)).toBeTruthy();
     expect(screen.getByText("First row")).toBeTruthy();
-    expect(screen.getByText("First row").parent?.props.style.borderTopWidth).toBe(0);
-    expect(screen.getByText("Second row").parent?.props.style.borderTopWidth).toBe(
-      StyleSheet.hairlineWidth,
-    );
+    expect(lineOver("First row")).toBeUndefined();
+    expect(lineOver("Second row")).toMatchObject({ marginLeft: 0, marginRight: 0 });
     expect(symbols).toContain("chevron.right");
 
     await fireEvent.press(button);

@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
+import { usePageBarInset } from "@/components/bar-column";
 import { ChallengeRow } from "@/components/challenge-rows";
 import { Logo } from "@/components/company-logo";
 import {
@@ -66,6 +67,7 @@ function BarStar({
   onPress: () => void;
 }) {
   const barTop = useBarTop();
+  const barInset = usePageBarInset();
   const side = useSideInsets();
   const glass = isRealLiquidGlassAvailable();
   const fade = useAnimatedStyle(
@@ -79,7 +81,12 @@ function BarStar({
       pointerEvents={shown ? "box-none" : "none"}
       style={[
         // H55: clear of a side column, where the camera and the system's items stand.
-        { position: "absolute", right: space.lg + side.right, top: barTop, zIndex: zIndex.control },
+        {
+          position: "absolute",
+          right: space.lg + side.right + barInset,
+          top: barTop,
+          zIndex: zIndex.control,
+        },
         glass ? null : fade,
       ]}
     >

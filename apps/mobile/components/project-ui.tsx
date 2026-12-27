@@ -425,6 +425,7 @@ export function ProjectRow({
   return (
     <PressableFeedback
       feedback="row"
+      flush
       accessibilityRole="button"
       accessibilityLabel={[
         name,

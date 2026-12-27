@@ -4,6 +4,7 @@ import { type ColorValue, type LayoutChangeEvent, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
+import { BarColumn, usePageBarInset } from "@/components/bar-column";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
@@ -127,6 +128,7 @@ export function DetailPage({
   const column = pane?.column ?? { content: readable.content, lead: readable.gutter };
   const floatingBack = useFloatingBack() && !pane;
   const nativeEdge = !pane && !floatingBack && hasNativeScrollEdge();
+  const barInset = usePageBarInset(!pane);
   const refreshControl = usePullRefresh(() => onRefresh?.());
   const page = usePageTitle({ floatingBack });
   const ink = useWashInk();
@@ -180,7 +182,6 @@ export function DetailPage({
       {title ? (
         <PageBarTitle
           page={page}
-          nativeEdge={nativeEdge}
           floatingBack={floatingBack}
           title={title}
           subtitle={subtitle}
@@ -188,12 +189,13 @@ export function DetailPage({
           column={pane ? column : undefined}
           solid={pane?.nativeBar}
           besideList={Boolean(pane)}
-          end={barEnd + (pane ? pane.paddingRight - pane.bleedRight : 0)}
+          end={barEnd + barInset + (pane ? pane.paddingRight - pane.bleedRight : 0)}
           padded={padded}
           backdrop={backdrop}
           hero={barHero}
         />
       ) : null}
+      {pane ? null : <BarColumn inset={barInset} />}
       {page.scrolled ? barAccessory?.(page.shown) : null}
     </GlassBackdrop>
   );

@@ -329,6 +329,18 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
       do: { text: "dsDocPageHeaderDo4", demo: <StickyPanelGuideline /> },
       dont: { text: "dsDocPageHeaderDont4", demo: <StickyPanelGuideline covered /> },
     },
+    {
+      rule: "dsRuleAppTitle",
+      why: "dsRuleAppTitleWhy",
+      do: { text: "dsRuleAppTitleDo" },
+      dont: { text: "dsRuleAppTitleDont" },
+    },
+    {
+      rule: "dsRuleAppBar",
+      why: "dsRuleAppBarWhy",
+      do: { text: "dsRuleAppBarDo" },
+      dont: { text: "dsRuleAppBarDont" },
+    },
   ],
   related: [
     "page-layout",

@@ -209,6 +209,7 @@ export function DynamicForm({
           {isLink ? (
             <PressableFeedback
               feedback="row"
+              flush
               accessibilityRole="link"
               accessibilityLabel={value as string}
               onPress={() => void Linking.openURL(value as string)}

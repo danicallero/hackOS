@@ -19,7 +19,6 @@ async function renderTitle(
           backdrop={<View testID="page-wash" />}
           end={16}
           hero={<View testID="page-hero" />}
-          nativeEdge
           progress={{ value: 1 } as never}
           scrollY={{ value: 120 } as never}
           subtitle="Submitted"
@@ -85,9 +84,18 @@ describe("the band behind a scrolled title (H18, H61, H55, #1915)", () => {
     expect(band().bottom).toBeGreaterThanOrEqual(title().bottom);
   });
 
-  it("leaves the edge to the native bar where there is one", async () => {
-    await renderTitle(NO_SIDE_REGION);
+  it.each([
+    ["with a wash", <View key="wash" testID="page-wash" />],
+    ["on a plain page", null],
+  ])("paints the band under a native bar too, never a blur alone, %s", async (_page, backdrop) => {
+    await renderTitle(NO_SIDE_REGION, { backdrop });
+    expect(screen.getByTestId("edge-backdrop")).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toContain('"intensity"');
+  });
+
+  it("leaves the edge to the system where dates are pinned under the bar", async () => {
+    await renderTitle(NO_SIDE_REGION, { systemEdge: true });
     expect(screen.getByRole("header")).toHaveTextContent("CampusConnect");
-    expect(screen.queryByTestId("page-wash")).toBeNull();
+    expect(screen.queryByTestId("edge-backdrop")).toBeNull();
   });
 });
