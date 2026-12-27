@@ -598,8 +598,12 @@ it("reports a gallery project from a native sheet, never the team's own (H18)", 
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   mockApi.mockResolvedValue({ id: 1, status: "open" });
   await renderMobile(<ProjectReadView project={project} />);
-  await fireEvent.press(screen.getByRole("button", { name: "reportContent" }));
+  // A native tag stands for the pressed view, which iPad points the sheet at.
+  await fireEvent.press(screen.getByRole("button", { name: "reportContent" }), {
+    currentTarget: 7,
+  });
   expect(sheet).toHaveBeenCalledTimes(1);
+  expect(sheet.mock.calls[0]?.[0]).toMatchObject({ anchor: 7 });
   await waitFor(() =>
     expect(mockApi).toHaveBeenCalledWith(
       "/api/reports",
@@ -752,6 +756,23 @@ it("locks participant edits and offers no submission when the server closes edit
   expect(await screen.findByText("projectEditingClosed")).toBeTruthy();
   expect(screen.getByLabelText("projectName").props.editable).toBe(false);
   expect(screen.queryByRole("button", { name: "projectSubmit" })).toBeNull();
+});
+
+it("states once that a closed project was sent, under its drawing, with the day (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor
+      reload={async () => {}}
+      project={{
+        ...project,
+        canEdit: false,
+        submissionStatus: "submitted",
+        submittedAt: "2026-12-27T18:30:00.000Z",
+      }}
+    />,
+  );
+  expect(await screen.findByText(/2026/)).toBeTruthy();
+  expect(screen.getAllByText("projectEditingClosed")).toHaveLength(1);
 });
 
 it("labels a submitted project's action Resubmit and shows the server deadline (H20)", async () => {

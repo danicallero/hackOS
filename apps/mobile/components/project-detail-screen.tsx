@@ -14,7 +14,6 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { useCopyLinkTile } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
 import { DynamicForm } from "@/components/dynamic-form";
-import { EmptyArt } from "@/components/empty-art";
 import { GlassBackdrop } from "@/components/glass-backdrop";
 import { ActionButton, InfoRow, Section, SectionFooter, Separator } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
@@ -27,6 +26,7 @@ import {
   LockedMark,
   ProjectBackdrop,
   ProjectMeshHero,
+  ProjectStatus,
   StateMark,
   TeamStack,
   WashInk,
@@ -265,7 +265,7 @@ export function ProjectReadView({
             <ActionTile
               icon="flag"
               label={t("reportContent")}
-              onPress={() => reportContent({ projectId: project.id }, t)}
+              onPress={(event) => reportContent({ projectId: project.id }, t, event?.currentTarget)}
             />
           )}
           {copyLink}
@@ -695,30 +695,46 @@ export function ProjectEditor({
       >
         {notice}
         {state.art ? (
-          <View style={{ alignItems: "center" }}>
-            <EmptyArt kind={state.art} />
-          </View>
+          <ProjectStatus
+            art={state.art}
+            label={t(state.key)}
+            detail={
+              project.submittedAt
+                ? formatEventTime(project.submittedAt, language, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })
+                : undefined
+            }
+            locked={canEdit ? undefined : saveCaption}
+          />
         ) : null}
         <DetailHeading
           kicker={
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: space.md,
-                justifyContent: "space-between",
-              }}
-            >
-              <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
-              {canEdit ? (
-                <Text style={[type.footnote, { color: colors.washSecondaryLabel }]}>
-                  {saveCaption}
-                </Text>
-              ) : (
-                <LockedMark label={saveCaption} />
-              )}
-            </View>
+            state.art && !canEdit ? null : (
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: space.md,
+                  justifyContent: "space-between",
+                }}
+              >
+                {state.art ? (
+                  <View />
+                ) : (
+                  <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
+                )}
+                {canEdit ? (
+                  <Text style={[type.footnote, { color: colors.washSecondaryLabel }]}>
+                    {saveCaption}
+                  </Text>
+                ) : (
+                  <LockedMark label={saveCaption} />
+                )}
+              </View>
+            )
           }
           field={
             <>

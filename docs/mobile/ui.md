@@ -122,6 +122,13 @@ iOS 26 draws a sheet that floats (any detent below 1) about 4 % smaller than its
 
 On Android 12+ a `SheetModal` is glass over the page below (`SheetSurface`), tinted by its `tint`; full-screen ones and earlier versions stay opaque. A route sheet's bar is opaque there: `glassSheetOptions` paints it in the color of the `contentStyle` it is given, so pass the color the content really has.
 
+A form passes `dirty` to `FormModalShell` (required) or `ModalSheet`; Cancel, the swipe and
+Android's Back then ask before discarding (`lib/discard-guard.ts`).
+
+An action or share sheet names the control that opened it, which iPad points the popover at:
+`chooseAction`/`confirmDestructive` take it, and files are shared through `shareFile`
+(`lib/popover-anchor.ts`).
+
 ## Page titles
 
 `PageTitle` and `PageBarTitle` (`components/page-title.tsx`, H55) are the title of every page. The app draws it on the line where the page's rows start, at every window size. Whether the page has Back decides where it stands:
@@ -139,7 +146,7 @@ No screen chooses. It gives `back`, or not, and its buttons.
 - Under the bar, `kind="page"` (the default) is `type.largeTitle`, 34 pt, for a place in the app named with a word of ours. `kind="name"` is `type.title`, 28 pt, for what someone called a company, a project or an activity: it is longer and stands under a logo or a kicker. There is no third size and none for the Mac.
 - `TitledPage` (`components/titled-page.tsx`) is the whole of such a page: it owns the scroll view, the column, the title, the bar and its buttons, Back, the search and pull to refresh. A screen hands over its rows, and its `loading`, failed and empty states are rows too, so the title never moves between them. `back` names the owner of a pushed page: iOS 26 keeps its own back item and gets ours only for a page opened on its own, and Android and iOS 18 get the drawn circle (`LegacyBackButton`). A page whose title is a person's name or arrives late passes `backTitle`, the name Back gives it. Its route takes `titledPageOptions(title)` (`components/navigation.ts`).
 - A virtualized list passes `children` as a function and spreads what it receives (`title`, `contentStyle`, `scroll`). A list that pins headers of its own, as Schedule, also passes `pinned`: the content inset it takes, or `"band"` where the platform has none and the list starts under a solid bar.
-- On the iPad app on a Mac UIKit's integrated search crashes (H47), so `TitledPage` opens a field under the bar there.
+- On the iPad app on a Mac UIKit's integrated search crashes (H47), so `TitledPage` and `WashPage` open a field under the bar there.
 - A screen whose layout does not scroll, as the scanners, uses `PageTitle` and `PageBarTitle` themselves.
 - `useReadingColumn()` (`theme/layout-participant.ts`) is the column of every page, centered in the window and at most the reading width. A list pane passes `pane` and stands at the pane's leading edge. What every page shares is that its title and its rows start on one line, not the same line on every tab.
 - The native navigation item keeps the `title`, which names Back and its menu, but UIKit would draw it as a second heading for a screen reader. `fixedScrollHeaderOptions` puts `hiddenBarTitle`, an empty view, in its place.
@@ -206,7 +213,7 @@ Which buttons a bar holds follows Apple's [toolbar guidance](https://developer.a
 
 Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `HeaderActions` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
 
-Android draws its own bars (H8, H18, H22-H26). The company, challenge, project and activity pages draw the same floating back button, title and top band (`DetailBar`, `DetailPage`). Every other page draws its bar in `TitledPage`: the circular `LegacyBackButton`, the filter and the magnifier. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. `ScrollEdge` keeps the bar title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and Android renders no marker: there it threw "[RNScreens] Failed to insert view".
+Android draws its own bars (H8, H18, H22-H26). The company, challenge, project and activity pages draw the same floating back button, title and top band (`DetailBar`, `DetailPage`). Every other page draws its bar in `TitledPage`: the circular `LegacyBackButton`, the filter and the magnifier. A `WashPage` with `search` (activity reminders) draws the same row, and its route hides the native bar. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. `ScrollEdge` keeps the bar title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and Android renders no marker: there it threw "[RNScreens] Failed to insert view".
 
 `SheetModal` (`components/app-sheet.tsx`) draws the card below the
 status bar even when opened from another sheet, moves above the keyboard and closes when its
@@ -218,7 +225,15 @@ header is pulled down.
 Symbols on Android. The names live in `lib/symbol-names.ts`: one without an Android
 drawing does not compile, and `test/android-symbol-coverage.test.tsx` checks that each
 drawing exists. Android draws a symbol as text, so `patches/expo-symbols` stops it from
-growing out of its box with the system text size. For `bell.badge` and `bell.badge.fill`, where Material Symbols
+growing out of its box with the system text size.
+
+The Material Symbols fonts `expo-symbols` ships are outline only, and several outlined names are one
+glyph (`notifications` and `notifications_none`, `star` and `star_border`). A `.fill` name is drawn
+from `assets/fonts/MaterialSymbolsFilled.ttf`, so a state shown by filling a symbol reads on Android
+too; never work around it in one screen. After adding a `.fill` name, rebuild the font with
+`scripts/build-filled-symbols.py`; `test/ui/symbol-filled.test.tsx` fails until you do.
+
+For `bell.badge` and `bell.badge.fill`, where Material Symbols
 has no badge-dot equivalent (only `notifications_active` depicting ringing waves),
 it maps to `notifications_none`/`notifications` with an overlaid accent badge dot.
 This gives Android a visible unread indicator on the Schedule header bell

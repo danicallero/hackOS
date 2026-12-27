@@ -618,6 +618,13 @@ describe("account removal UI flow", () => {
     jest.useRealTimers();
   });
 
+  it("leaves Android's pull to the titles' own pose, never adding it twice (H55, #1997)", async () => {
+    await renderMobile(<AccountScreen />);
+    expect(
+      StyleSheet.flatten(screen.getByTestId("account-scroll-titles").props.style),
+    ).not.toHaveProperty("transform");
+  });
+
   it("returns to the top on a tab re-press", async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
     await renderMobile(<AccountScreen />);

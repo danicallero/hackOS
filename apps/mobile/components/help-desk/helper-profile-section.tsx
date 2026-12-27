@@ -199,13 +199,16 @@ export function HelperProfileSection({
       <Section>
         <TopicField selected={profile.topics} onChange={changeTopics} maximum={20} allowAdd />
       </Section>
-      <Section title={t("helpHoursTitle")}>
-        <AvailabilityEditor
-          intervals={profile.availability}
-          window={profile.suggestedInterval}
-          onSave={saveAvailability}
-        />
-      </Section>
+      {/* H62: hours belong to the event's days, so there are none to state before it has dates. */}
+      {profile.suggestedInterval || profile.availability.length > 0 ? (
+        <Section title={t("helpHoursTitle")}>
+          <AvailabilityEditor
+            intervals={profile.availability}
+            window={profile.suggestedInterval}
+            onSave={saveAvailability}
+          />
+        </Section>
+      ) : null}
       {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
     </>
   );

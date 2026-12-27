@@ -1,4 +1,3 @@
-import { StatusBar } from "expo-status-bar";
 import { type ReactNode, type Ref, useCallback, useContext, useState } from "react";
 import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +10,7 @@ import { SheetDismissContext, useSheetDismiss } from "@/components/native-form-s
 import { ActionButton, FloatingGlassButton } from "@/components/native-ui";
 import { CardDragArea, RisingCard } from "@/components/rising-card";
 import { SortableScrollLock } from "@/components/sortable-list";
+import { DarkPageBars } from "@/components/system-bars";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
@@ -62,7 +62,7 @@ export function ImmersiveHeader({
   const crowded = (titleClearance ?? 0) > TITLE_CONTROL_CLEARANCE;
   return (
     <>
-      <StatusBar style="light" />
+      <DarkPageBars />
       <TopEdgeBlur
         dark
         firm

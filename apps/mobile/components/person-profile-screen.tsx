@@ -2,13 +2,14 @@ import { useLocalSearchParams, usePreventZoomTransitionDismissal, useRouter } fr
 import Stack from "expo-router/stack";
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, useImageHeroForeground } from "@/components/ambient-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
-import { FloatingBackButton } from "@/components/floating-back-button";
+import { FloatingBackButton, useOpenedWithNothingBelow } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
 import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
@@ -21,6 +22,7 @@ import { BareAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { RolePill, rolePillWidth } from "@/components/role-pill";
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import {
@@ -49,15 +51,17 @@ import {
   seedPeople,
 } from "@/lib/profile-seed";
 import { reportContent } from "@/lib/reports";
+import { iconForRole } from "@/lib/role-filters";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { accountAvatarDrop } from "@/lib/wallet-reveal";
+import { ACCOUNT_WALLET_BUTTON_INSET, accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { bandLead, useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
 const BACK_ROOM = 16 + 44 + 8;
 const EDGE_SWIPE_WIDTH = 32;
@@ -149,7 +153,7 @@ function PersonProfile({
   const usesCustomAndroidHeader = process.env.EXPO_OS === "android";
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
-  const floatingBack = usesCustomAndroidHeader || !router.canGoBack();
+  const floatingBack = useOpenedWithNothingBelow() || usesCustomAndroidHeader;
 
   // What the list that opened this page already knew (memory only, #935): the
   // header draws from it on the first frame while the rest loads.
@@ -308,6 +312,10 @@ function PersonProfile({
     helper?.visibleRoleName ??
     person?.roleName ??
     (person || source !== "helpDesk" ? null : seed?.roleName);
+  // H55: it ends with the rows, as the bar's own buttons do.
+  const roleInset = Math.max(ACCOUNT_WALLET_BUTTON_INSET, bandLead(window.width, side));
+  const roleRoom = window.width - side.left - side.right - BACK_ROOM - roleInset;
+  const roleWidth = roleName ? Math.min(rolePillWidth(roleName, window.fontScale), roleRoom) : 0;
   // H55: the profile page as Account's: the pull that opens the photo is also its refresh.
   const page = useProfilePage({
     avatarSize,
@@ -315,12 +323,18 @@ function PersonProfile({
     drop: accountAvatarDrop({
       contentWidth: window.width - side.left - side.right,
       avatarSize,
-      buttonWidth: 44,
+      buttonWidth: Math.max(MIN_TARGET, roleWidth),
     }),
     barCentreY: barTop + 22,
     hasStatus: Boolean(shown?.headline),
     onExpand: () => void onRefresh(),
   });
+  // H8: it leaves with the header, so the docked name keeps the whole bar, and gives way to the photo.
+  const { expand, offset } = page;
+  const roleMotion = useAnimatedStyle(() => ({
+    opacity: 1 - expand.value,
+    transform: [{ translateY: -Math.max(0, offset.value) }],
+  }));
   // H44/H48
   const noPhotoTint = mascotBackgroundRgb(shown?.userId, shown?.displayName);
   const nameColor = useImageHeroForeground(shown?.photoUrl, dark, noPhotoTint);
@@ -359,14 +373,6 @@ function PersonProfile({
         )
       ) : (
         <>
-          {roleName ? (
-            <Text
-              selectable
-              style={{ ...type.subhead, color: colors.washSecondaryLabel, textAlign: "center" }}
-            >
-              {roleName}
-            </Text>
-          ) : null}
           <ProfileCard
             placeholder={
               person ? undefined : state.status === "error" ? (
@@ -528,7 +534,9 @@ function PersonProfile({
                 <ActionButton
                   destructive
                   label={t("reportContent")}
-                  onPress={() => preview || reportContent({ userId: person.userId }, t)}
+                  onPress={(event) =>
+                    preview || reportContent({ userId: person.userId }, t, event.currentTarget)
+                  }
                 />
               </View>
             </RevealView>
@@ -608,6 +616,24 @@ function PersonProfile({
             </ScrollView>
           )}
         </GlassBackdropContent>
+        {shown && roleName ? (
+          <Animated.View
+            testID="person-profile-role"
+            pointerEvents="none"
+            style={[
+              {
+                maxWidth: roleRoom,
+                position: "absolute",
+                right: side.right + roleInset,
+                top: barTop,
+                zIndex: zIndex.control,
+              },
+              roleMotion,
+            ]}
+          >
+            <RolePill icon={iconForRole(roleName)} label={roleName} />
+          </Animated.View>
+        ) : null}
       </View>
     </GlassBackdrop>
   );

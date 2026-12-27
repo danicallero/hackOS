@@ -4,6 +4,7 @@ import {
   createContext,
   type ReactElement,
   type ReactNode,
+  type Ref,
   useContext,
   useEffect,
   useRef,
@@ -125,6 +126,7 @@ export function HelpRequestPage({
   tone,
   barEnd = space.lg,
   besideBarItems,
+  barAnchor,
   refresh,
   trailing,
   children,
@@ -135,6 +137,8 @@ export function HelpRequestPage({
   /** What the bar's own buttons take from the small title. */
   barEnd?: number;
   besideBarItems?: boolean;
+  /** A point under the bar's trailing buttons, for a popover that one of them opens. */
+  barAnchor?: Ref<View>;
   refresh: () => Promise<void> | void;
   trailing?: ReactElement;
   children: ReactNode;
@@ -190,6 +194,12 @@ export function HelpRequestPage({
             padded
             backdrop={<HelpBackdrop tone={tone} />}
             hero={<HelpMesh tone={tone} />}
+          />
+          <View
+            ref={barAnchor}
+            collapsable={false}
+            pointerEvents="none"
+            style={{ height: 1, position: "absolute", right: space.lg, top, width: 44 }}
           />
           <Stack.Screen
             options={{

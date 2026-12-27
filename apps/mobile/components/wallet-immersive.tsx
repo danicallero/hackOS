@@ -7,6 +7,7 @@ import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { RevealQr } from "@/components/reveal-qr";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView } from "@/components/symbol";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { slideIn, slideOut } from "@/lib/slide-transition";
 import { colors } from "@/theme/colors";
 import { radius, space, type } from "@/theme/tokens";
@@ -132,7 +133,7 @@ export function WalletImmersive({
                     {holder}
                   </Text>
                   <Text
-                    selectable
+                    selectable={SELECTABLE_WHEN_CUT}
                     numberOfLines={1}
                     style={{
                       color: colors.passMutedInk,

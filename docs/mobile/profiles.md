@@ -74,7 +74,8 @@ the mascot is drawn only when there is no photo.
   of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of
   width + 60 pt from the screen's top, aspect-filled, with the name and status white at
   its leading foot over an 88 pt blurred, darkened band; the content starts 15 pt below
-  it. The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
+  it. On the way the photo, the titles and the content share one progress and the titles are placed from
+  the content's first row, so neither the photo nor a title crosses the rows (#1997). The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
   soft haptic, and the name rides up with it. Opening is also the page's refresh
   (`onExpand`). Pulling on further from the open photo opens the viewer.
 - **Viewer** (`components/profile-photo-viewer.tsx`). The photo on black, a square
@@ -186,8 +187,9 @@ stay in memory only (#934). Without an image the hero is `heroTint`'s wash
 (blue for people, projects and challenges, gray for an uncollected company).
 Every hero is 620pt tall and starts 300pt above the content to cover the
 pull-down bounce; `heroTint` holds full strength over that first 45% so the
-tint is strongest at the screen's top edge, then fades. On iOS a profile's role
-badge is drawn over the screen, not in the native bar: a bar item makes the
+tint is strongest at the screen's top edge, then fades. A person's role (H8)
+is a glass `RolePill` at the top right, level with Back; it leaves with the header and fades under
+the open photo. It is drawn over the screen, not in the native bar: a bar item makes the
 whole bar take touches and the floating back circle stopped responding. On Android the
 challenge page (`components/challenge-detail.tsx`) hides the native bar and
 draws the company page's `FloatingBackButton`, padding its content below the

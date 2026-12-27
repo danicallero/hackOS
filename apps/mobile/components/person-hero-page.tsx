@@ -10,6 +10,7 @@ import { SkeletonProfileHeader } from "@/components/skeleton";
 import { useColorScheme } from "@/components/useColorScheme";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { isPadIdiom } from "@/lib/tabs";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
@@ -187,7 +188,7 @@ export function PersonHeroPage({
               />
               <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
                 <Text
-                  selectable
+                  selectable={wholeName || SELECTABLE_WHEN_CUT}
                   accessibilityRole="header"
                   numberOfLines={wholeName ? undefined : 2}
                   dynamicTypeRamp="title1"
@@ -202,7 +203,7 @@ export function PersonHeroPage({
                 </Text>
                 {identity.email ? (
                   <Text
-                    selectable
+                    selectable={SELECTABLE_WHEN_CUT}
                     numberOfLines={1}
                     style={{ ...type.callout, color: headerColor, textAlign: "center" }}
                   >

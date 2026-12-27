@@ -1,7 +1,7 @@
 import { bookCrease, bookPageInsets, sameRegion } from "@/theme/fold-region";
 
 describe("sameRegion", () => {
-  it("treats equal rectangles as unchanged so polling does not rerender", () => {
+  it("treats equal rectangles as unchanged so an event does not rerender", () => {
     const fold = { x: 0, y: 420, width: 466, height: 40 };
     expect(sameRegion(fold, { ...fold })).toBe(true);
     expect(sameRegion(null, null)).toBe(true);

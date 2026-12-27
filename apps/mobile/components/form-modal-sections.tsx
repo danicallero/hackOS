@@ -18,6 +18,7 @@ import { SHEET_BAR_HEIGHT, SheetBar } from "@/components/sheet-scaffold";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
+import { confirmDiscard } from "@/lib/discard-guard";
 import { useLocale } from "@/lib/i18n";
 import { CHEVRON_SIZE, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -31,6 +32,7 @@ export {
 export function FormModalShell({
   ambient,
   children,
+  dirty,
   immersive = false,
   notice,
   onClose,
@@ -45,6 +47,8 @@ export function FormModalShell({
 }: {
   ambient?: ReactNode;
   children: ReactNode;
+  /** It holds input that closing would lose. */
+  dirty: boolean;
   immersive?: boolean;
   /** Floats under the header's buttons, such as an error toast; `top` is where they end. */
   notice?: (top: number) => ReactNode;
@@ -66,6 +70,7 @@ export function FormModalShell({
   const readable = useParticipantLayout("form", true);
   const [dragging, setDragging] = useState(false);
   const ink = useInk();
+  const close = dirty ? () => confirmDiscard(t, onClose) : onClose;
   const sheet = (
     <>
       <KeyboardScrollView
@@ -90,7 +95,7 @@ export function FormModalShell({
         <>
           <Stack.Screen options={{ title }} />
           <HeaderActions
-            left={[{ icon: "xmark", label: t("cancel"), onPress: onClose }]}
+            left={[{ icon: "xmark", label: t("cancel"), onPress: close }]}
             right={[
               {
                 icon: "checkmark",
@@ -105,7 +110,7 @@ export function FormModalShell({
       ) : (
         <FormSheetBar
           title={title}
-          onClose={onClose}
+          onClose={close}
           action={{
             icon: "checkmark",
             label: t("save"),
@@ -126,7 +131,7 @@ export function FormModalShell({
       ambient={ambient}
       ink={{ ...BACKDROP_INK, sheetTint }}
       notice={notice}
-      onClose={onClose}
+      onClose={close}
       onSave={onSave}
       saveDisabled={pending || saveDisabled || Boolean(placeholder)}
       saving={pending}
@@ -143,6 +148,7 @@ export function FormModalShell({
     return visible ? (
       <NativeFormSheet
         content={content}
+        dirty={dirty}
         onClose={onClose}
         route={immersive ? "/form-screen" : "/form-sheet"}
       />
@@ -152,7 +158,7 @@ export function FormModalShell({
     <SheetModal
       animationType="slide"
       fullScreen={immersive}
-      onRequestClose={onClose}
+      onRequestClose={close}
       visible={visible}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>

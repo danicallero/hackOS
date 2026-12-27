@@ -17,6 +17,7 @@ export interface NativeProject {
   id: number;
   name: string;
   submissionStatus: "draft" | "submitted";
+  submittedAt?: string | null;
   presentationTimingPreference?: JudgingWish;
   /** Only for the team. */
   judgingWish?: JudgingWishState;

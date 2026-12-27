@@ -32,7 +32,7 @@ the phone's clock ("12:30 AM") and grows with text size (#2002). At accessibilit
 the card takes the full width, with the category icon, the bell and the times
 above the title, and the timeline is not drawn (#1914). The list rests below the
 transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
-reminder bell sits absolutely positioned in the card's top-right corner
+reminder bell (`reminderSymbol`: with waves while the reminder is on) sits absolutely positioned in the card's top-right corner
 (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
 title, #374) and toggles the H59 per-category notification model
 **straight from the list** via `lib/use-schedule-notifications.ts`;
@@ -135,7 +135,7 @@ buttons float on top and the title joins them once it scrolls away.
 - **Staff info** opens a two-stop glass sheet (`app/glass-sheet.tsx`).
 
 Schedule managers also see how many said yes when the activity asks an
-RSVP (`GET /api/schedule/:id/rsvp`).
+RSVP (`GET /api/schedule/:id/rsvp`). The attendance switch stays disabled until those settings load.
 
 The schedule detail lists Speakers
 (avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the person's mascot, as for the company's Representatives) as rows

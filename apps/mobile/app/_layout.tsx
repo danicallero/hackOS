@@ -521,6 +521,10 @@ function RootLayoutNav({
     contentStyle: noSidePadding,
     headerTintColor: colors.onBackdrop,
   };
+  const searchedWashPageOptions = {
+    ...washPageOptions,
+    headerShown: process.env.EXPO_OS !== "android",
+  };
   // Help desk pickers are the activity creator's glass sheet: the wash shows the page through.
   const helpGlassSheetOptions = glassSheetOptions(noSidePadding);
   // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
@@ -635,12 +639,15 @@ function RootLayoutNav({
           />
           <Stack.Screen name="others/dietary" options={washPageOptions} />
           <Stack.Screen name="others/notification-settings/index" options={washPageOptions} />
-          <Stack.Screen name="others/notification-settings/[category]" options={washPageOptions} />
+          <Stack.Screen
+            name="others/notification-settings/[category]"
+            options={searchedWashPageOptions}
+          />
           <Stack.Screen
             name="others/notification-settings/live-activities"
             options={washPageOptions}
           />
-          <Stack.Screen name="others/reminders/[kind]" options={washPageOptions} />
+          <Stack.Screen name="others/reminders/[kind]" options={searchedWashPageOptions} />
           <Stack.Screen
             name="others/announcements"
             options={titledPageOptions(t("notificationsAnnouncements"))}

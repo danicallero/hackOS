@@ -439,6 +439,32 @@ export function ScheduleFormModal({
     ids.flatMap((id) => roles?.find((role) => role.id === id)?.name ?? []).join(", ");
   const audienceIds = (values.audiences ?? []).flatMap((tag) => roleAudienceId(tag) ?? []);
   const form = { values, translations };
+  // Owners of a saved activity are written as they are picked: only a new one can lose them.
+  const input = JSON.stringify([
+    values,
+    translations,
+    scheduleId ? [] : owners,
+    speakers,
+    enterpriseIds,
+    scheduledPublish,
+    rsvpEnabled,
+    rsvpRoleIds,
+  ]);
+  const start = opened.current;
+  const dirty =
+    ready &&
+    start !== undefined &&
+    input !==
+      JSON.stringify([
+        start.values,
+        start.translations,
+        scheduleId ? [] : (initialOwners ?? []),
+        initialSpeakers ?? [],
+        initialEnterpriseIds ?? [],
+        Boolean(start.values.publishAt),
+        rsvpStored?.enabled ?? false,
+        rsvpStored?.roleIds ?? [],
+      ]);
   function moveText(to: Language) {
     const moved = moveScheduleText(form, editLanguage, to);
     setValues(moved.values);
@@ -784,6 +810,7 @@ export function ScheduleFormModal({
           </Section>
           <Section>
             <ToggleRow
+              disabled={Boolean(scheduleId) && !rsvpStored}
               symbol="person.crop.circle.badge.checkmark"
               label={t("scheduleRsvpAsk")}
               onChange={(enabled) => {
@@ -810,6 +837,7 @@ export function ScheduleFormModal({
   return (
     <>
       <FormModalShell
+        dirty={dirty}
         ambient={ambient}
         immersive
         notice={(top) =>
@@ -824,7 +852,11 @@ export function ScheduleFormModal({
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
         {failedRead?.error ? (
-          <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
+          <RequestFeedback
+            error={failedRead.error}
+            message={failedRead === rsvpRead ? t("scheduleRsvpLoadError") : undefined}
+            onRetry={failedRead.retry}
+          />
         ) : null}
         <Section>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.lg }}>

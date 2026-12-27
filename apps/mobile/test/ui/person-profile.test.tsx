@@ -23,6 +23,7 @@ jest.mock("expo-status-bar", () => ({
   }),
 }));
 const mockBack = jest.fn();
+const mockCanGoBack = jest.fn(() => true);
 const mockRouterPush = jest.fn();
 const mockPreventDismissal: jest.Mock = jest.fn();
 jest.mock("expo-router", () => ({
@@ -30,7 +31,7 @@ jest.mock("expo-router", () => ({
   usePreventZoomTransitionDismissal: (options: unknown) => mockPreventDismissal(options),
   useLocalSearchParams: () => ({ id: mockId }),
   Link: require("./mock-link").makeLink((href: unknown) => mockRouterPush(href)),
-  useRouter: () => ({ back: mockBack, canGoBack: () => true, push: mockRouterPush }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack(), push: mockRouterPush }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useIsFocused: () => mockFocused,
 }));
@@ -196,6 +197,13 @@ it("shows the whole profile with the saved note", async () => {
   expect(screen.getByRole("link", { name: "directoryWebsite, ana.dev" })).toBeTruthy();
   await fireEvent.press(screen.getByRole("link", { name: "GitHub, github.com/ana" }));
   expect(open).toHaveBeenCalledWith("https://github.com/ana");
+});
+
+it("keeps its way back when a screen appears below after a link opened it (H8)", async () => {
+  mockCanGoBack.mockReturnValueOnce(false);
+  await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  expect(screen.getByRole("button", { name: "back" })).toBeTruthy();
 });
 
 it("lets the longest headline wrap, centred and uncut (H55)", async () => {
@@ -689,7 +697,9 @@ describe("progressive load (#935)", () => {
     jest.mocked(apiFetch).mockImplementation(() => new Promise(() => {}));
     await renderMobile(<PersonProfileScreen source="helpDesk" />);
     expect(screen.getByText("Ana Souto")).toBeTruthy();
-    expect(screen.getByText("Mentor")).toBeTruthy();
+    const role = screen.getByTestId("person-profile-role");
+    expect(within(role).getByText("Mentor")).toBeTruthy();
+    expect(StyleSheet.flatten(role.props.style)).toMatchObject({ position: "absolute", right: 16 });
   });
 
   it("opens a requester's profile from the request's seed (H64)", async () => {

@@ -50,6 +50,7 @@ import {
 import { pendingActivityScans, pendingBadgeClaim } from "@/lib/scanner-model";
 import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@/lib/scanner-types";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
@@ -714,7 +715,7 @@ function ActivityResultPanel({
                 </View>
               </View>
               <Text
-                selectable
+                selectable={SELECTABLE_WHEN_CUT}
                 numberOfLines={2}
                 dynamicTypeRamp="title2"
                 style={{
@@ -727,7 +728,7 @@ function ActivityResultPanel({
                 {fullName}
               </Text>
               <Text
-                selectable
+                selectable={SELECTABLE_WHEN_CUT}
                 numberOfLines={1}
                 style={{ ...type.compact, color: colors.secondaryLabel, textAlign: "center" }}
               >

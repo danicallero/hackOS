@@ -9,5 +9,9 @@
     <receiver
       android:name="expo.modules.liveupdates.LiveUpdateDismissReceiver"
       android:exported="false" />
+    <!-- #1997: stops the card's chronometer at zero. -->
+    <receiver
+      android:name="expo.modules.liveupdates.LiveUpdateCountdownReceiver"
+      android:exported="false" />
   </application>
 </manifest>
