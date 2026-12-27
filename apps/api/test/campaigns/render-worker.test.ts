@@ -118,6 +118,26 @@ describe("rendering in the background (H53, #1420)", () => {
     });
   });
 
+  it("stores a link preview with the size of each output", async () => {
+    const { headers, id, piece } = await producerWithPiece();
+    const renders = await asked(headers, piece, {
+      ...{ languages: ["gl"], formats: ["link-preview"], outputs: ["png", "mp4"] },
+    });
+    await work();
+    await work();
+    const heights = await Promise.all(
+      renders.map(async ({ id: renderId }) => {
+        const { assetId } = await read(headers, `/${id}/renders/${renderId}`);
+        const file = (await call(headers, "GET", `/${id}/assets/${assetId}`)).json();
+        return [file.kind, file.width, file.height];
+      }),
+    );
+    expect(heights.sort()).toEqual([
+      ["image", 1200, 627],
+      ["video", 1200, 628],
+    ]);
+  });
+
   it("sends the bytes of the piece's images", async () => {
     const { headers, id } = await producerWithPiece();
     const bytes = await png();

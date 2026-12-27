@@ -155,8 +155,8 @@ export const CAMPAIGN_RENDER_STATUSES = [
 
 export type CampaignRenderStatus = (typeof CAMPAIGN_RENDER_STATUSES)[number];
 
-/** Renders one person can have pending at the same time; everything of one version is 36. */
-export const CAMPAIGN_RENDER_MAX_PENDING = 72;
+/** Renders one person can have pending at the same time; everything of one version is 42. */
+export const CAMPAIGN_RENDER_MAX_PENDING = 84;
 
 /** One file of one version of a piece, from the moment it is asked for. */
 export interface CampaignRender {

@@ -30,13 +30,19 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_PUBLICATION_NOT_FOUND,
 ];
 
+/** What the API no longer accepts, as the notice says it. */
+interface Lost {
+  message: MessageKey;
+  params?: Record<string, string | number>;
+}
+
 /** What each kind of delivery does in its own way. */
 export interface DeliveryTasks {
   /** Stores what is on screen over that one, which is newer than the draft's after a conflict. */
   save: (onto: CampaignDeliveryDetail) => Promise<CampaignDeliveryDetail>;
   unschedule: () => Promise<CampaignDeliveryDetail>;
-  /** Another delivery with what is on screen. `lost` says what the API no longer accepts. */
-  copy: () => Promise<{ created: CampaignDeliveryDetail; lost?: MessageKey }>;
+  /** Another delivery with what is on screen. */
+  copy: () => Promise<{ created: CampaignDeliveryDetail; lost?: Lost }>;
 }
 
 export function useDeliveryActions(
@@ -137,7 +143,7 @@ export function useDeliveryActions(
       const { created, lost } = await tasks.copy();
       if (lost) {
         storeDelivery(created);
-        toast.warning(t(lost), { compactTitle: t("campaignEmailCopy") });
+        toast.warning(t(lost.message, lost.params), { compactTitle: t("campaignEmailCopy") });
       } else {
         done(created, copy.created, "campaignEmailCopy");
       }

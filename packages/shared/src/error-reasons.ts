@@ -255,7 +255,9 @@ export const ERROR_REASONS = {
   CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
   /** 403: an audience by application state, from someone who cannot read applications (H54, #1420). */
   CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
-  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  /** 403: people added by hand to an audience, by someone who cannot send (H51, #1420). */
+  CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN: "campaign_audience_people_forbidden",
+  /** 400: an audience names a form, role or person that cannot be used, listed in `details` (#1420). */
   CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
   /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
   CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
@@ -263,6 +265,10 @@ export const ERROR_REASONS = {
   CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
   /** 404: this delivery was never sent (#1420). */
   CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
+  /** 400: an email delivery has neither a post nor alternative texts (#1420). */
+  CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
+  /** 400: the provider has no such channel, or the caller cannot see it (#1420). */
+  CAMPAIGN_CHANNEL_UNKNOWN: "campaign_channel_unknown",
   /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
   CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
   /** 400: a schedule for a time that is not in the future (#1420). */
@@ -276,10 +282,6 @@ export const ERROR_REASONS = {
   /** The next two are the `error` of a scheduled send, never an API answer (#1420). */
   CAMPAIGN_SCHEDULE_MISSED: "campaign_schedule_missed",
   CAMPAIGN_SCHEDULE_UNAUTHORIZED: "campaign_schedule_unauthorized",
-  /** 400: an email delivery has neither a post nor alternative texts (#1420). */
-  CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
-  /** 400: the provider has no such channel, or the caller cannot see it (#1420). */
-  CAMPAIGN_CHANNEL_UNKNOWN: "campaign_channel_unknown",
   /** 503: `details.variable` is not set on this deployment (#1420). */
   SOCIAL_PROVIDER_NOT_CONFIGURED: "social_provider_not_configured",
   /** 503: `details.variable` is refused by the provider or belongs to another environment (#1420). */

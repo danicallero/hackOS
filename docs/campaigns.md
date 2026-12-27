@@ -275,7 +275,7 @@ archive or delete its asset first. A failed or canceled render is made again by 
   render was canceled in that same minute, the file goes when the campaign is deleted. The asset has `origin` `generated` and keeps the author.
   `made_with` keeps the brand files with their hashes and the engine version.
 - **Turns.** The next render is of whoever was served longest ago, so a long list delays the
-  others by one render each. A person can have 72 pending, two pieces in everything.
+  others by one render each. A person can have 84 pending, two pieces in everything.
 
 `error` holds a reason with its copy in the three languages: why it failed or was canceled,
 or what a queued one is waiting for.
@@ -703,7 +703,8 @@ it, everything reaches the same state later.
 ## Email audience
 
 Who a campaign email is for: a small JSON value (`campaignAudienceSchema`,
-`version: 1`) that names groups of people, never people or SQL. Today it can be
+`version: 1`) that names groups of people, and people chosen one by one by account id, never
+addresses or SQL. Today it can be
 built, counted and saved in an email delivery (table `campaign_delivery_audiences`,
 migration `1057_campaign_sends.sql`): `audience` in the same `PATCH` as the rest, or
 null to take it away. Changing it drops the approval, and the database refuses a change
@@ -734,6 +735,7 @@ an error and never means everyone.
 | `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
 | `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
 | `checked_in` | People accredited at the event | `check_in_logs` |
+| `people` | The accounts in `userIds`, up to 100, whatever they are in the edition | `users` |
 
 - A decision that was not sent yet counts as `review` (H14), so neither an email
   nor a count reveals it.
@@ -742,6 +744,13 @@ an error and never means everyone.
   `campaign_audience_group_unavailable`, also when the audience is resolved
   later. It is never skipped: skipping an excluded group would email its people.
 - Everything is read in the campaign's edition.
+- **People chosen by hand** follow every rule of the others: without consent they get nothing, and
+  exclude wins. `GET …/audience/people` finds them by name or address and needs `campaigns:send`,
+  because it shows who somebody is. Adding one to `include` or `exclude` needs it too: 403
+  `campaign_audience_people_forbidden`. Whoever can only edit sees how many there are and can remove
+  them all. Saving refuses an account that is closed or on the other side of the review accounts,
+  with their ids in `userIds`; one that is closed later gets nothing. A copy of the email leaves
+  those people out and says how many they were.
 
 Each person appears once, and each address once (lower case, trimmed). An
 address is left out when any of its accounts is excluded. People in the audience
@@ -780,10 +789,15 @@ addresses. So that it says nothing about one person:
   five people is ignored in every number, included or excluded, and reported only
   as `smallGroups`. Otherwise, excluding the role of one known person and
   comparing two counts would tell whether they were rejected.
+- People chosen by hand are never in the numbers, even when they are more than five: four who
+  agreed to promotional email and a fifth would tell whether the fifth did.
 - It is limited to 30 requests per minute and person.
 
 The recipients of a send are exact and do take small groups into account. So exact
-numbers, which can tell what one person chose, need `campaigns:send`.
+numbers, which can tell what one person chose, need `campaigns:send`. The clearest case is an
+audience of one person chosen by hand: the review shows them, or shows nobody and `no_consent`, so
+whoever can send learns whether they agreed to promotional email. It is accepted because hiding it
+would mean confirming a send without knowing who gets it, and every page opened is audited.
 
 ### Recipients for a send
 
@@ -1093,7 +1107,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
 | `campaign_template_changed` | 409 | The template has another version since the piece was saved; `currentVersion` |
-| `campaign_render_limit` | 409 | The person already has 72 renders pending |
+| `campaign_render_limit` | 409 | The person already has 84 renders pending |
 | `campaign_render_not_found` | 404 | The campaign has no such render |
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
 | `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |
@@ -1111,6 +1125,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](#when-its-time-comes) |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
 | `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
+| `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience, by someone who cannot send campaigns |
 | `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending, publishing or scheduling a delivery that is scheduled |
 | `campaign_schedule_past`, `campaign_schedule_too_far` | 400 | The time is not in the future, or is more than `maxDays` away |
 | `campaign_scheduled_send_not_found` | 404 | The delivery has no such scheduled send |
@@ -1153,9 +1168,10 @@ organization says in public. It includes neither reading nor writing. A [test](#
 of writing, because it only reaches people who can already see the draft.
 
 `campaigns:send` starts, schedules and stops the send of an email, and reads who receives it and its
-exact numbers. It also publishes and schedules a post, and says how one in doubt ended. It is only the Event Director's by default too: it reaches real people and cannot be taken back. It
-includes no other capability, and approving does not include it, so an organization can ask two
-people for the two steps.
+exact numbers. It also publishes and schedules a post, and says how one in doubt ended. It is only
+the Event Director's by default too: it reaches real people and cannot be taken back. It includes no
+other capability, and approving does not include it, so an organization can ask two people for the
+two steps.
 
 ## Web
 

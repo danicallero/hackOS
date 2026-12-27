@@ -1,4 +1,7 @@
-import { campaignAudienceSchema } from "@hackos/shared/campaign-audience";
+import {
+  CAMPAIGN_AUDIENCE_MAX_PEOPLE,
+  campaignAudienceSchema,
+} from "@hackos/shared/campaign-audience";
 import {
   CAMPAIGN_ALT_TEXT_MAX_LENGTH,
   CAMPAIGN_POST_TEXT_MAX_LENGTH,
@@ -80,12 +83,19 @@ export type AssetListQuery = z.infer<typeof assetListQuery>;
 /** `<img>` and `<video>` cannot send the `X-Edition` header. */
 export const assetFileQuery = z.object({ edition: z.string().optional() });
 
-export const assetZipQuery = z.object({
-  ids: z
-    .string()
-    .transform((value) => [...new Set(value.split(",").map(Number))])
-    .pipe(z.array(z.number().int().positive().max(MAX_INT4))),
-});
+const idList = z
+  .string()
+  .transform((value) => [...new Set(value.split(",").map(Number))])
+  .pipe(z.array(z.number().int().positive().max(MAX_INT4)));
+
+export const assetZipQuery = z.object({ ids: idList });
+
+/** One of the two: a search never lists everybody. */
+export const audiencePeopleQuery = z.union([
+  z.object({ q: z.string().trim().min(2).max(100) }).strict(),
+  z.object({ ids: idList.pipe(z.array(z.number()).max(CAMPAIGN_AUDIENCE_MAX_PEOPLE)) }).strict(),
+]);
+export type AudiencePeopleQuery = z.infer<typeof audiencePeopleQuery>;
 
 /**
  * Storage limits, wider than what any template takes: which names, lengths and images are
@@ -339,6 +349,7 @@ export type ScheduledSendParams = z.infer<typeof scheduledSendParams>;
 
 export const rescheduleSendBody = scheduleSendBody.omit({ revision: true });
 export type RescheduleSendInput = z.infer<typeof rescheduleSendBody>;
+
 export const publishDeliveryBody = z
   .object({ revision, schedule: deliverySchedule.nullable().default(null) })
   .strict();

@@ -1,5 +1,14 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import { type Box, editionTag, huggedCard, LOCKUP, titleIn } from "../blocks/poster.js";
+import {
+  type Box,
+  editionTag,
+  huggedCard,
+  LEAST_SCALE,
+  LOCKUP,
+  legible,
+  SMALLEST_TEXT,
+  titleIn,
+} from "../blocks/poster.js";
 import { qrTarget } from "../blocks/qr.js";
 import { fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 
@@ -36,8 +45,6 @@ const FIGURE = { beside: 1.9, above: 2.4, line: 1.05 } as const;
  * smaller or seen from farther away; and the most a window asks for. */
 const COMFORTABLE = { wide: 28, beside: 28, stack: 32 } as const;
 const LARGEST = 42;
-/** No text goes under this many pixels in the 1080 px formats. */
-const SMALLEST = 20;
 
 export interface Pane extends Box {
   textWidth: number;
@@ -174,7 +181,7 @@ function facadeIn(items: Item[], box: Box, max: number, ornate: boolean): Facade
 
 export type Arrangement = "wide" | "beside" | "stack";
 
-type Drawings = "tall" | "low" | "lowest";
+type Drawings = "tall" | "low" | "lowest" | "none";
 
 /** One way of laying the piece out: how large its fixed parts are, and what it leaves out. */
 interface Way {
@@ -193,6 +200,8 @@ export interface Scene {
 }
 
 export interface InformationLayout {
+  /** The points as this piece shows them. */
+  items: Item[];
   arrangement: Arrangement;
   canvas: { width: number; height: number };
   scale: number;
@@ -264,14 +273,15 @@ function sceneIn(place: Box, { fields, photo }: Given, arrangement: Arrangement)
   return { photo: first, illustration };
 }
 
+const leadLines = (text: string, size: number, room: number) =>
+  wrappedLines("interRegular", text, { size, room }) * size * LEAD_LINE;
+
 function leadIn(text: string, box: Box): Box & { size: number } {
   let size = Math.min(
     40,
     ...text.split(/\s+/).map((word) => fitSize("interRegular", word, { max: 40, room: box.width })),
   );
-  const height = (at: number) =>
-    wrappedLines("interRegular", text, { size: at, room: box.width }) * at * LEAD_LINE;
-  while (size > 1 && height(size) > box.height) size -= 0.5;
+  while (size > 1 && leadLines(text, size, box.width) > box.height) size -= 0.5;
   return { ...box, size };
 }
 
@@ -334,7 +344,10 @@ function split(
   return { facade: facadeIn(given.items, building(scene), max, way.ornate), scene };
 }
 
-type Blocks = Omit<InformationLayout, "arrangement" | "canvas" | "scale" | "safe" | "labelSize">;
+type Blocks = Omit<
+  InformationLayout,
+  "items" | "arrangement" | "canvas" | "scale" | "safe" | "labelSize"
+>;
 
 const frameOf = (safe: Box): Box => ({
   ...safe,
@@ -343,6 +356,9 @@ const frameOf = (safe: Box): Box => ({
 });
 
 /** Words on the left over the QR code and the address; the gallery takes the right. */
+const LEAD_GAPS = { above: 40, under: 24 };
+const QR_LEAST = 250;
+
 function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const { fields } = given;
   const right = safe.left + safe.width;
@@ -350,17 +366,27 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const left = safe.left + 58;
   const lockup = { left, top: safe.top, ...LOCKUP };
   const textRight = safe.left + 830;
+  const leadWidth = textRight - 20 - left;
+  const hasQr = qrTarget(fields) !== null;
+  const leadLeast = fields.lead
+    ? leadLines(fields.lead, legible(0, scale), leadWidth) + LEAD_GAPS.above + LEAD_GAPS.under
+    : 0;
+  const footLeast = hasQr ? QR_LEAST : hasPill(fields) ? PILL_HEIGHT : 0;
+  const titleTop = safe.top + 170;
   const title = titleIn(
     fields.headline ?? "",
-    { left: safe.left + 52, top: safe.top + 170, width: textRight - safe.left - 76, height: 330 },
+    {
+      left: safe.left + 52,
+      top: titleTop,
+      width: textRight - safe.left - 76,
+      height: Math.min(330, bottom - footLeast - leadLeast - titleTop),
+    },
     TITLE_SIZE,
   );
   const under = title.top + title.height;
   // In a dense piece the address card needs the width more than the QR code does.
   const largest = way.shrink < 1 ? 268 : 360;
-  const side = qrTarget(fields)
-    ? clamp(bottom - under - (fields.lead ? 270 : 60), 250, largest)
-    : 0;
+  const side = hasQr ? clamp(bottom - under - (fields.lead ? 270 : 60), QR_LEAST, largest) : 0;
   const qr = { left, top: bottom - side, width: side, height: side };
   const pillLeft = left + (side ? side + 24 : 0);
   const pillHeight = hasPill(fields) ? PILL_HEIGHT : 0;
@@ -370,12 +396,12 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     width: Math.min(480, textRight - pillLeft),
     height: pillHeight,
   };
-  const leadTop = under + 40;
+  const leadTop = under + LEAD_GAPS.above;
   const lead = {
     left,
     top: leadTop,
-    width: textRight - 20 - left,
-    height: Math.min(200, (side ? qr.top : pill.top) - 24 - leadTop),
+    width: leadWidth,
+    height: Math.min(200, (side ? qr.top : pill.top) - LEAD_GAPS.under - leadTop),
   };
   const area = {
     left: textRight + 30,
@@ -386,7 +412,7 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const { facade, scene } = split(given, area, {
     scale,
     ornate: way.ornate,
-    least: way.drawings === "tall" ? 310 : 190,
+    least: { tall: 310, low: 190, lowest: 190, none: 0 }[way.drawings],
     most: 440,
   });
   const place = { left: area.left + 50, top: area.top, width: area.width - 100, height: scene };
@@ -406,7 +432,7 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
 /** Beside the title the drawings already have its height; under it they need their own. */
 function tallScene({ arrangement, drawings }: Way): number {
   if (arrangement === "beside") return 0;
-  return { tall: 350, low: 230, lowest: 150 }[drawings];
+  return { tall: 350, low: 230, lowest: 150, none: 0 }[drawings];
 }
 
 /** Title, drawings and gallery one under the other; in shorter pieces, title and drawings share a row. */
@@ -488,19 +514,20 @@ function layoutAs(format: CampaignFormat, given: Given, way: Way): InformationLa
     way.arrangement === "wide"
       ? Math.min(across / 1796, down / 978)
       : Math.min(across / 1130, down / 1130);
-  const scale = base * way.shrink;
+  const scale = Math.max(LEAST_SCALE, base * way.shrink);
   const area = {
     left: safe.left / scale,
     top: safe.top / scale,
     width: across / scale,
     height: down / scale,
   };
-  const labelSize = Math.max(28, Math.ceil(SMALLEST / scale));
+  const labelSize = legible(28, scale);
   const blocks =
     way.arrangement === "wide"
       ? wideBlocks(given, area, scale, way)
       : tallBlocks(given, area, scale, way);
   return {
+    items: given.items,
     arrangement: way.arrangement,
     canvas: { width: width / scale, height: height / scale },
     scale,
@@ -511,18 +538,37 @@ function layoutAs(format: CampaignFormat, given: Given, way: Way): InformationLa
   };
 }
 
+const detailSize = ({ facade, scale }: InformationLayout) => facade.grid.size * scale;
+
+function roomiest(format: CampaignFormat, given: Given, ways: Way[]): InformationLayout {
+  let best: InformationLayout | null = null;
+  for (const way of ways) {
+    const layout = layoutAs(format, given, way);
+    if (detailSize(layout) >= COMFORTABLE[way.arrangement]) return layout;
+    if (!best || detailSize(layout) > detailSize(best)) best = layout;
+  }
+  return best as InformationLayout;
+}
+
+/**
+ * A link preview is short. When its points would be too small to read it gives up the drawing,
+ * and when that is not enough, their details.
+ */
 export function informationLayout(
   format: CampaignFormat,
   fields: Record<string, string>,
   photo: { width: number; height: number } | null = null,
 ): InformationLayout {
-  const given = { fields, items: itemsOf(fields), photo: photo && photo.width / photo.height };
-  let best: InformationLayout | null = null;
-  for (const way of waysFor(format.width / format.height, photo !== null)) {
-    const layout = layoutAs(format, given, way);
-    const size = layout.facade.grid.size * layout.scale;
-    if (size >= COMFORTABLE[way.arrangement]) return layout;
-    if (!best || size > best.facade.grid.size * best.scale) best = layout;
-  }
-  return best as InformationLayout;
+  const items = itemsOf(fields);
+  const given = { fields, items, photo: photo && photo.width / photo.height };
+  const ways = waysFor(format.width / format.height, photo !== null);
+  const whole = roomiest(format, given, ways);
+  if (detailSize(whole) >= SMALLEST_TEXT) return whole;
+  const plain: Way[] = photo
+    ? []
+    : ways.map((way) => ({ ...way, ornate: false, drawings: "none" }));
+  const undrawn = photo ? whole : roomiest(format, given, plain);
+  if (detailSize(undrawn) >= SMALLEST_TEXT) return undrawn;
+  const headings = items.map((item) => (item.heading ? { ...item, detail: "" } : item));
+  return roomiest(format, { ...given, items: headings }, [...ways, ...plain]);
 }

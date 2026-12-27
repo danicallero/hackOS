@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { CAMPAIGN_FORMAT_IDS } from "@hackos/shared/campaign-render";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "../src/brand/library.js";
@@ -85,7 +86,7 @@ describe("what the lab knows of a template", () => {
       await fetch(at("/api/catalog"))
     ).json()) as LabCatalog;
     expect(templates).toEqual([...TEMPLATES.values()].map(describeTemplate));
-    expect(Object.keys(formats)).toHaveLength(6);
+    expect(Object.keys(formats)).toHaveLength(CAMPAIGN_FORMAT_IDS.length);
     expect(locales).toHaveLength(3);
     const winners = templates.find(({ id }) => id === "winners");
     expect(winners?.reveals).toEqual(["winners"]);

@@ -4,13 +4,14 @@ import {
   CAMPAIGN_FORMATS,
   CAMPAIGN_RENDER_IMAGE_MAX_BYTES,
   CAMPAIGN_RENDER_JOB_MAX_BYTES,
+  campaignOutputFormat,
   campaignRenderJobSchema,
   campaignRenderRequestSchema,
 } from "./campaign-render";
 
-// #1420: the six presets of the issue, with room left inside the safe zone.
+// #1420: the six presets of the issue and the link preview, with room left inside the safe zone.
 describe("CAMPAIGN_FORMATS", () => {
-  it("lists the six campaign presets with their sizes", () => {
+  it("lists the campaign presets with their sizes", () => {
     const sizes = Object.fromEntries(
       Object.entries(CAMPAIGN_FORMATS).map(([id, { width, height }]) => [id, `${width}x${height}`]),
     );
@@ -21,6 +22,7 @@ describe("CAMPAIGN_FORMATS", () => {
       "x-landscape": "1600x900",
       screen: "1920x1080",
       "screen-vertical": "1080x1920",
+      "link-preview": "1200x627",
     });
   });
 
@@ -29,6 +31,16 @@ describe("CAMPAIGN_FORMATS", () => {
       expect(width - safe.left - safe.right).toBeGreaterThan(width / 2);
       expect(height - safe.top - safe.bottom).toBeGreaterThan(height / 2);
     }
+  });
+});
+
+describe("campaignOutputFormat", () => {
+  const { "link-preview": linkPreview, story } = CAMPAIGN_FORMATS;
+
+  it("gives a video even sides and leaves a still as it is", () => {
+    expect(campaignOutputFormat(linkPreview, "png")).toEqual(linkPreview);
+    expect(campaignOutputFormat(linkPreview, "mp4")).toEqual({ ...linkPreview, height: 628 });
+    expect(campaignOutputFormat(story, "mp4")).toEqual(story);
   });
 });
 

@@ -110,7 +110,7 @@ describe("notice template", () => {
     for (const { size } of [detail, label, ...facts]) {
       expect(size * scale).toBeGreaterThanOrEqual(20);
     }
-    expect(headline.size * scale).toBeGreaterThanOrEqual(50);
+    expect(headline.size * scale).toBeGreaterThanOrEqual(Math.min(50, format.height * 0.07));
   });
 
   it("makes each fact's card as wide as its words", () => {

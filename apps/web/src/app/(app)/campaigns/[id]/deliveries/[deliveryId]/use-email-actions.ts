@@ -4,7 +4,7 @@ import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRef } from "react";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { audienceFits } from "@/lib/campaign-audience";
+import { audienceFits, audienceWithout, peopleRefusedIn } from "@/lib/campaign-audience";
 import {
   deliveriesApi,
   deliveryItems,
@@ -20,6 +20,7 @@ import type { EmailDraft } from "./use-email-draft";
 const AUDIENCE_REFUSED: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
   ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
+  ERROR_REASONS.CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN,
 ];
 
 export function useEmailActions(
@@ -60,11 +61,19 @@ export function useEmailActions(
           ? deliveriesApi.save(target, target.revision, changes)
           : target;
       };
+      const wanted = audienceFits(content.audience) ? content.audience : null;
       try {
-        return { created: await fill(audienceFits(content.audience) ? content.audience : null) };
+        return { created: await fill(wanted) };
       } catch (error) {
-        if (!AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
-        return { created: await fill(null), lost: "campaignEmailCreatedWithoutAudience" };
+        if (!wanted || !AUDIENCE_REFUSED.includes(apiErrorReason(error))) throw error;
+        const gone = peopleRefusedIn(error);
+        const left = gone.length > 0 ? audienceWithout(wanted, gone) : null;
+        return {
+          created: await fill(left),
+          lost: left
+            ? { message: "campaignEmailCreatedWithoutPeople", params: { count: gone.length } }
+            : { message: "campaignEmailCreatedWithoutAudience" },
+        };
       }
     },
   });
