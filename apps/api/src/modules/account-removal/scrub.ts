@@ -468,14 +468,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE enterprise_judges SET added_by = NULL WHERE added_by = $1`, [userId]);
 
   await client.query(`DELETE FROM enterprise_judges WHERE user_id = $1`, [userId]);
-  // challenges.author is NO ACTION, so the sponsor row stays without the person link.
-  await client.query(
-    `UPDATE sponsors
-        SET user_id = NULL
-      WHERE user_id = $1
-        AND EXISTS (SELECT 1 FROM challenges WHERE author = sponsors.id)`,
-    [userId],
-  );
   await client.query(`DELETE FROM sponsors WHERE user_id = $1`, [userId]);
   for (const table of [
     "announcement_reads",

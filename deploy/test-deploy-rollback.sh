@@ -157,6 +157,7 @@ chmod 700 "$root/bin/"* "$root/check-env.sh"
 #             render-unhealthy | cut (HUP while the new API starts)
 # $planned: new (the new release adds a migration that needs a planned stop) |
 #   refused (its check says STOP) | back (the running release has it and $new does not)
+# $locked: the maintenance folder belongs to somebody else
 run_deploy() {
   local environment="$1" topology="$2" scenario="$3" svc
   export FAKE_ROOT="$root/fake" HACKOS_APP_DIR="$root/app"
@@ -177,6 +178,7 @@ run_deploy() {
     render-unhealthy) touch "$FAKE_ROOT/render-on"; printf 'render %s\n' "$new" >"$FAKE_ROOT/bad" ;;
     cut) touch "$FAKE_ROOT/cut" ;;
   esac
+  [[ -z "${locked:-}" ]] || ln -s /dev/null "$HACKOS_APP_DIR/data/maintenance"
   touch "$FAKE_ROOT/ledger"
   local with_it="$new"
   [[ "${planned:-}" == back ]] && with_it="$old"
@@ -307,6 +309,12 @@ planned=refused run_deploy staging proxy ok
 if grep -qE '^(stop|create|start) ' "$FAKE_ROOT/calls"; then fail "a refused check must not touch any service"; fi
 applied && fail "a refused check must not migrate"
 nothing_left "refused check"
+
+locked=yes planned=new run_deploy staging proxy ok
+[[ $status -ne 0 ]] || fail "a maintenance folder that cannot be written must fail the deployment"
+grep -q "there would be no maintenance screen" "$root/out" || fail "it must say which folder"
+if grep -qE '^(stop|create|start) ' "$FAKE_ROOT/calls"; then fail "it must not touch any service"; fi
+[[ ! -e "$HACKOS_APP_DIR/.planned-stop" ]] || fail "it must not start the planned stop"
 
 planned=new run_deploy staging proxy migrate-fails
 [[ $status -ne 0 ]] || fail "a failed migration must fail the planned stop"

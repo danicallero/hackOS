@@ -437,8 +437,7 @@ async function computePublicChallenges(winnersVisible: boolean): Promise<PublicC
             COALESCE(e.logo_negative_url, e.logo_url) AS enterprise_logo_negative_url,
             e.website AS enterprise_website
        FROM challenges c
-       JOIN sponsors s ON s.id = c.author
-       JOIN enterprises e ON e.id = s.enterprise_id
+       JOIN enterprises e ON e.id = c.enterprise_id
       WHERE c.visibility = 'visible' AND c.is_test_account = false
         AND c.event_key = current_edition()
       ORDER BY c.available_from NULLS FIRST, c.id ASC`,

@@ -40,9 +40,8 @@ async function judgesChallenge(userId: number, challengeId: number): Promise<boo
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM challenges c
-       JOIN sponsors author ON author.id = c.author
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
       WHERE c.id = $2
       LIMIT 1`,
     [userId, challengeId],
@@ -85,9 +84,8 @@ async function judgesEntry(userId: number, entryId: number): Promise<boolean> {
     `SELECT 1
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
-       JOIN sponsors author ON author.id = c.author
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
       WHERE qe.id = $2
       LIMIT 1`,
     [userId, entryId],
@@ -100,9 +98,8 @@ async function judgesRepoChallenge(userId: number, repoId: number): Promise<bool
     `SELECT 1
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
-       JOIN sponsors author ON author.id = c.author
        JOIN enterprise_judge_links j
-         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
       WHERE qe.repo_id = $2
       LIMIT 1`,
     [userId, repoId],

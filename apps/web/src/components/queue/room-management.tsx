@@ -14,6 +14,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form-panel";
+import { useRoomSwitch } from "@/components/queue/room-switch";
 import { RoomsTable } from "@/components/queue/rooms-table";
 import { Button } from "@/components/ui/button";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -82,6 +83,8 @@ export function RoomManagement({
     load,
   );
 
+  const { switchRoom, busyRoomId, question } = useRoomSwitch(() => void load());
+
   const openPanel = (room: Room | null, trigger: Element | null) => {
     panelTriggerRef.current = trigger instanceof HTMLButtonElement ? trigger : null;
     setEditing({ room });
@@ -147,7 +150,10 @@ export function RoomManagement({
           setDeleteError(null);
           setRoomToDelete(room);
         }}
+        onSwitch={switchRoom}
+        switchingId={busyRoomId}
       />
+      {question}
 
       <AlertModal
         open={deletion.open}
