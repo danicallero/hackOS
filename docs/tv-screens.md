@@ -72,7 +72,7 @@ only the people the view can name carry one; every other person has a null label
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
   org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
-  straight links (lower opacity on hubs), every person the same single flat color (no glow), radius from
+  straight links (the fewer there are, the thicker and more opaque; lower opacity on hubs), every person the same single flat color (no glow), radius from
   `personRadius(degree)` (power law `2.9*d^0.568` through a tanh soft cap at 34 px at 1000 px
   height: leaf ~5.8 px diameter, 4 → 12.6, 10 → 20.8, 50 → 44.6, 120 → 58.4; fixed scale, never
   normalized to the snapshot; no controls). Communities steer only the camera and dimming, never color.
@@ -377,10 +377,10 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
   endpoints must be visible, so turning sharing off removes every incident edge,
   and `degree` and `totals` count visible people only.
 - **Labels.** The body is public, so it carries only the person names the wall can
-  draw: the API runs the same `detectSections` on the bounded snapshot and keeps the
-  display name (surname only if `show_surname`, else initial) of the nine most connected
-  people of each section (`namedPeople`). Everyone else's `label` is null, and a graph
-  with no sections names nobody. Company label is its name.
+  draw (`wallNamedPeople`, over the bounded snapshot), as display name (surname only if
+  `show_surname`, else initial): everyone when the graph has at most 30 people; above that,
+  the nine most connected of each section (`namedPeople`), or of the whole graph when it has
+  no sections. Everyone else's `label` is null. Company label is its name.
   No photos. Company nodes (only) also carry `logoUrl` and `logoNegativeUrl`
   (`string | null`): the already-public sponsor logo fields, in the same form
   as `/api/public/sponsors` and the sponsors TV mode
