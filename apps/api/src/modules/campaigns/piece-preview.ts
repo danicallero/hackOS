@@ -12,8 +12,8 @@ import type { PieceParams, PreviewPieceInput } from "./schemas.js";
 import { getCampaign } from "./service.js";
 
 /**
- * What the author is writing, saved or not, drawn with today's template. H60, H18: a result that
- * is not public yet is not refused here, because the page only shows the words that came in the
+ * What the author is writing, saved or not, drawn with today's template. H18: a name that its
+ * owner does not share is not refused here, because the page only shows the words that came in the
  * request, to whoever sent them. Making a file of it is what `requestRenders` refuses.
  */
 export async function previewPiece(
