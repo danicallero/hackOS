@@ -1,10 +1,11 @@
+import { queueMinutes } from "@hackos/shared/queue-estimate";
 import type {
   DrawInput,
   DrawQueue,
   DrawResult,
   JudgingWish,
 } from "../src/modules/queue/draw-engine.js";
-import { firstWithin, queueMinutes } from "../src/modules/queue/wish-hours.js";
+import { firstWithin } from "../src/modules/queue/wish-hours.js";
 
 /** Invented events to try the draw on (H29, H30). The same shape and number always give the same. */
 export interface Scenario {

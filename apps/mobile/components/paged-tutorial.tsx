@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -78,6 +79,7 @@ export function PagedTutorial({
       visible={visible}
     >
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <StatusBar style="light" />
         <ActivityBackdrop dark type={WASH} vivid />
         <Animated.View
           key={step.key}

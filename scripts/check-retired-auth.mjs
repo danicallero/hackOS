@@ -68,12 +68,15 @@ const projectTokens =
 const migrationTests = new Set([
   "apps/api/test/migrations.test.ts",
   "apps/api/test/edition-settings-migration.test.ts",
+  "apps/api/test/rooms-one-row-migration.test.ts",
 ]);
 const retiredColumns = /\banonymized_?at\b/gi;
 // H45: `event_config` is a copy for the previous release that waits for its drop (#2045). The audit
 // log keeps it as an entity type, which is not SQL.
 const retiredSettings =
   /\b(?:FROM|JOIN|INTO|UPDATE|TABLE|NULL::)\s*(?:public\.)?event_config\b|\bsettings_snapshot\b/gi;
+// H29, H35, H46: migration 1038 moved them to `rooms`.
+const retiredRoomTables = /\broom_(?:queue_state|enterprises|queue_groups)\b/g;
 const projectExtensions = new Set([...sourceExtensions, ".json", ".swift", ".kt"]);
 function checkProjectFile(path) {
   const file = relative(repoRoot, path);
@@ -85,6 +88,8 @@ function checkProjectFile(path) {
     violations.push(`${file} names the retired column ${column}, use account_state (H54)`);
   for (const use of new Set(contents.match(retiredSettings) ?? []))
     violations.push(`${file} uses retired event settings (${use}), use lib/event-info.ts (H45)`);
+  for (const table of new Set(contents.match(retiredRoomTables) ?? []))
+    violations.push(`${file} names the retired table ${table}, use the columns of rooms (H29)`);
 }
 function walkProjects(dir) {
   if (!existsSync(dir)) return;

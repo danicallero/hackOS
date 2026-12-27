@@ -1,9 +1,11 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { hashPassword } from "better-auth/crypto";
+import Fastify from "fastify";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
+import { registerErrorHandler } from "../../src/lib/error-handler.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { assignBadge, issueTicket } from "../logistics/fixtures.js";
 import { createChallenge, createRepoWithTeam, enqueueRepo } from "../queue/fixtures.js";
@@ -103,6 +105,47 @@ describe("every account state on the main paths (H54)", () => {
       leavingInside: [200, "removal_pending", false],
       test: [200, "active", true],
     });
+  });
+
+  it("refuses a session for a removal that no longer waits for the exit", async () => {
+    const signIn = (state: State, password: string) =>
+      app.inject({
+        method: "POST",
+        url: "/api/auth/sign-in/email",
+        payload: { email: email(state), password },
+      });
+
+    const refused = await signIn("leaving", PASSWORD);
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().error.details.code).toBe("account_removal_pending");
+    expect((await signIn("leaving", "wrong-password-9")).statusCode).toBe(401);
+
+    const recovery = await signIn("leavingInside", PASSWORD);
+    const cookie = String(([] as string[]).concat(recovery.headers["set-cookie"] ?? [])[0]).split(
+      ";",
+    )[0]!;
+    await pool.query(`UPDATE users SET removal_requires_exit = false WHERE id = $1`, [
+      people.leavingInside,
+    ]);
+    const session = await app.inject({
+      method: "GET",
+      url: "/api/auth/get-session",
+      headers: { cookie },
+    });
+    expect(session.statusCode).toBe(403);
+    expect(session.json().error.details.code).toBe("account_removal_pending");
+  });
+
+  it("answers a write refused by the database as a conflict", async () => {
+    const probe = Fastify();
+    registerErrorHandler(probe);
+    probe.post("/write", async () =>
+      pool.query(`INSERT INTO user_public_profiles (user_id) VALUES ($1)`, [people.leaving]),
+    );
+    const res = await probe.inject({ method: "POST", url: "/write" });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details.code).toBe("account_removal_pending");
+    await probe.close();
   });
 
   it("appears in lists, search and role members", async () => {

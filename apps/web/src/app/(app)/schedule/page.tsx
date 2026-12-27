@@ -79,6 +79,7 @@ import {
   useScheduleTableConfig,
 } from "./schedule-table-config";
 import { useBulkVisibility } from "./use-bulk-visibility";
+import { useOfferScheduleTranslations } from "./use-offer-schedule-translations";
 import { useScheduleList } from "./use-schedule-list";
 import { useScheduleLoader } from "./use-schedule-loader";
 
@@ -164,6 +165,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     setSelectedIds,
     setEditingItem,
   });
+  const offerTranslations = useOfferScheduleTranslations(() => void load());
   const { changing, bulkVisibility } = useBulkVisibility({ items, selectedIds, load, setBusy });
 
   const updateItem = useCallback((id: number, patch: Partial<PublicScheduleItem>) => {
@@ -603,6 +605,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             setCalendarRange(null);
           }}
           onCreated={load}
+          offerTranslations={offerTranslations}
         />
       )}
 
@@ -612,6 +615,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         duplicatingItem={duplicatingItem}
         setDuplicatingItem={setDuplicatingItem}
         onSaved={load}
+        offerTranslations={offerTranslations}
       />
 
       {deleted && (

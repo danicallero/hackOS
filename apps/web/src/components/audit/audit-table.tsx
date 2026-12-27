@@ -2,11 +2,9 @@
 
 // H53: the audit trail's rows, shared by the global log and a person's trail.
 
-import { AUDIT_AREAS } from "@hackos/shared/audit-events";
 import {
   type AuditNames,
   type AuditReader,
-  auditArea,
   auditFullSentence,
   auditSentenceText,
 } from "@hackos/shared/audit-sentence";
@@ -22,7 +20,7 @@ import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
 import { useNow } from "@/hooks/use-now";
 import { type AuditGroup, groupAuditRows } from "@/lib/audit-groups";
-import { useAuditReader } from "@/lib/audit-reader";
+import { auditAreaLabel, useAuditReader } from "@/lib/audit-reader";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { AuditRow } from "@/lib/notifications";
@@ -30,15 +28,10 @@ import { relativeTime } from "@/lib/relative-time";
 
 const NO_NAMES: AuditNames = {};
 
-function areaLabel(row: AuditRow, reader: AuditReader): string {
-  const area = auditArea(row.entity_type);
-  return area && AUDIT_AREAS.includes(area) ? reader.words.areas[area] : "";
-}
-
-function useColumns(reader: AuditReader): Column<AuditGroup>[] {
+function useColumns(reader: AuditReader, showArea: boolean): Column<AuditGroup>[] {
   const { t, language } = useLocale();
   const now = useNow(60_000);
-  return [
+  const columns: Column<AuditGroup>[] = [
     {
       id: "when",
       width: "w-44",
@@ -69,9 +62,10 @@ function useColumns(reader: AuditReader): Column<AuditGroup>[] {
       width: "w-52",
       className: "whitespace-normal align-top",
       header: t("auditArea"),
-      cell: ({ row }) => areaLabel(row, reader),
+      cell: ({ row }) => auditAreaLabel(row, reader),
     },
   ];
+  return showArea ? columns : columns.filter(({ id }) => id !== "area");
 }
 
 function MobileRow({ group, reader }: { group: AuditGroup; reader: AuditReader }) {
@@ -104,6 +98,7 @@ export function AuditTable({
   limit,
   onOffsetChange,
   stateKey,
+  showArea = true,
   loading,
   error,
   onRetry,
@@ -116,7 +111,9 @@ export function AuditTable({
   offset: number;
   limit: number;
   onOffsetChange: (offset: number) => void;
-  stateKey: string;
+  stateKey?: string;
+  /** Off when every entry is about the same thing. */
+  showArea?: boolean;
   loading: boolean;
   error: unknown;
   onRetry: () => Promise<unknown>;
@@ -125,7 +122,7 @@ export function AuditTable({
 }) {
   const { t } = useLocale();
   const reader = useAuditReader(names);
-  const columns = useColumns(reader);
+  const columns = useColumns(reader, showArea);
   const groups = useMemo(() => groupAuditRows(items), [items]);
   return (
     <>

@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
-export type TrackTimingValues = {
+type TrackTimingValues = {
   targetSeconds: number | null;
   preparationSeconds: number;
   target_minutes: string;
@@ -20,19 +20,6 @@ export type TrackTimingValues = {
   sample_count: string;
   observed_presentation_minutes: string | null;
   observed_preparation_minutes: string | null;
-};
-
-export interface TrackTimingSource {
-  get: (challengeId: number) => Promise<TrackTimingValues>;
-  update: (
-    challengeId: number,
-    body: { targetSeconds: number; preparationSeconds: number },
-  ) => Promise<unknown>;
-}
-
-export const liveTrackTiming: TrackTimingSource = {
-  get: (challengeId) => api.get<TrackTimingValues>(`/api/queue/challenges/${challengeId}/timing`),
-  update: (challengeId, body) => api.patch(`/api/queue/challenges/${challengeId}/timing`, body),
 };
 
 function inRange(value: string, min: number, max: number) {
@@ -44,7 +31,6 @@ export function TrackTiming({
   onSaved,
   properties,
   challengeTitle,
-  source = liveTrackTiming,
 }: {
   challengeId: number;
   onSaved?: () => void;
@@ -52,10 +38,9 @@ export function TrackTiming({
   properties?: { id: string; label: string; value: string; hint: string }[];
   /** Where several challenges have their button on the same screen. */
   challengeTitle?: string;
-  /** Where the timing is stored; the judging demo keeps its own (H39). */
-  source?: TrackTimingSource;
 }) {
   const { t } = useLocale();
+  const timingPath = `/api/queue/challenges/${challengeId}/timing`;
   const triggers = useRef(new Map<string, HTMLButtonElement | null>());
   const opener = useRef("");
   const heading = challengeTitle
@@ -86,7 +71,7 @@ export function TrackTiming({
   } | null>(null);
   const load = useCallback(async () => {
     try {
-      const next = await source.get(challengeId);
+      const next = await api.get<TrackTimingValues>(timingPath);
       setTiming(next);
       setTarget(
         String(next.targetSeconds === null ? Number(next.target_minutes) : next.targetSeconds / 60),
@@ -100,7 +85,7 @@ export function TrackTiming({
         retry: load,
       });
     }
-  }, [challengeId, source]);
+  }, [timingPath]);
   useEffect(() => {
     if (open) void load();
   }, [load, open]);
@@ -113,7 +98,7 @@ export function TrackTiming({
     setBusy(true);
     setFailure(null);
     try {
-      await source.update(challengeId, {
+      await api.patch(timingPath, {
         targetSeconds: Math.round(Number(target) * 60),
         preparationSeconds: Math.round(Number(preparation) * 60),
       });

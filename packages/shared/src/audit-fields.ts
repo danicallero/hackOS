@@ -34,6 +34,9 @@ export const AUDIT_REF_KINDS = [
   "certificateType",
   "announcement",
   "talk",
+  "question",
+  "library",
+  "answer",
 ] as const;
 export type AuditRefKind = (typeof AUDIT_REF_KINDS)[number];
 
@@ -308,5 +311,7 @@ export const AUDIT_FIELDS = {
   enterpriseCount: "number",
   updated: "number",
   steps: "steps",
+  mode: "enum",
+  languages: "list",
 } as const satisfies Record<string, AuditFieldType>;
 export type AuditField = keyof typeof AUDIT_FIELDS;
