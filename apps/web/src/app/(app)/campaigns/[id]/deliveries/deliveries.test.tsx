@@ -11,7 +11,8 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { act, type ContextType, useContext } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnsavedChangesProvider } from "@/components/common/unsaved-changes-provider";
-import { ApiError, api, apiFile } from "@/lib/api";
+import { ApiError, api, apiFile, apiUpload } from "@/lib/api";
+import { toast } from "@/lib/toast";
 import { setupEditorPage } from "../editor-test-kit";
 import CampaignPage from "../page";
 import CampaignDeliveryPage from "./[deliveryId]/page";
@@ -36,6 +37,7 @@ vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
   apiFile: vi.fn(),
+  apiUpload: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => useContext(AppRouterContext) ?? view.router,
@@ -48,7 +50,7 @@ vi.mock("@/lib/session", () => ({
   useCan: (capability: string) => view.caps.has(capability),
   useMe: () => ({ email: "alba@example.com" }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE } = CAPABILITIES;
@@ -110,6 +112,7 @@ const openGuarded = (element: React.ReactNode) =>
       <UnsavedChangesProvider>{element}</UnsavedChangesProvider>
     </AppRouterContext.Provider>,
   );
+const undoLast = () => act(async () => vi.mocked(toast.success).mock.calls.at(-1)?.[1]?.undo?.());
 const lastPatch = () => patch.mock.calls.at(-1) as [string, Record<string, unknown>];
 const posts = (action: string) => post.mock.calls.filter(([path]) => path.endsWith(action));
 const frame = () => document.querySelector("iframe") as HTMLIFrameElement;
@@ -261,6 +264,34 @@ describe("writing an email (#1420)", () => {
     expect(lastPatch()[1]).toEqual({ basedOn: 3, email: { gl: text(), en: null } });
   });
 
+  it("undoes removing a language, with its text and images, until the text starts again", async () => {
+    stored.delivery = delivery(
+      { en: text({ body: "asset:21" }), gl: text() },
+      { items: [{ asset: image(21), source: null }] },
+    );
+    await open();
+    await press("campaignPieceRemoveLanguage EN");
+    expect(document.activeElement?.getAttribute("role")).toBe("tabpanel");
+    await press("campaignEmailImageRemove poster-21.png");
+    await undoLast();
+    expect(input("campaignEmailBody").value).toBe("asset:21");
+    expect(saveButton()).toBeNull();
+
+    await press("campaignPieceRemoveLanguage EN");
+    vi.mocked(toast.dismiss).mockClear();
+    await press("discardAction");
+    expect(toast.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not put the removed text over one written since", async () => {
+    await open();
+    await press("campaignPieceRemoveLanguage EN");
+    await press("campaignPieceBlankLanguage");
+    await write("campaignEmailSubject", "New");
+    await undoLast();
+    expect(input("campaignEmailSubject").value).toBe("New");
+  });
+
   it("renames it without losing what is being written", async () => {
     await open();
     await write("campaignEmailSubject", "Mine");
@@ -326,6 +357,32 @@ describe("images of an email (#1420)", () => {
     );
   });
 
+  it("keeps the image chosen after a slow upload, and asks for each one's description", async () => {
+    let finish = (_asset: CampaignAsset) => {};
+    vi.mocked(apiUpload).mockReturnValue(
+      new Promise((resolve) => (finish = resolve as typeof finish)),
+    );
+    stored.assets = listOf(image(21));
+    await open();
+    await press("campaignEmailInsertImage");
+    const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await act(async () =>
+      person.user.upload(picker, new File(["x"], "a.png", { type: "image/png" })),
+    );
+    await press("poster-21.png");
+    await write("campaignEmailImageAlt", "A poster");
+    await act(async () => finish(image(30)));
+    await press("campaignEmailInsert");
+    expect(input("campaignEmailBody").value).toContain("![A poster](asset:21)");
+
+    await press("campaignEmailInsertImage");
+    await press("poster-21.png");
+    await write("campaignEmailImageAlt", "A poster");
+    await press("campaignEmailOtherImage");
+    await press("poster-21.png");
+    expect(input("campaignEmailImageAlt").value).toBe("");
+  });
+
   it("removes one only when no language shows it", async () => {
     stored.delivery = delivery(
       { en: text({ body: "![Poster](asset:21)" }), gl: text({ body: "asset:220" }) },
@@ -370,6 +427,34 @@ describe("an email that changes while someone writes (#1420)", () => {
     expect(input("campaignEmailSubject").value).toBe("Doors open");
   });
 
+  it("saves mine with the images the other person attached", async () => {
+    const items = (...ids: number[]) => ids.map((id) => ({ asset: image(id), source: null }));
+    stored.assets = listOf(image(23));
+    stored.delivery = delivery(undefined, { items: items(20, 21) });
+    await open();
+    await press("campaignEmailImageRemove poster-20.png");
+    await press("campaignEmailInsertImage");
+    await press("poster-23.png");
+    await act(async () => person.user.type(input("campaignEmailImageAlt"), "Mine{Enter}"));
+    stored.delivery = theirs({ items: items(20, 21, 22) });
+    patch.mockRejectedValueOnce(refusal("campaign_delivery_changed"));
+    await save();
+    patch.mockResolvedValue(delivery(undefined, { revision: 5, items: items(21, 22, 23) }));
+    await press("campaignPieceKeepMine");
+    expect(lastPatch()[1]).toMatchObject({
+      basedOn: 4,
+      items: [{ assetId: 21 }, { assetId: 22 }, { assetId: 23 }],
+    });
+  });
+
+  it("says why saving mine over theirs failed", async () => {
+    await refused("campaign_delivery_changed", { delivery: theirs() });
+    patch.mockRejectedValueOnce(refusal("internal", 500));
+    await press("campaignPieceKeepMine");
+    shows("apiErrorServer");
+    shows("campaignEmailConflict");
+  });
+
   it("shows theirs beside mine, and discards mine only after confirming it", async () => {
     await refused("campaign_delivery_changed", { delivery: theirs() });
     await press("campaignPieceSeeTheirs");
@@ -403,6 +488,20 @@ describe("an email that changes while someone writes (#1420)", () => {
     patch.mockResolvedValue(delivery());
     await save();
     expect(lastPatch()[1]).toMatchObject({ email: { en: { subject: "Mine" } } });
+  });
+
+  it("does not open the copy once the person has left the email", async () => {
+    await refused("campaign_delivery_canceled", {
+      delivery: delivery(undefined, { status: "canceled", revision: 4 }),
+    });
+    let finish = (_copy: CampaignDeliveryDetail) => {};
+    answerPost = () => new Promise((resolve) => (finish = resolve as typeof finish));
+    patch.mockResolvedValueOnce(delivery(undefined, { id: 9, revision: 2 }));
+    await press("campaignEmailCopy");
+    await open(<p>elsewhere</p>);
+    await act(async () => finish(delivery({}, { id: 9, revision: 1 })));
+    expect(lastPatch()[0]).toBe("/api/campaigns/7/deliveries/9");
+    expect(view.router.push).not.toHaveBeenCalled();
   });
 
   it("takes the text of a canceled one to another email, once, even after a failure", async () => {
@@ -602,6 +701,31 @@ describe("approving an email (#1420)", () => {
     await press("campaignEmailKeepApproval");
     expect(queryByRole(document.body, "textbox")).toBeNull();
     expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("asks before approving a result that is not public yet (H60)", async () => {
+    stored.delivery = delivery(undefined, {
+      items: [{ asset: image(21), source: null }],
+      problems: [{ assetId: 21, reason: "result_not_public" }],
+    });
+    answerPost = (_path, body) => {
+      const { confirmUnpublishedResult } = body as { confirmUnpublishedResult?: boolean };
+      if (!confirmUnpublishedResult) throw refusal("campaign_result_not_public");
+      return approved();
+    };
+    await open();
+    shows("campaignDeliveryProblem_result_not_public");
+    await press("campaignEmailApprove");
+    shows("campaignEmailApproveResultTitle");
+    await press("cancel");
+    expect(posts("/approve")).toHaveLength(1);
+    await press("campaignEmailApprove");
+    const dialog = getByRole(document.body, "alertdialog");
+    await act(async () =>
+      person.user.click(getByRole(dialog, "button", { name: "campaignEmailApprove" })),
+    );
+    expect(posts("/approve").at(-1)?.[1]).toEqual({ revision: 3, confirmUnpublishedResult: true });
+    shows(/^campaignEmailApprovedBy Noa Lago/);
   });
 
   it("withdraws the approval", async () => {

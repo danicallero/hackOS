@@ -2,7 +2,8 @@
 
 import type { CampaignAsset } from "@hackos/shared/campaigns";
 import { useEffect, useRef, useState } from "react";
-import { apiErrorText } from "@/lib/api-error-text";
+import { Button } from "@/components/ui/button";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { campaignAssetsApi, campaignFileUrl } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -29,26 +30,55 @@ function useNearScreen<T extends Element>(enabled: boolean) {
   return { ref, near };
 }
 
+/** Why the file does not show. In the grid the preview is inside a button, so its Retry is apart. */
+export function useAssetPreview(asset: CampaignAsset) {
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
+  return {
+    failure,
+    onError: () =>
+      void campaignAssetsApi.previewError(asset).then((error) => setFailure({ error })),
+    retry: failure && canRetry(failure.error) ? () => setFailure(null) : null,
+  };
+}
+
+type AssetPreviewState = ReturnType<typeof useAssetPreview>;
+
+export function RetryPreview({
+  asset,
+  preview: { retry },
+  className,
+}: {
+  asset: CampaignAsset;
+  preview: AssetPreviewState;
+  className?: string;
+}) {
+  const { t } = useLocale();
+  if (!retry) return null;
+  return (
+    <Button variant="outline" onClick={retry} className={className}>
+      {t("retry")} <span className="sr-only">{asset.fileName}</span>
+    </Button>
+  );
+}
+
 /**
  * The file itself: there are no thumbnails yet. In the grid (`controls` off) an image loads when it
  * is about to be seen, and a video reads only its start.
  */
 export function AssetPreview({
   asset,
+  preview: { failure, onError },
   controls = false,
   className,
 }: {
   asset: CampaignAsset;
+  preview: AssetPreviewState;
   controls?: boolean;
   className?: string;
 }) {
   const { t } = useLocale();
   const { ref, near } = useNearScreen<HTMLSpanElement>(asset.kind === "video" && !controls);
-  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const url = campaignFileUrl(asset);
-
-  const onError = () =>
-    void campaignAssetsApi.previewError(asset).then((error) => setFailure({ error }));
   const media = cn("size-full object-contain", className);
 
   if (failure) {

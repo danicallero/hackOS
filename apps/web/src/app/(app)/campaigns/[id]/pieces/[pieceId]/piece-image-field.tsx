@@ -37,7 +37,8 @@ export function PieceImageField({
 }) {
   const { t } = useLocale();
   const id = pieceInputId(input);
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = opened && !readOnly;
   const label = imageName(input.name, t);
   const control = useRef<HTMLButtonElement>(null);
 

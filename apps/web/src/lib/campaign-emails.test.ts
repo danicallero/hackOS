@@ -5,7 +5,14 @@ import type {
   CampaignEmailContent,
 } from "@hackos/shared/campaigns";
 import { describe, expect, it, vi } from "vitest";
-import { emailChanges, fitsInEmail, sameDraft, standingProblems } from "./campaign-deliveries";
+import {
+  type EmailDraftContent,
+  emailChanges,
+  fitsInEmail,
+  rebaseDraft,
+  sameDraft,
+  standingProblems,
+} from "./campaign-deliveries";
 import { insertEmailImage, showsImage } from "./campaign-email-body";
 import { emailPage } from "./campaign-email-page";
 
@@ -132,5 +139,32 @@ describe("the page of the preview (#1420)", () => {
     expect(emailPage(html, "dark", new Map([["https://a.example/1", "data:$&"]]))).toContain(
       "data:$&",
     );
+  });
+});
+
+const draft = (ids: number[], email: EmailDraftContent["email"] = {}): EmailDraftContent => ({
+  email,
+  files: ids.map(file),
+  audience: null,
+});
+const ids = ({ files }: EmailDraftContent) => files.map(({ id }) => id);
+
+describe("saving an email over someone else's edit (#1420)", () => {
+  it.each([
+    ["is only mine when nobody else changed it", [1, 2], [2, 3], [1, 2], [2, 3]],
+    ["adds mine to theirs", [1], [1, 2], [1, 3], [1, 3, 2]],
+    ["removes what either of us removed", [1, 2, 3], [2, 3], [1, 3], [3]],
+    ["attaches once what both added", [], [1], [1], [1]],
+  ])("%s", (_name, from, to, latest, expected) => {
+    expect(ids(rebaseDraft(draft(from), draft(to), draft(latest)))).toEqual(expected);
+  });
+
+  it("keeps the languages only they wrote, and the images any language shows", () => {
+    const from = draft([1, 2], { en: text({ body: "Hi" }), gl: text({ body: "Ola" }) });
+    const mine = draft([2], { en: text({ body: "asset:2" }), gl: text({ body: "Ola" }) });
+    const theirs = draft([1], { en: text({ body: "Theirs" }), gl: text({ body: "asset:1" }) });
+    const merged = rebaseDraft(from, mine, theirs);
+    expect(merged.email).toEqual({ en: text({ body: "asset:2" }), gl: text({ body: "asset:1" }) });
+    expect(ids(merged)).toEqual([1, 2]);
   });
 });

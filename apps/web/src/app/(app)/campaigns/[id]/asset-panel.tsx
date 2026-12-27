@@ -10,7 +10,7 @@ import { Surface } from "@/components/ui/surface";
 import { formatClipLength, formatFileSize } from "@/lib/campaign-assets";
 import { formatEventDate } from "@/lib/datetime";
 import { languageName, useLocale } from "@/lib/i18n";
-import { AssetPreview } from "./asset-preview";
+import { AssetPreview, RetryPreview, useAssetPreview } from "./asset-preview";
 
 export function AssetPanel({
   asset,
@@ -41,12 +41,26 @@ export function AssetPanel({
       }
     >
       <div className="space-y-4">
-        <Surface padding="none" className="h-[min(50vh,28rem)] overflow-hidden bg-muted">
-          <AssetPreview key={shown.id} asset={shown} controls />
-        </Surface>
+        <PanelPreview key={shown.id} asset={shown} />
         <AssetProperties asset={shown} />
       </div>
     </SidePanelEditor>
+  );
+}
+
+function PanelPreview({ asset }: { asset: CampaignAsset }) {
+  const preview = useAssetPreview(asset);
+  return (
+    <div className="relative">
+      <Surface padding="none" className="h-[min(50vh,28rem)] overflow-hidden bg-muted">
+        <AssetPreview asset={asset} preview={preview} controls />
+      </Surface>
+      <RetryPreview
+        asset={asset}
+        preview={preview}
+        className="absolute bottom-3 left-1/2 -translate-x-1/2"
+      />
+    </div>
   );
 }
 

@@ -13,6 +13,7 @@ import { sameVariant } from "@/lib/campaign-pieces";
 import { fieldName, imageName, problemText } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { focusTabPanel } from "../../focus-tab-panel";
 import { MissingLanguage } from "../../missing-language";
 import { inputNames, PieceContent } from "./piece-content";
 import { PieceImageField } from "./piece-image-field";
@@ -54,7 +55,7 @@ export function PieceForm({
         })}
       />
       <TabsContent value={language} className="pt-4">
-        <LanguagePanel key={language} {...props} language={language} />
+        <LanguagePanel key={`${language}-${props.draft.round}`} {...props} language={language} />
       </TabsContent>
     </Tabs>
   );
@@ -91,7 +92,14 @@ function LanguagePanel({ language, ...props }: LanguageProps & { language: Langu
     <div className="space-y-(--page-section-gap)">
       <VariantInputs {...props} language={language} template={template} variant={variant} />
       {!isOnly && !readOnly && (
-        <Button type="button" variant="outline" onClick={() => draft.removeLanguage(language)}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={(event) => {
+            focusTabPanel(event.currentTarget);
+            draft.removeLanguage(language);
+          }}
+        >
           {t("campaignPieceRemoveLanguage", { language: languageName(language) })}
         </Button>
       )}

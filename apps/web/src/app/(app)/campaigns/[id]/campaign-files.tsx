@@ -32,7 +32,7 @@ import { useAssetStatus } from "../use-campaign-status";
 import { AssetPanel } from "./asset-panel";
 import { AssetTile } from "./asset-tile";
 import { TransferList } from "./transfer-list";
-import { overDownloadLimit, totalBytes, useAssetDownloads } from "./use-asset-downloads";
+import { type AssetDownloads, overDownloadLimit, totalBytes } from "./use-asset-downloads";
 import { useAssetList } from "./use-asset-list";
 import type { Transfers } from "./use-transfers";
 
@@ -45,6 +45,7 @@ export function CampaignFiles({
   revision,
   onChanged,
   uploads,
+  downloads,
   uploadAction,
 }: {
   campaignId: number;
@@ -53,11 +54,11 @@ export function CampaignFiles({
   revision: number;
   onChanged: () => void;
   uploads: Transfers;
+  downloads: AssetDownloads;
   uploadAction: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const list = useAssetList(campaignId, revision);
-  const downloads = useAssetDownloads(campaignId);
   const status = useAssetStatus(onChanged);
   const [selected, setSelected] = useState<readonly CampaignAsset[]>([]);
   const [open, setOpen] = useState<CampaignAsset | null>(null);

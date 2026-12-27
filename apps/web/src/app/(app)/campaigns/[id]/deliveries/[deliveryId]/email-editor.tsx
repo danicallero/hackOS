@@ -125,7 +125,7 @@ export function EmailEditor({
           onSeeTheirs={() => setSeeingTheirs(true)}
         />
         {access.canSeeSend && <SendProgress delivery={delivery} canStop={access.canStop} />}
-        {actions.failure && !draft.conflict && <ContextualError message={actions.failure} />}
+        {actions.failure && <ContextualError message={actions.failure} />}
         <EmailForm
           campaignId={campaign.id}
           draft={draft}
