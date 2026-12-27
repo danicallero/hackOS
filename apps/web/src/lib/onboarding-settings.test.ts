@@ -22,11 +22,12 @@ describe("onboarding settings form", () => {
     expect(config.networking?.required).toBe(false);
   });
 
-  it("keeps only non-empty welcome translations and the profile field list", () => {
+  it("sends a half translated welcome message whole, as the API takes it, and the profile field list", () => {
     const form = toForm({});
     form.welcomeMessage = { es: " Hola ", gl: "", en: "  " };
     const config = toConfig(form, { profile: { fields: ["name"] } });
-    expect(config.welcome?.message).toEqual({ es: "Hola" });
+    expect(config.welcome?.message).toEqual({ es: "Hola", gl: "", en: "" });
+    expect(toConfig(toForm({})).welcome?.message).toBeUndefined();
     expect(config.profile?.fields).toEqual(["name"]);
     expect(toForm(config).welcomeMessage).toEqual({ es: "Hola", gl: "", en: "" });
   });
