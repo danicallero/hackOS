@@ -1,5 +1,6 @@
 import "./env.js";
 import { CAMPAIGN_FORMAT_IDS } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type { CampaignRender } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
@@ -219,7 +220,8 @@ describe("asking for renders (H53, #1420)", () => {
     const changed = await ask(headers, older);
     expect(changed.statusCode).toBe(409);
     expect(changed.json().error.details).toMatchObject({
-      ...{ code: "campaign_template_changed", currentVersion: 3 },
+      code: "campaign_template_changed",
+      currentVersion: CAMPAIGN_TEMPLATES.announcement.version,
     });
     const unknown = await ask(headers, await createPiece(headers, id, { template: "to-string" }));
     expect(unknown.statusCode).toBe(400);
