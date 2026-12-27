@@ -13,7 +13,7 @@ The runtime has **702 non-HEAD application route rows** plus the single Better A
 | contextual | 122 |
 | **total** | **702** |
 
-Public/token snapshot: public rows are health, telemetry, public content/announcement/TV/invalidation only; token rows are invite and reusable account-link lookup/acceptance, confirmation, duplicate-application merge links, promotional unsubscribe links, verification resend, scoped wallet access, and Apple PassKit protocol flows, the GitHub App webhook signature, and the Amazon SNS signature of email events. The sole exemption is Better Auth's generated `/api/auth/*` catch-all.
+Public/token snapshot: public rows are health, telemetry, public content/announcement/TV/invalidation only; token rows are invite and reusable account-link lookup/acceptance, confirmation, duplicate-application merge links, promotional unsubscribe links, verification resend, scoped wallet access, and Apple PassKit protocol flows, the GitHub App and social provider webhook signatures, and the Amazon SNS signature of email events. The sole exemption is Better Auth's generated `/api/auth/*` catch-all.
 
 | Method | Path | Policy |
 | --- | --- | --- |

@@ -190,6 +190,37 @@ describe("asking for a post to go out (H53, #1420)", () => {
   });
 });
 
+describe("the list of deliveries (#1420)", () => {
+  it("says how far each post has got, and nothing about an email", async () => {
+    const context = await scheduled();
+    const email = await call(context.headers, "POST", context.path.replace(/\/\d+$/, ""), {
+      kind: "email",
+      name: "Welcome",
+    });
+    expect(email.statusCode, email.body).toBe(201);
+    const list = await call(context.senderHeaders, "GET", context.path.replace(/\/\d+$/, ""));
+    const [welcome, post] = list.json().items;
+    expect(welcome).not.toHaveProperty("publication");
+    expect(post.publication).toEqual({
+      revision: 2,
+      status: "scheduled",
+      schedule: context.publication.schedule,
+    });
+  });
+
+  it("keeps the posts that wait for their time, and not one that goes out at once", async () => {
+    const waiting = await scheduled();
+    const atOnce = await requested();
+    const listed = async ({ path, headers }: typeof waiting) => {
+      const list = `${path.replace(/\/\d+$/, "")}?scheduled=true`;
+      return (await call(headers, "GET", list)).json().total;
+    };
+    expect(await listed(waiting)).toBe(1);
+    expect(atOnce.publication).toMatchObject({ status: "scheduled", schedule: null });
+    expect(await listed(atOnce)).toBe(0);
+  });
+});
+
 describe("changing or canceling the schedule (H53, #1420)", () => {
   it("publishes at the new time and never at the old one", async () => {
     const { act, now, delivery } = await scheduled();

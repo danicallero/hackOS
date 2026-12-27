@@ -8,7 +8,7 @@ import type {
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
-import type { Queryable } from "../../db/pool.js";
+import { pool, type Queryable } from "../../db/pool.js";
 import { BadRequestError } from "../../runtime/errors.js";
 import type { UpdateDeliveryInput } from "./schemas.js";
 import { type ChannelsNow, listCampaignChannels } from "./social/channels.js";
@@ -42,23 +42,53 @@ export async function readPost(
   return { channel: { id: channel_id, network, name: channel_name }, placement, language, text };
 }
 
-/** Asks the provider only for a channel the delivery does not have yet, so never in a transaction. */
+async function channelUsedIn(
+  campaignId: number,
+  channelId: string,
+): Promise<CampaignPost["channel"] | null> {
+  const { rows } = await pool.query<Pick<PostRow, "network" | "channel_name">>(
+    `SELECT p.network, p.channel_name FROM campaign_delivery_posts p
+       JOIN campaign_deliveries d ON d.id = p.delivery_id
+      WHERE d.event_key = current_edition() AND d.campaign_id = $1 AND p.channel_id = $2
+      ORDER BY d.id DESC LIMIT 1`,
+    [campaignId, channelId],
+  );
+  return rows[0] ? { id: channelId, network: rows[0].network, name: rows[0].channel_name } : null;
+}
+
+async function channelAtProvider(
+  actorId: number,
+  channelId: string,
+): Promise<CampaignPost["channel"] | null> {
+  const { items } = await listCampaignChannels(actorId);
+  const found = items.find(({ id }) => id === channelId);
+  return found ? { id: found.id, network: found.network, name: found.name } : null;
+}
+
+/**
+ * Asks the provider only for a channel the delivery does not have yet, so never in a transaction.
+ * One that another post of the campaign has can be written again without it: that is how a copy
+ * keeps its text. If it is gone, `channel_missing` still stops the post.
+ */
 export async function postToSave(
   actorId: number,
-  { kind, post: saved }: CampaignDeliveryDetail,
+  { kind, campaignId, post: saved }: CampaignDeliveryDetail,
   { channelId, ...content }: NonNullable<UpdateDeliveryInput["post"]>,
 ): Promise<CampaignPost> {
   if (kind !== "social") throw deliveryNotSocial();
   if (saved?.channel.id === channelId) return { channel: saved.channel, ...content };
-  const { items } = await listCampaignChannels(actorId);
-  const chosen = items.find(({ id }) => id === channelId);
-  if (!chosen) {
+  const used = await channelUsedIn(campaignId, channelId);
+  const listed = await channelAtProvider(actorId, channelId).catch((error) => {
+    if (used) return null;
+    throw error;
+  });
+  const channel = listed ?? used;
+  if (!channel) {
     throw new BadRequestError("The channel is not connected at the social provider", {
       code: ERROR_REASONS.CAMPAIGN_CHANNEL_UNKNOWN,
     });
   }
-  const { id, network, name } = chosen;
-  return { channel: { id, network, name }, ...content };
+  return { channel, ...content };
 }
 
 export async function savePost(

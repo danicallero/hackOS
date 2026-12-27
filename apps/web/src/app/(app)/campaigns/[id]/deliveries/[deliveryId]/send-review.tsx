@@ -6,15 +6,12 @@ import type {
   CampaignSchedule,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { Modal } from "@/components/common/modal";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRows } from "@/components/common/skeletons";
-import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -28,8 +25,9 @@ import { languageName, useLocale } from "@/lib/i18n";
 import { writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { LeftOut } from "./left-out";
+import { ReviewModal } from "./review-modal";
 import { ScheduleField } from "./schedule-field";
-import { CHANGED_ELSEWHERE } from "./use-email-actions";
+import { CHANGED_ELSEWHERE } from "./use-delivery-actions";
 
 export type SendMoment = "now" | "later";
 
@@ -46,7 +44,6 @@ export function SendReview({
   onStale: () => void;
 }) {
   const { t, language } = useLocale();
-  const formId = useId();
   const zone = useEventTimeZone();
   const isLater = moment === "later";
   const waiting = waitingSchedule(delivery);
@@ -91,8 +88,7 @@ export function SendReview({
     toast.success(t("campaignGoesOut", { date }), { compactTitle: t("campaignSchedule") });
   }
 
-  async function confirm(event: React.FormEvent) {
-    event.preventDefault();
+  async function confirm() {
     if (pending || !canConfirm) return;
     setPending(true);
     setFailure(null);
@@ -126,76 +122,64 @@ export function SendReview({
   }
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
-      pending={pending}
-      size="lg"
+    <ReviewModal
       title={t(isLater ? "campaignScheduleTitle" : "campaignSendTitle", { name: delivery.name })}
       description={isLater ? undefined : t("campaignSendDesc")}
-      footer={
-        <>
-          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton form={formId} pending={pending} disabled={!canConfirm}>
-            {confirmLabel}
-          </SubmitButton>
-        </>
+      confirmLabel={confirmLabel}
+      canConfirm={canConfirm}
+      pending={pending}
+      onConfirm={confirm}
+      onClose={onClose}
+      failure={failure === null ? null : apiErrorText(failure, t, failed)}
+      fields={
+        isLater && (
+          <ScheduleField
+            value={written}
+            onChange={setWritten}
+            problem={problem}
+            note={note}
+            hint={t("campaignScheduleHint")}
+          />
+        )
       }
     >
-      <div className="space-y-(--page-section-gap)">
-        {failure !== null && <ContextualError message={apiErrorText(failure, t, failed)} />}
-        {/* The page number below is outside: its Enter must not send. */}
-        <form id={formId} noValidate hidden={!isLater} onSubmit={(event) => void confirm(event)}>
-          {isLater && (
-            <ScheduleField
-              value={written}
-              onChange={setWritten}
-              problem={problem}
-              note={note}
-              hint={t("campaignScheduleHint")}
-            />
+      {page.error !== null && (
+        <ContextualError
+          message={apiErrorText(page.error, t, t("couldNotLoadCampaignRecipients"))}
+          error={page.error}
+          onRetry={() => void page.reload()}
+          retrying={page.loading}
+        />
+      )}
+      {page.loading && <SkeletonRows compact rows={6} trailing />}
+      {page.data && (
+        <PageSection title={t("campaignSendPeople")} count={page.data.total}>
+          {page.data.total === 0 ? (
+            <EmptyState art="contacts" title={t("campaignSendNobody")} />
+          ) : (
+            <>
+              <RowList>
+                {people.map(({ person, position }) => (
+                  <PageRow
+                    key={position}
+                    href={null}
+                    compact
+                    title={authorName(person, t)}
+                    trailing={languageName(person.language)}
+                  />
+                ))}
+              </RowList>
+              <RangePager
+                offset={offset}
+                pageSize={RECIPIENT_PAGE_SIZE}
+                total={page.data.total}
+                onOffsetChange={setOffset}
+              />
+            </>
           )}
-        </form>
-        {page.error !== null && (
-          <ContextualError
-            message={apiErrorText(page.error, t, t("couldNotLoadCampaignRecipients"))}
-            error={page.error}
-            onRetry={() => void page.reload()}
-            retrying={page.loading}
-          />
-        )}
-        {page.loading && <SkeletonRows compact rows={6} trailing />}
-        {page.data && (
-          <PageSection title={t("campaignSendPeople")} count={page.data.total}>
-            {page.data.total === 0 ? (
-              <EmptyState art="contacts" title={t("campaignSendNobody")} />
-            ) : (
-              <>
-                <RowList>
-                  {people.map(({ person, position }) => (
-                    <PageRow
-                      key={position}
-                      href={null}
-                      compact
-                      title={authorName(person, t)}
-                      trailing={languageName(person.language)}
-                    />
-                  ))}
-                </RowList>
-                <RangePager
-                  offset={offset}
-                  pageSize={RECIPIENT_PAGE_SIZE}
-                  total={page.data.total}
-                  onOffsetChange={setOffset}
-                />
-              </>
-            )}
-          </PageSection>
-        )}
-        {seen && <LeftOut title={t("campaignLeftOut")} counts={seen.leftOut} />}
-      </div>
-    </Modal>
+        </PageSection>
+      )}
+      {seen && <LeftOut title={t("campaignLeftOut")} counts={seen.leftOut} />}
+    </ReviewModal>
   );
 }

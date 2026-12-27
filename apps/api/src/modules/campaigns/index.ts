@@ -20,10 +20,10 @@ export async function registerCampaignsModule(app: FastifyInstance): Promise<voi
   registerCampaignAssetRoutes(app);
   registerCampaignRenderRoutes(app);
   registerCampaignDeliveryRoutes(app);
-  registerCampaignPublicationRoutes(app);
   registerCampaignEmailRoutes(app);
   registerCampaignSendRoutes(app);
   registerCampaignScheduledSendRoutes(app);
+  registerCampaignPublicationRoutes(app);
   await registerCampaignEmailEventRoutes(app);
   await registerSocialWebhook(app);
   await scheduleCampaignRenders();

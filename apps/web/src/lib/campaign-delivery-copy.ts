@@ -3,6 +3,10 @@ import type {
   CampaignDeliveryKind,
   CampaignDeliveryProblem,
   CampaignDeliveryStatus,
+  CampaignNetwork,
+  CampaignPlacement,
+  CampaignPublication,
+  CampaignPublicationStatus,
 } from "@hackos/shared/campaigns";
 import type {
   EmailContentFormat,
@@ -30,14 +34,99 @@ const DELIVERY_STATUS: Record<CampaignDeliveryStatus, CampaignState> = {
   canceled: { tone: "neutral", label: "campaignDeliveryCanceled" },
 };
 
+const POST_STATUS: typeof DELIVERY_STATUS = {
+  ...DELIVERY_STATUS,
+  approved: { tone: "success", label: "campaignPostDeliveryApproved" },
+  canceled: { tone: "neutral", label: "campaignPostDeliveryCanceled" },
+};
+
+const PUBLICATION_STATUS: Record<CampaignPublicationStatus, CampaignState> = {
+  scheduled: { tone: "info", label: "campaignPublicationScheduled", icon: ClockIcon },
+  publishing: { tone: "info", label: "campaignPublicationPublishing" },
+  accepted: { tone: "info", label: "campaignPublicationAccepted" },
+  published: { tone: "success", label: "campaignPublicationPublished" },
+  failed: { tone: "danger", label: "campaignPublicationFailed" },
+  unknown: { tone: "warning", label: "campaignPublicationUnknown" },
+  canceled: { tone: "neutral", label: "campaignPostDeliveryCanceled" },
+};
+
+export const publicationState = ({
+  status,
+  schedule,
+}: Pick<CampaignPublication, "status" | "schedule">) =>
+  // Asked to go out at once: a worker takes it in seconds.
+  PUBLICATION_STATUS[status === "scheduled" && !schedule ? "publishing" : status];
+
+/** A failure is about the revision that failed: once the post changes, its own state matters more. */
+function publicationThatCounts({ publication, revision }: CampaignDelivery) {
+  if (!publication || publication.status === "canceled") return null;
+  return publication.status === "failed" && publication.revision !== revision ? null : publication;
+}
+
 /** How far it has got, which is one thing for whoever looks at it. */
 export function deliveryState(delivery: CampaignDelivery): CampaignState {
   if (delivery.send) return SEND_STATUS[delivery.send.status];
   if (waitingSchedule(delivery))
     return { tone: "info", label: "campaignScheduled", icon: ClockIcon };
   if (failedSchedule(delivery)) return { tone: "danger", label: "campaignScheduleNotSent" };
-  return DELIVERY_STATUS[delivery.status];
+  const publication = publicationThatCounts(delivery);
+  if (publication) return publicationState(publication);
+  return (delivery.kind === "social" ? POST_STATUS : DELIVERY_STATUS)[delivery.status];
 }
+
+/** What changes between an email and a post, when both screens say the same thing. */
+const COPY = {
+  create: ["newCampaignEmail", "newCampaignPost"],
+  name: ["campaignEmailName", "campaignPostName"],
+  created: ["campaignEmailCreated", "campaignPostCreated"],
+  createFailed: ["couldNotCreateCampaignEmail", "couldNotCreateCampaignPost"],
+  cancel: ["campaignEmailCancel", "campaignPostCancel"],
+  cancelDesc: ["campaignEmailCancelDesc", "campaignPostCancelDesc"],
+  keep: ["campaignEmailKeep", "campaignPostKeep"],
+  wasCanceled: ["campaignEmailWasCanceled", "campaignPostWasCanceled"],
+  cancelFailed: ["couldNotCancelCampaignEmail", "couldNotCancelCampaignPost"],
+  isCanceled: ["campaignEmailIsCanceled", "campaignPostIsCanceled"],
+  canceledUnsaved: ["campaignEmailCanceledUnsaved", "campaignPostCanceledUnsaved"],
+  saved: ["campaignEmailSaved", "campaignPostSaved"],
+  saveFailed: ["couldNotSaveCampaignEmail", "couldNotSaveCampaignPost"],
+  saveAgain: ["campaignEmailSaveAgain", "campaignPostSaveAgain"],
+  conflict: ["campaignEmailConflict", "campaignPostConflict"],
+  conflictHint: ["campaignEmailConflictHint", "campaignPostConflictHint"],
+  approve: ["campaignEmailApprove", "campaignPostApprove"],
+  approveAgain: ["campaignEmailApproveAgain", "campaignPostApproveAgain"],
+  wasApproved: ["campaignEmailWasApproved", "campaignPostWasApproved"],
+  approveFailed: ["couldNotApproveCampaignEmail", "couldNotApproveCampaignPost"],
+  approveResultDesc: ["campaignEmailApproveResultDesc", "campaignPostApproveResultDesc"],
+  approvedBy: ["campaignEmailApprovedBy", "campaignPostApprovedBy"],
+  editingApproved: ["campaignEmailEditingApproved", "campaignPostEditingApproved"],
+  keepApproval: ["campaignEmailKeepApproval", "campaignPostKeepApproval"],
+  scheduledHint: ["campaignScheduledHint", "campaignPostScheduledHint"],
+  wentOut: ["campaignEmailWasSent", "campaignPostWasPublished"],
+} as const satisfies Record<string, readonly [email: MessageKey, post: MessageKey]>;
+
+const copyOf = (column: 0 | 1) =>
+  Object.fromEntries(Object.entries(COPY).map(([what, keys]) => [what, keys[column]])) as Record<
+    keyof typeof COPY,
+    MessageKey
+  >;
+
+export const DELIVERY_COPY: Record<CampaignDeliveryKind, ReturnType<typeof copyOf>> = {
+  email: copyOf(0),
+  social: copyOf(1),
+};
+
+/** Their own names, the same in every language. */
+export const NETWORK: Record<CampaignNetwork, string> = {
+  instagram: "Instagram",
+  linkedin: "LinkedIn",
+  x: "X",
+};
+
+export const PLACEMENT: Record<CampaignPlacement, MessageKey> = {
+  feed: "campaignPlacementFeed",
+  story: "campaignPlacementStory",
+  reel: "campaignPlacementReel",
+};
 
 export const DELIVERY_KIND: Record<CampaignDeliveryKind, MessageKey> = {
   email: "campaignDeliveryEmail",

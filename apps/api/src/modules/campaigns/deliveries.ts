@@ -23,7 +23,7 @@ import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
 import { assertNotGoingOut, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { postToSave, readPost, savePost } from "./delivery-posts.js";
-import { readLastPublication } from "./publication-state.js";
+import { readLastPublication, readLastPublicationStates } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
 import { readLastScheduledSends } from "./scheduled-send-state.js";
 import type {
@@ -66,6 +66,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
   const ids = rows.map(({ id }) => id);
   const scheduled = await readLastScheduledSends(db, ids);
   const sends = await readSendStatuses(db, ids);
+  const publications = await readLastPublicationStates(db, ids);
   return rows.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
@@ -83,6 +84,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
     updatedAt: row.updated_at.toISOString(),
     scheduledSend: scheduled.get(row.id) ?? null,
     send: sends.get(row.id) ?? null,
+    ...(row.kind === "social" && { publication: publications.get(row.id) ?? null }),
   }));
 }
 
@@ -100,8 +102,9 @@ export async function findDelivery(
     `${SELECT_DELIVERY} AND d.campaign_id = $1 AND d.id = $2`,
     [campaignId, deliveryId],
   );
-  const [delivery] = await present(db, rows);
-  if (!delivery) throw notFound();
+  const [listed] = await present(db, rows);
+  if (!listed) throw notFound();
+  const { publication: _, ...delivery } = listed;
   const items = await readItems(db, delivery);
   const email = await readEmail(db, delivery);
   const audience = email && (await readAudience(db, delivery));
@@ -133,9 +136,12 @@ export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<C
   return rowCount ? channelsNow() : null;
 }
 
-/** Null unless it waits for its time. */
-const SCHEDULED_FOR = `(SELECT s.send_at FROM campaign_scheduled_sends s
-  WHERE s.delivery_id = d.id AND s.status = 'scheduled')`;
+/** Null unless it waits for its time. A post without a zone goes out at once. */
+const SCHEDULED_FOR = `COALESCE(
+  (SELECT s.send_at FROM campaign_scheduled_sends s
+    WHERE s.delivery_id = d.id AND s.status = 'scheduled'),
+  (SELECT p.publish_at FROM campaign_publications p
+    WHERE p.delivery_id = d.id AND p.status = 'scheduled' AND p.time_zone IS NOT NULL))`;
 
 export async function listDeliveries(
   actorId: number,

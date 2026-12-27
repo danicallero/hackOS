@@ -2,42 +2,49 @@
 
 import type {
   Campaign,
+  CampaignAuthor,
   CampaignDeliveryDetail,
-  CampaignScheduledSend,
+  CampaignSchedule,
 } from "@hackos/shared/campaigns";
-import { approverName } from "@/lib/campaign-delivery-copy";
+import { approverName, DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
 import { authorName } from "@/lib/campaign-pieces";
-import { waitingSchedule } from "@/lib/campaign-schedule";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useCampaignStatus } from "../../../use-campaign-status";
 import { CampaignNotice, type NoticeAction } from "../../campaign-notice";
-import type { EmailActions } from "./use-email-actions";
-import type { EmailDraft } from "./use-email-draft";
+import type { DeliveryActions } from "./use-delivery-actions";
 
-interface NoticeProps {
+export interface NoticeProps {
   delivery: CampaignDeliveryDetail;
-  draft: EmailDraft;
-  actions: EmailActions;
+  draft: { dirty: boolean; conflict: boolean; fits: boolean };
+  actions: DeliveryActions;
   canWrite: boolean;
   canApprove: boolean;
-  /** An approved email that this person has opened to change. */
+  /** An approved one that this person has opened to change. */
   reopened: boolean;
   onReopen: () => void;
   /** Leaves the text as it is saved, after asking if something would be lost. */
   onDiscard: () => void;
   onSeeTheirs: () => void;
+  /** It went out, so nothing changes it any more. */
+  wentOut: boolean;
+  /** It has left and nobody knows yet how it ends, so for now there is nothing to decide. */
+  onItsWay?: boolean;
+  /** It waits for its time. */
+  waiting: { schedule: CampaignSchedule | null; author: CampaignAuthor | null } | null;
   canSchedule: boolean;
   onReschedule: () => void;
 }
 
 /** The one thing that decides what can be done now, with every way out beside it. */
-export function EmailNotice({ campaign, ...props }: NoticeProps & { campaign: Campaign }) {
+export function DeliveryNotice({ campaign, ...props }: NoticeProps & { campaign: Campaign }) {
   if (campaign.status === "archived") return <Archived campaign={campaign} {...props} />;
   if (props.delivery.status === "canceled") return <Canceled {...props} />;
-  if (props.delivery.send) return <Sent {...props} />;
-  const waiting = waitingSchedule(props.delivery);
-  if (waiting) return <Scheduled {...props} waiting={waiting} />;
+  if (props.wentOut) return <WentOut {...props} />;
+  if (props.waiting?.schedule) {
+    return <Scheduled {...props} at={props.waiting.schedule.at} author={props.waiting.author} />;
+  }
+  if (props.onItsWay) return null;
   if (props.draft.conflict) return <Conflict {...props} />;
   if (props.delivery.status === "approved") return <Approved {...props} />;
   return null;
@@ -66,12 +73,24 @@ function Archived({ campaign, draft, actions, canWrite }: NoticeProps & { campai
   );
 }
 
-const Canceled = (props: NoticeProps) => <Closed {...props} title="campaignEmailIsCanceled" />;
+function Canceled(props: NoticeProps) {
+  const { isCanceled } = DELIVERY_COPY[props.delivery.kind];
+  return <Closed {...props} title={isCanceled} />;
+}
 
-const Sent = (props: NoticeProps) => <Closed {...props} title="campaignEmailWasSent" />;
+function WentOut(props: NoticeProps) {
+  const { wentOut } = DELIVERY_COPY[props.delivery.kind];
+  return <Closed {...props} title={wentOut} />;
+}
 
-/** Nothing reopens it, so the way on is another email with its content. */
-function Closed({ draft, actions, canWrite, title }: NoticeProps & { title: MessageKey }) {
+/** Nothing reopens it, so the way on is another one with its content. */
+function Closed({
+  delivery,
+  draft,
+  actions,
+  canWrite,
+  title,
+}: NoticeProps & { title: MessageKey }) {
   const { t } = useLocale();
   return (
     <CampaignNotice
@@ -83,24 +102,24 @@ function Closed({ draft, actions, canWrite, title }: NoticeProps & { title: Mess
         onClick: () => void actions.copyToNew(),
       })}
     >
-      {draft.dirty && t("campaignEmailCanceledUnsaved")}
+      {draft.dirty && t(DELIVERY_COPY[delivery.kind].canceledUnsaved)}
     </CampaignNotice>
   );
 }
 
 function Scheduled({
+  delivery,
   draft,
   actions,
   canSchedule,
   onReschedule,
-  waiting,
-}: NoticeProps & { waiting: CampaignScheduledSend }) {
+  at,
+  author,
+}: NoticeProps & { at: string; author: CampaignAuthor | null }) {
   const { t, language } = useLocale();
   return (
     <CampaignNotice
-      title={t("campaignGoesOut", {
-        date: formatEventDate(waiting.schedule.at, language, "dateTime"),
-      })}
+      title={t("campaignGoesOut", { date: formatEventDate(at, language, "dateTime") })}
       urgent={draft.dirty}
       actions={when(
         canSchedule,
@@ -108,12 +127,12 @@ function Scheduled({
         {
           label: t("campaignUnschedule"),
           loading: actions.pending === "unschedule",
-          onClick: () => void actions.unschedule(waiting),
+          onClick: () => void actions.unschedule(),
         },
       )}
     >
-      {t(draft.dirty ? "campaignScheduledUnsaved" : "campaignScheduledHint", {
-        name: authorName(waiting.author, t),
+      {t(draft.dirty ? "campaignScheduledUnsaved" : DELIVERY_COPY[delivery.kind].scheduledHint, {
+        name: authorName(author, t),
       })}
     </CampaignNotice>
   );
@@ -121,10 +140,11 @@ function Scheduled({
 
 function Conflict({ delivery, draft, actions, canWrite, onSeeTheirs, onDiscard }: NoticeProps) {
   const { t } = useLocale();
+  const copy = DELIVERY_COPY[delivery.kind];
   const saving = actions.pending === "save";
   return (
     <CampaignNotice
-      title={t("campaignEmailConflict")}
+      title={t(copy.conflict)}
       urgent
       actions={[
         ...when(canWrite, {
@@ -137,7 +157,7 @@ function Conflict({ delivery, draft, actions, canWrite, onSeeTheirs, onDiscard }
         { label: t("campaignPieceUseTheirs"), disabled: saving, onClick: onDiscard },
       ]}
     >
-      {t("campaignEmailConflictHint")}
+      {t(copy.conflictHint)}
       {delivery.status === "approved" && ` ${t("campaignEmailSavingUnapproves")}`}
     </CampaignNotice>
   );
@@ -146,12 +166,13 @@ function Conflict({ delivery, draft, actions, canWrite, onSeeTheirs, onDiscard }
 function Approved(props: NoticeProps) {
   const { t, language } = useLocale();
   const { delivery, actions, canWrite, canApprove, reopened, onReopen, onDiscard } = props;
+  const copy = DELIVERY_COPY[delivery.kind];
   if (reopened) {
     return (
       <CampaignNotice
-        title={t("campaignEmailEditingApproved")}
+        title={t(copy.editingApproved)}
         urgent
-        actions={[{ label: t("campaignEmailKeepApproval"), onClick: onDiscard }]}
+        actions={[{ label: t(copy.keepApproval), onClick: onDiscard }]}
       >
         {t("campaignEmailSavingUnapproves")}
       </CampaignNotice>
@@ -159,7 +180,7 @@ function Approved(props: NoticeProps) {
   }
   return (
     <CampaignNotice
-      title={t("campaignEmailApprovedBy", {
+      title={t(copy.approvedBy, {
         name: approverName(delivery, t),
         date: formatEventDate(delivery.approval?.at ?? delivery.updatedAt, language, "dateTime"),
       })}
@@ -171,6 +192,6 @@ function Approved(props: NoticeProps) {
           onClick: () => void actions.withdraw(),
         }),
       ]}
-    />
+    ></CampaignNotice>
   );
 }

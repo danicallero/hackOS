@@ -4,6 +4,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useParams } from "next/navigation";
+import { useCallback } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
@@ -15,7 +16,7 @@ import { campaignKey, campaignsApi } from "@/lib/campaigns";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { EmailEditor } from "./email-editor";
-import { SocialDelivery } from "./social-delivery";
+import { PostEditor } from "./post-editor";
 
 const isId = (id: number) => Number.isSafeInteger(id) && id > 0;
 
@@ -40,24 +41,25 @@ function DeliveryLoader({ campaignId, id }: { campaignId: number; id: number }) 
     (signal) => deliveriesApi.get({ campaignId, id }, signal),
     { enabled },
   );
+  const { refresh: refreshCampaign } = campaign;
+  const { refresh: refreshDelivery } = delivery;
+  const onStale = useCallback(() => {
+    refreshCampaign();
+    refreshDelivery();
+  }, [refreshCampaign, refreshDelivery]);
   const error = delivery.error ?? campaign.error;
 
   if (!enabled || isNotFoundError(error)) {
     return <PageState art="lost" title={t("campaignDeliveryNotFound")} />;
   }
   if (campaign.data && delivery.data) {
-    if (delivery.data.kind === "social") {
-      return <SocialDelivery campaign={campaign.data} delivery={delivery.data} />;
-    }
+    const Editor = delivery.data.kind === "social" ? PostEditor : EmailEditor;
     return (
-      <EmailEditor
+      <Editor
         key={delivery.data.id}
         campaign={campaign.data}
         delivery={delivery.data}
-        onStale={() => {
-          campaign.refresh();
-          delivery.refresh();
-        }}
+        onStale={onStale}
       />
     );
   }

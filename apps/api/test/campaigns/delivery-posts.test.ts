@@ -139,6 +139,43 @@ describe("what a social delivery says and where (#1420)", () => {
     });
   });
 
+  it.each([
+    ["the account is gone", () => disconnect(null), ["channel_missing"]],
+    [
+      "the provider is not set up",
+      () => {
+        config.ZERNIO_API_KEY = undefined;
+      },
+      [],
+    ],
+  ])("keeps the text and the channel in a copy when %s", async (_case, arrange, stopped) => {
+    const { headers, id, items } = await withPost();
+    await arrange();
+    const copy = (
+      await call(headers, "POST", `/${id}/deliveries`, { kind: "social", name: "Copy", items })
+    ).json();
+    const path = `/${id}/deliveries/${copy.id}`;
+    const res = await call(headers, "PATCH", path, { basedOn: 1, post: post() });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().post).toMatchObject({
+      channel: { id: "account-1", network: "instagram", name: "Example Hackathon" },
+      text: "Abrimos inscricións",
+    });
+    expect(await problems(headers, path)).toEqual(stopped);
+  });
+
+  it("does not take a channel that only another campaign has", async () => {
+    const { headers } = await withPost();
+    await disconnect(null);
+    const { id } = await createCampaign(headers);
+    const other = (
+      await call(headers, "POST", `/${id}/deliveries`, { kind: "social", name: "Other" })
+    ).json();
+    const path = `/${id}/deliveries/${other.id}`;
+    const res = await call(headers, "PATCH", path, { basedOn: 1, post: post() });
+    expect([res.statusCode, reason(res)]).toEqual([400, "campaign_channel_unknown"]);
+  });
+
   it("needs the provider to choose a channel, and not to change its text", async () => {
     const { edit } = await withPost();
     config.ZERNIO_API_KEY = undefined;
