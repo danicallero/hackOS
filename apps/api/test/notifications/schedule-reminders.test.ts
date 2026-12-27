@@ -2,6 +2,7 @@ import "./env.js";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
+import { getEventTimezone } from "../../src/lib/event-info.js";
 import { createRole, createUser } from "../helpers.js";
 import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
@@ -379,6 +380,7 @@ describe("schedule reminder audience and language (H51, H59)", () => {
 
     expect((await run()).notified).toBe(2);
 
+    const timeZone = await getEventTimezone(pool);
     for (const [language, title] of [
       ["es", "Cena"],
       ["gl", "Cea"],
@@ -390,7 +392,7 @@ describe("schedule reminder audience and language (H51, H59)", () => {
       );
       const weekday = new Intl.DateTimeFormat(`${language}-ES`, {
         weekday: "short",
-        timeZone: "UTC",
+        timeZone,
       }).format(startsAt);
       expect(rows[0].vars.title).toBe(title);
       expect(rows[0].vars.locationLine).toBe("\n\nLugar: Aula 1");

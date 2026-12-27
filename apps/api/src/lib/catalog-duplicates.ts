@@ -26,7 +26,7 @@ export interface DuplicateLibrary {
   capability: (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
   library: "universities" | "degrees" | "help_topics" | "form_library_values";
   table: string;
-  auditEntityType: string;
+  auditEntityType: "form_library" | "help_topic" | "university" | "university_degree";
   scope?: (db: Queryable, req: FastifyRequest) => Promise<LibraryScope>;
 }
 
@@ -63,8 +63,8 @@ async function dismissDuplicates(
 ): Promise<boolean> {
   const ids = [...new Set(requested)].sort((a, b) => a - b);
   // Locked so a value merged or deleted meanwhile cannot leave its pairs behind.
-  const { rows } = await db.query<{ id: number }>(
-    `SELECT id FROM ${table} WHERE ${where} AND id = ANY($${params.length + 1}::int[])
+  const { rows } = await db.query<{ id: number; name: string }>(
+    `SELECT id, name FROM ${table} WHERE ${where} AND id = ANY($${params.length + 1}::int[])
       ORDER BY id FOR SHARE`,
     [...params, ids],
   );
@@ -87,7 +87,7 @@ async function dismissDuplicates(
     entityType: auditEntityType,
     entityId: auditEntityId ?? (ids[0] as number),
     action: "duplicates_dismissed",
-    after: { ids },
+    after: { ids, names: rows.map((row) => row.name) },
   });
   return true;
 }

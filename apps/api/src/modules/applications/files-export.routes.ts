@@ -78,9 +78,9 @@ async function partitionReadable(
 function unreadableAudit(actorId: number | null, responseId: number, fieldKey: string) {
   return {
     actorId,
-    entityType: "application_response",
+    entityType: "application_response" as const,
     entityId: responseId,
-    action: "export_file_unreadable",
+    action: "export_file_unreadable" as const,
     reason: `Field '${fieldKey}' upload missing from storage during export`,
   };
 }

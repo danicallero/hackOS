@@ -9,6 +9,9 @@ let mockBarHeight = 96;
 let mockBarEdge: "left" | "right" | null = null;
 let mockListProps: Record<string, unknown> = {};
 let mockScrollMarkers = 0;
+jest.mock("@/components/saved-translation-review", () => ({
+  useSavedTranslationReview: () => ({ offer: jest.fn(), review: null }),
+}));
 jest.mock("react-native-screens/experimental", () => ({
   ScrollViewMarker: ({ children }: { children: unknown }) => {
     mockScrollMarkers += 1;

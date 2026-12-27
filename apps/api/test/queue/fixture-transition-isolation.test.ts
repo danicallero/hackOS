@@ -45,7 +45,7 @@ async function markSyntheticChallenge(challengeId: number): Promise<void> {
         SET is_test_account = true
        FROM sponsors s
       WHERE s.user_id = u.id
-        AND s.id = (SELECT author FROM challenges WHERE id = $1)`,
+        AND s.enterprise_id = (SELECT enterprise_id FROM challenges WHERE id = $1)`,
     [challengeId],
   );
 }

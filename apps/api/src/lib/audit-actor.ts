@@ -1,4 +1,4 @@
-import { getRequestContext } from "../runtime/request-context.js";
+import { getRequestContext, type RequestContext } from "../runtime/request-context.js";
 import type { AuditActorKind, AuditEntry } from "./audit-types.js";
 
 /** H53: only action/entity pairs whose executor is unambiguously automatic. */
@@ -46,8 +46,18 @@ const SOURCE_BY_KIND: Partial<Record<AuditActorKind, string>> = {
   token: "link",
 };
 
-function defaultSource(kind: AuditActorKind, hasContext: boolean): string {
-  return SOURCE_BY_KIND[kind] ?? (hasContext ? "web" : "admin");
+// `hackOS/42 (iPhone 15 Pro; …)` (apps/mobile/lib/client-build.ts), or what older builds sent.
+const APP_USER_AGENT = /^hackOS[/ ]|^Expo\b|okhttp|CFNetwork/i;
+
+/** A route says "web" or "admin" without knowing which of our clients called it. */
+function sourceFor(
+  kind: AuditActorKind,
+  named: string | undefined,
+  context: RequestContext | undefined,
+): string {
+  const isClient = named === undefined || named === "web" || named === "admin";
+  if (kind === "user" && isClient && APP_USER_AGENT.test(context?.userAgent ?? "")) return "app";
+  return named ?? SOURCE_BY_KIND[kind] ?? (context ? "web" : "admin");
 }
 
 function actorIdFor(
@@ -83,7 +93,7 @@ export function resolveAuditActor(entry: AuditEntry) {
     actorId: actorIdFor(kind, entry, sessionActor),
     kind,
     initiatedBy: identityFree ? null : initiatedByFor(entry, kind, sessionActor),
-    source: intrinsic ?? entry.source ?? defaultSource(kind, !!context),
+    source: intrinsic ?? sourceFor(kind, entry.source, context),
     requestId: identityFree ? null : (context?.requestId ?? null),
   };
 }

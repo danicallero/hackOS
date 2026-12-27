@@ -9,6 +9,7 @@ import {
   type TextTranslation,
   TRANSLATION_SOURCE_ORDER,
   TranslationDrafts,
+  translateAllPlan,
   translationPlan,
 } from "@hackos/shared/translation";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
@@ -28,6 +29,7 @@ import {
   canTranslateTexts,
   type ReviewedText,
   type ReviewText,
+  recordReviewed,
   translationsApi,
 } from "@/lib/translations";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -40,7 +42,10 @@ const LANGUAGE_LABELS: Record<Language, MessageKey> = {
   en: "englishTag",
 };
 
-const withReviewed = (values: LocalizedValues, reviewed: ReviewedText[]): LocalizedValues => ({
+export const withReviewed = (
+  values: LocalizedValues,
+  reviewed: ReviewedText[],
+): LocalizedValues => ({
   ...values,
   ...Object.fromEntries(reviewed.map((item) => [item.target, item.text])),
 });
@@ -56,6 +61,9 @@ export function TranslationReview({
   canSuggest,
   wholeLanguages = false,
   kept,
+  keepsWritten = false,
+  saved = false,
+  onContinue,
   onApprove,
 }: {
   open: boolean;
@@ -70,6 +78,12 @@ export function TranslationReview({
   wholeLanguages?: boolean;
   /** Owned by the form, to outlive a review closed by mistake. */
   kept?: TranslationDrafts;
+  /** The button for all leaves out what would replace a written text: that one is approved alone. */
+  keepsWritten?: boolean;
+  /** The record is already saved: what is left can wait. */
+  saved?: boolean;
+  /** The form waits to be saved: goes on with it, with or without the translations. */
+  onContinue?: () => void;
   onApprove: (approved: ReviewedText[]) => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -78,6 +92,8 @@ export function TranslationReview({
   );
   const [review, setReview] = useState<ReadonlyMap<string, ReviewState>>(states ?? new Map());
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  /** Written here by a person, so it may take the place of a written text. */
+  const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
   const [approved, setApproved] = useState<ReadonlySet<string>>(new Set());
   const [loading, setLoading] = useState(canSuggest);
   const [error, setError] = useState<unknown>(null);
@@ -90,11 +106,12 @@ export function TranslationReview({
     setLoading(true);
     setError(null);
     try {
-      const translations = await memory.load(
+      const { translations, error: failure } = await memory.loadEach(
         requested.current,
         async (changed) =>
           (await translationsApi.suggest(changed.map(({ label: _label, ...text }) => text))).texts,
       );
+      setError(failure);
       setReview(new Map(translations.map((text) => [text.key, text])));
       setDrafts((current) => ({
         ...Object.fromEntries(
@@ -144,6 +161,13 @@ export function TranslationReview({
     })),
   );
 
+  const ready = keepsWritten
+    ? pending.filter(
+        ({ text, language }) =>
+          text.values[language].trim() === "" || typed.has(cellId(text.key, language)),
+      )
+    : pending;
+
   async function approve(cells: typeof pending, busyId: string) {
     const changes = cells.flatMap(({ text, language }): ReviewedText[] => {
       const source = review.get(text.key)?.source;
@@ -176,7 +200,8 @@ export function TranslationReview({
         (current) =>
           new Set([...current, ...changes.map((change) => cellId(change.key, change.target))]),
       );
-      if (cells.length === pending.length) onOpenChange(false);
+      if (onContinue && cells === ready) onContinue();
+      else if (cells === ready || cells.length === pending.length) onOpenChange(false);
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotApproveTranslation")), t("toastTranslate"));
     } finally {
@@ -190,7 +215,11 @@ export function TranslationReview({
       `approve:${cellId(text.key, language)}`,
     );
 
-  function write(text: ReviewText, language: Language, draft: string) {
+  function write(text: ReviewText, language: Language, draft: string, isTyped: boolean) {
+    const id = cellId(text.key, language);
+    setTyped(
+      (current) => new Set([...current].filter((item) => item !== id).concat(isTyped ? id : [])),
+    );
     memory.write(text.key, language, draft);
     setDrafts((current) => ({ ...current, [cellId(text.key, language)]: draft }));
   }
@@ -209,7 +238,7 @@ export function TranslationReview({
         },
       ]);
       const suggestion = results[0]?.suggestions[language];
-      if (suggestion) write(text, language, suggestion);
+      if (suggestion) write(text, language, suggestion, false);
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotTranslate")), t("toastTranslate"));
     } finally {
@@ -250,7 +279,7 @@ export function TranslationReview({
           aria-label={name}
           value={draft}
           disabled={busy !== null}
-          onChange={(event) => write(text, language, event.target.value)}
+          onChange={(event) => write(text, language, event.target.value, true)}
         />
         {isReplaced && (
           <div className="mt-2 space-y-1">
@@ -293,7 +322,7 @@ export function TranslationReview({
               variant="ghost"
               flush={waiting || canSuggest ? undefined : "start"}
               disabled={busy !== null}
-              onClick={() => write(text, language, text.values[language])}
+              onClick={() => write(text, language, text.values[language], false)}
             >
               {t("translationKeepCurrent")}
               <span className="sr-only">{name}</span>
@@ -320,7 +349,7 @@ export function TranslationReview({
     );
   }
 
-  const ready = review.size > 0;
+  const isLeaving = pending.length > 0 || (saved && review.size === 0);
   return (
     <Modal
       open={open}
@@ -335,24 +364,41 @@ export function TranslationReview({
             type="button"
             variant="outline"
             disabled={busy !== null}
-            onClick={() => onOpenChange(false)}
+            onClick={() => (onContinue ? onContinue() : onOpenChange(false))}
           >
-            {t(pending.length > 0 ? "cancel" : "close")}
+            {t(
+              onContinue
+                ? "saveWithoutTranslating"
+                : isLeaving
+                  ? saved
+                    ? "later"
+                    : "cancel"
+                  : "close",
+            )}
           </Button>
-          {pending.length > 0 && (
+          {ready.length > 0 && (
             <Button
               type="button"
               loading={busy === "all"}
               disabled={busy !== null || loading}
-              onClick={() => void approve(pending, "all")}
+              onClick={() => void approve(ready, "all")}
             >
-              {t("approveAllTranslations", { count: pending.length })}
+              {onContinue
+                ? t("saveWithTranslations")
+                : saved
+                  ? t("saveTranslations")
+                  : t("approveAllTranslations", { count: ready.length })}
             </Button>
           )}
         </>
       }
     >
       <div className="@container space-y-(--space-within-section)">
+        {(saved || onContinue) && (
+          <p className="text-muted-foreground text-sm">
+            {t(saved ? "savedMissingTranslations" : "unsavedMissingTranslations")}
+          </p>
+        )}
         {error !== null && (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotTranslate"))}
@@ -366,7 +412,7 @@ export function TranslationReview({
             <SkeletonRows rows={4} meta />
           </SkeletonRegion>
         ) : (
-          ready && <ul className="divide-y">{texts.map(renderText)}</ul>
+          review.size > 0 && <ul className="divide-y">{texts.map(renderText)}</ul>
         )}
       </div>
     </Modal>
@@ -381,6 +427,7 @@ export function useFormTranslation(
   texts: () => ReviewText[],
   onApply: (approved: ReviewedText[]) => void,
   edits?: TextEdits,
+  { keepsWritten = false }: { keepsWritten?: boolean } = {},
 ): { available: boolean; open: () => void; panel: React.ReactNode } {
   const { t } = useLocale();
   const available = useTranslationAvailable();
@@ -394,9 +441,11 @@ export function useFormTranslation(
     available,
     open: () =>
       setSubject(
-        edits
-          ? texts().map((text) => ({ ...text, ...translationPlan(text.values, edits.of(text)) }))
-          : texts(),
+        edits && keepsWritten
+          ? translateAllPlan(texts(), edits.of)
+          : edits
+            ? texts().map((text) => ({ ...text, ...translationPlan(text.values, edits.of(text)) }))
+            : texts(),
       ),
     panel: presence.value && (
       <TranslationReview
@@ -407,15 +456,9 @@ export function useFormTranslation(
         texts={presence.value}
         canSuggest
         kept={kept}
+        keepsWritten={keepsWritten}
         onApprove={async (approved) => {
-          await translationsApi.reviewed(
-            approved.map(({ source, sourceText, target, text }) => ({
-              source,
-              sourceText,
-              target,
-              targetText: text,
-            })),
-          );
+          await recordReviewed(approved);
           apply.current(approved);
           edits?.clear(kept.approve(approved));
         }}

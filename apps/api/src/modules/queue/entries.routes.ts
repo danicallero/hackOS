@@ -64,11 +64,11 @@ async function moveToTopAndTopUp(run: () => Promise<QueueEntryRow>): Promise<Que
   const entry = await run();
   // H46
   const { rows } = await pool.query(
-    `SELECT rqg.room_id
+    `SELECT rm.id AS room_id
        FROM queue_group_challenges self
-       JOIN room_queue_groups rqg ON rqg.queue_group_id = self.queue_group_id
+       JOIN rooms rm ON rm.queue_group_id = self.queue_group_id
       WHERE self.challenge_id = $1
-      ORDER BY rqg.room_id ASC`,
+      ORDER BY rm.id ASC`,
     [entry.challenge_id],
   );
   await Promise.all(rows.map((row: { room_id: number }) => scheduleTopUp(row.room_id)));
