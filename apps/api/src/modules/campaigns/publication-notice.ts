@@ -2,7 +2,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { PoolClient } from "pg";
 import { liveUserSql } from "../../lib/sql-predicates.js";
 import { notifyMany } from "../notifications/service.js";
-import type { PublicationClaim } from "./publication-state.js";
 
 interface PublicationNotice {
   template: "campaign.postNotPublished" | "campaign.postInDoubt";
@@ -16,7 +15,7 @@ interface PublicationNotice {
  */
 export async function tellWhoCanPublish(
   client: PoolClient,
-  { id: publicationId, deliveryId }: PublicationClaim,
+  { id: publicationId, deliveryId }: { id: number; deliveryId: number },
   { template, reasonCode }: PublicationNotice,
 ): Promise<void> {
   const { rows } = await client.query<{
