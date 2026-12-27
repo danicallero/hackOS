@@ -23,7 +23,6 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/schedule/translate",
     "POST /api/announcements/translate",
     "POST /api/translations/suggest",
-    "POST /api/campaigns/:id/audience/count",
   ],
   "a person's own content, drafts and account": [
     "PUT /api/applications/:id/response",
