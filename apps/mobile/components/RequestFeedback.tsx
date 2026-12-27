@@ -72,7 +72,11 @@ export function RequestFeedback({
 
   return (
     <ErrorNotice
-      message={(error instanceof ApiError ? apiErrorCopy(error, t) : message) ?? t(errorKey(error))}
+      message={
+        (error instanceof ApiError
+          ? (apiErrorCopy(error, t) ?? (error.status === 404 ? message : null))
+          : message) ?? t(errorKey(error))
+      }
       onRetry={retry}
     />
   );

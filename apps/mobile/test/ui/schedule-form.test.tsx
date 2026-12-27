@@ -71,7 +71,13 @@ jest.mock("@/components/pressable-feedback", () => ({
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
   ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
-  AppSwitch: () => null,
+  AppSwitch: ({
+    accessibilityLabel,
+    disabled,
+  }: {
+    accessibilityLabel: string;
+    disabled?: boolean;
+  }) => <MockPressable accessibilityLabel={accessibilityLabel} disabled={disabled} role="switch" />,
   FloatingGlassButton: () => null,
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
@@ -128,7 +134,7 @@ import {
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
 import { currentError } from "@/lib/error-toast";
-import { fetchScheduleAudienceRoles } from "@/lib/schedule";
+import { fetchScheduleAudienceRoles, fetchScheduleRsvp } from "@/lib/schedule";
 import { fetchTranslationAvailability } from "@/lib/translations";
 import { renderMobile } from "./render";
 
@@ -443,5 +449,37 @@ describe("schedule form: the roles of an activity (H59)", () => {
     await renderForm();
     await fireEvent.press(await screen.findByLabelText(/^scheduleFilterAudience/));
     expect(await screen.findByText("noRoles")).toBeTruthy();
+  });
+});
+
+describe("schedule form: attendance settings that did not load (H59)", () => {
+  const settings = {
+    enabled: false,
+    kinds: [],
+    roleIds: [],
+    nameI18n: null,
+    descriptionI18n: null,
+    rsvpDate: null,
+    closesAt: null,
+  };
+  const askSwitch = async () => {
+    await fireEvent.press(await screen.findByLabelText(/^scheduleAttendanceLabel/));
+    return screen.findByLabelText("scheduleRsvpAsk");
+  };
+
+  it("does not take a choice it could not save", async () => {
+    jest.mocked(fetchScheduleRsvp).mockRejectedValueOnce(new Error("not found"));
+    await renderForm({ scheduleId: 42 });
+    expect(await screen.findByText("scheduleRsvpLoadError")).toBeTruthy();
+    expect(await askSwitch()).toBeDisabled();
+  });
+
+  it("takes it once they load, and always for a new activity", async () => {
+    jest.mocked(fetchScheduleRsvp).mockResolvedValueOnce(settings);
+    const view = await renderForm({ scheduleId: 42 });
+    expect(await askSwitch()).toBeEnabled();
+    await view.unmount();
+    await renderForm();
+    expect(await askSwitch()).toBeEnabled();
   });
 });

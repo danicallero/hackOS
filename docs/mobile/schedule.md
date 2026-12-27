@@ -134,7 +134,7 @@ buttons float on top and the title joins them once it scrolls away.
 - **Staff info** opens a two-stop glass sheet (`app/glass-sheet.tsx`).
 
 Schedule managers also see how many said yes when the activity asks an
-RSVP (`GET /api/schedule/:id/rsvp`).
+RSVP (`GET /api/schedule/:id/rsvp`). The attendance switch stays disabled until those settings load.
 
 The schedule detail lists Speakers
 (avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
