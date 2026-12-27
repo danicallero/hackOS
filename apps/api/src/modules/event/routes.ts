@@ -429,7 +429,6 @@ export async function saveEventConfig(
 
 export const eventTexts: LocalizedContentSource = {
   type: "event",
-  currentEditionOnly: true,
   async list(db) {
     const { name, tagline_i18n } = await readEventSettings(db, "current");
     return tagline_i18n ? [{ id: "1", label: name ?? "", content: { tagline: tagline_i18n } }] : [];
