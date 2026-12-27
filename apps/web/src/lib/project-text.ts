@@ -16,7 +16,7 @@ const SUBMISSION_HEADINGS = [
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function normalizeProjectMarkdown(text: string, projectName?: string): string {
-  if (/\n\s*#{1,6}\s/.test(text) || !/(^|\s)#{2,3}\s/.test(text)) return text.trim();
+  if (/\n[^\S\n]*#{1,6}\s/.test(text) || !/(^|\s)#{2,3}\s/.test(text)) return text.trim();
   const titles = [
     ...SUBMISSION_HEADINGS,
     ...(projectName ? [`What's next for ${projectName}`] : []),
@@ -24,7 +24,7 @@ export function normalizeProjectMarkdown(text: string, projectName?: string): st
   ].map(escapeRegExp);
   const known = new RegExp(`^(${titles.join("|")})\\b\\s*`, "i");
   return text
-    .split(/\s*#{2,3}\s+/)
+    .split(/#{2,3}\s+/)
     .map((part, index) => {
       if (index === 0) return part.trim();
       const match = part.match(known);
@@ -42,10 +42,10 @@ export function projectSummary(text: string | null | undefined, projectName?: st
     .split("\n")
     .filter((line) => !/^\s*#{1,6}\s/.test(line))
     .join(" ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/!\[[^[\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^[\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[*_`>]+/g, "")
-    .replace(/^\s*[-+]\s+/gm, "")
+    .replace(/^\s*[-+]\s+/, "")
     .replace(/\s+/g, " ")
     .trim();
 }

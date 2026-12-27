@@ -111,6 +111,13 @@ describe("Markdown segments", () => {
     expect(decodeSegment(segment as Segment, translated)).toBeNull();
   });
 
+  it("keeps a loose < as text instead of joining it to the next tag", () => {
+    const [segment] = segmentMarkdown("Trae **entrada** hoy").filter(isSegment);
+    expect(decodeSegment(segment as Segment, "Under < 18 bring <a>ticket</a> today")).toBe(
+      "Under < 18 bring **ticket** today",
+    );
+  });
+
   it("falls back to separate runs that keep every mark", () => {
     const [segment] = segmentMarkdown("Hola {recipient}, trae la **entrada _azul_** hoy").filter(
       isSegment,

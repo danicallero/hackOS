@@ -466,7 +466,7 @@ describe("scanning sponsor stands", () => {
 
   it("collects a company from its tag link, with the same rules as the bare code", async () => {
     const { config } = await import("../../src/config.js");
-    const web = config.WEB_URL.replace(/\/+$/, "");
+    const web = config.WEB_URL.replace(/(?<!\/)\/+$/, "");
     const acme = await enterprise("Acme");
     const quiet = await enterprise("Quiet", "visible", false);
     await standTag(acme, "04ACAC00000001");

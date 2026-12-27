@@ -368,7 +368,7 @@ describe("route stability (deep links, issue #187)", () => {
     const app = resolve(process.cwd(), "src/app/(app)");
     const routes = readdirSync(app, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith("/page.tsx"))
-      .map((file) => `/${file.replace(/\/page\.tsx$/, "").replace(/\([^)]+\)\//g, "")}`);
+      .map((file) => `/${file.replace(/\/page\.tsx$/, "").replace(/\([^()]+\)\//g, "")}`);
     const places = [...PERSONAL_NAV, ...WORKSPACES.flatMap((workspace) => workspace.items)].flatMap(
       (item) => [item.href, ...(item.activePaths ?? [])],
     );

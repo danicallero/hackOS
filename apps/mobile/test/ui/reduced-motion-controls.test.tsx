@@ -16,12 +16,11 @@ jest.mock("react-native-reanimated", () => {
 });
 
 /** Reanimated skips a fade under Reduce Motion unless it is told otherwise. */
-const expectOnlyFades = () => {
-  expect(withSpring).not.toHaveBeenCalled();
-  expect(withTiming).toHaveBeenCalled();
-  for (const [, config] of jest.mocked(withTiming).mock.calls)
-    expect(config?.reduceMotion).toBe(ReduceMotion.Never);
-};
+const ONLY_FADES = { springs: 0, fades: [ReduceMotion.Never] };
+const motion = () => ({
+  springs: jest.mocked(withSpring).mock.calls.length,
+  fades: [...new Set(jest.mocked(withTiming).mock.calls.map(([, config]) => config?.reduceMotion))],
+});
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -29,11 +28,11 @@ describe("controls under Reduce Motion (H55)", () => {
   it("fades a pressed control and does not move it", async () => {
     await render(<PressableFeedback accessibilityRole="button" feedback="scale" />);
     await fireEvent(screen.getByRole("button"), "pressIn");
-    expectOnlyFades();
+    expect(motion()).toEqual(ONLY_FADES);
   });
 
   it("fades the switch's color and does not slide its thumb", async () => {
     await render(<IosSwitch value accessibilityLabel="x" />);
-    expectOnlyFades();
+    expect(motion()).toEqual(ONLY_FADES);
   });
 });

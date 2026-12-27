@@ -14,7 +14,7 @@ function normalizeQuestionText(text: string): string {
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
     .replace(/\s+/g, " ")
-    .replace(/[\s.,:;!?¿¡]+$/g, "")
+    .replace(/(?<![\s.,:;!?¿¡])[\s.,:;!?¿¡]+$/, "")
     .trim();
 }
 

@@ -115,13 +115,7 @@ function componentExports(file: string): string[] {
   const listed = [...text.matchAll(/export \{([^}]*)\}/g)].flatMap((match) =>
     match[1]
       .split(",")
-      .map(
-        (name) =>
-          name
-            .trim()
-            .split(/\s+as\s+/)
-            .pop() ?? "",
-      )
+      .map((name) => name.trim().split(" as ").pop() ?? "")
       .filter((name) => /^[A-Z][a-z]/.test(name)),
   );
   return [...new Set([...direct, ...listed])].filter((name) => !name.endsWith("Context"));

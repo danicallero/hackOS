@@ -6,7 +6,7 @@ import { over, type Rgb, ratio, rgb, WHITE } from "./contrast";
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 
-const alpha = (color: unknown) => Number(String(color).match(/([\d.]+)\)$/)?.[1]);
+const alpha = (color: unknown) => Number(String(color).match(/(?<![\d.])([\d.]+)\)$/)?.[1]);
 const CARD = alpha(colors.onBackdropCard);
 const SECONDARY = alpha(colors.onBackdropSecondary);
 const SYMBOL = alpha(colors.onBackdropSymbol);
