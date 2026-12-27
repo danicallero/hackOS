@@ -123,6 +123,7 @@ const PAYLOAD_REFS: readonly (readonly [AuditSlot, AuditRefKind, readonly string
   ["company", "company", ["enterpriseId"]],
   ["application", "application", ["applicationId"]],
   ["activity", "activity", ["activityId"]],
+  ["thing", "campaign", ["campaignId"]],
 ];
 
 function byFieldName(value: unknown): AuditData {
