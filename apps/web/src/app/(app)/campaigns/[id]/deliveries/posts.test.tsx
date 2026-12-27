@@ -243,6 +243,18 @@ describe("writing a social post (#1420)", () => {
     ).toBeNull();
   });
 
+  it("says when the files are too heavy together", async () => {
+    const heavy = [21, 22].map((id) => ({
+      asset: file(id, { sizeBytes: 15_000_000 }),
+      source: null,
+    }));
+    stored.delivery = social({
+      ...{ post: { channel: DISCORD, placement: "feed", language: "en", text: "" }, items: heavy },
+    });
+    await open();
+    await shows("campaignDeliveryProblem_files_too_heavy");
+  });
+
   it("keeps the text when someone else changed the post meanwhile", async () => {
     await open();
     await write("campaignEmailBody", "Mine");

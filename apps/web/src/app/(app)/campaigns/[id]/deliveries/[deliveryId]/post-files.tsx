@@ -27,6 +27,7 @@ type Problems = readonly CampaignDeliveryProblem[];
 const ABOUT_ALL: readonly CampaignDeliveryProblem["reason"][] = [
   "file_missing",
   "too_many_files",
+  "files_too_heavy",
   "video_not_alone",
   "video_needs_reel",
   "reel_needs_video",
