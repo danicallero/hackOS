@@ -37,6 +37,22 @@ const closeEdition = () =>
     "UPDATE editions SET status = 'closed', closed_at = now() WHERE event_key = current_edition()",
   );
 
+/** Who has a notice, whatever its channels. */
+const told = async (template = "campaign.postNotPublished") => {
+  const { rows } = await pool.query<{
+    id: number;
+    times: number;
+    payload: Record<string, unknown>;
+  }>(
+    `SELECT user_id AS id, (count(*) / count(DISTINCT channel))::int AS times,
+            (array_agg(payload))[1] AS payload
+       FROM notification_outbox WHERE payload->>'template' = $1
+      GROUP BY user_id ORDER BY user_id`,
+    [template],
+  );
+  return rows;
+};
+
 const lastAudit = async (deliveryId: number) =>
   (await auditRows(deliveryId, "campaign_delivery")).at(-1);
 
@@ -139,17 +155,35 @@ describe("publishing (#1420)", () => {
     expect(await now()).toMatchObject({ status: "failed", error: "campaign_delivery_changed" });
   });
 
+  describe("telling whoever can publish (H51)", () => {
+    it("says why a post was not published", async () => {
+      const { sender, publication } = await requested();
+      fake.failNext("POST /posts", zernioError(400, "invalid_field_value"));
+      await work();
+      const { error } = await savedPublication(publication.id);
+      expect(error).toBeTruthy();
+      const [notice] = await told();
+      expect(notice).toMatchObject({ id: sender, payload: { vars: { reasonCode: error } } });
+      await work();
+      expect(await told()).toHaveLength(1);
+    });
+
+    it("says once that a post is still in doubt, and not at the first look", async () => {
+      const { sender } = await inDoubt(true);
+      expect(await told("campaign.postInDoubt")).toEqual([]);
+      for (const _look of [1, 2]) {
+        await letTimePass("20 minutes");
+        await makeDue();
+        await work();
+      }
+      const notices = await told("campaign.postInDoubt");
+      expect(notices).toEqual([expect.objectContaining({ id: sender, times: 1 })]);
+    });
+  });
+
   describe("when whoever scheduled it cannot publish any more (H53)", () => {
     const loseRoles = (userId: number) =>
       pool.query("DELETE FROM user_roles WHERE user_id = $1", [userId]);
-    const told = async () => {
-      const { rows } = await pool.query<{ id: number; payload: Record<string, unknown> }>(
-        `SELECT user_id AS id, (array_agg(payload))[1] AS payload FROM notification_outbox
-          WHERE payload->>'template' = 'campaign.postNotPublished'
-          GROUP BY user_id ORDER BY user_id`,
-      );
-      return rows;
-    };
     const unauthorized = { status: "failed", error: "campaign_publication_unauthorized" };
 
     it("sends nothing and tells who can publish, once", async () => {
@@ -167,7 +201,8 @@ describe("publishing (#1420)", () => {
       const notices = await told();
       expect(notices.map((notice) => notice.id)).toEqual([other.sender]);
       expect(notices[0]?.payload).toMatchObject({
-        ...{ campaignId: id, deliveryId: delivery.id, vars: { deliveryName: delivery.name } },
+        ...{ campaignId: id, deliveryId: delivery.id },
+        vars: { deliveryName: delivery.name, reasonCode: unauthorized.error },
       });
       expect(await lastAudit(delivery.id)).toMatchObject({
         ...{ actor_id: null, action: "publication_failed" },
@@ -198,12 +233,17 @@ describe("publishing (#1420)", () => {
       expect(await told()).toEqual([]);
     });
 
-    it("writes the notice in every language", () => {
-      const payload = { template: "campaign.postNotPublished", vars: { deliveryName: "Launch" } };
+    it.each([
+      { template: "campaign.postNotPublished", reasonCode: "campaign_publication_missed" },
+      { template: "campaign.postNotPublished", reasonCode: "a_code_without_copy" },
+      { template: "campaign.postInDoubt" },
+    ])("writes the notice in every language: %o", ({ template, reasonCode }) => {
+      const payload = { template, vars: { deliveryName: "Launch", reasonCode } };
       const subjects = LANGS.map((language) => {
         const { subject, text } = renderEmailTemplate(payload, language);
         expect(subject).toContain("Launch");
-        expect(`${subject}${text}`).not.toContain("{{");
+        expect(`${subject}${text}`).not.toMatch(/\{\{|apiError|undefined/);
+        expect(text).toBe(text.trim());
         return subject;
       });
       expect(new Set(subjects).size).toBe(LANGS.length);

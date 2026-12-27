@@ -6,6 +6,7 @@ import type {
   CampaignDeliveryDetail,
   CampaignDeliveryKind,
   CampaignDeliveryPage,
+  CampaignDeliveryProblem,
   CampaignDeliveryStatus,
   CampaignPost,
   CampaignStatus,
@@ -22,6 +23,7 @@ import { postToSave, readPost, savePost } from "./delivery-posts.js";
 import { readLastPublication } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
 import type {
+  ApproveDeliveryInput,
   CreateDeliveryInput,
   DeliveryItemInput,
   DeliveryListQuery,
@@ -40,6 +42,7 @@ interface DeliveryRow extends AuthorRow {
   revision: number;
   approver: CampaignAuthor | null;
   approved_at: Date | null;
+  approved_unpublished_result: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -49,7 +52,7 @@ const FROM_DELIVERIES = `FROM campaign_deliveries d
   WHERE d.event_key = current_edition()`;
 
 const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d.revision,
-    d.approved_at, d.created_at, d.updated_at, ${AUTHOR_COLUMNS},
+    d.approved_at, d.approved_unpublished_result, d.created_at, d.updated_at, ${AUTHOR_COLUMNS},
     CASE WHEN approver.id IS NOT NULL
       THEN jsonb_build_object('name', approver.name, 'surname', approver.surname) END AS approver
   ${FROM_DELIVERIES}`;
@@ -63,7 +66,11 @@ function present(row: DeliveryRow): CampaignDelivery {
     status: row.status,
     revision: row.revision,
     author: presentAuthor(row),
-    approval: row.approved_at && { by: row.approver, at: row.approved_at.toISOString() },
+    approval: row.approved_at && {
+      by: row.approver,
+      at: row.approved_at.toISOString(),
+      unpublishedResult: row.approved_unpublished_result,
+    },
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -71,6 +78,8 @@ function present(row: DeliveryRow): CampaignDelivery {
 
 const notFound = () =>
   new NotFoundError("Delivery not found", { code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND });
+
+const tellsHiddenResult = ({ reason }: CampaignDeliveryProblem) => reason === "result_not_public";
 
 export async function findDelivery(
   db: Queryable,
@@ -93,8 +102,10 @@ export async function findDelivery(
     ...(publication !== undefined && { publication }),
   };
   // A canceled delivery never goes out, so nothing can stop it.
-  const problems =
-    delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
+  const found = delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
+  const problems = delivery.approval?.unpublishedResult
+    ? found.filter((problem) => !tellsHiddenResult(problem))
+    : found;
   return { ...content, problems };
 }
 
@@ -147,6 +158,7 @@ const auditState = (delivery: CampaignDeliveryDetail) => ({
   status: delivery.status,
   revision: delivery.revision,
   assetIds: delivery.items.map(({ asset }) => asset.id),
+  ...(delivery.approval?.unpublishedResult && { unpublishedResult: true }),
   ...(delivery.post && {
     post: {
       channelId: delivery.post.channel.id,
@@ -191,14 +203,21 @@ async function writeDelivery(
     status,
     name,
     approvedBy,
-  }: { status: CampaignDeliveryStatus; name: string; approvedBy?: number },
+    unpublishedResult = false,
+  }: {
+    status: CampaignDeliveryStatus;
+    name: string;
+    approvedBy?: number;
+    unpublishedResult?: boolean;
+  },
 ): Promise<void> {
   await client.query(
     `UPDATE campaign_deliveries
         SET status = $2, name = $3, revision = revision + 1, approved_by = $4,
-            approved_at = CASE WHEN $2 = 'approved' THEN now() END
+            approved_at = CASE WHEN $2 = 'approved' THEN now() END,
+            approved_unpublished_result = $5
       WHERE id = $1`,
-    [id, status, name, approvedBy ?? null],
+    [id, status, name, approvedBy ?? null, unpublishedResult],
   );
 }
 
@@ -297,7 +316,7 @@ export async function updateDelivery(
 
 async function assertCanGoOut(
   client: PoolClient,
-  { problems }: CampaignDeliveryDetail,
+  problems: readonly CampaignDeliveryProblem[],
 ): Promise<void> {
   await assertEditionOpen(client);
   if (problems.length > 0) {
@@ -308,18 +327,34 @@ async function assertCanGoOut(
   }
 }
 
+/**
+ * H60: what goes out while its result is hidden, at once or at the time somebody schedules, is the
+ * approver's explicit decision. It belongs to this approval, so an edit asks for it again.
+ */
 export async function approveDelivery(
   actorId: number,
   params: DeliveryParams,
-  revision: number,
+  { revision, confirmUnpublishedResult }: ApproveDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
   return changeDelivery(actorId, params, async (client, before) => {
     assertNotCanceled(before);
     assertSeen(before, revision);
     if (before.status === "approved") return null;
-    await assertCanGoOut(client, before);
-    const { name } = before;
-    await writeDelivery(client, before, { status: "approved", name, approvedBy: actorId });
+    const { name, problems } = before;
+    const hiddenResults = problems.filter(tellsHiddenResult);
+    await assertCanGoOut(
+      client,
+      problems.filter((problem) => !tellsHiddenResult(problem)),
+    );
+    const unpublishedResult = hiddenResults.length > 0;
+    if (unpublishedResult && !confirmUnpublishedResult) {
+      throw new ConflictError("The delivery tells a result that is not public yet", {
+        code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,
+        problems: hiddenResults,
+      });
+    }
+    const approval = { status: "approved" as const, name, approvedBy: actorId, unpublishedResult };
+    await writeDelivery(client, before, approval);
     return { action: "approved" };
   });
 }
@@ -378,6 +413,6 @@ export async function lockDeliveryToSend(
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
     });
   }
-  await assertCanGoOut(client, delivery);
+  await assertCanGoOut(client, delivery.problems);
   return delivery;
 }

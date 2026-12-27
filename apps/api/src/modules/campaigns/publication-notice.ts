@@ -4,10 +4,20 @@ import { liveUserSql } from "../../lib/sql-predicates.js";
 import { notifyMany } from "../notifications/service.js";
 import type { PublicationClaim } from "./publication-state.js";
 
-/** Whoever scheduled the post cannot do anything about it now, so everyone who can is told. Review accounts never publish. */
+interface PublicationNotice {
+  template: "campaign.postNotPublished" | "campaign.postInDoubt";
+  /** Why it was not published. */
+  reasonCode?: string;
+}
+
+/**
+ * Nobody is looking at a post when its time comes, so everyone who can do something about it is
+ * told. Review accounts never publish.
+ */
 export async function tellWhoCanPublish(
   client: PoolClient,
   { id: publicationId, deliveryId }: PublicationClaim,
+  { template, reasonCode }: PublicationNotice,
 ): Promise<void> {
   const { rows } = await client.query<{
     id: number;
@@ -28,8 +38,13 @@ export async function tellWhoCanPublish(
       userId,
       category: "campaigns",
       payload: {
-        ...{ template: "campaign.postNotPublished", vars: { deliveryName } },
-        ...{ kind: "post_not_published", campaignId, deliveryId, publicationId },
+        ...{ template, vars: { deliveryName, ...(reasonCode && { reasonCode }) } },
+        ...{
+          kind: template === "campaign.postInDoubt" ? "post_in_doubt" : "post_not_published",
+          campaignId,
+          deliveryId,
+          publicationId,
+        },
       },
     })),
   );

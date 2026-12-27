@@ -209,7 +209,7 @@ export async function resolvePublication(
     await client.query(
       `UPDATE campaign_publications
           SET status = $2, url = COALESCE($3, url), error = $4, finished_at = now(),
-              due_at = NULL, lease_token = NULL
+              due_at = NULL, lease_token = NULL, is_declared = true
         WHERE id = $1`,
       [
         before.id,

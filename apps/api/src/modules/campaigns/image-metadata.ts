@@ -4,6 +4,9 @@ const RE_ENCODED_QUALITY = 90;
 /** Decoding is only for the images that carry metadata; 48-megapixel phone photos fit. */
 const MAX_PIXELS = 50_000_000;
 
+/** Starts a comment in a JPEG. `sharp` cannot tell that there is one. */
+const JPEG_COMMENT = Buffer.from([0xff, 0xfe]);
+
 export interface CleanImage {
   bytes: Buffer;
   /** As it is seen. */
@@ -19,7 +22,9 @@ export interface CleanImage {
 export async function withoutMetadata(bytes: Buffer): Promise<CleanImage> {
   const { autoOrient, exif, xmp, iptc, tifftagPhotoshop, comments, format, pages } =
     await sharp(bytes).metadata();
-  if (!exif && !xmp && !iptc && !tifftagPhotoshop && !comments?.length) {
+  // Anywhere, as there can be one between scans: at worst an image without any is encoded again.
+  const hasComment = comments?.length || (format === "jpeg" && bytes.includes(JPEG_COMMENT));
+  if (!exif && !xmp && !iptc && !tifftagPhotoshop && !hasComment) {
     return { bytes, ...autoOrient };
   }
   const image = sharp(bytes, { limitInputPixels: MAX_PIXELS, animated: (pages ?? 1) > 1 })

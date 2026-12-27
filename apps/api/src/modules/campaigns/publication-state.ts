@@ -8,6 +8,7 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
+import { tellWhoCanPublish } from "./publication-notice.js";
 import type { SocialMediaType } from "./social/provider.js";
 
 /**
@@ -166,6 +167,7 @@ export interface PublicationClaim {
   content: SavedContent | null;
   calledAt: Date | null;
   providerPostId: string | null;
+  isDoubtTold: boolean;
 }
 
 /** Longer than asking for the channels, checking the account and one call, 15 s each. */
@@ -184,7 +186,7 @@ export async function claimNextPublication(): Promise<PublicationClaim | null> {
        RETURNING p.id, p.lease_token AS token, p.event_key AS "eventKey",
          p.delivery_id AS "deliveryId", p.revision, p.created_by AS "createdBy", p.status, p.publish_at AS "publishAt",
          p.attempt_key AS key, p.content, p.called_at AS "calledAt",
-         p.provider_post_id AS "providerPostId"`,
+         p.provider_post_id AS "providerPostId", p.is_doubt_told AS "isDoubtTold"`,
       [LEASE_SECONDS],
     );
     return rows[0] ?? null;
@@ -232,20 +234,38 @@ export interface PublicationResult {
   url?: string | null;
 }
 
+/** The first looks settle most doubts, and a notice for each slow answer would teach people to ignore them. */
+const TELL_DOUBT_AFTER_MS = 5 * 60_000;
+
+function noticeOf(
+  { status: before, calledAt, isDoubtTold }: PublicationClaim,
+  { status, error }: PublicationResult,
+) {
+  if (status === "failed" && before !== "failed") {
+    return { template: "campaign.postNotPublished" as const, reasonCode: error };
+  }
+  const isOld = calledAt !== null && Date.now() - calledAt.getTime() >= TELL_DOUBT_AFTER_MS;
+  if (status !== "unknown" || isDoubtTold || !isOld) return null;
+  return { template: "campaign.postInDoubt" as const };
+}
+
 const AUDITED = ["accepted", "published", "failed", "unknown"] as const;
 
 /** Gives the publication back with what was learned. False, and nothing done, if it is not the caller's. */
 export async function release(
   client: PoolClient,
   claim: PublicationClaim,
-  { status, dueInSeconds, error, reason, providerPostId, url }: PublicationResult,
+  result: PublicationResult,
 ): Promise<boolean> {
+  const { status, dueInSeconds, error, reason, providerPostId, url } = result;
+  const notice = noticeOf(claim, result);
   const { rows } = await client.query<{ campaign_id: number }>(
     `UPDATE campaign_publications p
         SET status = $3, due_at = now() + interval '1 second' * $4, lease_token = NULL,
             error = $5, provider_reason = $6,
             provider_post_id = COALESCE($7, p.provider_post_id), url = COALESCE($8, p.url),
             called_at = CASE WHEN $3 = 'scheduled' THEN NULL ELSE p.called_at END,
+            is_doubt_told = p.is_doubt_told OR $9,
             finished_at = CASE WHEN $3 NOT IN ('published', 'failed') THEN NULL
                                WHEN p.status = $3 THEN p.finished_at ELSE now() END
        FROM campaign_deliveries d
@@ -260,9 +280,11 @@ export async function release(
       reason ?? null,
       providerPostId ?? null,
       url ?? null,
+      notice?.template === "campaign.postInDoubt",
     ],
   );
   if (!rows[0]) return false;
+  if (notice) await tellWhoCanPublish(client, claim, notice);
   const audited = AUDITED.find((candidate) => candidate === status);
   if (status === claim.status || !audited) return true;
   await audit(client, {
@@ -282,7 +304,10 @@ export async function release(
 export const settle = (claim: PublicationClaim, result: PublicationResult): Promise<boolean> =>
   recording((client) => release(client, claim, result));
 
-/** #1420: a webhook only saves time, so it asks for a look and says nothing else. */
+/**
+ * #1420: a webhook only saves time, so it asks for a look and says nothing else. What a person has
+ * closed after looking at the network stays closed.
+ */
 export async function lookSoon({
   providerPostId,
   key,
@@ -293,7 +318,7 @@ export async function lookSoon({
   await recording((client) =>
     client.query(
       `UPDATE campaign_publications SET due_at = now()
-        WHERE status IN ('accepted', 'unknown', 'published') AND lease_token IS NULL
+        WHERE status IN ('accepted', 'unknown', 'published') AND lease_token IS NULL AND NOT is_declared
           AND (provider_post_id = $1 OR attempt_key::text = $2)`,
       [providerPostId, key],
     ),

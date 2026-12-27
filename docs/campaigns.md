@@ -5,7 +5,8 @@ videos, screens and email. The epic is #1420; it has no story of its own. The
 audit follows H53 and account removal follows H54.
 
 Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
-`packages/shared/src/campaigns.ts`. Tests: `apps/api/test/campaigns/`.
+`packages/shared/src/campaigns.ts`. Tests: `apps/api/test/campaigns/`. Web:
+`apps/web/src/app/(app)/campaigns/`.
 
 ## Shared model
 
@@ -224,16 +225,18 @@ archive or delete its asset first. A failed or canceled render is made again by 
 - **Restarts.** A worker that stops hands its render back at once. One that dies loses it
   when the lease ends: if the render had started, that counts as a try.
 - **What does not count as a try:** the render worker being busy, not ready, stopping or
-  out of reach, or having another secret. The render waits what `Retry-After` says, up to
-  5 minutes, or 30 s.
+  out of reach, or having another secret; something else answering at `RENDER_WORKER_URL` (a
+  404, a redirect, a web page); and the file storage being out of reach. The render waits what
+  `Retry-After` says, up to 5 minutes, or 30 s.
 - **What does:** a cut connection, 30 s of silence, a 500 or a file whose size or SHA-256
   is not the announced one. After 30 s and 60 s it tries again; the third one fails it.
-- **What fails it at once:** a refusal (422), a timeout, an image that is
+- **What fails it at once:** the render worker refusing the piece, a timeout, an image that is
   no longer stored, and a template with another version in the render worker, which happens
   while only one of the two images is deployed.
 - **The file** goes to storage in parts and appears together with its row, as uploads do.
-  Its key belongs to the render, so a worker that dies in between leaves nothing that the
-  next try does not replace. The asset has `origin` `generated` and keeps the author.
+  Each try has its own key in the folder of its render. A worker that dies in between can leave
+  one there without a row, so whoever takes the lost render empties the folder first. If the
+  render was canceled in that same minute, the file goes when the campaign is deleted. The asset has `origin` `generated` and keeps the author.
   `made_with` keeps the brand files with their hashes and the engine version.
 - **Turns.** The next render is of whoever was served longest ago, so a long list delays the
   others by one render each. A person can have 72 pending, two pieces in everything.
@@ -245,16 +248,23 @@ or what a queued one is waiting for.
 
 A piece that tells a result, or who is in a team, is checked against what an anonymous
 visitor can see (`public-results.ts`): when it is asked for, when its turn comes and each
-time its file is downloaded. The project has to be a published winner, with that position
-if the piece gives one and a prize that is part of the challenge's title; `members` can only
-hold the names each person shows in the gallery. The answer is the same for a winner
-nobody has announced and for a project that won nothing. The request cannot say that
-something is public: the field is not accepted.
+time its file is downloaded.
 
-**If it stops being public later**, the file is kept but nobody can download it: 409
-`campaign_result_not_public` until everything it tells is public again. The same happens if
-its render or its template no longer exist, because nobody can tell what it shows. A
-delivery checks the same when it is approved and right before it goes out. Free text stays outside this check: see
+- **Names always block.** `members` can only hold the names that people of the project with that
+  name show in their public profile. Otherwise nothing is queued (`not_public`), and a file made
+  before someone hid their name answers 409 `campaign_name_not_public` until it shows again.
+- **A result does not.** The piece of a winner can be made and downloaded before the result is
+  public, so it is ready for the moment it is. The render keeps `notPublicYet` with the file
+  instead of `confirmedPublic`, looked up by the API: the request cannot say either.
+
+A result counts as public when the project is a published winner, with that position if the
+piece gives one and a prize that is part of the challenge's title. The answer is the same for a
+winner nobody has announced and for a project that won nothing.
+
+**Before a file leaves hackOS**, whoever sends or publishes it must call `unpublishedFactsOf`:
+`member-names` stops it, and `winners` needs the person's explicit confirmation. If the file's
+render or its template no longer exist it returns every fact, because nobody can tell what it
+shows. Free text stays outside this check: see
 [what a piece reveals](./campaign-render.md#what-a-piece-reveals).
 
 ### Progress
@@ -302,7 +312,7 @@ post on two channels is two deliveries.
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
 | `revision` | Starts at 1 and grows with every change of the name, the files, the post or the status |
-| `approval` | Who approved it and when. Null unless it is approved |
+| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
 | `items` | Up to 20 files in order, without repeats. In a social delivery each one can have an `altText` |
 | `post` | Only in a social delivery: [what it says and where](#social-post) |
 
@@ -351,11 +361,16 @@ in `approveDelivery`, without changing the tables.
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
 | `may_carry_location` | An uploaded file that may say where it was taken: see [metadata](#metadata-h54) |
-| `not_public` | It shows a result or a name that is not public now (H18, H60): see [results and names](#results-and-names-h60-h18) |
+| `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
+| `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
 
 A post has [more reasons](#what-a-network-refuses).
 
-With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The
+With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. A
+`result_not_public` alone answers 409 `campaign_result_not_public` instead, and approving with
+`confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
+result is announced. That decision belongs to that approval. An edit asks for it again, and a
+result that is hidden after a normal approval stops the delivery. The
 approval is not enough later: **`lockDeliveryToSend(client, deliveryId, channels)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved and any
@@ -473,9 +488,16 @@ corrects the result to a failure, which it can do.
 
 **Whoever chose the time still answers for it.** Both checks also need the person who asked for the
 publication, or the last one who rescheduled it, to have `campaigns:send`. If they lost it or closed
-their account, it ends as `failed` with `campaign_publication_unauthorized`, and everyone who can
-publish is told (category `campaigns`, template `campaign.postNotPublished`). Any of them can publish
-it again.
+their account, it ends as `failed` with `campaign_publication_unauthorized`.
+
+**Somebody hears about it.** Everyone who can publish is told, in category `campaigns`:
+
+| Notice | When |
+|---|---|
+| `campaign.postNotPublished` | It ends as `failed`, whatever the reason, which the notice says. Also if the provider corrects a published one |
+| `campaign.postInDoubt` | It is still `unknown` 5 minutes after it was sent, once. The first looks settle most doubts |
+
+Any of them can publish it again.
 
 **Late posts.** A post that has not been sent 15 minutes after its time
 (`CAMPAIGN_PUBLICATION_WINDOW_MINUTES`), because the worker, the provider or the configuration were
@@ -499,7 +521,7 @@ because the provider can correct it, and for 8 days at one without a result. Fro
 only waits for a person.
 
 **Webhook.** `POST /api/campaigns/channels/webhook` only makes the next look come sooner. The signature
-is checked over the raw body, an event is used once, and nothing in it is believed or saved. Without
+is checked over the raw body, an event is used once, and nothing in it is believed or saved. It never reopens what a person said it is `published`. Without
 it, everything reaches the same state later.
 
 | Around it | Effect |
@@ -590,7 +612,8 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_limit` | 409 | The person already has 72 renders pending |
 | `campaign_render_not_found` | 404 | The campaign has no such render |
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
-| `campaign_result_not_public` | 409 | Downloading a file that shows a result or a name that is not public now |
+| `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |
+| `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet without `confirmUnpublishedResult` |
 | `campaign_delivery_not_found` | 404 | The campaign has no such delivery |
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
@@ -636,6 +659,23 @@ organization says in public. It includes neither reading nor writing.
 `campaigns:send` publishes, schedules, reschedules, cancels the schedule and says how a post in
 doubt ended. It is also only the Event Director's by default: a post reaches everyone and cannot
 be taken back. It does not include approving.
+
+## Web
+
+Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
+campaigns a page, newest first, in two views: Active and Archived
+(`?view=archived`). `/campaigns/:id` is the campaign's page: name and dates in
+the side panel, the objective in the main column. Pieces, files and deliveries
+go in that column, as sections under the objective or as views of the record.
+
+`campaigns:write` adds New campaign, the edits in place, Archive and Restore.
+Archiving runs at once with Undo. An archived campaign and a closed edition only
+read. If someone archives a campaign while another person edits it, the save is
+refused, the text stays in the editor and Restore appears so it can be saved.
+
+There is no search: the API does not have one, and the web would only search the
+page on screen. Changes made in another browser appear when the page is opened
+again; campaigns send no realtime event.
 
 ## Concurrency and retries
 

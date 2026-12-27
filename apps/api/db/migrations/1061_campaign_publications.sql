@@ -26,6 +26,10 @@ CREATE TABLE public.campaign_publications (
   -- When a worker has something to do with it, or when the one that holds it is taken for dead.
   due_at timestamptz DEFAULT now(),
   lease_token uuid,
+  -- Whoever can publish was told once that nobody knows if it is out.
+  is_doubt_told boolean NOT NULL DEFAULT false,
+  -- A person looked at the network and said how it ended.
+  is_declared boolean NOT NULL DEFAULT false,
   created_by integer REFERENCES public.users (id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),

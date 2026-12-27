@@ -149,7 +149,11 @@
     "campaign": {
       "postNotPublished": {
         "subject": "The post \"{{deliveryName}}\" wasn't published",
-        "body": "Whoever scheduled it can no longer publish campaigns. Open it in hackOS to publish it now or schedule it again."
+        "body": "{{reason}}\n\nOpen it in hackOS to publish it or schedule it again."
+      },
+      "postInDoubt": {
+        "subject": "We don't know if \"{{deliveryName}}\" was published",
+        "body": "The social network hasn't confirmed it. Check there whether it's out and say so in hackOS before publishing it again."
       }
     },
     "helpdesk": {

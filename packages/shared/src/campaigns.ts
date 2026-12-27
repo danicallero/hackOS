@@ -1,6 +1,6 @@
-import type { CampaignFormatId, CampaignRenderOutput } from "./campaign-render.js";
-import type { CampaignInputProblem } from "./campaign-templates.js";
-import { LANGS, type Language } from "./locale.js";
+import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
+import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
+import { LANGS, type Language } from "@hackos/shared/locale";
 
 /** #1420: the campaign contract shared by the API and the web. */
 export const CAMPAIGN_STATUSES = ["active", "archived"] as const;
@@ -195,7 +195,12 @@ export interface CampaignDelivery {
   revision: number;
   author: CampaignAuthor | null;
   /** Null unless it is approved; `by` is null once that account is removed (H54). */
-  approval: { by: CampaignAuthor | null; at: string } | null;
+  approval: {
+    by: CampaignAuthor | null;
+    at: string;
+    /** The approver confirmed it goes out although it tells a result that was not public (H60). */
+    unpublishedResult: boolean;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -242,8 +247,10 @@ export interface CampaignDeliveryProblem {
     | "piece_archived"
     /** A rendered file whose version is not known any more, so nobody can tell what it shows. */
     | "source_unknown"
-    /** It shows a result or a name that is not public (H18, H60). */
-    | "not_public"
+    /** It shows a name its owner does not share (H18). */
+    | "name_not_public"
+    /** It tells a result that is not public, and no approval confirmed that (H60). */
+    | "result_not_public"
     /** An uploaded file that may say where it was taken (H54): uploading it again may clean it. */
     | "may_carry_location"
     /** The rest are only for a post on a social network. */
@@ -379,7 +386,7 @@ export interface CampaignRenderProblem {
     /** It was rendered from a piece, which could reveal what this one does not declare. */
     | "not_uploaded"
     | "too_many_pixels"
-    /** It tells a result or a name that is not public (H18, H60). */
+    /** It tells a name its owner does not share (H18). */
     | "not_public";
   max?: number;
   allowed?: readonly string[];

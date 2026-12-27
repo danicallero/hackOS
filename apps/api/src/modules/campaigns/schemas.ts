@@ -214,7 +214,10 @@ export const updateDeliveryBody = z
   });
 export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
 
-export const approveDeliveryBody = z.object({ revision }).strict();
+export const approveDeliveryBody = z
+  .object({ revision, confirmUnpublishedResult: z.boolean().optional() })
+  .strict();
+export type ApproveDeliveryInput = z.infer<typeof approveDeliveryBody>;
 
 /**
  * An instant and never a local time, which can happen twice or not at all when the clocks change:
