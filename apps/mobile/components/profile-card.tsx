@@ -206,6 +206,7 @@ export function ProfileCard({
               dynamicTypeRamp="title1"
               style={{
                 color: nameColor ?? ink.label,
+                flexShrink: 1,
                 fontSize: type.title.fontSize,
                 fontWeight: "700",
                 textAlign: "center",

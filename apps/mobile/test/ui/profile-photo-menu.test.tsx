@@ -49,11 +49,13 @@ jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ refetch: mockRefet
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 jest.mock("@/lib/directory", () => ({ apiImageSource: (uri: string) => ({ uri }) }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
+jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: (_, name) => String(name) }) }));
 
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { ApiError } from "@/lib/api";
 import { currentError, resetErrorToast } from "@/lib/error-toast";
+import { colors } from "@/theme/colors";
 import { renderMobile } from "./render";
 
 function press(id: string) {
@@ -242,5 +244,16 @@ describe("ProfilePhotoMenu (#934)", () => {
     mockApiFetch.mockRejectedValueOnce(new Error("offline"));
     await press("remove");
     expect(currentError()?.message).toBe("profilePhotoRemoveError");
+  });
+
+  it("keeps its camera light on a dark wash, whatever the system theme (#934)", async () => {
+    await renderMobile(
+      <InkContext.Provider value={BACKDROP_INK}>
+        <ProfilePhotoMenu name="Ada Lovelace" image={null} size={96} />
+      </InkContext.Provider>,
+    );
+    expect(screen.getByTestId("profile-photo-camera")).toHaveStyle({
+      backgroundColor: colors.onBackdrop,
+    });
   });
 });

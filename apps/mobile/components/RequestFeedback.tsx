@@ -30,6 +30,7 @@ export function RequestFeedback({
   compact?: boolean;
   /** Shown only when trying again can help (R038). */
   onRetry?: () => void;
+  /** What did not load, said instead of a server fault that names nothing. */
   message?: string;
 }) {
   const { t } = useLocale();
@@ -74,7 +75,9 @@ export function RequestFeedback({
     <ErrorNotice
       message={
         (error instanceof ApiError
-          ? (apiErrorCopy(error, t) ?? (error.status === 404 ? message : null))
+          ? ((error.status >= 500 ? message : null) ??
+            apiErrorCopy(error, t) ??
+            (error.status === 404 ? message : null))
           : message) ?? t(errorKey(error))
       }
       onRetry={retry}

@@ -9,7 +9,16 @@ const mockSaveTranslations = jest.fn();
 const mockDelete = jest.fn();
 
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
-jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
+jest.mock("@/lib/api", () => ({
+  ApiError: class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  },
+  apiFetch: jest.fn(),
+}));
 jest.mock("@/lib/alert", () => ({ alert: (...args: unknown[]) => mockAlert(...args) }));
 jest.mock("@/components/app-menu", () => ({
   MenuView: ({
@@ -133,6 +142,7 @@ import {
   scheduleItemToForm,
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
+import { ApiError } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
 import { fetchScheduleAudienceRoles, fetchScheduleRsvp } from "@/lib/schedule";
 import { fetchTranslationAvailability } from "@/lib/translations";
@@ -467,8 +477,11 @@ describe("schedule form: attendance settings that did not load (H59)", () => {
     return screen.findByLabelText("scheduleRsvpAsk");
   };
 
-  it("does not take a choice it could not save", async () => {
-    jest.mocked(fetchScheduleRsvp).mockRejectedValueOnce(new Error("not found"));
+  it.each([
+    ["an unexpected failure", () => new Error("not found")],
+    ["a server fault", () => new ApiError("Internal error", 500)],
+  ])("names them and does not take a choice it could not save after %s", async (_, failure) => {
+    jest.mocked(fetchScheduleRsvp).mockRejectedValueOnce(failure());
     await renderForm({ scheduleId: 42 });
     expect(await screen.findByText("scheduleRsvpLoadError")).toBeTruthy();
     expect(await askSwitch()).toHaveProp("disabled", true);
