@@ -1,10 +1,12 @@
 import "./env.js";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
 import type { CampaignPublication } from "@hackos/shared/campaigns";
 import { beforeEach, describe, expect, it } from "vitest";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
 import { useTestApp } from "../helpers.js";
 import { chooseGuild, useFakeDiscord } from "./discord-fixtures.js";
-import { letTimePass, publicationWorld, work } from "./publication-fixtures.js";
+import { interceptStorage } from "./files.js";
+import { letTimePass, makeDue, publicationWorld, work } from "./publication-fixtures.js";
 
 const getApp = useTestApp();
 const { call, publish, approve, createSender, withDraft } = publicationWorld(getApp);
@@ -13,6 +15,30 @@ const fake = useFakeDiscord();
 beforeEach(() => {
   fake.addChannel({ name: "news" });
 });
+
+const sentToDiscord = () =>
+  fake.received.filter(({ route }) => route.startsWith("POST /channels")).length;
+
+/** The files take longer than the lease, so another worker publishes before the first one goes on. */
+async function takenFromSlowStorage(): Promise<void> {
+  const reading = Promise.withResolvers<void>();
+  const answered = Promise.withResolvers<void>();
+  let isFirst = true;
+  interceptStorage(GetObjectCommand, async (send) => {
+    if (isFirst) {
+      isFirst = false;
+      reading.resolve();
+      await answered.promise;
+    }
+    return send();
+  });
+  const slow = work();
+  await reading.promise;
+  await makeDue();
+  await work();
+  answered.resolve();
+  await slow;
+}
 
 /** An approved post with a file for the Discord channel. */
 async function approved() {
@@ -116,6 +142,19 @@ describe("publishing a delivery in Discord (#1420)", () => {
       expect(fake.threads).toMatchObject([{ name: "First steps", applied_tags: ["501"] }]);
     });
 
+    it("opens one thread when storage is so slow that another worker takes the post", async () => {
+      const { headers, file, path, approverHeaders } = await inForum();
+      await call(headers, "PATCH", path, { basedOn: 2, items: [{ assetId: file.id }] });
+      const { revision } = (await approve(approverHeaders, path, 3)).json();
+      const { senderHeaders } = await createSender();
+      await publish(senderHeaders, path, undefined, revision);
+      await takenFromSlowStorage();
+      expect(sentToDiscord()).toBe(1);
+      expect(fake.threads).toHaveLength(1);
+      const [done] = (await call(senderHeaders, "GET", `${path}/publications`)).json().items;
+      expect(done).toMatchObject({ status: "published" });
+    });
+
     it("needs a title, and a tag where the forum asks for one", async () => {
       const { res, forum, problems, edit, path, approverHeaders } = await inForum({});
       expect(res.json().post.thread).toEqual({ title: "", tags: [] });
@@ -148,6 +187,29 @@ describe("publishing a delivery in Discord (#1420)", () => {
       const long = await edit(2, { thread: { ...thread, title: "a".repeat(101) } });
       expect(long.statusCode).toBe(400);
     });
+  });
+
+  it("is not in doubt when storage fails, because nothing was sent", async () => {
+    const { now } = await requested();
+    let isDown = true;
+    interceptStorage(GetObjectCommand, (send) =>
+      isDown ? Promise.reject(new Error("storage is down")) : send(),
+    );
+    await expect(work()).rejects.toThrow("unexpected errors in the worker");
+    expect(await now()).toMatchObject({ status: "publishing" });
+    expect(sentToDiscord()).toBe(0);
+    isDown = false;
+    await makeDue();
+    await work();
+    expect(await now()).toMatchObject({ status: "published" });
+    expect(fake.messages).toHaveLength(1);
+  });
+
+  it("goes out once when storage is so slow that another worker takes the post", async () => {
+    const { now } = await requested();
+    await takenFromSlowStorage();
+    expect(sentToDiscord()).toBe(1);
+    expect(await now()).toMatchObject({ status: "published" });
   });
 
   it("asks for the server before scheduling anything", async () => {

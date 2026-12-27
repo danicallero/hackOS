@@ -46,9 +46,14 @@ export interface ByteRange {
  * runs on every request against the caller's session — a copied link grants
  * nothing to anyone who isn't authorized (H12).
  */
-export async function getObject(key: string, range?: ByteRange): Promise<GetObjectCommandOutput> {
+export async function getObject(
+  key: string,
+  range?: ByteRange,
+  abortSignal?: AbortSignal,
+): Promise<GetObjectCommandOutput> {
   const Range = range && `bytes=${range.start}-${range.end}`;
-  return s3.send(new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key, Range }));
+  const command = new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key, Range });
+  return s3.send(command, { abortSignal });
 }
 
 function isObjectMissing(err: unknown): boolean {

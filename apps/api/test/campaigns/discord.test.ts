@@ -1,6 +1,5 @@
 import "./env.js";
 import { randomUUID } from "node:crypto";
-import { Readable } from "node:stream";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import { config } from "../../src/config.js";
@@ -77,6 +76,7 @@ describe("Discord channels (#1420)", () => {
     await chooseGuild(null);
     const off = await read();
     expect(off.statusCode).toBe(503);
+    expect(off.json().error.details).toEqual({ code: "discord_server_not_chosen" });
     expect(fake.received).toHaveLength(0);
 
     await chooseGuild(FAKE_GUILD.id);
@@ -133,7 +133,7 @@ describe("publishing in Discord (#1420)", () => {
   const poster = {
     type: "image/png",
     ...{ reference: "in_message", altText: "Poster" },
-    open: async () => Readable.from([Buffer.from("poster")]),
+    bytes: Buffer.from("poster"),
   } as const;
   const errorOf = (input: PublishInput) =>
     provider.publish(input).then(

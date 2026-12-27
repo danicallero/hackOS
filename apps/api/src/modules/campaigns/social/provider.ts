@@ -5,6 +5,8 @@ import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
 
 /** What hackOS needs from whoever publishes for it: docs/campaigns/social-provider.md (#1420). */
 export interface SocialProvider {
+  /** It takes the files inside the post, so `publish` needs their `bytes`. */
+  readonly filesTravelWithPost?: true;
   listChannels(): Promise<CampaignChannel[]>;
   uploadMedia(file: SocialUpload): Promise<SocialMedia>;
   publish(input: PublishInput): Promise<PublishedPost>;
@@ -54,8 +56,8 @@ export interface PublishInput {
   text: string;
   /** Only in a forum. */
   thread?: { title: string; tagIds: string[] };
-  /** `open` is for a provider that takes the files with the post, not before. */
-  media: (SocialMedia & Pick<SocialUpload, "open"> & { altText?: string })[];
+  /** `bytes` only for a provider whose files travel with the post, read before calling it. */
+  media: (SocialMedia & { altText?: string; bytes?: Buffer })[];
   /**
    * True when an earlier call with this key may have published. A refusal then says nothing about
    * that call, so every error comes back as `outcome_unknown`.
