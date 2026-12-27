@@ -282,6 +282,12 @@ export const BUTTON_DOC: ComponentDoc = {
       do: { text: "dsButtonRuleLinkDo", demo: <SettingsTextLink /> },
       dont: { text: "dsButtonRuleLinkDont", demo: <GoToSettings asButton /> },
     },
+    {
+      rule: "dsRuleAppButtons",
+      why: "dsRuleAppButtonsWhy",
+      do: { text: "dsRuleAppButtonsDo" },
+      dont: { text: "dsRuleAppButtonsDont" },
+    },
   ],
 };
 

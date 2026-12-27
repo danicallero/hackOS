@@ -50,6 +50,12 @@ describe("EmptyArt brand gate (H55)", () => {
     expect(drawings[2]).toContain(EMILIA_ART.search[0]);
   });
 
+  it("takes turns between the technical drawings for what could not load", () => {
+    expect(EMILIA_ART.unplugged).toHaveLength(3);
+    expect(EMILIA_ART.unplugged).toContain(EMILIA_ART.robotConfused[0]);
+    expect(EMILIA_ART.unplugged).toContain(EMILIA_ART.rack[0]);
+  });
+
   it("fills every shared drawing with a colour the theme has", () => {
     const theme = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
     const art = JSON.stringify([EMILIA_ART, EMILIA_FRIENDS, EMILIA_STANDING, GENERIC_LOST_ART]);

@@ -57,7 +57,7 @@ import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access"
 import { useLocalReminders } from "@/lib/use-local-reminders";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { warmWalletCache } from "@/lib/wallet-cache";
-import { colors, navigationCanvas, radius, type } from "@/theme";
+import { colors, navigationCanvas, radius, space, type } from "@/theme";
 import { useOrientationPolicy } from "@/theme/screen-orientation";
 
 export { ErrorBoundary } from "@/components/app-error-screen";
@@ -801,7 +801,7 @@ function DevelopmentIndicator() {
         backgroundColor: colors.destructiveFill,
         borderCurve: "continuous",
         borderRadius: radius.full,
-        paddingHorizontal: 9,
+        paddingHorizontal: space.sm,
         paddingVertical: 2,
         position: "absolute",
         // Under the status icons it stays clear of every header control; without

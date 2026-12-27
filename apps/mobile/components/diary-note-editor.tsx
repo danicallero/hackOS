@@ -92,7 +92,7 @@ function NoteField({ value, onChange }: { value: string; onChange: (note: string
       style={{
         color: ink.label,
         fontSize: type.body.fontSize,
-        lineHeight: 23,
+        lineHeight: type.body.lineHeight,
         minHeight: 160,
         paddingHorizontal: space.xs,
         paddingVertical: space.sm,

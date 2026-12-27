@@ -6,16 +6,14 @@ import {
   type TranslationDrafts,
 } from "@hackos/shared/translation";
 import { useCallback, useState } from "react";
-import { type ColorValue, StyleSheet, Text, type TextStyle, View } from "react-native";
+import { Text, View } from "react-native";
+import { ExpandableText } from "@/components/expandable-text";
 import { useInk } from "@/components/form-ink";
-import { InkTextInput } from "@/components/ink-text-input";
-import { Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { ActionButton, FieldInput, FieldRow, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import {
@@ -26,7 +24,7 @@ import {
 } from "@/lib/translations";
 import { useLatestCallback } from "@/lib/use-latest-callback";
 import { useRead } from "@/lib/use-read";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { space, type } from "@/theme";
 
 const LANGUAGE_LABELS: Record<Language, MessageKey> = {
   es: "spanishTag",
@@ -53,59 +51,6 @@ interface TargetText {
 const isPending = ({ draft, current, isOutdated }: TargetText) =>
   draft.trim() !== "" && (draft.trim() !== current.trim() || isOutdated);
 
-const isLong = (text: string) => text.length > 220 || text.split("\n").length > 5;
-
-function ReferenceText({ children, style }: { children: string; style: TextStyle }) {
-  const { t } = useLocale();
-  const ink = useInk();
-  const [expanded, setExpanded] = useState(!isLong(children));
-  return (
-    <>
-      <Text
-        selectable={expanded || SELECTABLE_WHEN_CUT}
-        numberOfLines={expanded ? undefined : 4}
-        style={style}
-      >
-        {children}
-      </Text>
-      {expanded ? null : (
-        <TextAction
-          label={t("scheduleShowMore")}
-          color={ink.action}
-          onPress={() => setExpanded(true)}
-        />
-      )}
-    </>
-  );
-}
-
-function TextAction({
-  label,
-  accessibilityLabel = label,
-  color,
-  disabled = false,
-  onPress,
-}: {
-  label: string;
-  accessibilityLabel?: string;
-  color: ColorValue;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onPress}
-      style={{ justifyContent: "center", minHeight: MIN_TARGET }}
-    >
-      <Text style={{ ...type.subhead, color, fontWeight: "600" }}>{label}</Text>
-    </PressableFeedback>
-  );
-}
-
 /** Apart, to take the sheet's ink and not that of the page under it. */
 function ReviewNote({ text }: { text: string }) {
   const ink = useInk();
@@ -124,7 +69,7 @@ function OriginalText({ item }: { item: TargetText }) {
       <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
         {t("translationOriginal", { language: t(LANGUAGE_LABELS[item.source]) })}
       </Text>
-      <ReferenceText style={{ ...type.body, color: ink.label }}>{item.sourceText}</ReferenceText>
+      <ExpandableText style={type.body} text={item.sourceText} />
     </View>
   );
 }
@@ -149,48 +94,23 @@ function TargetRow({
   return (
     <>
       <Separator inset={0} />
-      <View
-        style={{
-          gap: space.sm,
-          paddingBottom: space.xs,
-          paddingHorizontal: space.lg,
-          paddingTop: space.lg,
-        }}
+      <FieldRow
+        label={t(LANGUAGE_LABELS[item.target])}
+        note={
+          item.isApproved && !isPending(item)
+            ? t("translationApproved")
+            : item.isOutdated
+              ? t("translationOutdated")
+              : undefined
+        }
       >
-        <View
-          style={{
-            columnGap: space.sm,
-            flexDirection: "row",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-          }}
-        >
-          <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-            {t(LANGUAGE_LABELS[item.target])}
-          </Text>
-          {item.isApproved && !isPending(item) ? (
-            <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
-          ) : item.isOutdated ? (
-            <Text style={{ ...type.footnote, color: ink.label }}>{t("translationOutdated")}</Text>
-          ) : null}
-        </View>
-        <InkTextInput
+        <FieldInput
           accessibilityLabel={name}
           editable={!disabled}
           multiline
           onChangeText={onWrite}
           scrollEnabled={false}
-          style={{
-            ...type.body,
-            backgroundColor: ink.scheme ? ink.glass : colors.background,
-            borderColor: ink.separator,
-            borderCurve: "continuous",
-            borderRadius: radius.control,
-            borderWidth: StyleSheet.hairlineWidth,
-            color: ink.label,
-            paddingHorizontal: space.md,
-            paddingVertical: space.md,
-          }}
+          startsAtOneLine
           value={item.draft}
         />
         {isReplaced ? (
@@ -198,45 +118,47 @@ function TargetRow({
             <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
               {t("translationReplaces")}
             </Text>
-            <ReferenceText
+            <ExpandableText
               style={{
                 ...type.footnote,
                 color: ink.secondaryLabel,
                 textDecorationLine: "line-through",
               }}
-            >
-              {item.current}
-            </ReferenceText>
+              text={item.current}
+            />
           </View>
         ) : null}
         <View style={{ columnGap: space.xl, flexDirection: "row", flexWrap: "wrap" }}>
           {isPending(item) ? (
-            <TextAction
+            <ActionButton
+              size="compact"
+              style={{ paddingHorizontal: 0 }}
               label={t("approveTranslation")}
               accessibilityLabel={`${t("approveTranslation")}, ${name}`}
-              color={ink.action}
               disabled={disabled}
               onPress={onApprove}
             />
           ) : null}
-          <TextAction
+          <ActionButton
+            size="compact"
+            style={{ paddingHorizontal: 0 }}
             label={t("translateAgain")}
             accessibilityLabel={`${t("translateAgain")}, ${name}`}
-            color={ink.action}
             disabled={disabled}
             onPress={onRetranslate}
           />
           {isReplaced ? (
-            <TextAction
+            <ActionButton
+              size="compact"
+              style={{ paddingHorizontal: 0 }}
               label={t("translationKeepCurrent")}
               accessibilityLabel={`${t("translationKeepCurrent")}, ${name}`}
-              color={ink.action}
               disabled={disabled}
               onPress={() => onWrite(item.current)}
             />
           ) : null}
         </View>
-      </View>
+      </FieldRow>
     </>
   );
 }

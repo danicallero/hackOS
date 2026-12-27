@@ -21,6 +21,7 @@ import { ActionButton, LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { BarRow } from "@/components/page-title";
+import { PersonAvatar } from "@/components/person-avatar";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -29,7 +30,6 @@ import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
-import { UserAvatar } from "@/components/user-avatar";
 import { apiFetch } from "@/lib/api";
 import { scanFailureText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
@@ -686,12 +686,11 @@ function ActivityResultPanel({
                 {statusLabel}
               </Text>
               <View style={{ marginBottom: 8 }}>
-                <UserAvatar
+                <PersonAvatar
                   testID="scan-result-avatar"
                   userId={result.person.userId}
-                  name={result.person.name ?? ""}
-                  surname={result.person.surname}
-                  image={result.person.photoUrl}
+                  name={[result.person.name, result.person.surname].filter(Boolean).join(" ")}
+                  uri={result.person.photoUrl}
                   size={80}
                 />
                 <View
@@ -744,7 +743,7 @@ function ActivityResultPanel({
                 alignItems: "center",
                 borderTopColor: colors.separator,
                 borderTopWidth: StyleSheet.hairlineWidth,
-                paddingTop: 14,
+                paddingTop: space.md,
               }}
             >
               <Text
@@ -768,7 +767,7 @@ function ActivityResultPanel({
                   borderCurve: "continuous",
                   borderRadius: radius.control,
                   gap: 12,
-                  padding: 14,
+                  padding: space.lg,
                 }}
               >
                 <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>

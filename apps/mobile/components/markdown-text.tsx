@@ -7,7 +7,7 @@ import { noTextShadow } from "@/theme/android-header";
 
 const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
 const OPENABLE_LINK = /^(https?:|mailto:)/i;
-const BODY = [noTextShadow, type.body, { lineHeight: 25 }];
+const BODY = [noTextShadow, type.body];
 const COMPACT_HEADING = { ...type.subhead, fontWeight: "600" } as const;
 
 /** H45: line breaks are kept as typed. */

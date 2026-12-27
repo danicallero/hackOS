@@ -19,6 +19,7 @@ import {
   type HeaderIcon,
 } from "@/components/header-actions";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { InfoRow } from "@/components/native-ui";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
 import {
   PageBarTitle,
@@ -26,7 +27,6 @@ import {
   usePageTitle,
   usePageTop,
 } from "@/components/page-title";
-import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { useScrollBleed } from "@/components/side-bleed";
 import { TitledPage } from "@/components/titled-page";
@@ -285,8 +285,8 @@ export function TopicField({
   const picker = useTopicPicker({ selected, onChange, maximum, allowAdd });
   const names = selected.map((topic) => topic.name);
   return (
-    <NavRow
-      title={t("helpCategories")}
+    <InfoRow
+      label={t("helpCategories")}
       value={names.length ? names.join(", ") : t(allowAdd ? "add" : "helpOther")}
       disabled={disabled}
       onPress={picker.open}

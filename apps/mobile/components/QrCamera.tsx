@@ -36,7 +36,7 @@ import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import { colors } from "@/theme/colors";
 import { scanFrameSize } from "@/theme/layout-screens";
-import { type, zIndex } from "@/theme/tokens";
+import { space, type, zIndex } from "@/theme/tokens";
 
 export function QrCamera({
   onValue,
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   permissionScreen: { flex: 1 },
   permission: {
     alignItems: "center",
-    gap: 14,
+    gap: space.md,
     justifyContent: "center",
     paddingHorizontal: 32,
   },
@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
   },
   permissionBody: {
     fontSize: type.callout.fontSize,
-    lineHeight: 22,
+    lineHeight: type.callout.lineHeight,
     textAlign: "center",
   },
 });

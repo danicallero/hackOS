@@ -1,12 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useRef, useState } from "react";
-import {
-  type GestureResponderEvent,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { type GestureResponderEvent, Text, type TextStyle, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import type { MenuAction } from "@/components/app-menu";
@@ -14,11 +8,10 @@ import { ExpandableText } from "@/components/expandable-text";
 import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions, type HeaderButton } from "@/components/header-actions";
-import { AndroidHeaderButton } from "@/components/native-ui";
-import { RowList, SectionTitle } from "@/components/page-section";
+import { AndroidHeaderButton, InfoRow } from "@/components/native-ui";
+import { PageSection } from "@/components/page-section";
 import { PageTitle } from "@/components/page-title";
-import { PersonAvatar } from "@/components/person-avatar";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { ProfileRow } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
@@ -34,7 +27,6 @@ import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { HelpRequestPage, useRequestPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
 
@@ -292,32 +284,35 @@ export function HelpRequestScreen() {
             </ActionTiles>
           ) : null}
           {request.description.trim() ? (
-            <DetailSection title={t("helpDescription")}>
+            <PageSection title={t("helpDescription")}>
               <ExpandableText markdown lines={10} text={request.description.trim()} />
-            </DetailSection>
+            </PageSection>
           ) : null}
 
-          <DetailSection>
+          <PageSection>
             {facts.map((fact) => (
-              <FactRow
+              <InfoRow
+                flush
                 key={fact.label}
                 label={fact.label}
                 value={fact.value}
-                numeric={fact.numeric}
+                valueStyle={factStyle(fact.numeric)}
               />
             ))}
-          </DetailSection>
+          </PageSection>
 
-          <DetailSection title={t("helpRequestedBy")}>
-            <PersonLine
-              userId={request.requesterProfile?.userId ?? request.requester?.userId}
-              name={
-                request.requesterProfile?.displayName ??
-                request.requester?.displayName ??
-                t("helpRequester")
-              }
-              photoUrl={requesterPhoto}
-              subtitle={request.requesterProfile?.headline ?? null}
+          <PageSection title={t("helpRequestedBy")}>
+            <ProfileRow
+              subtitleColor={colors.washSecondaryLabel}
+              item={{
+                userId: request.requesterProfile?.userId ?? request.requester?.userId,
+                name:
+                  request.requesterProfile?.displayName ??
+                  request.requester?.displayName ??
+                  t("helpRequester"),
+                uri: requesterPhoto,
+                subtitle: request.requesterProfile?.headline,
+              }}
               onPress={
                 request.requesterProfile
                   ? () => {
@@ -339,31 +334,34 @@ export function HelpRequestScreen() {
                   : undefined
               }
             />
-          </DetailSection>
+          </PageSection>
 
           {timeline.length > 0 ? (
-            <DetailSection title={t("helpTimeline")}>
+            <PageSection title={t("helpTimeline")}>
               {timeline.map((event) => (
-                <FactRow
+                <InfoRow
+                  flush
+                  valueStyle={factStyle()}
                   key={event.label}
                   label={event.label}
                   value={shortMoment(event.at, language)}
                 />
               ))}
-            </DetailSection>
+            </PageSection>
           ) : null}
 
           {request.claim ? (
-            <DetailSection title={t("helpHelper")}>
-              <PersonLine
-                userId={helper?.userId}
-                name={helper?.displayName ?? t("helpHelper")}
-                photoUrl={helper?.photoUrl ?? null}
-                subtitle={
-                  helper
+            <PageSection title={t("helpHelper")}>
+              <ProfileRow
+                subtitleColor={colors.washSecondaryLabel}
+                item={{
+                  userId: helper?.userId,
+                  name: helper?.displayName ?? t("helpHelper"),
+                  uri: helper?.photoUrl ?? null,
+                  subtitle: helper
                     ? [helper.visibleRoleName, helper.affiliation].filter(Boolean).join(", ")
-                    : null
-                }
+                    : null,
+                }}
                 onPress={
                   helper
                     ? () => {
@@ -383,11 +381,11 @@ export function HelpRequestScreen() {
                     : undefined
                 }
               />
-            </DetailSection>
+            </PageSection>
           ) : null}
 
           {request.claim ? (
-            <DetailSection title={t("helpMeetingPoint")}>
+            <PageSection title={t("helpMeetingPoint")}>
               <View
                 style={{
                   alignItems: "center",
@@ -411,12 +409,20 @@ export function HelpRequestScreen() {
                       })}
                 </Text>
               </View>
-            </DetailSection>
+            </PageSection>
           ) : null}
         </>
       ) : null}
     </HelpRequestPage>
   );
+}
+
+function factStyle(numeric = false): TextStyle {
+  return {
+    color: colors.label,
+    fontWeight: "600",
+    fontVariant: numeric ? ["tabular-nums"] : undefined,
+  };
 }
 
 function RequestSkeleton() {
@@ -436,62 +442,6 @@ function RequestSkeleton() {
   );
 }
 
-function DetailSection({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: space.xs }}>
-      {title ? <SectionTitle color={colors.label}>{title}</SectionTitle> : null}
-      <View style={{ borderTopColor: colors.separator, borderTopWidth: StyleSheet.hairlineWidth }}>
-        <RowList>{children}</RowList>
-      </View>
-    </View>
-  );
-}
-
-function FactRow({
-  label,
-  value,
-  numeric = false,
-}: {
-  label: string;
-  value: string;
-  numeric?: boolean;
-}) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const stacked = accessibilityText || value.length > 32;
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-      style={{
-        alignItems: stacked ? "stretch" : "center",
-        flexDirection: stacked ? "column" : "row",
-        gap: stacked ? space.hair : space.md,
-        justifyContent: "space-between",
-        minHeight: 50,
-        paddingVertical: space.row,
-      }}
-    >
-      <Text style={[noTextShadow, type.subhead, { color: colors.label }]}>{label}</Text>
-      <Text
-        selectable
-        style={[
-          noTextShadow,
-          type.subhead,
-          {
-            color: colors.label,
-            flexShrink: 1,
-            fontVariant: numeric ? ["tabular-nums"] : undefined,
-            fontWeight: "600",
-            textAlign: stacked ? "left" : "right",
-          },
-        ]}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 function RequestHead({ title, children }: { title: string; children: ReactNode }) {
   const page = useRequestPage();
   const fade = useLargeTitleFade(page.progress);
@@ -499,65 +449,6 @@ function RequestHead({ title, children }: { title: string; children: ReactNode }
     <View style={{ gap: space.sm }}>
       <PageTitle page={page} title={title} kind="name" />
       <Animated.View style={fade}>{children}</Animated.View>
-    </View>
-  );
-}
-
-function PersonLine({
-  userId,
-  name,
-  subtitle,
-  photoUrl,
-  onPress,
-}: {
-  userId?: number;
-  name: string;
-  subtitle?: string | null;
-  photoUrl: string | null;
-  onPress?: () => void;
-}) {
-  const body = (
-    <>
-      <PersonAvatar userId={userId} size={40} name={name} uri={photoUrl} />
-      <View style={{ flex: 1, gap: space.hair }}>
-        <Text style={{ ...type.body, color: colors.label }}>{name}</Text>
-        {subtitle ? (
-          <Text numberOfLines={1} style={{ ...type.footnote, color: colors.label }}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {onPress ? (
-        <SymbolView
-          name="chevron.right"
-          tintColor={colors.washTertiaryLabel}
-          size={12}
-          weight="semibold"
-          accessible={false}
-        />
-      ) : null}
-    </>
-  );
-  const style = {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: space.md,
-    minHeight: 64,
-    paddingVertical: space.row,
-  } as const;
-  return onPress ? (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={name}
-      onPress={onPress}
-      style={style}
-    >
-      {body}
-    </PressableFeedback>
-  ) : (
-    <View accessible accessibilityLabel={name} style={style}>
-      {body}
     </View>
   );
 }

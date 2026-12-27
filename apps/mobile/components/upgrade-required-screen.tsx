@@ -23,6 +23,8 @@ import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { colors, radius, space, type } from "@/theme";
 
 const MASCOT_SIZE = 168;
+/** Room around the mascot for the cloud drawn past it. */
+const CLOUD_ROOM = 64;
 const mascot = require("@hackos/shared/assets/avatars/emilia-center.png");
 
 const CLOUD = [
@@ -60,7 +62,7 @@ function PuzzledMascot() {
   const circles = [...CLOUD, ...PUFFS];
 
   return (
-    <View accessible={false} style={{ paddingHorizontal: 64, paddingTop: 64 }}>
+    <View accessible={false} style={{ paddingHorizontal: CLOUD_ROOM, paddingTop: CLOUD_ROOM }}>
       <View
         style={{
           backgroundColor: MASCOT_BACKGROUNDS[0],

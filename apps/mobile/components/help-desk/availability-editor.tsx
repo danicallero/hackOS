@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { DateTimeField } from "@/components/date-time-field";
-import { Section, Separator } from "@/components/native-ui";
-import { NavRow } from "@/components/project-ui";
+import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { ModalSheet } from "@/components/sheet-scaffold";
 import { showError } from "@/lib/error-toast";
 import { eventDayKey } from "@/lib/event-time";
@@ -138,9 +137,9 @@ export function AvailabilityEditor({
             {draft.index !== null ? (
               <>
                 <Separator inset={16} />
-                <NavRow
+                <InfoRow
                   destructive
-                  title={t("helpRemoveInterval")}
+                  label={t("helpRemoveInterval")}
                   disabled={busy}
                   onPress={() => commit(intervals.filter((_, index) => index !== draft.index))}
                 />

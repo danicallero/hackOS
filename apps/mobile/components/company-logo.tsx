@@ -1,32 +1,34 @@
 import { Image } from "expo-image";
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { Desaturate } from "@/components/company-album";
 import { useApiImage, useFallbackFade } from "@/components/person-avatar";
 import { SymbolView } from "@/components/symbol";
-import { useImageBleed } from "@/lib/image-tint";
+import { useColorScheme } from "@/components/useColorScheme";
+import { prefetchImageTint, useImageBleed } from "@/lib/image-tint";
 import { colors, radius } from "@/theme";
 
 const LOGO = 96;
 
+/** Every company, everywhere (H44, H55). */
 export function Logo({
   profile,
-  dark,
-  muted,
+  muted = false,
   size = LOGO,
   flat = false,
 }: {
   profile: { logoUrl: string | null; logoNegativeUrl?: string | null };
-  dark: boolean;
-  muted: boolean;
+  muted?: boolean;
   size?: number;
   /** No shadow: a clipping parent would cut it. */
   flat?: boolean;
 }) {
+  const dark = useColorScheme() === "dark";
   // The negative artwork is drawn for dark grounds.
   const shown = dark && profile.logoNegativeUrl ? profile.logoNegativeUrl : profile.logoUrl;
   const photo = useApiImage(shown);
   const fallbackFade = useFallbackFade(photo.loaded);
+  useEffect(() => prefetchImageTint(shown), [shown]);
   // Artwork without its own margin is drawn smaller so it never touches the tile (H44).
   const inset = useImageBleed(shown) ? 0.84 : 1;
   // A small tile keeps a thin margin so the logo is not shrunk to a speck.
@@ -40,8 +42,12 @@ export function Logo({
     <View
       style={{
         backgroundColor: ground,
+        // A white tile vanishes on a white card or row; the hairline keeps its edge.
+        ...(large
+          ? null
+          : { borderColor: colors.separator, borderWidth: StyleSheet.hairlineWidth }),
         borderCurve: "continuous",
-        borderRadius: large ? radius.sheet : radius.control,
+        borderRadius: large ? radius.sheet : Math.min(radius.control, Math.round(size * 0.27)),
         boxShadow: large ? "0 10px 28px rgba(0, 0, 0, 0.25)" : undefined,
         height: size,
         overflow: "hidden",
@@ -89,5 +95,26 @@ export function Logo({
         {muted ? <Desaturate /> : null}
       </View>
     </View>
+  );
+}
+
+/**
+ * Drains the color from whatever sits under it (the parent must `isolation: "isolate"`).
+ * React Native's `filter` has no grayscale on iOS, and expo-image has no such prop.
+ */
+export function Desaturate() {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        backgroundColor: "gray",
+        bottom: 0,
+        left: 0,
+        mixBlendMode: "saturation",
+        position: "absolute",
+        right: 0,
+        top: 0,
+      }}
+    />
   );
 }

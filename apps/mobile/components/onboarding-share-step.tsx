@@ -23,6 +23,7 @@ import {
   Why,
 } from "@/components/onboarding-frame";
 import { SectionTitle } from "@/components/page-section";
+import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileCard } from "@/components/profile-card";
 import {
   DetailRow,
@@ -34,7 +35,6 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import type { SymbolViewProps } from "@/components/symbol";
-import { UserAvatar } from "@/components/user-avatar";
 import { apiFetch } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
 import type { MyHelperProfile } from "@/lib/help-desk";
@@ -385,11 +385,11 @@ function SharedCard({
         data={short ? { ...entry, projects: [], challenges: [], helpTopics: [] } : entry}
         avatar={
           <View style={{ height: AVATAR_SIZE, width: AVATAR_SIZE }}>
-            <UserAvatar
+            <PersonAvatar
               testID="share-avatar"
               userId={me?.id}
               name={entry.displayName}
-              image={entry.photoUrl}
+              uri={entry.photoUrl}
               size={AVATAR_SIZE}
             />
             {photo ? (

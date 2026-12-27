@@ -24,7 +24,7 @@ and navigation labels shrink to fit.
 
 Failed actions (save, send, cancel, delete, join) report through
 `showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
-`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
+`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal`, `SheetScaffold` and
 `FormModalShell` draws it (the most recently mounted host wins, since a native
 modal covers the root one). The pill is Liquid Glass tinted `colors.destructiveGlassTint` (opaque red without glass), leaves after 5 s, or 8 s with an action,
 pauses while touched, and a tap or a swipe up (a gesture-handler pan) dismisses it. `showFailure(cause,
@@ -140,6 +140,7 @@ An action or share sheet names the control that opened it, which iPad points the
 No screen chooses. It gives `back`, or not, and its buttons.
 
 - Where the system draws no bar, `BarRow` is the row of the buttons, and their width is measured. UIKit answers for its items only after it has drawn them, too late to place the title without a jump, so `barItemsRoom` counts them. Beside a side column (iPhone Duo) iOS stands its items in the column and the title has the whole row.
+- On a tablet the buttons end with the rows, not at the window's edge. They stay UIKit's own items: `BarColumn` (`components/bar-column.tsx`, `modules/bar-column`) sets the trailing safe area of the navigation controller, the only thing iOS 27 places them by. Space among the items leaves the search button at the edge, and the bar's margins and the screen's own safe area move nothing. `TitledPage` does it for every page. A phone, a list pane and a side column keep the system's place, and so does a client built before the module.
 - `usePageTitle()` holds the scroll of the page and the place of the title: pass each scroll offset to `onOffset`. A screen reader finds one title, never two.
 - `usePageTop()` is where the content starts: 56 pt under the safe area, the same on every page, and lower beside a side column where the native bar needs it. A screen adds no space of its own over its first row. A list gets `title` as `null` while the title is in the bar: it leaves out a header that would then be empty, because the gap of the list would still count.
 - Under the bar, `kind="page"` (the default) is `type.largeTitle`, 34 pt, for a place in the app named with a word of ours. `kind="name"` is `type.title`, 28 pt, for what someone called a company, a project or an activity: it is longer and stands under a logo or a kicker. There is no third size and none for the Mac.

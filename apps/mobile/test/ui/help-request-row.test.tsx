@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
-import { GroupHeader, HelpGroup, RequestRow } from "@/components/help-desk/rows";
+import { HelpGroup, RequestRow } from "@/components/help-desk/rows";
 import type { HelpRequest } from "@/lib/help-desk";
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
@@ -90,9 +90,13 @@ describe("help request row (H64)", () => {
   });
 });
 
-describe("GroupHeader and HelpGroup", () => {
+describe("HelpGroup", () => {
   it("renders a plain header with count and no chevron when not collapsible", async () => {
-    await render(<GroupHeader title="Helpers" count={3} />);
+    await render(
+      <HelpGroup title="Helpers" count={3}>
+        <Text>Row</Text>
+      </HelpGroup>,
+    );
     expect(screen.getByRole("header")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText(/Helpers/)).toBeTruthy();

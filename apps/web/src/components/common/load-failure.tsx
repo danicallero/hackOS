@@ -2,6 +2,7 @@
 
 import { EmptyState } from "@/components/common/empty-state";
 import { RetryButton, type RetryProps } from "@/components/common/retry-button";
+import { useFailureArt } from "@/hooks/use-failure-art";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -22,12 +23,13 @@ export function LoadFailure<E = unknown>({
   className?: string;
 }) {
   const { t } = useLocale();
+  const art = useFailureArt("unplugged");
   const reason = typeof error === "string" ? error : apiErrorText(error, t, title);
   return (
     <div role="alert" className={cn("flex w-full min-w-0 items-center", className)}>
       <EmptyState
         inline
-        art="unplugged"
+        art={art}
         title={title}
         description={reason === title ? undefined : reason}
         action={

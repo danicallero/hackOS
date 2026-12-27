@@ -23,21 +23,28 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | --- | --- |
 | Text | `AppText` (`app-text`) |
 | Settings groups and rows | `Section`, `GroupTitle` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon`, `SectionFooter` for the note under a list without a card (`native-ui`) |
+| A text field | `FieldRow` with `FieldInput` (`native-ui`): the name stays above the value. Only a title being written (`TitleInput`), a search (`SearchField`), a dialog or editor its heading names, and a value on its profile row go without |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | The title of a page | `PageTitle`, `usePageTitle`, `PageBarTitle` (`page-title`); `TitledPage` (`titled-page`) for its frame, `useReadingColumn` for a tab's column |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
-| Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
+| Content page sections and rows | `SectionTitle`, `PageSection` (`flush` when its rows have their own margin), `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
+| A card | `Section` (`native-ui`), `highlighted` when it can ask for attention |
+| A figure with its name | `StatTile` in `StatTiles` (`stat-tile`) |
 | Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
 | Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `ModalSheet` (`sheet-scaffold`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu` (one press when it has a single option, nothing when it has none), `SegmentedControl` (a button beside it is `SEGMENTED_HEIGHT` tall, so both stand level) |
-| Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
+| Pickers | `EntityPicker`, `PickerSheet` (a searchable `SearchablePickerSheet` opened from a page or form), `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
 | Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
-| People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
+| A status, a queue stage | `StatusPill` (`native-ui`); `QueueStatus` (`queue-status`) for a queue stage, with its name and colour from `queueStatusName` and `queueStatusTone` (`lib/projects.ts`); `QueueCalledBanner` (`queue-called-banner`) for a called team (`test/queue-status-one-version.test.ts`) |
+| A person's face | `PersonAvatar` (`person-avatar`); overlapping, `AvatarStack` (`avatar-stack`) |
+| A company | `Logo` (`company-logo`), never a face or initials |
+| People and companies in a list | `ProfileRows`, or `ProfileRow` for one (`profile-rows`); a row with controls of its own builds on `PageRowText` and `PERSON_PHOTO` |
+| Roles | `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
 
 A pill or badge marks an exception: something that needs attention or action. The expected state is
@@ -140,7 +147,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   rests at half height (`tint` for the colour of its form); `SheetModal` is only for the shells (`test/sheet-header.test.ts`).
   `closes="cancel"` when closing drops what was typed. `done` when each choice applies as it is
   made: a check on the right is then the only way out. A sheet is neutral over a colour page unless
-  that page sets `sheetTint`.
+  that page sets `sheetTint`. A list with a search is `PickerSheet` (`components/picker-sheet.tsx`),
+  never a `ModalSheet` with a `SearchField`. On iOS it is a route, which cannot be drawn over a
+  `ModalSheet`: what opens a picker is a page, `TitledGlassSheet` or `FormModalShell`
+  (`test/shared-states.test.ts`).
+- **A long list loads by itself (H55).** The next page is read when the end is reached
+  (`useInfiniteList`, `useEndReached`) and the list ends in `ListFooter`. No "Load more" button and
+  no gesture of its own.
 - **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
   (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
   (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
@@ -181,14 +194,18 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `StyleSheet.hairlineWidth`, never `0.5`, which is not a whole pixel on a 3x screen. A row
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
-  group whose other rows have none.
+  group whose other rows have none. A row in a form or a list of facts takes a bare `symbol`
+  (separators at `ROW_SYMBOL_INSET`), a logo or brand mark goes in `leading`, `destructive`
+  drops the chevron, and `flush` sets an `InfoRow` on a content page's margins.
 - **One text button (H55).** `ActionButton` is a capsule 50 pt high, or 44 with `size="compact"` in a
   row or a bar. The variant says how much it matters: one `filled` per page for the main action,
   `quiet` (a translucent fill) for what sits beside it, `plain` (text only) inside a card or under
   the main one. In a list where every item asks for an answer, each item has its own `filled`.
   `glass` is only for a button that floats over content. `destructive` turns the label red. While
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
-  fails on a filled button drawn by hand; its exceptions are swipe actions.
+  fails on a filled button drawn by hand; its exceptions are swipe actions. `test/one-of-each.test.ts`
+  lists the pressables that may hold only words and symbols (rows, tiles, links, bars); any other is
+  `ActionButton` or `IconButton`.
 - **Glass on Android blurs only inside a `GlassBackdrop` (H55).** `glass-backdrop.tsx` joins the page
   (`GlassBackdropContent`) and the `GlassView`s over it: on Android 12+ an untinted one blurs that page
   under a veil, a top sheen and a fine rim, and everywhere else it stays opaque. The glass goes beside the
@@ -215,10 +232,19 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   the short list in `biome.json`.
 - **One set of rows (H55).** `InfoRow` shows a label and its value; with `onPress` it is the control
   itself, named by both, with a chevron, or with `external` a link that leaves the app, or with
-  `expanded` a row that opens what is under it. `MenuRow` picks one value from a menu. `CheckRow`
+  `expanded` a row that opens what is under it. With `onPress` its value is a one-line preview
+  beside the label; without it the value wraps. `MenuRow` picks one value from a menu. `CheckRow`
   (`check-row`) marks a choice with a trailing check: `role="radio"` or `"checkbox"` for a form's
   question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
   a control by hand, or when two components share a name without being one component's platforms.
+  It also lists where a switch, a menu row's chevrons and a bare `InkTextInput` may be drawn.
+- **One card, one figure, one way to choose several (H55).** A card is `Section`; a figure with its
+  name is `StatTile`, a number larger than a word or a date. Several answers out of a list are
+  `CheckRow` with `role="checkbox"`, never a switch each. Views that grow with data (a team's queues)
+  are picked from a menu (`PickRow`), never tabs. `test/one-of-each.test.ts` holds all of it.
+- **A field keeps its name (H55).** `FieldRow` puts it above the value, so it is still there once
+  the field is filled; `FieldInput` is its text input, with no box of its own. A placeholder only
+  says what to type.
 - **One search (H55, R025).** On a page the search is the native header's, from
   `headerSearchOptions`: a round button that opens the field, as in Schedule. A screen passes `search`
   to `TitledPage` or `WashPage`, which on Android draw the circle and the field themselves: Material's
@@ -230,8 +256,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
   title, inside `ActionTiles`: 68 pt, its icon over its label on one line. At accessibility
   sizes the tiles go one under another, icon beside a label that wraps, so no word is cut. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
-  group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
-  follows, never a text of its own. `ExpandableText` clamps a long text
+  card is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
+  follows; on a content page it is `SectionTitle` or `PageSection`, days included. Neither is a
+  text of its own. A page that scrolls keeps the window's gutter, never a fixed side padding. `ExpandableText` clamps a long text
   and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
   two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
@@ -266,11 +293,12 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Navigation stays the custom `RouterTabs` shell with the overflow menu; this
   system does not change it.
 - **Drift ratchet.** `pnpm check:mobile-tokens` fails when a file gains raw hex
-  or `rgba(` colors, `fontSize` or `borderRadius` literals, an `elevation`, or a `zIndex`
+  or `rgba(` colors, `fontSize`, `lineHeight` or `borderRadius` literals, padding, margin or gap off the
+  `space` scale, an `elevation`, or a `zIndex`
   that is not a step of the ladder, beyond
   `scripts/mobile-token-baseline.json`. Migrating a file lowers its count; run
   `node scripts/check-mobile-tokens.mjs --update` to record it. Migrate a screen
-  when you touch it. The font-size budget is zero (#1165); the guard checks
+  when you touch it. The font-size (#1165), line-height and spacing budgets are zero; the guard checks
   numeric values in conditional branches too and rejects weights 800/900.
   Avatar initials sized proportionally to their artwork remain geometry-derived.
 - **Design for width, not for a device.** Layouts answer to the window the app has

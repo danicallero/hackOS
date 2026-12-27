@@ -942,7 +942,7 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
           flexShrink: 1,
           fontSize: type.caption.fontSize,
           fontWeight: isFocused ? "600" : "500",
-          lineHeight: 15,
+          lineHeight: type.caption.lineHeight,
           maxWidth: "100%",
           textAlign: "center",
         }}

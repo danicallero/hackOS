@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import { type } from "@/theme";
+import { space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import {
@@ -69,7 +69,7 @@ export function ScannerStatBlock({
             key={stat.label}
             style={{
               ...rowShare(!list),
-              gap: 5,
+              gap: space.xxs,
               ...(stat.divider && !list
                 ? { borderLeftColor: colors.separator, borderLeftWidth: 1, paddingLeft: 16 }
                 : {}),
@@ -91,7 +91,7 @@ export function ScannerStatBlock({
             <Text
               selectable
               maxFontSizeMultiplier={cap}
-              style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}
+              style={{ ...type.footnote, color: colors.secondaryLabel }}
             >
               {stat.label}
             </Text>

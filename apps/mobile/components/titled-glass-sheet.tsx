@@ -8,6 +8,8 @@ import { NativeFormSheet } from "@/components/native-form-sheet";
 import { ActionButton } from "@/components/native-ui";
 import { SheetScaffold } from "@/components/sheet-scaffold";
 import { NoticeSurface } from "@/components/status-notice";
+import { confirmDiscard } from "@/lib/discard-guard";
+import { useLocale } from "@/lib/i18n";
 import { ROW_MIN_HEIGHT, space } from "@/theme";
 
 export interface SheetConfirm {
@@ -22,27 +24,36 @@ export function TitledGlassSheet({
   title,
   onClose,
   confirm,
+  closes,
   fullHeight = false,
+  dirty = false,
   tint,
   children,
 }: {
   title: string;
   onClose: () => void;
   confirm?: SheetConfirm;
+  /** `cancel` when closing drops what was typed. */
+  closes?: "close" | "cancel";
   /** Opens to the top, with no half-height stop. */
   fullHeight?: boolean;
+  /** It holds input that closing would lose. */
+  dirty?: boolean;
   /** The colour of the form that opens it. A picker opened from the sheet takes the same. */
   tint?: string;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
+  const close = dirty ? () => confirmDiscard(t, onClose) : onClose;
   // Measured: with large text a label takes two lines.
   const [footerHeight, setFooterHeight] = useState(ROW_MIN_HEIGHT);
   const content = (
     <InkContext.Provider value={tint ? { ...BACKDROP_INK, sheetTint: tint } : PAGE_INK}>
       <SheetScaffold
         title={title}
-        onClose={onClose}
+        closes={closes}
+        onClose={close}
         footerHeight={confirm ? footerHeight : 0}
         footer={
           confirm ? (
@@ -84,7 +95,7 @@ export function TitledGlassSheet({
       <SheetModal
         animationType="slide"
         glass
-        onRequestClose={onClose}
+        onRequestClose={close}
         resizable={!fullHeight}
         tint={tint}
         visible
@@ -97,6 +108,7 @@ export function TitledGlassSheet({
     <NativeFormSheet
       route="/glass-sheet"
       fullHeight={fullHeight}
+      dirty={dirty}
       onClose={onClose}
       content={content}
     />

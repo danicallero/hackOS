@@ -14,7 +14,7 @@ import { isTransientError } from "@/lib/offline-error";
 import { clearAccountRemovalProgress } from "@/lib/removal-progress";
 import { cancelPendingAnonymization } from "@/lib/self-service";
 import type { Me } from "@/lib/types";
-import { colors, radius, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 type RemovalState = Exclude<Me["removal"], null>;
 
@@ -144,7 +144,7 @@ export function PendingRemovalScreen({
         title={t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
         description={processing ? undefined : t("accountRemovalPendingDescription")}
       />
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: space.md }}>
         <AuthAlert
           message={t(processing ? "accountRemovalProcessingBody" : "accountRemovalPendingBody")}
         />
@@ -158,7 +158,7 @@ export function PendingRemovalScreen({
               borderRadius: radius.control,
               borderWidth: 1,
               gap: 4,
-              padding: 14,
+              padding: space.lg,
             }}
           >
             <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>

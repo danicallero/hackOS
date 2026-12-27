@@ -474,6 +474,18 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
       do: { text: "dsDocPageSectionDo2", demo: <SectionCountGuideline /> },
       dont: { text: "dsDocPageSectionDont2", demo: <SectionCountGuideline total /> },
     },
+    {
+      rule: "dsRuleAppHeadings",
+      why: "dsRuleAppHeadingsWhy",
+      do: { text: "dsRuleAppHeadingsDo" },
+      dont: { text: "dsRuleAppHeadingsDont" },
+    },
+    {
+      rule: "dsRuleAppMargins",
+      why: "dsRuleAppMarginsWhy",
+      do: { text: "dsRuleAppMarginsDo" },
+      dont: { text: "dsRuleAppMarginsDont" },
+    },
   ],
   related: [
     "page-row",
@@ -587,6 +599,12 @@ export const SURFACE_DOC: ComponentDoc = {
       why: "dsRuleSurfaceCardsWhy",
       do: { text: "dsRuleSurfaceCardsDo", demo: <CardPair /> },
       dont: { text: "dsRuleSurfaceCardsDont", demo: <CardPair uneven /> },
+    },
+    {
+      rule: "dsRuleAppCards",
+      why: "dsRuleAppCardsWhy",
+      do: { text: "dsRuleAppCardsDo" },
+      dont: { text: "dsRuleAppCardsDont" },
     },
   ],
   related: ["page-section", "page-layout", "chart-panel"],

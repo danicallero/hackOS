@@ -28,7 +28,7 @@ import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
@@ -183,7 +183,7 @@ export function ManageAnnouncementsView() {
                         backgroundColor: colors.surface,
                         gap: 6,
                         paddingHorizontal: 16,
-                        paddingVertical: 14,
+                        paddingVertical: space.md,
                       }}
                     >
                       <TitleLine

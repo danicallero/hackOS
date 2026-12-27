@@ -32,7 +32,13 @@ interface ArtGroup {
 export const ART_GROUPS: readonly ArtGroup[] = [
   { id: "lost", title: "dsArtLostTitle", use: "dsArtLost", kinds: ["lost"] },
   { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["locked"] },
-  { id: "not-loaded", title: "dsArtWarningTitle", use: "dsArtWarning", kinds: ["unplugged"] },
+  {
+    id: "not-loaded",
+    title: "dsArtWarningTitle",
+    use: "dsArtWarning",
+    kinds: ["unplugged", "robotConfused", "rack"],
+  },
+  { id: "no-connection", title: "dsArtOfflineTitle", use: "dsArtOffline", kinds: ["noSignal"] },
   { id: "whole-app", title: "dsArtWholeTitle", use: "dsArtWhole", kinds: ["key"] },
   { id: "no-results", title: "dsArtSearchTitle", use: "dsArtSearch", kinds: ["search"] },
   {
@@ -79,7 +85,12 @@ export const ART_GROUPS: readonly ArtGroup[] = [
       "queueDone",
     ],
   },
-  { id: "guide", title: "dsArtGuideTitle", use: "dsArtGuide", kinds: ["hello", "incognito"] },
+  {
+    id: "guide",
+    title: "dsArtGuideTitle",
+    use: "dsArtGuide",
+    kinds: ["hello", "incognito", "robot"],
+  },
 ];
 
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {

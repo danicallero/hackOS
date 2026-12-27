@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { StyleSheet, View } from "react-native";
+import { Dimensions, StyleSheet, View } from "react-native";
+import { screenGutter } from "@/theme/layout";
 import { renderMobile } from "./render";
 
 let mockSideInsets = { left: 0, right: 0 };
@@ -66,8 +67,9 @@ describe("FormCard (H55, #935)", () => {
     const rows = StyleSheet.flatten(
       screen.getByTestId("form-card-scroll").props.contentContainerStyle,
     );
-    expect(rows.paddingLeft).toBe(16);
-    expect(rows.paddingRight).toBe(16 + 64);
+    const gutter = screenGutter(Dimensions.get("window").width);
+    expect(rows.paddingLeft).toBe(gutter);
+    expect(rows.paddingRight).toBe(gutter + 64);
     expect(rows.paddingTop).toBe(47 + 18 + IMMERSIVE_HEADER_BAND);
   });
 

@@ -2,30 +2,13 @@ import { EVENTS } from "@hackos/shared/events";
 import { useRouter, useScrollToTop } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
-import {
-  AppState,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Platform,
-  type ScrollView,
-  Text,
-  useColorScheme,
-  View,
-} from "react-native";
+import { AppState, Platform, ScrollView, Text, useColorScheme, View } from "react-native";
 import { type NativeGesture, useNativeGesture } from "react-native-gesture-handler";
-import Animated, {
-  runOnJS,
-  type SharedValue,
-  useAnimatedProps,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useSharedValue,
-} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
+import { ListFooter } from "@/components/list-footer";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -54,13 +37,11 @@ import {
 import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
-import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useHeldList } from "@/lib/use-held-list";
-import { colors, radius, type } from "@/theme";
+import { useEndReached, useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
+import { CHEVRON_SIZE, colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface InboxItem {
   id: number;
@@ -77,11 +58,18 @@ interface InboxResponse {
   total: number;
 }
 
-const LIMIT = 20;
+/** The most rows the inbox route answers with. */
+const MAX_PAGE = 100;
 
-const LOAD_MORE_THRESHOLD = 130;
-const LOAD_MORE_BANDS = 12;
-const LOAD_MORE_END_DISTANCE = 24;
+const itemId = (item: InboxItem) => item.id;
+
+const fetchAll = (offset: number, limit: number, signal?: AbortSignal) =>
+  apiFetch<InboxResponse>(`/api/me/notifications?limit=${limit}&offset=${offset}`, { signal });
+
+const fetchUnread = (offset: number, limit: number, signal?: AbortSignal) =>
+  apiFetch<InboxResponse>(`/api/me/notifications?limit=${limit}&offset=${offset}&unread=true`, {
+    signal,
+  });
 
 /** H51: the highlighted row teaches where preferences live. */
 export function alertsPreferencesHref() {
@@ -150,15 +138,8 @@ const MessagesView = memo(function MessagesView({
   const router = useRouter();
   const { me } = useMeContext();
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [moreError, setMoreError] = useState<Error | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [readingId, setReadingId] = useState<number | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const loadingMoreRef = useRef(false);
-  const loadMoreRef = useRef<() => Promise<void>>(() => Promise.resolve());
-  const pullProgress = useSharedValue(0);
-  const pullArmed = useSharedValue(false);
-  const pullBand = useSharedValue(0);
   // Presented as a sheet over the tab bar, so only the home indicator needs clearing.
   const { bottom: bottomInset } = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
@@ -173,23 +154,22 @@ const MessagesView = memo(function MessagesView({
   // be a client-side filter. Loading both up front means flipping the bell
   // swaps between two already-fetched datasets instead of triggering a
   // fresh request and a loading flash.
-  const fetchAll = useCallback(
-    () => apiFetch<InboxResponse>(`/api/me/notifications?limit=${LIMIT}&offset=0`),
-    [],
-  );
-  const fetchUnread = useCallback(
-    () => apiFetch<InboxResponse>(`/api/me/notifications?limit=${LIMIT}&offset=0&unread=true`),
-    [],
-  );
-  const all = useCachedApi(`user:${me?.id ?? "unknown"}:notifications:all`, fetchAll, {
+  const allPages = usePageWindow(fetchAll, "", MAX_PAGE);
+  const unreadPages = usePageWindow(fetchUnread, "", MAX_PAGE);
+  const all = useCachedApi(`user:${me?.id ?? "unknown"}:notifications:all`, allPages.fetcher, {
     enabled: me !== null,
     pollMs: 30_000,
   });
-  const unread = useCachedApi(`user:${me?.id ?? "unknown"}:notifications:unread`, fetchUnread, {
-    enabled: me !== null,
-    pollMs: 30_000,
-  });
-  const { data, loading, error, staleSince, load, setData } = unreadOnly ? unread : all;
+  const unread = useCachedApi(
+    `user:${me?.id ?? "unknown"}:notifications:unread`,
+    unreadPages.fetcher,
+    { enabled: me !== null, pollMs: 30_000 },
+  );
+  const allList = useInfiniteList({ window: allPages, resource: all, keyOf: itemId });
+  const unreadList = useInfiniteList({ window: unreadPages, resource: unread, keyOf: itemId });
+  const { data, loading, error, staleSince, load } = unreadOnly ? unread : all;
+  const list = unreadOnly ? unreadList : allList;
+  const end = useEndReached(list.onEndReached);
 
   useEffect(() => {
     void all.load();
@@ -374,121 +354,18 @@ const MessagesView = memo(function MessagesView({
     }
   }
 
-  async function loadMore() {
-    // Android can report both the end of a drag and the end of its momentum
-    // for one gesture. Keep the guard synchronous so those callbacks cannot
-    // start the same page twice before React has rendered `loadingMore`.
-    if (!data || loadingMoreRef.current || data.items.length >= data.total) return;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-    setMoreError(null);
-    try {
-      const query = unreadOnly ? "&unread=true" : "";
-      const nextPage = await apiFetch<InboxResponse>(
-        `/api/me/notifications?limit=${LIMIT}&offset=${data.items.length}${query}`,
-      );
-      setData((current) => {
-        if (!current) return nextPage;
-        const existingIds = new Set(current.items.map((item) => item.id));
-        return {
-          total: nextPage.total,
-          items: [...current.items, ...nextPage.items.filter((item) => !existingIds.has(item.id))],
-        };
-      });
-    } catch (cause) {
-      setMoreError(toError(cause));
-    } finally {
-      loadingMoreRef.current = false;
-      setLoadingMore(false);
-    }
-  }
-
   const refreshControl = usePullRefresh(() => Promise.all([all.load(), unread.load()]));
 
   const items = held.items;
-  const canLoadMore =
-    Boolean(data) && (data?.items.length ?? 0) < (data?.total ?? 0) && !loadingMore;
-  const canLoadMoreSV = useSharedValue(canLoadMore);
-  useEffect(() => {
-    canLoadMoreSV.value = canLoadMore;
-  }, [canLoadMore, canLoadMoreSV]);
-
-  loadMoreRef.current = loadMore;
-  const triggerLoadMore = useCallback(() => {
-    void loadMoreRef.current();
-  }, []);
-
-  const loadMoreAtAndroidEnd = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (Platform.OS !== "android") return;
-    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-    const distanceFromEnd = contentSize.height - (contentOffset.y + layoutMeasurement.height);
-    // Avoid firing for a short list that is resting at offset 0. The
-    // visible button below remains the fallback when the content cannot
-    // scroll far enough to produce an end-of-list gesture.
-    if (contentOffset.y > 0 && distanceFromEnd <= LOAD_MORE_END_DISTANCE) {
-      void loadMoreRef.current();
-    }
-  }, []);
-
-  const isDragging = useSharedValue(false);
-
-  // Gated on `isDragging`: content shorter than the viewport reports a positive overscroll at rest,
-  // which would show the ring with no finger on the screen.
-  const scrollHandler = useAnimatedScrollHandler(
-    {
-      onBeginDrag: () => {
-        isDragging.value = true;
-        pullArmed.value = false;
-        pullBand.value = 0;
-        pullProgress.value = 0;
-      },
-      onScroll: (event) => {
-        if (!isDragging.value || !canLoadMoreSV.value) return;
-        const overscroll =
-          event.contentOffset.y + event.layoutMeasurement.height - event.contentSize.height;
-        const progress = Math.max(0, Math.min(1, overscroll / LOAD_MORE_THRESHOLD));
-        pullProgress.value = progress;
-
-        const band = Math.floor(progress * LOAD_MORE_BANDS);
-        if (band !== pullBand.value) {
-          pullBand.value = band;
-          if (band > 0 && band < LOAD_MORE_BANDS) runOnJS(haptic)("selection");
-        }
-
-        const armed = overscroll >= LOAD_MORE_THRESHOLD;
-        if (armed !== pullArmed.value) {
-          pullArmed.value = armed;
-          runOnJS(haptic)(armed ? "medium" : "selection");
-        }
-      },
-      onEndDrag: () => {
-        isDragging.value = false;
-        if (pullArmed.value) runOnJS(triggerLoadMore)();
-        pullArmed.value = false;
-        pullProgress.value = 0;
-      },
-    },
-    [canLoadMoreSV, triggerLoadMore],
-  );
-
-  const loadMoreIndicator = (
-    <>
-      <PullHintText
-        progress={pullProgress}
-        label={t("notificationsPullToLoadMore")}
-        style={{ position: "absolute" }}
-      />
-      <LoadMoreRing progress={pullProgress} armed={pullArmed} style={{ position: "absolute" }} />
-    </>
-  );
 
   return (
     <ScrollGestureBoundary
       enabled={notificationScrollGuardEnabled}
       gesture={notificationScrollGesture}
     >
-      <Animated.ScrollView
+      <ScrollView
         ref={scrollRef}
+        testID="notification-list"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           gap: 16,
@@ -499,21 +376,11 @@ const MessagesView = memo(function MessagesView({
         }}
         keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
-        onScroll={Platform.OS === "ios" ? scrollHandler : undefined}
-        onScrollEndDrag={Platform.OS === "android" ? loadMoreAtAndroidEnd : undefined}
-        onMomentumScrollEnd={Platform.OS === "android" ? loadMoreAtAndroidEnd : undefined}
-        scrollEventThrottle={1}
+        {...end}
       >
         <StaleDataBanner updatedAt={staleSince} />
 
         {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        {moreError ? (
-          <RequestFeedback
-            error={moreError}
-            message={t("notificationsCouldNotLoadMore")}
-            onRetry={() => void loadMore()}
-          />
-        ) : null}
         {loading && !data ? <RequestFeedback loading /> : null}
 
         {!loading && !error && items.length === 0 ? (
@@ -547,167 +414,15 @@ const MessagesView = memo(function MessagesView({
           </Section>
         ) : null}
 
-        {data && data.total > LIMIT ? (
-          <View style={{ gap: 18 }}>
-            <Text
-              selectable
-              accessibilityLiveRegion="polite"
-              style={{
-                color: colors.secondaryLabel,
-                fontSize: type.footnote.fontSize,
-                textAlign: "center",
-              }}
-            >
-              {t("notificationsShowingLatest", {
-                count: String(data.items.length),
-                total: String(data.total),
-              })}
-            </Text>
-            {data.items.length < data.total ? (
-              Platform.OS === "android" ? (
-                <PressableFeedback
-                  feedback="opacity"
-                  accessibilityLabel={t("notificationsPullToLoadMore")}
-                  accessibilityRole="button"
-                  accessibilityState={{ busy: loadingMore, disabled: loadingMore }}
-                  disabled={loadingMore}
-                  onPress={() => void loadMoreRef.current()}
-                  style={{
-                    alignItems: "center",
-                    height: 44,
-                    justifyContent: "center",
-                    position: "relative",
-                    width: "100%",
-                  }}
-                >
-                  {loadMoreIndicator}
-                </PressableFeedback>
-              ) : (
-                <View
-                  style={{
-                    alignItems: "center",
-                    height: RING_SIZE,
-                    justifyContent: "center",
-                    position: "relative",
-                    width: "100%",
-                  }}
-                >
-                  {loadMoreIndicator}
-                </View>
-              )
-            ) : null}
-          </View>
-        ) : null}
-      </Animated.ScrollView>
+        <ListFooter
+          loading={list.loadingMore}
+          error={list.moreError}
+          onRetry={() => void list.loadMore()}
+        />
+      </ScrollView>
     </ScrollGestureBoundary>
   );
 });
-
-const RING_SIZE = 28;
-const RING_STROKE = 2.5;
-const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-
-function PullHintText({
-  progress,
-  label,
-  style,
-}: {
-  progress: SharedValue<number>;
-  label: string;
-  style?: object;
-}) {
-  const hintStyle = useAnimatedStyle(() => ({
-    opacity: 1 - Math.max(0, Math.min(1, progress.value * 6)),
-  }));
-  return (
-    <Animated.View style={[style, hintStyle]}>
-      <Text
-        selectable={false}
-        style={{ color: colors.secondaryLabel, fontSize: type.caption.fontSize }}
-      >
-        {label}
-      </Text>
-    </Animated.View>
-  );
-}
-
-/**
- * Only numeric SVG props are animated: animating a stroke color crashes RNSVG's Fabric prop
- * conversion.
- */
-function LoadMoreRing({
-  progress,
-  armed,
-  style,
-}: {
-  progress: SharedValue<number>;
-  armed: SharedValue<boolean>;
-  style?: object;
-}) {
-  const containerStyle = useAnimatedStyle(() => ({
-    opacity: Math.max(0, Math.min(1, progress.value * 6)),
-  }));
-  const dashProps = useAnimatedProps(() => ({
-    strokeDashoffset: RING_CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, progress.value))),
-  }));
-  const accentStyle = useAnimatedStyle(() => ({ opacity: armed.value ? 1 : 0 }));
-  const arrowStyle = useAnimatedStyle(() => {
-    const reveal = Math.max(0, Math.min(1, (progress.value - 0.75) / 0.25));
-    return { opacity: reveal, transform: [{ scale: 0.6 + reveal * 0.4 }] };
-  });
-  return (
-    <Animated.View
-      style={[
-        { alignItems: "center", height: RING_SIZE, justifyContent: "center", width: RING_SIZE },
-        style,
-        containerStyle,
-      ]}
-    >
-      <Svg width={RING_SIZE} height={RING_SIZE} style={{ transform: [{ rotate: "-90deg" }] }}>
-        <Circle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={RING_RADIUS}
-          stroke={colors.separator}
-          strokeWidth={RING_STROKE}
-          fill="none"
-        />
-        <AnimatedCircle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={RING_RADIUS}
-          stroke={colors.secondaryLabel}
-          strokeWidth={RING_STROKE}
-          strokeLinecap="round"
-          fill="none"
-          strokeDasharray={RING_CIRCUMFERENCE}
-          animatedProps={dashProps}
-        />
-      </Svg>
-      <Animated.View
-        style={[{ height: RING_SIZE, position: "absolute", width: RING_SIZE }, accentStyle]}
-      >
-        <Svg width={RING_SIZE} height={RING_SIZE} style={{ transform: [{ rotate: "-90deg" }] }}>
-          <AnimatedCircle
-            cx={RING_SIZE / 2}
-            cy={RING_SIZE / 2}
-            r={RING_RADIUS}
-            stroke={colors.accent}
-            strokeWidth={RING_STROKE}
-            strokeLinecap="round"
-            fill="none"
-            strokeDasharray={RING_CIRCUMFERENCE}
-            animatedProps={dashProps}
-          />
-        </Svg>
-      </Animated.View>
-      <Animated.View style={[{ position: "absolute" }, arrowStyle]}>
-        <SymbolView name="arrow.down" tintColor={colors.accent} size={12} accessible={false} />
-      </Animated.View>
-    </Animated.View>
-  );
-}
 
 function NotificationRow({
   item,
@@ -786,9 +501,9 @@ function NotificationRow({
         }}
         style={{
           backgroundColor: colors.surface,
-          gap: 9,
+          gap: space.sm,
           paddingHorizontal: 16,
-          paddingVertical: 14,
+          paddingVertical: space.md,
         }}
       >
         <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 10 }}>
@@ -804,7 +519,7 @@ function NotificationRow({
               width: 8,
             }}
           />
-          <View style={{ flex: 1, gap: 5 }}>
+          <View style={{ flex: 1, gap: space.xxs }}>
             <TitleLine
               align="baseline"
               trailing={
@@ -843,7 +558,7 @@ function NotificationRow({
                 style={{
                   color: colors.secondaryLabel,
                   fontSize: type.compact.fontSize,
-                  lineHeight: 20,
+                  lineHeight: type.compact.lineHeight,
                 }}
               >
                 {body}
@@ -855,7 +570,7 @@ function NotificationRow({
                   backgroundColor: colors.background,
                   borderCurve: "continuous",
                   borderRadius: radius.chip,
-                  gap: 7,
+                  gap: space.sm,
                   padding: 10,
                 }}
               >
@@ -886,7 +601,7 @@ function NotificationRow({
           <SymbolView
             name={expanded ? "chevron.up" : "chevron.down"}
             tintColor={colors.tertiaryLabel}
-            size={14}
+            size={CHEVRON_SIZE}
             accessible={false}
           />
         </View>

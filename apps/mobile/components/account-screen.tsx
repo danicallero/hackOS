@@ -71,7 +71,7 @@ import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountAvatarDrop,
 } from "@/lib/wallet-reveal";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
@@ -397,7 +397,7 @@ function Account() {
                 {me.foodIntoleranceNotes ? (
                   <>
                     <Separator inset={ROW_ICON_INSET} />
-                    <View style={{ gap: 5, padding: 16 }}>
+                    <View style={{ gap: space.xxs, padding: 16 }}>
                       <Text
                         selectable
                         style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}

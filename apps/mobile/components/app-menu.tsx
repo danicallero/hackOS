@@ -40,7 +40,7 @@ import { WindowModal } from "@/components/window-modal";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { colors, motion, radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, motion, radius, space, type } from "@/theme";
 
 export type { MenuAction, MenuComponentRef };
 
@@ -456,7 +456,7 @@ export function MenuPopover({
                     <SymbolView
                       accessible={false}
                       name="chevron.right"
-                      size={13}
+                      size={CHEVRON_SIZE}
                       tintColor={colors.secondaryLabel}
                       weight="semibold"
                     />

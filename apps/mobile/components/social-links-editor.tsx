@@ -18,7 +18,7 @@ import { type SocialKind, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { type NetworkingDraft, SOCIALS_MAX } from "@/lib/networking-profile";
-import { colors, MIN_TARGET, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, MIN_TARGET, space, type } from "@/theme";
 
 const KINDS = ["linkedin", "x", "instagram", "website", "other"] as const;
 type Kind = (typeof KINDS)[number];
@@ -124,14 +124,16 @@ function KindMenu({
 function KindLabel({ text }: { text: string }) {
   const ink = useInk();
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: 3, width: KIND_WIDTH }}>
+    <View
+      style={{ alignItems: "center", flexDirection: "row", gap: space.hair, width: KIND_WIDTH }}
+    >
       <Text numberOfLines={1} style={{ ...type.body, color: ink.label, flexShrink: 1 }}>
         {text}
       </Text>
       <SymbolView
         accessible={false}
         name="chevron.up.chevron.down"
-        size={11}
+        size={CHEVRON_SIZE}
         tintColor={ink.tertiaryLabel}
         weight="semibold"
       />
