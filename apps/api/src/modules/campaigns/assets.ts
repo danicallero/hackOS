@@ -108,12 +108,12 @@ export async function getStoredAsset(actorId: number, params: AssetParams): Prom
 async function findSameUpload(
   client: PoolClient,
   campaignId: number,
-  { storageKey, facts }: ReceivedFile,
+  { retryPrefix, facts }: ReceivedFile,
 ): Promise<CampaignAsset | null> {
-  const { rows } = await client.query<AssetRow>(`${SELECT_ASSET} AND a.storage_key = $2`, [
-    campaignId,
-    storageKey,
-  ]);
+  const { rows } = await client.query<AssetRow>(
+    `${SELECT_ASSET} AND starts_with(a.storage_key, $2)`,
+    [campaignId, retryPrefix],
+  );
   if (!rows[0]) return null;
   if (rows[0].sha256 !== facts.sha256) {
     throw new ConflictError("Idempotency-Key reused with a different file", {
