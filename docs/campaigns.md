@@ -5,9 +5,8 @@ videos, screens and email. The epic is #1420; it has no story of its own. The
 audit follows H53 and account removal follows H54.
 
 Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
-`packages/shared/src/campaigns.ts` and, for audiences, `campaign-audience.ts`.
-Tests: `apps/api/test/campaigns/`. Web:
-`apps/web/src/app/(app)/campaigns/`.
+`packages/shared/src/campaigns.ts` and, for audiences, `campaign-audience.ts`. Tests:
+`apps/api/test/campaigns/`. Web: `apps/web/src/app/(app)/campaigns/`.
 
 ## Shared model
 
@@ -61,7 +60,7 @@ number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |
 |---|---|
-| `name` | Same rule as a campaign's name |
+| `name` | Same rule as a campaign's name. It labels the piece for the team and is in no version, so renaming it saves none |
 | `templateId` | Chosen on creation and never changed: another template takes other fields, so it is another piece |
 | `status` | `active` or `archived`, with the same archive and restore as a campaign. An archived piece keeps its versions and refuses new ones |
 | `latestVersion` | Starts at 1 and grows by one with each save, without gaps |
@@ -130,6 +129,7 @@ hackOS and `generated` for a [rendered piece](#render).
 | `sha256` | Of the stored bytes, which never change. An image with [metadata](#metadata-h54) is cleaned before it is stored |
 | `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
 | `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
+| `madeFrom` | For a generated file, the piece, version, language and format of its render. It is read from the render, not stored, and is null for an uploaded one |
 
 ### Uploading
 
@@ -186,6 +186,26 @@ has the stored type with `nosniff`, a `sandbox` policy and
 address downloads it, so a file never runs as a page of the API's origin. One
 `Range` is supported, for moving through a video.
 
+Those elements cannot send `X-Edition`, so this route, and only this one, also takes the
+edition as `?edition=`, with the same checks (`takesEditionInQuery` in
+`apps/api/src/lib/edition.ts`).
+
+### Downloading several
+
+`GET /api/campaigns/:id/assets/files.zip?ids=7,9` sends up to 50 files and 500 MB in one ZIP
+(`CAMPAIGN_DOWNLOAD_MAX_FILES`, `CAMPAIGN_DOWNLOAD_MAX_MB`; `asset-zip.ts`).
+
+- **All or nothing.** The limits, the campaign, whether each file is still public and whether
+  its object is stored are checked before the first byte. A refusal says which files are at
+  fault in `details.assetIds`; none is ever left out in silence.
+- **Little memory.** Files are read from storage one at a time and stored without
+  compressing, because PNG, JPEG, WebP and MP4 already are.
+- **Leaving stops it.** When the person cancels, storage is not read any more. If storage
+  fails halfway the connection is cut, so the browser reports a failed download instead of
+  saving half a ZIP.
+- **Names.** Every file sits at the top of the ZIP under its own name; a repeated one gets a
+  number, ignoring case because Windows and macOS do.
+
 ### Archiving and deleting
 
 A file that any version of a piece of its campaign uses, even an old one, cannot be
@@ -214,7 +234,7 @@ queued or running --cancel, archive, closed edition--> canceled
 Every language, format and output of the request is checked together, and nothing is
 queued unless all of it can be made. `campaign_render_invalid` lists each problem with its
 language, its part (`language`, `field` or `image`), its name and its reason: `missing`,
-`unknown`, `too_long`, `not_allowed`, `not_found`, `not_image`, `not_uploaded` (a rendered
+`unknown`, `too_long`, `not_allowed`, `not_number`, `not_found`, `not_image`, `not_uploaded` (a rendered
 file cannot be the image of another piece), `too_many_pixels` or `not_public`.
 
 What each template takes comes from `packages/shared/src/campaign-templates.ts`, which the
@@ -816,15 +836,17 @@ Request and response shapes are in `/documentation`.
 | `GET /api/campaigns/:id/pieces` | `campaigns:read` | One page of pieces, newest first, with `total` and no content. Same query as campaigns |
 | `POST /api/campaigns/:id/pieces` | `campaigns:write` | 201 with the piece and its version 1 |
 | `GET /api/campaigns/:id/pieces/:pieceId` | `campaigns:read` | The piece with its latest version |
+| `PATCH /api/campaigns/:id/pieces/:pieceId` | `campaigns:write` | The renamed piece, with the same versions |
 | `GET /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:read` | One page of versions, newest first, with `total` and no content |
 | `GET /api/campaigns/:id/pieces/:pieceId/versions/:number` | `campaigns:read` | One version with its content |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:write` | 201 with the piece and its new version, or 200 when nothing changed |
 | `POST /api/campaigns/:id/pieces/:pieceId/archive` | `campaigns:write` | The archived piece |
 | `POST /api/campaigns/:id/pieces/:pieceId/restore` | `campaigns:write` | The active piece |
-| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns |
+| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns, plus `origin`, `kind` and `q`, which looks in the file name and the piece name |
 | `POST /api/campaigns/:id/assets` | `campaigns:write` | 201 with the uploaded asset |
 | `GET /api/campaigns/:id/assets/:assetId` | `campaigns:read` | The asset's details |
-| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it |
+| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it. `edition` replaces the `X-Edition` header |
+| `GET /api/campaigns/:id/assets/files.zip` | `campaigns:read` | A ZIP with the files in `ids` |
 | `POST /api/campaigns/:id/assets/:assetId/archive` | `campaigns:write` | The archived asset |
 | `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
@@ -858,12 +880,13 @@ Request and response shapes are in `/documentation`.
 | `campaign_archived` | 409 | Editing an archived campaign, or anything inside it |
 | `campaign_piece_not_found` | 404 | The campaign has no such piece |
 | `campaign_piece_version_not_found` | 404 | The piece has no version with that number |
-| `campaign_piece_archived` | 409 | Saving a version of an archived piece |
+| `campaign_piece_archived` | 409 | Renaming an archived piece or saving a version of it |
 | `campaign_piece_changed` | 409 | `basedOn` is not the latest version; `latestVersion` says which one is |
 | `campaign_asset_not_found` | 404 | The campaign has no such asset, or the address of an email image does not work now |
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read |
 | `file_too_large` | 413 | Over the limit of its type; `maxMb` says which one applied |
 | `campaign_asset_in_use` | 409 | Deleting an asset that a version of a piece, or a delivery that is not canceled, uses |
+| `campaign_download_limit` | 400 | A ZIP of more than 50 files or 500 MB; `maxFiles` and `maxMb` |
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
@@ -913,18 +936,110 @@ people for the two steps.
 
 Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
 campaigns a page, newest first, in two views: Active and Archived
-(`?view=archived`). `/campaigns/:id` is the campaign's page: name and dates in
-the side panel, the objective in the main column. Pieces, files and deliveries
-go in that column, as sections under the objective or as views of the record.
+(`?view=archived`). `/campaigns/:id` is the campaign's page, with two views.
+Overview has the name and dates in the side panel, and the objective, the pieces and the
+deliveries in the main column. Files (`?view=files`) is the campaign's library.
 
 `campaigns:write` adds New campaign, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
 read. If someone archives a campaign while another person edits it, the save is
 refused, the text stays in the editor and Restore appears so it can be saved.
 
-There is no search: the API does not have one, and the web would only search the
-page on screen. Changes made in another browser appear when the page is opened
-again; campaigns send no realtime event.
+The list of campaigns has no search: the API does not have one, and the web would only
+search the page on screen. Changes made in another browser appear when the page is
+opened again; only a render that finishes refreshes the open library.
+
+### Files
+
+24 files a page, newest first, active ones unless the filter says otherwise. Search and
+filters (status, type, origin) run in the API. A file opens in a panel with a larger
+preview and its details: for a generated one, the piece, version, language and format.
+
+- **Previews are the files themselves**, because there are no thumbnails. In the grid an
+  image loads when it is about to be seen and a video reads only its start and its index,
+  a few MB at most. The panel plays the video by ranges. Making small versions on upload
+  is the next step if campaigns grow to hundreds of large images.
+- **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
+  again and shows the reason, for example `campaign_name_not_public`. A temporary failure
+  offers Retry.
+- **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
+  are checked before sending. Canceling one reads the list again, because it can be stored already.
+- **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
+  the person changes view and stop, after a warning, when they leave the campaign.
+- **Selection** lasts across pages. One file is downloaded as it is, several as
+  a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
+  refusal can name the files at fault.
+- **Deleting** asks first. If a piece uses the file, the answer offers to archive it.
+
+### Editor of a piece
+
+`/campaigns/:id/pieces/:pieceId` has a form per language and, below it, the files of the
+piece. The form comes from `packages/shared/src/campaign-templates.ts`: a new template needs
+no page. It needs its names in the three languages (`campaignTemplate_`, `campaignField_`,
+`campaignImage_` and `campaignValue_` in `web.json`), and typecheck fails in
+`campaign-template-copy.ts` until they exist. The form follows the order the template declares,
+with the required ones first; a field named after another one, as `item1Detail` after `item1`,
+comes right after it.
+
+- **Saving is not rendering.** A text over its limit, or a required one that is missing, can
+  be saved. When a render is refused, each problem appears in its language, beside its field.
+- **What was written is never lost.** The page only takes a newer version by itself when
+  nothing was changed. After a `campaign_piece_changed` it offers to save one's own version
+  on top, to read the other one, or to discard one's own. After an archive it offers Restore, and
+  after a `campaign_template_changed`, to save with the new template version.
+- **Removing a language** happens at once, with Undo. The Undo goes away when the language is
+  added again or the form starts from another version.
+- **History** only reads. Starting from an old version loads it in the form, unsaved.
+- **Images** are the campaign's active, uploaded ones, or one uploaded there. They are read
+  through the API and shown from memory, because `<img>` cannot send the viewed edition.
+  An upload is canceled when another image is chosen, its language is removed or the form
+  starts from another version, so it never replaces a later choice.
+- **Files** follow `campaign.render.changed` and are read again after a reconnection. They
+  are made from the saved version, so unsaved changes have to be saved first. Asking and
+  canceling need `campaigns:render`; downloading only needs `campaigns:read`.
+
+### Editor of an email
+
+`/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
+share and the preview. A social delivery only shows its files there. Under it goes who
+receives it. Saves send only the languages the person changed, and the audience if they changed
+it, so saving over someone else's edit keeps what only the other person wrote. Of the images, it
+only adds and removes the ones that person did (`rebaseDraft`), and one that a language still
+shows stays.
+
+- **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
+  approval or the name changed just asks to save again. A canceled email cannot be saved, so
+  its text goes to a new one.
+- **An approved email is locked** until Edit, which first says that saving removes the approval.
+  Approve sends the `revision` on screen and waits until everything is saved.
+- **Images** are the campaign's active PNG and JPEG, uploaded or generated. Inserting one asks for
+  its description, writes the `asset:<id>` and attaches the file. One that a language shows cannot be
+  removed.
+- **Removing a language**, here and in a piece, can be undone from its toast, until the text starts
+  again or the editor is left.
+- **Problems** appear in their language, beside their field, until that field is written again.
+  `result_not_public` does not stop the approval: the API answers `campaign_result_not_public` and
+  the editor asks before approving it anyway (H60).
+- **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
+  session and links that go nowhere. It follows the text after a 2.5 second pause, under the
+  API's 30 a minute. The frame cannot read the images of a draft nor the event's font, so the
+  web reads them and writes them in the page.
+- **Dark** shows the email's own dark colors, by replacing its two `color-scheme` rules
+  (`campaign-email-page.ts`). It does not imitate mail apps that change the colors by themselves.
+
+### Sending from the web
+
+- **Recipients** are part of the draft of the email. A group without values, or an audience that
+  only excludes, stays on screen and cannot be saved. The page shows the ranges of
+  `audience/count` two seconds after the last change.
+- **Send test** uses what is saved and says so when there is something unsaved. It starts with the
+  person's own address, and names the addresses that the API refuses by position.
+- **Review and send** appears for `campaigns:send` once the email is approved and nobody is editing
+  it. The button says the exact number, and that number is what it sends as `recipients`. If the API
+  answers that it changed, the list is read again and the person confirms the new one.
+- **After it starts** the email only reads, and its counts are read every 5 seconds until nobody
+  waits. Sending the same thing again starts from a copy, which keeps the audience. If the API no
+  longer accepts that audience, the copy keeps the text and says that it has no recipients.
 
 ## Concurrency and retries
 
@@ -950,8 +1065,8 @@ the same transaction as the change. An entry keeps the status and the names of
 the changed fields, never the name or objective text: a campaign can announce
 something that is not public yet. An edit that changes nothing writes nothing.
 
-Entity `campaign_piece`, actions `created`, `version_saved`, `archived` and
-`restored`. An entry keeps the campaign, the status and the version numbers, never
+Entity `campaign_piece`, actions `created`, `updated` (a new name), `version_saved`,
+`archived` and `restored`. An entry keeps the campaign, the status and the version numbers, never
 the name or the content, which the version history already has.
 
 Entity `campaign_asset`, actions `uploaded`, `archived`, `restored` and `deleted`. An

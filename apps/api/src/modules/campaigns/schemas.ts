@@ -1,6 +1,8 @@
 import { campaignAudienceSchema } from "@hackos/shared/campaign-audience";
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
+  CAMPAIGN_ASSET_KINDS,
+  CAMPAIGN_ASSET_ORIGINS,
   CAMPAIGN_DELIVERY_KINDS,
   CAMPAIGN_DELIVERY_MAX_ITEMS,
   CAMPAIGN_DELIVERY_STATUSES,
@@ -9,6 +11,7 @@ import {
   CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
@@ -61,12 +64,28 @@ export type UpdateCampaignInput = z.infer<typeof updateCampaignBody>;
 export const assetParams = campaignParams.extend({ assetId: campaignParams.shape.id });
 export type AssetParams = z.infer<typeof assetParams>;
 
+export const assetListQuery = campaignListQuery.extend({
+  origin: z.enum(CAMPAIGN_ASSET_ORIGINS).optional(),
+  kind: z.enum(CAMPAIGN_ASSET_KINDS).optional(),
+  q: name.optional(),
+});
+export type AssetListQuery = z.infer<typeof assetListQuery>;
+
+/** `<img>` and `<video>` cannot send the `X-Edition` header. */
+export const assetFileQuery = z.object({ edition: z.string().optional() });
+
+export const assetZipQuery = z.object({
+  ids: z
+    .string()
+    .transform((value) => [...new Set(value.split(",").map(Number))])
+    .pipe(z.array(z.number().int().positive().max(MAX_INT4))),
+});
+
 /**
  * Storage limits, wider than what any template takes: which names, lengths and images are
  * valid is checked against the template when the piece is rendered.
  */
 const MAX_NAMES = 30;
-const MAX_TEXT_LENGTH = 2000;
 
 const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
 
@@ -79,7 +98,7 @@ const storableText = (maxLength: number) =>
       message: "Must not contain null characters or broken emoji",
     });
 
-const fieldText = storableText(MAX_TEXT_LENGTH);
+const fieldText = storableText(CAMPAIGN_PIECE_TEXT_MAX_LENGTH);
 
 const withinNames = (values: object) => Object.keys(values).length <= MAX_NAMES;
 const tooManyNames = { message: `Must not have more than ${MAX_NAMES} names` };
@@ -126,6 +145,8 @@ export const createPieceBody = z
   })
   .strict();
 export type CreatePieceInput = z.infer<typeof createPieceBody>;
+
+export const renamePieceBody = z.object({ name }).strict();
 
 export const savePieceVersionBody = z
   .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })

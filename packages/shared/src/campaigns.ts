@@ -14,6 +14,8 @@ export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
 export const CAMPAIGN_NAME_MAX_LENGTH = 120;
 export const CAMPAIGN_OBJECTIVE_MAX_LENGTH = 2000;
+/** What is stored of a text, wider than what any template draws. */
+export const CAMPAIGN_PIECE_TEXT_MAX_LENGTH = 2000;
 
 export interface Campaign {
   id: number;
@@ -96,12 +98,30 @@ export interface CampaignPieceDetail extends CampaignPiece {
 /** Images keep the limit of every other upload, `UPLOAD_MAX_MB`. */
 export const CAMPAIGN_VIDEO_MAX_MB = 100;
 
+/** What one ZIP of a campaign's files can carry. */
+export const CAMPAIGN_DOWNLOAD_MAX_FILES = 50;
+export const CAMPAIGN_DOWNLOAD_MAX_MB = 500;
+
+export const CAMPAIGN_ASSET_ORIGINS = ["uploaded", "generated"] as const;
+export const CAMPAIGN_ASSET_KINDS = ["image", "video"] as const;
+
+/** The render a generated file comes from. */
+export interface CampaignAssetSource {
+  pieceId: number;
+  pieceName: string;
+  version: number;
+  language: Language;
+  format: CampaignFormatId;
+}
+
 export interface CampaignAsset {
   id: number;
   campaignId: number;
   /** Made outside hackOS and uploaded, or rendered from a piece. */
-  origin: "uploaded" | "generated";
-  kind: "image" | "video";
+  origin: (typeof CAMPAIGN_ASSET_ORIGINS)[number];
+  /** Null for an uploaded file. */
+  madeFrom: CampaignAssetSource | null;
+  kind: (typeof CAMPAIGN_ASSET_KINDS)[number];
   mimeType: string;
   sizeBytes: number;
   /** In pixels, as it is seen: a turned photo or video has them already swapped. */
@@ -204,6 +224,8 @@ export interface CampaignDelivery {
     /** The approver confirmed it goes out although it tells a result that was not public (H60). */
     unpublishedResult: boolean;
   } | null;
+  /** Null until its send starts. From then on the delivery does not change any more. */
+  send: Pick<CampaignSend, "status" | "startedAt"> | null;
   createdAt: string;
   updatedAt: string;
   /** The last time somebody scheduled it, whatever came of it. Null when nobody did. */
@@ -411,8 +433,6 @@ export interface CampaignDeliveryDetail extends CampaignDelivery {
   email?: CampaignEmail;
   /** Only in an email: who it is for, or null while nobody chose. */
   audience?: CampaignAudience | null;
-  /** Null until its send starts. From then on the delivery does not change any more. */
-  send: Pick<CampaignSend, "status" | "startedAt"> | null;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
 }
