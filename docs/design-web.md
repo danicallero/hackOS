@@ -842,7 +842,8 @@ The `EmptyState` and `PageState` contract is in
   `components/common/sticky-top.tsx`) and publishes its measured height. Anything
   else that sticks to the top there starts at `--sticky-top-offset`
   (`styles/surfaces.css`), which is 0 where the header does not stay; at `top-0` it
-  would end up under it. Over a `HeroBackdrop` the bar is a blurred wash. A header
+  would end up under it. Over a `HeroBackdrop` the bar is a
+  blurred wash that fills the window, passes under the sidebar and fades out at the bottom. A header
   that also holds the record's own data passes `stays={false}`.
 - An empty state adds an action only when the page has no other way out (#299).
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original

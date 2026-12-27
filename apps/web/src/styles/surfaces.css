@@ -128,10 +128,20 @@ html {
     }
   }
 
-  /* Over a tint or an image, a wash of the canvas shows what is behind instead of a band. */
+  /* Over a tint or an image, a wash of the canvas shows what is behind instead of a band. The tint
+     fills the window, so the wash does too and fades out: any edge of its own reads as a box. */
   [data-app-main] [data-hero-content][data-sticky-top]::before {
+    position: fixed;
+    inset: 0 0 auto;
+    height: calc(var(--sticky-top-offset) + 1.5rem);
     background: color-mix(in srgb, var(--background) 70%, transparent);
     backdrop-filter: blur(24px);
+    mask-image: linear-gradient(to top, transparent, #000 1.5rem);
+  }
+
+  /* The wash passes under the sidebar, as the tint does. */
+  body:has([data-hero-content][data-sticky-top]) [data-slot="sidebar-container"] {
+    z-index: calc(var(--z-nav) + 1);
   }
 }
 
