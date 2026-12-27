@@ -232,7 +232,7 @@ export interface PublicationResult {
   url?: string | null;
 }
 
-const AUDITED = new Set<CampaignPublicationStatus>(["accepted", "published", "failed", "unknown"]);
+const AUDITED = ["accepted", "published", "failed", "unknown"] as const;
 
 /** Gives the publication back with what was learned. False, and nothing done, if it is not the caller's. */
 export async function release(
@@ -263,13 +263,14 @@ export async function release(
     ],
   );
   if (!rows[0]) return false;
-  if (status === claim.status || !AUDITED.has(status)) return true;
+  const audited = AUDITED.find((candidate) => candidate === status);
+  if (status === claim.status || !audited) return true;
   await audit(client, {
     actorId: null,
     source: "system",
     entityType: "campaign_delivery",
     entityId: claim.deliveryId,
-    action: `publication_${status}`,
+    action: `publication_${audited}`,
     after: {
       ...{ campaignId: rows[0].campaign_id, publicationId: claim.id, revision: claim.revision },
       ...(error && { reason: error }),
