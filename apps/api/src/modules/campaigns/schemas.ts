@@ -228,4 +228,7 @@ export type PreviewEmailInput = z.infer<typeof previewEmailBody>;
 
 export const emailImageParams = z.object({ token: z.string().max(100) });
 
-export const approveDeliveryBody = z.object({ revision }).strict();
+export const approveDeliveryBody = z
+  .object({ revision, confirmUnpublishedResult: z.boolean().optional() })
+  .strict();
+export type ApproveDeliveryInput = z.infer<typeof approveDeliveryBody>;

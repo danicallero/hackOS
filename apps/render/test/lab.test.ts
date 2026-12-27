@@ -224,8 +224,10 @@ describe("who can use the lab", () => {
   it("answers only on this computer, to its own page", async () => {
     const { host, port } = new URL(lab.url);
     expect(host).toBe(`127.0.0.1:${port}`);
-    // Another address of this computer: a server listening on all of them would answer.
-    await expect(fetch(`http://127.0.0.2:${port}/`)).rejects.toThrow("fetch failed");
+    // Another address of this computer: a server listening on all of them would answer. Linux
+    // refuses it at once and macOS never answers.
+    const elsewhere = fetch(`http://127.0.0.2:${port}/`, { signal: AbortSignal.timeout(1000) });
+    await expect(elsewhere).rejects.toThrow(/fetch failed|timeout/);
     expect(await raw("/", { Host: host })).toBe(200);
     expect(await raw("/", { Host: `localhost:${port}` })).toBe(200);
     expect(await raw("/", { Host: `lab.example.com:${port}` })).toBe(403);

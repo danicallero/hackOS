@@ -503,6 +503,31 @@ describe("deliveries out of reach (H54, #1420)", () => {
     expect(rows).toEqual([{ created_by: null, approved_by: null }]);
   });
 
+  it("forgets the stored answers that name whoever removes their account", async () => {
+    const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
+    const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const { headers, approver, approverHeaders, path } = await withDraft();
+    await pool.query("UPDATE users SET name = 'Noa', surname = 'Example' WHERE id = $1", [
+      approver,
+    ]);
+    await approve(approverHeaders, path);
+    const answers = async () =>
+      (await pool.query("SELECT key FROM idempotency_keys WHERE key LIKE 'kept-%' ORDER BY key"))
+        .rows;
+    const app = await getApp();
+    const repeat = (key: string, name: string) =>
+      app.inject({
+        ...{ method: "PATCH", url: `/api/campaigns${path}` },
+        headers: { ...headers, "idempotency-key": key },
+        payload: { basedOn: 2, name },
+      });
+    expect((await repeat("kept-with-name", "Post")).json().approval.by.name).toBe("Noa");
+    expect((await repeat("kept-without", "Changed")).json().approval).toBeNull();
+    expect(await answers()).toHaveLength(2);
+    await runAccountRemoval({ targetId: approver, actorId: admin, source: "admin" });
+    expect(await answers()).toEqual([{ key: "kept-without" }]);
+  });
+
   it("deletes a review account's approved delivery with its campaign and files", async () => {
     const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
     const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);

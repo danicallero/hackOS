@@ -43,8 +43,8 @@ export function deliveryWorld(getApp: ReturnType<typeof useTestApp>) {
     return { approver, approverHeaders: asUser(approver) };
   }
 
-  const approve = (headers: Headers, path: string, revision = 1) =>
-    call(headers, "POST", `${path}/approve`, { revision });
+  const approve = (headers: Headers, path: string, revision = 1, confirm: object = {}) =>
+    call(headers, "POST", `${path}/approve`, { revision, ...confirm });
 
   /** A draft with one uploaded file. */
   async function withDraft() {

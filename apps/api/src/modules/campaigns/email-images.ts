@@ -7,7 +7,7 @@ import { pool } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { getRequestContext, runWithRequestContext } from "../../runtime/request-context.js";
 import { findAsset, type StoredAsset } from "./assets.js";
-import { isStillPublic } from "./renders.js";
+import { unpublishedFactsOf } from "./renders.js";
 
 /** Outlook for Windows shows neither WebP nor video. */
 const EXTENSIONS = new Map([
@@ -76,7 +76,7 @@ async function publicImage({ deliveryId, assetId }: ImageOfEmail): Promise<Store
   return runWithRequestContext({ ...getRequestContext(), edition: pinned.event_key }, async () => {
     const { asset, storageKey } = await findAsset(pool, { id: pinned.campaign_id, assetId });
     const extension = EXTENSIONS.get(asset.mimeType);
-    if (!extension || !(await isStillPublic(pool, asset))) return null;
+    if (!extension || (await unpublishedFactsOf(pool, asset)).length > 0) return null;
     // The name somebody gave the file is internal.
     return { storageKey, asset: { ...asset, fileName: `image.${extension}` } };
   });

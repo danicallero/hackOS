@@ -229,7 +229,7 @@ describe("the images of an email (H18, H60, #1420)", () => {
     await publishWinners(false);
     await expectHidden(url);
     await expect(sent(deliveryId)).rejects.toMatchObject({
-      details: { problems: [{ assetId: made, reason: "not_public" }] },
+      details: { problems: [{ assetId: made, reason: "result_not_public" }] },
     });
   });
 
