@@ -671,7 +671,7 @@ function NotificationChoices({
           />
         </Section>
       )}
-      <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
+      <Section title={t("emailLabel")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
             {position > 0 ? <Separator /> : null}

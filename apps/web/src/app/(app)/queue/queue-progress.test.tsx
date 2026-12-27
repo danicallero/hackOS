@@ -70,7 +70,7 @@ describe("how far each queue has got (H40, H46)", () => {
     await screen.shows("4/12");
     screen.net.reply("GET /api/queue/groups", () => new Response("{}", { status: 500 }));
     screen.net.emit(REALTIME_SCOPES.QUEUE, EVENTS.QUEUE_ENTRY_CHANGED);
-    await screen.shows("Something went wrong on our side");
+    await screen.shows("Server error");
     expect(cells(1200).map(seen)).toEqual(["4/12"]);
     wide.mockRestore();
   });

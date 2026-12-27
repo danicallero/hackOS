@@ -92,7 +92,7 @@
         },
         "rejected": {
           "subject": "Sobre tu solicitud de {{applicationName}} para {{eventName}}",
-          "body": "Hola {{name}},\n\nLamentablemente, tu solicitud de {{applicationName}} para {{eventName}} no ha sido seleccionada en esta ocasión. Sabemos que no es la noticia que esperabas.{{rejectionDetails}}\n\nGracias por tu interés y por el tiempo que has dedicado a tu solicitud. Esperamos verte en próximas ediciones.\n\nUn saludo,\nEl equipo de {{eventName}}"
+          "body": "Hola {{name}},\n\nTu solicitud de {{applicationName}} para {{eventName}} no ha sido seleccionada.{{rejectionDetails}}\n\nGracias por presentarla.\n\nEl equipo de {{eventName}}"
         },
         "rejectionDetails": "\n\nMotivo: {{reason}}",
         "confirmationDetails": "\n\n{{deadlineNotice}}\n\n[Confirmar mi plaza]({{confirmUrl}})\n\nSi no puedes asistir, puedes renunciar a tu plaza:\n\n[Renunciar a mi plaza]({{declineUrl}})\n\nSi pasa el plazo sin que confirmes, la plaza se liberará automáticamente.",
@@ -104,7 +104,7 @@
       },
       "draftReminder2": {
         "subject": "Recordatorio: presenta tu solicitud de {{applicationName}}",
-        "body": "Hola {{name}}:\n\nTe recordamos que tu solicitud para {{applicationName}} en {{eventName}} sigue como borrador.\n\nSi no la presentas, no podremos evaluarla y no podrás participar en {{eventName}}.\n\n[Presentar mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
+        "body": "Hola {{name}}:\n\nTu solicitud para {{applicationName}} en {{eventName}} sigue como borrador. Si no la presentas, no podrás participar.\n\n[Presentar mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
       },
       "draftReminder3": {
         "subject": "Tu solicitud de {{applicationName}} sigue sin presentar",
@@ -116,7 +116,7 @@
       },
       "waitlisted": {
         "subject": "Estás en la lista de reserva de {{applicationName}}",
-        "body": "Hola {{name}}:\n\n¡Muchísimas gracias por apuntarte a {{applicationName}} para {{eventName}}! De verdad, nos hace mucha ilusión que tanta gente quiera ser parte de esto.\n\nTe lo contamos sin rodeos: las plazas ya están todas ocupadas y, por desgracia, físicamente no podemos albergar a más gente este año. Por eso tu solicitud ha quedado en lista de reserva.\n\nSi se liberase alguna plaza, es posible que te avisemos, pero no cuentes con ello: lo más probable es que esta vez no pueda ser.\n\nEso sí, el año que viene te esperamos con los brazos abiertos. Apúntate cuanto antes y cuéntanos bien quién eres y qué quieres hacer: cuanto mejor te vendas, más opciones tendrás.\n\nGracias otra vez por tu interés. ¡Nos vemos pronto!\n\n[Ver mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
+        "body": "Hola {{name}}:\n\nLas plazas de {{applicationName}} para {{eventName}} están completas y tu solicitud está en lista de reserva. Si se libera una plaza, puede que te avisemos, pero es poco probable.\n\n[Ver mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
       },
       "confirmationReminder": {
         "subject": "Confirma tu plaza en {{eventName}}",
@@ -142,7 +142,7 @@
     "schedule": {
       "reminder": {
         "subject": "Recordatorio: {{title}}",
-        "body": "Hola,\n\n{{title}} empieza a las {{startsAtLabel}}.{{locationLine}}\n\n¡Nos vemos allí!",
+        "body": "Hola,\n\n{{title}} empieza a las {{startsAtLabel}}.{{locationLine}}",
         "location": "Lugar: {{location}}"
       }
     },

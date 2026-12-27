@@ -147,7 +147,6 @@ export function LiveSettings({
               })
             }
           />
-          <p className="text-muted-foreground text-sm">{t("liveScheduleRowsHint")}</p>
         </div>
       </BlockToggle>
 

@@ -66,7 +66,6 @@ export default function CompanyTagPage() {
             title={t("companyTagSignInTitle")}
             description={t("companyTagSignInBody")}
             contentClassName="flex flex-col gap-3"
-            footer={<p className="text-muted-foreground px-6 text-sm">{t("companyTagAppHint")}</p>}
           >
             <LinkButton className="w-full" href={withReturnPath("/login", path)}>
               {t("signIn")}

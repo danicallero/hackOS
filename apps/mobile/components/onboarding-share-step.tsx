@@ -297,7 +297,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
   switch (part) {
     case "name":
       return (
-        <GuidePage key={part} {...question} title="shareNameTitle" lead="shareNameLead">
+        <GuidePage key={part} {...question} title="shareNameTitle">
           <SharedCard
             entry={entry}
             // The photo is saved apart, so it would show at once where the stored one does.
@@ -349,7 +349,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
       );
     case "link":
       return (
-        <GuidePage key={part} {...question} title="shareLinkTitle" lead="shareLinkLead">
+        <GuidePage key={part} {...question} title="shareLinkTitle">
           <LinkQuestion
             draft={draft}
             invalid={invalidLinks}

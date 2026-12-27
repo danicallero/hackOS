@@ -303,9 +303,7 @@ export function OnboardingFlow() {
     decide: (action, leaveFor) => void decide(step.step, action, leaveFor),
   };
   const lead =
-    step.step === "completion" && stillOpen(data).length === 0
-      ? "onboardingCompletionBody"
-      : STEP_LEADS[step.step];
+    step.step === "completion" && stillOpen(data).length === 0 ? undefined : STEP_LEADS[step.step];
   const position = steps.findIndex((item) => item.step === step.step);
   const previous = position > 0 ? steps[position - 1].step : null;
   const index = parts && part ? parts.indexOf(part) : 0;

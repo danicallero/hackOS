@@ -92,7 +92,7 @@
         },
         "rejected": {
           "subject": "Sobre a túa solicitude de {{applicationName}} para {{eventName}}",
-          "body": "Ola {{name}},\n\nLamentablemente, a túa solicitude de {{applicationName}} para {{eventName}} non foi seleccionada nesta ocasión. Sabemos que non é a nova que agardabas.{{rejectionDetails}}\n\nGrazas polo teu interese e polo tempo que dedicaches á túa solicitude. Agardamos verte en próximas edicións.\n\nUn saúdo,\nO equipo de {{eventName}}"
+          "body": "Ola {{name}},\n\nA túa solicitude de {{applicationName}} para {{eventName}} non foi seleccionada.{{rejectionDetails}}\n\nGrazas por presentala.\n\nO equipo de {{eventName}}"
         },
         "rejectionDetails": "\n\nMotivo: {{reason}}",
         "confirmationDetails": "\n\n{{deadlineNotice}}\n\n[Confirmar a miña praza]({{confirmUrl}})\n\nSe non podes asistir, podes renunciar á túa praza:\n\n[Renunciar á miña praza]({{declineUrl}})\n\nSe pasa o prazo sen que confirmes, a praza liberarase automaticamente.",
@@ -104,7 +104,7 @@
       },
       "draftReminder2": {
         "subject": "Lembrete: presenta a túa solicitude de {{applicationName}}",
-        "body": "Ola {{name}}:\n\nLembrámosche que a túa solicitude para {{applicationName}} en {{eventName}} segue como borrador.\n\nSe non a presentas, non poderemos avaliala e non poderás participar en {{eventName}}.\n\n[Presentar a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
+        "body": "Ola {{name}}:\n\nA túa solicitude para {{applicationName}} en {{eventName}} segue como borrador. Se non a presentas, non poderás participar.\n\n[Presentar a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
       },
       "draftReminder3": {
         "subject": "A túa solicitude de {{applicationName}} segue sen presentar",
@@ -116,7 +116,7 @@
       },
       "waitlisted": {
         "subject": "Estás na lista de reserva de {{applicationName}}",
-        "body": "Ola {{name}}:\n\nMoitísimas grazas por apuntarte a {{applicationName}} para {{eventName}}! De verdade, témonos moita ilusión de que tanta xente queira ser parte disto.\n\nContámosllo sen rodeos: as prazas xa están todas ocupadas e, por desgraza, fisicamente non podemos acoller a máis xente este ano. Por iso a túa solicitude quedou en lista de reserva.\n\nSe se liberase algunha praza, é posible que che avisemos, pero non contes con iso: o máis probable é que esta vez non poida ser.\n\nEso si, o ano que vén agardámoste cos brazos abertos. Apúntate canto antes e cóntanos ben quen es e que queres facer: canto mellor te vendas, máis opcións terás.\n\nGrazas outra vez polo teu interese. Vémonos pronto!\n\n[Ver a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
+        "body": "Ola {{name}}:\n\nAs prazas de {{applicationName}} para {{eventName}} están completas e a túa solicitude está en lista de reserva. Se se libera unha praza, pode que che avisemos, pero é pouco probable.\n\n[Ver a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
       },
       "confirmationReminder": {
         "subject": "Confirma a túa praza en {{eventName}}",
@@ -142,7 +142,7 @@
     "schedule": {
       "reminder": {
         "subject": "Lembranza: {{title}}",
-        "body": "Ola,\n\n{{title}} comeza ás {{startsAtLabel}}.{{locationLine}}\n\nVémonos alí!",
+        "body": "Ola,\n\n{{title}} comeza ás {{startsAtLabel}}.{{locationLine}}",
         "location": "Lugar: {{location}}"
       }
     },
@@ -187,7 +187,7 @@
     "queue": {
       "precall": {
         "title": "Preparádevos: chamarémosvos axiña",
-        "body": "Aínda non vaiades á sala. Chamaremos ao equipo {{teamName}} para {{challengeName}} en uns {{etaMinutes}} minutos."
+        "body": "Aínda non vaiades á sala. Chamaremos ao equipo {{teamName}} para {{challengeName}} nuns {{etaMinutes}} minutos."
       },
       "staff": {
         "enter": {

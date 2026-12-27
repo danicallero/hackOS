@@ -649,7 +649,6 @@ export default function MyApplicationDetailPage() {
         <Celebration
           art="ship"
           title={t("applicationSubmittedTitle")}
-          description={t("applicationSubmittedShore")}
           onDone={() => setJustSubmitted(false)}
         />
       )}
