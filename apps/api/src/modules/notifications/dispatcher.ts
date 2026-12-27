@@ -4,6 +4,7 @@ import { withTransaction } from "../../db/pool.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { notificationDispatchTotal } from "../../runtime/metrics.js";
 import { type Delivery, type OutboxRow, prepareDelivery } from "./channels/index.js";
+import { EMAIL_TEST_CATEGORY } from "./email-senders.js";
 import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
 
 /**
@@ -15,9 +16,13 @@ import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
  *
  * Failures back off exponentially and are parked as `failed` (never deleted) after MAX_ATTEMPTS or on
  * a PermanentDispatchError; SupersededDispatchError parks as `superseded` (H51).
+ *
+ * Tests of a campaign email have a lane of their own (#1420): their images travel inside the message,
+ * so a few of them can hold a relay for minutes while account and queue messages have to leave at once.
  */
 
 const QUEUE_NAME = "notifications-outbox";
+const TEST_QUEUE_NAME = "notifications-email-tests";
 const MAX_ATTEMPTS = 8;
 const BASE_DELAY_MS = 30_000;
 const MAX_DELAY_MS = 30 * 60_000;
@@ -43,15 +48,23 @@ type LeasedRow = OutboxRow & { leased_until: string };
 
 const ACTIVE_USER = "u.account_state = 'active'";
 
+type Lane = "operational" | "tests";
+
+const LANE_SQL: Record<Lane, string> = {
+  operational: `o.category <> '${EMAIL_TEST_CATEGORY}'`,
+  tests: `o.category = '${EMAIL_TEST_CATEGORY}'`,
+};
+
 // Account removal locks the user before deleting its outbox rows, so claiming a row first would
 // deadlock against it. The candidate read is unlocked; the row is claimed under the user lock.
 // Rows of an account being removed stay unclaimed: its removal deletes them (H54).
-async function claimNextRow(client: PoolClient): Promise<LeasedRow | null> {
+async function claimNextRow(client: PoolClient, lane: Lane): Promise<LeasedRow | null> {
   const { rows: candidates } = await client.query<{ id: number; user_id: number }>(
     `SELECT o.id, o.user_id
        FROM notification_outbox o
        JOIN users u ON u.id = o.user_id
-      WHERE o.status = 'queued' AND o.next_attempt_at <= now() AND ${ACTIVE_USER}
+      WHERE o.status = 'queued' AND o.next_attempt_at <= now() AND ${LANE_SQL[lane]}
+        AND ${ACTIVE_USER}
       ORDER BY o.id
       LIMIT 100`,
   );
@@ -128,8 +141,8 @@ async function recordDispatchFailure(
 
 type Claim = { row: LeasedRow; deliver: Delivery };
 
-async function claimAndPrepare(client: PoolClient): Promise<Claim | RowOutcome | null> {
-  const row = await claimNextRow(client);
+async function claimAndPrepare(client: PoolClient, lane: Lane): Promise<Claim | RowOutcome | null> {
+  const row = await claimNextRow(client, lane);
   if (!row) return null;
   await client.query("SAVEPOINT prepare");
   try {
@@ -155,8 +168,8 @@ async function settle(row: LeasedRow, record: (client: PoolClient) => Promise<vo
  * Commits per row so a crash repeats at most the in-flight row, however large the batch is
  * (docs/big-event-readiness.md).
  */
-async function claimAndDispatchOne(): Promise<RowOutcome | null> {
-  const claim = await withTransaction(claimAndPrepare);
+async function claimAndDispatchOne(lane: Lane): Promise<RowOutcome | null> {
+  const claim = await withTransaction((client) => claimAndPrepare(client, lane));
   if (claim === null || typeof claim === "string") return claim;
   const { row, deliver } = claim;
   try {
@@ -179,12 +192,11 @@ async function claimAndDispatchOne(): Promise<RowOutcome | null> {
   return "sent";
 }
 
-/** Exported so tests do not wait on BullMQ repeat timing. */
-export async function drainOutboxOnce(batchSize = 100): Promise<DrainResult> {
+async function drain(lane: Lane, batchSize: number): Promise<DrainResult> {
   const result: DrainResult = { claimed: 0, sent: 0, failed: 0, parked: 0, superseded: 0 };
 
   for (let i = 0; i < batchSize; i += 1) {
-    const outcome = await claimAndDispatchOne();
+    const outcome = await claimAndDispatchOne(lane);
     if (!outcome) break;
     result.claimed += 1;
     result[outcome] += 1;
@@ -193,16 +205,27 @@ export async function drainOutboxOnce(batchSize = 100): Promise<DrainResult> {
   return result;
 }
 
+/** Exported, like the next one, so tests do not wait on BullMQ repeat timing. */
+export const drainOutboxOnce = (batchSize = 100) => drain("operational", batchSize);
+
+export const drainEmailTestsOnce = (batchSize = 100) => drain("tests", batchSize);
+
 registerWorker(QUEUE_NAME, async () => {
   await drainOutboxOnce(config.NOTIFICATION_OUTBOX_BATCH_SIZE);
+});
+
+registerWorker(TEST_QUEUE_NAME, async () => {
+  await drainEmailTestsOnce(config.NOTIFICATION_OUTBOX_BATCH_SIZE);
 });
 
 /** Not scheduled in tests. */
 export async function scheduleOutboxDispatcher(): Promise<void> {
   if (config.isTest) return;
-  await getQueue(QUEUE_NAME).add(
-    QUEUE_NAME,
-    {},
-    { repeat: { every: 5_000 }, jobId: QUEUE_NAME, removeOnComplete: true, removeOnFail: true },
-  );
+  for (const name of [QUEUE_NAME, TEST_QUEUE_NAME]) {
+    await getQueue(name).add(
+      name,
+      {},
+      { repeat: { every: 5_000 }, jobId: name, removeOnComplete: true, removeOnFail: true },
+    );
+  }
 }

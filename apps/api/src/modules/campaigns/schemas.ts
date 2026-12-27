@@ -5,6 +5,7 @@ import {
   CAMPAIGN_DELIVERY_STATUSES,
   CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
   CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
+  CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_RENDER_STATUSES,
@@ -225,6 +226,17 @@ export const previewEmailBody = z
   })
   .strict();
 export type PreviewEmailInput = z.infer<typeof previewEmailBody>;
+
+export const emailTestBody = z
+  .object({
+    to: z
+      .array(z.string().trim().max(254).pipe(z.email()))
+      .min(1)
+      .max(CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS),
+    languages: someOf(LANGS),
+  })
+  .strict();
+export type EmailTestInput = z.infer<typeof emailTestBody>;
 
 export const emailImageParams = z.object({ token: z.string().max(100) });
 

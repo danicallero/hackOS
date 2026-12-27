@@ -17,6 +17,9 @@ const EXTENSIONS = new Map([
 
 export const worksInEmail = ({ mimeType }: CampaignAsset) => EXTENSIONS.has(mimeType);
 
+/** The name somebody gave the file is internal. */
+export const emailImageName = ({ mimeType }: CampaignAsset) => `image.${EXTENSIONS.get(mimeType)}`;
+
 /** Its key is derived for this purpose alone, so no other token passes as one. */
 function signature(image: string): Buffer {
   const key = createHmac("sha256", config.BETTER_AUTH_SECRET)
@@ -79,12 +82,10 @@ async function publicImage({ deliveryId, assetId }: ImageOfEmail): Promise<Store
   if (!pinned) return null;
   return runWithRequestContext({ ...getRequestContext(), edition: pinned.event_key }, async () => {
     const { asset, storageKey } = await findAsset(pool, { id: pinned.campaign_id, assetId });
-    const extension = EXTENSIONS.get(asset.mimeType);
     const isHidden = (await unpublishedFactsOf(pool, asset)).some(
       (fact) => fact !== "winners" || !pinned.approved_unpublished_result,
     );
-    if (!extension || isHidden) return null;
-    // The name somebody gave the file is internal.
-    return { storageKey, asset: { ...asset, fileName: `image.${extension}` } };
+    if (!worksInEmail(asset) || isHidden) return null;
+    return { storageKey, asset: { ...asset, fileName: emailImageName(asset) } };
   });
 }

@@ -77,7 +77,7 @@ const notFound = () =>
 
 const tellsHiddenResult = ({ reason }: CampaignDeliveryProblem) => reason === "result_not_public";
 
-async function findDelivery(
+export async function findDelivery(
   db: Queryable,
   { id: campaignId, deliveryId }: DeliveryParams,
 ): Promise<CampaignDeliveryDetail> {
@@ -192,7 +192,7 @@ async function writeDelivery(
   );
 }
 
-function assertNotCanceled({ status }: CampaignDelivery): void {
+export function assertNotCanceled({ status }: CampaignDelivery): void {
   if (status === "canceled") {
     throw new ConflictError("Delivery is canceled", {
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_CANCELED,

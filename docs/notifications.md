@@ -126,7 +126,7 @@ reminders) use `notifyMany(client, items)`: identical per-item semantics, but
 every step (user `FOR SHARE` lock, fixture/actor scope, channel resolution,
 inbox rendering, outbox insert) is one set-based query for the whole batch, so
 cost no longer grows per recipient. `notify()` is `notifyMany` with one item.
-Two background workers do the actual work:
+Three background workers do the actual work:
 
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
   outbox rows with `FOR UPDATE SKIP LOCKED`, dispatches per channel
@@ -136,6 +136,9 @@ Two background workers do the actual work:
   so a slow provider blocks neither new notices for that person nor the database. A `queue` push or email whose turn has moved on is marked
   `superseded`; an email or push with an unknown template and no subject/body,
   or an address the relay rejects with 5xx, is parked as `failed` at once.
+- `notifications-email-tests` (`dispatcher.ts`, every 5s) does the same with the
+  tests of campaign emails (category `campaign.test`), which `notifications-outbox`
+  leaves alone (#1420).
 - `announcements-publisher` (`announcements-publisher.ts`, every 15s) polls
   announcements whose visibility window just opened and haven't fanned out
   yet, and fans them out — the counterpart to the immediate fan-out that
@@ -420,7 +423,11 @@ change, update the record in the same commit:
 
 `renderRichEmail({ subject, preheader, body }, language)` in
 `notifications/rich-email.ts` returns the same `{ subject, html, text }` as a
-template, inside the same wrapper. Nothing sends it yet. Two optional parts belong
+template, inside the same wrapper. Only the [test of a campaign email](./campaigns.md#test-send)
+sends it today: its outbox rows (`campaign.test`) name the delivery instead of a template of
+`email.json`, the campaigns module registers who makes them with `registerEmailSender`
+(`email-senders.ts`), and `sendRenderedEmail` in `channels/email.ts` sends the result from the notices
+sender. Two optional parts belong
 to one person: `greeting`, a line before the body, and `unsubscribeUrl`, a link in
 the footer that only promotional mail may have (H51).
 

@@ -322,7 +322,7 @@ export const AUDIT_EVENTS = {
   campaign_render: { area: "campaigns", actions: ["requested", "canceled"] },
   campaign_delivery: {
     area: "campaigns",
-    actions: ["created", "updated", "approved", "approval_withdrawn", "canceled"],
+    actions: ["created", "updated", "approved", "approval_withdrawn", "canceled", "test_requested"],
   },
   attendance_certificate: {
     area: "certificates",

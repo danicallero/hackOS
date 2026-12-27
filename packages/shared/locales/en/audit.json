@@ -580,7 +580,8 @@
       "updated": "{actor} edited the delivery {thing}",
       "approved": "{actor} approved the delivery {thing}",
       "approval_withdrawn": "{actor} withdrew the approval of the delivery {thing}",
-      "canceled": "{actor} canceled the delivery {thing}"
+      "canceled": "{actor} canceled the delivery {thing}",
+      "test_requested": "{actor} sent a test of the email {thing}"
     }
   },
   "self": {

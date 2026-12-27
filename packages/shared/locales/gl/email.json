@@ -2,6 +2,7 @@
   "mail": {
     "footer": "Se non esperabas este correo, podes ignoralo e non premer ningunha ligazón.\n\nEsta é unha mensaxe automática.\nPara contactar coa organización, escribe a {{contactEmail}}.",
     "unsubscribe": "Deixar de recibir correo promocional",
+    "testSubject": "[Proba] {{subject}}",
     "event": {
       "reminder": {
         "subject": "A túa entrada para {{eventName}}",
