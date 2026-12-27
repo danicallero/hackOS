@@ -2,6 +2,7 @@
 
 import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { EmptyState } from "@/components/common/empty-state";
+import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { LANGS } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +77,8 @@ import {
   type ScheduleSpeaker,
   type ScheduleTranslations,
 } from "@/lib/logistics";
-import type { RsvpKind } from "@/lib/rsvp";
+import type { RsvpKind, RsvpSettings } from "@/lib/rsvp";
+import { invalidateServerState } from "@/lib/server-state";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
@@ -343,6 +345,7 @@ export function ScheduleFormModal({
   const focusTarget = useRef<string | null>(null);
   const [rsvpEnabled, setRsvpEnabled] = useState(false);
   const [rsvpRoleIds, setRsvpRoleIds] = useState<number[]>([]);
+  const offerTranslations = useOfferTranslations();
   const [rsvpController, setRsvpController] = useState<RsvpSaveController | null>(null);
   // H50
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
@@ -443,9 +446,10 @@ export function ScheduleFormModal({
       if (!scheduleId && Object.keys(prepared.translations).length > 0) {
         result = await logisticsApi.saveScheduleTranslations(result.id, prepared.translations);
       }
+      let savedRsvp: RsvpSettings | null = null;
       if (rsvpController?.dirty) {
         try {
-          await rsvpController.save();
+          savedRsvp = await rsvpController.save();
         } catch (err) {
           toast.error(
             apiErrorText(err, t, t("couldNotSaveRsvpSettings")),
@@ -454,6 +458,14 @@ export function ScheduleFormModal({
         }
       }
       onSaved?.(result);
+      if (savedRsvp?.enabled) {
+        offerTranslations({
+          type: "rsvp",
+          id: savedRsvp.activityId,
+          content: { name: savedRsvp.nameI18n, description: savedRsvp.descriptionI18n },
+          onApproved: () => invalidateServerState(["schedule", "rsvp", scheduleId]),
+        });
+      }
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastSaveActivity"));
     } finally {
