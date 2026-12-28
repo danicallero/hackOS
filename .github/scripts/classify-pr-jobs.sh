@@ -35,7 +35,7 @@ while IFS= read -r path; do
       ;;
     # Documentation, plans, deployment files and other workflows are checked by
     # lint and the deployment tests, which always run.
-    docs/*|*.md|deploy/*|infra/*|docker-compose.yml|.claude/*|.github/*|LICENSE.md|google-wallet-event-ticket.json)
+    docs/*|*.md|deploy/*|infra/*|docker-compose.yml|.claude/*|.github/*|LICENSE.md)
       ;;
     *)
       all
