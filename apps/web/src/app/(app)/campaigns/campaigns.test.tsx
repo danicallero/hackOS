@@ -245,7 +245,7 @@ describe("campaign page (#1420)", () => {
     patch.mockRejectedValueOnce(refusal(409, "campaign_archived"));
     await render(<CampaignPage />);
     await rename("Open applications", "Last places");
-    expect(toast.error).toHaveBeenCalledWith("apiError_campaign_archived", "name");
+    expect(getByText(dom.container, "apiError_campaign_archived")).toBeTruthy();
     expect((field("name") as HTMLInputElement).value).toBe("Last places");
 
     post.mockResolvedValue(campaign());
