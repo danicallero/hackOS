@@ -1,6 +1,6 @@
-import { BRAND_SEQUENCES, BRAND_SLOTS } from "./brand.js";
-import type { CampaignFormatId } from "./campaign-render.js";
-import type { CampaignTemplateId } from "./campaign-templates.js";
+import { BRAND_SEQUENCES, BRAND_SLOTS } from "@hackos/shared/brand";
+import type { CampaignFormatId } from "@hackos/shared/campaign-render";
+import type { CampaignTemplateId } from "@hackos/shared/campaign-templates";
 
 /** What decides which drawings a template puts in a piece. */
 export interface CampaignBrandUse {
