@@ -27,6 +27,7 @@ import Animated, {
 import { type ActivityAction, ActivityActions } from "@/components/activity-actions";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ActivityStatus } from "@/components/activity-status";
+import { CompanyStack } from "@/components/company-stack";
 import { DetailBar, DetailHeading, DetailPage } from "@/components/detail-page";
 import { GlassBackdrop } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -154,17 +155,18 @@ export function ScheduleDetailScreen({
     if (editSignal > 0) setEditing(true);
   }, [editSignal]);
   const [staffOpen, setStaffOpen] = useState(false);
+  const [companiesOpen, setCompaniesOpen] = useState(false);
   // Unfolding while on this screen: the Schedule shows the list beside this activity instead. A sheet
   // or form over the detail would be dismissed with it, so the hop waits until the detail is
   // focused again with nothing open, and still lands then.
   const focused = useIsFocused();
   useEffect(() => {
-    if (embedded || !twoPane || !id || !focused || editing || staffOpen) return;
+    if (embedded || !twoPane || !id || !focused || editing || staffOpen || companiesOpen) return;
     router.dismissTo({
       pathname: "/(tabs)/schedule",
       params: { select: String(id), selectNonce: String(Date.now()) },
     });
-  }, [embedded, twoPane, id, focused, editing, staffOpen, router]);
+  }, [embedded, twoPane, id, focused, editing, staffOpen, companiesOpen, router]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5_000);
@@ -526,6 +528,12 @@ export function ScheduleDetailScreen({
           <View>
             {companyItems.length === 1 ? (
               <ProfileRows compact kind="company" items={companyItems} />
+            ) : companyItems.length > 1 ? (
+              <CompanyStack
+                items={companyItems}
+                open={companiesOpen}
+                onOpenChange={setCompaniesOpen}
+              />
             ) : null}
             {startsAt && endsAt && date ? (
               <View
@@ -621,13 +629,6 @@ export function ScheduleDetailScreen({
               />
             </View>
           ) : null}
-
-          {companyItems.length > 1 ? (
-            <View style={{ gap: space.xs }}>
-              <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
-              <ProfileRows kind="company" items={companyItems} />
-            </View>
-          ) : null}
         </View>
       )}
     </DetailPage>
@@ -646,7 +647,6 @@ export function ScheduleDetailScreen({
                   label: t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
                     name: item.title,
                   }),
-                  selected: reminderOn,
                   onPress: () => void notifications.toggleEntry(item),
                 },
               item &&

@@ -360,7 +360,7 @@
   "scheduleToday": "Hoy",
   "scheduleTomorrow": "Mañana",
   "scheduleRemindMe": "Avísame",
-  "scheduleReminderSet": "Aviso activado",
+  "scheduleReminderSet": "Con aviso",
   "scheduleReminderError": "No se pudo actualizar el recordatorio. Revisa la conexión e inténtalo de nuevo.",
   "accountLanguageError": "No se pudo actualizar el idioma. Revisa la conexión e inténtalo de nuevo.",
   "scannerAccreditation": "Acreditación",

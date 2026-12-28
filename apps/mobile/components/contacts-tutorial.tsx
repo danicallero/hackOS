@@ -1,8 +1,10 @@
 import { Text, View } from "react-native";
+import { AlbumCount } from "@/components/album-count";
 import { BadgeLinkActions, CONTACT_SCAN_LABELS } from "@/components/badge-link-actions";
-import { AlbumProgress, Medallion } from "@/components/company-album";
+import { Medallion } from "@/components/company-album";
 import { DiaryPersonRow } from "@/components/diary-person-row";
 import { PagedTutorial, type TutorialStep } from "@/components/paged-tutorial";
+import { sampleLogo } from "@/components/sample-logo";
 import type { SponsorCollectionItem } from "@/lib/diary-sponsors";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
@@ -65,7 +67,7 @@ function PersonExample() {
 function CompaniesExample() {
   return (
     <View style={{ gap: space.lg }}>
-      <AlbumProgress
+      <AlbumCount
         collected={COMPANIES.filter((company) => company.entry).length}
         total={COMPANIES.length}
       />
@@ -74,9 +76,10 @@ function CompaniesExample() {
         importantForAccessibility="no-hide-descendants"
         style={{ flexDirection: "row", justifyContent: "space-evenly" }}
       >
-        {COMPANIES.map((company) => (
+        {COMPANIES.map((company, index) => (
           <Medallion
             key={company.enterpriseId}
+            art={sampleLogo(index, STICKER_SIZE)}
             item={company}
             size={STICKER_SIZE}
             collected={company.entry !== null}

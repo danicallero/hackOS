@@ -1129,7 +1129,7 @@ A deployment's look comes from these places; change nothing else:
 |---|---|
 | Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--accent`, `--border`, `--input`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
-| Illustration on the auth screens (flyer, landmark, mascot) and on empty states (`emptyArt`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
+| Illustration on the auth screens (flyer, landmark, mascot), on empty states (`emptyArt`) and on example companies (`sampleLogos`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
 | Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour); the mobile journey reads the same-named entry in `apps/mobile/lib/brand-artwork.ts` (`assets/brand`, tinted to the backdrop ink). |
 | Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |

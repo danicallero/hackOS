@@ -242,12 +242,7 @@ export function CompanyProfileScreen() {
   }, [profile]);
   // H44: an uncollected company keeps the neutral hero. The logo color is computed on device, so
   // the tint fades in once ready.
-  const heroLogo =
-    header && !uncollected
-      ? dark && header.logoNegativeUrl
-        ? header.logoNegativeUrl
-        : header.logoUrl
-      : null;
+  const heroLogo = header && !uncollected ? header.logoUrl : null;
   const nameColor = useImageHeroForeground(heroLogo, dark);
   const site = profile?.website;
   const description = profile ? companyDescription(profile, language) : null;

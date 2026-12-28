@@ -58,3 +58,43 @@ it.each([
 ])("reads %s", (code, total) => {
   expect(tightRows(parse(code))).toBe(total);
 });
+
+/** A row with a face or a logo that only fades: the fade barely shows on a wash or on glass. */
+function fadingRows(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText() === "PressableFeedback" &&
+      /^$|"opacity"/.test(attribute(node.openingElement, "feedback")?.getText() ?? "") &&
+      /<(PersonAvatar|Logo|PageRowText)\b/.test(node.getText()) &&
+      /flexDirection: "row"/.test(styleText(tree, node.openingElement))
+    )
+      total += 1;
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("a row of a list takes the highlight when pressed, never a fade alone (H55)", () => {
+  expect(countIn(["app", "components"], fadingRows)).toEqual({
+    // The logos under an activity's title: a control as wide as what it shows, not a row.
+    "components/company-stack.tsx": 1,
+  });
+});
+
+it.each([
+  ['<PressableFeedback style={{ flexDirection: "row" }}><Logo /></PressableFeedback>', 1],
+  [
+    '<PressableFeedback feedback="opacity" style={{ flexDirection: "row" }}><PersonAvatar /></PressableFeedback>',
+    1,
+  ],
+  [
+    '<PressableFeedback feedback="row" flush style={{ flexDirection: "row" }}><Logo /></PressableFeedback>',
+    0,
+  ],
+  ['<PressableFeedback feedback="opacity"><Logo /></PressableFeedback>', 0],
+])("tells a row that only fades: %s", (code, total) => {
+  expect(fadingRows(parse(code))).toBe(total);
+});

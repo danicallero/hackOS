@@ -5887,6 +5887,8 @@
   "dsArtQueue": "Each drawing is one moment of the turn, from waiting to finishing.",
   "dsArtGuideTitle": "When explaining something",
   "dsArtGuide": "hello to welcome someone, incognito for what others don't see and robot for what the bot posts. None goes in the mobile onboarding.",
+  "dsArtLogosTitle": "Example companies",
+  "dsArtLogos": "The mascot's friends as the logos of made-up companies, for a tutorial or a sample that needs some. A real company without a logo keeps the building.",
   "dsArtOne": "One drawing per area",
   "dsArtOneWhy": "Use a drawing only when there is no other content. In rows and lists it crowds it out.",
   "dsArtOneDo": "One drawing for the empty list.",
