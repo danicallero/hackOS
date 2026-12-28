@@ -188,6 +188,21 @@ describe("what the check above can see (H55)", () => {
     expect(judge('<SymbolView name="chevron.right" tintColor={colors.separator} />')).toEqual([]);
   });
 
+  it("an `ink` that is not the app's, instead of measuring another colour", () => {
+    const row = (source: string, color: string) =>
+      readColours(
+        parse(
+          `function Row() { const ink = ${source}; return <Text style={{ color: ${color} }} />; }`,
+        ),
+        type,
+      ).unread.length;
+    expect(row("useInk()", "ink.secondaryLabel")).toBe(0);
+    expect(row("useMemo(() => ({ ...washInk(), card }), [card])", "ink.label")).toBe(0);
+    expect(row("useDialColors()", "ink.secondary")).toBe(1);
+    expect(row("useDialColors()", "ink.label")).toBe(1);
+    expect(row("useInk()", "ink.secondary")).toBe(1);
+  });
+
   it("the dark appearance on its own", () => {
     const code = "<Text style={{ color: '#5a5a5e' }} />";
     expect(judge(code)).toEqual([]);
@@ -235,6 +250,7 @@ it("no new colour hides from the check (H55)", () => {
     "components/scanner-queue-button.tsx": 2,
     "components/schedule-swipe-row.tsx": 1,
     "components/schedule-timeline.tsx": 2,
+    "components/sheet-scaffold.tsx": 2,
     "components/skeleton.tsx": 1,
     "components/swipe-action-row.tsx": 1,
     "components/sync-queue-screen.tsx": 3,
