@@ -27,7 +27,9 @@ A row (`components/notification-row.tsx`) sits straight on the sheet, with no ca
 
 A tap opens what the notification is about (`notificationHref`, over the
 [shared map](../notifications.md#where-a-notice-leads-h50-h51)), with its text never cut. The sheet is dismissed first,
-and `openNotification` (`lib/open-notification.ts`) keeps the first page of a tab under the page it opens. Announcements
+and `openNotification` (`lib/open-notification.ts`) keeps the first page of a tab under the page it opens. A tapped push
+goes the same way (`components/notification-taps.tsx`): one that opened the app is held above `MeProvider`, which mounts
+the app again when the account arrives, until there is a page to open it over. Announcements
 and applications are read in place: three lines, and the whole text on a tap. So is the reminder of an activity that no
 longer exists.
 

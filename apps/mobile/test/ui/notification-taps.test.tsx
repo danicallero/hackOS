@@ -24,7 +24,18 @@ jest.mock("@/lib/notifications-setup", () => ({
 }));
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { NotificationTaps } from "@/components/notification-taps";
+import { NotificationTaps, useNotificationTap } from "@/components/notification-taps";
+
+/** As the root layout does it: the account's arrival mounts everything under it again. */
+function Session({ authenticated = true }: { authenticated?: boolean }) {
+  return (
+    <NotificationTaps
+      key={mockMe ? "account" : "anonymous"}
+      authenticated={authenticated}
+      {...useNotificationTap()}
+    />
+  );
+}
 
 const tap = (category: string, payload: object = {}) =>
   act(async () => mockTap({ category, payload: { category, ...payload } }));
@@ -38,7 +49,7 @@ beforeEach(() => {
 
 describe("a tapped push (H51)", () => {
   it("opens what it is about, with its tab underneath", async () => {
-    await render(<NotificationTaps authenticated />);
+    await render(<Session />);
     await tap("helpdesk", { template: "helpdesk.request", requestId: 9 });
     expect(mockNavigate.mock.calls).toEqual([
       [{ pathname: "/help-desk/request/[id]", params: { id: "9" } }, { withAnchor: true }],
@@ -47,7 +58,7 @@ describe("a tapped push (H51)", () => {
 
   it("opens the team for the queue's staff, not their own projects (H29)", async () => {
     mockMe = { capabilities: [CAPABILITIES.QUEUE_OPERATE] };
-    await render(<NotificationTaps authenticated />);
+    await render(<Session />);
     await tap("queue.staff", { template: "queue.staff.called", entryId: 4, roomId: 3 });
     expect(mockNavigate).toHaveBeenCalledWith(
       { pathname: "/(tabs)/others/team/[entryId]", params: { entryId: "4", roomId: "3" } },
@@ -57,14 +68,14 @@ describe("a tapped push (H51)", () => {
   });
 
   it("goes back to My queue instead of stacking another one (H55)", async () => {
-    await render(<NotificationTaps authenticated />);
+    await render(<Session />);
     await tap("queue", { template: "queue.called" });
     expect(mockOpenTabRoot).toHaveBeenCalledWith({ pathname: "/(tabs)/queue" });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("opens the inbox for a message that is read there", async () => {
-    await render(<NotificationTaps authenticated />);
+    await render(<Session />);
     await tap("announcements", { template: "generic", announcementId: 2 });
     expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/schedule/alerts", { withAnchor: true });
   });
@@ -72,24 +83,26 @@ describe("a tapped push (H51)", () => {
   it("waits, when it opened the app, for the account and the first tab", async () => {
     mockMe = null;
     mockPath = "/";
-    const view = await render(<NotificationTaps authenticated />);
+    const view = await render(<Session />);
     await tap("queue", { template: "queue.enter" });
     mockMe = { capabilities: [CAPABILITIES.ACCREDIT_SCAN] };
-    await view.rerender(<NotificationTaps authenticated />);
+    await view.rerender(<Session />);
     expect(mockOpenTabRoot).not.toHaveBeenCalled();
     mockPath = "/schedule";
-    await view.rerender(<NotificationTaps authenticated />);
+    await view.rerender(<Session />);
     // The permissions it waited for say where this person has My queue.
     expect(mockOpenTabRoot.mock.calls).toEqual([[{ pathname: "/(tabs)/others/queue" }]]);
-    await view.rerender(<NotificationTaps authenticated />);
+    await view.rerender(<Session />);
     expect(mockOpenTabRoot).toHaveBeenCalledTimes(1);
   });
 
   it("waits for a signed-out person to sign in", async () => {
-    const view = await render(<NotificationTaps authenticated={false} />);
+    mockMe = null;
+    const view = await render(<Session authenticated={false} />);
     await tap("schedule:7");
     expect(mockNavigate).not.toHaveBeenCalled();
-    await view.rerender(<NotificationTaps authenticated />);
+    mockMe = { capabilities: [] };
+    await view.rerender(<Session />);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 });

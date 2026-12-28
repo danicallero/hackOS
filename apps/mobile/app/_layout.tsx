@@ -26,7 +26,7 @@ import {
   titledPageOptions,
   transparentDetailHeaderOptions,
 } from "@/components/navigation";
-import { NotificationTaps } from "@/components/notification-taps";
+import { NotificationTaps, useNotificationTap } from "@/components/notification-taps";
 import { OnboardingPrompts } from "@/components/onboarding-prompts";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
 import { SessionState } from "@/components/session-state";
@@ -139,14 +139,19 @@ function StacklessScreen({ children }: { children: ReactNode }) {
 }
 
 function RootLayoutSession() {
+  const notificationTap = useNotificationTap();
   return (
     <MeProvider>
-      <RootLayoutSessionContents />
+      <RootLayoutSessionContents notificationTap={notificationTap} />
     </MeProvider>
   );
 }
 
-function RootLayoutSessionContents() {
+function RootLayoutSessionContents({
+  notificationTap,
+}: {
+  notificationTap: ReturnType<typeof useNotificationTap>;
+}) {
   const { me, authenticated, loading, error, offlineEntryAvailable, enterOffline } = useMeContext();
   const { mode } = useApiMode();
   const helperAccess = useHelperPreparationAccess(
@@ -183,7 +188,7 @@ function RootLayoutSessionContents() {
       <LiveActivities authenticated={authenticated} />
       <WalletCacheWarmup authenticated={authenticated} />
       <ScheduleCacheWarmup authenticated={authenticated} />
-      <NotificationTaps authenticated={authenticated} />
+      <NotificationTaps authenticated={authenticated} {...notificationTap} />
       <MobileAccessGate authenticated={authenticated} helperAccess={helperAccess} />
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />

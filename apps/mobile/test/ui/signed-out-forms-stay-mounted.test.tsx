@@ -83,7 +83,10 @@ jest.mock("@/lib/nfc-reader", () => ({ setNfcShield: jest.fn() }));
 jest.mock("@/lib/notification-permission-gate", () => ({
   useNotificationPermissionGate: () => "unknown",
 }));
-jest.mock("@/components/notification-taps", () => ({ NotificationTaps: () => null }));
+jest.mock("@/components/notification-taps", () => ({
+  NotificationTaps: () => null,
+  useNotificationTap: () => ({ tapped: null, onOpened: () => {} }),
+}));
 jest.mock("@/lib/offline-cache", () => ({
   clearCachedValue: async () => undefined,
   clearCachedValues: async () => undefined,
