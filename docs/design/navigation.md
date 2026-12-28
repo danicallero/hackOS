@@ -46,7 +46,7 @@ in `session.tsx`). They see no Contacts, Inbox or wallet passes. Their Projects 
 | Tab | Holds |
 | --- | --- |
 | `public` | Public profile |
-| `mentoring` | Mentor profile, request alerts and availability; only for people who can offer help |
+| `mentoring` | Support profile, request alerts and availability; only for people who can offer help |
 | `attendance` | Answers to meals and activities |
 | `wallet` | Ticket and badge, share image, certificates |
 | `account` | Identity, language, shirt size, diet, security, devices, roles, legal |
@@ -66,8 +66,8 @@ Each part shows only when its API serves the account, and a tab left empty is dr
 | | Applications (`/applications`) | `applications:review`, `applications:decide` or `applications:manage` |
 | | Projects (`/projects`), "Manage projects" for project staff | `projects:read`, `projects:edit` or `isSponsorRep`. `judge:panel` alone does not open it |
 | Companies | Company portal (`/sponsor-logistics`) | Any capability of its [views](#sponsor-logistics), or a representative |
-| Judging | Queue operations (`/queue`) | `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or `isSponsorRep` |
-| | Judging desk (`/judging`) | `queue:operate`, `queue:admin`, `judge:panel` or `isSponsorRep` |
+| Judging | Queues (`/queue`) | `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or `isSponsorRep` |
+| | Judging (`/judging`) | `queue:operate`, `queue:admin`, `judge:panel` or `isSponsorRep` |
 | Event | Schedule (`/schedule`) | Any capability of one of its [views](#object-views) |
 | | Announcements (`/announcements`) | `announcements:manage` |
 | | Screens (`/tv/control`) | `tv:control` |
@@ -125,7 +125,7 @@ their company's side of the rest (H55).
 - A company's own page is described in [web screens](../web/screens.md#company-page-h73); representatives of
   several companies in [Sponsors](../features/sponsors.md#representatives-of-several-companies-h44-h68-h72).
 
-### Queue operations
+### Queues
 
 | `/queue?tab=` | Holds | Who |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ Schedule comes first and Account last; the daily tool of a shift is never behind
 | Person | Tabs |
 | --- | --- |
 | Can scan (`accredit:scan`, `presence:scan`, `activity:scan`) | Schedule, Scanner, then the rest |
-| Operates queues and does not scan | Schedule, Queue operations, then the rest |
+| Operates queues and does not scan | Schedule, Queues, then the rest |
 | Anyone else | Schedule, Projects, Help desk, Contacts, Account |
 
 Help desk needs one of the help desk capabilities. Wallet and notifications are not tabs: one opens from

@@ -10,14 +10,14 @@ is in [router-tabs.md](./router-tabs.md).
 
 | Person | Tabs |
 | --- | --- |
-| Can scan (accreditation, presence or activities) | Schedule, Scanner, Help desk*, Diary, Projects, Queue operations*, Account |
-| Operates queues and does not scan | Schedule, Queue operations, Help desk*, Diary, Projects, Account |
+| Can scan (accreditation, presence or activities) | Schedule, Scanner, Help desk*, Diary, Projects, Queues*, Account |
+| Operates queues and does not scan | Schedule, Queues, Help desk*, Diary, Projects, Account |
 | Anyone else | Schedule, Projects, Help desk*, Diary, Account |
 
 \* Only with its capability: any help desk one, or `queue:operate` or `queue:admin`.
 
 Five fit on a phone and six on a window of 700 or more. When there are more, the first ones stay and the rest
-go to `Others`, always in the order Help desk, Diary, Projects, Queue operations, Account. In a horizontal bar
+go to `Others`, always in the order Help desk, Diary, Projects, Queues, Account. In a horizontal bar
 a single hidden tab is shown directly instead.
 
 - Projects (key `queue`) is there for everyone, before any queue entry exists (H38).

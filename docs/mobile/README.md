@@ -56,7 +56,7 @@ They do not show what a screen looks like: a visible change needs
 | Help desk | H61-H67 | [help-desk](./help-desk.md) |
 | Scanners, offline queue, encryption | H22-H27 | [scanner](./scanner.md) |
 | NFC badges | H22-H26 | [nfc](./nfc.md) |
-| Queue operations and activity list | H25-H31 | [operator](./operator.md) |
+| Queues and activity list | H25-H31 | [operator](./operator.md) |
 | Live Activities, on both platforms | #966 | [live-activities](./live-activities.md) |
 | Android's drawing of them | #966 | [live-updates-android](./live-updates-android.md) |
 

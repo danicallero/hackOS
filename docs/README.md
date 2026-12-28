@@ -37,7 +37,7 @@ How each part of the product works, whatever the surface.
 |---|---|
 | [Projects](./features/projects.md) | Drafts, submission, gallery and winners |
 | [Judging queues](./features/queue-groups.md) | Rooms, the draw, the order, rest and times |
-| [Queue operations and judging desk](./features/queue-operator.md) | The screens that run the queues and evaluate |
+| [Queues and judging](./features/queue-operator.md) | The screens that run the queues and evaluate |
 | [Judging demo](./features/judging-demo.md) | The practice event for judges |
 | [Help desk](./features/help-desk.md) | Helpers, requests, who is told, and coverage |
 | [Meals and activity answers](./features/catering-rsvp.md) | Who is coming, and headcounts |

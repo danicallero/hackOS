@@ -1,9 +1,9 @@
 # Mobile queue operations and activity scanning (H25-H31)
 
-The two operator screens that are not the general scanner: Queue operations, and scanning people into an activity.
+The two operator screens that are not the general scanner: Queues, and scanning people into an activity.
 Queue rules are in [queue-operator.md](../features/queue-operator.md) and scanning in [scanner.md](./scanner.md).
 
-## Queue operations (H29-H31)
+## Queues (H29-H31)
 
 `components/queue-operations-screen.tsx` needs `queue:operate` or `queue:admin`.
 

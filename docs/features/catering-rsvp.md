@@ -103,7 +103,7 @@ Links to the older `/logistics/rsvps` redirect here.
 | `/schedule?view=rsvp` | `logistics:stats` | People by activity: everyone asked something, whatever their role |
 | `/schedule?view=diets` | `meal-plans:export` | Every attendee with intolerances or notes, asked an RSVP or not |
 
-- **RSVP.** The activity and answer filters read the same cells, so "Saturday lunch" with
+- **Expected attendance.** The activity and answer filters read the same cells, so "Saturday lunch" with
   "No" lists who said no to it. The last row totals everyone the filters leave, across
   pages. Without filters it also lists the activities that reach nobody. The cutlery
   button beside an activity counts the diets of everyone attending it, filters aside; it

@@ -1,4 +1,4 @@
-# Queue operations and judging desk (H29-H40, H44, H46)
+# Queues and judging (H29-H40, H44, H46)
 
 What staff and judges do on the queue and judging screens, and why they behave that way. The rules
 behind them (order, draw, capacity, rest, times) are in [queue-groups.md](./queue-groups.md).
@@ -151,7 +151,7 @@ A called team waits outside, so no text may say it is its turn before it is told
 | Called | Go to the door of the room and wait outside |
 | Told to enter | Come in, it is your turn |
 
-## Judging desk
+## Judging
 
 `/judging` has one line on top (the room, the teams evaluated, the estimated finish and **More
 actions**), the page of one team in two halves, and a bar at the bottom that is always in view.

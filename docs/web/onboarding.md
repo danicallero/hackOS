@@ -42,7 +42,7 @@ until the step is complete.
 | Your details | A valid form | Remind me later |
 | Food | A choice, or the recorded answer | Remind me later |
 | Public profile (`networking`) | A choice on the first page; then nothing, unless what is typed is not valid | Remind me later |
-| Mentor profile | The same | Remind me later |
+| Support profile | The same | Remind me later |
 | Meals and activities | An answer to every open activity; "not sure" is one | Remind me later |
 | Notifications | Nothing: the defaults are an answer | Remind me later |
 | Share | The image was downloaded or shared | Skip, Remind me later |
@@ -51,7 +51,7 @@ Remind me later records `defer`, Skip records `skip`, and choosing the "no" card
 `decline`. The overview's Finish later records nothing. A representative's completion page leads to their
 company instead of Finish (H73).
 
-### Public and mentor profile
+### Public and support profile
 
 Both ask one question per page, the same as [mobile](../mobile/account.md). The pages, what each saves and
 what sharing publishes are in `packages/shared/src/guided-profile.ts`, and the texts in `common.json`.
@@ -119,9 +119,9 @@ it would need a public URL for each person.
 The texts are in `social-sharing.locales.json`, beside the component. The artwork in `public/onboarding/` is
 copied from the Apple Wallet pass and the 404 page.
 
-## Mentor profile and settings
+## Support profile and settings
 
-My profile › Mentoring edits everything the journey left out. Appear as a mentor publishes the mentor profile
+My profile › Support team edits everything the journey left out. Appear in the support team publishes the support profile
 and, for a helper, the help desk profile together (`/api/me/mentor-profile`, `/api/me/helper-profile`, H61).
 Expertise uses `LibraryPicker` over the shared profile library.
 

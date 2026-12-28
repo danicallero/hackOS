@@ -16,7 +16,7 @@ Code: `app/(app)/help-desk/` (pages), `components/help-desk/` (categories, avail
 | `/help-desk/helpers`, `/help-desk/helpers/:userId` | The support team, and one helper's public profile with their hours | Any help desk capability |
 | `/help-desk/hours` | Opening hours | `HELPDESK_MANAGE` |
 | `/help-desk/coverage` | Coverage of the event | `HELPDESK_COVERAGE` |
-| `/settings/profile?tab=mentoring` | Mentor profile, request alerts and hours. `?next=` returns there once the profile goes from unpublished to published | Whoever may be a helper, also an accepted mentor who has no role yet |
+| `/settings/profile?tab=mentoring` | Support profile, request alerts and hours. `?next=` returns there once the profile goes from unpublished to published | Whoever may be a helper, also an accepted mentor who has no role yet |
 
 - Without `?tab=`, the first view the person may open is selected, `help` before `mine`. `open`, `claims` and
   `assigned` still open `help`.
@@ -36,7 +36,7 @@ Code: `app/(app)/help-desk/` (pages), `components/help-desk/` (categories, avail
   and the record show the position in the queue.
 - `requests/request-editor.tsx` creates and edits. Closing it with changes asks first, and a pending save
   cannot be closed.
-- Other is the first row of the category list and excludes the rest (`TopicsPicker`). Only the mentor profile
+- Other is the first row of the category list and excludes the rest (`TopicsPicker`). Only the support profile
   can add categories (`allowAdd`).
 - The Request help button and form are off only with an explicit `open: false`. `useHelpdeskSchedule` reads
   the hours again every minute and at the next change.

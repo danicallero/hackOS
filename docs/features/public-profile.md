@@ -46,7 +46,7 @@ no switch of its own.
 | Help desk readers, if the person published a helper profile (H61, H63) | The card and the shared CV, without a scan and even if sharing is off |
 | Anyone else, `*` included | 404, the same as for a person who does not exist, so nobody can find out who hides |
 
-If the person does not share but published a mentor profile, someone who saved them sees only
+If the person does not share but published a support profile, someone who saved them sees only
 their name with the initial and their expertise.
 
 `DirectoryEntry` in `directory/service.ts` is the complete list of fields. **Nothing else
@@ -116,9 +116,9 @@ color and the circle. Rebuild them from `assets/mascots/` with
 `python3 scripts/generate-mascot-avatars.py` (needs Pillow). It only crops, scales, mirrors and
 turns the original art.
 
-## Mentor profile
+## Support profile
 
-Whoever holds `helpdesk:offer` can publish a mentor profile for the edition
+Whoever holds `helpdesk:offer` can publish a support profile for the edition
 (`GET`/`PUT /api/me/mentor-profile`, and `/api/users/:id/mentor-profile` for staff). It is only a
 switch: the expertise is their [help desk](./help-desk.md) categories, and the bio and photo are
 the public profile's.

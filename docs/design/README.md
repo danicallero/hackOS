@@ -88,10 +88,18 @@ and every app must have that key.
 in both apps' files, story ids (`H29`) and capability keys (`queue:admin`) in copy, a middot between parts, a
 dash standing in for a missing value, "enterprise" for "company", and a unit glued to its number.
 
-**Names not settled yet.** Three concepts still have several names on screen, and each needs a product
-decision: helpers ("equipo de apoyo", "mentoría", "perfil de apoyo"); the judging pages, whose menu and title
-differ ("Colas" and "Gestión de colas", "Evaluación" and "Mesa de evaluación") inside a group also called
-"Evaluación"; and attendance to meals and activities, shown as "RSVP".
+**Settled names.** One name per concept, in every surface:
+
+| Concept | es | gl | en |
+|---|---|---|---|
+| Whoever helps teams: mentors, sponsors and staff | Equipo de apoyo | Equipo de apoio | Support team |
+| What each of them publishes | Perfil de apoyo | Perfil de apoio | Support profile |
+| `/queue` | Colas | Colas | Queues |
+| `/judging` | Evaluación | Avaliación | Judging |
+| Answering whether you will come | Asistencia | Asistencia | Attendance |
+| Those answers, beside recorded attendance | Asistencia prevista | Asistencia prevista | Expected attendance |
+
+"Mentor" is only the role of a person, and "RSVP" is only a name in the code.
 
 ### Event time
 

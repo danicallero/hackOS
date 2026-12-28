@@ -249,7 +249,8 @@ scheduling winners is audited.
 
 ## 4. Accreditation, meals & presence
 
-The event's physical identity is the badge (the QR card). The ticket and badge
+The event's physical identity is the badge: an NFC tag. HackUDC 2026 used cards
+with a printed QR code instead. The ticket and badge
 are intentionally distinct: the ticket is issued on spot confirmation and never
 revoked; the badge is assigned on arrival and can be replaced if lost, leaving
 the old one invalidated.

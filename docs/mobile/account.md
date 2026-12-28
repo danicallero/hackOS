@@ -100,16 +100,16 @@ when the server allows it. There is no Skip.
 | Step | Continue needs |
 | --- | --- |
 | Food | An answer. If it was given elsewhere, it is shown once per phone to review |
-| Public profile, mentor profile | One of the two answers on the first page. Then one question per page |
+| Public profile, support profile | One of the two answers on the first page. Then one question per page |
 | Meals and activities | An answer to every open activity; "Not sure" counts |
 | Notifications | Nothing |
 
 - A step whose data cannot be read shows the error with Retry, and Remind me later leaves even if the server does not
   allow `defer`: no step may be without a way out (#1965).
 - A step the server no longer has when it is answered is passed over.
-- **Public and mentor profile.** Pages, texts and what each saves are shared with the web
+- **Public and support profile.** Pages, texts and what each saves are shared with the web
   (`@hackos/shared/guided-profile`), and the privacy rule is the same:
-  [only the last button publishes](../web/onboarding.md#public-and-mentor-profile). The page reached is kept on the phone.
+  [only the last button publishes](../web/onboarding.md#public-and-support-profile). The page reached is kept on the phone.
 - **Notifications** first registers the phone, and waits five seconds at most, never while the system's question is open.
   A registered phone then chooses pushes, Live Activities and emails; without one only the emails are asked, and queue
   calls by email stay on.

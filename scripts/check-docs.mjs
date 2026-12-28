@@ -47,11 +47,9 @@ const anchorsOf = new Map();
 function anchors(file) {
   if (!anchorsOf.has(file)) {
     const slugs = new Set();
-    for (const [, heading] of withoutCode(readFileSync(file, "utf8")).matchAll(
-      /^#{1,6}\s+(.+)$/gm,
-    )) {
+    for (const [, heading] of withoutCode(readFileSync(file, "utf8")).matchAll(/^#{1,6} (.*)$/gm)) {
       const slug = heading
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/\[([^[\]]*)\]\([^()]*\)/g, "$1")
         .trim()
         .toLowerCase()
         .replace(/[^\p{L}\p{N}_ -]/gu, "")
