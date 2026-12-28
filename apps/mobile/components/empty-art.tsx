@@ -23,18 +23,27 @@ export function EmptyArt({
   kind,
   onWash,
   fallback = null,
+  scale = 1,
 }: {
   kind: EmptyArtKind | undefined;
   /** Read from the page's ink unless a page paints its wash without one. */
   onWash?: boolean;
   fallback?: ReactNode;
+  /** Below 1 where she stands beside text instead of heading a page. */
+  scale?: number;
 }) {
   const ink = useInk();
   const drawings = kind && BRAND_ARTWORK?.emptyArt[kind];
   if (!drawings) return fallback;
   // Keyed, so a page that changes kind takes a turn of the new one.
   return (
-    <Drawing key={kind} kind={kind} drawings={drawings} onWash={onWash ?? ink.scheme === "dark"} />
+    <Drawing
+      key={kind}
+      kind={kind}
+      drawings={drawings}
+      onWash={onWash ?? ink.scheme === "dark"}
+      scale={SCALE * scale}
+    />
   );
 }
 
@@ -81,10 +90,12 @@ function Drawing({
   kind,
   drawings,
   onWash,
+  scale,
 }: {
   kind: EmptyArtKind;
   drawings: readonly string[];
   onWash: boolean;
+  scale: number;
 }) {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const [variant] = useState(() => rotation.acquire(kind, drawings.length));
@@ -113,8 +124,8 @@ function Drawing({
         ast={ast}
         override={{
           color: fill.ink,
-          height: EMILIA_BOX.height * SCALE,
-          width: EMILIA_BOX.width * SCALE,
+          height: EMILIA_BOX.height * scale,
+          width: EMILIA_BOX.width * scale,
         }}
       />
     </View>

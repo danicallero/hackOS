@@ -1,6 +1,7 @@
 /** Reads from the source which colour each text and symbol has, and what it is painted on. */
 
 import ts from "typescript";
+import { PAGE_INK } from "@/components/form-ink";
 
 /** The conditions a colour was chosen under, so two sides of the same `?:` are never paired. */
 export type When = Record<string, boolean>;
@@ -71,6 +72,15 @@ function declared(name: ts.Identifier): ts.Expression | null {
   return null;
 }
 
+const INK_SOURCE = /\b(useInk|useWashInk|washInk|InkContext|\w+_INK)\b/;
+
+/** `ink` may also be the name of another set of colours, whose tokens would be measured as these. */
+function isAppInk({ expression, name }: ts.PropertyAccessExpression) {
+  if (!Object.hasOwn(PAGE_INK, name.text)) return false;
+  const value = ts.isIdentifier(expression) ? declared(expression) : null;
+  return !value || INK_SOURCE.test(value.getText());
+}
+
 function read(node: ts.Expression, depth = 0): Choice[] | null {
   if (depth > 6) return null;
   if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node))
@@ -86,6 +96,7 @@ function read(node: ts.Expression, depth = 0): Choice[] | null {
     const owner = node.expression.getText();
     if (!/^(colors|ink|page|useInk\(\)|PAGE_INK|BACKDROP_INK)$/.test(owner)) return null;
     const table = /^(colors|\w+_INK)$/.test(owner) ? owner : "ink";
+    if (table === "ink" && !isAppInk(node)) return null;
     return [{ color: `${table}.${node.name.text}`, when: {} }];
   }
   if (
