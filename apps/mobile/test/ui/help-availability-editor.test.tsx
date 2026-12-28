@@ -120,9 +120,9 @@ describe("the plan others read (H62, H63)", () => {
     );
     expect(screen.getByText(friday)).toBeTruthy();
     // Unbroken, so a line never ends inside a stretch.
-    expect(screen.getByText("11:00\u00a0PM\u00a0–\u00a011:59\u00a0PM")).toBeTruthy();
+    expect(screen.getByText("11:00\u00a0PM\u00a0\u2060–\u2060\u00a011:59\u00a0PM")).toBeTruthy();
     expect(screen.getByText(saturday)).toBeTruthy();
-    expect(screen.getByText("12:00\u00a0AM\u00a0–\u00a002:00\u00a0AM")).toBeTruthy();
+    expect(screen.getByText("12:00\u00a0AM\u00a0\u2060–\u2060\u00a002:00\u00a0AM")).toBeTruthy();
     expect(screen.getAllByTestId("availability-now")).toHaveLength(1);
   });
 });

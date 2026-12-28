@@ -10,7 +10,7 @@ import { readingOf } from "./availability-dial";
 const LINE_HEIGHT = 40;
 const RIM = 4;
 /** A line breaks between two stretches, never inside one. */
-const unbroken = (hours: string) => hours.replaceAll(" ", "\u00a0");
+const unbroken = (hours: string) => hours.replaceAll(" ", "\u00a0").replace("–", "\u2060–\u2060");
 const share = (time: number) => `${(time / TURN) * 100}%` as const;
 
 function Hours({ from, to, style }: { from: number; to: number; style: ViewStyle }) {
