@@ -248,13 +248,18 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
     const member = await createUser();
-    const { repoId } = await createRepoWithTeam([member]);
+    const { repoId } = await createRepoWithTeam([member], "Los Percebes");
     const entryId = await enqueueRepo(challengeId, repoId, 1);
 
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
       `UPDATE queue_settings SET pre_call_notification_eta_minutes = 10 WHERE id = 1`,
     );
+    await pool.query(`UPDATE users SET language = 'es' WHERE id = $1`, [member]);
+    await pool.query(`UPDATE challenges SET title_i18n = $2 WHERE id = $1`, [
+      challengeId,
+      { es: "Mejor uso de Rust" },
+    ]);
 
     await pump();
 
@@ -268,7 +273,10 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(outbox.rows.map((r) => r.channel).sort()).toEqual(["email", "in_app", "push"]);
     const push = outbox.rows.find((r) => r.channel === "push");
     expect(push.payload.etaMinutes).toBeLessThanOrEqual(10);
-    expect(push.payload.template).toBe("queue.precall");
+    expect(push.payload).toMatchObject({ template: "queue.precall", projectId: repoId });
+    expect(outbox.rows.find((r) => r.channel === "in_app").payload.body).toMatch(
+      /^Aún no vayáis a la sala\. Llamaremos a Los Percebes para Mejor uso de Rust en un/,
+    );
     const { valkey } = await import("../../src/lib/valkey.js");
     expect(await valkey.get(`sse:seq:user:${member}`)).toBe("1"); // Immediate, not debounced.
 

@@ -1,5 +1,5 @@
 import { MASCOT_BACKGROUNDS, type MascotAvatar } from "@hackos/shared/mascot-avatars";
-import type { Href } from "expo-router";
+import { notificationDestination } from "@hackos/shared/notification-destinations";
 import type { SymbolName } from "@/lib/symbol-names";
 import { isOperator } from "@/lib/tabs";
 import type { FillToken } from "@/theme";
@@ -134,17 +134,16 @@ export function subjectParts(payload: unknown, subject: string) {
   return parts;
 }
 
-/** Where a tap leads, or null for a message that is read right there. */
-export function notificationHref(item: InboxItem, capabilities: string[]): Href | null {
-  const { requestId, template } = fieldsOf(item.payload);
-  if (item.category === "helpdesk")
-    return Number.isSafeInteger(requestId) && Number(requestId) > 0
-      ? { pathname: "/help-desk/request/[id]", params: { id: Number(requestId) } }
-      : null;
-  if (item.about?.kind === "activity")
-    return { pathname: "/schedule/[id]", params: { id: item.about.id } };
-  if (template === "project.invite") return "/queue/invites";
-  if (item.category === "queue" && template !== "queue.message")
-    return isOperator(capabilities) ? "/(tabs)/others/queue" : "/(tabs)/queue";
-  return null;
+/** Where a tap leads, or null for a message that is read in the inbox. */
+export function notificationHref(
+  notice: Pick<InboxItem, "category" | "payload"> & Partial<Pick<InboxItem, "about">>,
+  capabilities: string[],
+) {
+  const { mobile } = notificationDestination(notice);
+  // The inbox knows when the activity is gone; a push does not.
+  if (mobile?.pathname === "/schedule/[id]" && notice.about === null) return null;
+  // H55: whoever scans has My queue under Others.
+  if (mobile?.pathname === "/(tabs)/queue" && isOperator(capabilities))
+    return { pathname: "/(tabs)/others/queue" } as const;
+  return mobile;
 }

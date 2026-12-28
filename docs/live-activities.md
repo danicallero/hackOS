@@ -88,8 +88,8 @@ activities without an alert.
   count-up "2:13 ago" timer, the same elapsed time H34 shows operators,
   never presented as a deadline.
 - Told to enter (H31): the entry stays `called`, so the phase, and with it the
-  alert, does not change. `letIn` comes from the entry's last `queue_history` row
-  and only words the labels: `goTo` becomes "Go into" and `door` ("Wait at the
+  alert, does not change. `letIn` is the one `GET /api/queue/me` sends (true while
+  the last `queue_history` row that leaves the entry called is `notify_enter`) and only words the labels: `goTo` becomes "Go into" and `door` ("Wait at the
   door") becomes null. `notify_enter` requests a sync, so the change goes out in
   seconds.
 - Progress counts, both from `myQueueStatus` (same scope and H54 isolation):

@@ -1,4 +1,4 @@
-import { GOLD } from "@/theme/metals";
+import { WINNER_GOLD as GOLD } from "@hackos/shared/winner-medal";
 import { ratio, rgb } from "./contrast";
 
 it("the winner badge reads on both ends of its gold (H60)", () => {

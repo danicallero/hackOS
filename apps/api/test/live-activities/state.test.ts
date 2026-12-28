@@ -256,12 +256,12 @@ describe("myLiveActivities", () => {
     await notifyEnter(entryId, judge);
     expect(await labels()).toMatchObject({ goTo: "Go into", door: null });
     expect((await mine(userId, "en")).queue?.phase).toBe("called");
-    const [own] = await myQueueStatus(userId);
-    expect(own).toMatchObject({ status: "called" });
-    expect(own).not.toHaveProperty("letIn");
+    // The queue screen and the card never give a team opposite instructions.
+    expect(await myQueueStatus(userId)).toMatchObject([{ status: "called", letIn: true }]);
 
     await remindWaitingRoom(entryId, judge);
     expect(await labels()).toMatchObject({ goTo: "Go to", door: "Wait at the door" });
+    expect(await myQueueStatus(userId)).toMatchObject([{ status: "called", letIn: false }]);
   });
 
   it("counts every team in the queue, judged ones included, as the progress total", async () => {

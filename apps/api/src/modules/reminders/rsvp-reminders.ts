@@ -55,11 +55,20 @@ export async function runRsvpRemindersOnce(): Promise<number> {
         eventKey,
         language,
       );
-      const format = new Intl.DateTimeFormat(LOCALES[language], {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: timezone,
-      });
+      const formatter = (options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat(LOCALES[language], {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+          timeZone: timezone,
+          ...options,
+        });
+      const start = formatter({ weekday: "short" });
+      const closing = formatter({ timeZoneName: "short" });
+      const deadline = formatter({ month: "long" });
+      const list = new Intl.ListFormat(LOCALES[language], { type: "conjunction" });
       for (const person of group) {
         const due = (offered.get(person.id) ?? []).filter(
           (item) =>
@@ -80,10 +89,14 @@ export async function runRsvpRemindersOnce(): Promise<number> {
           payload: {
             template: "rsvp.reminder",
             vars: {
+              names: list.format(due.map((item) => item.name)),
+              deadline: deadline.format(
+                Math.min(...due.map((item) => new Date(item.closesAt).getTime())),
+              ),
               items: due
                 .map(
                   (item) =>
-                    `• ${item.name} — ${format.format(new Date(item.date))} (${format.format(new Date(item.closesAt))} ${timezone})`,
+                    `• ${item.name}: ${start.format(new Date(item.date))} (${closing.format(new Date(item.closesAt))})`,
                 )
                 .join("\n"),
               url: webUrl("/settings/profile?tab=attendance"),

@@ -25,9 +25,13 @@ A row (`components/notification-row.tsx`) sits straight on the sheet, with no ca
   runs it. Nothing when there is neither.
 - A dot in the page's margin marks the unread ones, and the row's accessibility label starts by saying so.
 
-A tap opens what the notification is about (`notificationHref`): the help request, the activity, the invites or My
-queue. The sheet is dismissed first. What someone wrote (announcements, messages to a team, challenge alerts) and
-application decisions are read in place: three lines, and the whole text on a tap.
+A tap opens what the notification is about (`notificationHref`, over the
+[shared map](../notifications.md#where-a-notice-leads-h50-h51)), with its text never cut. The sheet is dismissed first,
+and `openNotification` (`lib/open-notification.ts`) keeps the first page of a tab under the page it opens. A tapped push
+goes the same way (`components/notification-taps.tsx`): one that opened the app is held above `MeProvider`, which mounts
+the app again when the account arrives, until there is a page to open it over. Announcements
+and applications are read in place: three lines, and the whole text on a tap. So is the reminder of an activity that no
+longer exists.
 
 Rows are `SwipeActionRow` (`components/swipe-action-row.tsx`, shared with the entity picker's chosen rows) and reach both
 edges of the sheet: the action's colour grows only where the row leaves, so nothing shows through it, one row stays
@@ -54,14 +58,14 @@ bell, its large title on the page and only Back in a transparent bar, with no ba
 it at rest (iOS 26's own scroll edge, hidden until the page scrolls under Back, then soft) (its subpages too:
 activity reminders, one kind's reminders on that kind's own wash and symbol, and Live Activities).
 
-It lists each notification type, without icons, in two groups (The event: announcements,
-activity reminders, challenges; Judging: queue calls, teams entering rooms): its name, a one-line note of
+It lists each notification type, without icons, in two groups (The event: every category of
+`OPTIONAL_CATEGORIES`, the same as the web, with the channels it is sent through; Judging: queue calls, teams entering rooms): its name, a one-line note of
 what it sends only where the name leaves it unclear (queue calls, challenges, teams entering
 rooms), and at the row's end its channels (`components/channel-menu`) labelled with those on
 ("Inbox, Email, Push", or Off). Each type is a `MenuRow` (`components/native-ui.tsx`): the
 same leading inset, row height and label/subtitle styles as `ToggleRow` and `InfoRow`, and the
 channels drawn as an iOS pull-down value (body-size secondary text and an up-down chevron at the
-trailing inset, never more than half the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
+trailing inset, never more than three fifths of the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
 switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
 clears them all in one save and closes it. Android's menu closes after each choice. Changes
 apply at once and save one after another (`lib/use-optimistic-writes.ts`, also behind the
@@ -131,9 +135,11 @@ focus — the default suppresses it), sets up the Android notification
 channel, and wires `addNotificationReceivedListener`/
 `addNotificationResponseReceivedListener`. Both re-emit the notification's
 `category` on `lib/notification-events.ts` (a tiny in-process pub-sub) and
-pass the data to the Live Activity push refresh (#966); a
-tapped `category: "queue"` notification also navigates to the queue tab.
-Wired once for the app's lifetime from `app/_layout.tsx`.
+pass the data to the Live Activity push refresh (#966).
+- `components/notification-taps.tsx` — takes a tapped notification to the same page as its
+inbox row, or to the inbox when it is read there. A tap that opened the app waits for the
+account, whose permissions decide which pages exist, and for the opening page to have gone
+to the first tab.
 - `lib/server-events.ts` — one authenticated transport per native instance,
 joining personal, queue-operation and logistics scopes. The shared bounded
 fetch core uses Better Auth's restored cookie, per-scope cursors and resyncs,

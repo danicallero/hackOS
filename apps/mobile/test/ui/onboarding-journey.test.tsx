@@ -27,6 +27,7 @@ jest.mock("@/lib/onboarding-device", () => ({
   saveGuidePart: async () => undefined,
 }));
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn() }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
@@ -156,7 +157,7 @@ jest.mock("@/components/live-activity-kinds-screen", () => ({ KindOrderList: () 
 jest.mock("@/components/sortable-list", () => ({
   SortableScrollLock: { Provider: ({ children }: { children: unknown }) => children },
 }));
-jest.mock("@/components/notification-settings-screen", () => ({ categoryTitle: (c: string) => c }));
+jest.mock("@/lib/notification-category", () => ({ categoryTitle: (c: string) => c }));
 jest.mock("@/lib/live-activities/use-live-activities-setting", () => ({
   useLiveActivitiesSetting: () => ({ available: false }),
 }));

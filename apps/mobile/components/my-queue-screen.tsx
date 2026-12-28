@@ -1,4 +1,4 @@
-import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
+import { EVENTS } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
 import {
   compareQueueEntries,
@@ -41,18 +41,6 @@ interface QueueItem {
   step: QueueStep;
 }
 
-function addTo(set: Set<number>, id: number | undefined) {
-  if (id == null) return set;
-  return new Set(set).add(id);
-}
-
-function without(set: Set<number>, id: number | undefined) {
-  if (id == null) return set;
-  const next = new Set(set);
-  next.delete(id);
-  return next;
-}
-
 function soonest(items: QueueItem[], now: number) {
   const waiting = items.filter(({ step }) => step === "waiting").map(({ entry }) => entry);
   const entry = firstCalled(waiting, now);
@@ -65,8 +53,6 @@ function QueueBody({ queue }: { queue: MyQueue }) {
   const { me } = useMeContext();
   const { now } = useWaitClock();
   const { data, loading, error, staleSince, load } = queue;
-  const [precalled, setPrecalled] = useState<Set<number>>(new Set());
-  const [enterNotified, setEnterNotified] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     void load();
@@ -75,25 +61,14 @@ function QueueBody({ queue }: { queue: MyQueue }) {
   useEffect(() => subscribeToCategory("queue", () => void load()), [load]);
 
   useEffect(() => {
-    const entryIdOf = (event: SseEnvelope) => (event.data as { entryId?: number }).entryId;
     const cleanups = [
-      subscribeToServerEvent(EVENTS.USER_QUEUE_PRECALL, (event) => {
-        setPrecalled((current) => addTo(current, entryIdOf(event)));
-        void load();
-      }),
-      subscribeToServerEvent(EVENTS.USER_QUEUE_CALLED, (event) => {
-        setPrecalled((current) => without(current, entryIdOf(event)));
-        void load();
-      }),
-      // H31: letting a team in changes no status, only this push says so.
-      subscribeToServerEvent(EVENTS.USER_NOTIFICATION, (event) => {
-        const data = event.data as { entryId?: number; type?: string };
-        if (data.type === "notify_enter")
-          setEnterNotified((current) => addTo(current, data.entryId));
-      }),
-      subscribeToServerEvent(EVENTS.USER_QUEUE_CHANGED, () => void load()),
-      subscribeToServerEvent(EVENTS.REALTIME_RESYNC, () => void load()),
-    ];
+      EVENTS.USER_QUEUE_PRECALL,
+      EVENTS.USER_QUEUE_CALLED,
+      EVENTS.USER_QUEUE_CHANGED,
+      // H31: letting a team in arrives as a notice.
+      EVENTS.USER_NOTIFICATION,
+      EVENTS.REALTIME_RESYNC,
+    ].map((event) => subscribeToServerEvent(event, () => void load()));
     return () => {
       for (const cleanup of cleanups) cleanup();
     };
@@ -118,13 +93,10 @@ function QueueBody({ queue }: { queue: MyQueue }) {
             room: entry.room && resolveRoom(entry.room, language),
             rooms: entry.rooms.map((room) => resolveRoom(room, language)),
           },
-          step: queueStepOf(entry.status, {
-            precalled: precalled.has(entry.entryId),
-            enterNotified: enterNotified.has(entry.entryId),
-          }),
+          step: queueStepOf(entry),
         }))
         .sort(compareQueueEntries),
-    [data, precalled, enterNotified, language],
+    [data, language],
   );
   const first = items[0];
   // At a room the words above say all there is to know of that queue, so it leaves the list.

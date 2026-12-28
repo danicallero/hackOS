@@ -719,7 +719,10 @@ describe("review + decide (H13, H14)", () => {
     );
     expect(outbox).toHaveLength(1);
     expect(outbox[0].category).toBe("application");
-    expect(outbox[0].payload.template).toBe("application.decision");
+    expect(outbox[0].payload).toMatchObject({
+      template: "application.decision",
+      applicationId: appId,
+    });
   });
 });
 
@@ -1478,6 +1481,9 @@ describe("re-accept (admin)", () => {
     expect(inbox.json().total).toBe(1);
     expect(inbox.json().items[0].payload.subject).toBe(
       "Your application to hackOS has been accepted",
+    );
+    expect(inbox.json().items[0].payload.body).toMatch(
+      /^Confirm your spot before \w+ \d+, \d{4} at \d\d:\d\d .+\.$/,
     );
 
     const token = await latestConfirmationToken(userId);

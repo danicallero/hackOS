@@ -125,6 +125,14 @@ export function NativeFormSheetScreen({ frame: Frame }: { frame?: Frame }) {
     [id, navigation],
   );
 
+  // A link that arrives replaces the stack without `beforeRemove`, even over a sheet with input.
+  useEffect(
+    () => () => {
+      if (!removing.current) sheets.get(id)?.onClose();
+    },
+    [id],
+  );
+
   const pop = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace("/(tabs)/schedule");

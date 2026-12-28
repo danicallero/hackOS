@@ -1,6 +1,6 @@
 import { EVENTS } from "@hackos/shared/events";
 import { useFonts } from "expo-font";
-import { type Href, useRootNavigationState, useRouter } from "expo-router";
+import { useRootNavigationState, useRouter } from "expo-router";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-navigation";
 import { Stack } from "expo-router/stack";
 import * as SplashScreen from "expo-splash-screen";
@@ -26,6 +26,7 @@ import {
   titledPageOptions,
   transparentDetailHeaderOptions,
 } from "@/components/navigation";
+import { NotificationTaps, useNotificationTap } from "@/components/notification-taps";
 import { OnboardingPrompts } from "@/components/onboarding-prompts";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
 import { SessionState } from "@/components/session-state";
@@ -42,8 +43,6 @@ import { MeProvider, useMeContext } from "@/lib/me-context";
 import { canEnterMobileApp, isMobileAccessDenied } from "@/lib/mobile-access";
 import { setNfcShield } from "@/lib/nfc-reader";
 import { useNotificationPermissionGate } from "@/lib/notification-permission-gate";
-import { setupNotificationListeners } from "@/lib/notifications-setup";
-import { openTabRoot } from "@/lib/open-tab-root";
 import { registerForPushNotifications } from "@/lib/push";
 import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
@@ -140,14 +139,19 @@ function StacklessScreen({ children }: { children: ReactNode }) {
 }
 
 function RootLayoutSession() {
+  const notificationTap = useNotificationTap();
   return (
     <MeProvider>
-      <RootLayoutSessionContents />
+      <RootLayoutSessionContents notificationTap={notificationTap} />
     </MeProvider>
   );
 }
 
-function RootLayoutSessionContents() {
+function RootLayoutSessionContents({
+  notificationTap,
+}: {
+  notificationTap: ReturnType<typeof useNotificationTap>;
+}) {
   const { me, authenticated, loading, error, offlineEntryAvailable, enterOffline } = useMeContext();
   const { mode } = useApiMode();
   const helperAccess = useHelperPreparationAccess(
@@ -184,7 +188,7 @@ function RootLayoutSessionContents() {
       <LiveActivities authenticated={authenticated} />
       <WalletCacheWarmup authenticated={authenticated} />
       <ScheduleCacheWarmup authenticated={authenticated} />
-      <NotificationListeners />
+      <NotificationTaps authenticated={authenticated} {...notificationTap} />
       <MobileAccessGate authenticated={authenticated} helperAccess={helperAccess} />
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
@@ -366,56 +370,6 @@ function ScheduleCacheWarmup({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-function NotificationListeners() {
-  const router = useRouter();
-  const { me } = useMeContext();
-  const navigationState = useRootNavigationState();
-  const isReady = useRef(false);
-  const pendingNavigation = useRef(false);
-  const pendingHelpRequest = useRef<number | null>(null);
-  const navigationReady = Boolean(navigationState?.key);
-  const queueRoute = isOperator(me?.capabilities ?? []) ? "/(tabs)/others/queue" : "/(tabs)/queue";
-  const queueRouteRef = useRef<Href>(queueRoute);
-
-  isReady.current = navigationReady;
-  queueRouteRef.current = queueRoute;
-
-  useEffect(() => {
-    if (pendingHelpRequest.current && navigationReady) {
-      router.push({
-        pathname: "/help-desk/request/[id]",
-        params: { id: pendingHelpRequest.current },
-      });
-      pendingHelpRequest.current = null;
-    }
-    if (pendingNavigation.current && navigationReady) {
-      pendingNavigation.current = false;
-      openTabRoot(queueRouteRef.current);
-    }
-  }, [navigationReady, router]);
-
-  useEffect(
-    () =>
-      setupNotificationListeners(
-        () => {
-          if (isReady.current) openTabRoot(queueRouteRef.current);
-          else pendingNavigation.current = true;
-        },
-        (requestId) => {
-          if (isReady.current)
-            router.push({
-              pathname: "/help-desk/request/[id]",
-              params: { id: requestId },
-            });
-          else pendingHelpRequest.current = requestId;
-        },
-      ),
-    [router],
-  );
-
-  return null;
-}
-
 /**
  * #935: a company-tag link opened while signed out (`app/s/[code].tsx`) is
  * collected once the account may enter the app.
@@ -517,9 +471,9 @@ function RootLayoutNav({
     headerTransparent: process.env.EXPO_OS === "ios",
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // `WashPage` paints its wash under the side column itself, from a page padded for it.
   const washPageOptions = {
     ...transparentDetailHeaderOptions,
-    contentStyle: noSidePadding,
     headerTintColor: colors.onBackdrop,
   };
   const searchedWashPageOptions = {

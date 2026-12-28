@@ -275,8 +275,8 @@ describe("queue contextual isolation", () => {
     ]);
     const fixtureMember = await createUser();
     const realMember = await createUser();
-    const realStaff = await createUser();
-    const fixtureStaff = await createUser();
+    const realStaff = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
+    const fixtureStaff = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
     await pool.query(`UPDATE users SET is_test_account = true WHERE id IN ($1, $2, $3)`, [
       fixtureOperator,
       fixtureMember,

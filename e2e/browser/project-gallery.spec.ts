@@ -355,7 +355,7 @@ test.describe("server-rendered gallery", () => {
     });
     revealed = true;
     await page.goto("/gallery");
-    await expect(page.getByText("Ganador, Mejor hack", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ganador de Mejor hack", { exact: true })).toBeVisible();
     await page.screenshot({
       path: `${screenshots}/winner-list-${info.project.name}.png`,
       fullPage: true,
@@ -378,7 +378,7 @@ test.describe("server-rendered gallery", () => {
         .getByText("Coffee roasting with machine learning.", { exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Mejor hack", exact: true })).toBeVisible();
-    await expect(page.getByText("Ganador, Best hack", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ganador de Best hack", { exact: true })).toBeVisible();
     await expect(page.getByText("En el dispositivo", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Guía.pdf" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Resultados.pdf" })).toBeVisible();

@@ -250,6 +250,14 @@ describe("Activity reminders settings (H59)", () => {
     expect(mockTogglePreference).toHaveBeenCalledWith("announcements", "push", false);
   });
 
+  it("lists what reaches the person, with the channels it is sent through (H51)", async () => {
+    await renderMobile(<NotificationSettingsScreen />);
+    for (const label of ["Application updates", "Project invitations"])
+      expect(screen.getByLabelText(`${label}, Inbox, Email, Push`)).toBeTruthy();
+    // The help desk sends no email.
+    expect(screen.getByLabelText("Help desk, Inbox, Push")).toBeTruthy();
+  });
+
   it("turns a type off in one save from its menu's Off (H51)", async () => {
     await renderMobile(<NotificationSettingsScreen />);
     await screen.findByLabelText("Announcements, Inbox, Email, Push");

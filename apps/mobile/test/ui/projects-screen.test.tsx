@@ -187,7 +187,15 @@ jest.mock("expo-file-system", () => ({
     }
   },
 }));
-jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
+jest.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    language: "en",
+    t: (key: string, vars?: Record<string, string>) =>
+      key === "projectWinnerOf" || key === "projectAlsoEntered"
+        ? `${key}(${Object.values(vars ?? {}).join()})`
+        : key,
+  }),
+}));
 jest.mock("@/lib/env", () => ({
   API_URL: "https://api.test",
   EVENT_WEBSITE_URL: "https://event.test",
@@ -527,6 +535,17 @@ it("shows winners only from the approved projection and infers no member photos 
   expect(screen.getAllByText("projectWinner").length).toBeGreaterThan(0);
   expect(screen.getByText("Space")).toBeTruthy();
 });
+it("asks for the GitHub link only for the team, and shows the repository to the rest (H18)", async () => {
+  const githubUrl = "https://github.com/example/rover";
+  settle({ "/api/me/projects/5": project });
+  const asked = () =>
+    jest.mocked(apiFetch).mock.calls.filter(([path]) => path === "/api/me/projects/5/github");
+  await renderMobile(
+    <ProjectEditor project={{ ...project, githubUrl, isMember: false }} reload={jest.fn()} />,
+  );
+  expect(asked()).toHaveLength(0);
+  expect(screen.getByText("github.com/example/rover")).toBeTruthy();
+});
 it("washes the project hero in its first image, a toned mesh without one (H48)", async () => {
   const image = {
     objectKey: "k1",
@@ -764,6 +783,19 @@ it("saves the name on Done, never on leaving the field (H20)", async () => {
   expect(patched()).toBe(false);
   await fireEvent(name, "submitEditing");
   await waitFor(() => expect(patched()).toBe(true));
+});
+
+it("saves the name once when a link takes the page away without `beforeRemove` (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  const page = await renderMobile(
+    <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: true }} />,
+  );
+  await fireEvent.changeText(await screen.findByLabelText("projectName"), "Kelp forest");
+  const patches = () => mockApi.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  expect(patches()).toHaveLength(0);
+  await page.unmount();
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  expect(JSON.stringify(patches()[0])).toContain("Kelp forest");
 });
 
 it("locks participant edits and offers no submission when the server closes editing (H17/H20)", async () => {
@@ -1033,7 +1065,18 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [
-        { ...project, winners: [{ challengeId: 9, rank: 2, challengeTitle: "Space" }] },
+        {
+          ...project,
+          challenges: [
+            { id: 8, title: "Mars" },
+            { id: 9, title: "Space" },
+            { id: 10, title: "Moon" },
+          ],
+          winners: [
+            { challengeId: 10, rank: 1, challengeTitle: "Moon" },
+            { challengeId: 9, rank: 2, challengeTitle: "Space" },
+          ],
+        },
         { ...project, id: 6, name: "Lander" },
         { ...project, id: 7, name: "Pathfinder", winners: [{ challengeId: 8, rank: 1 }] },
       ],
@@ -1048,10 +1091,13 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
     (node) => node.props.accessibilityLabel,
   );
   expect(names).toHaveLength(4);
-  expect(names[0]).toBe("Rover, projectWinner, Space");
+  // One phrase for each prize, in the order of the challenges, and apart what else it entered.
+  const rover = "Rover, projectWinnerOf(Space), projectWinnerOf(Moon), projectAlsoEntered(Mars)";
+  expect(names[0]).toBe(rover);
+  expect(names[2]).toBe(rover);
   expect(names[1]).toBe("Pathfinder, projectWinner");
   expect(screen.queryByText(/^[12]$/)).toBeNull();
-  expect(screen.getAllByTestId("winner-medal", { includeHiddenElements: true })).toHaveLength(4);
+  expect(screen.getAllByTestId("winner-medal", { includeHiddenElements: true })).toHaveLength(7);
   expect(screen.getByRole("button", { name: /^Lander/ }).props.accessibilityLabel).not.toMatch(
     /projectWinner/,
   );

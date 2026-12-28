@@ -124,6 +124,7 @@ export async function notifyWaitlisted(
     channels: ["in_app", "email", "push"],
     payload: {
       template: "application.waitlisted",
+      applicationId: app.id,
       recipient: user.email,
       language: user.language,
       vars: {
@@ -242,19 +243,18 @@ export async function enqueueDecisionEmailRow(
 }
 
 /** H14, H15: goes through the H51 dispatcher so the applicant's channel preferences apply. */
-export async function enqueueDecisionNotificationRows(
+export async function enqueueReacceptanceNotice(
   client: pg.PoolClient,
   userId: number,
   user: UserComms,
   app: ApplicationRow,
-  decision: "accepted" | "rejected",
-  confirmToken: string | null,
+  confirmToken: string,
 ): Promise<void> {
   await notify(client, {
     userId,
     category: "application",
     channels: ["in_app", "email", "push"],
-    payload: await decisionNotificationPayload(client, user, app, decision, confirmToken),
+    payload: await decisionNotificationPayload(client, user, app, "accepted", confirmToken),
   });
 }
 
@@ -279,10 +279,11 @@ async function decisionNotificationPayload(
   decision: "accepted" | "rejected",
   confirmToken: string | null,
   rejectionReason: string | null = null,
-): Promise<EmailPayload> {
+): Promise<EmailPayload & { applicationId: number }> {
   const language = normalizeLanguage(user.language);
   const eventName = await getEventName(client);
   let decisionDetails = "";
+  let deadline: string | undefined;
   let confirmationExpiresAt: string | undefined;
   let confirmationTimeZone: string | undefined;
   if (decision === "accepted" && confirmToken) {
@@ -293,7 +294,7 @@ async function decisionNotificationPayload(
     if (!rows[0]) throw new NotFoundError("Confirmation token not found");
     confirmationExpiresAt = rows[0].expires_at.toISOString();
     confirmationTimeZone = await getEventTimezone(client);
-    const deadline = formatConfirmationDeadline(rows[0].expires_at, language, confirmationTimeZone);
+    deadline = formatConfirmationDeadline(rows[0].expires_at, language, confirmationTimeZone);
     decisionDetails = translateEmail("mail.application.decision.confirmationDetails", language, {
       confirmUrl: `${config.WEB_URL}/applications/confirm#token=${confirmToken}`,
       declineUrl: `${config.WEB_URL}/applications/decline#token=${confirmToken}`,
@@ -310,6 +311,7 @@ async function decisionNotificationPayload(
       : "";
   return {
     template: "application.decision",
+    applicationId: app.id,
     recipient: user.email,
     language: user.language,
     vars: {
@@ -318,6 +320,7 @@ async function decisionNotificationPayload(
       eventName,
       decision,
       decisionDetails,
+      deadline,
       rejectionDetails,
       confirmationExpiresAt,
       confirmationTimeZone,

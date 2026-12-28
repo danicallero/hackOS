@@ -37,6 +37,10 @@ jest.mock("@/lib/server-events", () => ({
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useIsFocused: () => mockFocused,
+  useFocusEffect: (effect: () => void) => {
+    const focused = mockFocused;
+    require("react").useEffect(() => (focused ? effect() : undefined), [effect, focused]);
+  },
   useNavigation: () => ({ setOptions: jest.fn() }),
   useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, replace: mockReplace }),
 }));
