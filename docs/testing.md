@@ -122,7 +122,7 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   reporting aggregate errors.
 - Web model suites avoid starting jsdom; browser-state suites keep it. Browser
   CI uses five isolated shard jobs with two workers each, against a production Next.js server; web unit CI uses two
-  shard jobs; mobile CI uses two workers,
+  shard jobs; mobile CI uses four workers,
   preserving file/test isolation and all
   current assertions. Native builds compile the host simulator architecture. Device acceptance and
   Android native-module runs stay manual release checks; full CI retains the
@@ -142,6 +142,10 @@ Each job installs the workspaces it uses (the `filter` of
 binaries of the runner's own platform, although `pnpm-workspace.yaml` also lists
 those of developers' machines. The pnpm store is not cached: restoring it takes as
 long as downloading it, and every pull request would save a copy of almost 1 GB.
+
+The mobile suite does keep a cache: the modules Babel compiles, most of them from
+React Native and Expo. The run after each merge compiles all of them and saves the
+result; pull requests read the newest one.
 
 ## CI image builds
 

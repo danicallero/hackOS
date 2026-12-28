@@ -492,12 +492,30 @@ jobs:
         with:
           filter: --filter @hackos/mobile...
 
+      # Most of the start is Babel compiling React Native and Expo. A run after a merge compiles
+      # everything and saves it; pull requests read the newest copy and save none, because nothing
+      # but the same pull request could read theirs.
+      - name: Restore the compiled modules
+        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile != 'false'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-${{ runner.os }}-${{ github.sha }}
+          restore-keys: jest-${{ runner.os }}-
+
       - name: Run mobile unit tests
         if: needs.changes.outputs.mobile != 'false'
         env:
           CI_PROGRESS_LABEL: "Run mobile unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
-        run: pnpm --filter @hackos/mobile exec jest --maxWorkers=2 --verbose
+        run: pnpm --filter @hackos/mobile exec jest --maxWorkers=4 --cacheDirectory="$RUNNER_TEMP/jest" --verbose
+
+      - name: Save the compiled modules
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-${{ runner.os }}-${{ github.sha }}
 
   changes:
     name: detect build-relevant changes
