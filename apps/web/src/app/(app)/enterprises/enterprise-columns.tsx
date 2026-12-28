@@ -20,7 +20,7 @@ const kindLabel = (t: Translate, kind: string) =>
 
 export const enterpriseHref = (enterprise: Enterprise) => `/enterprises/${enterprise.id}`;
 
-/** docs/ui-standard.md §3 */
+/** docs/design/ui-standard.md §3 */
 export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
   return [
     {

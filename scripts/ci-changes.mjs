@@ -50,12 +50,12 @@ const RULES = [
 
   // API tests read the compose file, the alert rules, the backup script and their document.
   [/^deploy\/metrics\//, ["api", "api_image", "collector"]],
-  [/^deploy\/|^docs\/observability\.md$/, ["api"]],
+  [/^deploy\/|^docs\/operations\/observability\.md$/, ["api"]],
 
   // Only `lint` reads the rest.
-  [/^(docs|infra|plan|\.claude|\.github)\/|\.md$/, []],
+  [/^(docs|infra|\.claude|\.github)\/|\.md$/, []],
   [/^scripts\/((check|generate|read)-|mobile-token-baseline\.json$)/, []],
-  [/^(biome\.json|docker-compose\.yml|google-wallet-event-ticket\.json)$/, []],
+  [/^(biome\.json|docker-compose\.yml)$/, []],
 ];
 
 export function jobsFor(path) {

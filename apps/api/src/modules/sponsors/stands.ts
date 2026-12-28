@@ -91,14 +91,14 @@ const IN_USE_MESSAGE = {
   stand: "This tag is already a company tag",
 } as const;
 
-/** A company of a closed edition (plan §9). */
+/** A company of a closed edition (docs/features/editions.md §6). */
 interface ReassignableTag {
   id: number;
   enterpriseId: number;
 }
 
 /**
- * #935, plan §9: codes are globally unique, except that a closed edition's company frees its tag for
+ * #935, docs/features/editions.md §6: codes are globally unique, except that a closed edition's company frees its tag for
  * the scoped edition; that tag is returned. Ticket tokens stay reserved.
  */
 async function assertCodeFree(
@@ -151,7 +151,7 @@ export async function addStandTag(
     const code = input.kind === "nfc" ? input.uid : newQrToken();
     const previous = await assertCodeFree(db, code, { enterpriseId });
     if (previous) {
-      // Plan §9: an explicit, audited staff action moves a closed edition's
+      // docs/features/editions.md §6: an explicit, audited staff action moves a closed edition's
       // tag to this edition's company; its history keeps pointing at the old one.
       const { rows: moved } = await db.query(
         `UPDATE sponsor_stand_tags SET enterprise_id = $2, kind = $3, label = $4

@@ -139,7 +139,7 @@ export function RoomManagement({
   );
 
   return (
-    // docs/ui-standard.md §1, T1s: no search.
+    // docs/design/ui-standard.md §1, T1s: no search.
     <PageLayout width="workspace">
       {embedded ? (
         actionHost && createPortal(createAction, actionHost)

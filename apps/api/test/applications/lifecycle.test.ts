@@ -1332,7 +1332,7 @@ describe("confirm / decline (H15)", () => {
       `SELECT count(*)::int AS n FROM tickets WHERE user_id = $1`,
       [userId],
     );
-    expect(tickets[0].n).toBe(1); // plan/07 invariant 7
+    expect(tickets[0].n).toBe(1); // docs/product/rules.md invariant 7
   });
 
   it("a used decline link is refused with confirmation_used", async () => {

@@ -87,7 +87,7 @@ function AnnouncementStatusBadge({ announcement }: { announcement: Announcement 
 function Delivery({ announcement }: { announcement: Announcement }) {
   const { t } = useLocale();
   const state = deliveryState(announcement);
-  // docs/ui-standard.md §3: no notification leaves the cell blank.
+  // docs/design/ui-standard.md §3: no notification leaves the cell blank.
   if (state === "none") return null;
   return <span className="text-sm">{deliveryLabel(state, t)}</span>;
 }

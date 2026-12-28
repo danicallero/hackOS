@@ -71,7 +71,7 @@ export function assignRef<T>(ref: ForwardedRef<T>, value: T | null) {
  * the dialog's scroll lock, so lists there do not scroll; inline rendering is
  * clipped by the modal body. The panel's portal layer avoids both. It must not be
  * used as a collision boundary, which squeezes the list into a short dialog
- * (docs/design-web.md § Lists that open).
+ * (docs/design/web.md § Lists that open).
  */
 export function useDialogPortal() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);

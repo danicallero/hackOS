@@ -17,7 +17,7 @@ import {
   resetNotificationsState,
 } from "./notif-helpers.js";
 
-/** H52, plan/07 §5.4 */
+/** H52, docs/product/rules.md §5.4 */
 
 beforeEach(async () => {
   await resetNotificationsState();

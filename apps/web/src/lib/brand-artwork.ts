@@ -8,7 +8,7 @@ import {
 
 /**
  * A deployment rebrands by pointing these at its own files under `public/`, or sets
- * `BRAND_ARTWORK` to `null` (docs/design-web.md § Branding a deployment).
+ * `BRAND_ARTWORK` to `null` (docs/design/web.md § Branding a deployment).
  */
 export interface BrandArtwork {
   /** Walks on the auth footer's line, in the empty-state set's style. */

@@ -11,7 +11,9 @@ import { migrate } from "./migrate.js";
 const file = fileURLToPath(import.meta.url);
 const clients = Number(process.env.REALTIME_LOAD_CLIENTS ?? 600);
 const durationMs = Number(process.env.REALTIME_LOAD_DURATION_MS ?? 30_000);
-const output = resolve(process.env.REALTIME_LOAD_OUTPUT ?? "../../docs/realtime-load-results.json");
+const output = resolve(
+  process.env.REALTIME_LOAD_OUTPUT ?? "../../docs/operations/realtime-load-results.json",
+);
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 async function server() {

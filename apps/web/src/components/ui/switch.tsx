@@ -9,7 +9,7 @@ import { focusRing } from "./field-styles"
 
 /**
  * Off is outlined because a filled track in both states read as on
- * (docs/ui-standard.md §3, Switch).
+ * (docs/design/ui-standard.md §3, Switch).
  */
 function Switch({
   className,

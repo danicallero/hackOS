@@ -232,7 +232,7 @@ describe("H22 accreditation lookup + check-in", () => {
   });
 
   it("403 when the ticket's owner no longer has event access (revoked spot, stale QR)", async () => {
-    // plan/07 invariant 7, H43
+    // docs/product/rules.md invariant 7, H43
     const uid = await createUser();
     const token = await issueTicket(uid);
     const { pool } = await import("../../src/db/pool.js");

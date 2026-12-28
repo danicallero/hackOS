@@ -15,7 +15,7 @@ import { isProbePath } from "./request-path.js";
 export type EmailVerificationRequirement = "caller" | "target" | "none";
 
 /**
- * Multi-edition write scope (docs/multi-edition-plan.md §3). Mutations are
+ * Multi-edition write scope (docs/features/editions.md §3). Mutations are
  * `scoped` by default: they change data of the viewed edition and are
  * rejected while it is closed. Routes that change only global data (account,
  * profile, preferences, devices, catalogs, the edition lifecycle itself)

@@ -118,7 +118,7 @@ test("the form fits a phone without sideways scroll", async ({ page }) => {
   ).toBeLessThanOrEqual(0);
 });
 
-// docs/design-web.md § Lists that open
+// docs/design/web.md § Lists that open
 test("every field that opens a list looks, presses and opens the same way", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openForm(page);

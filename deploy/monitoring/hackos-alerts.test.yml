@@ -23,21 +23,21 @@ tests:
           - exp_labels: { severity: page, owner: hackos-operations, job: hackos-api }
             exp_annotations:
               summary: In-flight requests have not dropped below 6 for 30 minutes
-              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosrequestslotsleaking
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/operations/observability.md#hackosrequestslotsleaking
       - eval_time: 35m
         alertname: HackosAdmissionQueueing
         exp_alerts:
           - exp_labels: { severity: page, owner: hackos-operations }
             exp_annotations:
               summary: Requests are waiting for an admission slot
-              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosadmissionqueueing
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/operations/observability.md#hackosadmissionqueueing
       - eval_time: 35m
         alertname: HackosParticipantRequestsStalled
         exp_alerts:
           - exp_labels: { severity: page, owner: hackos-operations }
             exp_annotations:
               summary: P3 requests arrive and none complete
-              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosparticipantrequestsstalled
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/operations/observability.md#hackosparticipantrequestsstalled
 
   # A healthy system raises none of them.
   - interval: 1m
@@ -76,7 +76,7 @@ tests:
               instance: https://api.example/api/public/event
             exp_annotations:
               summary: https://api.example/api/public/event fails through the public proxy
-              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackospublicprobefailing
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/operations/observability.md#hackospublicprobefailing
 
   # Valkey with no maxmemory (local dev) must not divide by zero into an alert.
   - interval: 1m

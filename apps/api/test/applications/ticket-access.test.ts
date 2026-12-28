@@ -14,7 +14,7 @@ import { createApplication } from "./fixtures.js";
 
 /**
  * Losing event access must stop the ticket/wallet being served even though the `tickets` row is never
- * touched (plan/07 invariant 7).
+ * touched (docs/product/rules.md invariant 7).
  */
 
 const getApp = useTestApp();
@@ -106,7 +106,7 @@ describe("ticket/wallet exposure follows event access", () => {
     });
     expect(ticket.json().ticketToken).toBeNull();
 
-    // plan/07 invariant 7
+    // docs/product/rules.md invariant 7
     const { rows } = await pool.query(`SELECT 1 FROM tickets WHERE user_id = $1`, [userId]);
     expect(rows).toHaveLength(1);
   });

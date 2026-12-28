@@ -51,7 +51,7 @@ for (const language of ["en", "es", "gl"] as const) {
       });
       await page.goto("/settings/libraries?tab=degrees");
       const row = page.locator("tr", { hasText: "Computer Engineering" });
-      // docs/ui-standard.md §3
+      // docs/design/ui-standard.md §3
       await row
         .getByRole("button", {
           name: /^(Actions for|Acciones para|Accións para) Computer Engineering$/,

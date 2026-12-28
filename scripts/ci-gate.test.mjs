@@ -31,7 +31,7 @@ test("fails when any job failed or was cancelled", () => {
 });
 
 test("accepts a skip only when the detection said the job was not needed", () => {
-  const docs = outputs(["docs/testing.md"]);
+  const docs = outputs(["docs/testing/README.md"]);
   assert.deepEqual(unexplained(needs(skipped(...HEAVY), docs)), []);
   assert.deepEqual(unexplained(needs(skipped(...HEAVY))), HEAVY);
   assert.deepEqual(unexplained(needs(skipped("lint", "typecheck"), docs)), ["lint", "typecheck"]);

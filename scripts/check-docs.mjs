@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize } from "node:path";
 
 const MAX_BYTES = 80_000;
-const unchecked = /^(plan\/|apps\/api\/db\/|\.claude\/reflections\/)/;
+const unchecked = /^(apps\/api\/db\/|\.claude\/reflections\/)/;
 
 const ignored = new Set([
   "node_modules",
@@ -40,17 +40,43 @@ const css = tracked
   .map((file) => readFileSync(file, "utf8"))
   .join("\n");
 
+const withoutCode = (text) => text.replace(/^```[\s\S]*?^```/gm, "");
+
+/** The anchors GitHub gives to the headings of a document. */
+const anchorsOf = new Map();
+function anchors(file) {
+  if (!anchorsOf.has(file)) {
+    const slugs = new Set();
+    for (const [, heading] of withoutCode(readFileSync(file, "utf8")).matchAll(/^#{1,6} (.*)$/gm)) {
+      const slug = heading
+        .replace(/\[([^[\]]*)\]\([^()]*\)/g, "$1")
+        .trim()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}_ -]/gu, "")
+        .replaceAll(" ", "-");
+      let unique = slug;
+      for (let n = 1; slugs.has(unique); n++) unique = `${slug}-${n}`;
+      slugs.add(unique);
+    }
+    anchorsOf.set(file, slugs);
+  }
+  return anchorsOf.get(file);
+}
+
 const failures = [];
 for (const file of tracked.filter((f) => f.endsWith(".md") && !unchecked.test(f))) {
   const text = readFileSync(file, "utf8");
   if (statSync(file).size > MAX_BYTES) {
     failures.push(`${file}: over ${MAX_BYTES / 1000} kB, split it`);
   }
-  const prose = text.replace(/^```[\s\S]*?^```/gm, "");
-  for (const [, target] of prose.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
+  const prose = withoutCode(text);
+  for (const [, target, anchor] of prose.matchAll(/\]\(([^)#\s]*)(?:#([^)\s]*))?\)/g)) {
     if (/^[a-z]+:/.test(target)) continue;
-    if (!existsSync(normalize(join(dirname(file), target)))) {
+    const path = target ? normalize(join(dirname(file), target)) : file;
+    if (!existsSync(path)) {
       failures.push(`${file}: broken link ${target}`);
+    } else if (anchor && path.endsWith(".md") && !anchors(path).has(anchor)) {
+      failures.push(`${file}: ${target}#${anchor} names no heading`);
     }
   }
   if (!/^docs\/(design|DESIGN|ui-standard)/.test(file)) continue;
@@ -65,7 +91,7 @@ for (const file of tracked.filter((f) => f.endsWith(".md") && !unchecked.test(f)
 }
 
 // Every table and view has a row in the database page, and no row outlives its table.
-const databasePage = "docs/database-schema.md";
+const databasePage = "docs/api/database-schema.md";
 const schemaFile = "apps/api/db/schema.dbml";
 const inSchema = new Set(
   [...readFileSync(schemaFile, "utf8").matchAll(/^Table "?(\w+)"?/gm)].map(([, name]) => name),

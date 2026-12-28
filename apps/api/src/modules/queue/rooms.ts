@@ -64,7 +64,7 @@ async function setPaused(
 }
 
 /**
- * H35, plan/07 §4: `called` entries return to the TOP of their shared queue, longest-called
+ * H35, docs/product/rules.md §4: `called` entries return to the TOP of their shared queue, longest-called
  * topmost. in_room/presenting finish normally. No call_count penalty: this is the
  * organization's doing, not the team's.
  */
@@ -74,7 +74,7 @@ async function returnDoorToQueue(
   roomIds: number[],
   fixtureMarker: boolean,
 ): Promise<void> {
-  // Whole queues and in id order, as every transition locks them (docs/background-workers.md).
+  // Whole queues and in id order, as every transition locks them (docs/api/judging.md).
   await client.query(
     `WITH door AS (
        SELECT qe.id, qgc.queue_group_id
@@ -171,7 +171,7 @@ export const resumeRoom = (roomId: number, actorId: number) => switchRoom(roomId
 
 /**
  * H35: every room of the edition in one transaction. Locks queue groups, then rooms, then
- * entries (docs/background-workers.md), each in id order. Returns the rooms that changed.
+ * entries (docs/api/judging.md), each in id order. Returns the rooms that changed.
  */
 export async function switchAllRooms(actorId: number, isPaused: boolean): Promise<number[]> {
   const { roomIds, marker } = await withTransaction(async (client) => {

@@ -74,7 +74,7 @@ function clearFilter(filter: FilterDefinition) {
   else filter.onChange(filter.resetValue);
 }
 
-/** docs/ui-standard.md §3 */
+/** docs/design/ui-standard.md §3 */
 export function FilterMenu({
   filters,
   className,

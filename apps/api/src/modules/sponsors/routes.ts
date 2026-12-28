@@ -422,7 +422,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         body: standTagLabelBody,
         summary: "Label a company tag",
         description:
-          'Sets or clears (`null` or "") a tag\'s staff label, such as "Lanyard Ana" or "Table 3". Repeating the current label changes nothing and is not audited; a change is audited. Global sponsor administrators only (#935).',
+          'Sets or clears (`null` or "") a tag\'s staff label, such as "Lanyard Ana" or "Table 3". Repeating the current label changes nothing. Not audited: the current label says it all (H53). Global sponsor administrators only (#935).',
       },
     },
     async (req) => {

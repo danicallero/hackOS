@@ -199,7 +199,7 @@ export const auth = betterAuth({
     ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
   },
   // #538, #559: limits exceed Better Auth's defaults because venues put many attendees behind one
-  // NAT (docs/rate-limiting.md). Sign-in also has a per-account limit in index.ts.
+  // NAT (docs/api/rate-limiting.md). Sign-in also has a per-account limit in index.ts.
   rateLimit: {
     enabled: true,
     customStorage: valkeyRateLimitStorage,

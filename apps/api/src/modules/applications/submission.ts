@@ -225,7 +225,7 @@ async function requireVerifiedSubmitter(
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found");
-  // plan/07 invariant 6
+  // docs/product/rules.md invariant 6
   if (!rows[0].email_verified) {
     throw new ForbiddenError("Verify your email before submitting", {
       code: "email_not_verified",

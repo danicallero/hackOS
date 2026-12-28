@@ -13,9 +13,9 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "
 const IMAGES = ["api_image", "web_image"];
 /** One real path of each kind and the jobs it needs. */
 const MATRIX = {
-  "docs/testing.md": [],
-  "docs/observability.md": ["api"],
-  "plan/historias-hackos.md": [],
+  "docs/testing/README.md": [],
+  "docs/operations/observability.md": ["api"],
+  "docs/product/user-stories.md": [],
   "README.md": [],
   "apps/web/README.md": [],
   ".claude/reflections/lessons.md": [],
@@ -82,14 +82,21 @@ test("a path without a rule needs every job", () => {
 
 test("several paths add up, and an empty diff runs everything", () => {
   const none = { api: "false", web: "false", browser: "false", mobile: "false" };
-  assert.deepEqual(outputs(["docs/testing.md"]), { ...none, collector: "false", images: "[]" });
-  assert.deepEqual(outputs(["docs/testing.md", "apps/api/Dockerfile", "apps/mobile/lib/tabs.ts"]), {
+  assert.deepEqual(outputs(["docs/testing/README.md"]), {
     ...none,
-    api: "true",
-    mobile: "true",
     collector: "false",
-    images: '["api"]',
+    images: "[]",
   });
+  assert.deepEqual(
+    outputs(["docs/testing/README.md", "apps/api/Dockerfile", "apps/mobile/lib/tabs.ts"]),
+    {
+      ...none,
+      api: "true",
+      mobile: "true",
+      collector: "false",
+      images: '["api"]',
+    },
+  );
   assert.deepEqual(outputs([]), {
     api: "true",
     web: "true",
@@ -113,9 +120,9 @@ function suitesOf(path) {
 
 /** Reports that scripts run by hand write there; no suite reads them. */
 const GENERATED = new Set([
-  "docs/access-control-route-ledger.md",
-  "docs/big-event-readiness-results.json",
-  "docs/realtime-load-results.json",
+  "docs/api/route-policy.md",
+  "docs/operations/big-event-readiness-results.json",
+  "docs/operations/realtime-load-results.json",
 ]);
 
 /** A workspace, or a directory of the shared package: its translations have rules of their own. */

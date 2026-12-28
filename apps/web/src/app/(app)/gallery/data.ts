@@ -24,7 +24,7 @@ export async function galleryContext() {
       credentials: "include" as const,
       headers: {
         cookie: jar.toString(),
-        // Edition viewed (docs/multi-edition-plan.md), mirrored from the client store.
+        // Edition viewed (docs/features/editions.md), mirrored from the client store.
         ...(edition ? { [EDITION_HEADER]: edition } : {}),
       },
     },

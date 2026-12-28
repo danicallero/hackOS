@@ -1,76 +1,32 @@
 # Mobile wallet (H28)
 
-How Wallet is opened from Account (the reveal overlay) is under [Wallet entry](./shell.md#wallet-entry).
+The ticket and badge screen, and adding the pass to Apple Wallet or Google Wallet. How it opens from Account and
+Contacts is in [shell.md](./shell.md#wallet-entry), and its design rules in
+[design/mobile.md](../design/mobile.md#wallet-pass-h28).
 
-## Ticket and badge screen
+## The pass on screen
 
-`wallet-screen.tsx`
-renders ticket/badge QR codes. After an eligible session is restored, a
-best-effort startup warmup stores the `/api/me/ticket` payload under an
-account-scoped cache key and discards a response if the session changes. The
-screen reads with `useCachedApi`'s `cacheFirst` option: the stored payload
-renders as soon as storage answers, without waiting for a slow or unreachable
-server, while the request revalidates it; only a failed request adds the
-stale-data banner (`components/stale-data-banner.tsx`,
-reused across schedule, queue, wallet, notifications, sponsor announcement
-management, queue operations, and the scanner's sync-queue/activities/people
-screens for this offline pattern). The banner has
-no retry button — every other screen that can show it wires pull-to-refresh
-(`RefreshControl`) to the same reload; pulling the wallet down closes it, so it reloads on
-opening, on realtime events and every 30 s without them. `lib/format-date.ts` renders its
-"last update" timestamp as a bare time for today, "Yesterday, <time>" for
-yesterday, a weekday name for the rest of the week, and a short date beyond
-that.
+- The app stores `GET /api/me/ticket` per account when it starts. The screen shows the stored answer first and
+  refreshes it, so the code never waits for the network. A failed refresh adds the stale-data notice.
+- Pulling down closes the screen, so it refreshes on opening, on realtime events, and every 30 seconds while there
+  are none.
+- The Ticket/Badge control also answers to a swipe on the card.
+- A place is confirmed or declined by email or on the web, never in the app (H15). `acceptedSpots` is in the answer
+  only because installed builds read it.
 
-`components/wallet-screen.tsx` — the ticket/badge toggle is a `SegmentedControl`
-plus a swipe over the QR card itself as an alternative. Switching sides (by swipe or by tapping the control) plays a directional
-cross-slide: the incoming card enters from the side the drag came from
-while the outgoing one exits the other way (Reanimated's
-`SlideInLeft`/`SlideInRight`/`SlideOutLeft`/`SlideOutRight`, keyed on the
-selected index so both play simultaneously). Android reserves its screen-edge strips for system Back, so a swipe starting very close to an edge can be taken by the system.
+## Apple Wallet
 
-## Accepted spots (H15)
+- The button is the system's `PKAddPassButton`, as Apple requires. The app downloads the `.pkpass` with the session
+  and gives it to PassKit.
+- To open a pass that is already there, the app gives PassKit the pass type and the serial number of the selected
+  account and pass. The type alone could open another account's.
+- The iPad app on a Mac never mounts the button: PassKit cannot create it there and the library closes the app. The
+  Mac downloads the `.pkpass` and opens the share sheet.
 
-A spot is confirmed or declined from the email link or the web, never in the app. The wallet
-shows the pass whether or not one is waiting. `GET /api/me/ticket` still returns `acceptedSpots`
-because installed builds read it.
+## Google Wallet and Android
 
-## Apple and Google Wallet passes
-
-When an existing Apple pass is opened, the app
-passes both the shared pass type identifier and the selected account/purpose's
-serial number to PassKit, so another account's pass with the same type
-identifier cannot be selected at random. The Apple Wallet action is the system
-`PKAddPassButton` control (`@premieroctet/react-native-wallet`'s
-`RNWalletView`, iOS only) — per Apple's Add to Apple Wallet guidelines, the
-button must be the system control, not custom artwork — wired to
-`react-native-wallet-manager`'s `addPassFromUrl` (authenticated fetch of the
-`.pkpass` endpoint with the session cookie, then native
-`PKAddPassesViewController` presentation). The native button is mounted only
-on iPhone and iPad: an iPad-compatible build running on macOS is reported by
-`expo-device` as `DeviceType.DESKTOP`, where PassKit cannot create the button
-and the wallet dependency would otherwise crash while force-unwrapping it.
-On macOS the screen instead downloads the authenticated `.pkpass` and opens
-the system share/save handoff, matching the web wallet's download behavior.
-Google Wallet goes through
-the existing `saveUrl` endpoint via `Linking.openURL`. Its button
-(`components/google-wallet-button.tsx`) draws Google's official artwork from
-`apps/web/public/wallet-badges` in hackOS's language, with the Spanish one for
-Galician, as on the web. Android never mounts `RNWalletView`: it picks its
-artwork by the phone's language (#2003). On Android, the `.pkpass` download first
-hands its `expo-file-system` content URI to the local Android-only
-`modules/wallet-handoff` module. One system chooser resolves `ACTION_VIEW`
-across the canonical MIME type and every supported legacy alias using
-`EXTRA_ALTERNATE_INTENTS`, so a default Google Wallet handler does not hide
-an installed importer accepting a different alias. Each intent carries a
-read grant and URI ClipData. Scoped manifest queries let Android discover
-those handlers without broad package visibility. No handler (or an older dev
-client missing this module) falls back to Expo's share/save sheet. The chooser
-can only offer apps that declare `.pkpass` import support; it does not add
-support to an OEM wallet. A new Android native build is required.
-
-## Responsive Account and Wallet (H28, H55)
-
-Account uses the Contacts native toolbar pattern beside a rail or on iPad: no title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet is the same single card on the dark stage at every width, at most 340 pt wide. Resizing preserves the selected credential.
-
-The native Account and Contacts bars stay transparent in either orientation, preserving the system scroll-edge treatment instead of clipping the profile with an opaque band. iPad profile avatars use 144 pt; phone and Duo sizes remain unchanged. Contacts keeps Wallet in-page, changing the same native toolbar item to Close. My Projects opens My queue in-page, with its title, help and Close in [one row at the top](./projects.md#my-queue-h38); both overlays enter and exit on the right and respect Reduce Motion. Back gestures and Android Back close an open overlay before leaving its owner.
+- `saveUrl` opens Google Wallet. The button uses Google's official artwork in hackOS's language, with the Spanish one
+  for Galician (`apps/web/public/wallet-badges`, #2003).
+- Android can also open the `.pkpass` in another wallet app. `modules/wallet-handoff` shows one chooser that covers
+  every MIME type those apps declare, because a default Google Wallet would hide the rest. Without a compatible app it
+  opens the share sheet.

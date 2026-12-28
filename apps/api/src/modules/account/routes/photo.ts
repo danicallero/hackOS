@@ -217,7 +217,7 @@ export function registerPhotoRoutes(app: FastifyInstance): void {
         querystring: ownPhotoQuery,
         summary: "Upload my photo",
         description:
-          "Multipart upload of the caller's account photo: PNG, JPEG or WebP (identified from the bytes, not the declared type), up to 5 MB; clients compress larger photos before uploading. Stored privately under the caller's profile prefix and served only through GET /api/users/:id/photo; the previous photo object is deleted. Returns the new `image` route. Audited without the file. `showOnProfile=true`, sent by the public profile editors, also turns on that profile's `showPhoto` in the same transaction (audited as `public_profile.updated`; 403 without event access, storing nothing); it never changes `directoryVisible`. Without it the profile is untouched. Accounts being removed (H54) are refused (#934).",
+          "Multipart upload of the caller's account photo: PNG, JPEG or WebP (identified from the bytes, not the declared type), up to 5 MB; clients compress larger photos before uploading. Stored privately under the caller's profile prefix and served only through GET /api/users/:id/photo; the previous photo object is deleted. Returns the new `image` route. Not audited: it is their own photo (H53). `showOnProfile=true`, sent by the public profile editors, also turns on that profile's `showPhoto` in the same transaction (403 without event access, storing nothing); it never changes `directoryVisible`. Without it the profile is untouched. Accounts being removed (H54) are refused (#934).",
         response: { 200: photoResponse },
       },
     },

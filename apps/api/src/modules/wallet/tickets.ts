@@ -7,7 +7,7 @@ import { hasEventAccess } from "../access/role.js";
 import { lockRoleGraph } from "../access/role-authority.js";
 import { PASS_TYPE_IDENTIFIER, voidTicketPasses, voidTicketPassesMany } from "./wallet-passes.js";
 
-/** plan/07 invariant 7: the unique user key makes repeated role transitions safe. */
+/** docs/product/rules.md invariant 7: the unique user key makes repeated role transitions safe. */
 export async function issueTicket(client: Queryable, userId: number): Promise<string> {
   // H54: eligibility may have been resolved earlier; re-check under the lock account removal
   // takes.
@@ -159,7 +159,7 @@ export async function ticketQrPayload(userId: number, actorId?: number) {
   if (!row) throw new NotFoundError("User not found");
   return {
     userId: row.id as number,
-    // The ticket row is permanent (plan/07 invariant 7) but only served while the holder has
+    // The ticket row is permanent (docs/product/rules.md invariant 7) but only served while the holder has
     // event access.
     ticketToken: eventAccess ? (row.token ?? null) : null,
     badgeId: eventAccess ? (row.badge_id ?? null) : null,

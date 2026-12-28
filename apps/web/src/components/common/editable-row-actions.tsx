@@ -25,7 +25,7 @@ export function EditableRowActions({
 } & ({ href: string } | { onEdit?: (trigger: HTMLButtonElement) => void })) {
   const { t } = useLocale();
   const label = t("editRowAria", { name });
-  // docs/ui-standard.md §3: an icon, because a word varied in width by row and language.
+  // docs/design/ui-standard.md §3: an icon, because a word varied in width by row and language.
   const content = <PencilSimpleIcon aria-hidden="true" />;
   const editButton = (props: Omit<React.ComponentProps<typeof Button>, "variant" | "size">) => (
     <IconButton

@@ -258,7 +258,7 @@ jobs:
         run: docker rm --force hackos-ci-s3mock || true
 
   # The three summaries repeat the result of their shards under the names the rulesets still
-  # require. They can go when the rulesets require only `ci` (docs/ci-audit.md, finding 12).
+  # require. They can go when the rulesets require only `ci` (docs/operations/ci-audit.md, finding 12).
   api-test-summary:
     name: API integration tests
     needs: [changes, api-test]

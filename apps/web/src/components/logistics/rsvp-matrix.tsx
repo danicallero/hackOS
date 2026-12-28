@@ -205,7 +205,7 @@ export function MemberCell({ member, description }: { member: Member; descriptio
   );
 }
 
-/** docs/ui-standard.md §3: blank cells stay blank, named for screen readers. */
+/** docs/design/ui-standard.md §3: blank cells stay blank, named for screen readers. */
 export function AnswerCell({ member, activityId }: { member: Member; activityId: number }) {
   const { t } = useLocale();
   const item = member.items.find((candidate) => candidate.activityId === activityId);

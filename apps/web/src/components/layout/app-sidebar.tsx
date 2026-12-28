@@ -76,7 +76,7 @@ function QuickSearchButton() {
   );
 }
 
-/** docs/ui-standard.md §1. H55: "al cambiar los permisos, sus pestañas cambian". */
+/** docs/design/ui-standard.md §1. H55: "al cambiar los permisos, sus pestañas cambian". */
 export function AppSidebar() {
   const pathname = usePathname();
   const { t } = useLocale();

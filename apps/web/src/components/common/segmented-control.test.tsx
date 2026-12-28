@@ -69,7 +69,7 @@ describe("SegmentedControl", () => {
   it("scrolls the selected tab into view along the line and follows later changes", async () => {
     act(() => root.render(createElement(Harness, { value: "two" })));
     expect(scrollTo).toHaveBeenCalledWith({ left: 350, behavior: "auto" });
-    // docs/ui-standard.md §3: a segmented scope control, never a full-width bar.
+    // docs/design/ui-standard.md §3: a segmented scope control, never a full-width bar.
     expect(container.querySelector("fieldset")?.className).toContain("w-fit");
 
     scrollTo.mockClear();

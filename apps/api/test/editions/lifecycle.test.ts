@@ -12,7 +12,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** docs/multi-edition-plan.md §3-§4, H53, H8 */
+/** docs/features/editions.md §3-§4, H53, H8 */
 const getApp = useTestApp();
 
 function idem(userId: number): Record<string, string> {

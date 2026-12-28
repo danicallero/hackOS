@@ -61,7 +61,7 @@ export function MentorProfileEditor({
   extra?: React.ReactNode;
   /** User management: edit this person's profile instead of the caller's. */
   subjectId?: number;
-  /** On a settings page (docs/ui-standard.md T4) Save lives in the contextual save bar. */
+  /** On a settings page (docs/design/ui-standard.md T4) Save lives in the contextual save bar. */
   saveBar?: boolean;
   /** The page saves this form together with its own, from one save bar. */
   controller?: Ref<MentorProfileHandle>;

@@ -153,7 +153,7 @@ describe("RsvpSection (#933)", () => {
     const visit = item(4, "Visit", "2026-10-22T09:00:00.000Z", { isMeal: false, answer: "unsure" });
     mocks.get.mockResolvedValue({ items: [visit, ...ITEMS, talk] });
     await render();
-    expect(container.querySelector("h2")?.textContent).toBe("profileRsvpTitle");
+    expect(container.querySelector("h2")?.textContent).toBe("rsvpOverviewTitle");
     expect(container.querySelector('[role="checkbox"]')).toBeNull();
     expect(container.textContent).not.toContain("saveChanges");
     const expected = [
