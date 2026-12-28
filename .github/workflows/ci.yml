@@ -517,55 +517,50 @@ jobs:
           path: ${{ runner.temp }}/jest
           key: jest-${{ runner.os }}-${{ github.sha }}
 
+  # Every other job waits for this one, so it downloads commits and folders, but no file contents
+  # except `scripts/`.
   changes:
     name: detect build-relevant changes
     if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      build: ${{ steps.classify.outputs.build }}
       api: ${{ steps.jobs.outputs.api }}
       web: ${{ steps.jobs.outputs.web }}
       browser: ${{ steps.jobs.outputs.browser }}
       mobile: ${{ steps.jobs.outputs.mobile }}
+      collector: ${{ steps.jobs.outputs.collector }}
+      images: ${{ steps.jobs.outputs.images }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          sparse-checkout: scripts
 
-      - name: Classify changed paths
-        id: classify
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        shell: bash
-        run: ./.github/scripts/classify-pr-build.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
-
-      # Which heavy suites can the changed paths affect? lint, typecheck and the
-      # container test always run; see the script for the (fail-open) rules.
-      - name: Classify the suites the changed paths can affect
+      # `--no-renames` lists both ends of a moved file: leaving a workspace affects it too.
+      - name: Decide which jobs the changed paths need
         id: jobs
         env:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
-        run: ./.github/scripts/classify-pr-jobs.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
+        run: |
+          git diff --name-only --no-renames "origin/$BASE_REF...HEAD" |
+            node scripts/ci-changes.mjs | tee -a "$GITHUB_OUTPUT"
 
-  # Not a required check: a skipped run (no Docker-relevant paths) must not block.
-  # Only changes the Docker build alone can break reach it (Dockerfiles, dependency
-  # resolution, build-tool config; see classify-pr-build.sh): source changes are
-  # compiled by the CI jobs and again by the post-merge image build. API and web
-  # build in parallel; the Dockerfiles run the compilers themselves, so nothing is
-  # built or installed on the runner first.
+  # Only for what an image build alone can break (scripts/ci-changes.mjs): the suites compile the
+  # source, and build.yml builds both images after the merge. The Dockerfiles run the compilers
+  # themselves, so nothing is installed on the runner.
   build:
     name: image build (${{ matrix.image }})
     needs: changes
-    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true'
+    if: needs.changes.outputs.images != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        image: [api, web]
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

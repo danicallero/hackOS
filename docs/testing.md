@@ -150,11 +150,11 @@ result; pull requests read the newest one.
 ## CI image builds
 
 The pull-request `image build (api|web)` jobs (not required checks) only run when a
-change can break the Docker build alone: the Dockerfiles, `.dockerignore`, the
-lockfile and workspace files, `packages/`, patches, per-app `package.json` and
-build-tool config, `apps/web/public` or an unlisted file at an app's top level
-(`.github/scripts/classify-pr-build.sh`). Source changes under `apps/api/src`,
-`db`, `scripts`, `assets` and `apps/web/src` are compiled by the CI jobs (`tsup` in the
+change can break that image alone: its Dockerfile, `.dockerignore`, the
+lockfile and workspace files, patches, the `package.json` and build-tool config of
+the app and of `packages/`, `apps/web/public`, `deploy/metrics` or an unlisted file at
+the app's top level (`scripts/ci-changes.mjs`). Source changes under `apps/api/src`,
+`db`, `scripts`, `assets`, `apps/web/src` and `packages/shared/src` are compiled by the CI jobs (`tsup` in the
 migration upgrade check, `next build` in the browser shards) and by the post-merge
 `Build images` workflow. The two images build in parallel. They read the layers that
 `Build images` cached and save none of their own.
@@ -176,19 +176,24 @@ The migration upgrade check starts from the target branch in a pull request, fro
 
 ## CI path filtering
 
-In a pull request, the `detect build-relevant changes` job in `ci.yml` runs
-`.github/scripts/classify-pr-jobs.sh` and publishes which heavy suites the changed
-paths can affect: API shards (`apps/api`), web unit tests (`apps/web`), browser smoke
-(`apps/web`, `e2e/browser`) and mobile unit tests (`apps/mobile`, `e2e/mobile`).
-`packages/`, the lockfile, workspace/toolchain files, `scripts/`, the CI workflow and
-any unrecognised path run everything; documentation, `plan/`, `deploy/` and other
-workflows run none of them. `lint`, `typecheck` and the container test always run.
+In a pull request, the `detect build-relevant changes` job in `ci.yml` passes the
+changed paths to `scripts/ci-changes.mjs`. Its table says what each path needs: the
+API shards, the web unit tests, the browser smoke, the mobile unit tests and each
+image. The first rule that matches decides, a path without a rule needs all of them,
+and a moved file counts at both ends. `lint`, `typecheck` and the container test
+always run.
+
+A rule follows what a suite reads, not only its folder: API tests read `deploy/`, a
+mobile test reads the API's source, and each translation file belongs to the apps
+that load it. `pnpm check:ci`, part of `pnpm lint`, checks one path of each kind. It
+also looks for the files of other workspaces that a suite names, and fails when the
+rule of one leaves that suite out: add it to the rule.
+
 The required status contexts always report: `API integration tests`, `web unit tests` and
 `browser critical-flow smoke` are aggregate jobs that accept skipped shards only when
 the classification succeeded and said the suite is irrelevant, and
 `mobile unit tests` starts every time but skips its steps. If the classification
-job itself fails, every suite runs. New top-level directories are covered by the
-catch-all; add a rule to the script when a path should skip a suite.
+job itself fails, every suite runs.
 
 ## CI progress logs
 
