@@ -219,6 +219,18 @@ async function seedPerson(withCheckIn: boolean) {
   return { admin, other, person, current, past };
 }
 
+/** #2163: rows of a table no code cleans, one about the person and one they added. */
+async function seedLeftoverJudges(person: number, other: number) {
+  const pool = await db();
+  await pool.query(
+    `WITH company AS (INSERT INTO enterprises (name) VALUES ('LeftoverCo') RETURNING id)
+     INSERT INTO enterprise_judges (enterprise_id, user_id, added_by)
+     SELECT company.id, pair.user_id, pair.added_by
+       FROM company, (VALUES ($1::int, $2::int), ($2::int, $1::int)) AS pair (user_id, added_by)`,
+    [person, other],
+  );
+}
+
 async function removePerson(admin: number, person: number) {
   const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
   const result = await runAccountRemoval({ targetId: person, actorId: admin, source: "admin" });
@@ -300,6 +312,20 @@ describe("erasure walk across editions (H54)", () => {
       `SELECT event_key FROM scanner_revoked_badges ORDER BY event_key`,
     );
     expect(badges.map((r) => r.event_key)).toContain("e1");
+  });
+
+  it("a judge row left by an earlier release does not stop the deletion (H46, #2163)", async () => {
+    const { admin, other, person } = await seedPerson(false);
+    const pool = await db();
+    await seedLeftoverJudges(person, other);
+
+    await removePerson(admin, person);
+
+    await walk(person);
+    const { rows } = await pool.query(`SELECT user_id, added_by FROM enterprise_judges`);
+    expect(rows).toEqual([{ user_id: other, added_by: null }]);
+    await pool.query(`DELETE FROM enterprises WHERE name = 'LeftoverCo'`);
+    expect((await pool.query(`SELECT 1 FROM enterprise_judges`)).rowCount).toBe(0);
   });
 
   it("anonymization deletes both editions' certificates, hides their codes and records per-edition participation", async () => {
