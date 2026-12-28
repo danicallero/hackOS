@@ -16,10 +16,10 @@ import { useRoomSwitch } from "@/components/queue/room-switch";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { LinkButton } from "@/components/ui/link-button";
+import { HoverHint } from "@/components/ui/tooltip";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
-import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { operatorRowsForRooms, queuedTeams, sortOperatorRows } from "./operator-console-model";
@@ -197,14 +197,11 @@ export function QueueOperatorConsole({
       </LiveBar>
       {above}
       {activeRooms.length > 0 && (
-        <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          {board(activeRooms)}
-        </LaneSection>
+        <LaneSection title={t("roomStateActive")}>{board(activeRooms)}</LaneSection>
       )}
       {pausedRooms.length > 0 && (
         <LaneSection
           title={t("roomStatePaused")}
-          count={pausedRooms.length}
           headingLevel={2}
           action={
             <LinkButton variant="outline" size="xs" href="/judging">
@@ -303,21 +300,16 @@ function RoomLane({
       <div>
         <div className="flex min-h-12 items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="truncate type-section-title" {...titleWhenCut(name)}>
-              {name}
-            </h3>
-            <p className="truncate type-meta" {...titleWhenCut(queueName)}>
-              {queueName}
-            </p>
+            <HoverHint text={name} whenCut>
+              <h3 className="truncate type-section-title">{name}</h3>
+            </HoverHint>
+            <HoverHint text={queueName} whenCut>
+              <p className="truncate type-meta">{queueName}</p>
+            </HoverHint>
           </div>
           <RoomSwitchButton room={room} {...switching} />
         </div>
-        <LaneSection
-          title={t("judgingAtDoor")}
-          count={called.length}
-          headingLevel={4}
-          className="mt-2"
-        >
+        <LaneSection title={t("judgingAtDoor")} headingLevel={4} className="mt-2">
           <LaneRows
             numbered
             entries={called}
@@ -334,7 +326,7 @@ function RoomLane({
           />
         </LaneSection>
       </div>
-      <LaneSection title={t("nextInQueue")} count={queued.length} headingLevel={4}>
+      <LaneSection title={t("nextInQueue")} headingLevel={4}>
         <LaneRows
           numbered
           entries={queued}
@@ -377,12 +369,16 @@ function LaneRows({
         return (
           <li key={entry.id} className="py-2.5">
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <p className="min-w-0 truncate type-label" {...titleWhenCut(name)}>
-                {numbered && (
-                  <span className="text-muted-foreground mr-2 tabular-nums">{entry.position}</span>
-                )}
-                {name}
-              </p>
+              <HoverHint text={name} whenCut>
+                <p className="min-w-0 truncate type-label">
+                  {numbered && (
+                    <span className="text-muted-foreground mr-2 tabular-nums">
+                      {entry.position}
+                    </span>
+                  )}
+                  {name}
+                </p>
+              </HoverHint>
               <div className="flex shrink-0 items-center gap-1">{render(entry)}</div>
             </div>
           </li>
@@ -476,7 +472,7 @@ function QueueEntryMenu({
         {t("queueMoveToEnd")}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
+      <DropdownMenuItem onSelect={() => void onAction(entry, "absent")}>
         <WarningIcon aria-hidden="true" className="size-4" />
         {t("toastMarkAbsent")}
       </DropdownMenuItem>

@@ -10,7 +10,7 @@ import { KeyFacts } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { apiErrorText } from "@/lib/api-error-text";
-import { applicationStatusTone } from "@/lib/application-workflow";
+import { applicationStatusNeedsAction, applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/my-applications";
@@ -51,6 +51,8 @@ export function ApplicationHeader({
   const { t, language } = useLocale();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shownStatus = !closed && !waitlist && !canDiscard ? status : undefined;
+  const flagged = shownStatus && applicationStatusNeedsAction(shownStatus, "applicant");
   async function discard() {
     setError(null);
     try {
@@ -67,11 +69,14 @@ export function ApplicationHeader({
         className="flex-row items-start justify-between gap-2"
         description={description}
         meta={
-          submittedAt ? (
+          submittedAt || closed || (shownStatus && !flagged) ? (
             <KeyFacts>
-              {t("submittedOnPrefix", {
-                date: formatEventDate(submittedAt, language, "dateTime"),
-              })}
+              {closed && <span key="closed">{t("applicationClosed")}</span>}
+              {shownStatus && !flagged && <span key="status">{statusLabel(shownStatus, t)}</span>}
+              {submittedAt &&
+                t("submittedOnPrefix", {
+                  date: formatEventDate(submittedAt, language, "dateTime"),
+                })}
             </KeyFacts>
           ) : undefined
         }
@@ -95,12 +100,12 @@ export function ApplicationHeader({
           ) : undefined
         }
         state={
-          closed ? (
-            <StatusBadge tone="neutral">{t("applicationClosed")}</StatusBadge>
-          ) : waitlist ? (
+          !closed && waitlist ? (
             <StatusBadge tone="warning">{t("waitlist")}</StatusBadge>
-          ) : !canDiscard && status ? (
-            <StatusBadge tone={applicationStatusTone(status)}>{statusLabel(status, t)}</StatusBadge>
+          ) : flagged ? (
+            <StatusBadge tone={applicationStatusTone(shownStatus)}>
+              {statusLabel(shownStatus, t)}
+            </StatusBadge>
           ) : undefined
         }
       />

@@ -120,7 +120,14 @@ class, so existing passes reflect the edit promptly (no-op saves do nothing).
 
 ### Google Wallet event tickets
 
-Google tickets use the platform's event-ticket resources, not Generic passes:
+Google tickets use the platform's event-ticket resources, not Generic passes.
+Each edition uses its own Google Wallet class ID (`editions.google_class_per_edition`):
+the pre-existing edition keeps the configured `GOOGLE_WALLET_EVENT_TICKET_CLASS_ID`
+(and un-suffixed generic class IDs) so already-saved passes keep working, while
+other and newly created editions append `_<eventKey>` so past and current editions
+never overwrite each other's event name, dates, or venue. Create and approve each
+new edition's derived `<GOOGLE_WALLET_EVENT_TICKET_CLASS_ID>_<eventKey>` class in
+the Google Wallet console before issuing event tickets for it.
 
 - `/api/me/wallet/google/ticket` signs a `savetowallet` JWT containing one
   `eventTicketObject` referencing the approved class configured by
@@ -151,7 +158,9 @@ Google tickets use the platform's event-ticket resources, not Generic passes:
   backfilled as `generic` and are retired/expired when their owner next asks
   for a Google ticket; new ticket rows are `event_ticket`.
 
-Google ticket classes must be created and approved before issuance. The API
+The `GOOGLE_WALLET_EVENT_TICKET_CLASS_ID` class must be created and approved
+before issuance. Editions with their own class (`<class id>_<eventKey>`) get it
+created, pending review, on their first Save URL. The API
 synchronizes the class and object before issuing an ID-only save JWT; the
 holder's save attaches that object to Wallet. The worker updates existing
 classes and objects after configuration edits. Complete the issuer's
@@ -193,7 +202,7 @@ worker never imports the pass builder.
 
 Pass bookkeeping in `wallet/wallet-passes.ts` shares the role-graph/user
 lock and entitlement check across issuance and Google resource migration. A
-single local helper inserts and audits new pass records inside the caller’s
+single local helper inserts new pass records inside the caller’s
 transaction; provider payloads and signing remain unchanged (#1135).
 
 ### How a device learns about a change (H28)
@@ -380,8 +389,9 @@ it shows at most ten text modules per class/object, so overflow back fields
 are grouped in the last details block rather than dropped. URL-valued back
 fields become clickable links. Dates use doors-open time on both platforms.
 
-The separate `wallet_settings` singleton (`0501`, with nullable override
-columns) stores common background,
+The `wallet_settings` table (`0501`, keyed per edition by `event_key` since `1046`,
+with nullable override columns and `id = 1` kept on the current edition for
+rolling-deploy compatibility) stores common background,
 Apple value/label colors, website, schedule deep link, action visibility,
 App Store ID, Android package/store link, and native Apple/Google options.
 `GET/PUT /api/event/wallet` requires `WALLET_MANAGE`; writes are audited in
@@ -455,7 +465,7 @@ controls how its client renders the app/open/install affordance.
 
 `POST /api/event/wallet/operations` accepts either `{kind:"refresh"}` or
 `{kind:"alert",translations:{es:{title,body},gl:{title,body},en:{title,body}}}`.
-Both require `WALLET_MANAGE`, are audited, support Idempotency-Key, and return
+Both require `WALLET_MANAGE`, support Idempotency-Key (only the alert is audited), and return
 202 with a durable operation ID and delivery counts. Recipients are active,
 entitled passes in the operator's real/synthetic scope. Event-wide settings
 and graphics cannot be modified by synthetic operators. A row lock serializes
@@ -480,8 +490,8 @@ A manual refresh advances Apple tags and requests a fetch; Google patches the
 class and full individual object, including fields, color, graphics and
 validity. Google Save links now synchronize full class/object content through
 REST and carry only the object ID in the signed JWT, keeping long customization
-out of Google's recommended 1,800-character save URL. Ticket classes must
-already be approved and isolated per environment.
+out of Google's recommended 1,800-character save URL. The configured ticket
+class must already be approved and isolated per environment.
 
 **Save URL latency.** Each Save URL PATCHes its object, but the shared class is
 PATCHed only when its body differs from the last one Google acknowledged

@@ -22,12 +22,10 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
   {
     maxLength,
     errorMessage,
-    errorTitle,
     onRename,
   }: {
     maxLength: number;
     errorMessage: string;
-    errorTitle: string;
     onRename: (row: T, name: string) => Promise<void>;
   },
 ): Column<T> {
@@ -44,7 +42,6 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
         fieldLabel={t("name")}
         maxLength={maxLength}
         errorMessage={errorMessage}
-        errorTitle={errorTitle}
         value={row.name}
         required
         parse={(name) => name.replace(/\s+/g, " ").trim()}

@@ -1,10 +1,12 @@
 "use client";
 
+import { projectPrizes } from "@hackos/shared/project-prizes";
 import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
 import Link from "next/link";
 import { AvatarStack } from "@/components/common/avatar-stack";
 import { WinnerBadge } from "@/components/common/winner-badge";
 import { surfaceVariants } from "@/components/ui/surface";
+import { HoverHint } from "@/components/ui/tooltip";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
@@ -17,7 +19,7 @@ export const GALLERY_GRID =
 
 const NAMED_MEMBERS = 4;
 
-/** H18, H60. Each part keeps its lines even when empty, so every card has the same height. */
+/** H18, H60. The grid gives every card the height of the tallest, and the team stays at the foot. */
 export function GalleryProjectCard({
   project,
   illustrated,
@@ -28,10 +30,8 @@ export function GalleryProjectCard({
 }) {
   const { language, t } = useLocale();
   const cover = projectCoverUrl(project.files);
-  const won = Boolean(project.winners?.length);
-  const [context, ...others] = project.winners?.length
-    ? project.winners.map((winner) => winner.challengeTitle)
-    : project.challenges.map((challenge) => textForDisplay(challenge.title, language));
+  const { won, others } = projectPrizes(project);
+  const entered = others.map((challenge) => textForDisplay(challenge.title, language)).join(", ");
   const team = project.members
     .filter((member) => member.status === "active")
     // A member may hide their name; the count must not hide a teammate who shows theirs.
@@ -44,9 +44,9 @@ export function GalleryProjectCard({
         "button-interaction flex min-w-0 flex-col gap-3 transition-colors hover:bg-row-hover focus-outline",
       )}
     >
-      <h2 title={project.name} className="truncate type-section-title">
-        {project.name}
-      </h2>
+      <HoverHint text={project.name}>
+        <h2 className="truncate type-section-title">{project.name}</h2>
+      </HoverHint>
       {illustrated && (
         <div className="flex aspect-video items-center justify-center overflow-hidden rounded-control bg-muted text-muted-foreground">
           {cover ? (
@@ -60,14 +60,16 @@ export function GalleryProjectCard({
       <p className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground text-pretty">
         {projectSummary(project.description, project.name)}
       </p>
-      <p className="flex min-h-[1lh] items-center gap-(--space-related) text-sm text-muted-foreground">
-        {won ? (
-          <WinnerBadge challenge={context} singleLine />
-        ) : (
-          <span className="min-w-0 truncate">{context}</span>
+      <div className="flex min-h-[1lh] flex-col items-start gap-2 text-sm text-muted-foreground">
+        {won.map((win) => (
+          <WinnerBadge key={win.challengeId} challenge={win.challengeTitle} />
+        ))}
+        {entered && (
+          <p className="wrap-anywhere text-pretty">
+            {won.length > 0 ? t("projectAlsoEntered", { challenges: entered }) : entered}
+          </p>
         )}
-        {others.length > 0 && <span className="shrink-0 tabular-nums">+{others.length}</span>}
-      </p>
+      </div>
       <div className="mt-auto flex min-h-10 items-center gap-2">
         <AvatarStack
           nested

@@ -1,12 +1,17 @@
 import { expo } from "@better-auth/expo";
 import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { betterAuth } from "better-auth";
-import { createEmailVerificationToken } from "better-auth/api";
+import { createAuthMiddleware, createEmailVerificationToken } from "better-auth/api";
 import { getSessionCookie } from "better-auth/cookies";
 import { constantTimeEqual, makeSignature } from "better-auth/crypto";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { trimmedNames } from "../../lib/person-name.js";
+import { captureError } from "../../runtime/logging.js";
+import {
+  confirmPromotionalMailOfSignUp,
+  dropPromotionalMailOfSignUp,
+} from "../notifications/promotional-consent.js";
 import { enqueueAuthEmail } from "./outbox.js";
 import { valkeyRateLimitStorage } from "./rate-limit-storage.js";
 
@@ -118,6 +123,9 @@ function frontendPathFromBetterAuthUrl(url: string): string | undefined {
   return callbackURL;
 }
 
+const asksForPromotionalMail = (body: { promotionalMail?: unknown } | undefined) =>
+  body?.promotionalMail === true;
+
 /**
  * H1, H5:
  * - A duplicate sign-up answers like a new one only while `autoSignIn` is false (enumeration
@@ -134,11 +142,26 @@ export const auth = betterAuth({
   secret: config.BETTER_AUTH_SECRET,
   database: pool,
   trustedOrigins,
+  hooks: {
+    // H51: anyone can sign up again with an address nobody has verified, so its consent only stands
+    // while every sign-up asked for it. Before the account exists, so a failure leaves nothing half
+    // done.
+    before: createAuthMiddleware(async ({ path, body }) => {
+      if (path !== "/sign-up/email" || asksForPromotionalMail(body)) return;
+      if (typeof body?.email === "string") await dropPromotionalMailOfSignUp(body.email);
+    }),
+  },
   databaseHooks: {
     user: {
       create: {
         // H1: phone keyboards leave a space after a suggested name.
-        before: async (user) => ({ data: { ...user, ...trimmedNames(user) } }),
+        before: async (user, context) => ({
+          data: {
+            ...user,
+            ...trimmedNames(user),
+            ...(asksForPromotionalMail(context?.body) && { promotionalMailAskedAt: new Date() }),
+          },
+        }),
       },
     },
     session: {
@@ -211,6 +234,13 @@ export const auth = betterAuth({
         defaultValue: "en",
         fieldName: "language",
       },
+      promotionalMailAskedAt: {
+        type: "date",
+        required: false,
+        input: false,
+        returned: false,
+        fieldName: "promotional_mail_asked_at",
+      },
     },
   },
   session: {
@@ -267,6 +297,13 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
+    // The address is already verified, so a failure here must not tell the person otherwise: they
+    // stay without promotional email, which their settings show.
+    afterEmailVerification: async ({ id }) => {
+      await confirmPromotionalMailOfSignUp(Number(id)).catch((err: unknown) =>
+        captureError("process", err, { step: "promotional consent of a sign-up" }),
+      );
+    },
     sendVerificationEmail: async ({ user, token, url }) => {
       const frontendPath = frontendPathFromBetterAuthUrl(url) ?? "/verify-email?verified=1";
       await enqueueAuthEmail(pool, Number(user.id), "auth.verify", {

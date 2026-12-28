@@ -42,7 +42,6 @@ export const shellUser = {
   capabilities: ["queue:operate"],
   visibleRoleName: "Staff",
   roles: [],
-  isEnterpriseJudge: false,
   isSponsorRep: false,
   hasEventAccess: true,
   hasProject: false,

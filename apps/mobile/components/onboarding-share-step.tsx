@@ -15,7 +15,6 @@ import {
   Dock,
   Failure,
   GuidePage,
-  Lead,
   type Point,
   PointList,
   StepLoading,
@@ -24,6 +23,7 @@ import {
   Why,
 } from "@/components/onboarding-frame";
 import { SectionTitle } from "@/components/page-section";
+import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileCard } from "@/components/profile-card";
 import {
   DetailRow,
@@ -35,7 +35,6 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import type { SymbolViewProps } from "@/components/symbol";
-import { UserAvatar } from "@/components/user-avatar";
 import { apiFetch } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
 import type { MyHelperProfile } from "@/lib/help-desk";
@@ -268,7 +267,6 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
           // While it is hidden the server does not name it, so the card cannot either.
           unnamedProject={draft.showProject && !stored.showProject}
         />
-        <Lead text="sharePreviewMore" />
       </GuidePage>
     );
   }
@@ -297,7 +295,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
   switch (part) {
     case "name":
       return (
-        <GuidePage key={part} {...question} title="shareNameTitle" lead="shareNameLead">
+        <GuidePage key={part} {...question} title="shareNameTitle">
           <SharedCard
             entry={entry}
             // The photo is saved apart, so it would show at once where the stored one does.
@@ -349,7 +347,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
       );
     case "link":
       return (
-        <GuidePage key={part} {...question} title="shareLinkTitle" lead="shareLinkLead">
+        <GuidePage key={part} {...question} title="shareLinkTitle">
           <LinkQuestion
             draft={draft}
             invalid={invalidLinks}
@@ -387,11 +385,11 @@ function SharedCard({
         data={short ? { ...entry, projects: [], challenges: [], helpTopics: [] } : entry}
         avatar={
           <View style={{ height: AVATAR_SIZE, width: AVATAR_SIZE }}>
-            <UserAvatar
+            <PersonAvatar
               testID="share-avatar"
               userId={me?.id}
               name={entry.displayName}
-              image={entry.photoUrl}
+              uri={entry.photoUrl}
               size={AVATAR_SIZE}
             />
             {photo ? (

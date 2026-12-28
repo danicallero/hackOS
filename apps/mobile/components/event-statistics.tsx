@@ -1,8 +1,9 @@
 import { Fragment } from "react";
 import { type TextStyle, View } from "react-native";
 import { AppText } from "@/components/app-text";
-import { Section, Separator } from "@/components/native-ui";
+import { GroupTitle, Section, Separator } from "@/components/native-ui";
 import { ColumnChart, ShareBar } from "@/components/stat-charts";
+import { StatTile, StatTiles } from "@/components/stat-tile";
 import { TitleLine } from "@/components/title-line";
 import {
   attendanceByRole,
@@ -28,19 +29,20 @@ export function EventStatistics({ stats }: { stats: EventStats }) {
   const activities = topBy(stats.activities, (row) => row.attendees, TOP_ROWS);
   return (
     <>
-      <Section title={t("eventStatsTitle")}>
-        <View style={{ flexDirection: "row", paddingVertical: space.md }}>
-          <Headline label={t("eventStatsInside")} value={inside} />
-          <Headline
+      <View style={{ gap: space.sm }}>
+        <GroupTitle title={t("eventStatsTitle")} />
+        <StatTiles>
+          <StatTile label={t("eventStatsInside")} value={inside} />
+          <StatTile
             label={t("eventStatsAccredited")}
             value={stats.accreditedCount}
             detail={
               expected > 0 ? t("eventStatsOfExpected", { expected: String(expected) }) : undefined
             }
           />
-          <Headline label={t("eventStatsProjects")} value={stats.projects.total} />
-        </View>
-      </Section>
+          <StatTile label={t("eventStatsProjects")} value={stats.projects.total} />
+        </StatTiles>
+      </View>
 
       <Arrivals buckets={stats.hourly.accreditations} />
 
@@ -112,33 +114,6 @@ export function EventStatistics({ stats }: { stats: EventStats }) {
         inside={inside}
       />
     </>
-  );
-}
-
-function Headline({ label, value, detail }: { label: string; value: number; detail?: string }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={[label, String(value), detail].filter(Boolean).join(", ")}
-      style={{ alignItems: "center", flex: 1, gap: space.hair, paddingHorizontal: space.xs }}
-    >
-      <AppText variant="title2" style={tabular}>
-        {value}
-      </AppText>
-      <AppText
-        variant="footnote"
-        tone="secondary"
-        numberOfLines={2}
-        style={{ textAlign: "center" }}
-      >
-        {label}
-      </AppText>
-      {detail ? (
-        <AppText variant="caption" tone="secondary" style={tabular}>
-          {detail}
-        </AppText>
-      ) : null}
-    </View>
   );
 }
 

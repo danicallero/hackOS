@@ -297,7 +297,7 @@ function renderBodyHtml(text: string, wallet?: WalletLinks): string {
 }
 
 function bodyToPlainText(text: string): string {
-  return text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1: $2");
+  return text.replace(/\[([^[\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1: $2");
 }
 
 export interface EmailPayload {

@@ -111,7 +111,6 @@ export function CategoryManager() {
     libraryNameColumn(t, {
       maxLength: NAME_MAX_LENGTH,
       errorMessage: t("couldNotSaveCategory"),
-      errorTitle: toastTitle,
       onRename: rename,
     }),
     {

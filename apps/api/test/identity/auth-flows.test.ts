@@ -476,7 +476,7 @@ describe("H5 password reset", () => {
     const a = await getApp();
     await signUp(a);
     const { config } = await import("../../src/config.js");
-    const webResetUrl = `${config.WEB_URL.replace(/\/+$/, "")}/reset-password`;
+    const webResetUrl = `${config.WEB_URL.replace(/(?<!\/)\/+$/, "")}/reset-password`;
 
     const request = await a.inject({
       method: "POST",

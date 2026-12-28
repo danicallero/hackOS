@@ -2,7 +2,7 @@ import { NewTabNote } from "@/components/ui/new-tab-note";
 
 // Only bare URLs and `[label](url)` links are parsed; no other markdown or HTML is interpreted.
 
-const LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+)/g;
+const LINK_RE = /\[([^[\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+)/g;
 
 export function LinkifiedText({ text, className }: { text: string; className?: string }) {
   const parts: React.ReactNode[] = [];

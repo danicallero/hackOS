@@ -23,8 +23,10 @@ export const ERROR_REASONS = {
   AVAILABILITY_BEFORE_WINDOW: "availability_before_window",
   /** 409: the scanned ticket was revoked. */
   TICKET_REVOKED: "ticket_revoked",
-  /** 409: a judge saves a text field without holding its editing lease. */
-  REVIEW_FIELD_LEASE_REQUIRED: "review_field_lease_required",
+  /** 409: another judge is the scorer of the room (H36). */
+  NOT_THE_SCORER: "not_the_scorer",
+  /** 409: the challenge only uses the queue, so there is no sheet to fill in (H44). */
+  JUDGED_WITHOUT_FORM: "judged_without_form",
   /** 409: a team member is busy in another judging room. */
   TEAM_MEMBER_BUSY: "team_member_busy",
   /** 409: the team is resting between rooms and nobody confirmed the call (H30, H37). */

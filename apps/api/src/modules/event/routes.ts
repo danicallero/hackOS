@@ -279,7 +279,8 @@ export async function readJudgingWindow(db: Queryable = pool): Promise<{
   judging_ends_at: string | null;
 }> {
   const { rows } = await db.query(
-    `SELECT schedule_start_at, schedule_end_at FROM queue_settings WHERE id = 1`,
+    `SELECT schedule_start_at, schedule_end_at FROM queue_settings
+      WHERE event_key = (SELECT event_key FROM editions WHERE is_current)`,
   );
   return {
     judging_starts_at: rows[0]?.schedule_start_at ?? null,

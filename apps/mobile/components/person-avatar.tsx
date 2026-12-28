@@ -1,13 +1,11 @@
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { Image, type ImageProps } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from "react-native-reanimated";
 import { SymbolView } from "@/components/symbol";
-import { useColorScheme } from "@/components/useColorScheme";
-import { diaryInitials } from "@/lib/diary";
 import { apiImageSource } from "@/lib/directory";
-import { prefetchImageTint, useImageBleed } from "@/lib/image-tint";
+import { prefetchImageTint } from "@/lib/image-tint";
 import { mascotAvatar } from "@/lib/mascot-avatar";
 import { colors } from "@/theme/colors";
 import { motion } from "@/theme/tokens";
@@ -61,50 +59,44 @@ export function useFallbackFade(loaded: boolean) {
   );
 }
 
-/** #934: person photos are round and cropped; sponsor logos keep their shape in a rounded tile. */
+/** #934: a person's photo over their mascot. Decorative: callers show the name beside it. */
 export function PersonAvatar({
   size,
   name,
   userId,
   uri,
-  kind = "person",
-  logoNegativeUrl,
+  persist = false,
   testID,
 }: {
   size: number;
   userId?: string | number;
   name?: string | null;
-  uri: string | null;
-  kind?: "person" | "sponsor";
-  logoNegativeUrl?: string | null;
+  uri: string | null | undefined;
+  /** Cached on disk to survive offline launches. */
+  persist?: boolean;
   testID?: string;
 }) {
-  const dark = useColorScheme() === "dark";
-  const negative = kind === "sponsor" && dark && !!logoNegativeUrl;
-  const shown = negative ? logoNegativeUrl : uri;
-  const photo = useApiImage(shown);
+  // The photo route is private, so it is fetched with the session.
+  const photo = useApiImage(uri, persist);
   const fallbackFade = useFallbackFade(photo.loaded);
-  const bleed = useImageBleed(kind === "sponsor" ? shown : null);
-  const imageSize = kind === "sponsor" && bleed ? size * 0.84 : size;
-  useEffect(() => prefetchImageTint(shown), [shown]);
-  const onPlate = kind === "sponsor" && !negative;
-  const frame = {
-    alignItems: "center" as const,
-    backgroundColor: onPlate ? colors.accentText : colors.elevatedSurface,
-    // A white logo tile vanishes on a white card or row; the hairline keeps its edge.
-    ...(kind === "sponsor"
-      ? { borderColor: colors.separator, borderWidth: StyleSheet.hairlineWidth }
-      : null),
-    borderCurve: "continuous" as const,
-    borderRadius: kind === "person" ? size / 2 : size * 0.23,
-    height: size,
-    justifyContent: "center" as const,
-    overflow: "hidden" as const,
-    width: size,
-  };
+  useEffect(() => prefetchImageTint(uri), [uri]);
   // One tree for every state, so the image is not remounted when it loads.
   return (
-    <View testID={testID} style={frame}>
+    <View
+      testID={testID}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        alignItems: "center",
+        backgroundColor: colors.elevatedSurface,
+        borderCurve: "continuous",
+        borderRadius: size / 2,
+        height: size,
+        justifyContent: "center",
+        overflow: "hidden",
+        width: size,
+      }}
+    >
       <Animated.View
         pointerEvents="none"
         style={[
@@ -112,13 +104,12 @@ export function PersonAvatar({
           {
             alignItems: "center",
             justifyContent: "center",
-            // Tinted like the account avatar, so it reads on grouped and plain grounds.
             backgroundColor: name ? colors.accentSurface : undefined,
           },
           fallbackFade,
         ]}
       >
-        {kind === "person" && name ? (
+        {name ? (
           <Image
             testID={testID ? `${testID}-mascot` : undefined}
             source={mascotAvatar(userId, name)}
@@ -130,19 +121,12 @@ export function PersonAvatar({
               backgroundColor: mascotAvatarChoice(userId, name).background,
             }}
           />
-        ) : name ? (
-          <Text
-            accessible={false}
-            style={{ color: colors.onAccentSurface, fontSize: size * 0.36, fontWeight: "600" }}
-          >
-            {diaryInitials(name)}
-          </Text>
         ) : (
           <SymbolView
             accessible={false}
-            name={kind === "person" ? "person.fill" : "building.2"}
+            name="person.fill"
             size={size * 0.45}
-            tintColor={onPlate ? colors.onLogoPlate : colors.secondaryLabel}
+            tintColor={colors.secondaryLabel}
           />
         )}
       </Animated.View>
@@ -151,8 +135,8 @@ export function PersonAvatar({
           {...photo.props}
           testID={testID ? `${testID}-image` : undefined}
           accessible={false}
-          contentFit={kind === "person" ? "cover" : "contain"}
-          style={{ height: imageSize, width: imageSize }}
+          contentFit="cover"
+          style={{ height: size, width: size }}
         />
       ) : null}
     </View>

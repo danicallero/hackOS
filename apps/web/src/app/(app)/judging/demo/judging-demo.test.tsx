@@ -134,14 +134,17 @@ it("runs a whole evaluation on the real screens with only the form read from the
   const bringIn = anchor(JUDGING_ANCHORS.bringIn, 1);
   expect(bringIn).not.toBeNull();
   await act(async () => fireEvent.click(bringIn as HTMLElement));
-  await waitFor(() => expect(anchor(JUDGING_ANCHORS.project, 1)).not.toBeNull());
+  await waitFor(
+    () => expect(anchor(JUDGING_ANCHORS.start, 1)?.hasAttribute("aria-disabled")).toBe(false),
+    { timeout: 2000 },
+  );
   await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.start, 1) as HTMLElement));
-  await waitFor(() => expect(anchor(JUDGING_ANCHORS.timerToggle, 1)).not.toBeNull());
+  await waitFor(() => expect(demo.engine.getSnapshot().activeStatus).toBe("presenting"));
 
   await act(async () => {
-    demo.engine.saveReview(1, { scores: { innovation: 8, execution: 7 }, submit: true });
+    demo.engine.saveReview(1, { scores: { innovation: 8, execution: 7 } });
   });
-  await waitFor(() => expect(demo.engine.getSnapshot().submittedIds).toContain(1));
+  await waitFor(() => expect(demo.engine.getSnapshot().reviewedIds).toContain(1));
   expect(requests).toEqual(["GET /api/projects/form"]);
 });
 

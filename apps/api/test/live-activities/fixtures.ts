@@ -27,12 +27,6 @@ export async function closeJudgingWindow(): Promise<void> {
   );
 }
 
-export async function resetJudgingWindow(): Promise<void> {
-  await pool.query(
-    `UPDATE queue_settings SET schedule_start_at = NULL, schedule_end_at = NULL WHERE id = 1`,
-  );
-}
-
 export async function createScannableActivity(
   options: Partial<{
     name: string;

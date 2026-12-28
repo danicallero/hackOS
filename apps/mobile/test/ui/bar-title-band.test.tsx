@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { ScrollBarTitle } from "@/components/floating-title";
 import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
+import { colors } from "@/theme/colors";
 import { SCREEN_TITLE_CENTER } from "@/theme/screen-title";
 import { renderMobile, testMetrics } from "./render";
 
@@ -19,7 +20,6 @@ async function renderTitle(
           backdrop={<View testID="page-wash" />}
           end={16}
           hero={<View testID="page-hero" />}
-          nativeEdge
           progress={{ value: 1 } as never}
           scrollY={{ value: 120 } as never}
           subtitle="Submitted"
@@ -61,6 +61,8 @@ describe("the line of a scrolled title, on Back's (H55, #1935)", () => {
 });
 
 describe("the band behind a scrolled title (H18, H61, H55, #1915)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it("paints the page's wash behind the whole title beside a side column", async () => {
     await renderTitle(COLUMN);
     expect(band().bottom).toBeGreaterThanOrEqual(title().bottom);
@@ -85,9 +87,31 @@ describe("the band behind a scrolled title (H18, H61, H55, #1915)", () => {
     expect(band().bottom).toBeGreaterThanOrEqual(title().bottom);
   });
 
-  it("leaves the edge to the native bar where there is one", async () => {
-    await renderTitle(NO_SIDE_REGION);
-    expect(screen.getByRole("header")).toHaveTextContent("CampusConnect");
-    expect(screen.queryByTestId("page-wash")).toBeNull();
+  it.each([
+    ["with a wash", <View key="wash" testID="page-wash" />],
+    ["on a plain page", null],
+  ])("paints the band under a native bar too, never a blur alone, %s", async (_page, backdrop) => {
+    await renderTitle(NO_SIDE_REGION, { backdrop });
+    expect(screen.getByTestId("edge-backdrop")).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toContain('"intensity"');
+  });
+
+  it("shows the band before the title on Android too, so nothing passes over the clock", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await renderTitle(NO_SIDE_REGION, {
+      progress: { value: 0 } as never,
+      bandProgress: { value: 1 } as never,
+    });
+    const [layer] = screen.getByTestId("page").children;
+    if (!layer || typeof layer === "string") throw new Error("no band");
+    expect(StyleSheet.flatten(layer.props.style).opacity).toBe(1);
+    expect(title().opacity).toBe(0);
+  });
+
+  it("stops the band where dates are pinned under the bar, solid to its end", async () => {
+    await renderTitle(NO_SIDE_REGION, { pinnedAt: 102 });
+    const solid = StyleSheet.flatten(screen.getByTestId("edge-backdrop").props.style);
+    expect(solid).toMatchObject({ backgroundColor: colors.background, height: 102, top: 0 });
+    expect(solid.height).toBeGreaterThanOrEqual(title().bottom);
   });
 });

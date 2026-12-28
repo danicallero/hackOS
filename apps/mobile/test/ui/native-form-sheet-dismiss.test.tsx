@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
-import { Dimensions, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Dimensions, Pressable, Text, TextInput, View } from "react-native";
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
@@ -24,6 +24,11 @@ jest.mock("expo-router", () => {
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
   };
 });
+
+const mockPreventRemove = jest.fn();
+jest.mock("expo-router/react-navigation", () => ({
+  usePreventRemove: (...args: unknown[]) => mockPreventRemove(...args),
+}));
 
 jest.mock("@/lib/vertical-bar-edge", () => ({
   SideInsetsAppliedContext: require("react").createContext(false),
@@ -90,6 +95,32 @@ describe("creator route dismissal", () => {
     expect(mockBack).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText("close"));
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a route taken away without `beforeRemove`, as a link does (H55)", () => {
+  it.each([false, true])("tells the opener once that it closed, with dirty=%s", async (dirty) => {
+    mockPush.mockClear();
+    const onClose = jest.fn();
+    await render(<NativeFormSheet content={null} dirty={dirty} onClose={onClose} />);
+    const [target] = mockPush.mock.calls[0] as [{ params: { id: string } }];
+    mockParams.id = target.params.id;
+    const route = await render(<NativeFormSheetScreen />);
+    expect(onClose).not.toHaveBeenCalled();
+    await route.unmount();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing to an opener that is gone", async () => {
+    mockPush.mockClear();
+    const onClose = jest.fn();
+    const opener = await render(<NativeFormSheet content={null} onClose={onClose} />);
+    const [target] = mockPush.mock.calls[0] as [{ params: { id: string } }];
+    mockParams.id = target.params.id;
+    const route = await render(<NativeFormSheetScreen />);
+    await opener.unmount();
+    await route.unmount();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
@@ -216,5 +247,30 @@ describe("native form sheet store and frame", () => {
     });
     expect(route.getByTestId("frame-probe").props.style).toEqual({ marginLeft: 0, marginRight: 0 });
     expect(screen.getByLabelText("draft").props.value).toBe("preserved draft");
+  });
+});
+
+describe("a sheet holding input (#1997)", () => {
+  it("asks before it is dismissed, and closes only once that is confirmed", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const onClose = jest.fn();
+    mockBack.mockClear();
+    mockPush.mockClear();
+    function Draft() {
+      const dismiss = useSheetDismiss();
+      return <Pressable accessibilityLabel="leave" onPress={dismiss} />;
+    }
+    await render(<NativeFormSheet content={<Draft />} dirty onClose={onClose} />);
+    const [target] = mockPush.mock.calls[0] as [{ params: { id: string } }];
+    mockParams.id = target.params.id;
+    await render(<NativeFormSheetScreen />);
+    expect(mockPreventRemove).toHaveBeenLastCalledWith(true, expect.any(Function));
+    await fireEvent.press(screen.getByLabelText("leave"));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+    const discard = alert.mock.calls[0]?.[2]?.find((button) => button.style === "destructive");
+    await act(async () => discard?.onPress?.());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
   });
 });

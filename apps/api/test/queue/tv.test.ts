@@ -68,29 +68,21 @@ describe("TV manual mode control (H42)", () => {
     });
   });
 
-  it("records each real change of what the screens show (H53)", async () => {
-    const send = (method: "PATCH" | "DELETE", payload?: object) =>
-      app.inject({ method, url: "/api/tv/mode", headers: asUser(controllerId), payload });
+  it("leaves the screens out of the audit trail (H53)", async () => {
     const entries = async () =>
-      (
-        await pool.query(
-          `SELECT action, actor_id, before, after FROM audit_log
-            WHERE entity_type = 'event_config' AND action LIKE 'tv%' ORDER BY id DESC LIMIT 3`,
-        )
-      ).rows.reverse();
-    await send("DELETE");
-    const live = { mode: "live", payload: { sponsors: { show: false } } };
-    await send("PATCH", live);
-    await send("PATCH", live);
-    await send("PATCH", { ...live, payload: { sponsors: { show: true } } });
-    await send("DELETE");
-    await send("DELETE");
-    const entry = { actor_id: controllerId };
-    expect(await entries()).toEqual([
-      { ...entry, action: "tv_mode_changed", before: { mode: "rooms" }, after: { mode: "live" } },
-      { ...entry, action: "tv_blocks_changed", before: null, after: null },
-      { ...entry, action: "tv_mode_changed", before: { mode: "live" }, after: { mode: "rooms" } },
-    ]);
+      (await pool.query("SELECT count(*)::int AS total FROM audit_log")).rows[0].total;
+    const before = await entries();
+    const send = (method: "PATCH" | "DELETE", url: string, payload?: object) =>
+      app.inject({ method, url, headers: asUser(controllerId), payload });
+    const responses = [
+      await send("PATCH", "/api/tv/mode", { mode: "live", payload: { sponsors: { show: false } } }),
+      await send("PATCH", "/api/tv/mode", { mode: "live", payload: { sponsors: { show: true } } }),
+      await send("DELETE", "/api/tv/mode"),
+      await send("PATCH", "/api/tv/config", { language: "gl" }),
+      await send("PATCH", "/api/tv/config", { language: null }),
+    ];
+    expect(responses.map(({ statusCode }) => statusCode)).toEqual([200, 200, 200, 200, 200]);
+    expect(await entries()).toBe(before);
   });
 
   it("rejects retired modes and scheduling fields", async () => {

@@ -1,7 +1,9 @@
 import { getByRole } from "@testing-library/dom";
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { hintOf } from "@/test/hint";
 import { JudgingHeaderActions, JudgingRoomSelect } from "./judging-live-bar";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -45,15 +47,11 @@ it("keeps the room inside its row and names it in full where it is cut (H29)", a
     ),
   );
   const trigger = getByRole(container, "combobox", { name: "roomLabel" });
-  const point = () =>
-    act(async () => trigger.dispatchEvent(new MouseEvent("pointerover", { bubbles: true })));
-  await point();
-  expect(trigger.hasAttribute("title")).toBe(false);
+  expect(await hintOf(trigger)).toBeNull();
   const value = trigger.querySelector('[data-slot="select-value"]')!;
   Object.defineProperty(value, "scrollWidth", { value: 400 });
-  await point();
-  expect(trigger.getAttribute("title")).toBe("Main Hall, Best Use of AI in Public Transport");
-  expect(trigger.className).toContain("max-w-[min(20rem,100%)]");
+  expect(await hintOf(trigger)).toBe("Main Hall, Best Use of AI in Public Transport");
+  expect(trigger.className).toContain("max-w-full");
 });
 
 it("pauses the room only after confirming that called teams return to the queue (H35)", async () => {
@@ -78,7 +76,9 @@ it("pauses the room only after confirming that called teams return to the queue 
       />,
     ),
   );
-  await act(async () => getByRole(container, "button", { name: "pauseRoom" }).click());
+  const user = userEvent.setup();
+  await act(async () => user.click(getByRole(container, "button", { name: "moreActions" })));
+  await act(async () => user.click(getByRole(document.body, "menuitem", { name: "pauseRoom" })));
   expect(onPause).not.toHaveBeenCalled();
   const dialog = document.querySelector<HTMLElement>("[role=alertdialog]") as HTMLElement;
   expect(dialog.textContent).toContain("pauseRoomDescription");

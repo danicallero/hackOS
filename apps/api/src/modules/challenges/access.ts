@@ -13,7 +13,7 @@ import type {
 } from "../../lib/route-policy.js";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
 
-export type ChallengeAccess = "admin" | "owner" | "assigned_judge";
+export type ChallengeAccess = "admin" | "owner";
 
 export interface ChallengeResource {
   id: number;
@@ -102,20 +102,11 @@ async function assertCanViewPanel(
   ) {
     return;
   }
-  const assigned = await pool.query(
-    `SELECT 1
-       FROM challenges c
-       JOIN enterprise_judge_links j
-         ON j.enterprise_id = c.enterprise_id AND j.user_id = $1
-      WHERE c.id = $2 AND c.is_test_account = $3
-      LIMIT 1`,
-    [userId, challengeId, fixtureMarker],
-  );
-  if (assigned.rowCount) return;
+  if (await ownsChallenge(userId, challengeId)) return;
   throw new ForbiddenError("Not allowed to view this panel", { challengeId });
 }
 
-/** H44/H46: admin access is global; sponsor and judge links are exact. */
+/** H44/H46: admin access is global; a company member's is exact. */
 export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> = {
   name: "challenge-access",
   async resolve(request, locator) {
@@ -136,7 +127,7 @@ export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> 
   },
 };
 
-/** Assigned judges may view, never alter, a challenge. */
+/** `judge:panel` and `queue:operate` may view, never alter, a challenge. */
 export function requireChallengeEdit(locator: ContextualResourceLocator): preHandlerHookHandler {
   return async (request) => {
     const challenge = await challengeAccessPolicy.resolve(request, locator);
@@ -165,8 +156,8 @@ export const requireChallengeListAccess: preHandlerHookHandler = async (request)
   const userId = await requireActiveChallengeUser(request.userId);
   if (await isChallengeAdmin(getRequestAuthorizationContext(request))) return;
   const relationship = await pool.query(
-    `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
-      WHERE j.user_id = $1 AND e.event_key = current_edition()
+    `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
+      WHERE s.user_id = $1 AND e.event_key = current_edition()
      LIMIT 1`,
     [userId],
   );

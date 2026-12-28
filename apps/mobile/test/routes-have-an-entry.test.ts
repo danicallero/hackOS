@@ -27,7 +27,7 @@ function files(dir: string): string[] {
 function address(file: string): string {
   const path = relative(routesDir, file)
     .replace(/\.tsx?$/, "")
-    .replace(/\([^)]*\)\//g, "")
+    .replace(/\([^()]*\)\//g, "")
     .replace(/(^|\/)index$/, "");
   return `/${path}`;
 }

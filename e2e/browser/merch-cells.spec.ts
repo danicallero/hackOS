@@ -38,6 +38,13 @@ test("merchandising cells keep the keyboard, explain a blank and undo one value"
   await page.keyboard.press("Enter");
   await item.fill("Tote");
   await item.press("Tab");
+  // Leaving never saves: the draft stays, with its Save and Cancel.
+  await expect(item).toHaveValue("Tote");
+  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  expect(server.patches).toEqual([]);
+  await item.press("Enter");
+  await expect(cell("Edit Item: Tote")).toBeFocused();
+  await page.keyboard.press("Tab");
   const location = table.getByRole("combobox").first();
   await expect(location).toBeFocused();
   await expect(location).toHaveAttribute("aria-expanded", "false");

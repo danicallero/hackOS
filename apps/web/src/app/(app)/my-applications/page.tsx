@@ -19,7 +19,7 @@ import { LinkButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { applicationStatusTone } from "@/lib/application-workflow";
+import { applicationStatusNeedsAction, applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type MyResponseSummary, type PublicForm, statusLabel } from "@/lib/my-applications";
@@ -149,11 +149,15 @@ export default function MyApplicationsPage() {
                   }
                   status={
                     r.closed ? (
-                      <StatusBadge>{t("applicationClosed")}</StatusBadge>
-                    ) : (
+                      <span className="text-muted-foreground text-sm">
+                        {t("applicationClosed")}
+                      </span>
+                    ) : applicationStatusNeedsAction(r.status, "applicant") ? (
                       <StatusBadge tone={applicationStatusTone(r.status)}>
                         {statusLabel(r.status, t)}
                       </StatusBadge>
+                    ) : (
+                      <span className="text-sm">{statusLabel(r.status, t)}</span>
                     )
                   }
                   actions={

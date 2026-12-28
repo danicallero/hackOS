@@ -23,11 +23,12 @@ import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
@@ -49,17 +50,6 @@ function statusLabel(status: AnnouncementStatus, t: ReturnType<typeof useLocale>
       return t("statusLive");
     case "expired":
       return t("statusExpired");
-  }
-}
-
-function statusTone(status: AnnouncementStatus): "warning" | "success" | "neutral" {
-  switch (status) {
-    case "scheduled":
-      return "warning";
-    case "live":
-      return "success";
-    case "expired":
-      return "neutral";
   }
 }
 
@@ -193,22 +183,29 @@ export function ManageAnnouncementsView() {
                         backgroundColor: colors.surface,
                         gap: 6,
                         paddingHorizontal: 16,
-                        paddingVertical: 14,
+                        paddingVertical: space.md,
                       }}
                     >
                       <TitleLine
                         trailing={
                           status !== "expired" && announcementLacksDestination(item) ? (
                             <StatusPill tone="warning">{t("announcementNoDestination")}</StatusPill>
+                          ) : status === "scheduled" ? (
+                            <StatusPill tone="warning">{statusLabel(status, t)}</StatusPill>
                           ) : (
-                            <StatusPill tone={statusTone(status)}>
+                            <Text
+                              style={{
+                                color: colors.secondaryLabel,
+                                fontSize: type.caption.fontSize,
+                              }}
+                            >
                               {statusLabel(status, t)}
-                            </StatusPill>
+                            </Text>
                           )
                         }
                       >
                         <Text
-                          selectable
+                          selectable={accessibilityText || SELECTABLE_WHEN_CUT}
                           numberOfLines={accessibilityText ? undefined : 1}
                           style={{
                             color: colors.label,
@@ -220,7 +217,7 @@ export function ManageAnnouncementsView() {
                         </Text>
                       </TitleLine>
                       <Text
-                        selectable
+                        selectable={SELECTABLE_WHEN_CUT}
                         numberOfLines={2}
                         style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
                       >

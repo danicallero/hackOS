@@ -195,6 +195,13 @@ describe("judging panel builder (H44)", () => {
       headers: asUser(admin),
     });
     expect(preview.json().locked).toBe(true);
+
+    const read = await a.inject({
+      method: "GET",
+      url: `/api/challenges/${challengeId}`,
+      headers: asUser(admin),
+    });
+    expect(read.json().evaluation_started).toBe(true);
   });
 
   it("holds the panel lock check against a concurrent first evaluation (H44, H46)", async () => {

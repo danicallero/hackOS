@@ -133,8 +133,9 @@ Lists where staff recognise people pass it, through `PersonCell` too. Several pe
 its tone's icon (or an `icon` in its place). `PageHeader` contains it in a small tinted
 box; anywhere else it has no border or background. Every tone but `neutral` keeps its
 marker. `RowStatus` gives it a column in rows drawn by hand. Static roles,
-identifiers and other metadata remain ordinary text. A count beside a label
-(nav item, tab) is a `CountChip`.
+identifiers and other metadata remain ordinary text. Which states get a badge,
+and when a label takes a `CountChip`: `/design-system` `status-badge` and
+`count-chip`.
 
 `PageSection` is the only titled section (open heading, hairline rows);
 `Surface` is the only bordered box, for an independent object (a stat panel, a

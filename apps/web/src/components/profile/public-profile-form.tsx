@@ -11,7 +11,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { SOCIAL_ICON, SocialLinks } from "@/components/profile/social-links";
@@ -29,7 +29,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Surface } from "@/components/ui/surface";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type DirectoryEntry,
@@ -140,8 +139,7 @@ export function ProfileVisibilityFields({
       <ul className={cn("divide-y divide-border border-y border-border", className)}>
         {items.map(({ key, label }) => (
           <li key={key}>
-            <SwitchRow
-              plain
+            <CheckboxRow
               className="min-h-12 py-2"
               label={label}
               checked={settings[key]}
@@ -155,10 +153,10 @@ export function ProfileVisibilityFields({
   return (
     <div className={className}>
       {items.map(({ key, label }) => (
-        <LeadingSwitch
+        <CheckboxRow
           key={key}
           checked={settings[key]}
-          onChange={(value) => onChange({ [key]: value })}
+          onCheckedChange={(value) => onChange({ [key]: value })}
           label={label}
         />
       ))}
@@ -232,27 +230,6 @@ export function HeadlineField({
       value={value}
       onChange={onChange}
     />
-  );
-}
-
-/** Switch first, for options that sit side by side. */
-function LeadingSwitch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-start gap-3">
-      <Switch id={id} className="mt-0.5" checked={checked} onCheckedChange={onChange} />
-      <Label htmlFor={id} className="min-w-0">
-        {label}
-      </Label>
-    </div>
   );
 }
 
@@ -346,7 +323,6 @@ function GithubAccountRow({
   onLink: () => void;
 }) {
   const { t } = useLocale();
-  const visibilityId = useId();
   const login = status.login;
   return (
     <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-y py-2">
@@ -366,12 +342,11 @@ function GithubAccountRow({
         )}
       </div>
       {login ? (
-        <div className="flex items-center gap-2">
-          <Label htmlFor={visibilityId} className="font-normal">
-            {t("publicProfileShowGithub")}
-          </Label>
-          <Switch id={visibilityId} checked={showGithub} onCheckedChange={onShowGithubChange} />
-        </div>
+        <CheckboxRow
+          label={t("publicProfileShowGithub")}
+          checked={showGithub}
+          onCheckedChange={onShowGithubChange}
+        />
       ) : (
         <Button
           type="button"

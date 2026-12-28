@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 
 /**
- * Leaving the page asks first while a draft is open. The click that leaves also saves, so a first
- * save on its way does not ask; after a failed one the draft is at risk and it does.
+ * Leaving the page asks first while a draft is open. A first save on its way does not ask; after a
+ * failed one the draft is at risk and it does.
  */
 export function useInlineEditState(value: string) {
   const [editing, setEditing] = useState(false);

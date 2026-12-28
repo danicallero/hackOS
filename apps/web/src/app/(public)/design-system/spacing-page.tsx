@@ -435,6 +435,22 @@ export function SpacingPage() {
       <DocSection id="scale" title="designSystemSpaceScale">
         <Note text="designSystemScaleNote" />
         <ScaleSample />
+        <DoDont
+          items={[
+            {
+              rule: "dsRuleAppSpacing",
+              why: "dsRuleAppSpacingWhy",
+              do: { text: "dsRuleAppSpacingDo" },
+              dont: { text: "dsRuleAppSpacingDont" },
+            },
+            {
+              rule: "dsRuleAppChevron",
+              why: "dsRuleAppChevronWhy",
+              do: { text: "dsRuleAppChevronDo" },
+              dont: { text: "dsRuleAppChevronDont" },
+            },
+          ]}
+        />
       </DocSection>
       <DocSection id="controls" title="designSystemSpaceControls">
         <div className="space-y-6 pt-2">

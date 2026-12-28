@@ -140,7 +140,6 @@ async function moveWaitingTeams(
         newStatus: "waiting",
         action: "queue_redraw",
         metadata: { position: entry.position },
-        audit: false as const,
       })),
   );
   return moved;
@@ -232,15 +231,17 @@ async function applyDraw(
   const outcomes = new Map<string, QueueGenerationOutcome | null>();
   const pairs = state.targets.flatMap((group) => group.pairs);
   for (const pair of pairs) outcomes.set(pairKey(pair), null);
+  const placedSomebody = [...result.order.values()].some((teams) => teams.length > 0);
   for (const group of state.targets) {
     const added = pairsInOrder(group, result.order.get(group.id) ?? []);
-    for (const [key, outcome] of await enqueueQueueRepos(client, request.actorId, added))
+    for (const [key, outcome] of await enqueueQueueRepos(client, request.actorId, added, {
+      audited: !placedSomebody,
+    }))
       outcomes.set(key, outcome);
   }
   const moved = request.redo
     ? await moveWaitingTeams(client, request.actorId, state, result.order)
     : [];
-  const placedSomebody = [...result.order.values()].some((teams) => teams.length > 0);
   return {
     outcomes,
     pairs,

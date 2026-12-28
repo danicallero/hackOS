@@ -274,7 +274,8 @@
       "update_translations": "{actor} editó las traducciones de la sala {room}",
       "queue_state": "{actor} cambió cuántos equipos esperan en la puerta de la sala {room}",
       "pause": "{actor} paró la sala {room}",
-      "resume": "{actor} volvió a abrir la sala {room}"
+      "resume": "{actor} volvió a abrir la sala {room}",
+      "take_scoring": "{actor} pasó a puntuar en la sala {room}"
     },
     "room_judge": {
       "assign": "{actor} asignó un juez a una sala",
@@ -461,6 +462,7 @@
       "adopted": "{actor} cambió la clave de la edición {edition}",
       "closed": "{actor} cerró la edición {edition}",
       "created": "{actor} creó la edición {edition}",
+      "deleted": "{actor} eliminó la edición {edition}",
       "reopened": "{actor} volvió a abrir la edición {edition}",
       "updated": "{actor} editó la edición {edition}"
     },

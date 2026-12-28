@@ -6,12 +6,13 @@ import {
 } from "@hackos/shared/translation";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { pool } from "../../db/pool.js";
 import { getRequestAuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { UnauthorizedError } from "../../runtime/errors.js";
 import { requireSponsorPortalAccess } from "../sponsor-access/access.js";
-import { recordReview } from "./memory.js";
+import { rememberPairs } from "./memory.js";
 import { isTranslationAvailable } from "./provider/index.js";
 import { suggestTranslations } from "./service.js";
 
@@ -79,14 +80,14 @@ export function registerTranslationsModule(app: FastifyInstance): void {
         body: reviewedPairsSchema,
         summary: "Record translations approved inside a form",
         description:
-          "Remembers which original each approved text translates, so a later change of the original marks it as outdated and the same original gets the reviewed wording. Wording from company representatives is never suggested to others. Audited when it adds something; repeating it converges (H50, H53).",
+          "Remembers which original each approved text translates, so a later change of the original marks it as outdated and the same original gets the reviewed wording. Wording from company representatives is never suggested to others. Repeating it converges (H50).",
       },
     },
     async (req) => {
       const origin = (await isStaffWriter(req)) ? "staff" : "sponsor";
       if (req.userId == null) throw new UnauthorizedError();
-      await recordReview(
-        req.userId,
+      await rememberPairs(
+        pool,
         req.body.pairs.map((pair) => ({ ...pair, origin, isWhole: true })),
       );
       return { recorded: req.body.pairs.length };

@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiMutation } from "@/lib/api-mutation";
 import type { MessageKey } from "@/lib/i18n";
+import type { PopoverAnchor } from "@/lib/popover-anchor";
 import { showFailure } from "@/lib/show-failure";
 
 export type ReportReason = "inappropriate" | "harassment" | "spam" | "other";
@@ -23,11 +24,11 @@ type Translate = (key: MessageKey) => string;
  * H18: asks for a reason in a native sheet, files the report and confirms.
  * The open-report limit has dedicated feedback.
  */
-export function reportContent(target: ReportTarget, t: Translate): void {
+export function reportContent(target: ReportTarget, t: Translate, anchor: PopoverAnchor): void {
   const send = async (reason: ReportReason) => {
     try {
       await apiMutation("/api/reports", { ...target, reason });
-      alert(t("reportSent"), t("reportSentBody"));
+      alert(t("reportSent"));
     } catch (cause) {
       const limited =
         apiErrorReason(cause) === "open_report_limit" ||
@@ -42,5 +43,6 @@ export function reportContent(target: ReportTarget, t: Translate): void {
       onPress: () => void send(reason),
     })),
     t("cancel"),
+    anchor,
   );
 }

@@ -261,9 +261,9 @@ export function decodeSegment(segment: Segment, translated: string): string | nu
     : joinAtTag;
   const seen = new Set<number>();
   const stack: OpenTag[] = [{ tag: null, index: -1, output: "" }];
-  for (const piece of translated.split(/(<[^>]*>)/)) {
+  for (const piece of translated.split(/(<[^<>]*>)/)) {
     const top = stack.at(-1) as OpenTag;
-    const tag = /^<\s*(\/?)\s*([a-z]+)[^>]*>$/i.exec(piece);
+    const tag = /^<\s*(?:(\/)\s*)?([a-z]+)(?![a-z])[^<>]*>$/i.exec(piece);
     if (!tag) {
       top.output = join(top.output, unescapeHtml(piece));
       continue;

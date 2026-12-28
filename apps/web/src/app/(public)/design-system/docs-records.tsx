@@ -45,7 +45,7 @@ function PersonExtras() {
       name={GRACE.name}
       image={null}
       presenceLabel={t("designSystemSampleOnline")}
-      aside={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>}
+      aside={<StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>}
     />
   );
 }
@@ -192,6 +192,12 @@ export const FIGURE_LIST_DOC: ComponentDoc = {
     {
       do: { text: "dsDocFigureListDo1", demo: <RoleFigures /> },
       dont: { text: "dsDocFigureListDont1", demo: <MixedFigures /> },
+    },
+    {
+      rule: "dsRuleAppStatTile",
+      why: "dsRuleAppStatTileWhy",
+      do: { text: "dsRuleAppStatTileDo" },
+      dont: { text: "dsRuleAppStatTileDont" },
     },
   ],
   related: ["property-list", "chart-panel", "kpi-strip"],
@@ -387,7 +393,7 @@ function RowOfFacts({ every = false }: { every?: boolean }) {
   return (
     <GraceRow leading={GRACE_AVATAR}>
       <span>{t(SAMPLE_ROLE_LABELS[GRACE.role])}</span>
-      <StatusBadge tone="success">{t("confirmed")}</StatusBadge>
+      <StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>
       {every && (
         <>
           <span>{GRACE.email}</span>

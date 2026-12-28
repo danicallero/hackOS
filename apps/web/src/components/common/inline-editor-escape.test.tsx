@@ -46,7 +46,6 @@ it.each([
       fieldLabel="Name"
       value="Ana"
       errorMessage="failed"
-      errorTitle="title"
       onSave={save}
     />,
   ],

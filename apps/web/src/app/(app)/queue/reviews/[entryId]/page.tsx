@@ -7,23 +7,16 @@ import { resolveRoom } from "@hackos/shared/localized-text";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  DroppedAnswersAlert,
-  ReviewConflictAlert,
-} from "@/app/(app)/judging/review-conflict-alert";
-import { useReviewEdits } from "@/app/(app)/judging/use-review-edits";
-import { ActionGroup } from "@/components/common/action-group";
+import { useCallback, useEffect, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
-import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { QuestionField } from "@/components/common/question-field";
-import { QueueStatusBadge } from "@/components/common/queue-status-badge";
+import { isQueueStatusException, QueueStatusBadge } from "@/components/common/queue-status-badge";
+import { KeyFacts } from "@/components/common/record-layout";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
@@ -32,37 +25,16 @@ import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { LinkButton } from "@/components/ui/link-button";
 import { Textarea } from "@/components/ui/textarea";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
-import { changedFieldLabel, requiredUnanswered, unanswered } from "@/lib/attempt-review";
 import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { projectsTitle } from "@/lib/nav";
-import {
-  type Answers,
-  answerHasValue,
-  answersTooLong,
-  focusQuestion,
-  missingAnswerKey,
-  normalizeAnswers,
-} from "@/lib/question-answers";
 
-import {
-  getReviewDetail,
-  messageReviewTeam,
-  type ReviewDetail,
-  saveReviewFromOverview,
-} from "@/lib/queue";
-import {
-  type ReviewConflict,
-  type ReviewEdit,
-  reconcileReviewEdits,
-  reviewPatch,
-  unsentAnswers,
-} from "@/lib/review-draft";
+import { getReviewDetail, messageReviewTeam, type ReviewDetail } from "@/lib/queue";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { EvaluationSection } from "./evaluation-section";
 
 /** The API refuses a longer message. */
 const MESSAGE_MAX = 1000;
@@ -77,18 +49,6 @@ export default function ReviewDetailPage() {
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [answers, setAnswers] = useState<Answers>({});
-  const [notes, setNotes] = useState("");
-  const {
-    actions: edits,
-    dirty,
-    pendingRef,
-    serverRef,
-  } = useReviewEdits(entryId, detail?.project.name ?? "");
-  const [conflict, setConflict] = useState<ReviewConflict | null>(null);
-  const [dropped, setDropped] = useState<ReviewEdit[] | null>(null);
-  const [saving, setSaving] = useState<"draft" | "submit" | null>(null);
-  const [submitChecked, setSubmitChecked] = useState(false);
   const [messageMissing, setMessageMissing] = useState(false);
   const [messageOpen, setMessageOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -103,13 +63,6 @@ export default function ReviewDetailPage() {
       try {
         const data = await getReviewDetail(entryId);
         setDetail(data);
-        const criteria = data.challenge.criteria;
-        const restored = edits.restore(data.review, criteria);
-        const patch = reviewPatch(restored.edits);
-        setConflict(restored.conflict);
-        setAnswers(normalizeAnswers(criteria, { ...data.review.scores, ...patch.scores }));
-        setNotes(String(patch.notes ?? data.review.notes ?? ""));
-        if (restored.dropped.length > 0) setDropped(restored.dropped);
       } catch (err) {
         setLoadError(err);
         setDetail(null);
@@ -117,71 +70,12 @@ export default function ReviewDetailPage() {
         setLoading(false);
       }
     },
-    [edits, entryId],
+    [entryId],
   );
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  useUnsavedChangesGuard(dirty, { guardBrowserBack: true });
-  // Leaving inside the app was confirmed; only a reload or a closed tab brings the edits back.
-  useEffect(
-    () => () => {
-      if (pendingRef.current.size > 0) edits.discard();
-    },
-    [edits, pendingRef],
-  );
-
-  const panel = useMemo(() => detail?.challenge.criteria ?? [], [detail?.challenge.criteria]);
-  const requiredUnansweredCount = useMemo(
-    () => requiredUnanswered(panel, answers),
-    [panel, answers],
-  );
-
-  const [firstTooLong] = answersTooLong(panel, answers);
-
-  const save = useCallback(
-    async (submit: boolean, overwrite = false) => {
-      if (!detail) return;
-      setSaving(submit ? "submit" : "draft");
-      try {
-        const sent = new Map(pendingRef.current);
-        const before = serverRef.current;
-        const send = async () => {
-          const { review: latest } = await getReviewDetail(detail.entryId);
-          const found = reconcileReviewEdits(
-            { status: before.status, edits: sent },
-            latest,
-          ).conflict;
-          if (found && !overwrite) {
-            setConflict(found);
-            throw new Error(found);
-          }
-          const patch = reviewPatch(sent);
-          const unsent = submit ? unsentAnswers(panel, answers, latest) : {};
-          const saved = await saveReviewFromOverview(detail.entryId, {
-            ...patch,
-            scores: { ...unsent, ...patch.scores },
-            submit,
-          });
-          edits.settle(sent, saved);
-        };
-        await toast.promise(send(), {
-          compactTitle: t("saveReview"),
-          loading: { title: submit ? t("submitReview") : t("saveReview") },
-          success: { title: submit ? t("reviewSubmitted") : t("evaluationUpdated") },
-          error: { title: t("couldNotSaveReview") },
-        });
-        await load(false);
-      } catch {
-        // toast.promise rejects after showing the failure.
-      } finally {
-        setSaving(null);
-      }
-    },
-    [answers, detail, edits, load, panel, pendingRef, serverRef, t],
-  );
 
   const sendMessage = useCallback(async () => {
     if (!detail) return;
@@ -233,6 +127,7 @@ export default function ReviewDetailPage() {
 
   const { project, review, challenge } = detail;
   const room = detail.room && resolveRoom(detail.room, language);
+  const flaggedStage = isQueueStatusException(detail.status);
   return (
     <PageLayout width="reading">
       <PageHeader
@@ -240,10 +135,22 @@ export default function ReviewDetailPage() {
         title={project.name}
         description={textForDisplay(challenge.title, language)}
         state={
-          <>
-            <QueueStatusBadge status={detail.status} />
-            <ReviewStatusBadge status={review.status} />
-          </>
+          flaggedStage || review.status === "draft" ? (
+            <>
+              {flaggedStage && <QueueStatusBadge status={detail.status} />}
+              {review.status === "draft" && <ReviewStatusBadge status={review.status} />}
+            </>
+          ) : undefined
+        }
+        meta={
+          !flaggedStage || review.status !== "draft" ? (
+            <KeyFacts>
+              {!flaggedStage && <QueueStatusBadge key="stage" status={detail.status} />}
+              {review.status !== "draft" && (
+                <ReviewStatusBadge key="review" status={review.status} />
+              )}
+            </KeyFacts>
+          ) : undefined
         }
         secondaryActions={
           <>
@@ -308,111 +215,7 @@ export default function ReviewDetailPage() {
         </div>
       </PageSection>
 
-      <PageSection prominent title={t("evaluationPanelTitle")}>
-        {panel.length === 0 ? (
-          <EmptyState art="list" inline title={t("noJudgingCriteria")} />
-        ) : (
-          <div className="space-y-(--space-within-section)">
-            {requiredUnansweredCount > 0 && (
-              <p className="text-muted-foreground text-sm">
-                {requiredUnansweredCount === 1
-                  ? t("requiredFieldUnansweredOne", { count: requiredUnansweredCount })
-                  : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
-              </p>
-            )}
-            <div className="divide-border divide-y">
-              {panel.map((question) => (
-                <QuestionField
-                  key={question.key}
-                  error={
-                    submitChecked && question.required && !answerHasValue(answers[question.key])
-                      ? t(missingAnswerKey(question))
-                      : undefined
-                  }
-                  question={question}
-                  framed={false}
-                  value={answers[question.key]}
-                  disabled={saving !== null}
-                  onChange={(value) => {
-                    setAnswers((current) => ({ ...current, [question.key]: value }));
-                    const text = question.kind === "short_text" || question.kind === "long_text";
-                    edits.edit(`scores.${question.key}`, value, text);
-                  }}
-                />
-              ))}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="review-detail-notes">{t("privateNotesLabel")}</Label>
-              <Textarea
-                id="review-detail-notes"
-                value={notes}
-                disabled={saving !== null}
-                onChange={(event) => {
-                  setNotes(event.target.value);
-                  edits.edit("notes", event.target.value, true);
-                }}
-              />
-            </div>
-          </div>
-        )}
-        {dropped && <DroppedAnswersAlert answers={dropped} onDismiss={() => setDropped(null)} />}
-        {conflict && (
-          <ReviewConflictAlert
-            conflict={conflict}
-            disabled={saving !== null}
-            onDiscard={() => {
-              edits.discard();
-              void load(false);
-            }}
-            onKeep={() => void save(false, true)}
-          />
-        )}
-        {panel.length > 0 && (
-          <ActionGroup className="pt-4">
-            {review.status !== "submitted" && (
-              <Button
-                disabled={saving !== null || conflict !== null}
-                onClick={() => {
-                  if (requiredUnansweredCount > 0) {
-                    setSubmitChecked(true);
-                    focusQuestion(unanswered(panel, answers).find((question) => question.required));
-                  } else if (firstTooLong) focusQuestion(firstTooLong);
-                  else void save(true);
-                }}
-                loading={saving === "submit"}
-              >
-                {t("submitReview")}
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              disabled={saving !== null || conflict !== null || !dirty}
-              onClick={() => (firstTooLong ? focusQuestion(firstTooLong) : void save(false))}
-              loading={saving === "draft"}
-            >
-              {review.status === "submitted" ? t("saveCorrection") : t("saveDraft")}
-            </Button>
-          </ActionGroup>
-        )}
-      </PageSection>
-
-      {detail.versions.length > 0 && (
-        <PageSection prominent title={t("evaluationVersionHistory")}>
-          <ol className="space-y-2">
-            {[...detail.versions].reverse().map((version) => (
-              <li key={version.id} className="text-muted-foreground text-sm">
-                <span className="text-foreground font-medium">
-                  {version.authorName || t("judgeFallback")}
-                </span>{" "}
-                , {formatEventDate(version.createdAt, language, "dateTime")},{" "}
-                {version.changedFields
-                  .map((f) => changedFieldLabel(f, panel, t, language))
-                  .join(", ")}
-              </li>
-            ))}
-          </ol>
-        </PageSection>
-      )}
+      <EvaluationSection detail={detail} onSaved={() => load(false)} />
 
       <Modal
         open={messageOpen}
@@ -442,7 +245,6 @@ export default function ReviewDetailPage() {
             value={message}
             rows={5}
             disabled={sending}
-            placeholder={t("messageTeamPlaceholder")}
             onChange={(event) => {
               setMessage(event.target.value);
               setMessageMissing(false);

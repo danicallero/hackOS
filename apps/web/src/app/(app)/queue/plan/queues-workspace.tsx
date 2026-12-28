@@ -466,7 +466,6 @@ function Workspace({
         open={resetting}
         onOpenChange={setResetting}
         title={t("judgingPlanResetQuestion")}
-        description={t("judgingPlanResetHelp")}
         cancelLabel={t("cancel")}
         confirmLabel={t("discardAction")}
         onConfirm={leave}

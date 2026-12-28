@@ -115,7 +115,7 @@ export function ScheduleBlock({
           >
             {/* Nobody can scroll a TV, so it scrolls itself to what has not finished. */}
             <ol
-              className="transition-transform duration-(--motion-base) ease-(--ease-out)"
+              className="transition-transform duration-(--motion-base) ease-(--ease-move)"
               style={{ transform: `translateY(-${startIndex * rowHeight}px)` }}
             >
               {ordered.map((item, index) => {
@@ -287,18 +287,16 @@ export function ScheduleColumn({
   visible,
   timezone,
   fill,
-  stagger,
 }: {
   schedule: PublicScheduleItem[];
   visible: number;
   timezone: string;
   fill?: boolean;
-  stagger?: number;
 }) {
   const { t } = useLocale();
   return (
     <>
-      <TvBlock tone="ink" stagger={stagger} className="shrink-0 px-[1.5em] py-[0.7em]">
+      <TvBlock tone="ink" className="shrink-0 px-[1.5em] py-[0.7em]">
         <h2 className="font-display text-[1.75em] font-bold">{t("schedule")}</h2>
       </TvBlock>
       <TvBlock tone="cream" className="flex min-h-0 flex-[1.3] flex-col px-[1.5em] py-[0.5em]">
@@ -354,7 +352,6 @@ export function LiveScreen({
               >
                 <KpiTile
                   tone="blue"
-                  stagger={0}
                   label={t("githubCommits")}
                   value={totals.commits}
                   series={seriesOf(buckets, "commits")}
@@ -362,7 +359,6 @@ export function LiveScreen({
                 />
                 <KpiTile
                   tone="red"
-                  stagger={1}
                   label={t("githubPullRequests")}
                   value={totals.pullRequests}
                   series={seriesOf(buckets, "pullRequests")}
@@ -370,7 +366,6 @@ export function LiveScreen({
                 />
                 <KpiTile
                   tone="ink"
-                  stagger={2}
                   label={t("tvMergedPullRequests")}
                   value={totals.merged}
                   series={seriesOf(buckets, "merged")}
@@ -378,7 +373,6 @@ export function LiveScreen({
                 />
                 <KpiTile
                   tone="cream"
-                  stagger={3}
                   label={t("tvActiveTeams")}
                   value={totals.activeTeams}
                   series={seriesOf(buckets, "projects")}
@@ -404,14 +398,10 @@ export function LiveScreen({
                 rule,
               )}
             >
-              <TvBlock tone="ink" stagger={4} className="shrink-0 px-[1.5em] py-[0.7em]">
+              <TvBlock tone="ink" className="shrink-0 px-[1.5em] py-[0.7em]">
                 <h2 className="font-display text-[1.75em] font-bold">{t("tvTopProjects")}</h2>
               </TvBlock>
-              <TvBlock
-                tone="cream"
-                stagger={5}
-                className={cn("min-h-0 flex-1 border-b-[0.14em]", rule)}
-              >
+              <TvBlock tone="cream" className={cn("min-h-0 flex-1 border-b-[0.14em]", rule)}>
                 {github && github.projects.length > 0 ? (
                   <ProjectRanking rows={github.projects} limit={3} />
                 ) : (
@@ -423,7 +413,6 @@ export function LiveScreen({
                   schedule={schedule}
                   visible={config.schedule.upcoming}
                   timezone={event.timezone}
-                  stagger={6}
                 />
               )}
             </aside>

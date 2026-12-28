@@ -1,6 +1,6 @@
 import "./alerts-screen-mocks";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { AppState, Platform, StyleSheet } from "react-native";
+import { AppState, Platform } from "react-native";
 
 jest.mock("@/lib/use-cached-api", () => require("./alerts-screen-mocks").uncachedApi());
 
@@ -11,17 +11,17 @@ import { renderMobile } from "./render";
 let resolveNextPage: ((value: { items: unknown[]; total: number }) => void) | null = null;
 
 const page = (start: number) => ({
-  items: Array.from({ length: 20 }, (_, index) =>
+  items: Array.from({ length: 50 }, (_, index) =>
     notification(start + index, `Notification ${start + index}`),
   ),
-  total: 40,
+  total: 100,
 });
 
 beforeEach(() => {
   Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
   resolveNextPage = null;
   mockApiFetch.mockImplementation((path: string) => {
-    if (path.includes("offset=20")) {
+    if (path.includes("offset=50")) {
       return new Promise((resolve) => {
         resolveNextPage = resolve;
       });
@@ -38,31 +38,39 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-describe("Android notification pagination (H51)", () => {
-  it("offers an accessible tap fallback and never starts duplicate page loads", async () => {
-    await renderMobile(<NotificationsScreen />);
+/** What the scroll view reports when its end is on screen. */
+const reachEnd = (list: ReturnType<typeof screen.getByTestId>) =>
+  fireEvent.scroll(list, {
+    nativeEvent: {
+      contentOffset: { y: 1200 },
+      contentSize: { height: 2000 },
+      layoutMeasurement: { height: 800 },
+    },
+  });
 
+describe("notification pagination (H51)", () => {
+  it("loads the next page once when the end is reached", async () => {
+    await renderMobile(<NotificationsScreen />);
+    await screen.findByText("Notification 1");
     expect(mockSwipeable).toHaveBeenCalledWith(
       expect.objectContaining({ dragOffsetFromRight: -48 }),
     );
 
-    const loadMore = await screen.findByRole("button", { name: "Load more messages" });
-    // The queried element is the host view, so its style is already resolved.
-    expect(StyleSheet.flatten(loadMore.props.style).height).toBe(44);
-
+    const list = screen.getByTestId("notification-list");
     await act(async () => {
-      fireEvent.press(loadMore);
-      fireEvent.press(loadMore);
+      reachEnd(list);
+      reachEnd(list);
     });
 
     expect(
-      mockApiFetch.mock.calls.filter(([path]) => String(path).includes("offset=20")),
+      mockApiFetch.mock.calls.filter(([path]) => String(path).includes("offset=50")),
     ).toHaveLength(1);
+    expect(screen.getByLabelText("loading")).toBeTruthy();
 
     await act(async () => {
-      resolveNextPage?.(page(21));
+      resolveNextPage?.(page(51));
     });
-    await waitFor(() => expect(screen.getByText("Notification 21")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Notification 51")).toBeTruthy());
   });
 });
 

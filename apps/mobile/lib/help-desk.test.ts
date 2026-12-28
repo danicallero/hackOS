@@ -8,14 +8,7 @@ import { setEventTimeZone } from "./event-time";
 import {
   canBrowseHelpDesk,
   clockRange,
-  dayPieces,
   filterRequests,
-  minuteAt,
-  minuteNow,
-  minutesBefore,
-  overviewDays,
-  planDays,
-  slotInterval,
   sortRequests,
   toolbarInset,
 } from "./help-desk";
@@ -96,95 +89,12 @@ describe("filterHelpers (H63)", () => {
   });
 });
 
-describe("planDays (H62)", () => {
-  const window = { startsAt: "2026-11-27T09:00:00.000Z", endsAt: "2026-11-29T15:00:00.000Z" };
-  it("lists every hacking day with its stated ranges", () => {
-    const days = planDays(
-      window,
-      [{ startsAt: "2026-11-28T10:00:00.000Z", endsAt: "2026-11-28T12:00:00.000Z" }],
-      "en",
-    );
-    expect(days.map((day) => day.key)).toEqual(["2026-11-27", "2026-11-28", "2026-11-29"]);
-    expect(days.map((day) => day.ranges.length)).toEqual([0, 1, 0]);
-  });
-  it("includes the last day when the event ends earlier in the day than it starts", () => {
-    const days = planDays(
-      { startsAt: "2026-11-27T19:00:00.000Z", endsAt: "2026-11-28T15:00:00.000Z" },
-      [],
-      "en",
-    );
-    expect(days.map((day) => day.key)).toEqual(["2026-11-27", "2026-11-28"]);
-  });
-  it("keeps a day outside the window that holds a range, and works without a window", () => {
-    const days = planDays(
-      null,
-      [{ startsAt: "2026-12-01T10:00:00.000Z", endsAt: "2026-12-01T11:00:00.000Z" }],
-      "en",
-    );
-    expect(days.map((day) => day.key)).toEqual(["2026-12-01"]);
-  });
-});
-
-describe("availability timeline (H62)", () => {
-  const zone = "Europe/Madrid";
-  it("draws a stretch crossing midnight on both day lines", () => {
-    // 23:00 on the 27th to 02:00 on the 28th, Madrid time (UTC+1).
-    const night = { startsAt: "2026-11-27T22:00:00.000Z", endsAt: "2026-11-28T01:00:00.000Z" };
-    const morning = { startsAt: "2026-11-27T09:00:00.000Z", endsAt: "2026-11-27T11:00:00.000Z" };
-    expect(dayPieces([night, morning], "2026-11-27", zone)).toEqual([
-      { index: 1, interval: morning, start: 600, end: 720, fromPrev: false, toNext: false },
-      { index: 0, interval: night, start: 1380, end: 1440, fromPrev: false, toNext: true },
-    ]);
-    expect(dayPieces([night, morning], "2026-11-28", zone)).toEqual([
-      { index: 0, interval: night, start: 0, end: 120, fromPrev: true, toNext: false },
-    ]);
-    expect(dayPieces([night], "2026-11-29", zone)).toEqual([]);
-  });
-  it("names the day an overnight stretch ends on and gives it a line of its own", () => {
-    setEventTimeZone(zone);
-    const night = { startsAt: "2026-11-27T12:30:00.000Z", endsAt: "2026-11-28T09:00:00.000Z" };
-    expect(clockRange(night, "en")).toMatch(/Sat/);
-    expect(clockRange({ ...night, endsAt: "2026-11-27T20:00:00.000Z" }, "en")).not.toMatch(/Sat/);
-    expect(overviewDays([night], "en").map((day) => [day.key, day.ranges.length])).toEqual([
-      ["2026-11-27", 1],
-      ["2026-11-28", 0],
-    ]);
-    const untilMidnight = {
-      startsAt: "2026-11-27T12:30:00.000Z",
-      endsAt: "2026-11-27T23:00:00.000Z",
-    };
-    expect(overviewDays([untilMidnight], "en")).toHaveLength(1);
-  });
-  it("places now on today's line only", () => {
-    const noon = Date.parse("2026-11-27T11:00:00.000Z"); // 12:00 in Madrid
-    expect(minuteNow("2026-11-27", noon, zone)).toBe(720);
-    expect(minuteNow("2026-11-26", noon, zone)).toBeNull();
-    expect(minuteNow("2026-11-28", noon, zone)).toBeNull();
-  });
-  it("dims only the time before hacking starts", () => {
-    const hacking = "2026-11-27T19:00:00.000Z"; // 20:00 in Madrid
-    expect(minutesBefore("2026-11-27", hacking, zone)).toBe(1200);
-    expect(minutesBefore("2026-11-28", hacking, zone)).toBe(0);
-    expect(minutesBefore("2026-11-27", null, zone)).toBe(0);
-  });
-  it("snaps a touch to the half hour it falls in", () => {
-    expect(minuteAt(0, 240)).toBe(0);
-    expect(minuteAt(125, 240)).toBe(750);
-    expect(minuteAt(999, 240)).toBe(1440);
-    expect(minuteAt(10, 0)).toBe(0);
-  });
-  it("starts a touched stretch after hacking begins and before the next one", () => {
-    const hacking = "2026-11-27T19:00:00.000Z";
-    expect(slotInterval("2026-11-27", 600, [], hacking, zone)).toEqual({
-      startsAt: hacking,
-      endsAt: "2026-11-27T21:00:00.000Z",
-    });
-    const next = { startsAt: "2026-11-28T10:00:00.000Z", endsAt: "2026-11-28T12:00:00.000Z" };
-    expect(slotInterval("2026-11-28", 600, [next], hacking, zone)).toEqual({
-      startsAt: "2026-11-28T09:00:00.000Z",
-      endsAt: "2026-11-28T10:00:00.000Z",
-    });
-  });
+it("reads midnight as the end of the day it closes (H62)", () => {
+  setEventTimeZone("Europe/Madrid");
+  const evening = (endsAt: string) =>
+    clockRange({ startsAt: "2026-11-28T19:00:00.000Z", endsAt }, "en");
+  expect(evening("2026-11-28T23:00:00.000Z")).not.toMatch(/Sun/);
+  expect(evening("2026-11-28T23:30:00.000Z")).toMatch(/Sun/);
 });
 
 describe("request queue sort and filter", () => {

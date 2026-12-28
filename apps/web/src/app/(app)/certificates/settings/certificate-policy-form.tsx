@@ -1,9 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useWatch } from "react-hook-form";
 import { z } from "zod";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import {
   Form,
   FormControl,
@@ -14,6 +14,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useSaveError } from "@/hooks/use-save-error";
 import { api } from "@/lib/api";
@@ -79,9 +80,7 @@ export function CertificatePolicyForm({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema(t)),
     defaultValues: fromSettings(settings),
   });
@@ -133,8 +132,7 @@ export function CertificatePolicyForm({
             control={form.control}
             name="automatic"
             render={({ field }) => (
-              <SwitchRow
-                plain
+              <CheckboxRow
                 label={t("certificateAutomaticIssue")}
                 labelClassName="font-medium"
                 checked={field.value}

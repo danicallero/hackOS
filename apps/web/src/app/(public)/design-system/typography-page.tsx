@@ -72,10 +72,7 @@ function Together() {
       </div>
       <p className="max-w-prose text-sm text-pretty">{t("designSystemSampleLongText")}</p>
       <div className="space-y-3">
-        <p className="heading-pair type-section-title border-b pb-2">
-          {t("designSystemSampleTeam")}
-          <CountChip>2</CountChip>
-        </p>
+        <p className="type-section-title border-b pb-2">{t("designSystemSampleTeam")}</p>
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
           {["Ada Lovelace", "Grace Hopper"].map((name) => (
             <div key={name}>

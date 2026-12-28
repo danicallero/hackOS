@@ -47,15 +47,15 @@ export async function expectIdempotentReplay(
   return first;
 }
 
-/** Keeps the schema; the queue_settings singleton goes back to its defaults. */
+/** Keeps the schema; inserts the default current edition and its default settings rows. */
 export async function truncateAll(): Promise<void> {
   resetStatement ??= await buildResetStatement();
-  await pool.query(resetStatement);
-  await pool.query(`DELETE FROM queue_settings; INSERT INTO queue_settings (id) VALUES (1)`);
-  // As after a fresh install: one current edition that nobody has named.
+  await resetTables(resetStatement);
+  // As after a fresh install: one current edition that nobody has named. The editions trigger
+  // seeds the six per-edition settings tables with id = 1.
   await pool.query(
-    `INSERT INTO editions (event_key, name, name_is_placeholder, status, is_current)
-     VALUES ('default', 'default', true, 'active', true)`,
+    `INSERT INTO editions (event_key, name, name_is_placeholder, status, is_current, google_class_per_edition)
+     VALUES ('default', 'default', true, 'active', true, false)`,
   );
   // Direct SQL seeding emits no event, so shared read caches must not outlive the data.
   const { invalidateSharedCache } = await import("../src/lib/shared-cache.js");
@@ -70,13 +70,29 @@ export async function truncateAll(): Promise<void> {
 export async function makeCurrentEdition(eventKey: string, name = eventKey): Promise<void> {
   await pool.query("UPDATE editions SET is_current = false WHERE is_current");
   await pool.query(
-    `INSERT INTO editions (event_key, name, status, is_current) VALUES ($1, $2, 'active', true)
+    `INSERT INTO editions (event_key, name, status, is_current, google_class_per_edition)
+     VALUES ($1, $2, 'active', true, false)
      ON CONFLICT (event_key) DO UPDATE SET is_current = true`,
     [eventKey, name],
   );
 }
 
 let resetStatement: string | undefined;
+
+const DEADLOCK_DETECTED = "40P01";
+
+/**
+ * `inject()` resolves before the `onResponse` hooks finish, so their reads can still hold some of
+ * the tables the reset locks. Postgres aborts one side of that cycle; the reset starts over.
+ */
+async function resetTables(statement: string, attempts = 5): Promise<void> {
+  try {
+    await pool.query(statement);
+  } catch (error) {
+    if (attempts === 1 || (error as { code?: string }).code !== DEADLOCK_DETECTED) throw error;
+    await resetTables(statement, attempts - 1);
+  }
+}
 
 /**
  * Empties only the tables a test wrote to: TRUNCATE rewrites the files of all of them, which took
@@ -88,7 +104,7 @@ async function buildResetStatement(): Promise<string> {
     `WITH emptied AS (
        SELECT c.oid FROM pg_class c
         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
-          AND c.relname NOT IN ('_migrations', 'queue_settings', 'certificate_settings', 'certificate_types')
+          AND c.relname NOT IN ('_migrations', 'certificate_types')
      )
      SELECT emptied.oid::regclass::text AS name,
             ARRAY(SELECT s.oid::regclass::text FROM pg_depend d JOIN pg_class s ON s.oid = d.objid

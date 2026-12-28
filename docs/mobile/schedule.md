@@ -32,7 +32,7 @@ the phone's clock ("12:30 AM") and grows with text size (#2002). At accessibilit
 the card takes the full width, with the category icon, the bell and the times
 above the title, and the timeline is not drawn (#1914). The list rests below the
 transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
-reminder bell sits absolutely positioned in the card's top-right corner
+reminder bell (`reminderSymbol`: with waves while the reminder is on) sits absolutely positioned in the card's top-right corner
 (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
 title, #374) and toggles the H59 per-category notification model
 **straight from the list** via `lib/use-schedule-notifications.ts`;
@@ -89,9 +89,18 @@ before `listShown`; pinned earlier, the soft edge ended at the bar and the card 
 UIKit follows the container's size and place by itself. A label alone gets a very weak edge there, so the container also
 holds a blank `UIButton`, which UIKit protects fully, reaching below the date (less as the next date comes up). Judge the
 edge by a capture with a card's text behind the date: the height of UIKit's effect view does not tell how strong it is. A wrong height is fixed where the bar reports it. A date
-the next one has replaced is hidden instead of scrolling on under the bar (#1886). No second
-frosted material is painted. Android and older builds retain the ordinary
+the next one has replaced is hidden instead of scrolling on under the bar (#1886). The date's
+own header has the page's ground, and so has the bar above it (`pinnedAt` in `ScrollBarTitle`): the edge
+alone left cards readable behind both. The module moves the ground inside the list, not in the overlay, where UIKit
+tints it and it shows as a band. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
+
+React Native doesn't move these headers: `PinnedDateHeader` is their `StickyHeaderComponent` and only keeps them above
+the cards. Its own sticky header adds the list's inset to the scroll position, and after the inset shrinks it keeps the
+old sum until the next scroll. A Duo that unfolds can report the pane's bar at 140 pt and then at 82, which left the
+date 58 pt too low, over the first card (#2018). React Native also sizes the list's content before it moves the rows, so
+the module places the dates again in the layout pass after a change of `contentSize`; doing it at once left the date
+8 pt too high after unfolding, with the first card blurred.
 Apple documents custom edge containers in
 [Build a UIKit app with the new design](https://developer.apple.com/videos/play/wwdc2025/284/).
 
@@ -116,7 +125,7 @@ those screens use `formatDeviceClock` (`pnpm check:patterns`).
 
 - `app/schedule/[id].tsx` — a [`DetailPage`](./ui.md#detail-bar-titles) over a category-tinted
 backdrop (`components/activity-hero.tsx`): the kind over the name, the company
-byline when there is exactly one, the day, the start time in bold with the
+byline when there is exactly one or the stack of their logos when there are more, the day, the start time in bold with the
 end secondary, and the location. Within a day of the start it shows "Starts
 in …"; while running, a pulsing "Live" with the time left
 (`components/activity-status.tsx`); nothing once over. Glass back and action
@@ -125,7 +134,9 @@ buttons float on top and the title joins them once it scrolls away.
   stay available at any time: scanners get Scanner (highlighted from 30
   minutes before until 30 after), schedule managers Edit, everyone the
   reminder, attendees Calendar, and Staff info / Contact when there is
-  something to show. Scanner needs the item's `activityId` from
+  something to show. Someone who runs it sees four, whose labels fit side by side on a
+  phone in every language (`test/activity-tile-labels.test.ts` measures them). The bell in the bar says it is on with its symbol and its
+  name, never `selected`: iOS fills a selected item, off centre under the bell's waves. Scanner needs the item's `activityId` from
   `GET /api/schedule`.
 - **Calendar** opens the system new-event editor (`expo-calendar`, a native
   module; a build without it asks for an app update).
@@ -134,12 +145,11 @@ buttons float on top and the title joins them once it scrolls away.
 - **Staff info** opens a two-stop glass sheet (`app/glass-sheet.tsx`).
 
 Schedule managers also see how many said yes when the activity asks an
-RSVP (`GET /api/schedule/:id/rsvp`).
+RSVP (`GET /api/schedule/:id/rsvp`). The attendance switch stays disabled until those settings load.
 
 The schedule detail lists Speakers
-(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
-after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several get their own
-Companies list (logo, name; opens `companies/[id]`), from the item's optional
+(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the person's mascot, as for the company's Representatives) as rows
+after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several sit there as their overlapping logos (`components/company-stack.tsx`), in the order staff set. Up to five are all shown; from six on, four and "+N". Tapping them opens a glass sheet with every company, each row opening `companies/[id]`, from the item's optional
 `speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile
 shows every company they belong to (`enterprises`, one row each, opening its
 company screen with the same zoom) and Talks (`activities`) when the API sends

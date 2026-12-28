@@ -119,7 +119,10 @@ export default function QueueOperationsPage() {
 
   const roomViews = useLiveQuery<RoomView[]>(
     // A judge who operates nothing may only read what the public screens show.
-    () => (canOperate ? getOperatorRoomViews() : getAllRoomViews()),
+    () =>
+      canOperate
+        ? getOperatorRoomViews()
+        : getAllRoomViews().then((rooms) => rooms.filter((room) => !room.idle)),
     REALTIME_SCOPES.QUEUE,
     [
       EVENTS.QUEUE_ENTRY_CHANGED,
@@ -127,7 +130,11 @@ export default function QueueOperationsPage() {
       EVENTS.QUEUE_NOTIFY_ENTER,
       EVENTS.QUEUE_TEAM_CALLED,
     ],
-    { enabled: canViewRooms, onEvent: announceTeamEnter, resourceKey: ["queue", "room-views"] },
+    {
+      enabled: canViewRooms,
+      onEvent: announceTeamEnter,
+      resourceKey: ["queue", "room-views"],
+    },
   );
 
   const rooms = useMemo(() => roomViews.data ?? [], [roomViews.data]);
@@ -146,7 +153,9 @@ export default function QueueOperationsPage() {
       setGenerations((count) => count + 1);
       void roomViews.refetch();
     } catch (err) {
-      showErrorToast(err, t("couldNotGenerateQueues"), { compactTitle: t("generateQueues") });
+      showErrorToast(err, t("couldNotGenerateQueues"), {
+        compactTitle: t("generateQueues"),
+      });
     } finally {
       setBusy(false);
     }
@@ -274,7 +283,6 @@ export default function QueueOperationsPage() {
                 <label
                   className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
                   htmlFor="arrival-hints"
-                  title={t("arrivalHintsDescription")}
                 >
                   <Switch
                     id="arrival-hints"

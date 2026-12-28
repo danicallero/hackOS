@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  type AdminEditionSummary,
   EDITION_KEY_PATTERN,
   type EditionStatus,
-  type EditionSummary,
 } from "@hackos/shared/editions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId, useState } from "react";
@@ -25,23 +25,17 @@ import { useLocale } from "@/lib/i18n";
 import { invalidateAllServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import type { Tone } from "@/lib/tones";
-
-const STATUS_TONE: Record<EditionStatus, Tone> = {
-  draft: "neutral",
-  active: "success",
-  closed: "warning",
-};
 
 export function EditionsTab() {
   const { t, language } = useLocale();
   const { refresh } = useSessionContext();
-  const { data, error, reload } = useServerResource<{ items: EditionSummary[] }>(
+  const { data, error, reload } = useServerResource<{ items: AdminEditionSummary[] }>(
     ["editions", "admin"],
-    (signal) => api.get<{ items: EditionSummary[] }>("/api/editions", { signal }),
+    (signal) => api.get<{ items: AdminEditionSummary[] }>("/api/editions", { signal }),
   );
   const [creating, setCreating] = useState(false);
-  const [closing, setClosing] = useState<EditionSummary | null>(null);
+  const [closing, setClosing] = useState<AdminEditionSummary | null>(null);
+  const [deleting, setDeleting] = useState<AdminEditionSummary | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
 
   const statusLabel: Record<EditionStatus, string> = {
@@ -58,7 +52,7 @@ export function EditionsTab() {
   }
 
   async function transition(
-    edition: EditionSummary,
+    edition: AdminEditionSummary,
     action: "activate" | "close" | "reopen",
     success: string,
   ) {
@@ -67,6 +61,20 @@ export function EditionsTab() {
       await api.post(`/api/editions/${encodeURIComponent(edition.eventKey)}/${action}`);
       toast.success(success);
       setClosing(null);
+      await afterChange();
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotUpdateEdition")), t("editions"));
+    } finally {
+      setPendingKey(null);
+    }
+  }
+
+  async function remove(edition: AdminEditionSummary) {
+    setPendingKey(edition.eventKey);
+    try {
+      await api.delete(`/api/editions/${encodeURIComponent(edition.eventKey)}`);
+      toast.success(t("editionDeleted"));
+      setDeleting(null);
       await afterChange();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUpdateEdition")), t("editions"));
@@ -107,39 +115,53 @@ export function EditionsTab() {
                   {[edition.eventKey, dates].filter(Boolean).join(", ")}
                 </p>
               </div>
-              <StatusBadge tone={STATUS_TONE[edition.status]}>
-                {statusLabel[edition.status]}
-              </StatusBadge>
-              {edition.status === "draft" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  loading={pending}
-                  onClick={() => void transition(edition, "activate", t("editionMadeCurrent"))}
-                >
-                  {t("editionMakeCurrent")}
-                </Button>
+              {edition.status === "active" ? (
+                <StatusBadge tone="success">{statusLabel.active}</StatusBadge>
+              ) : (
+                <span className="text-sm">{statusLabel[edition.status]}</span>
               )}
-              {edition.status === "active" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => setClosing(edition)}
-                >
-                  {t("editionClose")}
-                </Button>
-              )}
-              {edition.status === "closed" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  loading={pending}
-                  onClick={() => void transition(edition, "reopen", t("editionReopenedDone"))}
-                >
-                  {t("editionReopen")}
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {edition.status === "draft" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={pending}
+                    onClick={() => void transition(edition, "activate", t("editionMadeCurrent"))}
+                  >
+                    {t("editionMakeCurrent")}
+                  </Button>
+                )}
+                {edition.status === "active" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => setClosing(edition)}
+                  >
+                    {t("editionClose")}
+                  </Button>
+                )}
+                {edition.status === "closed" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={pending}
+                    onClick={() => void transition(edition, "reopen", t("editionReopenedDone"))}
+                  >
+                    {t("editionReopen")}
+                  </Button>
+                )}
+                {edition.deletable && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => setDeleting(edition)}
+                  >
+                    {t("editionDelete")}
+                  </Button>
+                )}
+              </div>
             </li>
           );
         })}
@@ -169,6 +191,18 @@ export function EditionsTab() {
         pending={closing !== null && pendingKey === closing.eventKey}
         destructive
         onConfirm={() => closing && void transition(closing, "close", t("editionClosedDone"))}
+      />
+
+      <AlertModal
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={t("editionDeleteTitle", { name: deleting?.name ?? "" })}
+        description={t("editionDeleteConsequences")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("editionDelete")}
+        pending={deleting !== null && pendingKey === deleting.eventKey}
+        destructive
+        onConfirm={() => deleting && void remove(deleting)}
       />
     </div>
   );

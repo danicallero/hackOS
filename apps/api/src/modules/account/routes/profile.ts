@@ -559,7 +559,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         description:
           "The caller's own profile, illustrative role, effective capabilities (H8), " +
-          "the isEnterpriseJudge/isSponsorRep association facts nav uses for multi-capability " +
+          "the isSponsorRep association fact nav uses for multi-capability " +
           "accounts (H55), whether they currently hold role-derived event access, whether they have a project/queue entry of their own " +
           "(drives hiding the My project/My queue nav items, issue #424), mobile " +
           "entry eligibility, and the caller's complete assigned-role set (H8) alongside " +
@@ -573,7 +573,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
             visibleRoleName: z.string().nullable(),
             capabilities: z.array(z.string()),
             roles: z.array(assignedRoleSchema),
-            isEnterpriseJudge: z.boolean(),
             isSponsorRep: z.boolean(),
             // H73
             soleSponsorEnterpriseId: z.number().int().nullable(),
@@ -1308,9 +1307,11 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         if (primaryClash.length > 0) {
           throw new ConflictError("That email already belongs to another account", { email });
         }
-        // An admin-asserted address counts as verified (H7).
+        // An admin-asserted address counts as verified (H7), but it is not the person confirming what
+        // the sign-up asked for (H51).
         const { rows: afterRows } = await client.query(
-          `UPDATE users SET email = $2, email_verified = true WHERE id = $1 RETURNING ${USER_COLUMNS}`,
+          `UPDATE users SET email = $2, email_verified = true, promotional_mail_asked_at = NULL
+            WHERE id = $1 RETURNING ${USER_COLUMNS}`,
           [targetId, email],
         );
         await client.query(

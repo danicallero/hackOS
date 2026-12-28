@@ -103,7 +103,7 @@ export function RoomFormPanel({
       onCloseAutoFocus={onCloseAutoFocus}
       title={room ? resolveRoom(room, language).name : t("createRoom")}
       icon={DoorIcon}
-      state={room && <RoomStatus status={room.status} />}
+      state={room && room.status !== "active" ? <RoomStatus status={room.status} /> : undefined}
       footerNote={
         companyChanged && serving ? (
           <p role="status">{t("roomStopsServingQueue", { queue: serving })}</p>

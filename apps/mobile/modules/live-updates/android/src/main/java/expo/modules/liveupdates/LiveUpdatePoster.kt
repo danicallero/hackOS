@@ -48,6 +48,9 @@ object LiveUpdatePoster {
 
     val tag = TAG_PREFIX + content.id
     manager.notify(tag, notificationId(content.id), notification)
+    val endings =
+      if (path == Path.CARD) LiveUpdateCountdowns.endings(content, System.currentTimeMillis()) else emptyList()
+    LiveUpdateCountdowns.schedule(context, tag, notificationId(content.id), endings)
     if (Build.VERSION.SDK_INT >= BAKLAVA) {
       // The system sets FLAG_PROMOTED_ONGOING on the posted record.
       val posted = manager.activeNotifications.firstOrNull { it.tag == tag }?.notification
@@ -193,6 +196,7 @@ object LiveUpdatePoster {
   }
 
   fun dismiss(context: Context, id: String) {
+    LiveUpdateCountdowns.schedule(context, TAG_PREFIX + id, notificationId(id), emptyList())
     manager(context).cancel(TAG_PREFIX + id, notificationId(id))
   }
 

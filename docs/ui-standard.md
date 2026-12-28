@@ -30,6 +30,9 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
 
 Common to all:
+- The title, its actions and the `UnderlineNav` views stay on screen while the page
+  scrolls (`components/common/sticky-top.tsx`), in windows of at least 1024 × 640 px.
+  Company pages are the exception: their header also holds the company's data.
 - Floating 240 px sidebar (an 8 px inset card with the frame radius and
   floating shadow); labels of one or two words
   (`navTitle`), never truncated. Group labels are `type-label`, muted,
@@ -234,14 +237,15 @@ A table that is mostly read and sometimes planned as a whole opens without a fie
 turns its numbers into fields in the same place, so no column or figure moves, and
 `ContextualSaveBar` applies, discards or leaves (`QueuesTable`).
 
-Text cells commit with Enter or blur, confirm with one toast and its Undo, and
-revert with Escape (`InlineTextCell`); selects save on selection
+Text cells commit with Enter or the save button under the cell, confirm with one
+toast and its Undo, and revert with Escape or Cancel; leaving a cell never saves
+(`InlineTextCell`). A failed save says why at the cell. Selects save on selection
 (`InlineSelectCell`). A blank required or invalid value keeps the field open with
 its `FieldError` floating under the cell, so the row keeps its height. Every state
 is drawn on the cell's own box by `styles/cells.css` (`.cell-control` closed,
 `.cell-editor` open), 1 px inside the cell so no scroll container cuts it. A
 one-line field is exactly its cell and grows over the next ones only while its
-text does not fit. A cut text shows whole in a tooltip through `titleWhenCut`;
+text does not fit. A cut text shows whole in a tooltip through `HoverHint` with `whenCut`;
 a text that fits has none. `e2e/browser/editable-cell-states.spec.ts` measures
 the box and the text. Moving with
 Tab or the arrows opens the text it reaches; menus, dialogs and dates only take
@@ -261,8 +265,8 @@ Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
 the rest open the record or its panel. The RSVP matrix is a read-only grid.
 
 **Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px;
-rows 32; `heading` shows its title level with the toolbar beside it, so the first
-property meets the first row; `compact` for read-only facts inside a list row or panel); main column
+rows 32; in a side column it is titled “Properties”, its rule level with the
+heading or control beside it; `compact` for read-only facts inside a list row or panel); main column
 sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
@@ -306,7 +310,9 @@ entry, so the phone's back button returns to the list.
   the title when it wraps. `state` holds only a status: facts and save states go
   in `meta`, the unsaved mark on its view (`UnderlineNav` `unsaved`).
   `titleControl` holds a control, such as the judging room selector.
-- `StatusBadge` for state that changes: one icon per tone (check, warning, cross,
+- A badge marks what needs attention. The expected state is plain text or
+  nothing, and the domain wrapper or predicate decides, not each caller.
+- `StatusBadge` has one icon per tone (check, warning, cross,
   info, record) in the tone's colour and the word in the text colour, from one tone
   map per domain. An `icon` of its own replaces the tone's. A domain wrapper
   (`QueueStatusBadge`) only picks the word and tone and renders `StatusBadge`; it
@@ -317,14 +323,15 @@ entry, so the phone's back button returns to the list.
   drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
   in a table's phone rows, and in a `PageRow` with `actions` on a phone, it joins
   the facts under the name.
-- The neutral tone has no icon and muted text, unless its domain gives one. A state
+- Every tone has an icon; a domain may give its own. A state
   somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
-- Counts are a `CountChip`. At most two statuses per row, and never two
-  that say the same thing.
+- A `CountChip` is for pending or hidden work, never a total of what is on
+  screen. At most two statuses per row, and never two that say the same thing.
 
 **Controls.**
 - Switch applies immediately (optimistic, rolls back with a toast on error).
-- Checkbox is committed by Save or selects rows.
+- Checkbox is committed by a button such as Save or Create, or selects rows. No
+  switch waits for a button.
 - `SegmentedControl`: 2–4 options that change representation, never
   navigation, never on/off.
 
@@ -381,7 +388,7 @@ entry, so the phone's back button returns to the list.
 | Action | Pattern |
 | --- | --- |
 | Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
-| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, destructive button repeating the verb (`alert-modal-titles.test.ts` checks the question) |
+| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, button repeating the verb, red only when it deletes or revokes data (`alert-modal-titles.test.ts` checks the question) |
 | One usual action with variations (export, and other exports) | `SplitButton`; a `DropdownMenu` when no option leads |
 | Single setting | Switch, applies at once, inline "Saved" |
 | Multi-field form | Explicit Save in `FormActions` (Save first, status last), dirty guard |
@@ -389,36 +396,60 @@ entry, so the phone's back button returns to the list.
 | Critical mutation | Button locks while in flight, idempotency key |
 
 One primary button per view and per dialog footer. Destructive styling only
-on the confirming button.
+on the button that confirms deleting or revoking data; sending is irreversible and
+still not red.
 
 ## 5. Motion
 
-| Token | Value | For |
-| --- | --- | --- |
-| `--motion-instant` | 100 ms | Hover, press, colour |
-| `--motion-fast` | 150 ms | Switch, checkbox, tooltip, exits |
-| `--motion-base` | 200 ms | Menus, popovers, toasts, disclosure |
-| `--motion-slow` | 250 ms | Dialogs and side panels entering |
-| `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Entering, expanding |
-| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
-| `--ease-move` | `cubic-bezier(0.2, 0, 0, 1)` | Position or size changes |
+What moves, when and for how long is a closed list with every case to try:
+`/design-system?view=motion`. What is not on it does not move, and a new one is
+added there in the same change. How it is built:
 
-Animate:
-- Side panels slide in from their edge over `--motion-slow` with `--ease-out`
-  (fast start, soft landing) and leave over `--motion-fast` with `--ease-in`.
-  Dialogs do the same with a fade and a small zoom; menus, popovers and lists
-  fade with a 4 px slide, without zoom, over `--motion-base`. The timing lives in one place (`globals.css`, by
-  `data-slot`), never in a component's classes.
+- Times and curves are tokens in `theme.css`. `--ease-fade` is for opacity and
+  colour; `--ease-move`, a critically damped spring, for all that moves or grows.
+  A dialog is solid long before it settles.
+- dnd-kit rows take `sortTransition`, so sorting uses the same curve.
+- Overlays open and close with a CSS transition both ways, in one place
+  (`globals.css`, by `data-slot`), so closing one halfway goes on from there. A
+  keyframe always starts at its beginning, and that is a visible jump. Radix
+  unmounts at once unless an animation is running, so the closed state also runs
+  `leaving`, which moves nothing.
+- Menus, popovers, lists and hints are there at once and only fade out, evenly.
+  Dialogs grow and panels slide.
+- `CommandDialog` opens with a shortcut, so it passes `instant` to
+  `DialogContent`. A Radix tooltip opens as `delayed-open` or `instant-open`,
+  never `open`, and the second one does not animate.
+- `HoverHint` is the only hover hint: never the browser's `title` (`check:patterns` fails on
+  it). `IconButton`, and an action that lost its label for lack of room, already
+  carry one.
 - An overlay stays mounted while it leaves: never `{item && <Modal open />}`;
   use `useOverlayPresence(item)` and pass its `open`, `value` and `key`.
-- Content that arrives after a load (`Surface`, `PageSection`, `EmptyState`)
-  rises 4 px and fades in once, on mount, over `--motion-base` with
-  `--ease-out`. No stagger.
-- Disclosure height, rows entering or leaving, a status changing colour. Never animate:
-sorting, filtering, pagination, skeleton → content, anything that delays
-input. Exits are shorter than entrances. `prefers-reduced-motion`: opacity
-only, at most 100 ms. Components consume the tokens; no `duration-*` or
-`ease-*` utilities in screens.
+- `Fold` opens `CollapsibleContent` and `AccordionContent`. It sits inside
+  Radix's element, which stops its own transitions to measure itself. A
+  `DisclosureButton` in a heading or a toolbar opens a `DisclosureRegion`, never
+  `{open && …}`.
+- `useTravel` carries every `data-travels` from its old place to the new one,
+  also between lists, and marks the one that went furthest. Give it an `order`
+  that only changes when the data does.
+- `useSlidingMark` does the same for the mark of a segmented control or an
+  underline nav. `data-enter` is only for a state that replaces another in the
+  same place, never for a page that loads.
+- `RowList` closes the gap when one row leaves and opens it when one enters
+  (`useClosingGap`). Several rows at once are a search or a new order, and never
+  move.
+- Code animates through `animate(element, frames, { time, curve })` in
+  `lib/motion.ts`, which asks for both tokens and does nothing with reduced
+  motion. `mark(element)` tints something for a moment.
+- `pnpm check:motion` (`scripts/check-motion.mjs`, in `pnpm lint`) fails on a time
+  or curve written by hand, `transition-all`, a keyframe entrance, keyframes
+  without a still version, an animated width or position, a direct
+  `element.animate()` and an animation library. Loops have no duration to share,
+  and the drawings (`styles/drawings.css`, `auth-cast.css` and the files the
+  script names) act at their own pace.
+- Under `prefers-reduced-motion`, one global rule leaves transitions only colour,
+  opacity and shadow. A keyframe animation of your own adds
+  `motion-reduce:animate-none`.
+- `e2e/browser/motion.spec.ts` covers it, closing halfway included.
 
 `EmptyArt` outlines "boil": a continuous loop of three redraws at 5 fps, with no
 movement or change of pose, only while on screen in a visible tab, and still

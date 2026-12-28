@@ -47,7 +47,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  HoverHint,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useRowFocusRecovery } from "@/hooks/use-row-focus-recovery";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
@@ -446,7 +452,6 @@ function DataTableCell({
     <TableCell
       ref={cellRef}
       tabIndex={pressable ? 0 : undefined}
-      title={overflowing ? fullValue : undefined}
       aria-describedby={pressable ? descriptionId : undefined}
       className={cn(
         className,
@@ -486,7 +491,13 @@ function DataTableCell({
   // no overflow and takes the full value away again.
   return (
     <Popover open={overflowing && open} onOpenChange={setOpen}>
-      <PopoverAnchor asChild>{cell}</PopoverAnchor>
+      <HoverHint
+        text={(node) =>
+          overflowing && !node.contains(document.activeElement) ? fullValue : undefined
+        }
+      >
+        <PopoverAnchor asChild>{cell}</PopoverAnchor>
+      </HoverHint>
       {overflowing && (
         <PopoverContent
           id={descriptionId}
@@ -681,7 +692,7 @@ export function DataTable<T>({
   return (
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
       {/* docs/ui-standard.md §3 */}
-      <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-clip">
+      <div ref={frameRef} className="@container flex flex-col overflow-clip">
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
             {error ? (

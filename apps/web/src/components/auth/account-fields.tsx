@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import type { Control, FieldValues } from "react-hook-form";
 import { z } from "zod";
 import { AuthEmailField, AuthPasswordField } from "@/components/auth/auth-fields";
@@ -32,27 +31,19 @@ export function passwordsMatch(
 interface CredentialProps<T extends FieldValues> {
   control: Control<T>;
   emailLocked?: boolean;
-  emailHint?: ReactNode;
 }
 
 /** Place inside a `Form` whose values extend `accountShape`. */
 export function CredentialFields<T extends FieldValues>({
   control,
   emailLocked,
-  emailHint,
 }: CredentialProps<T>) {
   const { t } = useLocale();
   // The field names are fixed by `accountShape`; the control is generic only to accept any superset.
   const fields = control as unknown as Control<AccountFormValues>;
   return (
     <>
-      <AuthEmailField
-        control={fields}
-        name="email"
-        label={t("email")}
-        readOnly={emailLocked}
-        hint={emailHint}
-      />
+      <AuthEmailField control={fields} name="email" label={t("email")} readOnly={emailLocked} />
       <AuthPasswordField
         control={fields}
         name="password"

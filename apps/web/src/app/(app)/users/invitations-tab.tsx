@@ -85,6 +85,16 @@ function statusLabel(status: InvitationStatus, t: Translate): string {
   return t(STATUS_LABEL_KEY[status]);
 }
 
+/** #777: only a link that stopped working is flagged. */
+function LinkStatus({ status }: { status: InvitationStatus }) {
+  const { t } = useLocale();
+  return status === "expired" || status === "exhausted" ? (
+    <StatusBadge tone={STATUS_TONE[status]}>{statusLabel(status, t)}</StatusBadge>
+  ) : (
+    <span className="text-sm">{statusLabel(status, t)}</span>
+  );
+}
+
 /** #777 */
 export function InvitationsScreen({
   sponsorOnly = false,
@@ -199,9 +209,7 @@ export function InvitationsScreen({
       header: t("inviteStatus"),
       sortable: true,
       width: "w-28",
-      cell: (row) => (
-        <StatusBadge tone={STATUS_TONE[row.status]}>{statusLabel(row.status, t)}</StatusBadge>
-      ),
+      cell: (row) => <LinkStatus status={row.status} />,
     },
     {
       id: "uses",
@@ -346,7 +354,7 @@ export function InvitationsScreen({
             }
           >
             {grantsOf(row) && <span className="w-full">{grantsOf(row)}</span>}
-            <StatusBadge tone={STATUS_TONE[row.status]}>{statusLabel(row.status, t)}</StatusBadge>
+            <LinkStatus status={row.status} />
             {row.source !== "email" && <span className="tabular-nums">{usesOf(row)}</span>}
             <span className="tabular-nums">
               {row.expiresAt ? `${t("colExpires")}: ${expiryOf(row)}` : expiryOf(row)}
@@ -497,9 +505,7 @@ export function InvitationsScreen({
                 {selected.source === "email" ? t("email") : t("link")}
               </Property>
               <Property label={t("inviteStatus")}>
-                <StatusBadge tone={STATUS_TONE[selected.status]}>
-                  {statusLabel(selected.status, t)}
-                </StatusBadge>
+                <LinkStatus status={selected.status} />
               </Property>
               {selected.roleIds.length > 0 && (
                 <Property label={t("rolesTitle")}>{roleNamesOf(selected)}</Property>

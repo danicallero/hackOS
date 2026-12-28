@@ -12,6 +12,7 @@ import type { MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
+import { useLatestCallback } from "@/lib/use-latest-callback";
 import { HelpGlassInk } from "./surface";
 
 /** H61. No challenge chosen means every request. */
@@ -65,11 +66,12 @@ function HelperChallengePickerScreenBody() {
       void haptic("success");
       router.back();
     } catch (cause) {
-      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void save());
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void retry());
     } finally {
       setBusy(false);
     }
   }
+  const retry = useLatestCallback(save);
 
   return (
     <SearchablePickerSheet
@@ -101,7 +103,6 @@ function HelperChallengePickerScreenBody() {
             selected: selected.length === 0,
             onPress: () => choose([]),
           }}
-          footer={t("helpChallengeAlertsNote")}
           empty={
             query.trim() ? undefined : (
               <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />

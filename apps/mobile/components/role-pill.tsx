@@ -2,6 +2,7 @@ import { Text } from "react-native";
 import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { radius, type } from "@/theme/tokens";
@@ -56,7 +57,7 @@ export function RolePill({
         accessibilityLabel={onPress ? undefined : accessibilityLabel}
         maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
         numberOfLines={1}
-        selectable={!onPress}
+        selectable={!onPress && SELECTABLE_WHEN_CUT}
         style={{
           color: foreground,
           flexShrink: 1,

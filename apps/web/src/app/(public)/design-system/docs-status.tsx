@@ -16,7 +16,7 @@ import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { ContainedStatusContext, RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
-import { WinnerBadge } from "@/components/common/winner-badge";
+import { WinnerBadge, WinnerMedal } from "@/components/common/winner-badge";
 import { RoomStatus } from "@/components/queue/room-status";
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,9 +37,9 @@ import { PersonStatus } from "./people-demo";
 import { designSystemHref, SAMPLE_PEOPLE } from "./samples";
 
 const TONE_LABEL = {
-  neutral: "queueStatusWaiting",
+  neutral: "hiddenOption",
   brand: "queueStatusPresenting",
-  success: "confirmed",
+  success: "designSystemSampleOnTarget",
   warning: "pendingVerification",
   danger: "queueStatusDisqualified",
   info: "challengeReviewDraft",
@@ -111,6 +111,9 @@ function BadgeVariants() {
       <MatrixRow label="WinnerBadge">
         <WinnerBadge challenge={t("designSystemSampleChallenge")} />
       </MatrixRow>
+      <MatrixRow label="WinnerMedal">
+        <WinnerMedal className="size-6" />
+      </MatrixRow>
       <MatrixRow label="PublicationCell">
         <PublicationCell visibility="hidden" availableFrom={REVEAL_DATE} />
       </MatrixRow>
@@ -132,11 +135,18 @@ function PausedAsWarning() {
   return <StatusBadge tone="warning">{t("roomStatusPaused")}</StatusBadge>;
 }
 
+function CalledAsSuccess() {
+  const { t } = useLocale();
+  return <StatusBadge tone="success">{t("queueStatusCalled")}</StatusBadge>;
+}
+
 function BadgePreview() {
   const { t } = useLocale();
   return (
     <Preview>
-      <BadgeLine badge={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>} />
+      <BadgeLine
+        badge={<StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>}
+      />
     </Preview>
   );
 }
@@ -144,7 +154,7 @@ function BadgePreview() {
 /** Drawn with the real header, whose `state` is the only place that contains a status. */
 export function StatusPlacement({ misplaced = false }: { misplaced?: boolean }) {
   const { t } = useLocale();
-  const status = <StatusBadge tone="success">{t("confirmed")}</StatusBadge>;
+  const status = <StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>;
   return (
     <PageHeader
       headingLevel={2}
@@ -215,6 +225,26 @@ function BadgeGuideline({ metadata }: { metadata?: boolean }) {
   );
 }
 
+function ExpectedState({ every = false }: { every?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <ul className="w-full divide-y divide-border">
+      {SAMPLE_PEOPLE.slice(0, 3).map((person) => (
+        <li key={person.id} className="flex min-h-control items-center gap-3 text-sm">
+          <span className="min-w-0 flex-1 truncate">{person.name}</span>
+          <RowStatus>
+            {every && person.confirmed ? (
+              <StatusBadge tone="success">{t("confirmed")}</StatusBadge>
+            ) : (
+              <PersonStatus confirmed={person.confirmed} />
+            )}
+          </RowStatus>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function WinnerLine({ placed = false }: { placed?: boolean }) {
   const { t } = useLocale();
   const challenge = t("designSystemSampleChallenge");
@@ -224,6 +254,27 @@ function WinnerLine({ placed = false }: { placed?: boolean }) {
     </StatusBadge>
   ) : (
     <WinnerBadge challenge={challenge} />
+  );
+}
+
+function WinnerPrizes({ counted = false }: { counted?: boolean }) {
+  const { t } = useLocale();
+  const [first, second, other] = [
+    t("designSystemSampleChallenge"),
+    t("designSystemSampleChallengeSecond"),
+    t("designSystemSampleChallengeThird"),
+  ];
+  return counted ? (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <WinnerBadge challenge={first} />
+      {"+2"}
+    </p>
+  ) : (
+    <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+      <WinnerBadge challenge={first} />
+      <WinnerBadge challenge={second} />
+      <p>{t("projectAlsoEntered", { challenges: other })}</p>
+    </div>
   );
 }
 
@@ -269,7 +320,6 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     ),
     prop("ReviewStatusBadge score", "number | null", "dsPropReviewStatusScore"),
     requiredProp("WinnerBadge challenge", "string", "dsPropWinnerBadgeChallenge"),
-    { ...prop("WinnerBadge singleLine", "boolean", "dsPropWinnerBadgeSingleLine"), fixed: true },
     requiredProp(
       "VisibilityBadge visibility",
       '"visible" | "hidden"',
@@ -293,10 +343,21 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
+      rule: "dsRuleStatusException",
+      do: { text: "dsRuleStatusExceptionDo", demo: <ExpectedState /> },
+      dont: { text: "dsRuleStatusExceptionDont", demo: <ExpectedState every /> },
+    },
+    {
       rule: "dsRuleStatusChosen",
       why: "dsRuleStatusChosenWhy",
       do: { text: "dsRuleStatusChosenDo", demo: <RoomStatus status="paused" /> },
       dont: { text: "dsRuleStatusChosenDont", demo: <PausedAsWarning /> },
+    },
+    {
+      rule: "dsRuleQueueStage",
+      why: "dsRuleQueueStageWhy",
+      do: { text: "dsRuleQueueStageDo", demo: <QueueStatusBadge status="called" /> },
+      dont: { text: "dsRuleQueueStageDont", demo: <CalledAsSuccess /> },
     },
     {
       rule: "dsDocStatusBadgeRulePlace",
@@ -307,6 +368,12 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       rule: "dsDocStatusBadgeRuleTable",
       do: { text: "dsDocStatusBadgeDoTable", demo: <StatusTable /> },
       dont: { text: "dsDocStatusBadgeDontTable", demo: <StatusTable glued /> },
+    },
+    {
+      rule: "dsRuleWinnerWhich",
+      why: "dsRuleWinnerWhichWhy",
+      do: { text: "dsRuleWinnerWhichDo", demo: <WinnerPrizes /> },
+      dont: { text: "dsRuleWinnerWhichDont", demo: <WinnerPrizes counted /> },
     },
     {
       rule: "dsRuleWinnerPlace",
@@ -321,38 +388,39 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
   ],
 };
 
-function CountHeading({ count }: { count: number }) {
+function PendingTabs({ count = 4 }: { count?: number }) {
   const { t } = useLocale();
   return (
-    <p className="heading-pair type-section-title">
-      {t("rooms")}
-      <CountChip>{count}</CountChip>
-    </p>
+    <div className="w-full min-w-0">
+      <UnderlineNav
+        label={t("helpDeskTitle")}
+        items={[
+          { label: t("rooms"), href: designSystemHref("count-chip"), current: true },
+          {
+            label: t("helpDeskRequests"),
+            href: designSystemHref("underline-nav"),
+            current: false,
+            count,
+          },
+        ]}
+      />
+    </div>
   );
 }
 
 function CountVariants() {
-  const { t } = useLocale();
   return (
     <Preview className="block space-y-3">
       <MatrixRow label="1, 12, 128">
         {[1, 12, 128].map((count) => (
-          <CountHeading key={count} count={count} />
+          <CountChip key={count}>{count}</CountChip>
         ))}
       </MatrixRow>
       <MatrixRow label="PartOfTotal">
         <EvaluatedSample />
       </MatrixRow>
       <MatrixRow label="UnderlineNav">
-        <div className="w-full min-w-0">
-          <UnderlineNav
-            label={t("judging")}
-            items={[
-              { label: t("rooms"), href: designSystemHref("count-chip"), current: true, count: 4 },
-              { label: t("projects"), href: designSystemHref("underline-nav"), current: false },
-            ]}
-          />
-        </div>
+        <PendingTabs />
       </MatrixRow>
     </Preview>
   );
@@ -381,13 +449,22 @@ function EvaluatedSample({ bare = false }: { bare?: boolean }) {
   );
 }
 
-function CountGuideline({ sentence }: { sentence?: boolean }) {
+function ListedTotal() {
   const { t } = useLocale();
   return (
-    <p className="heading-pair type-section-title">
-      {t(sentence ? "designSystemSampleCountSentence" : "judgingQueue")}
-      {!sentence && <CountChip>{4}</CountChip>}
-    </p>
+    <div className="w-full">
+      <p className="heading-pair type-section-title">
+        {t("rooms")}
+        <CountChip>{2}</CountChip>
+      </p>
+      <ul className="divide-y divide-border text-sm">
+        {["2.1", "2.2"].map((room) => (
+          <li key={room} className="flex min-h-control items-center">
+            {room}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -398,7 +475,7 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
   accessibility: "dsDocCountChipA11y",
   preview: (
     <Preview>
-      <CountHeading count={12} />
+      <PendingTabs />
     </Preview>
   ),
   variants: <CountVariants />,
@@ -410,8 +487,8 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
-      do: { text: "dsDocCountChipDo1", demo: <CountGuideline /> },
-      dont: { text: "dsDocCountChipDont1", demo: <CountGuideline sentence /> },
+      do: { text: "dsDocCountChipDo1", demo: <PendingTabs /> },
+      dont: { text: "dsDocCountChipDont1", demo: <ListedTotal /> },
     },
     {
       rule: "dsRulePartOfTotal",

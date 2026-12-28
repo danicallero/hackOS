@@ -15,7 +15,7 @@ Screens are read-only, unattended and viewed from across a room.
 
 - **Brand blocks.** Flat blocks in the HackUDC palette, one boundary drawn once.
   Yellow marks the countdown (never who is at the door), red is
-  the single live accent, blue names a queue, cream carries the section name.
+  the single live accent, blue names a queue, cream is the default block.
   No rounding, no shadows (the TV mark and charts excepted).
 - **Fixed digits.** Arvo has no tabular figures: numbers that change use
   `FixedDigits`. The TV clock is 24 h.
@@ -33,9 +33,10 @@ Screens are read-only, unattended and viewed from across a room.
 - **Nothing may require hover, focus, click, or scroll to be read.** Overflowing
   text, titles included, uses `MarqueeText`, never a tooltip. A title with a
   block to itself wraps to two lines instead.
-- **One shared top bar.** Every TV mode uses `TvHeader`; dense room grids use
+- **One shared top bar.** The bar never names the mode: the screen shows what it is.
+  Every TV mode uses `TvHeader`; dense room grids use
   its compact variant instead of rebuilding brand, event name, and clock. When
-  brand, title, countdown and clock do not fit one row, the countdown moves to a
+  brand, countdown and clock do not fit one row, the countdown moves to a
   second one; a long countdown
   label scrolls. Nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`). A cream
   line closes the bar, so an ink block right below never melts into it.
@@ -60,7 +61,9 @@ Screens are read-only, unattended and viewed from across a room.
   at a time with its names and companies, the rest faded; there is no caption. Never hover, focus or roam. Labels are collision-free and capped,
   node positions stay stable between refreshes, the tour pauses while the page
   is hidden, and `prefers-reduced-motion` steps without animating. All
-  people share one color and are sized strongly by degree; companies are their
+  people share one color and are sized strongly by degree; links must read from across the
+  room at any size; with few people the best connected one sits in the middle and
+  nothing is stretched to the edges; companies are their
   logo (negative variant on dark, a cream plate with the name as fallback). The
   canvas is always the brand ink.
 - **TV motion tokens.** Transitions use `--tv-motion-*` and `--tv-ease-*`

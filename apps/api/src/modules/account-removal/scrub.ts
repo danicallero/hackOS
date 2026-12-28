@@ -309,11 +309,6 @@ export async function scrubRelationships(
   await client.query(`DELETE FROM submissions WHERE user_id = $1`, [userId]);
   // The FK becomes NULL on user deletion, which would strand the denormalized details.
   await client.query(
-    `DELETE FROM enterprise_invite_link_redemptions
-      WHERE user_id = $1`,
-    [userId],
-  );
-  await client.query(
     `DELETE FROM user_invite_link_redemptions
       WHERE user_id = $1`,
     [userId],
@@ -351,9 +346,6 @@ export async function scrubRelationships(
   await client.query(`UPDATE university_degrees SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
   ]);
-  await client.query(`UPDATE enterprise_invite_links SET created_by = NULL WHERE created_by = $1`, [
-    userId,
-  ]);
   await client.query(`UPDATE user_invite_links SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
@@ -364,8 +356,9 @@ export async function scrubRelationships(
   await client.query(
     `UPDATE rooms
         SET queue_assigned_by = NULLIF(queue_assigned_by, $1),
-            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1)
-      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by)`,
+            enterprise_assigned_by = NULLIF(enterprise_assigned_by, $1),
+            scorer_id = NULLIF(scorer_id, $1)
+      WHERE $1 IN (queue_assigned_by, enterprise_assigned_by, scorer_id)`,
     [userId],
   );
   await client.query(`UPDATE queue_groups SET created_by = NULL WHERE created_by = $1`, [userId]);
@@ -373,6 +366,17 @@ export async function scrubRelationships(
   await client.query(`UPDATE attempt_review_versions SET author_id = NULL WHERE author_id = $1`, [
     userId,
   ]);
+  await client.query(
+    `DELETE FROM judging_sheets own
+      WHERE own.judge_id = $1
+        AND EXISTS (SELECT 1 FROM judging_sheets s WHERE s.attempt_id = own.attempt_id AND s.shared)`,
+    [userId],
+  );
+  // H36: nobody but the judge could read them.
+  await client.query(
+    `UPDATE judging_sheets SET judge_id = NULL, private_notes = NULL WHERE judge_id = $1`,
+    [userId],
+  );
   await client.query(`UPDATE judging_session SET judge_id = NULL WHERE judge_id = $1`, [userId]);
   await client.query(`UPDATE food_intolerances SET proposed_by = NULL WHERE proposed_by = $1`, [
     userId,
@@ -455,18 +459,6 @@ export async function scrubRelationships(
       WHERE $1 = ANY(speaker_user_ids)`,
     [userId],
   );
-  // Nothing writes these versions any more; erase what earlier releases stored until #2045 drops them.
-  await client.query(`UPDATE sponsor_activity_versions SET editor_id = NULL WHERE editor_id = $1`, [
-    userId,
-  ]);
-  await client.query(
-    `UPDATE sponsor_activity_versions
-        SET snapshot = jsonb_set(snapshot, '{speaker_user_ids}', COALESCE(
-              (SELECT jsonb_agg(v) FROM jsonb_array_elements(snapshot->'speaker_user_ids') v
-                WHERE v <> to_jsonb($1::int)), '[]'::jsonb))
-      WHERE snapshot->'speaker_user_ids' @> to_jsonb($1::int)`,
-    [userId],
-  );
   await client.query(
     `UPDATE schedule
         SET slot_template = jsonb_set(slot_template, '{content,speakerUserIds}', COALESCE(
@@ -491,9 +483,6 @@ export async function scrubRelationships(
     [userId],
   );
   await client.query(`UPDATE submissions SET invited_by = NULL WHERE invited_by = $1`, [userId]);
-  await client.query(`UPDATE enterprise_judges SET added_by = NULL WHERE added_by = $1`, [userId]);
-
-  await client.query(`DELETE FROM enterprise_judges WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM sponsors WHERE user_id = $1`, [userId]);
   for (const table of [
     "announcement_reads",

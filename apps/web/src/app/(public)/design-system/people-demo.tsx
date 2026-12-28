@@ -13,11 +13,8 @@ import { SAMPLE_ROLE_LABELS, type SamplePerson } from "./samples";
 /** The sample people of every list and table example. */
 export function PersonStatus({ confirmed }: { confirmed: boolean }) {
   const { t } = useLocale();
-  return (
-    <StatusBadge tone={confirmed ? "success" : "warning"}>
-      {t(confirmed ? "confirmed" : "designSystemSampleWaiting")}
-    </StatusBadge>
-  );
+  if (confirmed) return <span className="text-sm">{t("confirmed")}</span>;
+  return <StatusBadge tone="warning">{t("designSystemSampleWaiting")}</StatusBadge>;
 }
 
 export function usePersonColumns(): Column<SamplePerson>[] {

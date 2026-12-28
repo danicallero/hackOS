@@ -21,7 +21,7 @@ export async function readNotificationAutomationSettings(
     schedule_reminder_lead_minutes: number | null;
   }>(
     `SELECT schedule_reminders_enabled, schedule_reminder_lead_minutes
-       FROM notification_automation_settings WHERE id = 1`,
+       FROM notification_automation_settings WHERE event_key = current_edition()`,
   );
   const lead = rows[0]?.schedule_reminder_lead_minutes ?? null;
   return {
@@ -45,13 +45,15 @@ export async function saveNotificationAutomationSettings(
 ): Promise<NotificationAutomationSettings> {
   return withTransaction(async (client) => {
     await client.query(
-      `INSERT INTO notification_automation_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO notification_automation_settings (event_key) VALUES (current_edition()) ON CONFLICT (event_key) DO NOTHING`,
     );
-    await client.query(`SELECT id FROM notification_automation_settings WHERE id = 1 FOR UPDATE`);
+    await client.query(
+      `SELECT event_key FROM notification_automation_settings WHERE event_key = current_edition() FOR UPDATE`,
+    );
     const before = await readNotificationAutomationSettings(client);
     if (input.scheduleRemindersEnabled !== undefined) {
       await client.query(
-        `UPDATE notification_automation_settings SET schedule_reminders_enabled = $1 WHERE id = 1`,
+        `UPDATE notification_automation_settings SET schedule_reminders_enabled = $1 WHERE event_key = current_edition()`,
         [input.scheduleRemindersEnabled],
       );
     }
@@ -61,7 +63,7 @@ export async function saveNotificationAutomationSettings(
           ? null
           : input.scheduleReminderLeadMinutes;
       await client.query(
-        `UPDATE notification_automation_settings SET schedule_reminder_lead_minutes = $1 WHERE id = 1`,
+        `UPDATE notification_automation_settings SET schedule_reminder_lead_minutes = $1 WHERE event_key = current_edition()`,
         [override],
       );
     }

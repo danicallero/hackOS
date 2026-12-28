@@ -11,9 +11,9 @@ const routes = readdirSync(fileURLToPath(new URL("../app", import.meta.url)), {
   .filter((file) => /(^|\/)page\.tsx$/.test(file))
   .map((file) =>
     `/${file}`
-      .replace(/\/\([^)]+\)/g, "")
+      .replace(/\/\([^()]+\)/g, "")
       .replace(/\/page\.tsx$/, "")
-      .replace(/\[[^\]]+\]/g, "7"),
+      .replace(/\[[^[\]]+\]/g, "7"),
   );
 
 const EVENT_SCREENS = ["", "/event", "/onboarding", "/tv"];

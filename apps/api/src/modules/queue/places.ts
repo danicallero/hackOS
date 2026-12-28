@@ -35,7 +35,7 @@ export async function readPlaces(db: Queryable): Promise<Places> {
             END AS shown
        FROM (SELECT event_key AS event, status FROM editions
               WHERE event_key = (SELECT event_key FROM edition_settings WHERE is_current)) live
-       LEFT JOIN queue_settings qs ON qs.id = 1`,
+       LEFT JOIN queue_settings qs ON qs.event_key = live.event`,
   );
   const { event, starts_at: startsAt, shown } = rows[0]!;
   return { event, hidden: shown ? null : { startsAt: startsAt?.toISOString() ?? null } };

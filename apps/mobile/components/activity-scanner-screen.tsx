@@ -2,7 +2,7 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
-import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -21,6 +21,7 @@ import { ActionButton, LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { BarRow } from "@/components/page-title";
+import { PersonAvatar } from "@/components/person-avatar";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -29,7 +30,6 @@ import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
-import { UserAvatar } from "@/components/user-avatar";
 import { apiFetch } from "@/lib/api";
 import { scanFailureText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
@@ -50,6 +50,7 @@ import {
 import { pendingActivityScans, pendingBadgeClaim } from "@/lib/scanner-model";
 import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@/lib/scanner-types";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
@@ -226,11 +227,13 @@ export function ActivityScannerScreen() {
       .finally(() => setActivityLoaded(true));
   }, [activityId]);
 
-  useEffect(() => {
-    void loadStats();
-    const interval = setInterval(() => void loadStats(), 10_000);
-    return () => clearInterval(interval);
-  }, [loadStats]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadStats();
+      const interval = setInterval(() => void loadStats(), 10_000);
+      return () => clearInterval(interval);
+    }, [loadStats]),
+  );
   useEffect(() => {
     if (lastSync) void loadStats();
   }, [lastSync, loadStats]);
@@ -685,12 +688,11 @@ function ActivityResultPanel({
                 {statusLabel}
               </Text>
               <View style={{ marginBottom: 8 }}>
-                <UserAvatar
+                <PersonAvatar
                   testID="scan-result-avatar"
                   userId={result.person.userId}
-                  name={result.person.name ?? ""}
-                  surname={result.person.surname}
-                  image={result.person.photoUrl}
+                  name={[result.person.name, result.person.surname].filter(Boolean).join(" ")}
+                  uri={result.person.photoUrl}
                   size={80}
                 />
                 <View
@@ -715,7 +717,7 @@ function ActivityResultPanel({
                 </View>
               </View>
               <Text
-                selectable
+                selectable={SELECTABLE_WHEN_CUT}
                 numberOfLines={2}
                 dynamicTypeRamp="title2"
                 style={{
@@ -728,7 +730,7 @@ function ActivityResultPanel({
                 {fullName}
               </Text>
               <Text
-                selectable
+                selectable={SELECTABLE_WHEN_CUT}
                 numberOfLines={1}
                 style={{ ...type.compact, color: colors.secondaryLabel, textAlign: "center" }}
               >
@@ -743,7 +745,7 @@ function ActivityResultPanel({
                 alignItems: "center",
                 borderTopColor: colors.separator,
                 borderTopWidth: StyleSheet.hairlineWidth,
-                paddingTop: 14,
+                paddingTop: space.md,
               }}
             >
               <Text
@@ -767,7 +769,7 @@ function ActivityResultPanel({
                   borderCurve: "continuous",
                   borderRadius: radius.control,
                   gap: 12,
-                  padding: 14,
+                  padding: space.lg,
                 }}
               >
                 <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>

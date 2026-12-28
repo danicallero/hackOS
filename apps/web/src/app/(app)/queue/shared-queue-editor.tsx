@@ -1,17 +1,13 @@
 "use client";
 
-import type { Question } from "@hackos/shared/questions";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
-import {
-  JudgingPanelBuilder,
-  normalizeQuestions,
-  TryJudgingForm,
-} from "@/components/forms/questionnaire-builder";
+import { JudgingFormEditor } from "@/components/forms/judging-form-editor";
+import { normalizeQuestions, TryJudgingForm } from "@/components/forms/questionnaire-builder";
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
@@ -19,6 +15,7 @@ import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label, RequiredMark } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
+import type { JudgingForm } from "@/lib/judging-form";
 import {
   type MergedPanelPreview,
   mergeQueueGroups,
@@ -26,6 +23,8 @@ import {
   updateQueueGroup,
 } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
+
+const EMPTY_FORM: JudgingForm = { questions: [], scoring: "each_judge" };
 
 const selectionKey = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
 
@@ -49,7 +48,7 @@ export function SharedQueueEditor({
   );
   const [picked, setPicked] = useState(() => challenges.map((challenge) => challenge.id));
   const [preview, setPreview] = useState<{ key: string; value: MergedPanelPreview } | null>(null);
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [form, setForm] = useState<JudgingForm>(EMPTY_FORM);
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,7 +58,9 @@ export function SharedQueueEditor({
 
   const key = selectionKey(picked);
   const enough = picked.length >= 2;
-  const edited = preview !== null && questions !== preview.value.questions;
+  const edited =
+    preview !== null &&
+    (form.questions !== preview.value.questions || form.scoring !== preview.value.scoring);
   const outdated = preview !== null && preview.key !== key;
 
   const loadPreview = useCallback(
@@ -71,7 +72,7 @@ export function SharedQueueEditor({
         const value = await previewQueueGroupMerge(enterprise.id, ids);
         if (current !== request.current) return;
         setPreview({ key: selectionKey(ids), value });
-        setQuestions(value.questions);
+        setForm({ questions: value.questions, scoring: value.scoring });
       } catch (err) {
         if (current === request.current) setPreviewError(err);
       } finally {
@@ -106,10 +107,12 @@ export function SharedQueueEditor({
         challengeIds: picked,
         displayName: name.trim(),
       });
-      const normalized = normalizeQuestions(questions);
-      if (JSON.stringify(normalized) !== JSON.stringify(preview.value.questions)) {
-        await updateQueueGroup(merged.id, { criteria: normalized });
-      }
+      const criteria = normalizeQuestions(form.questions);
+      const change = {
+        ...(JSON.stringify(criteria) !== JSON.stringify(preview.value.questions) && { criteria }),
+        ...(form.scoring !== preview.value.scoring && { scoring: form.scoring }),
+      };
+      if (Object.keys(change).length > 0) await updateQueueGroup(merged.id, change);
       toast.success(t("sharedQueueCreated"), { compactTitle: t("toastShareQueue") });
       await onCreated();
       onClose();
@@ -190,7 +193,9 @@ export function SharedQueueEditor({
               <h3 id={`merged-form-${enterprise.id}`} className="type-section-title">
                 {t("mergedJudgingForm")}
               </h3>
-              <TryJudgingForm title={name} questions={questions} />
+              {form.questions.length > 0 && form.scoring !== "none" && (
+                <TryJudgingForm title={name} questions={form.questions} />
+              )}
             </div>
             {outdated && edited && (
               <Alert
@@ -216,18 +221,7 @@ export function SharedQueueEditor({
                 <SkeletonRows rows={3} />
               </SkeletonRegion>
             ) : (
-              <>
-                <JudgingPanelBuilder value={questions} onChange={setQuestions} disabled={busy} />
-                {preview.value.renamedKeys.length > 0 && (
-                  <ul className="space-y-1 type-meta">
-                    {preview.value.renamedKeys.map((renamed) => (
-                      <li key={`${renamed.from}-${renamed.to}`}>
-                        {t("questionKeyRenamed", { key: renamed.to })}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
+              <JudgingFormEditor value={form} onChange={setForm} disabled={busy} />
             )}
           </section>
         )}

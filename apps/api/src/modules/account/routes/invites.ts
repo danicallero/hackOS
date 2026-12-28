@@ -287,9 +287,6 @@ async function linkSponsorToEnterprise(
   await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, null, {
     enterpriseId,
   });
-  await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_ASSIGNED, null, {
-    enterpriseId,
-  });
 }
 
 async function recordLinkRedemption(

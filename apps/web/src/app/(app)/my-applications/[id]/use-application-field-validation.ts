@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { templateFieldId } from "@/components/common/template-field-control";
-import { validateFieldOnBlur } from "@/lib/application-validation";
+import { isLeftBlank, validateFieldOnBlur } from "@/lib/application-validation";
 import type { TemplateField } from "@/lib/applications";
 import type { Translate } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
@@ -26,6 +26,7 @@ export function useApplicationFieldValidation({
 
   const validateOnBlur = useCallback(
     (field: TemplateField, value: unknown = values[field.key]) => {
+      if (isLeftBlank(value)) return;
       const message = validateFieldOnBlur(field, value, t, language);
       setFieldErrors((current) => {
         const next = { ...current };

@@ -78,7 +78,6 @@ jest.mock("@/lib/i18n", () => ({
         accountRemovalPendingDescription: "Ask staff to record your exit.",
         accountRemovalPendingTitle: "Exit needed to finish anonymization",
         accountRemovalProcessingBody: "Your account is being anonymized.",
-        accountRemovalProcessingDescription: "Your request is being finalized.",
         accountRemovalProcessingTitle: "Finishing anonymization",
         accountRemovalExpiryUnknown: "Checking expiry…",
         accountRemovalRefreshError: "Couldn't refresh account-removal status.",

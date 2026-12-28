@@ -7,7 +7,11 @@ jest.mock("@/components/date-time-field", () => ({ DateTimeField: () => null }))
 jest.mock("@/components/entity-picker", () => ({ EntityPicker: () => null, personEntity: {} }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/components/pick-row", () => ({ PickRow: () => null }));
 jest.mock("@/components/native-ui", () => ({
+  FieldRow: jest.requireActual("@/components/native-ui").FieldRow,
+  FieldInput: jest.requireActual("@/components/native-ui").FieldInput,
+  Separator: jest.requireActual("@/components/native-ui").Separator,
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   ToggleRow: ({
     label,

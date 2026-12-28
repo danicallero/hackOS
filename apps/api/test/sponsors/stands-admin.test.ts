@@ -294,7 +294,7 @@ describe("code exports", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("text/csv");
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    const web = config.WEB_URL.replace(/\/+$/, "");
+    const web = config.WEB_URL.replace(/(?<!\/)\/+$/, "");
     expect(res.body).toBe(
       `\uFEFFenterprise_id,name,kind,code,label,url\r\n${acme},"Acme, Inc.",nfc,04ACAC00000001,Lanyard Ana,${web}/s/04ACAC00000001\r\n${acme},"Acme, Inc.",qr,STAND-AAAAAAAAAAAAAAAA,,${web}/s/STAND-AAAAAAAAAAAAAAAA\r\n`,
     );

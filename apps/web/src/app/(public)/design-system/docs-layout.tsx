@@ -18,7 +18,8 @@ import {
   PageSection,
   RowList,
 } from "@/components/common/page-section";
-import { CountFacts, KeyFacts } from "@/components/common/record-layout";
+import { Property, PropertyList } from "@/components/common/property-list";
+import { KeyFacts } from "@/components/common/record-layout";
 import { ShellBanner } from "@/components/common/shell-banner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -104,24 +105,16 @@ function EditButton({
   );
 }
 
-function ListHeader({
-  count = true,
-  description = false,
-}: {
-  count?: boolean;
-  description?: boolean;
-}) {
+function ListHeader({ description = false }: { description?: boolean }) {
   const { t } = useLocale();
-  const [people, setPeople] = useState(SAMPLE_PEOPLE.length);
   return (
     <PageHeader
       headingLevel={2}
       reserveNavigation={false}
       title={t("designSystemSamplePeople")}
-      count={count ? people : undefined}
       description={description ? t("designSystemSamplePolicy") : undefined}
       secondaryActions={<ExportButton />}
-      primaryAction={<InviteButton onInvite={() => setPeople((total) => total + 1)} />}
+      primaryAction={<InviteButton />}
     />
   );
 }
@@ -144,7 +137,7 @@ function RecordHeader() {
         />
       }
       title={person.name}
-      state={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>}
+      state={<StatusBadge tone="warning">{t("designSystemSamplePending")}</StatusBadge>}
       meta={
         <KeyFacts>
           <span key="email">{person.email}</span>
@@ -258,17 +251,31 @@ function HeaderGuideline({ split = false }: { split?: boolean }) {
   );
 }
 
-function HeaderCountGuideline({ repeated = false }: { repeated?: boolean }) {
+function HeaderCountGuideline({ total = false }: { total?: boolean }) {
   const { t } = useLocale();
-  const title = t("designSystemSamplePeople");
   return (
     <PageHeader
       headingLevel={2}
       reserveNavigation={false}
-      title={title}
-      count={repeated ? undefined : SAMPLE_PEOPLE.length}
-      meta={repeated && <CountFacts items={[{ label: title, count: SAMPLE_PEOPLE.length }]} />}
+      title={t("designSystemSamplePeople")}
+      count={total ? SAMPLE_PEOPLE.length : undefined}
     />
+  );
+}
+
+function StickyPanelGuideline({ covered = false }: { covered?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="relative h-36 w-full overflow-hidden rounded-control border">
+      <p className="absolute inset-x-0 top-0 z-raised border-b bg-background px-3 py-2 type-subheading">
+        {t("projects")}
+      </p>
+      <div className={cn("absolute right-3 w-1/2", covered ? "top-3" : "top-14")}>
+        <PropertyList title={t("propertiesTitle")} fold={false}>
+          <Property label={t("name")}>{SAMPLE_PEOPLE[0].name}</Property>
+        </PropertyList>
+      </div>
+    </div>
   );
 }
 
@@ -316,7 +323,23 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
     },
     {
       do: { text: "dsDocPageHeaderDo3", demo: <HeaderCountGuideline /> },
-      dont: { text: "dsDocPageHeaderDont3", demo: <HeaderCountGuideline repeated /> },
+      dont: { text: "dsDocPageHeaderDont3", demo: <HeaderCountGuideline total /> },
+    },
+    {
+      do: { text: "dsDocPageHeaderDo4", demo: <StickyPanelGuideline /> },
+      dont: { text: "dsDocPageHeaderDont4", demo: <StickyPanelGuideline covered /> },
+    },
+    {
+      rule: "dsRuleAppTitle",
+      why: "dsRuleAppTitleWhy",
+      do: { text: "dsRuleAppTitleDo" },
+      dont: { text: "dsRuleAppTitleDont" },
+    },
+    {
+      rule: "dsRuleAppBar",
+      why: "dsRuleAppBarWhy",
+      do: { text: "dsRuleAppBarDo" },
+      dont: { text: "dsRuleAppBarDont" },
     },
   ],
   related: [
@@ -411,14 +434,16 @@ function SectionsGuideline({ cards = false }: { cards?: boolean }) {
   );
 }
 
-export function SectionCountGuideline({ repeated = false }: { repeated?: boolean }) {
+export function SectionCountGuideline({ total = false }: { total?: boolean }) {
   const { t } = useLocale();
-  const title = t(repeated ? "myProjects" : "projects");
   const projects = ["Open Campus", "LocalLens"];
   return (
-    <div className="w-full space-y-3">
-      {repeated && <CountFacts items={[{ label: title, count: projects.length }]} />}
-      <PageSection prominent title={title} count={repeated ? undefined : projects.length}>
+    <div className="w-full">
+      <PageSection
+        prominent
+        title={t(total ? "myProjects" : "projects")}
+        count={total ? projects.length : undefined}
+      >
         <RowList>
           {projects.map((project) => (
             <PageRow key={project} href={null} compact title={project} />
@@ -459,7 +484,19 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
     },
     {
       do: { text: "dsDocPageSectionDo2", demo: <SectionCountGuideline /> },
-      dont: { text: "dsDocPageSectionDont2", demo: <SectionCountGuideline repeated /> },
+      dont: { text: "dsDocPageSectionDont2", demo: <SectionCountGuideline total /> },
+    },
+    {
+      rule: "dsRuleAppHeadings",
+      why: "dsRuleAppHeadingsWhy",
+      do: { text: "dsRuleAppHeadingsDo" },
+      dont: { text: "dsRuleAppHeadingsDont" },
+    },
+    {
+      rule: "dsRuleAppMargins",
+      why: "dsRuleAppMarginsWhy",
+      do: { text: "dsRuleAppMarginsDo" },
+      dont: { text: "dsRuleAppMarginsDont" },
     },
   ],
   related: [
@@ -574,6 +611,12 @@ export const SURFACE_DOC: ComponentDoc = {
       why: "dsRuleSurfaceCardsWhy",
       do: { text: "dsRuleSurfaceCardsDo", demo: <CardPair /> },
       dont: { text: "dsRuleSurfaceCardsDont", demo: <CardPair uneven /> },
+    },
+    {
+      rule: "dsRuleAppCards",
+      why: "dsRuleAppCardsWhy",
+      do: { text: "dsRuleAppCardsDo" },
+      dont: { text: "dsRuleAppCardsDont" },
     },
   ],
   related: ["page-section", "page-layout", "chart-panel"],

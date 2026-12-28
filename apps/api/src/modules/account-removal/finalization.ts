@@ -128,6 +128,7 @@ export async function resetReviewFixtureAccount(
             dietary_confirmed_at = NULL,
             meal_plan_confirmed_at = NULL,
             notification_onboarded_at = NULL,
+            promotional_mail_asked_at = NULL,
             shirt_size = NULL,
             language = 'en',
             notes = NULL,

@@ -27,7 +27,6 @@ vi.mock("@/hooks/use-nav-visibility", () => ({
     return isNavItemVisible(item, {
       can,
       canAny: (...capabilities: Capability[]) => capabilities.some(can),
-      isEnterpriseJudge: false,
       isSponsorRep: false,
       isPureApplicant: false,
       hasProject: true,

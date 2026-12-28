@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { FixedDigits } from "@/components/common/fixed-digits";
-
-const COUNT_MS = 900;
+import { motionMs } from "@/lib/motion";
 
 export function CountUp({
   value,
@@ -23,9 +22,10 @@ export function CountUp({
       return;
     }
     const began = performance.now();
+    const lasts = Math.max(1, motionMs("--tv-motion-move"));
     let frame = 0;
     const step = (time: number) => {
-      const progress = Math.min(1, (time - began) / COUNT_MS);
+      const progress = Math.min(1, (time - began) / lasts);
       const eased = 1 - (1 - progress) ** 3;
       const current = Math.round(start + (value - start) * eased);
       from.current = current;

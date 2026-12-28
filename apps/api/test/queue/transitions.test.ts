@@ -133,8 +133,8 @@ describe("call_next (H29, H30)", () => {
     );
     expect(inbox.rows).toHaveLength(1);
     // Pre-rendered by notify()'s withInboxRendering so the inbox item is not blank.
-    expect(inbox.rows[0].payload.subject).toBeTruthy();
-    expect(inbox.rows[0].payload.body).toContain((await roomRow(roomId)).name);
+    expect(inbox.rows[0].payload.body).toBeTruthy();
+    expect(inbox.rows[0].payload.subject).toContain((await roomRow(roomId)).name);
 
     const room = await roomRow(roomId);
     expect(inbox.rows[0].payload.roomName).toBe(room.name);
@@ -1064,6 +1064,78 @@ describe("manual call (H37)", () => {
       payload: { targetStatus: "in_room", roomId },
     });
     expect(terminal.statusCode).toBe(409);
+  });
+
+  async function finishedTeam() {
+    const { challengeId, roomId } = await setup();
+    const { repoId } = await createRepoWithTeam();
+    const entryId = await enqueueRepo(challengeId, repoId, 1);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(
+      `UPDATE queue_entries
+          SET status = 'completed', assigned_room_id = $2, position = NULL,
+              called_at = now() - interval '1 hour', room_entered_at = now() - interval '50 minutes',
+              presentation_started_at = now() - interval '45 minutes',
+              presentation_paused_seconds = 30, completed_at = now() - interval '40 minutes'
+        WHERE id = $1`,
+      [entryId, roomId],
+    );
+    await pool.query(
+      `INSERT INTO attempt_review (attempt_id, scores, notes, status)
+       VALUES ($1, '{"innovation": 8}', 'Clear pitch', 'submitted')`,
+      [entryId],
+    );
+    const callBack = (payload = {}) =>
+      app.inject({
+        method: "POST",
+        url: `/api/queue/entries/${entryId}/manual-call`,
+        headers: asUser(judgeId),
+        payload: { targetStatus: "called", roomId, ...payload },
+      });
+    return { entryId, roomId, repoId, pool, callBack };
+  }
+
+  it("calls an evaluated team back with a clean clock and the same evaluation (H33)", async () => {
+    const { entryId, roomId, pool, callBack } = await finishedTeam();
+    const before = await broadcastCount("queue");
+    expect((await callBack()).statusCode).toBe(200);
+
+    const entry = await getEntry(entryId);
+    expect(entry).toMatchObject({
+      status: "called",
+      assigned_room_id: roomId,
+      room_entered_at: null,
+      presentation_started_at: null,
+      presentation_paused_seconds: 0,
+      completed_at: null,
+    });
+    expect(Date.now() - new Date(entry.called_at).getTime()).toBeLessThan(60_000);
+    expect(await historyRows(entryId)).toHaveLength(1);
+    expect(await broadcastCount("queue")).toBe(before + 1);
+    const reviews = await pool.query(
+      "SELECT scores, notes, status FROM attempt_review WHERE attempt_id = $1",
+      [entryId],
+    );
+    expect(reviews.rows).toEqual([
+      { scores: { innovation: 8 }, notes: "Clear pitch", status: "submitted" },
+    ]);
+  });
+
+  it("calls an evaluated team back once when two judges press at the same time", async () => {
+    const { entryId, callBack } = await finishedTeam();
+    const answers = await Promise.all([callBack(), callBack()]);
+    expect(answers.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    expect(await historyRows(entryId)).toHaveLength(1);
+  });
+
+  it("asks before calling back a team that has just finished (H30)", async () => {
+    const { entryId, pool, callBack } = await finishedTeam();
+    await pool.query("UPDATE queue_entries SET completed_at = now() WHERE id = $1", [entryId]);
+    const asked = await callBack({ restConfirmed: false });
+    expect(asked.statusCode).toBe(409);
+    expect(asked.json().error.details.code).toBe("team_resting");
+    expect((await getEntry(entryId)).status).toBe("completed");
+    expect((await callBack({ restConfirmed: true })).statusCode).toBe(200);
   });
 
   it("does not bring a called team into a different room", async () => {

@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { usePreventRemove } from "expo-router/react-navigation";
 import {
   type ComponentType,
   createContext,
@@ -15,6 +16,8 @@ import {
 } from "react";
 import { useWindowDimensions, View } from "react-native";
 import type { SheetRoute } from "@/components/navigation";
+import { confirmDiscard } from "@/lib/discard-guard";
+import { useLocale } from "@/lib/i18n";
 import {
   SideInsetsAppliedContext,
   SurfaceInsetsContext,
@@ -22,7 +25,7 @@ import {
 } from "@/lib/vertical-bar-edge";
 import { bookPageInsets, useBookCrease } from "@/theme/fold-region";
 
-type FormSheet = { content: ReactNode; onClose: () => void };
+type FormSheet = { content: ReactNode; onClose: () => void; dirty?: boolean };
 type HorizontalInsets = { left: number; right: number };
 const NO_FRAME_INSETS: HorizontalInsets = { left: 0, right: 0 };
 const sheets = new Map<string, FormSheet>();
@@ -49,7 +52,13 @@ function publish(id: string) {
 
 function setSheet(id: string, sheet: FormSheet) {
   const previous = sheets.get(id);
-  if (previous && previous.content === sheet.content && previous.onClose === sheet.onClose) return;
+  if (
+    previous &&
+    previous.content === sheet.content &&
+    previous.onClose === sheet.onClose &&
+    previous.dirty === sheet.dirty
+  )
+    return;
   sheets.set(id, sheet);
   publish(id);
 }
@@ -65,13 +74,14 @@ export function NativeFormSheet({
   onClose,
   route = "/form-sheet",
   fullHeight = false,
+  dirty = false,
 }: FormSheet & { route?: SheetRoute; fullHeight?: boolean }) {
   const id = useId();
   const router = useRouter();
 
   useLayoutEffect(() => {
-    setSheet(id, { content, onClose });
-  }, [id, content, onClose]);
+    setSheet(id, { content, onClose, dirty });
+  }, [id, content, onClose, dirty]);
 
   useEffect(() => {
     router.push({ pathname: route, params: fullHeight ? { id, fullHeight: "true" } : { id } });
@@ -107,10 +117,20 @@ export function NativeFormSheetScreen({ frame: Frame }: { frame?: Frame }) {
   useEffect(
     () =>
       navigation.addListener("beforeRemove", () => {
+        // A removal held back for confirmation must not tell the opener that the sheet closed.
+        if (sheets.get(id)?.dirty) return;
         removing.current = true;
         sheets.get(id)?.onClose();
       }),
     [id, navigation],
+  );
+
+  // A link that arrives replaces the stack without `beforeRemove`, even over a sheet with input.
+  useEffect(
+    () => () => {
+      if (!removing.current) sheets.get(id)?.onClose();
+    },
+    [id],
   );
 
   const pop = useCallback(() => {
@@ -118,7 +138,16 @@ export function NativeFormSheetScreen({ frame: Frame }: { frame?: Frame }) {
     else router.replace("/(tabs)/schedule");
   }, [router]);
   const [closing, setClosing] = useState(false);
-  const dismiss = useCallback(() => (Frame ? setClosing(true) : pop()), [Frame, pop]);
+  const dirty = sheet?.dirty ?? false;
+  const { t } = useLocale();
+  // Discarding is the opener's to do: it drops the sheet, which then leaves as any closed one.
+  const discard = useCallback(() => confirmDiscard(t, () => sheets.get(id)?.onClose()), [id, t]);
+  usePreventRemove(dirty, discard);
+  const dismiss = useCallback(() => {
+    if (dirty) discard();
+    else if (Frame) setClosing(true);
+    else pop();
+  }, [dirty, discard, Frame, pop]);
 
   useFocusEffect(
     useCallback(() => {

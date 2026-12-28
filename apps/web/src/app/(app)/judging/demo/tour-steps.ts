@@ -14,9 +14,8 @@ type TourStepId =
   | "start"
   | "timer"
   | "sendBack"
-  | "viewProject"
   | "criteria"
-  | "submit"
+  | "end"
   | "next";
 
 export interface TourStep {
@@ -46,7 +45,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: "waiting",
     title: "judgingTourWaitingTitle",
     body: "judgingTourWaitingBody",
-    anchors: [A.waitingRoom],
+    anchors: [A.waitingRoom, A.teams],
     side: "right",
   },
   {
@@ -61,33 +60,33 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: "queue",
     title: "judgingTourQueueTitle",
     body: "judgingTourQueueBody",
-    anchors: [A.queue],
+    anchors: [A.queue, A.teams],
     side: "right",
   },
   {
     id: "bringIn",
     title: "judgingTourBringInTitle",
     body: "judgingTourBringInBody",
-    anchors: [A.bringIn, A.waitingRoom],
+    anchors: [A.nextTeam],
     team: "called",
-    side: "right",
+    side: "top",
     action: true,
   },
   {
     id: "project",
     title: "judgingTourProjectTitle",
     body: "judgingTourProjectBody",
-    anchors: [A.project],
-    side: "left",
+    anchors: [A.project, A.teams],
+    side: "right",
     needs: "in-room",
   },
   {
     id: "start",
     title: "judgingTourStartTitle",
     body: "judgingTourStartBody",
-    anchors: [A.start, A.project],
+    anchors: [A.start, A.timers],
     team: "active",
-    side: "bottom",
+    side: "top",
     action: true,
     needs: "in-room",
   },
@@ -95,25 +94,17 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: "timer",
     title: "judgingTourTimerTitle",
     body: "judgingTourTimerBody",
-    anchors: [A.timerToggle, A.project],
+    anchors: [A.pauseTimer, A.timers],
     team: "active",
-    side: "bottom",
+    side: "top",
     needs: "presenting",
   },
   {
     id: "sendBack",
     title: "judgingTourSendBackTitle",
     body: "judgingTourSendBackBody",
-    anchors: [A.sendBack],
+    anchors: [A.stageMenu],
     team: "active",
-    side: "bottom",
-    needs: "presenting",
-  },
-  {
-    id: "viewProject",
-    title: "judgingTourViewProjectTitle",
-    body: "judgingTourViewProjectBody",
-    anchors: [A.viewProject],
     side: "bottom",
     needs: "presenting",
   },
@@ -126,10 +117,10 @@ export const TOUR_STEPS: readonly TourStep[] = [
     needs: "presenting",
   },
   {
-    id: "submit",
-    title: "judgingTourSubmitTitle",
-    body: "judgingTourSubmitBody",
-    anchors: [A.submitReview, A.review],
+    id: "end",
+    title: "judgingTourEndTitle",
+    body: "judgingTourEndBody",
+    anchors: [A.endPresentation],
     team: "active",
     side: "top",
     action: true,
@@ -139,9 +130,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: "next",
     title: "judgingTourNextTitle",
     body: "judgingTourNextBody",
-    anchors: [A.entryMenu, A.waitingRoom],
-    team: "called",
-    side: "right",
+    anchors: [A.nextTeam],
+    side: "top",
   },
 ];
 

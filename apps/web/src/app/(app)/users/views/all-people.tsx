@@ -32,7 +32,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { applicationStatusTone } from "@/lib/application-workflow";
+import { applicationStatusNeedsAction, applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { usersDirectoryKey } from "@/lib/list-resources";
@@ -199,11 +199,14 @@ function buildColumns(
       sortValue: (u) => APPLICATION_FILTER_ORDER.indexOf(u.applicationStatus ?? NO_APPLICATION),
       // docs/ui-standard.md §3: empty cells stay blank.
       cell: (u) =>
-        u.applicationStatus && (
+        u.applicationStatus &&
+        (applicationStatusNeedsAction(u.applicationStatus, "staff") ? (
           <StatusBadge tone={applicationStatusTone(u.applicationStatus)}>
             {applicationLabel(u.applicationStatus, t)}
           </StatusBadge>
-        ),
+        ) : (
+          <span>{applicationLabel(u.applicationStatus, t)}</span>
+        )),
     },
     {
       id: "badge",
@@ -217,9 +220,9 @@ function buildColumns(
       sortValue: (u) => (presentIds?.has(u.id) ? 1 : 0),
       cell: (u) =>
         presentIds?.has(u.id) ? (
-          <StatusBadge tone="success">{t("present")}</StatusBadge>
+          <span>{t("present")}</span>
         ) : (
-          presentIds && <StatusBadge tone="neutral">{t("away")}</StatusBadge>
+          presentIds && <span className="text-muted-foreground">{t("away")}</span>
         ),
     },
     {
@@ -313,13 +316,10 @@ function UserMobileRow({
             id: column.id,
             label: column.header,
             value:
-              column.id === "application" ? (
+              column.id === "application" &&
+              applicationStatusNeedsAction(user.applicationStatus ?? "", "staff") ? (
                 <StatusBadge tone={applicationStatusTone(user.applicationStatus ?? "")}>
                   {values.application}
-                </StatusBadge>
-              ) : column.id === "presence" && presentIds !== null ? (
-                <StatusBadge tone={presentIds.has(user.id) ? "success" : "neutral"}>
-                  {values.presence}
                 </StatusBadge>
               ) : (
                 values[column.id as UserColumnId]
@@ -532,7 +532,6 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
       <PageHeader
         title={t("users")}
         nav={nav}
-        count={users.length > 0 ? users.length : undefined}
         primaryAction={canInvite && <InviteUserDialog />}
         secondaryActions={<UsersActions users={filteredUsers} />}
       />

@@ -18,7 +18,7 @@ const mockT = (key: string, params?: Record<string, string>) =>
     teamDetailAddMemberHint: "Search for an account.",
     teamDetailMemberSearch: "Search accounts",
     teamDetailMemberSearchPlaceholder: "Name or email",
-    teamDetailNoMemberCandidates: "No accounts match that search.",
+    scannerNoResults: "No accounts match that search.",
     teamDetailMemberCandidateCount: `${params?.count} account candidates`,
     teamDetailAddCandidate: `Add ${params?.name}`,
     teamDetailRemoveMember: "Remove member",
@@ -28,13 +28,18 @@ const mockT = (key: string, params?: Record<string, string>) =>
 
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useLocalSearchParams: () => ({ entryId: "900", roomId: "4" }),
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ back: mockBack }),
   useScrollToTop: () => {},
 }));
 
-jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(), ApiError: class ApiError extends Error {} }));
+jest.mock("@/lib/api", () => ({
+  apiFetch: jest.fn(),
+  ApiError: class ApiError extends Error {},
+  getCurrentSessionCookie: () => "",
+}));
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { capabilities: mockCapabilities } }),
 }));

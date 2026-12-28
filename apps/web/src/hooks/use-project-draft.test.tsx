@@ -61,3 +61,13 @@ describe("project autosave", () => {
     expect(saveDraft).toHaveBeenCalledTimes(1);
   });
 });
+
+it("tells whoever waits for a save that it was made, also after leaving (#2120)", async () => {
+  saveDraft.mockResolvedValueOnce({ revision: 4, responses: { summary: "initial" } });
+  let saved: Promise<boolean> | undefined;
+  await act(async () => {
+    saved = snapshot.save();
+    root.render(null);
+  });
+  await expect(saved).resolves.toBe(true);
+});

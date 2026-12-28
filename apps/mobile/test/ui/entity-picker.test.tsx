@@ -14,19 +14,26 @@ jest.mock("@/theme/colors", () => ({
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
+jest.mock("@/components/company-logo", () => ({ Logo: () => null }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
 jest.mock("@/components/native-form-sheet", () => ({
   NativeFormSheet: ({ content }: { content: unknown }) => content,
 }));
-jest.mock("@/components/project-ui", () => ({
-  NavRow: ({ title, onPress }: { title: string; onPress: () => void }) => {
+jest.mock("@/components/native-ui", () => ({
+  ...jest.requireActual("@/components/native-ui"),
+  InfoRow: ({ label, onPress }: { label: string; onPress: () => void }) => {
     const { Pressable } = require("react-native");
-    return <Pressable accessibilityLabel={title} onPress={onPress} />;
+    return <Pressable accessibilityLabel={label} onPress={onPress} />;
   },
 }));
 jest.mock("@/components/skeleton", () => ({ SkeletonBar: () => null, SkeletonGroup: () => null }));
 jest.mock("@/components/app-sheet", () => ({ SheetModal: () => null }));
-jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/components/RequestFeedback", () => ({
+  RequestFeedback: ({ onRetry }: { onRetry: () => void }) => {
+    const { Pressable } = require("react-native");
+    return <Pressable accessibilityLabel="retry" onPress={onRetry} />;
+  },
+}));
 jest.mock("@/components/no-results-state", () => ({ NoResultsState: () => null }));
 jest.mock("@/components/searchable-picker", () => {
   const { TextInput, View } = require("react-native");
@@ -244,9 +251,11 @@ describe("entity picker (H48, H50, H59)", () => {
     expect(companyEntity({ id: 2, name: "Globex" }).key).toBe("company:2");
   });
 
-  it("companies: renders nothing when the list cannot be loaded", async () => {
-    mockApiFetch.mockRejectedValue(new Error("offline"));
-    await renderMobile(<Companies enterpriseIds={[]} onChange={jest.fn()} />);
-    await waitFor(() => expect(screen.queryByText("scheduleCompaniesLabel")).toBeNull());
+  it("companies: a list that cannot be loaded says so and loads on retry", async () => {
+    mockApiFetch.mockRejectedValueOnce(new Error("offline"));
+    mockApiFetch.mockResolvedValue({ enterprises: [{ id: 1, name: "Acme" }] });
+    await renderMobile(<Companies enterpriseIds={[1]} onChange={jest.fn()} />);
+    await fireEvent.press(await screen.findByLabelText("retry"));
+    await waitFor(() => expect(screen.getByText("Acme")).toBeTruthy());
   });
 });

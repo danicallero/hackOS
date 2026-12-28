@@ -28,6 +28,15 @@ describe("RequestFeedback Retry (R038)", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("says what is missing on a 404 when the screen knows it, and never hides another reason", async () => {
+    const view = await renderMobile(
+      <RequestFeedback error={new ApiError("", 404)} message="attendance" />,
+    );
+    expect(screen.getByText("attendance")).toBeTruthy();
+    await view.rerender(<RequestFeedback error={refused} message="attendance" />);
+    expect(screen.getByText("apiErrorForbidden")).toBeTruthy();
+  });
+
   it.each(transient)("offers Retry after a %s failure", async (_kind, error, label) => {
     await renderMobile(<RequestFeedback error={error} onRetry={jest.fn()} />);
     expect(screen.getByRole("button", { name: label })).toBeTruthy();

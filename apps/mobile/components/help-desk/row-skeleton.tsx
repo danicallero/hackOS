@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { PERSON_PHOTO } from "@/components/profile-rows";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { space } from "@/theme";
 
@@ -20,7 +21,7 @@ export function HelpRowsSkeleton({ rows = 6, avatar = true }: { rows?: number; a
               paddingVertical: space.row,
             }}
           >
-            {avatar ? <SkeletonBar width={40} height={40} /> : null}
+            {avatar ? <SkeletonBar width={PERSON_PHOTO} height={PERSON_PHOTO} /> : null}
             <View style={{ flex: 1, gap: space.sm }}>
               <SkeletonBar width="86%" />
               {LINES.map((width) => (

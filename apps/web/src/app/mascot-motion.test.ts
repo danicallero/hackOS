@@ -9,7 +9,7 @@ import {
 } from "@hackos/shared/mascot-motion";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8").replace(
+const css = readFileSync(resolve(process.cwd(), "src/styles/drawings.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
 );
@@ -18,12 +18,12 @@ const numbers = (text: string) => (text.match(/-?[\d.]+/g) ?? []).map(Number);
 
 function poseOf(body: string): MotionPose {
   const pose = { ...STILL };
-  for (const [, property, value] of body.matchAll(/([\w-]+):\s*([^;]+);/g)) {
+  for (const [, property, value] of body.matchAll(/(?<![\w-])([\w-]+):\s*([^\s:;][^:;]*);/g)) {
     if (property === "opacity") pose.opacity = Number(value);
     if (property === "rotate") pose.rotate = numbers(value)[0];
     if (property === "translate") [pose.x, pose.y = 0] = numbers(value);
     if (property !== "transform") continue;
-    for (const [, name, args] of value.matchAll(/(\w+)\(([^)]*)\)/g)) {
+    for (const [, name, args] of value.matchAll(/\b(\w+)\(([^()]*)\)/g)) {
       const [a, b] = numbers(args);
       if (name === "translate") Object.assign(pose, { x: a, y: b });
       else if (name === "translateX") pose.x = a;
@@ -39,7 +39,7 @@ function keyframes(name: string) {
   const opening = `@keyframes ${name} {`;
   const start = css.indexOf(opening) + opening.length;
   const body = css.slice(start, css.indexOf("\n}", start));
-  return [...body.matchAll(/([\d.%,\s]+)\{([^}]*)\}/g)]
+  return [...body.matchAll(/(?<![\d.%,\s])([\d.%,\s]+)\{([^{}]*)\}/g)]
     .flatMap(([, stops, pose]) => numbers(stops).map((at) => [at, poseOf(pose)] as const))
     .sort(([a], [b]) => a - b);
 }
@@ -47,10 +47,10 @@ function keyframes(name: string) {
 /** What the cascade leaves on an element with these classes. */
 function declared(classes: string[]) {
   const found: Record<string, string> = {};
-  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const [, selectors, body] of css.matchAll(/(?<![^{}])([^{}]+)\{([^{}]*)\}/g)) {
     if (!selectors.split(",").some((one) => classes.some((name) => one.trim() === `.${name}`)))
       continue;
-    for (const [, property, value] of body.matchAll(/([\w-]+):\s*([^;]+);/g)) {
+    for (const [, property, value] of body.matchAll(/(?<![\w-])([\w-]+):\s*([^\s:;][^:;]*);/g)) {
       if (property === "animation") {
         delete found["animation-name"];
         delete found["animation-delay"];
@@ -77,11 +77,83 @@ describe("the motion of the drawings is the same on the web and in the app (H55)
     expect(Object.keys(MASCOT_MOTION).filter((name) => !drawn.includes(name))).toEqual([]);
   });
 
+  it("leaves no drawing still", () => {
+    const still = Object.entries(EMILIA_ART).flatMap(([kind, drawings]) =>
+      drawings.flatMap((markup, variant) =>
+        [...markup.matchAll(/class="([^"]+)"/g)].some(
+          ([, names]) =>
+            (names.split(" ").at(-1) as string) in MASCOT_MOTION && !names.endsWith(BLINK_CLASS),
+        )
+          ? []
+          : [`${kind} ${variant}`],
+      ),
+    );
+    expect(still).toEqual([]);
+  });
+
+  it("keeps what only appears while moving unseen at rest", () => {
+    const markup = Object.values(EMILIA_ART).flat().join("");
+    const shown = Object.entries(MASCOT_MOTION)
+      .filter(([, motion]) => motion.hidden)
+      .filter(([name]) => !markup.includes(`<g class="${name}" opacity="0">`));
+    expect(shown).toEqual([]);
+  });
+
+  const BODY = "M46 50C49 42";
+  const WING = "M59 58c11 0 19-7 26-20";
+  const EYES = 'class="open-eyes"';
+  const BEAK = "M50.5 13.5";
+
+  /** Each moving group of a drawing, with the markup it carries. */
+  function groups(markup: string) {
+    const open: { name: string; from: number }[] = [];
+    const found: { name: string; inner: string }[] = [];
+    for (const tag of markup.matchAll(/<g\b([^>]*?)(\/?)>|<\/g>/g)) {
+      if (tag[0] === "</g>") {
+        const group = open.pop();
+        if (group?.name)
+          found.push({ name: group.name, inner: markup.slice(group.from, tag.index) });
+      } else if (!tag[2]) {
+        const name = /class="([^"]+)"/.exec(tag[1])?.[1].split(" ").at(-1) ?? "";
+        open.push({ name: name in MASCOT_MOTION ? name : "", from: tag.index });
+      }
+    }
+    return found;
+  }
+
+  const drawings = Object.values(EMILIA_ART).flat();
+
+  it("swings a wing from the shoulder, so it never leaves the body", () => {
+    const loose = drawings
+      .flatMap(groups)
+      .filter(({ inner }) => inner.includes(WING) && !inner.includes(BODY))
+      .filter(({ name }) => {
+        const { origin, tracks } = MASCOT_MOTION[name];
+        const moves = tracks.flat().flatMap(([, pose]) => Object.keys(pose));
+        return origin?.join() !== "59,58" || moves.some((key) => key !== "rotate");
+      });
+    expect(loose.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("turns the beak with the eyes", () => {
+    const apart = drawings.flatMap((markup) => {
+      const all = groups(markup);
+      return all
+        .filter(({ name, inner }) => name !== BLINK_CLASS && inner.includes(EYES))
+        .filter(({ inner }) => !inner.includes(BODY))
+        .filter(({ name }) => !all.some((one) => one.name === name && one.inner.includes(BEAK)))
+        .map(({ name }) => name);
+    });
+    expect(apart).toEqual([]);
+  });
+
   it.each(parts.filter((name) => name !== BLINK_CLASS))("%s", (part) => {
     const classes = part.split(" ");
     const motion = MASCOT_MOTION[classes.at(-1) as string] as PartMotion;
     const style = declared(classes);
-    const animations = style.animation.split(/,(?![^(]*\))/).map((one) => one.trim());
+    const animations = (style.animation.match(/(?:[^,()]|\([^()]*\))+/g) ?? []).map((one) =>
+      one.trim(),
+    );
     expect(motion.tracks).toHaveLength(animations.length);
     animations.forEach((animation, track) => {
       const [name, ...rest] = animation.split(" ");
@@ -89,8 +161,8 @@ describe("the motion of the drawings is the same on the web and in the app (H55)
         motion.tracks[track].map(([at, pose]) => [at, { ...STILL, ...pose }]),
         name,
       ).toEqual(keyframes(style["animation-name"] ?? name));
-      const [duration, delay = 0] = [...animation.matchAll(/(-?[\d.]+)s\b/g)].map(([, s]) =>
-        Math.round(Number(s) * 1000),
+      const [duration, delay = 0] = [...animation.matchAll(/(?<![\d.])(-?[\d.]+)s\b/g)].map(
+        ([, s]) => Math.round(Number(s) * 1000),
       );
       const extra = style["animation-delay"];
       expect(motion.duration).toBe(duration);

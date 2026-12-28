@@ -29,7 +29,6 @@ import {
   openJudgingWindow,
   participantInQueue,
   registerDevice,
-  resetJudgingWindow,
   sessionsOf,
 } from "./fixtures.js";
 
@@ -80,7 +79,6 @@ async function setActivityToken(deviceRowId: number, token: string) {
 
 beforeEach(async () => {
   await truncateAll();
-  await resetJudgingWindow();
   const { valkey } = await import("../../src/lib/valkey.js");
   await valkey.flushdb();
   apns = new StubApns();
@@ -88,7 +86,6 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await resetJudgingWindow();
   const { stopQueues } = await import("../../src/lib/queues.js");
   const { closeValkey } = await import("../../src/lib/valkey.js");
   const { pool } = await import("../../src/db/pool.js");

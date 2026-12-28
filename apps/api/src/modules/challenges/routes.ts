@@ -41,7 +41,6 @@ import {
   deleteChallenge,
   getChallenge,
   listAllChallenges,
-  listAssignedJudgeChallenges,
   listOwnedChallenges,
   listVersions,
   previewPanel,
@@ -79,7 +78,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List challenges available to the caller",
         description:
-          "Global challenge administrators see all challenges of the viewed edition (X-Edition); sponsor representatives and assigned judges see only their scoped challenges (H44, H46).",
+          "Global challenge administrators see all challenges of the viewed edition (X-Edition); company members see only their company's challenges (H44, H46).",
       },
     },
     async (req) => {
@@ -90,16 +89,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
           challenges: await listAllChallenges(await isSyntheticOperator(pool, userId)),
         };
       }
-      const [owned, assigned] = await Promise.all([
-        listOwnedChallenges(userId),
-        listAssignedJudgeChallenges(userId),
-      ]);
-      return {
-        challenges: [
-          ...owned,
-          ...assigned.filter((challenge) => !owned.some((own) => own.id === challenge.id)),
-        ],
-      };
+      return { challenges: await listOwnedChallenges(userId) };
     },
   );
 
@@ -156,7 +146,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
         params: challengeIdParam,
         summary: "Get a scoped challenge",
         description:
-          "Accessible to global administrators, the owning sponsor enterprise, or judges assigned to that challenge (H44, H46).",
+          "Accessible to global administrators, or the owning company's members, who judge it (H44, H46).",
       },
     },
     async (req) => {

@@ -63,9 +63,6 @@ const NAMELESS = {
     "enterprise/reordered",
     "discord_settings/updated",
     "event_config/onboarding.config_updated",
-    "event_config/tv_blocks_changed",
-    "event_config/tv_mode_changed",
-    "event_config/update",
     "event_config/updated",
     "event_email_reminder/cancelled",
     "event_email_reminder/expired",
@@ -97,8 +94,6 @@ const NAMELESS = {
     "project_export/export",
     "stand_codes/stand_codes.exported",
     "wallet_operation/alert_queued",
-    "wallet_operation/refresh_queued",
-    "translation/reviewed",
   ],
   keptOutOnPurpose: [
     "anonymous_participant/anonymized",

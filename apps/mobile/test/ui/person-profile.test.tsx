@@ -1,7 +1,7 @@
 import "./profile-page-mocks";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { Alert, Linking, Platform, StyleSheet } from "react-native";
+import { Alert, Dimensions, Linking, Platform, StyleSheet } from "react-native";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -10,6 +10,7 @@ import type { DirectoryEntry } from "@/lib/directory";
 import { HEADLINE_MAX } from "@/lib/networking-profile";
 import { clearProfileSeeds, personSeed, seedPeople, seedRequester } from "@/lib/profile-seed";
 import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
+import { bandLead } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 import { renderMobile } from "./render";
 
@@ -23,6 +24,7 @@ jest.mock("expo-status-bar", () => ({
   }),
 }));
 const mockBack = jest.fn();
+const mockCanGoBack = jest.fn(() => true);
 const mockRouterPush = jest.fn();
 const mockPreventDismissal: jest.Mock = jest.fn();
 jest.mock("expo-router", () => ({
@@ -30,7 +32,7 @@ jest.mock("expo-router", () => ({
   usePreventZoomTransitionDismissal: (options: unknown) => mockPreventDismissal(options),
   useLocalSearchParams: () => ({ id: mockId }),
   Link: require("./mock-link").makeLink((href: unknown) => mockRouterPush(href)),
-  useRouter: () => ({ back: mockBack, canGoBack: () => true, push: mockRouterPush }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack(), push: mockRouterPush }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useIsFocused: () => mockFocused,
 }));
@@ -198,6 +200,13 @@ it("shows the whole profile with the saved note", async () => {
   expect(open).toHaveBeenCalledWith("https://github.com/ana");
 });
 
+it("keeps its way back when a screen appears below after a link opened it (H8)", async () => {
+  mockCanGoBack.mockReturnValueOnce(false);
+  await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  expect(screen.getByRole("button", { name: "back" })).toBeTruthy();
+});
+
 it("lets the longest headline wrap, centred and uncut (H55)", async () => {
   const headline = "Robotics ".repeat(9).slice(0, HEADLINE_MAX).trim();
   personResult = { ...profile, headline };
@@ -294,14 +303,10 @@ function topBands(node: HostNode): HostNode[] {
   );
 }
 
-it.each<[string, SideRegion, number]>([
-  [
-    "paints its own band beside a side column, where the bar draws no edge",
-    { edge: "right", size: 84 },
-    1,
-  ],
-  ["leaves the edge to the native bar elsewhere", NO_SIDE_REGION, 0],
-])("%s (H55, #1915)", async (_name, region, bands) => {
+it.each<[string, SideRegion]>([
+  ["beside a side column, where the bar draws no edge", { edge: "right", size: 84 }],
+  ["under a native bar, whose blur leaves shapes behind the name", NO_SIDE_REGION],
+])("paints its own band %s (H55, #1915)", async (_name, region) => {
   const glass = jest.spyOn(require("@/components/glass-view"), "isRealLiquidGlassAvailable");
   glass.mockReturnValue(true);
   try {
@@ -311,7 +316,7 @@ it.each<[string, SideRegion, number]>([
       </SideRegionProvider>,
     );
     await screen.findByText("Ana Souto");
-    expect(topBands(screen.getByTestId("person-profile"))).toHaveLength(bands);
+    expect(topBands(screen.getByTestId("person-profile"))).toHaveLength(1);
   } finally {
     glass.mockRestore();
   }
@@ -693,7 +698,12 @@ describe("progressive load (#935)", () => {
     jest.mocked(apiFetch).mockImplementation(() => new Promise(() => {}));
     await renderMobile(<PersonProfileScreen source="helpDesk" />);
     expect(screen.getByText("Ana Souto")).toBeTruthy();
-    expect(screen.getByText("Mentor")).toBeTruthy();
+    const role = screen.getByTestId("person-profile-role");
+    expect(within(role).getByText("Mentor")).toBeTruthy();
+    expect(StyleSheet.flatten(role.props.style)).toMatchObject({
+      position: "absolute",
+      right: bandLead(Dimensions.get("window").width, { left: 0, right: 0 }),
+    });
   });
 
   it("opens a requester's profile from the request's seed (H64)", async () => {

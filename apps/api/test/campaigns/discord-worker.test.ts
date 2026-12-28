@@ -2,13 +2,21 @@ import "./env.js";
 import { EventEmitter, once } from "node:events";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import type { CampaignPublication } from "@hackos/shared/campaigns";
-import { beforeEach, describe, expect, it } from "vitest";
+import type { PoolClient } from "pg";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { pool } from "../../src/db/pool.js";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
 import { useTestApp } from "../helpers.js";
 import { chooseGuild, useFakeDiscord } from "./discord-fixtures.js";
 import { FAKE_GUILD, PERMISSIONS } from "./fake-discord.js";
 import { interceptStorage } from "./files.js";
-import { letTimePass, makeDue, publicationWorld, work } from "./publication-fixtures.js";
+import {
+  killWorker,
+  letTimePass,
+  makeDue,
+  publicationWorld,
+  work,
+} from "./publication-fixtures.js";
 
 const getApp = useTestApp();
 const { call, publish, approve, createSender, withDraft } = publicationWorld(getApp);
@@ -20,6 +28,43 @@ beforeEach(() => {
 
 const sentToDiscord = () =>
   fake.received.filter(({ route }) => route.startsWith("POST /channels")).length;
+
+/** The tick finds nothing else due just before a post is due again, and hears it after that. */
+function answerSearchLate(): void {
+  const steps = new EventEmitter();
+  const searched = once(steps, "searched");
+  const givenBack = once(steps, "givenBack");
+  const connect = pool.connect.bind(pool) as (...args: unknown[]) => Promise<PoolClient>;
+  const connected = async (...args: unknown[]) => {
+    const client = await connect(...args);
+    // `pool.query` connects with a callback and gets no client here.
+    if (!client) return client;
+    let isGivingBack = false;
+    const query = async (sql: string, values?: unknown[]) => {
+      if (sql.includes("SET status = $3")) {
+        isGivingBack = true;
+        await searched;
+      }
+      const result = await client.query(sql, values);
+      if (sql.includes("WITH due AS") && result.rows.length === 0) {
+        steps.emit("searched");
+        await givenBack;
+        // What gave it back has to end first.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return result;
+    };
+    const release = (reason?: Error) => {
+      client.release(reason);
+      if (isGivingBack) steps.emit("givenBack");
+    };
+    return new Proxy(client, {
+      get: (target, name) => ({ query, release })[name as string] ?? Reflect.get(target, name),
+    });
+  };
+  const spy = vi.spyOn(pool, "connect").mockImplementation(connected as never);
+  onTestFinished(() => spy.mockRestore());
+}
 
 /** The files take longer than the lease, so another worker publishes before the first one goes on. */
 async function takenFromSlowStorage(): Promise<void> {
@@ -203,6 +248,15 @@ describe("publishing a delivery in Discord (#1420)", () => {
     expect(sentToDiscord()).toBe(0);
     isDown = false;
     await makeDue();
+    await work();
+    expect(await now()).toMatchObject({ status: "published" });
+    expect(fake.messages).toHaveLength(1);
+  });
+
+  it("goes out in the tick that gives it back, also when nothing else was due (#2184)", async () => {
+    const { now } = await requested();
+    await killWorker("before");
+    answerSearchLate();
     await work();
     expect(await now()).toMatchObject({ status: "published" });
     expect(fake.messages).toHaveLength(1);

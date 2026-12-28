@@ -1,25 +1,32 @@
 import { type ComponentProps, createContext, type ReactNode, useContext, useRef } from "react";
 import {
   Animated,
+  type ColorValue,
   type GestureResponderEvent,
   KeyboardAvoidingView,
-  Modal,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   PanResponder,
   Platform,
+  StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrorToastHost } from "@/components/error-toast-host";
+import { LiveBlur, useWindowBackdrop, WindowBackdrop } from "@/components/glass-backdrop";
 import { KeyboardRoomContext } from "@/components/keyboard-scroll-view";
 import { TapSurface } from "@/components/pressable-feedback";
 import { NoticeSurface } from "@/components/status-notice";
+import { useColorScheme } from "@/components/useColorScheme";
+import { WindowModal } from "@/components/window-modal";
 import { colors, radius, space } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
-type SheetModalProps = Omit<ComponentProps<typeof Modal>, "presentationStyle" | "transparent">;
+type SheetModalProps = Omit<
+  ComponentProps<typeof WindowModal>,
+  "presentationStyle" | "transparent"
+>;
 
 const TOP_GAP = space.sm;
 
@@ -42,6 +49,43 @@ export function SheetGrabber() {
   );
 }
 
+/** H55: iOS's sheets are glass. The page below blurs through, and the veil keeps text readable. */
+export const SHEET_VEIL = 0.88;
+
+interface SheetSurface {
+  below: ReturnType<typeof useWindowBackdrop>;
+  tint?: string;
+}
+const SheetSurfaceContext = createContext<SheetSurface | null>(null);
+
+/** The sheet paints a ground of its own, so its content adds no other under it. */
+export function useOnSheetSurface(): boolean {
+  return useContext(SheetSurfaceContext) !== null;
+}
+
+/**
+ * The ground of a `glass` sheet. It goes inside what the sheet's own bar blurs: expo-blur fills a
+ * see-through view with the window's grey.
+ */
+export function SheetGround() {
+  const surface = useContext(SheetSurfaceContext);
+  const dark = useColorScheme() === "dark";
+  if (!surface) return null;
+  const { below, tint } = surface;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="sheet-ground">
+      {below ? <LiveBlur target={below} dark={dark || tint !== undefined} /> : null}
+      <View
+        style={{
+          backgroundColor: tint ?? colors.background,
+          flex: 1,
+          opacity: below ? SHEET_VEIL : 1,
+        }}
+      />
+    </View>
+  );
+}
+
 /**
  * H55, H59: Android's `pageSheet` is a plain full-screen window. Content is the sheet's own
  * surface, so headers must not add the status-bar inset.
@@ -50,6 +94,7 @@ export function SheetModal({
   children,
   fullScreen = false,
   resizable = false,
+  glass = false,
   tint,
   onRequestClose,
   ...rest
@@ -58,12 +103,15 @@ export function SheetModal({
   fullScreen?: boolean;
   /** As iOS's sheet detents. */
   resizable?: boolean;
+  /** Its content draws `SheetGround`; otherwise the sheet is opaque. */
+  glass?: boolean;
   tint?: string;
 }) {
   const insets = useSafeAreaInsets();
+  const below = useWindowBackdrop();
   if (Platform.OS !== "android") {
     return (
-      <Modal
+      <WindowModal
         allowSwipeDismissal={onRequestClose !== undefined}
         onRequestClose={onRequestClose}
         presentationStyle="pageSheet"
@@ -73,7 +121,7 @@ export function SheetModal({
         <ErrorToastHost />
         <NoticeSurface>{children}</NoticeSurface>
         <SheetGrabber />
-      </Modal>
+      </WindowModal>
     );
   }
   // A sheet opened from another sheet reads a zero top inset from that sheet's own provider.
@@ -81,7 +129,7 @@ export function SheetModal({
     ? 0
     : Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0) + TOP_GAP;
   return (
-    <Modal
+    <WindowModal
       animationType="slide"
       onRequestClose={onRequestClose}
       statusBarTranslucent
@@ -98,18 +146,22 @@ export function SheetModal({
           top={top}
           square={fullScreen}
           resizable={resizable}
-          tint={tint}
+          background={glass ? undefined : (tint ?? colors.background)}
           onDismiss={onRequestClose}
         >
           <SheetGrabberDrawnContext.Provider value={!fullScreen}>
             <KeyboardRoomContext.Provider value>
               <ErrorToastHost />
-              <NoticeSurface>{children}</NoticeSurface>
+              <WindowBackdrop>
+                <SheetSurfaceContext.Provider value={glass ? { below, tint } : null}>
+                  <NoticeSurface>{children}</NoticeSurface>
+                </SheetSurfaceContext.Provider>
+              </WindowBackdrop>
             </KeyboardRoomContext.Provider>
           </SheetGrabberDrawnContext.Provider>
         </PullDownSheet>
       </KeyboardAvoidingView>
-    </Modal>
+    </WindowModal>
   );
 }
 
@@ -146,14 +198,14 @@ function PullDownSheet({
   top,
   square,
   resizable,
-  tint,
+  background,
   onDismiss,
 }: {
   children: ReactNode;
   top: number;
   square: boolean;
   resizable: boolean;
-  tint?: string;
+  background?: ColorValue;
   onDismiss?: SheetModalProps["onRequestClose"];
 }) {
   const windowHeight = useWindowDimensions().height;
@@ -231,7 +283,7 @@ function PullDownSheet({
     <SheetScrollContext.Provider value={resizable ? onSheetScroll : null}>
       <Animated.View
         style={{
-          backgroundColor: tint ?? colors.background,
+          backgroundColor: background,
           borderCurve: "continuous",
           borderTopLeftRadius: square ? 0 : radius.sheet,
           borderTopRightRadius: square ? 0 : radius.sheet,

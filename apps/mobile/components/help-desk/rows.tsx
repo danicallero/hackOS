@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -19,15 +19,18 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { Section } from "@/components/native-ui";
+import { Logo } from "@/components/company-logo";
+import { Section, Separator } from "@/components/native-ui";
+import { PageRowText, SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_PHOTO } from "@/components/profile-rows";
 import { type MetaSegment, ProjectRow } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import type { HelperCard, HelpRequest } from "@/lib/help-desk";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { StateTone } from "@/lib/projects";
-import { colors, motion, radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, motion, radius, space, type } from "@/theme";
 
 /** A canceled request has no tone, so it stays quiet. */
 export const HELP_STATUS: Record<
@@ -69,7 +72,7 @@ function Chevron() {
     <SymbolView
       name="chevron.right"
       tintColor={colors.tertiaryLabel}
-      size={12}
+      size={CHEVRON_SIZE}
       weight="semibold"
       accessible={false}
     />
@@ -127,7 +130,7 @@ export function RequestRow({
         own || !request.requester ? undefined : (
           <PersonAvatar
             userId={request.requester.userId}
-            size={40}
+            size={PERSON_PHOTO}
             name={owner}
             uri={`/api/users/${request.requester.userId}/photo`}
           />
@@ -153,12 +156,7 @@ export function HelperCompany({ helper }: { helper: HelperCard }) {
       <View
         style={{ alignItems: "center", flexDirection: "row", gap: space.md, padding: space.lg }}
       >
-        <PersonAvatar
-          size={40}
-          name={helper.affiliation}
-          uri={helper.affiliationLogoUrl}
-          kind="sponsor"
-        />
+        <Logo profile={{ logoUrl: helper.affiliationLogoUrl }} size={PERSON_PHOTO} />
         <Text selectable style={{ ...type.body, color: colors.label, flex: 1 }}>
           {helper.affiliation}
         </Text>
@@ -209,7 +207,7 @@ function GroupChevron({ expanded }: { expanded: boolean }) {
       <SymbolView
         name="chevron.right"
         tintColor={colors.secondaryLabel}
-        size={13}
+        size={CHEVRON_SIZE}
         weight="semibold"
         accessible={false}
       />
@@ -298,8 +296,8 @@ function CollapsibleBody({ expanded, children }: { expanded: boolean; children: 
   );
 }
 
-/** A group's heading as "Primary / count": the name in the label colour, the count in grey. */
-export function GroupHeader({
+/** The heading of a help group, which folds it where it has `onToggle`. */
+function GroupHeading({
   title,
   count,
   trailing,
@@ -309,52 +307,38 @@ export function GroupHeader({
   title: string;
   count?: number;
   trailing?: ReactNode;
-  expanded?: boolean;
+  expanded: boolean;
   onToggle?: () => void;
 }) {
-  const content = (
-    <>
-      <Text
-        accessibilityRole="header"
-        dynamicTypeRamp="title3"
-        style={{ ...type.title3, color: colors.label, flexShrink: 1 }}
-      >
-        {title}
-        {count === undefined ? null : (
-          <Text style={{ color: colors.secondaryLabel }}>{` / ${count}`}</Text>
-        )}
-      </Text>
-      {trailing || onToggle ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-          {trailing}
-          {onToggle ? <GroupChevron expanded={!!expanded} /> : null}
-        </View>
-      ) : null}
-    </>
+  const heading = (
+    <SectionTitle
+      count={count}
+      trailing={
+        trailing || onToggle ? (
+          <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+            {trailing}
+            {onToggle ? <GroupChevron expanded={expanded} /> : null}
+          </View>
+        ) : undefined
+      }
+    >
+      {title}
+    </SectionTitle>
   );
-  const rowStyle = {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: space.sm,
-    justifyContent: "space-between",
-    paddingBottom: space.sm,
-  } as const;
-  if (onToggle) {
-    return (
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={count === undefined ? title : `${title}, ${count}`}
-        accessibilityState={{ expanded: !!expanded }}
-        hitSlop={space.sm}
-        onPress={onToggle}
-        style={rowStyle}
-      >
-        {content}
-      </PressableFeedback>
-    );
-  }
-  return <View style={rowStyle}>{content}</View>;
+  if (!onToggle) return <View style={{ paddingBottom: space.sm }}>{heading}</View>;
+  return (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={count === undefined ? title : `${title}, ${count}`}
+      accessibilityState={{ expanded }}
+      hitSlop={space.sm}
+      onPress={onToggle}
+      style={{ paddingBottom: space.sm }}
+    >
+      {heading}
+    </PressableFeedback>
+  );
 }
 
 export function HelpGroup({
@@ -375,17 +359,15 @@ export function HelpGroup({
   children: ReactNode;
 }) {
   const rows = Children.toArray(children);
+  const margin = flush ? space.lg : 0;
   const body = (
-    <View style={flush ? { marginHorizontal: -space.lg } : undefined}>
+    <View style={flush ? { marginHorizontal: -margin } : undefined}>
       {rows.map((row, index) => (
         <View
           // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
           key={index}
-          style={{
-            borderTopColor: colors.separator,
-            borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
-          }}
         >
+          {index > 0 ? <Separator inset={margin} trailingInset={margin} /> : null}
           {row}
         </View>
       ))}
@@ -394,11 +376,11 @@ export function HelpGroup({
   return (
     <View>
       {title ? (
-        <GroupHeader
+        <GroupHeading
           title={title}
           count={count}
           trailing={trailing}
-          expanded={onToggle ? expanded : undefined}
+          expanded={expanded}
           onToggle={onToggle}
         />
       ) : null}
@@ -414,7 +396,8 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
   return (
     <Link href={href} asChild>
       <PressableFeedback
-        feedback="opacity"
+        feedback="row"
+        flush
         accessibilityRole="button"
         accessibilityLabel={[
           helper.displayName,
@@ -428,23 +411,20 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
           alignItems: "center",
           flexDirection: "row",
           gap: space.md,
-          paddingVertical: space.md,
+          paddingVertical: space.sm,
         }}
       >
         <Link.AppleZoom>
           <View>
             <PersonAvatar
               userId={helper.userId}
-              size={44}
+              size={PERSON_PHOTO}
               name={helper.displayName}
               uri={helper.photoUrl}
             />
           </View>
         </Link.AppleZoom>
-        <View style={{ flex: 1, gap: space.xxs }}>
-          <Text numberOfLines={2} style={{ ...type.body, fontWeight: "500", color: colors.label }}>
-            {helper.displayName}
-          </Text>
+        <PageRowText title={helper.displayName} titleLines={2} style={{ flex: 1 }}>
           <View
             style={{
               alignItems: "center",
@@ -456,7 +436,7 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
             <HelperPresence helper={helper} />
             {identity ? <Meta icon="briefcase" text={identity} /> : null}
           </View>
-        </View>
+        </PageRowText>
         <Chevron />
       </PressableFeedback>
     </Link>

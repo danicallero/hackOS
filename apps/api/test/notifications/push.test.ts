@@ -514,7 +514,7 @@ describe("push channel", () => {
         const messages = JSON.parse(init?.body ?? "[]") as { to: string }[];
         return Response.json({
           data: messages.map((m) => {
-            const name = /\[(.*)\]/.exec(m.to)?.[1];
+            const name = /\[([^[\]]*)\]/.exec(m.to)?.[1];
             return name === "alive" ? { status: "ok" } : { status: "ok", id: `t-${name}` };
           }),
         });

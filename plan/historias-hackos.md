@@ -372,13 +372,14 @@ As an operator or judge I want to pause a room (break, incident): teams that
 were called return to the queue at top priority, the one inside or presenting
 finishes normally, and nobody else is called until resumed.
 
-**H36. Evaluate as a team**
-As a judge I want to score using the challenge's own form, simultaneously with
-my fellow judges on the same card, seeing each other's changes in real time.
-Every save preserves the draft (closing the laptop loses nothing) and leaves a
-trace of who changed what and when ("Innovation went from 7 to 9, changed by
-Judge A at 18:42"). Submitting closes the presentation; it can be corrected
-afterwards and is versioned.
+**H36. Evaluate a team**
+As a judge I want to fill in my own sheet with the challenge's form, saved as I
+type and with every change recorded. I see my fellow judges' scores for a team
+once my sheet is complete, and the team's score is the average of the completed
+sheets. If the challenge uses one scorer per room, only that person fills in the
+sheet, the others watch it live, and any of them can take over. Ending the
+presentation and finishing the sheet are separate, and I can correct a sheet
+afterwards.
 
 **H37. Search for a team manually**
 As a judge I want to search for a team by name, title or number when things go
@@ -434,6 +435,10 @@ As a sponsor I want to maintain my company profile (logo, website, description)
 and edit my challenge: description, prizes and the criteria it will be scored
 on, building them myself. Each change saves a version, so I can see what the
 challenge said at any point in time.
+As a sponsor I choose how we judge: just the queue, notes, a score sheet or a
+weighted score out of 100. I also choose whether each judge scores or one scorer
+per room does. I can change weights during judging, after a warning, and the
+totals are recalculated.
 
 **H45. Scheduled reveal**
 As the organization we want to schedule when each challenge becomes public
@@ -447,6 +452,9 @@ evaluations of my challenge and take the classification. If I prefer not to use
 the queue system I can opt out, my challenges won't block any project call in
 other rooms, and I'll get a CSV export of projects with relevant data to manage
 evaluation as I see fit.
+As a judge I want to see my company's results in one table with every field, sort
+and filter it, and download what I see as CSV. Teams I haven't finished scoring
+don't show the other judges' scores.
 
 **H56. Share applicant files with sponsors**
 As administration I want to mark a file field on an application form (e.g. CV)

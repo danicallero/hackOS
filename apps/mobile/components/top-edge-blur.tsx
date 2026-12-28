@@ -2,6 +2,7 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
+import { LiveBlur, useGlassBackdrop } from "@/components/glass-backdrop";
 import { SystemBlur } from "@/components/system-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme/colors";
@@ -27,7 +28,7 @@ const androidFirmFade = (rgb: string, height: number) =>
 
 /**
  * H55: a plain view, so unlike a populated native bar it never takes touches from the buttons
- * over it.
+ * over it. On Android it blurs inside a `GlassBackdrop`; elsewhere it paints a fade.
  */
 export function TopEdgeBlur({
   height,
@@ -44,7 +45,6 @@ export function TopEdgeBlur({
   painted?: boolean;
   firm?: boolean;
   strong?: boolean;
-  /** Android draws a plain fade instead. */
   progress?: SharedValue<number>;
   edge?: "top" | "bottom";
   height: number;
@@ -56,7 +56,9 @@ export function TopEdgeBlur({
   const systemDark = useColorScheme() === "dark";
   const dark = forceDark || systemDark;
   const window = useWindowDimensions();
-  const android = process.env.EXPO_OS === "android";
+  const target = useGlassBackdrop();
+  const live = painted ? null : target;
+  const android = process.env.EXPO_OS === "android" && !live;
   const paint = android || painted;
   // Bottom actions include bare labels up to the top of the band. The page's own wash quiets the
   // text behind them; a stronger blur would lay a dark slab over the wash.
@@ -89,7 +91,7 @@ export function TopEdgeBlur({
           right: 0,
           ...(edge === "top" ? { top: 0 } : { bottom: 0 }),
           zIndex: zIndex.band,
-          // H55: expo-blur only tints on Android, so a near-solid fade keeps scrolled text from
+          // H55: with nothing to blur on Android, a near-solid fade keeps scrolled text from
           // reading through the band without drawing a hard edge.
           experimental_backgroundImage:
             android && !backdrop
@@ -125,12 +127,18 @@ export function TopEdgeBlur({
             page
           ) : (
             <>
-              <SystemBlur
-                dark={forceDark}
-                intensity={strong ? 100 : firm ? 60 : 18}
-                progress={progress}
-              />
-              {strong ? <SystemBlur dark={forceDark} intensity={100} progress={progress} /> : null}
+              {live ? (
+                <LiveBlur dark={dark} progress={progress} target={live} />
+              ) : (
+                <SystemBlur
+                  dark={forceDark}
+                  intensity={strong ? 100 : firm ? 60 : 18}
+                  progress={progress}
+                />
+              )}
+              {strong && !live ? (
+                <SystemBlur dark={forceDark} intensity={100} progress={progress} />
+              ) : null}
               {veiled ? (
                 <View style={[StyleSheet.absoluteFill, { opacity: VEIL }]}>{page}</View>
               ) : null}

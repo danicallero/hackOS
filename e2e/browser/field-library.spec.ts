@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
@@ -146,7 +147,7 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   };
   await removeQuestion();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("entire library");
+  await expect(dialog).toContainText(webEn.deleteFieldLibraryDescription);
   await page.screenshot({
     path: `artifacts/field-library/deletion-confirmation-${info.project.name}.png`,
     fullPage: true,

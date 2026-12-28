@@ -24,13 +24,10 @@ type QueueApi = Pick<
   | "resumeRoom"
   | "getReview"
   | "saveReview"
-  | "getReviewVersions"
   | "openSession"
   | "closeSession"
   | "getSessions"
-  | "getReviewFieldLeases"
-  | "acquireReviewFieldLease"
-  | "releaseReviewFieldLease"
+  | "takeOverScoring"
 >;
 
 export type ProjectQueue = Pick<
@@ -86,13 +83,10 @@ export const liveJudgingSource: JudgingSource = {
     resumeRoom: (...args) => queue.resumeRoom(...args),
     getReview: (...args) => queue.getReview(...args),
     saveReview: (...args) => queue.saveReview(...args),
-    getReviewVersions: (...args) => queue.getReviewVersions(...args),
     openSession: (...args) => queue.openSession(...args),
     closeSession: (...args) => queue.closeSession(...args),
     getSessions: (...args) => queue.getSessions(...args),
-    getReviewFieldLeases: (...args) => queue.getReviewFieldLeases(...args),
-    acquireReviewFieldLease: (...args) => queue.acquireReviewFieldLease(...args),
-    releaseReviewFieldLease: (...args) => queue.releaseReviewFieldLease(...args),
+    takeOverScoring: (...args) => queue.takeOverScoring(...args),
     getProject: (repoId, signal) => api.get<NativeProject>(`/api/repos/${repoId}`, { signal }),
     getProjectQueues: (...args) => queue.getRepoChallenges(...args),
   },

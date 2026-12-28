@@ -1,14 +1,14 @@
 "use client";
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { RowStatus, StatusBadge } from "@/components/common/status-badge";
+import { RowStatus } from "@/components/common/status-badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -18,21 +18,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
+import { invalidateServerState, peekServerState, writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import type { PermissionState } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type State = PermissionState;
 type Access = {
-  scope_key?: string;
+  scope_key: string;
   panel_key: string;
   role_id: number;
   state: State;
-  role_name?: string;
-  position?: number;
 };
 type Role = {
   id: number;
@@ -40,6 +40,22 @@ type Role = {
   position: number;
   general_state: State;
 };
+
+type StatisticsAccess = {
+  access: Access[];
+  roles: Role[];
+  panel_keys?: string[];
+  panel_labels?: Record<string, Record<string, I18nText>>;
+  scopes?: Array<{ key: string; panelKeys: string[] }>;
+};
+/** One read has every scope, so a change shows in whichever is open (#2120). */
+const ACCESS_KEY = ["statistics", "access"] as const;
+
+function updateAccess(update: (access: Access[]) => Access[]) {
+  const current = peekServerState<StatisticsAccess>(ACCESS_KEY);
+  if (current) writeServerState(ACCESS_KEY, { ...current, access: update(current.access) });
+  else invalidateServerState(ACCESS_KEY);
+}
 
 const BASE_PANEL_LABELS: Record<string, MessageKey> = {
   overview: "statisticsOverviewPanel",
@@ -77,52 +93,31 @@ export function StatsVisibility({
   onOpenChange: (open: boolean) => void;
 }) {
   const { language, t } = useLocale();
-  const [access, setAccess] = useState<Access[]>([]);
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [panels, setPanels] = useState<string[]>([]);
-  const [panelLabels, setPanelLabels] = useState<Record<string, I18nText>>({});
-  const [loading, setLoading] = useState(false);
+  const {
+    data,
+    error: loadError,
+    loading,
+  } = useServerResource(
+    ACCESS_KEY,
+    (signal) => api.get<StatisticsAccess>("/api/statistics/access", { signal }),
+    { enabled: open },
+  );
+  const access = data?.access.filter((row) => row.scope_key === scopeKey) ?? [];
+  const roles = data?.roles ?? [];
+  const panels = data?.scopes?.find((scope) => scope.key === scopeKey)?.panelKeys ?? [];
+  const panelLabels = data?.panel_labels?.[scopeKey] ?? {};
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [expandedRoles, setExpandedRoles] = useState<Set<number>>(new Set());
+  const [includedRoleIds, setIncludedRoleIds] = useState<Set<number>>(new Set());
   const [additionalRoleId, setAdditionalRoleId] = useState<string>("");
 
-  // A change of language must not read again and fold the roles left open.
-  const reportLoad = useEffectEvent((err: unknown) =>
-    setError(apiErrorText(err, t, t("couldNotLoadStatistics"))),
-  );
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another scope starts from its own roles.
   useEffect(() => {
     if (!open) return;
-    let active = true;
-    setLoading(true);
     setError(null);
-    api
-      .get<{
-        access: Access[];
-        roles: Role[];
-        panel_keys?: string[];
-        panel_labels?: Record<string, Record<string, I18nText>>;
-        scopes?: Array<{ key: string; panelKeys: string[] }>;
-      }>("/api/statistics/access")
-      .then((data) => {
-        if (!active) return;
-        setAccess(data.access.filter((row) => row.scope_key === scopeKey));
-        setRoles(data.roles);
-        setIncludedRoleIds(new Set());
-        setPanels(data.scopes?.find((scope) => scope.key === scopeKey)?.panelKeys ?? []);
-        setPanelLabels(data.panel_labels?.[scopeKey] ?? {});
-        setExpandedRoles(new Set());
-      })
-      .catch((err) => {
-        if (active) reportLoad(err);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    setIncludedRoleIds(new Set());
+    setExpandedRoles(new Set());
   }, [open, scopeKey]);
 
   async function setPanelState(panelKey: string, roleId: number, state: State) {
@@ -136,16 +131,12 @@ export function StatsVisibility({
         role_id: roleId,
         state,
       });
-      const role = roles.find((item) => item.id === roleId);
-      setAccess((current) => [
-        ...current.filter((row) => !(row.panel_key === panelKey && row.role_id === roleId)),
-        {
-          panel_key: panelKey,
-          role_id: roleId,
-          state,
-          role_name: role?.name ?? "",
-          position: role?.position ?? 0,
-        },
+      updateAccess((current) => [
+        ...current.filter(
+          (row) =>
+            row.scope_key !== scopeKey || row.panel_key !== panelKey || row.role_id !== roleId,
+        ),
+        { scope_key: scopeKey, panel_key: panelKey, role_id: roleId, state },
       ]);
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotSaveStatisticsVisibility")));
@@ -154,7 +145,6 @@ export function StatsVisibility({
     }
   }
 
-  const [includedRoleIds, setIncludedRoleIds] = useState<Set<number>>(new Set());
   const rolesWithStatisticsAccess = roles.filter(
     (role) =>
       role.general_state === "allow" ||
@@ -191,17 +181,18 @@ export function StatsVisibility({
     try {
       for (const row of rows)
         await api.put("/api/statistics/access", {
-          scope_key: scopeKey,
+          scope_key: row.scope_key,
           panel_key: row.panel_key,
           role_id: row.role_id,
           state: row.state,
         });
-      setAccess((current) => [...current, ...rows]);
     } catch (err) {
       toast.error(
         apiErrorText(err, t, t("couldNotSaveStatisticsVisibility")),
         t("panelVisibility"),
       );
+    } finally {
+      invalidateServerState(ACCESS_KEY);
     }
   }
 
@@ -216,7 +207,9 @@ export function StatsVisibility({
     setError(null);
     try {
       await api.delete(`/api/statistics/access/${role.id}`, { query: { scope_key: scopeKey } });
-      setAccess((current) => current.filter((row) => row.role_id !== role.id));
+      updateAccess((current) =>
+        current.filter((row) => row.scope_key !== scopeKey || row.role_id !== role.id),
+      );
       forgetRole(role.id);
       toast.success(t("statisticsRoleRemoved", { name: role.name }), {
         compactTitle: t("panelVisibility"),
@@ -247,8 +240,8 @@ export function StatsVisibility({
         <SkeletonRegion>
           <SkeletonRows rows={3} compact />
         </SkeletonRegion>
-      ) : error && roles.length === 0 ? (
-        <LoadFailure title={error} />
+      ) : loadError && !data ? (
+        <LoadFailure title={apiErrorText(loadError, t, t("couldNotLoadStatistics"))} />
       ) : (
         <div className="space-y-4">
           {error && <ContextualError message={error} />}
@@ -294,15 +287,7 @@ export function StatsVisibility({
                       {role.name}
                     </span>
                     <RowStatus className="sm:w-52">
-                      <StatusBadge
-                        tone={
-                          role.general_state === "allow"
-                            ? "success"
-                            : role.general_state === "deny"
-                              ? "danger"
-                              : "neutral"
-                        }
-                      >
+                      <span className="text-foreground text-sm">
                         {t(
                           role.general_state === "allow"
                             ? "statisticsGeneralAllowed"
@@ -310,7 +295,7 @@ export function StatsVisibility({
                               ? "statisticsGeneralDenied"
                               : "statisticsGeneralInherited",
                         )}
-                      </StatusBadge>
+                      </span>
                     </RowStatus>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="space-y-4 border-t py-4">
@@ -334,13 +319,13 @@ export function StatsVisibility({
                             <div className="flex flex-wrap items-center justify-end gap-2">
                               <RowStatus className="sm:w-52">
                                 {state === "inherit" && (
-                                  <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
+                                  <span className="text-muted-foreground text-sm">
                                     {t(
                                       inheritedAllow
                                         ? "statisticsInheritedAllow"
                                         : "statisticsInheritedDeny",
                                     )}
-                                  </StatusBadge>
+                                  </span>
                                 )}
                               </RowStatus>
                               <PermissionStateControl

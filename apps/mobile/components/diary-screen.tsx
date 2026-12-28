@@ -18,13 +18,14 @@ import {
 } from "@/components/connection-celebration";
 import { ContactsTutorial } from "@/components/contacts-tutorial";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
-import { DiaryPersonRow, PERSON_ROW_TEXT_INSET } from "@/components/diary-person-row";
+import { DiaryPersonRow } from "@/components/diary-person-row";
 import { FavouriteStar } from "@/components/favourite-star";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { NoResultsState } from "@/components/no-results-state";
+import { PERSON_TEXT_INSET } from "@/components/profile-rows";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -45,7 +46,7 @@ import {
   isOfflineError,
   readPendingScans,
 } from "@/lib/diary-pending";
-import { filterCompanies, type SponsorCollection } from "@/lib/diary-sponsors";
+import { collectionStep, filterCompanies, type SponsorCollection } from "@/lib/diary-sponsors";
 import { filterDiaryEntries } from "@/lib/directory";
 import { formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
@@ -109,7 +110,6 @@ export function DiaryScreen() {
   );
   const companyId = useRef<number | null>(null);
   const { me } = useMeContext();
-  const [highlightId, setHighlightId] = useState<number | null>(null);
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
   const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
   const requestId = useRef(0);
@@ -277,13 +277,16 @@ export function DiaryScreen() {
         void loadCollection();
         celebrations.current += 1;
         companyId.current = entry.sponsor.enterpriseId;
-        setCompanyCelebration({ key: celebrations.current, sponsor: entry.sponsor });
+        setCompanyCelebration({
+          key: celebrations.current,
+          sponsor: entry.sponsor,
+          step: collectionStep(collection, entry.sponsor.enterpriseId),
+        });
         return;
       }
       if (fromQr) setInput(null);
       if (entry.kind === "sponsor") {
         setSection("companies");
-        setHighlightId(entry.sponsor?.enterpriseId ?? null);
         await loadCollection();
         scrollToTop();
       } else {
@@ -567,10 +570,7 @@ export function DiaryScreen() {
           collection.items.length > 0 && companies.length === 0 ? (
             nothingFound
           ) : (
-            <CompanyAlbum
-              collection={{ ...collection, items: companies }}
-              highlightId={highlightId}
-            />
+            <CompanyAlbum collection={{ ...collection, items: companies }} />
           )
         ) : (
           <RequestFeedback
@@ -602,7 +602,7 @@ export function DiaryScreen() {
                 <Section>
                   {rest.map((entry, index) => (
                     <View key={entry.id}>
-                      {index > 0 ? <Separator inset={PERSON_ROW_TEXT_INSET} /> : null}
+                      {index > 0 ? <Separator inset={PERSON_TEXT_INSET} /> : null}
                       {savedRow(entry)}
                     </View>
                   ))}

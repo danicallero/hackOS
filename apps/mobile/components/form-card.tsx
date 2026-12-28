@@ -1,15 +1,16 @@
-import { StatusBar } from "expo-status-bar";
 import { type ReactNode, type Ref, useCallback, useContext, useState } from "react";
 import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetGrabberDrawnContext } from "@/components/app-sheet";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { BACKDROP_INK, HeaderBackdropContext, type Ink, InkContext } from "@/components/form-ink";
+import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { SheetDismissContext, useSheetDismiss } from "@/components/native-form-sheet";
 import { ActionButton, FloatingGlassButton } from "@/components/native-ui";
 import { CardDragArea, RisingCard } from "@/components/rising-card";
 import { SortableScrollLock } from "@/components/sortable-list";
+import { DarkPageBars } from "@/components/system-bars";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
@@ -61,8 +62,15 @@ export function ImmersiveHeader({
   const crowded = (titleClearance ?? 0) > TITLE_CONTROL_CLEARANCE;
   return (
     <>
-      <StatusBar style="light" />
-      <TopEdgeBlur dark firm height={band} backdrop={backdrop} />
+      <DarkPageBars />
+      <TopEdgeBlur
+        dark
+        firm
+        strong={backdrop != null}
+        painted={backdrop != null}
+        height={band}
+        backdrop={backdrop}
+      />
       <CardDragArea>
         <View
           collapsable={false}
@@ -180,82 +188,86 @@ export function FormCard({
   const noticeTop = chromeTop + 44 + NOTICE_GAP;
   return (
     <HeaderBackdropContext.Provider value={headerBackdrop}>
-      <View style={{ flex: 1 }}>
-        {ambient}
-        <View style={StyleSheet.absoluteFill}>
-          <KeyboardScrollView
-            alwaysBounceVertical
-            contentContainerStyle={{
-              ...readable.content,
-              gap: 22,
-              paddingBottom: Math.max(32, insets.bottom + 16) + contentRoom,
-              paddingLeft: 16 + side.left,
-              paddingRight: 16 + side.right,
-              paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
-            }}
-            contentInsetAdjustmentBehavior="never"
-            ref={scrollRef}
-            scrollEnabled={!dragging}
-            style={{ flex: 1 }}
-            testID={scrollTestID}
-          >
-            <SortableScrollLock.Provider value={setDragging}>
-              <InkContext.Provider value={ink}>{children}</InkContext.Provider>
-            </SortableScrollLock.Provider>
-          </KeyboardScrollView>
-          {overlay}
-          <ImmersiveHeader
-            ink={ink}
-            title={title}
-            titleClearance={titleClearance}
-            top={chromeTop}
-          />
-          <InkContext.Provider value={ink}>
-            <FloatingGlassButton
-              accessibilityLabel={t(onSave ? "cancel" : "close")}
-              disabled={closeDisabled}
-              icon="xmark"
-              onPress={dismiss ?? onClose}
-              side="left"
+      <GlassBackdrop>
+        <View style={{ flex: 1 }}>
+          <View style={StyleSheet.absoluteFill}>
+            <GlassBackdropContent>
+              {ambient}
+              <KeyboardScrollView
+                alwaysBounceVertical
+                contentContainerStyle={{
+                  ...readable.content,
+                  gap: space.xxl,
+                  paddingBottom: Math.max(32, insets.bottom + 16) + contentRoom,
+                  paddingLeft: readable.gutter + side.left,
+                  paddingRight: readable.gutter + side.right,
+                  paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
+                }}
+                contentInsetAdjustmentBehavior="never"
+                ref={scrollRef}
+                scrollEnabled={!dragging}
+                style={{ flex: 1 }}
+                testID={scrollTestID}
+              >
+                <SortableScrollLock.Provider value={setDragging}>
+                  <InkContext.Provider value={ink}>{children}</InkContext.Provider>
+                </SortableScrollLock.Provider>
+              </KeyboardScrollView>
+            </GlassBackdropContent>
+            {overlay}
+            <ImmersiveHeader
+              ink={ink}
+              title={title}
+              titleClearance={titleClearance}
               top={chromeTop}
             />
-            {action ? (
-              <View
-                onLayout={({ nativeEvent }) => setActionWidth(nativeEvent.layout.width)}
-                style={{
-                  position: "absolute",
-                  right: CONTROL_INSET + side.right,
-                  top: chromeTop,
-                  zIndex: zIndex.viewerControl,
-                }}
-              >
-                <ActionButton
-                  glass
-                  label={action.label}
-                  maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                  onPress={action.onPress}
-                  size="compact"
-                  variant="quiet"
-                />
-              </View>
-            ) : null}
-            {onSave ? (
+            <InkContext.Provider value={ink}>
               <FloatingGlassButton
-                accessibilityLabel={saveLabel ?? t("save")}
-                accessibilityState={{ busy: saving }}
-                disabled={saveDisabled}
-                icon="checkmark"
-                prominent
-                onPress={onSave}
-                side="right"
+                accessibilityLabel={t(onSave ? "cancel" : "close")}
+                disabled={closeDisabled}
+                icon="xmark"
+                onPress={dismiss ?? onClose}
+                side="left"
                 top={chromeTop}
               />
-            ) : null}
-          </InkContext.Provider>
-          {notice?.(noticeTop)}
-          <ErrorToastHost top={noticeTop} />
+              {action ? (
+                <View
+                  onLayout={({ nativeEvent }) => setActionWidth(nativeEvent.layout.width)}
+                  style={{
+                    position: "absolute",
+                    right: CONTROL_INSET + side.right,
+                    top: chromeTop,
+                    zIndex: zIndex.viewerControl,
+                  }}
+                >
+                  <ActionButton
+                    glass
+                    label={action.label}
+                    maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                    onPress={action.onPress}
+                    size="compact"
+                    variant="quiet"
+                  />
+                </View>
+              ) : null}
+              {onSave ? (
+                <FloatingGlassButton
+                  accessibilityLabel={saveLabel ?? t("save")}
+                  accessibilityState={{ busy: saving }}
+                  disabled={saveDisabled}
+                  icon="checkmark"
+                  prominent
+                  onPress={onSave}
+                  side="right"
+                  top={chromeTop}
+                />
+              ) : null}
+            </InkContext.Provider>
+            {notice?.(noticeTop)}
+            <ErrorToastHost top={noticeTop} />
+          </View>
         </View>
-      </View>
+      </GlassBackdrop>
     </HeaderBackdropContext.Provider>
   );
 }

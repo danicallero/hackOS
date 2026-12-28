@@ -9,6 +9,7 @@ import { ModalSheet } from "@/components/sheet-scaffold";
 import { ApiError, getCurrentSessionCookie } from "@/lib/api";
 import { apiAssetUrl } from "@/lib/directory";
 import { editionHeaders } from "@/lib/edition";
+import { shareFile } from "@/lib/popover-anchor";
 import { toError } from "@/lib/to-error";
 import filePreview, { type RenderedPdf } from "@/modules/file-preview";
 
@@ -180,6 +181,7 @@ function FileViewerSheet({
   const { width } = useWindowDimensions();
   const [shareError, setShareError] = useState<Error | null>(null);
   const [sharing, setSharing] = useState(false);
+  const shareButton = useRef<View>(null);
   const isPdf = file.mimeType === "application/pdf";
   const isImage = file.mimeType.startsWith("image/");
 
@@ -189,11 +191,15 @@ function FileViewerSheet({
     setShareError(null);
     try {
       if (!(await Sharing.isAvailableAsync())) throw new Error(errorMessage);
-      await Sharing.shareAsync(state.uri, {
-        mimeType: file.mimeType,
-        ...(isPdf ? { UTI: "com.adobe.pdf" } : {}),
-        dialogTitle: file.title,
-      });
+      await shareFile(
+        state.uri,
+        {
+          mimeType: file.mimeType,
+          ...(isPdf ? { UTI: "com.adobe.pdf" } : {}),
+          dialogTitle: file.title,
+        },
+        shareButton.current,
+      );
     } catch (cause) {
       setShareError(toError(cause));
     } finally {
@@ -209,7 +215,12 @@ function FileViewerSheet({
       onClose={onClose}
       action={
         state.status === "ready"
-          ? { icon: "square.and.arrow.up", label: shareLabel, onPress: () => void share() }
+          ? {
+              icon: "square.and.arrow.up",
+              label: shareLabel,
+              anchor: shareButton,
+              onPress: () => void share(),
+            }
           : undefined
       }
     >

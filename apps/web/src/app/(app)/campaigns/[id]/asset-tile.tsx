@@ -6,6 +6,7 @@ import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { surfaceVariants } from "@/components/ui/surface";
+import { HoverHint } from "@/components/ui/tooltip";
 import { formatClipLength, formatFileSize } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -61,9 +62,9 @@ export function AssetTile({
       </div>
       <div className="flex min-w-0 items-start gap-1">
         <div className="min-w-0 flex-1 type-meta">
-          <p className="type-row-title truncate text-foreground" title={name}>
-            {name}
-          </p>
+          <HoverHint text={name} whenCut>
+            <p className="type-row-title truncate text-foreground">{name}</p>
+          </HoverHint>
           <p className="flex flex-wrap gap-x-3 tabular-nums">
             <span>
               {asset.width} × {asset.height}

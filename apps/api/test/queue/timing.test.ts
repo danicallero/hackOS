@@ -155,7 +155,7 @@ describe("track targets and learned cycles (H32,H38,H39)", () => {
   it("authorizes assigned track judges but denies unrelated users and judges of another enterprise", async () => {
     const s = await setup();
     const judge = await createUser();
-    await pool.query(`INSERT INTO enterprise_judges(enterprise_id,user_id) VALUES($1,$2)`, [
+    await pool.query(`INSERT INTO sponsors(enterprise_id,user_id) VALUES($1,$2)`, [
       s.enterpriseId,
       judge,
     ]);
@@ -163,7 +163,7 @@ describe("track targets and learned cycles (H32,H38,H39)", () => {
     const other = await createUser();
     expect((await target(s.challenge, other)).statusCode).toBe(403);
     const foreign = await createEnterpriseChallenges(1);
-    await pool.query(`INSERT INTO enterprise_judges(enterprise_id,user_id) VALUES($1,$2)`, [
+    await pool.query(`INSERT INTO sponsors(enterprise_id,user_id) VALUES($1,$2)`, [
       foreign.enterpriseId,
       other,
     ]);

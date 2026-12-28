@@ -214,6 +214,8 @@ test("an open judging criterion closes and moves with the mouse, even scrolled p
           criteria_i18n: null,
           target_seconds_per_team: 300,
           max_in_waiting_area: 2,
+          scoring: "each_judge",
+          evaluation_started: false,
           visibility: "hidden",
           available_from: null,
         },
@@ -222,27 +224,28 @@ test("an open judging criterion closes and moves with the mouse, even scrolled p
     return route.fulfill({ json: { items: [], total: 0, repos: [] } });
   });
   await page.goto("/challenges/1?tab=judging");
-  await page.getByRole("button", { name: "Edit: Design", exact: true }).click();
+  const settings = page.getByRole("button", { name: /^Settings of / });
+  await page.getByRole("button", { name: "Settings of Design", exact: true }).click();
   await page.getByRole("button", { name: "Add option" }).scrollIntoViewIfNeeded();
+  await expect(settings.nth(1)).toHaveAttribute("aria-expanded", "true");
   const handle = page.getByRole("button", { name: "Drag to reorder", exact: true }).nth(1);
+  const row = page.getByRole("group", { name: "Design", exact: true });
+  await handle.scrollIntoViewIfNeeded();
   const start = centre(await handle.boundingBox());
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x, start.y + 10, { steps: 3 });
-  await expect(page.getByRole("button", { name: "Collapse question" })).toHaveCount(0);
-  const preview = page.locator("[inert][aria-hidden=true]");
+  // It closes as it is picked up and travels as a row, under the pointer.
+  await expect(settings.nth(1)).toHaveAttribute("aria-expanded", "false");
+  const { height } = (await row.boundingBox())!;
+  expect(height).toBeLessThan(120);
   await expect
-    .poll(async () => Math.abs(centre(await preview.boundingBox()).y - start.y - 10))
+    .poll(async () => Math.abs(centre(await row.boundingBox()).y - start.y - 10))
     .toBeLessThan(4);
-  // Impact is already sliding out of the first place, so that place is measured from Track.
-  const track = (await page
-    .getByRole("button", { name: "Edit: Track", exact: true })
-    .boundingBox())!;
-  await page.mouse.move(start.x, centre(track).y - 2 * track.height, { steps: 10 });
+  const track = (await page.getByRole("group", { name: "Track", exact: true }).boundingBox())!;
+  await page.mouse.move(start.x, centre(track).y - 2 * height, { steps: 10 });
   await page.mouse.up();
-  await expect(page.getByRole("button", { name: /^Edit: / })).toHaveText([
-    /Design/,
-    /Impact/,
-    /Track/,
-  ]);
+  await expect
+    .poll(() => settings.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label"))))
+    .toEqual(["Settings of Design", "Settings of Impact", "Settings of Track"]);
 });

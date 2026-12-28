@@ -14,6 +14,7 @@ import {
   brandPlaceOfFile,
 } from "@hackos/shared/brand";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AlertModal } from "@/components/common/alert-modal";
 import { PartOfTotal } from "@/components/common/part-of-total";
 import { AnnotatedSection, SettingsSections } from "@/components/common/settings-layout";
@@ -233,7 +234,8 @@ function DeleteBrandFile({
     setPending(true);
     try {
       await brandFilesApi.remove(slot.key);
-      onClose();
+      // Until it is closed, the dialog takes back any focus.
+      flushSync(onClose);
       await onDeleted(slot);
     } catch (err) {
       onClose();

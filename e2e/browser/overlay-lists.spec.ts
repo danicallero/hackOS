@@ -103,7 +103,9 @@ test("menus and lists keep a margin from the edges of a phone", async ({ page })
     await page.goto(`/design-system?view=${view}`);
     const triggers = page
       .getByRole("main")
-      .locator(`[aria-haspopup=${popup}]:enabled, [role=combobox][aria-autocomplete=none]:enabled`);
+      // A loading button stays focusable, so it says it is off with aria-disabled.
+      .locator(`[aria-haspopup=${popup}]:enabled, [role=combobox][aria-autocomplete=none]:enabled`)
+      .and(page.locator(":not([aria-disabled=true])"));
     await expect(triggers.first()).toBeVisible();
     for (const trigger of await triggers.all()) {
       if (!(await trigger.isVisible())) continue;

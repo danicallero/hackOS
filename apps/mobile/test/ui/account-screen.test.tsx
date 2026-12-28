@@ -239,7 +239,6 @@ jest.mock("@/lib/i18n", () => {
       sessionTitle: "Session",
       signOut: "Sign out",
       signOutError: "Couldn't sign out.",
-      signOutConfirmBody: "Sign out of this device?",
       signOutConfirmTitle: "Sign out",
       backToSignIn: "Back to sign in",
       storageTitle: "Storage",
@@ -617,6 +616,13 @@ describe("account removal UI flow", () => {
     expect(scrollTo).toHaveBeenCalledTimes(2);
     scrollTo.mockRestore();
     jest.useRealTimers();
+  });
+
+  it("leaves Android's pull to the titles' own pose, never adding it twice (H55, #1997)", async () => {
+    await renderMobile(<AccountScreen />);
+    expect(
+      StyleSheet.flatten(screen.getByTestId("account-scroll-titles").props.style),
+    ).not.toHaveProperty("transform");
   });
 
   it("returns to the top on a tab re-press", async () => {

@@ -1,6 +1,6 @@
 import type { Question } from "@hackos/shared/questions";
 import { describe, expect, it } from "vitest";
-import { answerHasValue, normalizeAnswers } from "./question-answers";
+import { answerHasValue, answerProblems, normalizeAnswers } from "./question-answers";
 
 const base = { label: { en: "q", es: "q", gl: "q" }, required: false };
 const panel = [
@@ -18,7 +18,7 @@ describe("normalizeAnswers", () => {
       fit: "",
       count: "",
       ratio: "",
-      ok: false,
+      ok: "",
       tags: [],
       note: "",
     });
@@ -46,6 +46,22 @@ describe("normalizeAnswers", () => {
     const out = normalizeAnswers(panel, { tags: "a", orphan: "x" });
     expect(out.tags).toEqual([]);
     expect(out).not.toHaveProperty("orphan");
+  });
+});
+
+describe("answerProblems", () => {
+  it("names what the server would refuse, and nothing for a blank (H36)", () => {
+    const messages = (answers: Record<string, unknown>) =>
+      Object.fromEntries(
+        [...answerProblems(panel, answers as never)].map(([key, { message }]) => [key, message]),
+      );
+    expect(messages({ fit: "", count: "", note: "" })).toEqual({});
+    expect(messages({ fit: 9, count: 1.5, ratio: 0.1, note: "x".repeat(11) })).toEqual({
+      fit: "numberBetween",
+      count: "numberWhole",
+      ratio: "numberAtLeast",
+      note: null,
+    });
   });
 });
 

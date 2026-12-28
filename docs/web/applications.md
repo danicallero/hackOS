@@ -90,14 +90,3 @@ drop animation and reduced-motion hook used by Statistics. The dragged overlay
 preserves the panel's measured dimensions; dock preview moves the adjacent
 modal before drop, cancellation restores placement, and keyboard docking keeps
 focus within the review. Empty file fields still retain their viewer slots.
-
-## Collaborative judging saves (H36)
-
-The live judging form saves locally edited fields; submission also includes
-displayed defaults for unanswered non-text criteria. Untouched notes and
-text answers do not require an editing lease or overwrite another judge's
-answers. Unsaved text retains its lease on blur; saving refreshes the lease,
-then releases fields that are no longer focused after their edits commit.
-Edits made during a save remain pending for the next autosave. A failed save
-keeps those edits and displays one inline error; Save draft or Submit review
-retries it. Autosave resumes after another edit or a successful retry.

@@ -1,4 +1,4 @@
-import { fireEvent, getByRole, getByText } from "@testing-library/dom";
+import { fireEvent, getAllByRole, getByRole, getByText } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -60,7 +60,7 @@ it("gives a score group the question context while preserving native button acti
   expect(onChange).toHaveBeenCalledWith(3);
 });
 
-it("associates required text controls with their description and lease status without duplicate ids", () => {
+it("associates required text controls with their description without duplicate ids", () => {
   const question = {
     key: "notes",
     kind: "long_text" as const,
@@ -72,14 +72,7 @@ it("associates required text controls with their description and lease status wi
   act(() =>
     root.render(
       <>
-        <QuestionField
-          question={question}
-          value="Draft"
-          disabled={false}
-          readOnly
-          lockedMessage="Another judge is editing"
-          onChange={() => {}}
-        />
+        <QuestionField question={question} value="Draft" disabled={false} onChange={() => {}} />
         <QuestionField question={question} value="Other" disabled={false} onChange={() => {}} />
       </>,
     ),
@@ -88,13 +81,12 @@ it("associates required text controls with their description and lease status wi
   expect(new Set(fields.map((field) => field.id)).size).toBe(2);
   const field = fields[0];
   expect(
-    getByRole(host, "textbox", {
+    getAllByRole(host, "textbox", {
       name: /^Notes/,
-      description: /^Explain the result Another judge is editing/,
-    }),
+      description: /^Explain the result/,
+    })[0],
   ).toBe(field);
   expect(field.getAttribute("aria-required")).toBe("true");
-  expect(field.readOnly).toBe(true);
 });
 
 it("names checkbox collections by their question and each option by its own label", () => {
@@ -170,4 +162,26 @@ it("leaves a cleared number unanswered instead of scoring zero (H36)", () => {
   );
   act(() => void fireEvent.change(getByRole(host, "spinbutton"), { target: { value: "" } }));
   expect(onChange).toHaveBeenLastCalledWith("");
+});
+
+it("does not answer a yes or no question for the judge (H36)", async () => {
+  const onChange = vi.fn();
+  act(() =>
+    root.render(
+      <QuestionField
+        question={{
+          key: "works",
+          kind: "boolean",
+          label: { en: "Works", es: "Works", gl: "Works" },
+          required: true,
+        }}
+        value=""
+        disabled={false}
+        onChange={onChange}
+      />,
+    ),
+  );
+  expect(host.querySelector('[aria-checked="true"], [aria-pressed="true"]')).toBeNull();
+  await act(async () => fireEvent.click(getByRole(host, "radio", { name: "noLabel" })));
+  expect(onChange).toHaveBeenLastCalledWith(false);
 });

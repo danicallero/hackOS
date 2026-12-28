@@ -1,5 +1,4 @@
-// Metro and Jest read this source as it is, so the path has no `.js`.
-import { savedSocials } from "./social-links";
+import { savedSocials } from "@hackos/shared/social-links";
 
 /**
  * H55, H61: the pages the onboarding asks one at a time, on web and phone. The first is whether to

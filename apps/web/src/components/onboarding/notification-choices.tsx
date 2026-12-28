@@ -2,7 +2,7 @@
 
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { useLocale } from "@/lib/i18n";
 import type { NotificationChannel, PreferencesResponse } from "@/lib/notifications";
 
@@ -55,9 +55,8 @@ export function NotificationChoices({
       {error && <ContextualError message={error} />}
       <div className="divide-y divide-border">
         {NOTIFICATION_CATEGORIES.map((category) => (
-          <SwitchRow
+          <CheckboxRow
             key={category}
-            plain
             className="py-3"
             id={`onboarding-email-${category}`}
             label={labels[category]}
