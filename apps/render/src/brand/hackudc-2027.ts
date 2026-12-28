@@ -21,11 +21,11 @@ const slotsOf = (group: BrandGroup): Record<string, BrandAsset> =>
     ]),
   );
 
-const sequenceOf = (name: string): BrandAsset[] =>
-  BRAND_SLOTS.filter((slot) => slot.name.replace(/\d+$/, "") === name).map(slotAsset);
+const sequenceOf = (sequence: string): BrandAsset[] =>
+  BRAND_SLOTS.filter(({ name }) => name.startsWith(sequence)).map(slotAsset);
 
 const isInSequence = ({ name }: BrandSlot) =>
-  Object.hasOwn(BRAND_SEQUENCES, name.replace(/\d+$/, ""));
+  Object.keys(BRAND_SEQUENCES).some((sequence) => name.startsWith(sequence));
 
 const repo = (path: string, width: number, height: number): BrandAsset => ({
   source: { from: "repo", path },
