@@ -3,14 +3,15 @@
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { CAMPAIGN_ASSET_ACCEPT } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 
 export function UploadButton({
   variant,
+  accept,
   onFiles,
 }: {
   variant?: "outline";
+  accept: string;
   onFiles: (files: readonly File[]) => void;
 }) {
   const { t } = useLocale();
@@ -21,10 +22,10 @@ export function UploadButton({
         ref={input}
         type="file"
         multiple
-        accept={CAMPAIGN_ASSET_ACCEPT}
+        accept={accept}
         className="sr-only"
         tabIndex={-1}
-        aria-label={t("campaignUploadFiles")}
+        aria-label={t("uploadFiles")}
         onChange={(event) => {
           onFiles([...(event.target.files ?? [])]);
           // Choosing the same file again must count as a change.
@@ -33,7 +34,7 @@ export function UploadButton({
       />
       <Button variant={variant} onClick={() => input.current?.click()}>
         <UploadSimpleIcon aria-hidden="true" />
-        {t("campaignUploadFiles")}
+        {t("uploadFiles")}
       </Button>
     </>
   );

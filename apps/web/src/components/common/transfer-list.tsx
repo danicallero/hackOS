@@ -6,10 +6,10 @@ import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
 import { surfaceVariants } from "@/components/ui/surface";
+import type { Transfer, Transfers } from "@/hooks/use-transfers";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { Transfer, Transfers } from "./use-transfers";
 
 export function TransferList({
   queues,
@@ -20,7 +20,7 @@ export function TransferList({
   if (queues.every(({ transfers }) => transfers.transfers.length === 0)) return null;
   return (
     <ul
-      aria-label={t("campaignFileTransfers")}
+      aria-label={t("fileTransfers")}
       className={cn(
         surfaceVariants({ padding: "none" }),
         "max-h-52 divide-y divide-border overflow-y-auto",
@@ -63,7 +63,7 @@ function TransferRow({
           </span>
           {!hasFailed && (
             <span className="shrink-0 tabular-nums type-meta">
-              {status === "waiting" ? t("campaignFileWaiting") : `${percent} %`}
+              {status === "waiting" ? t("fileWaiting") : `${percent} %`}
             </span>
           )}
         </div>
@@ -83,7 +83,7 @@ function TransferRow({
       )}
       <IconButton
         variant="ghost"
-        label={t(hasFailed ? "campaignFileDismiss" : "campaignFileCancel", { name })}
+        label={t(hasFailed ? "fileDismiss" : "fileCancel", { name })}
         onClick={onRemove}
       >
         <XIcon aria-hidden="true" />

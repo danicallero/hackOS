@@ -19,9 +19,11 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
 import { RangePager } from "@/components/common/range-pager";
 import type { RowAction } from "@/components/common/row-actions";
+import { TransferList } from "@/components/common/transfer-list";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Transfers } from "@/hooks/use-transfers";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { CAMPAIGN_ASSET_PAGE_SIZE, campaignAssetsApi, formatFileSize } from "@/lib/campaign-assets";
@@ -31,10 +33,8 @@ import { cn } from "@/lib/utils";
 import { useAssetStatus } from "../use-campaign-status";
 import { AssetPanel } from "./asset-panel";
 import { AssetTile } from "./asset-tile";
-import { TransferList } from "./transfer-list";
 import { type AssetDownloads, overDownloadLimit, totalBytes } from "./use-asset-downloads";
 import { useAssetList } from "./use-asset-list";
-import type { Transfers } from "./use-transfers";
 
 const GRID = "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6";
 

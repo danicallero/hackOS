@@ -2,11 +2,11 @@
 
 import type { Campaign } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { useTransfers } from "@/hooks/use-transfers";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { campaignAssetsApi, uploadRefusal } from "@/lib/campaign-assets";
+import { campaignAssetsApi, campaignFileRefusal } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { useTransfers } from "./use-transfers";
 
 export function useCampaignUploads(
   { id: campaignId }: Campaign,
@@ -20,7 +20,7 @@ export function useCampaignUploads(
     signal: AbortSignal,
     onProgress: (bytes: number) => void,
   ): Promise<void> {
-    const refusal = uploadRefusal(file);
+    const refusal = campaignFileRefusal(file);
     if (refusal) throw refusal;
     try {
       await campaignAssetsApi.upload(campaignId, file, { signal, onProgress });

@@ -22,6 +22,7 @@ import { RecordLayout } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
+import { UploadButton } from "@/components/common/upload-button";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -29,7 +30,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
-import { expireCampaignAssets } from "@/lib/campaign-assets";
+import { CAMPAIGN_ASSET_ACCEPT, expireCampaignAssets } from "@/lib/campaign-assets";
 import { campaignKey, campaignName, campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -39,7 +40,6 @@ import { useCampaignStatus } from "../use-campaign-status";
 import { CampaignFiles } from "./campaign-files";
 import { DeliveriesSection } from "./deliveries-section";
 import { PiecesSection } from "./pieces-section";
-import { UploadButton } from "./upload-button";
 import { useAssetDownloads } from "./use-asset-downloads";
 import { useCampaignUploads } from "./use-campaign-uploads";
 
@@ -145,7 +145,10 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                 </Button>
               )
             }
-            primaryAction={inFiles && !locked && <UploadButton onFiles={uploads.start} />}
+            primaryAction={
+              inFiles &&
+              !locked && <UploadButton accept={CAMPAIGN_ASSET_ACCEPT} onFiles={uploads.start} />
+            }
           />
         }
         aside={
@@ -193,7 +196,15 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
             onChanged={filesChanged}
             uploads={uploads.transfers}
             downloads={downloads}
-            uploadAction={!locked && <UploadButton variant="outline" onFiles={uploads.start} />}
+            uploadAction={
+              !locked && (
+                <UploadButton
+                  variant="outline"
+                  accept={CAMPAIGN_ASSET_ACCEPT}
+                  onFiles={uploads.start}
+                />
+              )
+            }
           />
         </TabsContent>
       </RecordLayout>

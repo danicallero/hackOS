@@ -248,7 +248,7 @@ describe("a campaign's files (#1420)", () => {
   it("only looks and downloads without permission to write or in an archived campaign", async () => {
     serve([image(1)], "archived");
     await open();
-    expect(queryByRole(dom.container, "button", { name: "campaignUploadFiles" })).toBeNull();
+    expect(queryByRole(dom.container, "button", { name: "uploadFiles" })).toBeNull();
     await click("button", "rowActionsAria poster 1.png");
     expect(getByRole(document.body, "menuitem", { name: "campaignFileDownload" })).toBeTruthy();
     expect(queryByRole(document.body, "menuitem", { name: "deleteAction" })).toBeNull();
@@ -302,7 +302,7 @@ describe("uploading campaign files (#1420)", () => {
     expect(getByText(dom.container, "apiError_campaign_asset_unsupported")).toBeTruthy();
     expect(queryByRole(dom.container, "button", { name: /^retry/ })).toBeNull();
     expect(upload).not.toHaveBeenCalled();
-    await click("button", "campaignFileDismiss page.svg");
+    await click("button", "fileDismiss page.svg");
     expect(queryByText(dom.container, "page.svg")).toBeNull();
   });
 
@@ -312,13 +312,13 @@ describe("uploading campaign files (#1420)", () => {
     await choose(file("a.png", "image/png", 200));
     await choose(file("b.png", "image/png", 200));
     expect(upload).toHaveBeenCalledTimes(1);
-    expect(getByText(dom.container, "campaignFileWaiting")).toBeTruthy();
+    expect(getByText(dom.container, "fileWaiting")).toBeTruthy();
     await act(async () => first.progress(101));
     expect(getByText(dom.container, "50 %")).toBeTruthy();
 
     // The API can have stored it before the cancel arrives.
     serve([image(8)]);
-    await click("button", "campaignFileCancel a.png");
+    await click("button", "fileCancel a.png");
     expect(getByText(dom.container, "poster 8.png")).toBeTruthy();
     expect(queryByText(dom.container, "a.png")).toBeNull();
     expect(upload).toHaveBeenCalledTimes(2);
@@ -429,7 +429,7 @@ describe("downloading campaign files (#1420)", () => {
     await select("clip.mp4");
     await click("button", "campaignFileDownload");
     const signal = download.mock.calls[0][2]?.signal;
-    await click("button", "campaignFileCancel campaignFileZip 2");
+    await click("button", "fileCancel campaignFileZip 2");
     expect(signal?.aborted).toBe(true);
     expect(queryByRole(dom.container, "progressbar")).toBeNull();
   });

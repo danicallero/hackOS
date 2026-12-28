@@ -232,7 +232,7 @@ export function apiFetch<T = unknown>(path: string, options: RequestOptions = {}
 }
 
 /** For a file so large that the person follows it and can cancel it: it also gets more time. */
-interface TransferOptions {
+export interface TransferOptions {
   signal?: AbortSignal;
   /** Bytes so far. */
   onProgress?: (bytes: number) => void;
@@ -241,7 +241,12 @@ interface TransferOptions {
 const transferTimeout = ({ onProgress }: TransferOptions) =>
   onProgress ? REQUEST_TIMEOUT_MS.bulk : REQUEST_TIMEOUT_MS.transfer;
 
+interface UploadOptions extends TransferOptions {
+  method?: "POST" | "PUT";
+}
+
 interface SendInit {
+  method: string;
   headers: Record<string, string>;
   body: FormData;
   signal: AbortSignal;
@@ -250,12 +255,12 @@ interface SendInit {
 /** `fetch` cannot say how much of a body has been sent. */
 function sendWithProgress(
   url: string,
-  { headers, body, signal }: SendInit,
+  { method, headers, body, signal }: SendInit,
   onProgress: (bytes: number) => void,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", url);
+    request.open(method, url);
     request.withCredentials = true;
     for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
     request.upload.onprogress = (event) => onProgress(event.loaded);
@@ -279,10 +284,10 @@ function sendWithProgress(
 export async function apiUpload<T = unknown>(
   path: string,
   body: FormData,
-  options: TransferOptions = {},
+  options: UploadOptions = {},
 ): Promise<T> {
-  const { onProgress } = options;
-  const intent = `POST ${path} ${[...body.entries()]
+  const { onProgress, method = "POST" } = options;
+  const intent = `${method} ${path} ${[...body.entries()]
     .map(([name, value]) =>
       value instanceof File
         ? `${name}:${value.name}:${value.size}:${value.lastModified}`
@@ -291,13 +296,14 @@ export async function apiUpload<T = unknown>(
     .join("|")}`;
   return withRequestTimeout(transferTimeout(options), options.signal, async (signal) => {
     const init = {
+      method,
       headers: { "Idempotency-Key": intentKey(intent), ...editionHeaders() },
       body,
       signal,
     };
     const res = onProgress
       ? await sendWithProgress(buildUrl(path), init, onProgress)
-      : await fetch(buildUrl(path), { method: "POST", credentials: "include", ...init });
+      : await fetch(buildUrl(path), { credentials: "include", ...init });
     const payload = await readJson(res);
     settleIntentKey(intent, res.status, errorDetails(payload));
     if (!res.ok) throwApiError(res, payload);

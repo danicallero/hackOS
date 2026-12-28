@@ -5,10 +5,10 @@ import {
   CAMPAIGN_DOWNLOAD_MAX_MB,
   type CampaignAsset,
 } from "@hackos/shared/campaigns";
+import { useTransfers } from "@/hooks/use-transfers";
 import { ApiError } from "@/lib/api";
 import { campaignAssetsApi } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
-import { useTransfers } from "./use-transfers";
 
 export const totalBytes = (assets: readonly CampaignAsset[]) =>
   assets.reduce((sum, { sizeBytes }) => sum + sizeBytes, 0);

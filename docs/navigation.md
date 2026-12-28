@@ -578,10 +578,10 @@ despite a working API.
 
 Event settings (`/settings/event`) is the settings template
 (`docs/ui-standard.md` T4): a section nav grouped as General (event, dates and
-times, venue, notifications, Discord, editions), Participation (onboarding), Access
+times, venue, brand, notifications, Discord, editions), Participation (onboarding), Access
 (invites, wallet) and the danger zone, beside the open section on desktop; on
 mobile the nav is the index and a section opens with a back link to it (#932):
-`?tab=event|dates|venue|notifications|discord|editions|onboarding|invites|wallet|danger`.
+`?tab=event|dates|venue|brand|notifications|discord|editions|onboarding|invites|wallet|danger`.
 `notifications` merges activity reminders and Live Activities
 (`event:manage`) with judging alerts (`queue:admin`) under one save bar (H8).
 Object settings live with their object: project rules and form at
@@ -599,6 +599,8 @@ unload — asks for confirmation (`useUnsavedChangesGuard`; browser Back is
 guarded only here, via the opt-in `guardBrowserBack`: a sentinel history entry
 is pushed once while dirty and consumed by the popstate confirm. Other users of
 the hook, e.g. the profile and application builder, guard links and unload only).
+
+Brand (`/settings/event?tab=brand`, `brand:manage`) shows the slots of the viewed edition's brand and uploads, replaces and deletes their files ([brand](./brand.md), #2138).
 
 Editions (`/settings/event?tab=editions`, `event:manage`) lists the installation's editions with Make current, Close (confirmed, with its consequences) and Reopen, and creates draft editions. The edition selector lives in the account menu and shows only when more than one edition exists; a closed edition shows a non-dismissable read-only notice in the shell.
 

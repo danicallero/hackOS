@@ -12,7 +12,8 @@ for a file, so changing what is in it changes the pieces made from then on witho
 has a width and a height because layouts are made for that shape. The drawings hackOS ships
 (`apps/render/art/`, the hackOS mark) belong to the templates and are not slots.
 
-A new slot is one line in `SHAPES`, with a file name that no other slot has.
+A new slot is one line in `SHAPES`, with a file name that no other slot has, and its name for people
+in `apps/web/src/lib/brand-slot-name.ts`.
 
 ## What an upload must be
 
@@ -25,6 +26,15 @@ A PNG is stored without the metadata of its editor. An SVG is written again by `
 (`apps/api/src/modules/brand/svg.ts`) with only a list of drawing elements: scripts, events, links,
 animations, other documents and anything loaded from outside the file are left out. An SVG that is
 not well formed, or without a view box or measures, is refused.
+
+## Screen
+
+Event settings, section Brand (`/settings/event?tab=brand`), shows every slot by group, with its
+file name and measures. A file goes to one slot from its tile, or several go at once to the slots
+their names say (`brandSlotOfFile`): `hackudc-2027-horizontal-navy.svg` is the horizontal navy logo.
+Names that say no slot, or that two of the files share, are listed and not uploaded. Uploading
+several over existing files asks first, because the old ones are deleted. The uploads stop, after a
+warning, when the person leaves the section.
 
 ## API
 

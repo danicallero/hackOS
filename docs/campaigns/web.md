@@ -31,7 +31,7 @@ preview and its details: for a generated one, the piece, version, language and f
 - **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
   again and shows the reason, for example `campaign_name_not_public`. A temporary failure
   offers Retry.
-- **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
+- **Uploads** go one at a time, with progress and cancel (`src/hooks/use-transfers.ts`). Type and size
   are checked before sending. Canceling one reads the list again, because it can be stored already.
 - **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
   the person changes view and stop, after a warning, when they leave the campaign.
