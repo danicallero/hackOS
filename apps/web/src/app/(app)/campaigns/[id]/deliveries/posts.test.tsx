@@ -691,6 +691,17 @@ describe("publishing a post (H53, #1420)", () => {
       hides("campaignPostCorrectionInDoubt");
     });
 
+    it("says nothing while somebody else's is on its way, and then how it ended", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      stored.delivery = out({ correction: { ...correction, isConfirmed: null } });
+      await open();
+      hides("campaignPostCorrectionInDoubt");
+      hides(/campaignPostCorrectedBy/);
+      stored.delivery = out({ correction });
+      await act(async () => vi.advanceTimersByTimeAsync(PUBLISHING_LOOK_MS));
+      shows(/campaignPostCorrectedBy/);
+    });
+
     it("keeps what was written when somebody else corrected it first", async () => {
       stored.delivery = out();
       await open();

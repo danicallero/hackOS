@@ -158,7 +158,7 @@ function Attempt({
           {t("campaignPublicationAcceptedHint")}
         </p>
       )}
-      {correction && (
+      {correction && correction.isConfirmed !== null && (
         <p className="text-sm text-muted-foreground">
           {t("campaignPostCorrectedBy", {
             name: authorName(correction.author, t),
@@ -166,7 +166,7 @@ function Attempt({
           })}
         </p>
       )}
-      {correction && !correction.isConfirmed && (
+      {correction?.isConfirmed === false && (
         <Alert variant="warning">{t("campaignPostCorrectionInDoubt")}</Alert>
       )}
       {risk && <p className="text-sm text-pretty">{t(`campaignPublicationRisk_${risk}`)}</p>}

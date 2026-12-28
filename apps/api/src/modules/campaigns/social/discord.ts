@@ -168,7 +168,11 @@ export function createDiscordProvider(
       if (!(error instanceof SocialProviderError)) throw error;
       const { code, details } = error;
       if (code === "channel_disconnected") {
-        const found = await findById({ channelId, title, text, files: 0, at: new Date() }, id);
+        const sent = { channelId, title, text, files: 0, at: new Date() };
+        const found = await findById(sent, id).catch((failure) => {
+          if (!hasNewTitle || !(failure instanceof SocialProviderError)) throw failure;
+          throw new SocialProviderError("outcome_unknown");
+        });
         if (found.outcome !== "found") return "gone";
       }
       if (hasNewTitle) throw new SocialProviderError("outcome_unknown");

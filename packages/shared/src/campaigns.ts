@@ -642,8 +642,8 @@ export interface CampaignPublicationCorrection {
   text: string;
   /** Null out of a forum. */
   title: string | null;
-  /** False when the network did not answer, so nobody knows if it shows it. */
-  isConfirmed: boolean;
+  /** Null while the network is asked, and false when it did not answer: nobody knows if it shows it. */
+  isConfirmed: boolean | null;
   /** Null once that account is removed (H54). */
   author: CampaignAuthor | null;
   createdAt: string;

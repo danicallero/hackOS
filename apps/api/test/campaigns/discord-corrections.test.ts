@@ -1,7 +1,7 @@
 import "./env.js";
 import type { CampaignPublication } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { useFakeDiscord } from "./discord-fixtures.js";
@@ -61,7 +61,40 @@ async function inForum() {
 const codeOf = (res: { json: () => { error: { details: { code: string } } } }) =>
   res.json().error.details.code;
 
+const audited = async () =>
+  (
+    await pool.query(
+      "SELECT action FROM audit_log WHERE action LIKE 'publication_correct%' ORDER BY id",
+    )
+  ).rows.map(({ action }) => action.replace("publication_", ""));
+
 describe("correcting a post that is out (H53, #1420)", () => {
+  it("is audited before Discord is asked, and is not in doubt meanwhile", async () => {
+    const { correct, now } = await published();
+    const server = fake as unknown as {
+      answer: (route: string, ...rest: unknown[]) => Promise<unknown>;
+    };
+    const answer = server.answer.bind(fake);
+    let during: unknown;
+    const spy = vi.spyOn(server, "answer").mockImplementation(async (route, ...rest) => {
+      if (route.startsWith("PATCH")) during = [await audited(), (await now()).correction];
+      return answer(route, ...rest);
+    });
+    await correct({ text: "Doors open at 10" });
+    spy.mockRestore();
+    expect(during).toMatchObject([["correction_requested"], { isConfirmed: null }]);
+    expect(await audited()).toEqual(["correction_requested", "corrected"]);
+  });
+
+  it("is in doubt when the process that asked never came back", async () => {
+    const { correct, now } = await published();
+    await correct({ text: "Doors open at 10" });
+    await pool.query(
+      "UPDATE campaign_publication_corrections SET is_confirmed = NULL, created_at = now() - interval '2 minutes'",
+    );
+    expect((await now()).correction).toMatchObject({ isConfirmed: false });
+  });
+
   it("changes the same message, and keeps who was notified and what was sent first", async () => {
     const { correct, now, editor } = await published({ mentions: [{ kind: "role", id: "701" }] });
     const res = await correct({ text: "Doors open at 10" });
@@ -139,6 +172,7 @@ describe("correcting a post that is out (H53, #1420)", () => {
     const lost = await correct({ text: "Doors open at 10" });
     expect(lost.statusCode, lost.body).toBe(200);
     expect(lost.json().correction).toMatchObject({ isConfirmed: false });
+    expect(await audited()).toEqual(["correction_requested", "correction_unknown"]);
     const again = await correct({ text: "Doors open at 10" }, lost.json().correction.id);
     expect(again.json().correction).toMatchObject({ isConfirmed: true });
     expect(fake.messages).toMatchObject([{ content: "Doors open at 10" }]);
@@ -151,6 +185,20 @@ describe("correcting a post that is out (H53, #1420)", () => {
     expect(res.json().correction).toMatchObject({ isConfirmed: false });
   });
 
+  it.each([
+    "cut",
+    { status: 429 },
+  ] as const)("is in doubt when the title changed and then Discord stops answering (%j)", async (fault) => {
+    const { correct, now } = await inForum();
+    const messages = `/channels/${fake.threads[0]?.id}/messages`;
+    fake.failNext(`PATCH ${messages}`, { status: 403 });
+    fake.failNext(`GET ${messages}`, fault);
+    await correct({ text: "Bring a laptop", title: "Your first steps" });
+    expect((await now()).correction).toMatchObject({
+      ...{ title: "Your first steps", isConfirmed: false },
+    });
+  });
+
   it("says that the post is gone, or that nobody can write there", async () => {
     const { correct, now } = await inForum();
     Object.assign(fake.threads[0] ?? {}, { isLocked: true });
@@ -159,6 +207,8 @@ describe("correcting a post that is out (H53, #1420)", () => {
     Object.assign(fake, { threads: [], messages: [] });
     expect(codeOf(await correct(body))).toBe("campaign_publication_gone");
     expect(await now()).toMatchObject({ correction: null });
+    const refused = ["correction_requested", "correction_refused"];
+    expect(await audited()).toEqual([...refused, ...refused]);
   });
 
   it("says how long to wait after too many titles", async () => {

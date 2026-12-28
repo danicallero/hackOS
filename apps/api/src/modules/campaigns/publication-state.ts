@@ -50,8 +50,14 @@ type CorrectionRow = Pick<
 > &
   AuthorRow;
 
+/** Longer than the five calls to the network of one correction, of 15 s each. */
+export const CORRECTION_SECONDS = 90;
+
 const LAST_CORRECTION = `SELECT to_jsonb(last) AS correction FROM (
-    SELECT c.id, c.text, c.title, c.is_confirmed IS TRUE AS "isConfirmed", c.created_at AS "createdAt",
+    SELECT c.id, c.text, c.title, c.created_at AS "createdAt",
+           CASE WHEN c.is_confirmed IS NULL
+                 AND c.created_at > now() - interval '1 second' * ${CORRECTION_SECONDS}
+                THEN NULL ELSE c.is_confirmed IS TRUE END AS "isConfirmed",
            ${AUTHOR_COLUMNS}
       FROM campaign_publication_corrections c ${joinAuthor("c")}
      WHERE c.publication_id = p.id ORDER BY c.id DESC LIMIT 1) last`;

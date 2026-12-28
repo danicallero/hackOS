@@ -121,8 +121,8 @@ allows it: only in [Discord](./discord.md#correcting-a-message), and only when `
 afterwards, so it needs `campaigns:approve` and `campaigns:send` together. Each one is a row of
 `campaign_publication_corrections` (migration `1066_campaign_publication_corrections.sql`), and the
 last one comes in `correction` of the publication; `content` keeps what was sent first. The row is
-saved before asking the network and deleted if it refuses. If nobody knows how it ended,
-`isConfirmed` is false and the same text can be sent again, because asking twice ends the same.
+saved and audited before asking the network, and deleted if it refuses. `isConfirmed` is null while the
+network is asked. If nobody knows how it ended, it is false and the same text can be sent again, because asking twice ends the same.
 `basedOn`, the id of the last correction seen, keeps one person from undoing what another one has just corrected.
 
 **In doubt.** After a timeout, or if the worker died after calling, the worker searches for the post.

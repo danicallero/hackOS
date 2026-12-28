@@ -18,15 +18,12 @@ import {
 } from "../../runtime/errors.js";
 import { findDelivery } from "./deliveries.js";
 import { deliveryNotReady } from "./delivery-errors.js";
-import { readPublication, recording } from "./publication-state.js";
+import { CORRECTION_SECONDS, readPublication, recording } from "./publication-state.js";
 import type { CorrectPublicationInput, PublicationParams } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 import { socialUnavailable } from "./social/channels.js";
 import { socialProvider } from "./social/index.js";
 import { FAILURE_REASONS, type SocialProvider, SocialProviderError } from "./social/provider.js";
-
-/** Longer than the five calls to the network of one correction, of 15 s each. */
-const RUNNING_SECONDS = 90;
 
 const notFound = () =>
   new NotFoundError("Publication not found", {
@@ -73,13 +70,27 @@ function contentToSend(
   return post;
 }
 
-/** Saved before the network is asked. Null when the post already says that. */
+type Trace = "requested" | "refused" | "unknown";
+
+const trace = (
+  client: PoolClient,
+  actorId: number,
+  { id: campaignId, deliveryId, publicationId }: PublicationParams,
+  action: "publication_corrected" | `publication_correction_${Trace}`,
+) =>
+  audit(client, {
+    ...{ actorId, entityType: "campaign_delivery", entityId: deliveryId, action },
+    after: { campaignId, publicationId },
+  });
+
+/** Saved and audited (H53) before the network is asked. Null when the post already says that. */
 async function writeIntent(
   client: PoolClient,
   actorId: number,
-  { deliveryId, publicationId }: PublicationParams,
+  params: PublicationParams,
   { text, title, basedOn }: CorrectPublicationInput,
 ): Promise<number | null> {
+  const { deliveryId, publicationId } = params;
   await client.query("SELECT 1 FROM campaign_publications WHERE id = $1 FOR UPDATE", [
     publicationId,
   ]);
@@ -91,7 +102,7 @@ async function writeIntent(
     `SELECT 1 FROM campaign_publication_corrections
       WHERE publication_id = $1 AND is_confirmed IS NULL
         AND created_at > now() - interval '1 second' * $2`,
-    [publicationId, RUNNING_SECONDS],
+    [publicationId, CORRECTION_SECONDS],
   );
   if (running || (correction?.id ?? null) !== basedOn) throw correctedMeanwhile();
   const now = withCorrection(content, correction);
@@ -102,19 +113,23 @@ async function writeIntent(
      VALUES ($1, $2, $3, $4) RETURNING id`,
     [publicationId, text, title ?? null, actorId],
   );
+  await trace(client, actorId, params, "publication_correction_requested");
   return rows[0]?.id ?? null;
 }
 
-const forget = (correctionId: number) =>
-  recording((client) =>
-    client.query("DELETE FROM campaign_publication_corrections WHERE id = $1", [correctionId]),
-  );
+const forget = (actorId: number, correctionId: number, params: PublicationParams) =>
+  recording(async (client) => {
+    await client.query("DELETE FROM campaign_publication_corrections WHERE id = $1", [
+      correctionId,
+    ]);
+    await trace(client, actorId, params, "publication_correction_refused");
+  });
 
 /** The edition can close while the network answers, and what it did has to be known all the same. */
 const settle = (
   actorId: number,
   correctionId: number,
-  { id: campaignId, deliveryId, publicationId }: PublicationParams,
+  params: PublicationParams,
   isConfirmed: boolean,
 ) =>
   recording(async (client) => {
@@ -122,13 +137,8 @@ const settle = (
       "UPDATE campaign_publication_corrections SET is_confirmed = $2 WHERE id = $1",
       [correctionId, isConfirmed],
     );
-    await audit(client, {
-      actorId,
-      entityType: "campaign_delivery",
-      entityId: deliveryId,
-      action: "publication_corrected",
-      after: { campaignId, publicationId },
-    });
+    const action = isConfirmed ? "publication_corrected" : "publication_correction_unknown";
+    await trace(client, actorId, params, action);
   });
 
 function refusal(error: SocialProviderError) {
@@ -192,7 +202,7 @@ export async function correctPublication(
       ...{ providerPostId: found.providerPostId, channelId: post.channel.id },
       ...{ text: campaignSentText(post), mentions: post.mentions, title: post.thread?.title },
     }).catch(async (error) => {
-      if (error instanceof AppError) await forget(correctionId);
+      if (error instanceof AppError) await forget(actorId, correctionId, params);
       throw error;
     });
     await settle(actorId, correctionId, params, isConfirmed);

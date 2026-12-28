@@ -1031,8 +1031,10 @@ The files and the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
 
 Its publications are audited there too: `publication_requested`, `publication_rescheduled`,
-`publication_canceled`, `publication_resolved` and `publication_corrected` by a person, and `publication_accepted`,
-`publication_published`, `publication_failed` and `publication_unknown` by the system. An entry keeps
+`publication_canceled` and `publication_resolved` by a person, and `publication_accepted`,
+`publication_published`, `publication_failed` and `publication_unknown` by the system. A correction leaves two: `publication_correction_requested`
+before the network is asked, and then `publication_corrected`, `publication_correction_refused` or
+`publication_correction_unknown`. An entry keeps
 the id of the publication, the revision, the schedule and the reason, never the text or the provider's words.
 
 ## Closed editions

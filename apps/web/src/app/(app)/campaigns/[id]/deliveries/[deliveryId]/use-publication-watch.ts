@@ -12,11 +12,12 @@ function lookEvery(publication: CampaignPublication | null): number | null {
   if (publication?.status === "accepted" || publication?.status === "unknown") {
     return ACCEPTED_LOOK_MS;
   }
+  if (publication?.correction?.isConfirmed === null) return PUBLISHING_LOOK_MS;
   const goesAtOnce = publication?.status === "scheduled" && !publication.schedule;
   return goesAtOnce || publication?.status === "publishing" ? PUBLISHING_LOOK_MS : null;
 }
 
-/** Reads the delivery again while its post is on its way. */
+/** Reads the delivery again while its post, or a correction of it, is on its way. */
 export function usePublicationWatch(
   publication: CampaignPublication | null,
   onDue: () => void,
