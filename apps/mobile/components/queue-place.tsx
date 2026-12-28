@@ -33,6 +33,9 @@ function PlaceNumber({
   const page = useInk();
   const { language } = useLocale();
   const digits = String(position);
+  const ending = ordinal(position, language).slice(digits.length);
+  // The º of ".º" is a small raised letter by itself.
+  const endingSize = ending.endsWith("º") ? figure.fontSize : suffix.fontSize;
   return (
     <Text
       maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
@@ -41,8 +44,8 @@ function PlaceNumber({
       style={[figure, { color: page.label, fontVariant: ["tabular-nums"] }]}
     >
       {digits}
-      <Text style={{ color: page.secondaryLabel, fontSize: suffix.fontSize, fontWeight: "600" }}>
-        {ordinal(position, language).slice(digits.length)}
+      <Text style={{ color: page.secondaryLabel, fontSize: endingSize, fontWeight: "600" }}>
+        {ending}
       </Text>
     </Text>
   );

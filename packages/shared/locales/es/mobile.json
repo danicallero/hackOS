@@ -170,7 +170,7 @@
   "scheduleRsvpAttending": "Asistirán",
   "scheduleDurationMinutes": "{minutes} min",
   "scheduleDurationHours": "{hours} h",
-  "queueNowAt": "Os llamaremos sobre las {time}",
+  "queueNowAt": "Os llaman sobre las {time}",
   "queueNowSoon": "Os llamaremos muy pronto",
   "queueNowUnknown": "Os llamaremos cuando os toque",
   "queueNowWaitAnywhere": "No hace falta que esperéis en la puerta.",
