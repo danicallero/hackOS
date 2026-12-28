@@ -63,7 +63,7 @@ export function CheckRow({
       {busy ? (
         <AppActivityIndicator size="small" />
       ) : locked ? (
-        <SymbolView name="lock.fill" tintColor={ink.tertiaryLabel} size={15} accessible={false} />
+        <SymbolView name="lock.fill" tintColor={ink.secondaryLabel} size={15} accessible={false} />
       ) : selected ? (
         <SymbolView
           name="checkmark"

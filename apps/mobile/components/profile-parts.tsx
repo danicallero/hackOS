@@ -146,7 +146,7 @@ function EditMark({ height }: { height?: number }) {
         accessible={false}
         name="pencil"
         size={EDIT_MARK_SIZE}
-        tintColor={useInk().tertiaryLabel}
+        tintColor={useInk().secondaryLabel}
       />
     </View>
   );

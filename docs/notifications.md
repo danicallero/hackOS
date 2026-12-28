@@ -126,6 +126,14 @@ reminders) use `notifyMany(client, items)`: identical per-item semantics, but
 every step (user `FOR SHARE` lock, fixture/actor scope, channel resolution,
 inbox rendering, outbox insert) is one set-based query for the whole batch, so
 cost no longer grows per recipient. `notify()` is `notifyMany` with one item.
+
+An inbox row stores the short text of its push template (`push.<template>`), or the
+email's without its greeting when the template has none. `GET /api/me/notifications`
+adds who and what it is about when it is read (`inbox-context.ts`): `actor` from
+`payload.actorId`, and `about`, the company of `payload.challengeId` or the activity
+of a `schedule:<id>` category. Set `actorId` only when the text already names that
+person. A closed account and a hidden company come back as null. Payload keys
+that end in `Id` are never shown to the person.
 Two background workers do the actual work:
 
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due

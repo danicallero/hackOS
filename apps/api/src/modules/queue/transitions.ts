@@ -331,6 +331,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
             category: "queue",
             payload: {
               entryId,
+              challengeId: entry.challenge_id,
               type: "notify_enter",
               roomId: entry.assigned_room_id,
               roomName: local.name,
