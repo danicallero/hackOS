@@ -80,11 +80,11 @@ The settings say what is missing, and it cannot be turned on until then.
 | The bot's role is above the ones it gives | Someone with Manage Roles moves it, in the roles of the server |
 | `DISCORD_CLIENT_SECRET` | In Discord's developer portal: the application of the bot, OAuth2, Client Secret |
 | The address of the page | In the same place, Redirects: `WEB_URL` followed by `/discord-role` |
-| Discord can call hackOS | `BETTER_AUTH_URL` is public and has HTTPS. hackOS tells Discord the address and adds the command by itself. Discord checks it then: `discord_cannot_reach` if it fails |
+| Discord can call hackOS | `BETTER_AUTH_URL` is public and has HTTPS. hackOS tells Discord the address and adds the command by itself, and does it again every hour and each time the settings are saved, in case the bot was invited again or the address changed. Discord checks it then: `discord_cannot_reach` if it fails |
 
 The list of roles says which ones cannot be chosen and why: above the bot, or administrator. A role that can
-manage part of the server (kick, ban, time out, or manage channels, messages, nicknames, roles or webhooks) can be the
-one of the organizers but never the one of the sponsors, because each company chooses who represents it.
+manage part of the server (kick, ban, time out, mute, deafen or move people in voice, notify everyone, or manage
+channels, messages, threads, nicknames, roles or webhooks) can be the one of the organizers but never the one of the sponsors, because each company chooses who represents it.
 
 Discord signs every call with the key of the bot's application (Ed25519). `POST /api/discord/interactions` answers 401 to
 one without that signature or more than five minutes old.

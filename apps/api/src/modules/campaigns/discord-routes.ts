@@ -54,7 +54,7 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
         body: discordServerBody,
         summary: "Choose the Discord server of the edition",
         description:
-          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. `roles` turns on the roles of sponsors and organizers (H43): the bot adds the command `/role` to the server, and takes it away when they are turned off. 400 `discord_roles_refused` for a role with a problem, the same role for both, or something still missing in `roleOptions`, and 400 `discord_cannot_reach` when Discord cannot call this hackOS. Audited (H53, #1420).",
+          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. `roles` turns on the roles of sponsors and organizers (H43): the bot adds the command `/role` to the server, again if the same is saved, and takes it away when they are turned off. 400 `discord_roles_refused` for a role with a problem, the same role for both, or something still missing in `roleOptions`, and 400 `discord_cannot_reach` when Discord cannot call this hackOS. Audited (H53, #1420).",
       },
     },
     async (req) => chooseDiscordServer(actorOf(req), req.body),

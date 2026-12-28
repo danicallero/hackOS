@@ -49,10 +49,13 @@ const byRank = (left: DiscordRole, right: DiscordRole) =>
   right.position - left.position || (BigInt(left.id) < BigInt(right.id) ? -1 : 1);
 
 /**
- * Kick, ban, manage channels, server, messages, nicknames, roles and webhooks, and time out. A
- * company chooses who represents it, so the role of the sponsors cannot run the server.
+ * Kick, ban, manage channels, server, messages, nicknames, roles, webhooks and threads, mute, deafen
+ * and move people in voice, time out, and notify everyone. A company chooses who represents it, so
+ * the role of the sponsors cannot run the server.
  */
-const POWERS = [1n, 2n, 4n, 5n, 13n, 27n, 28n, 29n, 40n].map((bit) => 1n << bit);
+const POWERS = [1n, 2n, 4n, 5n, 13n, 17n, 22n, 23n, 24n, 27n, 28n, 29n, 34n, 40n].map(
+  (bit) => 1n << bit,
+);
 
 function problemOf(role: DiscordRole, highest: DiscordRole | undefined) {
   const permissions = BigInt(role.permissions);

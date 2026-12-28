@@ -8,10 +8,17 @@ import { captureError } from "../../../runtime/logging.js";
 import { createDiscordApi, type DiscordApi, discordAnswers } from "../social/discord-api.js";
 import { discordBot } from "../social/index.js";
 import { SocialProviderError } from "../social/provider.js";
-import { type DiscordEditionSettings, readDiscordSettings } from "./settings.js";
+import {
+  type DiscordEditionSettings,
+  givesRoles,
+  putCommand,
+  readDiscordSettings,
+} from "./settings.js";
 
 const QUEUE = "discord-roles";
 const TICK_MS = 60_000;
+const COMMAND_JOB = "discord-command";
+const COMMAND_TICK_MS = 60 * 60_000;
 /** Longer than the five calls to Discord a turn makes, of 15 s each. */
 const LEASE_SECONDS = 90;
 const MAX_WAIT_MINUTES = 60;
@@ -264,13 +271,29 @@ export async function processDiscordRoles(stopping?: AbortSignal): Promise<void>
   await forgetWhatIsOver();
 }
 
-registerWorker(QUEUE, (_job, _token, signal) => processDiscordRoles(signal));
+/** Inviting the bot again or another address of the API leaves the server without a working command. */
+export async function keepDiscordCommand(): Promise<void> {
+  if (!config.DISCORD_BOT_TOKEN || !(await isEditionOpen())) return;
+  const { guildId, roles } = await readDiscordSettings(pool);
+  if (!guildId || !givesRoles(roles)) return;
+  await putCommand(createDiscordApi(discordBot()), guildId);
+}
+
+registerWorker(QUEUE, ({ name }, _token, signal) =>
+  name === COMMAND_JOB ? keepDiscordCommand() : processDiscordRoles(signal),
+);
 
 export async function scheduleDiscordRoles(): Promise<void> {
   if (config.isTest) return;
-  await getQueue(QUEUE).add(
-    QUEUE,
-    {},
-    { repeat: { every: TICK_MS }, jobId: QUEUE, removeOnComplete: true, removeOnFail: true },
-  );
+  const jobs = [
+    [QUEUE, TICK_MS],
+    [COMMAND_JOB, COMMAND_TICK_MS],
+  ] as const;
+  for (const [name, every] of jobs) {
+    await getQueue(QUEUE).add(
+      name,
+      {},
+      { repeat: { every }, jobId: name, removeOnComplete: true, removeOnFail: true },
+    );
+  }
 }

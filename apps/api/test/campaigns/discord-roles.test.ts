@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { config } from "../../src/config.js";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import { withClosedEditionWrites } from "../../src/lib/edition.js";
-import { processDiscordRoles } from "../../src/modules/campaigns/discord-roles/given.js";
+import {
+  keepDiscordCommand,
+  processDiscordRoles,
+} from "../../src/modules/campaigns/discord-roles/given.js";
 import { signState } from "../../src/modules/campaigns/discord-roles/oauth.js";
 import {
   asUser,
@@ -466,6 +469,36 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     ]);
     await save(OFF);
     expect(fake.commands).toEqual([]);
+  });
+
+  it("puts the command back when the bot was invited again, without another trace (H53)", async () => {
+    await save(roles());
+    const recover = [() => save(roles()), keepDiscordCommand];
+    for (const again of recover) {
+      Object.assign(fake, { commands: [], interactionsUrl: null });
+      await again();
+      expect(fake.commands).toEqual(["role"]);
+      expect(fake.interactionsUrl).toBe(`${config.BETTER_AUTH_URL}/api/discord/interactions`);
+    }
+    const { rowCount } = await pool.query(
+      "SELECT 1 FROM audit_log WHERE entity_type = 'discord_settings'",
+    );
+    expect(rowCount).toBe(1);
+    await save(OFF);
+    await keepDiscordCommand();
+    expect(fake.commands).toEqual([]);
+  });
+
+  it.each([
+    ["notify everyone", 17n],
+    ["mute people", 22n],
+    ["deafen people", 23n],
+    ["move people", 24n],
+    ["manage threads", 34n],
+  ])("does not let sponsors have a role that can %s", async (_what, bit) => {
+    fake.addRole("400000000000000004", "Helper", { position: 2, permissions: String(1n << bit) });
+    const res = await save({ ...roles(), sponsorRoleId: "400000000000000004" });
+    expect(codeOf(res)).toBe("discord_roles_refused");
   });
 
   it("offers every role with what stops it, the highest first as Discord orders them", async () => {

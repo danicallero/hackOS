@@ -133,7 +133,8 @@ export async function chooseDiscordServer(
   }
   const found = choiceOf(await readDiscordSettings(pool));
   const result = { ...chosen, bot, roleOptions };
-  if (isSame(found, chosen)) return result;
+  const isRepeated = isSame(found, chosen);
+  if (isRepeated && !givesRoles(chosen.roles)) return result;
   assertCanGive(chosen, roleOptions);
   await asking(() => moveCommand(found, chosen));
   const nameOf = (list: readonly { id: string; name: string }[] | undefined, id: string | null) =>
@@ -153,6 +154,7 @@ export async function chooseDiscordServer(
     if (!isSame(before, found)) {
       throw new ConflictError("Somebody else changed the Discord settings at the same time");
     }
+    if (isRepeated) return;
     await save(client, chosen);
     await audit(client, {
       actorId,
