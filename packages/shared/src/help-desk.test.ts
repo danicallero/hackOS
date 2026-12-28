@@ -1,9 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { coverageDays, validAvailability, validHelpRequest } from "./help-desk";
+import { availabilityWithin, coverageDays, validAvailability, validHelpRequest } from "./help-desk";
 
 const interval = (start: string, end: string) => ({
   startsAt: `2027-02-${start}:00.000Z`,
   endsAt: `2027-02-${end}:00.000Z`,
+});
+
+describe("hours the event still has room for (H62)", () => {
+  const window = interval("26T19:00", "28T11:00");
+  const within = (...intervals: ReturnType<typeof interval>[]) =>
+    availabilityWithin(intervals, window, "Europe/Madrid");
+  it("drops what was stated before the dates moved", () => {
+    const kept = interval("27T09:00", "27T13:00");
+    expect(within(interval("20T09:00", "20T10:00"), kept)).toEqual([kept]);
+  });
+  it("cuts a stretch at the start of hacking and at the last midnight", () => {
+    expect(within(interval("26T17:00", "26T21:00"))).toEqual([interval("26T19:00", "26T21:00")]);
+    expect(within(interval("28T20:00", "28T23:30"))).toEqual([interval("28T20:00", "28T23:00")]);
+  });
+  it("keeps everything when the event has no dates", () => {
+    const any = [interval("01T09:00", "01T10:00")];
+    expect(availabilityWithin(any, null, "Europe/Madrid")).toBe(any);
+  });
 });
 
 describe("help desk client validation (H62, H64)", () => {

@@ -28,7 +28,10 @@ may use each other, never in a circle.
 | Runtime | `src/runtime` | Process primitives the database layer needs |
 
 `pnpm check:architecture` enforces this, and fails for a new module until it is
-placed in a layer in `scripts/check-architecture.mjs`.
+placed in a layer in `scripts/check-architecture.mjs`. It also fails when a module of
+`packages/shared` loads another by relative path: Node wants an extension there, and the web and
+mobile bundlers do not find it. Use the package name, `@hackos/shared/event-time`; an `import type`
+may stay relative.
 
 ## 1. The big picture
 

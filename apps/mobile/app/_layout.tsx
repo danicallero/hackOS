@@ -43,6 +43,7 @@ import { canEnterMobileApp, isMobileAccessDenied } from "@/lib/mobile-access";
 import { setNfcShield } from "@/lib/nfc-reader";
 import { useNotificationPermissionGate } from "@/lib/notification-permission-gate";
 import { setupNotificationListeners } from "@/lib/notifications-setup";
+import { openTabRoot } from "@/lib/open-tab-root";
 import { registerForPushNotifications } from "@/lib/push";
 import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
@@ -389,7 +390,7 @@ function NotificationListeners() {
     }
     if (pendingNavigation.current && navigationReady) {
       pendingNavigation.current = false;
-      router.push(queueRouteRef.current);
+      openTabRoot(queueRouteRef.current);
     }
   }, [navigationReady, router]);
 
@@ -397,7 +398,7 @@ function NotificationListeners() {
     () =>
       setupNotificationListeners(
         () => {
-          if (isReady.current) router.push(queueRouteRef.current);
+          if (isReady.current) openTabRoot(queueRouteRef.current);
           else pendingNavigation.current = true;
         },
         (requestId) => {
