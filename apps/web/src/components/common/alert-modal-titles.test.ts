@@ -6,7 +6,7 @@ import gl from "@hackos/shared/locales/gl/web.json";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-// docs/ui-standard.md §4: a confirmation asks a question, so the person reads what will happen
+// docs/design/ui-standard.md §4: a confirmation asks a question, so the person reads what will happen
 // before pressing the button. This one is a prompt, not the confirmation of an action.
 const PROMPTS = new Set(["unsavedChanges"]);
 const SRC = resolve(process.cwd(), "src");

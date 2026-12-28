@@ -28,6 +28,7 @@
     "./event-time": "./src/event-time.ts",
     "./events": "./src/events.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./duration": "./src/duration.ts",
     "./ordinal": "./src/ordinal.ts",
     "./tv-connections": "./src/tv-connections.ts",
     "./tv-pulse": "./src/tv-pulse.ts",

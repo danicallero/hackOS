@@ -1,7 +1,7 @@
 # apps/mobile
 
-Read `.claude/reflections/lessons-mobile.md` and `docs/mobile.md`. Then only the
-`docs/mobile/<area>.md` for your screen, and `docs/design-mobile.md` (component
+Read `.claude/reflections/lessons-mobile.md` and `docs/mobile/README.md`. Then only the
+`docs/mobile/<area>.md` for your screen, and `docs/design/mobile.md` (component
 contract first).
 
 ## Copy from
@@ -14,4 +14,4 @@ contract first).
 ## Before you finish
 
 1. `pnpm --filter @hackos/mobile typecheck`, `pnpm --filter @hackos/mobile test`, `pnpm lint`.
-2. A visible change: screenshots in a PR comment (`docs/ui-testing.md`).
+2. A visible change: screenshots in a PR comment (`docs/testing/ui-testing.md`).

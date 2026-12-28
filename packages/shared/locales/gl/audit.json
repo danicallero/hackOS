@@ -36,7 +36,7 @@
       "public_profile.updated": "{actor} cambiou a visibilidade do perfil público de {person}"
     },
     "mentor_profile": {
-      "mentor_profile.updated": "{actor} cambiou o perfil de mentoría de {person}"
+      "mentor_profile.updated": "{actor} cambiou o perfil de apoio de {person}"
     },
     "github_account": {
       "link": "{actor} vinculou a súa conta de GitHub",
@@ -644,7 +644,7 @@
       "public_profile.updated": "{actor} cambiou a visibilidade do seu perfil público"
     },
     "mentor_profile": {
-      "mentor_profile.updated": "{actor} cambiou o seu perfil de mentoría"
+      "mentor_profile.updated": "{actor} cambiou o seu perfil de apoio"
     },
     "github_account": {
       "unlink": "{actor} desvinculou a súa conta de GitHub"

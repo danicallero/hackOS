@@ -26,7 +26,7 @@ const room = (id: number, overrides: Partial<Room> = {}) =>
     ...overrides,
   }) as Room;
 
-describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
+describe("RoomsTable (H29, docs/design/ui-standard.md §3)", () => {
   let container: HTMLDivElement;
   let root: Root;
   const edit = vi.fn();

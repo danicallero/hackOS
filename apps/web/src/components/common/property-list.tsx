@@ -35,7 +35,7 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-/** docs/ui-standard.md §1, T2 */
+/** docs/design/ui-standard.md §1, T2 */
 const FOLDED_ROWS = 3;
 
 export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
@@ -65,7 +65,7 @@ export const SideColumn = createContext<false | Beside>(false);
 /** What heads the column beside a list: a section heading, or a 36px search toolbar over a list. */
 export type Beside = "section" | "toolbar";
 
-/** docs/ui-standard.md §3 Records. */
+/** docs/design/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
   fold = true,
@@ -221,7 +221,7 @@ export function Property({
 
 type Option = { value: string; label: string };
 
-/** docs/ui-standard.md §4: `onSave` is called again with the previous value to undo. */
+/** docs/design/ui-standard.md §4: `onSave` is called again with the previous value to undo. */
 function useImmediateSave<T>(
   label: string,
   value: T,

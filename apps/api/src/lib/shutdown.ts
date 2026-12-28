@@ -4,7 +4,7 @@ import { closeAllSseStreams } from "./sse.js";
 /**
  * Graceful drain for a replica leaving a rolling deployment (#1327).
  *
- * The deploy relay (deploy/README.md § Despliegue sin corte) sends new
+ * The deploy relay (deploy/README.md § Zero-downtime deploys) sends new
  * connections to whichever replica is listening, and retries a connection
  * that is refused. Draining therefore:
  *

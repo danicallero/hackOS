@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { MessageKey } from "./i18n";
 import type { SaveState } from "./save-state";
 
-/** #1182, docs/design-web.md § Keyboard shortcuts: no entry may replace a browser or screen-reader command. */
+/** #1182, docs/design/web.md § Keyboard shortcuts: no entry may replace a browser or screen-reader command. */
 interface Shortcut {
   key: string;
   mod: boolean;

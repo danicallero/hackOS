@@ -97,7 +97,7 @@ test("sent decisions expose every column and use the shared list controls", asyn
     expect(geometry.scrollWidth).toBe(geometry.available);
     expect(geometry.lastColumnRight).toBeLessThan(geometry.viewport);
     expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
-    // docs/ui-standard.md §2: a toolbar search is 320-400 px wide from 768 px up.
+    // docs/design/ui-standard.md §2: a toolbar search is 320-400 px wide from 768 px up.
     expect(geometry.searchWidth).toBeGreaterThanOrEqual(320);
     expect(geometry.searchWidth).toBeLessThanOrEqual(400);
     expect(Math.abs(geometry.searchWidth - geometry.searchTrackWidth)).toBeLessThan(1);
@@ -127,7 +127,7 @@ test("mobile responses use readable rows and one export menu opens a persistent 
       titleBounds!.y + titleBounds!.height / 2 - sidebarBounds!.y - sidebarBounds!.height / 2,
     ),
   ).toBeLessThan(3);
-  // docs/ui-standard.md §1: the way back starts the title row, after the sidebar control.
+  // docs/design/ui-standard.md §1: the way back starts the title row, after the sidebar control.
   expect(arrowBounds!.x - (sidebarBounds!.x + sidebarBounds!.width)).toBeGreaterThanOrEqual(8);
   expect(
     Math.abs(
@@ -165,7 +165,7 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(
     Math.abs(exportIcon!.x + exportIcon!.width / 2 - exportControl!.x - exportControl!.width / 2),
   ).toBeLessThan(1);
-  // docs/ui-standard.md §2: Sort and Export follow Filter on the toolbar row.
+  // docs/design/ui-standard.md §2: Sort and Export follow Filter on the toolbar row.
   expect(Math.abs(filter!.y - exportControl!.y)).toBeLessThan(2);
   expect(sort!.x - filter!.x - filter!.width).toBeLessThan(12);
   expect(exportControl!.x - sort!.x - sort!.width).toBeLessThan(12);

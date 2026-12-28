@@ -7,14 +7,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import androidx.core.content.ContextCompat
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * #966: promoted notifications and RemoteViews take no vector paths or dynamic
- * shapes, so badges, tracker and stage track are drawn into bitmaps.
+ * shapes, so the badge and the bar are drawn into bitmaps.
  */
 object LiveUpdateArt {
   fun themed(context: Context, night: Boolean): Context {
@@ -29,7 +28,6 @@ object LiveUpdateArt {
     "neutral" -> R.color.hackos_lu_neutral
     "warning" -> R.color.hackos_lu_warning
     "alert" -> R.color.hackos_lu_alert
-    "rest" -> R.color.hackos_lu_rest
     else -> R.color.hackos_lu_accent
   }
 
@@ -49,9 +47,8 @@ object LiveUpdateArt {
     "calendar" -> R.drawable.hackos_live_update_calendar
     "flag" -> R.drawable.hackos_live_update_flag
     "sparkles" -> R.drawable.hackos_live_update_sparkles
-    "hourglass" -> R.drawable.hackos_live_update_hourglass
+    "submit" -> R.drawable.hackos_live_update_submit
     "check" -> R.drawable.hackos_live_update_check
-    "alert" -> R.drawable.hackos_live_update_alert
     "badge" -> R.drawable.hackos_live_update_badge
     else -> R.drawable.hackos_live_update_people
   }
@@ -77,29 +74,6 @@ object LiveUpdateArt {
     return bitmap
   }
 
-  fun tracker(context: Context, glyph: String?, tone: String?, sizeDp: Float): Bitmap {
-    val size = dp(context, sizeDp).roundToInt()
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    drawTracker(context, Canvas(bitmap), glyph, tone, size / 2f, size / 2f, size / 2f)
-    return bitmap
-  }
-
-  private fun drawTracker(context: Context, canvas: Canvas, glyph: String?, tone: String?, cx: Float, cy: Float, radius: Float) {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.color = color(context, R.color.hackos_lu_rest)
-    canvas.drawCircle(cx, cy, radius, paint)
-    paint.color = Color.WHITE
-    canvas.drawCircle(cx, cy, radius - dp(context, 1f), paint)
-    drawGlyph(context, canvas, glyph, tone(context, tone), cx, cy, radius * 1.25f)
-  }
-
-  fun glyph(context: Context, glyph: String?, sizeDp: Float): Bitmap {
-    val size = dp(context, sizeDp).roundToInt()
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    drawGlyph(context, Canvas(bitmap), glyph, color(context, R.color.hackos_lu_secondary), size / 2f, size / 2f, size.toFloat())
-    return bitmap
-  }
-
   /** Approximate: bitmaps are scaled to the actual width, so this keeps text near nominal size. */
   fun cardWidth(context: Context): Int {
     val metrics = context.resources.displayMetrics
@@ -107,57 +81,19 @@ object LiveUpdateArt {
     return max(dp(context, 200f).roundToInt(), width - dp(context, 64f).roundToInt())
   }
 
-  /** H38 queue stages, H24 served share; matches the promoted ProgressStyle. */
-  fun track(context: Context, width: Int, progress: LiveUpdateProgress, labels: List<String>, currentStop: Int?): Bitmap {
-    val total = progress.segments.sumOf { it.length }.coerceAtLeast(1).toFloat()
-    val hasTracker = progress.tracker != null
-    val trackerSize = dp(context, 22f)
-    val line = dp(context, 6f)
-    val gap = dp(context, 4f)
-    val labelSize = dp(context, 12f)
-    val showLabels = labels.isNotEmpty() && labels.size == progress.stops.size
-    val trackHeight = if (hasTracker) trackerSize else line
-    val height = (trackHeight + if (showLabels) labelSize + dp(context, 8f) else 0f).roundToInt()
+  fun bar(context: Context, width: Int, progress: LiveUpdateProgress): Bitmap {
+    val height = dp(context, 6f).roundToInt()
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val cy = trackHeight / 2
-    val inset = if (hasTracker) trackerSize / 2 else 0f
-    val left = inset
-    val span = width - 2 * inset
-    fun x(position: Float) = left + span * (position / total)
-
-    var start = 0f
-    progress.segments.forEachIndexed { i, segment ->
-      val from = x(start) + if (i > 0) gap / 2 else 0f
-      val to = x(start + segment.length) - if (i < progress.segments.lastIndex) gap / 2 else 0f
-      if (to > from) {
-        paint.color = tone(context, segment.tone)
-        canvas.drawRoundRect(RectF(from, cy - line / 2, to, cy + line / 2), line / 2, line / 2, paint)
-      }
-      start += segment.length
+    val radius = height / 2f
+    fun fill(end: Float, color: Int) {
+      paint.color = color
+      canvas.drawRoundRect(RectF(0f, 0f, end, height.toFloat()), radius, radius, paint)
     }
-    if (hasTracker) {
-      drawTracker(context, canvas, progress.tracker, progress.trackerTone, x(progress.value.toFloat()), cy, trackerSize / 2)
-    }
-
-    if (showLabels) {
-      val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = labelSize }
-      val baseline = trackHeight + dp(context, 4f) + labelSize
-      labels.forEachIndexed { i, label ->
-        val current = i == currentStop
-        text.typeface = Typeface.create("sans-serif-medium", if (current) Typeface.BOLD else Typeface.NORMAL)
-        text.color = color(context, if (current) R.color.hackos_lu_primary else R.color.hackos_lu_secondary)
-        val w = text.measureText(label)
-        val at = x(progress.stops[i].toFloat())
-        val lx = when (i) {
-          0 -> 0f
-          labels.lastIndex -> width - w
-          else -> (at - w / 2).coerceIn(0f, width - w)
-        }
-        canvas.drawText(label, lx, baseline, text)
-      }
-    }
+    fill(width.toFloat(), color(context, R.color.hackos_lu_rest))
+    val share = progress.value.coerceIn(0, 100) / 100f
+    if (share > 0f) fill(max(height.toFloat(), width * share), tone(context, progress.tone))
     return bitmap
   }
 }

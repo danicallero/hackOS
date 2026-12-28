@@ -42,7 +42,7 @@ const namesOf = (href: string, name: string): { shown: MessageKey[]; expected: M
   };
 };
 
-describe("back arrows (docs/navigation.md, one name per destination)", () => {
+describe("back arrows (docs/design/navigation.md, one name per destination)", () => {
   it("finds the arrows it is meant to check", () => {
     const hrefs = backs.map((back) => back.href);
     for (const href of ["/users", "/projects", "/logistics/stats?tab=during", "/applications"])

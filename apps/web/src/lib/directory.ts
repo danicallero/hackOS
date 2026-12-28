@@ -2,7 +2,7 @@ import type { I18nText } from "@hackos/shared/questions";
 import { API_URL } from "./env";
 import type { MessageKey } from "./i18n";
 
-/** #934, #935, docs/directory.md. */
+/** #934, #935, docs/features/public-profile.md. */
 
 export const SOCIAL_KINDS = ["linkedin", "github", "x", "instagram", "website", "other"] as const;
 export type SocialKind = (typeof SOCIAL_KINDS)[number];

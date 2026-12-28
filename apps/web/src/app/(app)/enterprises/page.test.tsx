@@ -96,7 +96,7 @@ describe("enterprises table (H43, H44, H45)", () => {
 
   const row = (name: string) => getByRole(container, "row", { name: new RegExp(name) });
 
-  it("opens the company from its row and edits nothing in place (docs/ui-standard.md §3)", () => {
+  it("opens the company from its row and edits nothing in place (docs/design/ui-standard.md §3)", () => {
     expect(getByRole(row("Acme"), "link", { name: "Acme" }).getAttribute("href")).toBe(
       "/enterprises/1",
     );

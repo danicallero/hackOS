@@ -57,8 +57,7 @@ const envSchema = z.object({
    * + an operational allowance must stay under Postgres's own
    * `max_connections`, with headroom for `migrate`'s one-shot connections and
    * admin/superuser use. Raise it for
-   * big-event load — see docs/big-event-readiness.md, docs/env-vars.md and
-   * docs/architecture.md. The production baseline is 24 per process; the
+   * big-event load — see docs/operations/production-capacity.md. The production baseline is 24 per process; the
    * Compose runtime supplies it explicitly for the event-day pool budget.
    */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).optional(),
@@ -250,7 +249,7 @@ const envSchema = z.object({
   /**
    * SSE connection budgets and slow-client backpressure (#540). Defaults are
    * a generous safety net (bound runaway reconnect loops / a stuck client),
-   * not a tight production cap — see docs/env-vars.md.
+   * not a tight production cap — see docs/operations/env-vars.md.
    */
   SSE_MAX_CONNECTIONS_GLOBAL: z.coerce.number().int().positive().default(2_000),
   SSE_MAX_CONNECTIONS_PER_TOPIC: z.coerce.number().int().positive().default(500),
@@ -287,13 +286,13 @@ const envSchema = z.object({
   REQUEST_ADMISSION_MAX_CONCURRENT: z.coerce.number().int().positive().optional(),
 
   /**
-   * Rows claimed per outbox-dispatcher tick (H52, plan/07 §5.4), each
+   * Rows claimed per outbox-dispatcher tick (H52, docs/product/rules.md §5.4), each
    * dispatched and committed in its own transaction (dispatcher.ts) so
    * raising this doesn't grow the duplicate-send blast radius of a mid-batch
    * crash. The drain runs every 5s regardless of batch size; 100 covers a
    * mass-send (an announcement fanned out to every attendee on 2-3 channels
    * at once) without needing to bump it per event. See
-   * docs/big-event-readiness.md.
+   * docs/operations/big-event-readiness.md.
    */
   NOTIFICATION_OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
   /**
@@ -303,7 +302,7 @@ const envSchema = z.object({
   CAMPAIGN_EMAIL_PER_MINUTE: z.coerce.number().int().min(1).max(6_000).default(300),
 
   /**
-   * Operational rate limits for scanner mutations (#538, docs/rate-limiting.md),
+   * Operational rate limits for scanner mutations (#538, docs/api/rate-limiting.md),
    * per authenticated staff user, backed by Valkey (`lib/rate-limit.ts`) so
    * they're shared across API replicas. Unlike the auth rate limits (fixed
    * in code — a security-posture change belongs in a review, not a runtime
@@ -454,7 +453,7 @@ const envSchema = z.object({
   WALLET_GOOGLE_OBJECT_OPTIONS_JSON: walletJson,
 
   /**
-   * Render worker that draws campaign pieces (#1420, docs/campaign-render.md). Both or
+   * Render worker that draws campaign pieces (#1420, docs/features/campaign-render.md). Both or
    * nothing: without them asking for a render answers 503.
    */
   RENDER_WORKER_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
@@ -472,7 +471,7 @@ const envSchema = z.object({
   LIBRETRANSLATE_API_KEY: z.string().optional(),
 
   /**
-   * Social publishing (#1420, docs/campaigns/social-provider.md). Without the key and the profile
+   * Social publishing (#1420, docs/features/campaigns/social-provider.md). Without the key and the profile
    * everything social answers 503 and nothing else changes. Each environment has its own profile,
    * named after the host of WEB_URL: a value copied from another environment is refused.
    */

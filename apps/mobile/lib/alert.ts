@@ -3,7 +3,7 @@ import { anchorTag, type PopoverAnchor } from "@/lib/popover-anchor";
 
 /**
  * Android draws the dialog itself (`AlertHost`): the system Alert there is Material and the app's
- * look is Apple's (docs/design-mobile.md).
+ * look is Apple's (docs/design/mobile.md).
  */
 export interface AlertRequest {
   id: number;

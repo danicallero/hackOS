@@ -11,7 +11,7 @@ interface OverlayPresence<T> {
 }
 
 /**
- * docs/ui-standard.md §5: `{item && <Modal open />}` would skip the exit animation.
+ * docs/design/ui-standard.md §5: `{item && <Modal open />}` would skip the exit animation.
  * Use `{presence.value && <Modal key={presence.key} open={presence.open} … />}`.
  */
 export function useOverlayPresence<T>(subject: T | null | undefined | false): OverlayPresence<T> {

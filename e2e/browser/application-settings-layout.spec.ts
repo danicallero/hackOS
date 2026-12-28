@@ -59,7 +59,7 @@ test("application settings protect a draft when switching sections", async ({ pa
       .getByRole("navigation", { name: "Settings" })
       .getByRole("link", { name: "Late submissions" }),
   ).toHaveAttribute("aria-current", "page");
-  // docs/ui-standard.md §3: the status sits on the title's line, 16 px after its last word.
+  // docs/design/ui-standard.md §3: the status sits on the title's line, 16 px after its last word.
   const status = page.locator("[data-slot=page-header] [data-slot=status-badge]");
   await expect(status).toHaveText("Scheduled");
   const title = page.getByRole("heading", { level: 1 });

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 const REVEAL =
   "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100";
 
-/** The only "⋯" menu (docs/ui-standard.md §3). Other props reach the trigger. */
+/** The only "⋯" menu (docs/design/ui-standard.md §3). Other props reach the trigger. */
 export function MoreMenu({
   label,
   showLabel = false,
@@ -30,7 +30,7 @@ export function MoreMenu({
 }: Omit<ComponentProps<typeof IconButton>, "label" | "asChild"> & {
   label?: string;
   showLabel?: boolean;
-  /** docs/ui-standard.md §3: "⋯" stays visible on touch, where there is no hover. */
+  /** docs/design/ui-standard.md §3: "⋯" stays visible on touch, where there is no hover. */
   revealOnRowHover?: boolean;
   menuClassName?: string;
   onCloseAutoFocus?: (event: Event) => void;

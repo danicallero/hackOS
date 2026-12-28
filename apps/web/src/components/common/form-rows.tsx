@@ -24,7 +24,7 @@ export const BARE_FIELD =
 type Variant = "grouped" | "settings";
 const VariantContext = createContext<Variant>("grouped");
 
-/** docs/ui-standard.md §1 T4: settings pages draw the rows open. */
+/** docs/design/ui-standard.md §1 T4: settings pages draw the rows open. */
 export function FormRowsVariant({
   value,
   children,

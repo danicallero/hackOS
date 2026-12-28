@@ -10,7 +10,7 @@ import type {
 /**
  * #1420: what each network takes, the only place with these numbers. Read on 2026-12-23; when a
  * network and the provider (Zernio) disagree, the stricter one that refuses is here. More in
- * docs/campaigns/social-provider.md.
+ * docs/features/campaigns/social-provider.md.
  */
 
 /** The longest text any network takes: LinkedIn's. */

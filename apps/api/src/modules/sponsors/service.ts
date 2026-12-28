@@ -132,7 +132,7 @@ const SUMMARY_MAX = 240;
  * H44, H45, H59: a hidden company is 404 except to SPONSORS_MANAGE and its own representatives, so it
  * cannot be probed. Unrelated capabilities reveal nothing hidden. A member's photo is linked only
  * while shared publicly (#934). Addressed by id across editions so shared links keep working
- * (docs/multi-edition-plan.md §4).
+ * (docs/features/editions.md §4).
  */
 export async function getEnterpriseProfile(
   enterpriseId: number,

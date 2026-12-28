@@ -1,7 +1,7 @@
 // Design-token ratchet for apps/mobile (H55, H59): raw colors, font sizes, line heights,
 // off-scale spacing, radii, layers and elevation may not grow past the per-file baseline in
 // scripts/mobile-token-baseline.json. Migrating a file to `@/theme` lowers its
-// count; run with --update to record the lower numbers. docs/design-mobile.md.
+// count; run with --update to record the lower numbers. docs/design/mobile.md.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
@@ -103,7 +103,7 @@ for (const [file, entry] of Object.entries(counts)) {
 }
 if (failures.length) {
   console.error(
-    `Raw design values in apps/mobile; use @/theme tokens (docs/design-mobile.md):\n${failures.join("\n")}`,
+    `Raw design values in apps/mobile; use @/theme tokens (docs/design/mobile.md):\n${failures.join("\n")}`,
   );
   process.exit(1);
 }

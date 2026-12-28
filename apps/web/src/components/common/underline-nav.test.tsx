@@ -50,7 +50,7 @@ const links = (current: string) =>
 
 const visibleLinks = () => [...container.querySelectorAll("nav a")].map((link) => link.textContent);
 
-describe("UnderlineNav (docs/ui-standard.md §3)", () => {
+describe("UnderlineNav (docs/design/ui-standard.md §3)", () => {
   it("marks the current link view with aria-current", () => {
     act(() => root.render(<UnderlineNav label="Views" items={links("two")} />));
     expect(container.querySelector("nav")?.getAttribute("aria-label")).toBe("Views");

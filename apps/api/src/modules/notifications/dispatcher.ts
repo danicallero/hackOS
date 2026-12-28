@@ -10,7 +10,7 @@ import { EMAIL_TEST_CATEGORY } from "./email-senders.js";
 import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
 
 /**
- * Outbox dispatcher (H52, plan/07 §5.4). A short transaction claims one row and leases it by moving
+ * Outbox dispatcher (H52, docs/product/rules.md §5.4). A short transaction claims one row and leases it by moving
  * `next_attempt_at` past the send; the provider is contacted with no transaction open, so a slow
  * relay cannot reach the idle-in-transaction limit (#1817). Delivery is at-least-once: the providers
  * offer no deduplication, so a process dying between send and commit repeats that row once its lease
@@ -173,7 +173,7 @@ async function settle(row: LeasedRow, record: (client: PoolClient) => Promise<vo
 
 /**
  * Commits per row so a crash repeats at most the in-flight row, however large the batch is
- * (docs/big-event-readiness.md).
+ * (docs/operations/big-event-readiness.md).
  */
 async function claimAndDispatchOne(lane: Lane): Promise<RowOutcome | null> {
   const claim = await withTransaction((client) => claimAndPrepare(client, lane));

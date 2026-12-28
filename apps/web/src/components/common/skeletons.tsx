@@ -15,7 +15,7 @@ import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// docs/design-web.md § "Stable page height": every box takes its height from the constant the real
+// docs/design/web.md § "Stable page height": every box takes its height from the constant the real
 // component uses, so placeholders cannot drift.
 
 const keys = (prefix: string, count: number) =>

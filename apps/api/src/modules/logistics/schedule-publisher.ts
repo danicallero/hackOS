@@ -14,7 +14,7 @@ const QUEUE_NAME = "schedule-visibility-publisher";
 
 export async function runScheduleVisibilityPublisherOnce(): Promise<{ published: number[] }> {
   const published = await withTransaction(async (client) => {
-    // A closed edition is read-only (multi-edition plan §3).
+    // A closed edition is read-only (docs/features/editions.md §3).
     if (await isScopedEditionClosed(client)) return [];
     const ids = await revealDueScheduleItems(client);
     await auditMany(

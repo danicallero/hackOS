@@ -152,7 +152,7 @@ test("a countdown of weeks reads in days", async ({ page }) => {
       showStartCountdown: true,
     },
   });
-  await expect(page.locator("header time .sr-only")).toHaveText(/^61d 08:\d\d:\d\d$/);
+  await expect(page.locator("header time .sr-only")).toHaveText(/^61\sd 08:\d\d:\d\d$/);
 });
 
 test("the programme keeps times clear of titles and shows whole rows", async ({ page }) => {

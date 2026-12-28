@@ -3,7 +3,7 @@ import { z } from "zod";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { responseFilterShape, responseSortShape } from "./response-list-query.js";
 
-/** Applications (H11-H15, H27, H56). i18n labels carry en/es/gl (plan/07 §2). */
+/** Applications (H11-H15, H27, H56). i18n labels carry en/es/gl (docs/product/rules.md §2). */
 
 export * from "@hackos/shared/forms";
 

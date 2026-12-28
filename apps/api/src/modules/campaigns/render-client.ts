@@ -244,7 +244,7 @@ function failureOf({ code, message }: Extract<CampaignRenderEvent, { type: "fail
   return broken(message);
 }
 
-/** JSON lines and then the file, as docs/campaign-render.md § Protocol describes. */
+/** JSON lines and then the file, as docs/features/campaign-render.md § Protocol describes. */
 class Answer {
   private rest: Buffer = Buffer.alloc(0);
   private readonly reader: ReadableStreamDefaultReader<Uint8Array>;

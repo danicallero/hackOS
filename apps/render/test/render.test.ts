@@ -11,7 +11,7 @@ import { writeStandInArt } from "./stand-in-art.js";
 
 // #1420: the contract around the engine. The engine itself is a stand-in that writes the
 // composition it was given, so these tests run without Chrome or FFmpeg; the real
-// HyperFrames render is checked by hand (docs/campaign-render.md).
+// HyperFrames render is checked by hand (docs/features/campaign-render.md).
 class RecordingEngine implements RenderEngine {
   name = "recording";
   jobs: { job: EngineJob; html: string }[] = [];

@@ -271,7 +271,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
       />
 
       <div className="flex flex-col gap-4">
-        {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
+        {/* docs/design/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
         {(loading || loadError || enterprises.length > 0) && (
           <ListToolbar
             selection={{

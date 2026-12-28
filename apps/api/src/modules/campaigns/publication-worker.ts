@@ -43,7 +43,7 @@ import {
   SocialProviderError,
 } from "./social/provider.js";
 
-/** docs/campaigns/social-provider.md has the contract that this file follows (#1420). */
+/** docs/features/campaigns/social-provider.md has the contract that this file follows (#1420). */
 
 const QUEUE = "campaign-publications";
 const TICK_MS = 5_000;

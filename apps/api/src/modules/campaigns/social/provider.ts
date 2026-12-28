@@ -3,7 +3,7 @@ import type { Readable } from "node:stream";
 import type { CampaignChannel, CampaignMention, CampaignPlacement } from "@hackos/shared/campaigns";
 import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
 
-/** What hackOS needs from whoever publishes for it: docs/campaigns/social-provider.md (#1420). */
+/** What hackOS needs from whoever publishes for it: docs/features/campaigns/social-provider.md (#1420). */
 export interface SocialProvider {
   /** It takes the files inside the post, so `publish` needs their `bytes`. */
   readonly filesTravelWithPost?: true;

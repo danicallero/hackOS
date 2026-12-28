@@ -97,7 +97,7 @@ function postBody(network: ZernioNetwork, input: PublishInput) {
   };
 }
 
-/** Zernio's API v2 behind the contract of docs/campaigns/social-provider.md (#1420). */
+/** Zernio's API v2 behind the contract of docs/features/campaigns/social-provider.md (#1420). */
 export function createZernioProvider(
   settings: ZernioSettings,
 ): SocialProvider & SocialWebhookReader {

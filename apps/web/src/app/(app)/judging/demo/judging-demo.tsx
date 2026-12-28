@@ -1,6 +1,6 @@
 "use client";
 
-// H29-H39, docs/judging-demo.md
+// H29-H39, docs/features/judging-demo.md
 
 import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";

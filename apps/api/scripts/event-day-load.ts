@@ -35,7 +35,7 @@ const DEFAULT_DATABASE_URL = `postgres://hackos:hackos@localhost:5433/${QUALIFIC
 // #1115: portable default (`/private/tmp` is macOS-only); `--fixture` overrides it.
 const DEFAULT_FIXTURE_PATH = join(tmpdir(), "hackos-event-day-fixture.json");
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const DEFAULT_OUTPUT_PATH = resolve(REPO_ROOT, "docs/big-event-readiness-results.json");
+const DEFAULT_OUTPUT_PATH = resolve(REPO_ROOT, "docs/operations/big-event-readiness-results.json");
 const DEFAULT_BASE_URL = "http://127.0.0.1:3000";
 const DEFAULT_DURATION_MS = 10_000;
 

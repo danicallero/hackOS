@@ -28,7 +28,7 @@ export const motionMs = (name: MotionTime) => {
 };
 
 /**
- * H4, H29, H55: the one way to move something from code (docs/ui-standard.md §5). With reduced
+ * H4, H29, H55: the one way to move something from code (docs/design/ui-standard.md §5). With reduced
  * motion nothing moves, so what the frames end in must already be true without them.
  */
 export function animate(

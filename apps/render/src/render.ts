@@ -283,7 +283,7 @@ function refuse(
  * H60: a piece may not reveal a result or a name before its time. This layer has no database, so
  * it cannot know; it refuses to guess and asks the caller to say so, and the result keeps that
  * statement. Whoever calls it with real data checks it first
- * (docs/campaign-render.md § What a piece reveals).
+ * (docs/features/campaign-render.md § What a piece reveals).
  */
 function checkReveals(
   template: CampaignTemplate,

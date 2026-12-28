@@ -11,7 +11,7 @@ import {
 import { getRequestContext } from "../runtime/request-context.js";
 
 /**
- * Multi-edition request scope (docs/multi-edition-plan.md, H8).
+ * Multi-edition request scope (docs/features/editions.md, H8).
  *
  * The viewed edition travels per request as `X-Edition: <event_key>`; without
  * it the API acts on the current edition (`editions.is_current`). Only an
@@ -74,7 +74,7 @@ export async function readScopedEdition(db: Queryable): Promise<EditionState | n
 
 /**
  * Background workers act on the current edition and must not try to write
- * into it once it is closed (plan §3: workers ignore closed editions).
+ * into it once it is closed (docs/features/editions.md §3: workers ignore closed editions).
  */
 export async function isScopedEditionClosed(db: Queryable): Promise<boolean> {
   const { rows } = await db.query<{ closed: boolean }>(
@@ -168,7 +168,7 @@ export async function applyRequestedEdition(req: FastifyRequest, db: Queryable):
 }
 
 /**
- * Shared closed-edition guard for mutating routes (plan §3). A route that
+ * Shared closed-edition guard for mutating routes (docs/features/editions.md §3). A route that
  * changes global data (account, profile, preferences, edition lifecycle)
  * declares `edition: "global"` in its access policy and skips it. A global
  * superadmin passes and gets the database override for this request.

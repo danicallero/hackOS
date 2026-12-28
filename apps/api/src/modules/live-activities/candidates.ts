@@ -20,6 +20,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { pool, type Queryable } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { occupancyEstimate } from "../logistics/presence.js";
 import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
 import { type ParticipantQueueStatus, participantQueueStatusesMany } from "../queue/reads.js";
@@ -72,6 +73,8 @@ interface UserFacts {
 
 export interface LiveActivityContext {
   now: Date;
+  /** H45, H47: every hour in the labels and alerts is the event's. */
+  timeZone: string;
   maxConcurrent: number;
   /** 0 = highest. */
   priority: Map<LiveActivityConfigKind, number>;
@@ -178,6 +181,7 @@ export async function loadLiveActivityContext(
 
   const ctx: LiveActivityContext = {
     now,
+    timeZone: users.size > 0 ? await getEventTimezone(db) : "UTC",
     maxConcurrent: settingsRows[0]?.max_concurrent ?? 2,
     priority,
     users,
@@ -194,7 +198,7 @@ export async function loadLiveActivityContext(
     accreditationCounts: new Map(),
     inside: null,
   };
-  // Nothing is live once the edition is closed (multi-edition plan), so the worker ends what is
+  // Nothing is live once the edition is closed (docs/features/editions.md), so the worker ends what is
   // open.
   if (users.size > 0 && !(await isScopedEditionClosed(db))) await loadSections(ctx, db);
   return ctx;
@@ -311,9 +315,16 @@ export async function candidatesFor(
 ): Promise<Candidate[]> {
   const user = ctx.users.get(userId);
   if (!user) return [];
+  const scannable = activityCandidates(user, language, ctx);
+  // Who gets the scanner's card for a schedule item does not get the audience's one too (H25, H59).
+  const scannedItems = new Set(
+    scannable.length > 0 ? ctx.activities.map((activity) => activity.scheduleId) : [],
+  );
   const found = [
-    ...activityCandidates(user, language, ctx),
-    ...attendeeCandidates(userId, user, language, ctx),
+    ...scannable,
+    ...attendeeCandidates(userId, user, language, ctx).filter(
+      ({ props }) => !scannedItems.has(props.scheduleId),
+    ),
     ...queueCandidates(userId, user, language, ctx),
     ...accreditationCandidates(user, language, ctx),
     ...deadlineCandidates(userId, user, language, ctx),
@@ -328,7 +339,10 @@ export async function candidatesFor(
   return out.sort((a, b) => a.priority - b.priority);
 }
 
-type Found = Omit<Candidate, "priority">;
+type Found<P extends LiveActivityProps = LiveActivityProps> = Omit<
+  Candidate,
+  "priority" | "props"
+> & { props: P };
 
 function activityCandidates(
   user: UserFacts,
@@ -343,7 +357,7 @@ function activityCandidates(
     return {
       kind: "activity",
       subject: activityLiveActivitySubject(activity.id),
-      props: buildActivityLiveProps(activity, scanned, accredited, language, ctx.now),
+      props: buildActivityLiveProps(activity, scanned, accredited, language, ctx.timeZone, ctx.now),
     };
   });
 }
@@ -353,7 +367,7 @@ function attendeeCandidates(
   user: UserFacts,
   language: Language,
   ctx: LiveActivityContext,
-): Found[] {
+): Found<AttendeeActivityLiveProps>[] {
   const audiences = ctx.audiences.get(userId);
   if (!user.kinds.has("attendee_activity") || !audiences) return [];
   return ctx.attendeeItems
@@ -361,7 +375,7 @@ function attendeeCandidates(
     .map((item) => ({
       kind: "attendee_activity",
       subject: attendeeActivityLiveActivitySubject(item.id),
-      props: buildAttendeeActivityLiveProps(item, language, ctx.now),
+      props: buildAttendeeActivityLiveProps(item, language, ctx.timeZone, ctx.now),
     }));
 }
 

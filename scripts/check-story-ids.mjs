@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const PLAN_FILE = "plan/historias-hackos.md";
+const STORIES_FILE = "docs/product/user-stories.md";
 const ROOTS = ["apps", "packages", "docs"];
 const SKIP_DIRS = new Set([
   ".expo",
@@ -14,10 +14,10 @@ const SKIP_DIRS = new Set([
   "node_modules",
 ]);
 
-const plan = readFileSync(PLAN_FILE, "utf8");
+const plan = readFileSync(STORIES_FILE, "utf8");
 const storyNumbers = [...plan.matchAll(/^\*\*H(\d+)\./gm)].map((match) => Number(match[1]));
 if (storyNumbers.length === 0) {
-  console.error(`No story headings found in ${PLAN_FILE}`);
+  console.error(`No story headings found in ${STORIES_FILE}`);
   process.exit(1);
 }
 const latestStory = Math.max(...storyNumbers);

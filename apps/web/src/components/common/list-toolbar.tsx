@@ -73,7 +73,7 @@ export function SelectionBar({ count, actions, onClear }: ListSelection) {
   );
 }
 
-/** docs/ui-standard.md §3: the selection bar replaces it at the same height. */
+/** docs/design/ui-standard.md §3: the selection bar replaces it at the same height. */
 export function ListToolbar({
   search,
   filters,

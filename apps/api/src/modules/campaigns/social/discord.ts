@@ -56,7 +56,7 @@ function requestBody({ key, text, thread, mentions, media }: PublishInput): Form
   return form;
 }
 
-/** A bot in one Discord server behind the contract of docs/campaigns/social-provider.md (#1420). */
+/** A bot in one Discord server behind the contract of docs/features/campaigns/social-provider.md (#1420). */
 export function createDiscordProvider(
   settings: DiscordSettings & { guildId: string },
 ): SocialProvider {

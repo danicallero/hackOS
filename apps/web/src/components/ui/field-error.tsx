@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /**
- * docs/ui-standard.md §4: a field that keeps `data-error-room` under it lends that room to the
+ * docs/design/ui-standard.md §4: a field that keeps `data-error-room` under it lends that room to the
  * message, so the form keeps its height when it fails. Anywhere else the message takes its own.
  */
 export function FieldError({

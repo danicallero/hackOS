@@ -226,7 +226,7 @@ async function deliver(
 }
 
 export async function processWalletOperations(): Promise<number> {
-  // Closed editions are read-only (multi-edition plan §3).
+  // Closed editions are read-only (docs/features/editions.md §3).
   if (await isScopedEditionClosed(pool)) return 0;
   // Claims are leased so a restarted worker resumes them.
   const refreshedClasses = new Map<string, Promise<void>>();

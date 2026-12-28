@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-// docs/design-web.md § Lists that open: a Button fills on hover and shrinks when pressed, so a
+// docs/design/web.md § Lists that open: a Button fills on hover and shrinks when pressed, so a
 // field drawn with it moves as its list opens.
 const SRC = resolve(process.cwd(), "src");
 

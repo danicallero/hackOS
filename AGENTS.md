@@ -18,7 +18,7 @@ commands, and the documentation-sync rules. The rest of this file tells you
 Always, before writing code:
 
 1. `CLAUDE.md`: conventions every change follows.
-2. `plan/07-datos-relevantes-ers.md`: hard invariants.
+2. `docs/product/rules.md`: hard invariants.
 3. `.claude/reflections/lessons.md`: past corrections.
 4. `HANDOFF.md` at the worktree root, if present.
 5. For anything with an interface, the `/design-system` entries for what you
@@ -26,22 +26,23 @@ Always, before writing code:
    prints them (needs the web app running; `WEB_URL` if it is not on port 3001).
    It is the documentation of the interface and wins over `docs/`.
 
-Then only the row for your task. `plan/historias-hackos.md` is the functional
+Then only the row for your task. `docs/product/user-stories.md` is the functional
 source of truth and wins over every other doc; read the stories for your area
 (its "Story map" says where they are), not the whole file.
 
 | You're working on | Stories | Read |
 |---|---|---|
-| Identity, roles, permissions | H1-H10 | `docs/api-reference.md`, `docs/directory.md`, `docs/account-deletion.md` |
-| Applications and enrollment | H11-H15, H56, H57, H75 | `docs/api-reference.md`, `docs/duplicate-applications.md`, `docs/form-libraries.md` |
-| Projects, gallery, winners | H16-H21, H60 | `docs/projects.md` |
-| Accreditation, meals, presence, wallet | H22-H28 | `docs/logistics-web.md`, `docs/catering-rsvp.md`, `docs/event-config-wallet.md` |
-| Queue, judging, rooms, TV | H29-H42 | `docs/background-workers.md`, `docs/queue-groups.md`, `docs/queue-operator.md`, `docs/tv-screens.md` |
-| Sponsors | H43-H46, H58, H68-H74 | `docs/sponsors.md`, `docs/sponsor-planning.md`, `docs/sponsor-planning-web.md` |
-| Schedule and public content | H47-H49, H59 | `docs/schedule-categories.md`, `docs/schedule-calendar.md` |
-| Notifications and email | H50-H52 | `docs/notifications.md`, `docs/live-activities.md` |
-| Help desk | H61-H67 | `docs/help-desk.md`, `docs/help-desk-contract.md` |
-| Audit and data export | H53, H54 | `docs/audit-trail.md` |
+| Identity, roles, permissions | H1-H10 | `docs/api/README.md`, `docs/features/public-profile.md`, `docs/features/account-deletion.md` |
+| Applications and enrollment | H11-H15, H56, H57, H75 | `docs/api/README.md`, `docs/features/duplicate-applications.md`, `docs/features/form-libraries.md` |
+| Projects, gallery, winners | H16-H21, H60 | `docs/features/projects.md` |
+| Accreditation, meals, presence, wallet | H22-H28 | `docs/api/logistics.md`, `docs/features/catering-rsvp.md`, `docs/features/wallet-passes.md` |
+| Queue, judging, rooms, TV | H29-H42 | `docs/api/judging.md`, `docs/features/queue-groups.md`, `docs/features/queue-operator.md`, `docs/features/tv-screens.md` |
+| Sponsors | H43-H46, H58, H68-H74 | `docs/features/sponsors.md`, `docs/features/sponsor-planning.md` |
+| Schedule and public content | H47-H49, H59 | `docs/features/schedule.md` |
+| Notifications and email | H50-H52 | `docs/features/notifications.md`, `docs/features/live-activities.md` |
+| Help desk | H61-H67 | `docs/features/help-desk.md` |
+| Campaigns and edition brand | #1420, #2138 | `docs/features/campaigns.md`, `docs/features/brand.md`, `docs/features/campaign-render.md` |
+| Audit, data export, account deletion | H53, H54 | `docs/api/audit-trail.md`, `docs/features/account-deletion.md` |
 
 Add for the surface you touch. Open index docs first, then only the area file
 your change needs:
@@ -51,9 +52,9 @@ your change needs:
 | `apps/api` | `apps/api/CLAUDE.md` |
 | `apps/web` | `apps/web/CLAUDE.md` |
 | `apps/mobile` | `apps/mobile/CLAUDE.md` |
-| Navigation | `docs/navigation.md` |
-| Database: where something is stored, or a migration | `docs/database-schema.md`, `docs/schema-changes.md` |
-| Deployment or env vars | `deploy/README.md`, `docs/env-vars.md` |
+| Navigation | `docs/design/navigation.md` |
+| Database: where something is stored, or a migration | `docs/api/database-schema.md`, `docs/api/schema-changes.md` |
+| Deployment or env vars | `deploy/README.md`, `docs/operations/env-vars.md` |
 | Capabilities or events | `packages/shared/src/capabilities.ts`, `events.ts` |
 
 `docs/README.md` indexes everything else. Verify behavior against the code; don't
@@ -85,8 +86,8 @@ out because agents skip them under time pressure:
   something works, read the doc for that area first
   (`docs/README.md` → the matching file). If none exists, write one as part
   of your change instead of leaving the next reader to re-derive it from
-  code. Only touch `plan/historias-hackos.md` or
-  `plan/07-datos-relevantes-ers.md` as a last resort, and never to make them
+  code. Only touch `docs/product/user-stories.md` or
+  `docs/product/rules.md` as a last resort, and never to make them
   match code you just wrote — see "Things not to do" below.
 
 ## Skills, rules and reflections
@@ -98,7 +99,7 @@ out because agents skip them under time pressure:
   reinventing the workflow.
 - **Rules** (`.claude/rules/`) hold operational policies that don't fit
   `CLAUDE.md` or `docs/`. It's currently empty — most rules already live in
-  `CLAUDE.md`, `plan/`, or `docs/DESIGN.md`; check there first.
+  `CLAUDE.md` or `docs/`; check there first.
 - **Reflections** (`.claude/reflections/lessons*.md`) are lessons learned from
   user corrections; check the intended change and later diffs against them, as
   `CLAUDE.md` requires. If the user corrects your approach mid-task, write or
@@ -111,7 +112,7 @@ When instructions conflict, resolve in this order (most specific wins):
 
 1. The user's explicit instruction for the current task
 2. Platform/security constraints
-3. `plan/` (functional behavior and invariants)
+3. `docs/product/` (functional behavior and invariants)
 4. `CLAUDE.md`
 5. A module-specific rule you've found in code or `docs/`
 6. An active skill's `SKILL.md`
@@ -128,7 +129,7 @@ canonical doc (see promotion path in `.claude/reflections/README.md`).
 
 - Don't edit an applied migration under `apps/api/db/migrations/` — it's
   immutable once applied (checksum-enforced); write a new migration instead.
-- Treat `plan/` as read-only by default — it wins over every other doc when
+- Treat `docs/product/` as read-only by default — it wins over every other doc when
   something conflicts. Editing it is a last resort, not a first move: if a
   story is genuinely wrong or outdated, say so explicitly and let a human
   decide, rather than silently rewriting it to match the code you just
@@ -138,7 +139,7 @@ canonical doc (see promotion path in `.claude/reflections/README.md`).
 - Don't bypass `requireCapability`/audit/idempotency/transaction conventions
   in `CLAUDE.md` to make a fix land faster — those are invariants, not style.
 - Don't invent an H-number for something that isn't in
-  `plan/historias-hackos.md` (e.g. for a GitHub issue with no story) — link
+  `docs/product/user-stories.md` (e.g. for a GitHub issue with no story) — link
   the issue directly instead.
 
 ## Handoff notes
@@ -175,13 +176,13 @@ pnpm --filter @hackos/mobile test  # mobile screen tests (if you changed mobile 
 If your change alters what a screen looks like (mobile or web), also run it and
 post screenshots of the changed states in a PR comment — reviewers must be able
 to see the change without building it. Recipe and gotchas:
-[`docs/ui-testing.md`](./docs/ui-testing.md) § Screenshots on UI PRs.
+[`docs/testing/ui-testing.md`](./docs/testing/ui-testing.md) § Screenshots on UI PRs.
 
 ## Opening a PR
 
 Draft-only, target branches, no AI attribution and the never-merge-unasked
 rule are in `CLAUDE.md` § Pull requests and merges.
 
-Use [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md)
+Use [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md)
 as the PR body — fill in every section (delete Screenshots/Migration only if
 truly not applicable), don't replace it with a free-form summary.

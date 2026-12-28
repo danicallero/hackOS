@@ -503,7 +503,7 @@ export async function manualCall(
     }
     return updated;
   });
-  // plan/07 invariant 5: a `called` target already broadcasts QUEUE_TEAM_CALLED.
+  // docs/product/rules.md invariant 5: a `called` target already broadcasts QUEUE_TEAM_CALLED.
   const publish = publishCalled as (() => Promise<void>) | null;
   if (publish) await afterCommit(`manual_call ${entryId} publish`, publish);
   if (result.status === "called") return signalChallengeQueueChanged(result);

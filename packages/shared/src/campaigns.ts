@@ -570,7 +570,7 @@ export interface CampaignSchedule {
   timeZone: string;
 }
 
-/** docs/campaigns/social-provider.md § States. `accepted` is not published yet. */
+/** docs/features/campaigns/social-provider.md § States. `accepted` is not published yet. */
 export const CAMPAIGN_PUBLICATION_STATUSES = [
   "scheduled",
   "publishing",

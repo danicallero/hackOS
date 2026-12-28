@@ -266,9 +266,9 @@ for (const asked of [false, true]) {
     ]);
     await expect(page.getByRole("heading", { name: "Activity passes", exact: true })).toBeVisible();
     // H13/#933
-    await expect(page.getByRole("region", { name: "RSVP", exact: true })).toHaveCount(
-      asked ? 1 : 0,
-    );
+    await expect(
+      page.getByRole("region", { name: "Expected attendance", exact: true }),
+    ).toHaveCount(asked ? 1 : 0);
     await expect(page.getByText("Sponsor lunch", { exact: true })).toHaveCount(asked ? 1 : 0);
   });
 }

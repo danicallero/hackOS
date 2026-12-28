@@ -376,7 +376,7 @@
   }
 
   /*
-   * docs/ui-standard.md §3: a status follows the last word of its title. The gap is a real space, so
+   * docs/design/ui-standard.md §3: a status follows the last word of its title. The gap is a real space, so
    * it disappears where the line breaks.
    */
   .title-gap {
@@ -421,7 +421,7 @@
     text-box: trim-both cap alphabetic;
   }
 
-  /* docs/ui-standard.md §1: `space-y-*` has zero specificity, so these rules win. */
+  /* docs/design/ui-standard.md §1: `space-y-*` has zero specificity, so these rules win. */
   [data-slot="page-header"][data-views]:not(:last-child),
   :has(> [data-slot="page-header"][data-views]:last-child):not(:last-child) {
     margin-block-end: 1rem;
@@ -454,7 +454,7 @@
   }
 }
 
-/* docs/ui-standard.md §2. Unlayered so it beats the button's radius utility. */
+/* docs/design/ui-standard.md §2. Unlayered so it beats the button's radius utility. */
 [data-slot="list-toolbar"] :is(.button, [data-slot="tabs-list"]) {
   border-radius: var(--hackos-radius-control);
 }
@@ -616,7 +616,7 @@ html[data-locale-ready="false"] body {
 }
 
 /*
- * docs/ui-standard.md §5: what opens and closes is a transition both ways, so closing it halfway
+ * docs/design/ui-standard.md §5: what opens and closes is a transition both ways, so closing it halfway
  * continues from where it is. Radix unmounts at once unless an animation is running, hence
  * `leaving`, which moves nothing.
  */
@@ -773,7 +773,7 @@ html[data-locale-ready="false"] body {
 }
 
 /*
- * docs/ui-standard.md §5. `backwards` leaves no transform, so a fixed descendant keeps the viewport
+ * docs/design/ui-standard.md §5. `backwards` leaves no transform, so a fixed descendant keeps the viewport
  * as its containing block.
  */
 [data-enter] {
@@ -955,7 +955,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /*
- * docs/ui-standard.md §2: outside the layers, so no class of a caller makes a field smaller on touch.
+ * docs/design/ui-standard.md §2: outside the layers, so no class of a caller makes a field smaller on touch.
  * A title being edited is already larger.
  */
 @media (pointer: coarse) {

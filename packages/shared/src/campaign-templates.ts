@@ -3,7 +3,7 @@ import { CAMPAIGN_FIELD_MAX_LENGTH, type CampaignPublicFact } from "@hackos/shar
 /**
  * #1420: what each campaign template takes, without how it draws it. The render app adds the
  * composition to these same entries, so the API can check a piece without Chrome, HyperFrames
- * or the templates' HTML, and both sides always agree (docs/campaign-render.md § Templates).
+ * or the templates' HTML, and both sides always agree (docs/features/campaign-render.md § Templates).
  */
 export interface CampaignTemplateSpec {
   id: string;

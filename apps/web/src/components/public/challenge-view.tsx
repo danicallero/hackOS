@@ -31,7 +31,7 @@ export function prizeNames(value: unknown): string[] {
     .filter(Boolean);
 }
 
-/** docs/ui-standard.md §1; H45, H48 */
+/** docs/design/ui-standard.md §1; H45, H48 */
 export function ChallengeRecordHeader({
   title,
   enterprise,

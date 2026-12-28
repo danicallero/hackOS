@@ -25,7 +25,7 @@ export function assertBadgeScanTimestamp(
   }
 }
 
-/** H23/plan/07: neither the revoked nor the unknown error names personal data. */
+/** H23/docs/product/rules.md: neither the revoked nor the unknown error names personal data. */
 export async function resolveByBadge(
   db: Queryable,
   badgeId: string,
@@ -122,7 +122,7 @@ export async function pinBadgeAssignmentTime(
 }
 
 /**
- * H23, multi-edition plan §9: the released assignment may belong to a closed edition, hence
+ * H23, docs/features/editions.md §6: the released assignment may belong to a closed edition, hence
  * closed-edition writes are allowed for this insert.
  */
 export async function recordReleasedBadge(

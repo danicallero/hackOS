@@ -6,7 +6,7 @@ import { currentEventKey } from "../../lib/event-context.js";
 import { AppError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /**
- * Onboarding contract §5: eligibility is only the effective `helpdesk:offer` capability (the
+ * docs/features/onboarding.md: eligibility is only the effective `helpdesk:offer` capability (the
  * wildcard counts). Losing it never deletes rows, so the profile reappears unchanged when the
  * capability returns.
  */

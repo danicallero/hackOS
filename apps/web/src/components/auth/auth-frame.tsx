@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 /**
  * H1-H5: the card is anchored at one height so its title does not jump between steps of a flow: the
  * one that centres the sign-in card. Taller cards grow downwards.
- * Controls take the prominent height (docs/ui-standard.md §2).
+ * Controls take the prominent height (docs/design/ui-standard.md §2).
  */
 export function AuthFrame({
   access = false,

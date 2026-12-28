@@ -1032,7 +1032,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { token, name, surname, password } = req.body;
 
-      // H9: the row lock makes concurrent submits yield one winner (plan/07 §2).
+      // H9: the row lock makes concurrent submits yield one winner (docs/product/rules.md §2).
       const result = await withTransaction(async (client) => {
         const { invite, userLink, kind } = await loadRedeemableInvite(client, token);
         const email = invite ? invite.email : req.body.email?.trim().toLowerCase();

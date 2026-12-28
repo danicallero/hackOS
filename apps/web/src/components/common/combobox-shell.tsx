@@ -111,7 +111,7 @@ export interface ComboboxShellProps {
   children: React.ReactNode;
 }
 
-/** docs/design-web.md § Lists that open */
+/** docs/design/web.md § Lists that open */
 export function ComboboxShell({
   open,
   onOpenChange,

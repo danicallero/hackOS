@@ -6,7 +6,7 @@ import { emailTemplateExists, translateEmail, translateErrorCode } from "../../l
 
 /**
  * H52. `payload.vars` never chooses the language: it is `payload.language` when set, else
- * `users.language`, else "en" (plan/07 §2).
+ * `users.language`, else "en" (docs/product/rules.md §2).
  */
 
 export type { Language };

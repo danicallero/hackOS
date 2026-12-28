@@ -29,6 +29,11 @@ const isDevelopmentBuild = process.env.APP_VARIANT === "development";
  */
 const isPreviewApk = process.env.APP_VARIANT === "preview";
 
+/** Every `production*` profile. EAS sets both variables on its servers and in a `--local` build. */
+const isAndroidStoreBuild =
+  process.env.EAS_BUILD_PLATFORM === "android" &&
+  process.env.EAS_BUILD_PROFILE?.startsWith("production");
+
 type PluginEntry = NonNullable<ExpoConfig["plugins"]>[number];
 
 function withPreviewPackaging(plugin: PluginEntry): PluginEntry {
@@ -46,7 +51,7 @@ function withPreviewPackaging(plugin: PluginEntry): PluginEntry {
 }
 
 /**
- * Automated device runs only (`e2e/mobile`, docs/ui-testing.md): no test can tap past the
+ * Automated device runs only (`e2e/mobile`, docs/testing/ui-testing.md): no test can tap past the
  * dev launcher's server list.
  */
 const devClientDefaultLauncherUrl = process.env.DEV_CLIENT_DEFAULT_LAUNCHER_URL;
@@ -62,6 +67,11 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
         require("node:fs").existsSync(`${process.cwd()}/${configuredGoogleServicesFile}`)
       ? configuredGoogleServicesFile
       : undefined;
+  if (isAndroidStoreBuild && !googleServicesFile) {
+    throw new Error(
+      "A store build of Android without google-services.json gets no push notifications. Set GOOGLE_SERVICES_JSON to its absolute path (docs/mobile/release.md).",
+    );
+  }
 
   return {
     ...config,

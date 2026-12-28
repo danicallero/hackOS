@@ -36,7 +36,12 @@ export function queueProps(overrides: Partial<QueueLiveProps> = {}): QueueLivePr
     roomLocation: null,
     otherQueues: 0,
     url: "hackos://queue",
-    labels: queueLiveLabels("en", 0),
+    labels: queueLiveLabels("en", {
+      phase: "waiting",
+      position: 4,
+      otherQueues: 0,
+      letIn: false,
+    }),
     updatedAt: "2026-02-20T10:00:00.000Z",
     ...overrides,
   };

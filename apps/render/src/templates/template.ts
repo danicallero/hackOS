@@ -24,7 +24,7 @@ export interface CampaignTemplate extends CampaignTemplateSpec {
   durationSeconds: number;
   /** The moment a still is taken from, once every entrance has settled. */
   stillAtSeconds: number;
-  /** Made-up values the template lab opens with (docs/campaign-render.md § Template lab). */
+  /** Made-up values the template lab opens with (docs/features/campaign-render.md § Template lab). */
   sampleFields?: Readonly<Record<string, string>>;
   compose(input: TemplateInput): string;
 }

@@ -140,7 +140,7 @@ const base64Length = (bytes: number) => Math.ceil(bytes / 3) * 4;
 /** Cleaning an SVG writes it again, which can make it a little longer than what was uploaded. */
 const BRAND_FILE_MAX_BYTES = 2 * BRAND_FILE_MAX_MB * 1024 * 1024;
 
-/** What the render worker takes (docs/campaign-render.md § Render worker). */
+/** What the render worker takes (docs/features/campaign-render.md § Render worker). */
 export const campaignRenderJobSchema = z.strictObject({
   request: campaignRenderRequestSchema,
   /** The bytes of each image in base64, by the name the template gives it. */

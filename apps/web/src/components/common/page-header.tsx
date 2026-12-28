@@ -57,9 +57,9 @@ export function PageHeader({
   headingLevel?: 1 | 2;
   /** Narrow screens leave room for the sidebar trigger; public pages have none. */
   reserveNavigation?: boolean;
-  /** docs/ui-standard.md §3 */
+  /** docs/design/ui-standard.md §3 */
   count?: number;
-  /** The record's status, on the title's line after its last word (docs/ui-standard.md §3). */
+  /** The record's status, on the title's line after its last word (docs/design/ui-standard.md §3). */
   state?: React.ReactNode;
   /** A control that changes what the title names; a status goes in `state`. */
   titleControl?: React.ReactNode;
@@ -101,7 +101,7 @@ export function PageHeader({
   const underTitle =
     !leading &&
     cn("max-md:order-last max-md:basis-full", context && "md:pl-(--shell-trigger-room)");
-  // docs/ui-standard.md §1: beside an avatar or logo, the sidebar control and the way back crowd a
+  // docs/design/ui-standard.md §1: beside an avatar or logo, the sidebar control and the way back crowd a
   // phone's title row, so they form a bar above it, shared with the page's actions.
   const backRow = Boolean(leading && context);
   const titleBlock = cn(
@@ -154,7 +154,7 @@ export function PageHeader({
           reserveNavigation && leading && !backRow && "max-md:pl-(--shell-trigger-room)",
         )}
       >
-        {/* docs/ui-standard.md §1 */}
+        {/* docs/design/ui-standard.md §1 */}
         {leading && (
           <div data-slot="header-mark" className="shrink-0">
             {leading}
@@ -176,7 +176,7 @@ export function PageHeader({
               !leading && reserveNavigation && "max-md:pl-(--shell-trigger-room)",
             )}
           >
-            {/* docs/ui-standard.md §3: no page spends a row on the way back. */}
+            {/* docs/design/ui-standard.md §3: no page spends a row on the way back. */}
             {/* One group, so a long title wraps beside the arrow instead of dropping under it. */}
             <div
               className={cn(
@@ -253,7 +253,7 @@ export function PageHeader({
     </div>
   );
 
-  // docs/ui-standard.md §1
+  // docs/design/ui-standard.md §1
   return (
     <header
       {...sticky}

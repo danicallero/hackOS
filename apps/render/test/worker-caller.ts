@@ -1,6 +1,6 @@
 import type { CampaignRenderEvent, CampaignRenderRefusal } from "@hackos/shared/campaign-render";
 
-/** Reads a whole answer as docs/campaign-render.md tells the API to. */
+/** Reads a whole answer as docs/features/campaign-render.md tells the API to. */
 export async function readAnswer(response: Response): Promise<{
   events: CampaignRenderEvent[];
   file: Buffer;

@@ -28,7 +28,7 @@ import {
 } from "./internal.js";
 import type { ApplicationRow, ResponseRow } from "./types.js";
 
-/** plan/07 §2: the form row lock serializes capacity checks. */
+/** docs/product/rules.md §2: the form row lock serializes capacity checks. */
 async function lockApplication(
   client: pg.PoolClient,
   applicationId: number,
@@ -480,7 +480,7 @@ export async function reAccept(
       });
     }
 
-    // plan/07 §2: the same form lock as decide and revert.
+    // docs/product/rules.md §2: the same form lock as decide and revert.
     const app = await lockApplication(client, resp.application_id);
 
     if (app.capacity != null) {

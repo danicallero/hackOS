@@ -19,55 +19,12 @@ class LiveUpdateActionRecord : Record {
   @Field @Required val url: String = ""
 }
 
-class LiveUpdateSegmentRecord : Record {
-  @Field @Required val length: Double = 0.0
-
-  @Field val tone: String = "accent"
-}
-
 class LiveUpdateProgressRecord : Record {
   @Field @Required val value: Double = 0.0
 
-  @Field @Required val segments: List<LiveUpdateSegmentRecord> = emptyList()
+  @Field val tone: String = "accent"
 
-  @Field val tracker: String? = null
-
-  @Field val trackerTone: String? = null
-
-  @Field val endGlyph: String? = null
-
-  @Field val stops: List<Double>? = null
-
-  fun toProgress() = LiveUpdateProgress(
-    value = value.toInt(),
-    segments = segments.map { LiveUpdateSegment(it.length.toInt(), it.tone) },
-    tracker = tracker,
-    trackerTone = trackerTone,
-    endGlyph = endGlyph,
-    stops = stops.orEmpty().map { it.toInt() },
-  )
-}
-
-class LiveUpdateMetricRecord : Record {
-  @Field val caption: String? = null
-
-  @Field val value: String? = null
-
-  @Field val timer: String? = null
-
-  @Field val hero: Boolean = false
-
-  @Field val quiet: Boolean = false
-
-  @Field val tone: String? = null
-
-  fun toMetric() = LiveUpdateMetric(caption, value, timer, hero, quiet, tone)
-}
-
-class LiveUpdateFooterRecord : Record {
-  @Field val caption: String? = null
-
-  @Field @Required val countdownTo: Double = 0.0
+  fun toProgress() = LiveUpdateProgress(value.toInt(), tone)
 }
 
 class LiveUpdateCardRecord : Record {
@@ -75,31 +32,27 @@ class LiveUpdateCardRecord : Record {
 
   @Field val headerTrailing: String? = null
 
-  @Field @Required val lead: LiveUpdateMetricRecord = LiveUpdateMetricRecord()
+  @Field @Required val headline: String = ""
 
-  @Field val trail: LiveUpdateMetricRecord? = null
+  @Field val headlineTone: String? = null
+
+  @Field val unit: String? = null
 
   @Field val detail: String? = null
 
-  @Field val stats: List<LiveUpdateMetricRecord>? = null
+  @Field val detailTone: String? = null
 
-  @Field val trackLabels: List<String>? = null
-
-  @Field val currentStop: Double? = null
-
-  @Field val footer: LiveUpdateFooterRecord? = null
+  @Field val collapsed: String? = null
 
   fun toCard() = LiveUpdateCard(
     header = header,
     headerTrailing = headerTrailing,
-    lead = lead.toMetric(),
-    trail = trail?.toMetric(),
+    headline = headline,
+    headlineTone = headlineTone,
+    unit = unit,
     detail = detail,
-    stats = stats.orEmpty().map { it.toMetric() },
-    trackLabels = trackLabels.orEmpty(),
-    currentStop = currentStop?.toInt(),
-    footerCaption = footer?.caption,
-    footerCountdownTo = footer?.countdownTo?.toLong(),
+    detailTone = detailTone,
+    collapsedDetail = collapsed == "detail",
   )
 }
 

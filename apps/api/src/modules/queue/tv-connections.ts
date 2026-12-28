@@ -12,7 +12,7 @@ import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 /**
  * #934, #935: public, so nothing from notes, stars, timestamps or user ids leaves here.
  * The shared-cache TTL is the staleness bound for sharing changes, removals and edition
- * switches. docs/tv-screens.md § "Connections graph API".
+ * switches. docs/features/tv-screens.md § "Connections graph API".
  */
 
 /** Bounds chosen from the dense benchmark in test/queue/tv-connections.test.ts. */

@@ -16,7 +16,7 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { CHANGED_ELSEWHERE } from "./use-delivery-actions";
 
-/** Somebody has looked at the network, which hackOS could not (docs/campaigns/social-provider.md). */
+/** Somebody has looked at the network, which hackOS could not (docs/features/campaigns/social-provider.md). */
 export function ResolvePublication({
   delivery,
   publication,

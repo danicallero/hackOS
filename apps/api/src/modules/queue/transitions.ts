@@ -9,6 +9,7 @@ import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 
 import { isUniqueViolation } from "../../lib/db-errors.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { broadcast } from "../../lib/sse.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
@@ -133,7 +134,7 @@ async function roomMayCall(
  * higher number unless it cannot be called (H30). A no-show already lost its place when it was
  * sent to the end (H34).
  *
- * plan/07 §2: waits for the queue's waiting rows, in id order like `lockEntry`, instead of skipping
+ * docs/product/rules.md §2: waits for the queue's waiting rows, in id order like `lockEntry`, instead of skipping
  * locked ones: a transition elsewhere holds all of them, and skipping would report an empty queue.
  * The candidates are read afterwards so they include what that transition committed.
  *
@@ -393,6 +394,8 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
           type: "notify_enter",
         }),
       ),
+      // H31, H38: the Live Activity stops saying to wait at the door.
+      requestLiveActivitySync(),
     ]),
   );
   return entry;
@@ -656,7 +659,7 @@ export async function sendBackToWaiting(
   });
 }
 
-/** plan/07 §4 */
+/** docs/product/rules.md §4 */
 export async function requeue(
   entryId: number,
   actorId: number,

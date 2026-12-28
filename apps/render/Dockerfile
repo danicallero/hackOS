@@ -2,7 +2,7 @@
 #   docker build -f apps/render/Dockerfile -t hackos-render .
 #
 # Chrome and FFmpeg draw campaign pieces here, apart from the API. It holds no brand art:
-# the caller sends each edition's (docs/campaign-render.md § Render worker).
+# the caller sends each edition's (docs/features/campaign-render.md § Render worker).
 
 # Debian, not Alpine as the API: its Chromium and FFmpeg are the ones the templates are
 # checked with. The digest is the multi-architecture index of node:22-trixie-slim.
