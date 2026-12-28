@@ -14,7 +14,7 @@ import Animated, {
 import { useInk } from "@/components/form-ink";
 import { useColorScheme } from "@/components/useColorScheme";
 import { useLocale } from "@/lib/i18n";
-import { motion, radius, space, type } from "@/theme";
+import { MIN_TARGET, motion, radius, space, type } from "@/theme";
 
 const SHIMMER_MS = 1400;
 
@@ -126,6 +126,28 @@ export function SkeletonSection({ rows = 2, title = false }: { rows?: number; ti
       </View>
     </View>
   );
+}
+
+/** A list whose rows sit straight on the page: a face, and a line or two beside it. */
+export function SkeletonRows({ rows = 5 }: { rows?: number }) {
+  const ink = useInk();
+  return Array.from({ length: rows }, (_, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the rows are all alike and never move
+    <View key={index} style={{ alignItems: "center", flexDirection: "row", gap: space.lg }}>
+      <View
+        style={{
+          backgroundColor: ink.fill,
+          borderRadius: MIN_TARGET / 2,
+          height: MIN_TARGET,
+          width: MIN_TARGET,
+        }}
+      />
+      <View style={{ flex: 1, gap: space.sm }}>
+        <SkeletonBar width="64%" />
+        <SkeletonBar width="88%" />
+      </View>
+    </View>
+  ));
 }
 
 export function SkeletonProfileHeader({

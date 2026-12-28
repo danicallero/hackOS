@@ -277,7 +277,6 @@ erDiagram
 |---|---|---|
 | `enterprises` | A company in one edition. Next year it is a new row | sponsors |
 | `sponsors` | A representative | sponsors, invitations |
-| `enterprise_judges` | Nothing: unused, dropped in the next release (#2045) with the view `enterprise_judge_links` | Nobody |
 | `sponsor_stand_tags` | An NFC tag or printed QR of a stand | sponsors |
 | `sponsor_activities` | A company's talk. Without `schedule_id` it is a draft | sponsors |
 | `sponsor_slot_settings` | How many slots each company may take in an edition | sponsors |
@@ -289,10 +288,6 @@ erDiagram
 - **Who can judge for a company:** everyone in `sponsors`.
 - A company's own slot limit is `enterprises.slot_claim_limit`; empty means the
   edition's limit.
-
-| View | Answers |
-|---|---|
-| `enterprise_judge_links` | Nothing: unused, dropped with `enterprise_judges` (#2045) |
 
 Deep dives: [sponsors](./sponsors.md), [sponsor planning](./sponsor-planning.md).
 

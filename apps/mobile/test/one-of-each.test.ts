@@ -252,16 +252,17 @@ it("every face in a list is one size (H55)", () => {
   });
 });
 
-function overlappedFaces(tree: ts.SourceFile) {
+function overlappedTiles(tree: ts.SourceFile) {
   const text = tree.getText();
-  return /<PersonAvatar\b/.test(text) && /marginLeft:[^,}\n]*-(OVERLAP|space|\d)/.test(text)
+  return /<(PersonAvatar|Logo)\b|MaskedView/.test(text) &&
+    /marginLeft:[^,}\n]*-(OVERLAP|overlap|space|\d)/.test(text)
     ? 1
     : 0;
 }
 
-it("overlapping faces are AvatarStack (H55)", () => {
-  expect(countIn(["app", "components"], overlappedFaces)).toEqual({
-    "components/avatar-stack.tsx": 1,
+it("overlapping faces and logos are cut by OverlapStack (H48, H55)", () => {
+  expect(countIn(["app", "components"], overlappedTiles)).toEqual({
+    "components/overlap-stack.tsx": 1,
   });
 });
 
@@ -308,6 +309,8 @@ it("a row that picks from a menu is MenuRow (H55)", () => {
 
 it("a field keeps its name once filled: FieldRow (H55)", () => {
   expect(countIn(["app", "components"], countTags(tagged("InkTextInput")))).toEqual({
+    // Sign-in uses compact placeholder fields.
+    "components/auth-ui.tsx": 1,
     // FieldInput.
     "components/native-ui.tsx": 1,
     "components/search-field.tsx": 1,
@@ -449,7 +452,7 @@ it("a text or icon button is ActionButton or IconButton (H55)", () => {
   expect(countIn(["app", "components"], buttonsByHand)).toEqual({
     // AuthLink, legal links, a dismiss among them and the version that opens developer mode.
     "app/(auth)/sign-in.tsx": 3,
-    "components/auth-ui.tsx": 1,
+    "components/auth-ui.tsx": 2,
     "components/pending-removal-screen.tsx": 1,
     "components/licenses-screen.tsx": 1,
     // The reminder bell inside a row that is itself pressed.
@@ -469,6 +472,9 @@ it("a text or icon button is ActionButton or IconButton (H55)", () => {
     "components/date-time-field.tsx": 1,
     "components/search-field.tsx": 1,
     "components/profile-parts.tsx": 1,
+    // The minus beside each stretch: up to four share the inside of the ring, and `IconButton` is a
+    // square whose reach on every side would cover the minus above and below it.
+    "components/help-desk/availability-dial.tsx": 1,
     // Rows, tiles and disclosures.
     "components/challenge-detail.tsx": 1,
     "components/dynamic-form.tsx": 3,
@@ -504,12 +510,10 @@ function cardsByHand(tree: ts.SourceFile) {
 
 it("a card is Section (H55)", () => {
   expect(countIn(["app", "components"], cardsByHand)).toEqual({
-    // A dialog, the sign-in form, a hint over the dimmed page, a sticker of the album and a callout
-    // in running text.
+    // A dialog, the sign-in form, a hint over the dimmed page and a callout in running text.
     "components/alert-host.tsx": 1,
     "components/auth-ui.tsx": 1,
     "components/coach-mark.tsx": 1,
-    "components/company-album.tsx": 1,
     "components/markdown-text.tsx": 1,
     // Section itself and the tile of an icon on an empty state.
     "components/native-ui.tsx": 2,

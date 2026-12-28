@@ -33,6 +33,8 @@ export function notification(id: number, subject: string, overrides: object = {}
     sent_at: null,
     read_at: null,
     created_at: "2026-08-22T12:00:00.000Z",
+    actor: null,
+    about: null,
     ...overrides,
   };
 }
@@ -55,6 +57,7 @@ export function uncachedApi() {
 }
 
 jest.mock("expo-router", () => ({
+  Color: { ios: {}, android: {} },
   useNavigation: () => ({
     setOptions: (options: object) => Object.assign(mockNavOptions, options),
   }),
@@ -97,13 +100,14 @@ jest.mock("@/components/native-ui", () => {
   const Native = jest.requireActual("react-native");
   return {
     EmptyState: ({ title }: { title: string }) => ReactLib.createElement(Native.Text, null, title),
-    Section: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-    Separator: () => ReactLib.createElement(Native.View),
   };
 });
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/components/skeleton", () => ({
+  SkeletonGroup: () => null,
+  SkeletonRows: () => null,
+}));
 jest.mock("@/components/segmented-control", () => ({ SegmentedControl: () => null }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
@@ -142,17 +146,3 @@ jest.mock("@/lib/notification-events", () => ({
 }));
 jest.mock("@/lib/server-events", () => ({ subscribeToServerEvent: () => () => {} }));
 jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
-jest.mock("@/theme/colors", () => ({
-  colors: {
-    accent: "#007aff",
-    background: "#f5f5f7",
-    destructive: "#d00",
-    elevatedSurface: "#fff",
-    label: "#171717",
-    secondaryLabel: "#5f6368",
-    separator: "#d1d1d6",
-    surface: "#fff",
-    tertiaryLabel: "#7c7c80",
-    transparent: "transparent",
-  },
-}));

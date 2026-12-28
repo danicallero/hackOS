@@ -263,7 +263,7 @@ function SortableRow({
           >
             <SymbolView
               name="line.3.horizontal"
-              tintColor={ink.tertiaryLabel}
+              tintColor={ink.secondaryLabel}
               size={18}
               accessible={false}
             />

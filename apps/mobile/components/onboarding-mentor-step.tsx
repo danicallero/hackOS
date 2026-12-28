@@ -23,12 +23,7 @@ import { DetailRow, PROFILE_ROW_INSET } from "@/components/profile-parts";
 import { apiFetch } from "@/lib/api";
 import { apiMutation } from "@/lib/api-mutation";
 import type { DirectoryEntry } from "@/lib/directory";
-import {
-  type AvailabilityInterval,
-  type HelpTopic,
-  type MyHelperProfile,
-  overviewDays,
-} from "@/lib/help-desk";
+import type { AvailabilityInterval, HelpTopic, MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { publishMentorProfile } from "@/lib/mentor-profile";
@@ -84,7 +79,7 @@ async function saveAnswers(
  * already is keeps showing what they had until then.
  */
 export function MentorStep({ onDone }: { onDone: () => void }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const { me } = useMeContext();
   const decide = useDecide("mentor_profile", onDone);
   const optOut = useContext(PageContext)?.mentorOptOut;
@@ -217,11 +212,7 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
           />
           <Separator inset={PROFILE_ROW_INSET} />
           {draft.availability.length > 0 ? (
-            <AvailabilityOverview
-              days={overviewDays(draft.availability, language)}
-              intervals={draft.availability}
-              language={language}
-            />
+            <AvailabilityOverview intervals={draft.availability} />
           ) : (
             <DetailRow icon="calendar" label={t("helpSchedule")} value={t("mentorNoHours")} />
           )}
@@ -252,10 +243,7 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
         <AvailabilityEditor
           intervals={draft.availability}
           window={stored.suggestedInterval}
-          onSave={async (availability) => {
-            patch({ availability });
-            return true;
-          }}
+          onChange={(availability) => patch({ availability })}
         />
       </Section>
     </GuidePage>

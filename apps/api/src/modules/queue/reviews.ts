@@ -669,6 +669,7 @@ export async function sendReviewMessage(
       entryId,
       challengeId,
       repoId,
+      senderId: actorId,
       senderName,
       message,
       fixtureMarker: scope.fixtureMarker,

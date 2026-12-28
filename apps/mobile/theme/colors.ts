@@ -40,9 +40,29 @@ const STATE_TEXT = {
   interactive: pair("#0057b8", "#78b7ff"),
   success: pair("#1e6e32", "#30d158"),
   warning: pair("#a14a00", "#ff9f0a"),
-  destructive: pair("#c20012", "#ff6961"),
+  destructive: pair("#c20012", "#ff857e"),
   purple: pair("#7d2fa6", "#cf8bf7"),
 };
+
+function solid(hex: string): ColorSpec {
+  return { ios: () => hex, android: () => hex };
+}
+
+/**
+ * Solid colours that carry a white symbol or white text at 4.5:1, the same in both appearances.
+ * The base tones cannot: white on the system green and orange stops at 2.2:1.
+ */
+const FILLS = {
+  accentFill: solid("#0070e0"),
+  successFill: solid("#1f8637"),
+  warningFill: solid("#c25400"),
+  destructiveFill: solid("#d70015"),
+  purpleFill: solid("#a932c9"),
+  neutralFill: solid("#6c6c70"),
+};
+
+/** The only colours a tile or a badge with a white symbol takes. */
+export type FillToken = keyof typeof FILLS;
 
 /**
  * Android entries are resolved per access against the current scheme (memoized per scheme):
@@ -187,10 +207,8 @@ const SPECS = {
     android: () => schemeHex("#e8f2ff", "#102a43"),
   },
   onAccentSurface: STATE_TEXT.interactive,
-  success: {
-    ios: () => Color.ios.systemGreen,
-    android: () => schemeHex("#248a3d", "#30d158"),
-  },
+  /** Darker than the system green and orange, which stop at 2.0:1 on a light page. */
+  success: pair("#248a3d", "#30d158"),
   successText: STATE_TEXT.success,
   warningText: STATE_TEXT.warning,
   destructiveText: STATE_TEXT.destructive,
@@ -199,10 +217,7 @@ const SPECS = {
     android: () => schemeHex("#e8f7ed", "#10351c"),
   },
   onSuccessSurface: STATE_TEXT.success,
-  warning: {
-    ios: () => Color.ios.systemOrange,
-    android: () => schemeHex("#c25d00", "#ff9f0a"),
-  },
+  warning: pair("#c25d00", "#ff9f0a"),
   warningSurface: {
     ios: () => iosDynamic("#fff3e0", "#3b260c"),
     android: () => schemeHex("#fff3e0", "#3b260c"),
@@ -214,8 +229,7 @@ const SPECS = {
   },
   /** Destructive text that stays readable on a painted backdrop. */
   onBackdropDestructive: { ios: () => "#ffd9d6", android: () => "#ffd9d6" },
-  /** A solid red that carries white text, over any backdrop. */
-  destructiveFill: { ios: () => "#d70015", android: () => "#d70015" },
+  ...FILLS,
   /** The error toast's glass tint: red enough for white text, clear enough to stay glass. */
   destructiveGlassTint: {
     ios: () => "rgba(215, 0, 21, 0.62)",
@@ -227,8 +241,8 @@ const SPECS = {
   },
   onDestructiveSurface: STATE_TEXT.destructive,
   gold: {
-    ios: () => iosDynamic("#d99a00", "#ffd60a"),
-    android: () => schemeHex("#d99a00", "#ffd60a"),
+    ios: () => iosDynamic("#b38000", "#ffd60a"),
+    android: () => schemeHex("#b38000", "#ffd60a"),
   },
   goldSurface: {
     ios: () => iosDynamic("#fff8d6", "#332a05"),
@@ -247,16 +261,6 @@ const SPECS = {
     android: () => schemeHex("#f5ebff", "#2b1a3d"),
   },
   onPurpleSurface: STATE_TEXT.purple,
-  /** Settings-style icon tile behind a white glyph (profile link networks, #934). */
-  iconTile: {
-    ios: () => Color.ios.systemGray,
-    android: () => schemeHex("#8e8e93", "#8e8e93"),
-  },
-  onIconTile: {
-    // Fixed white: the tile is gray in both appearances.
-    ios: () => "#ffffff",
-    android: () => schemeHex("#ffffff", "#ffffff"),
-  },
   /** Text on the dark foot of a photo: white in both appearances. */
   onPhoto: {
     ios: () => "#ffffff",

@@ -726,6 +726,7 @@ export async function notifyTeamMessage(
     entryId: number;
     challengeId: number;
     repoId: number;
+    senderId: number;
     senderName: string;
     message: string;
     /** Marker already verified in the caller's scope check. */
@@ -757,6 +758,7 @@ export async function notifyTeamMessage(
       category: "queue",
       payload: {
         ...payload,
+        actorId: params.senderId,
         template: "queue.message",
         vars: {
           name: people.get(userId)?.name ?? "",

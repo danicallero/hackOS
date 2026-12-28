@@ -5,6 +5,14 @@ export const BLACK: Rgb = [0, 0, 0];
 export const WHITE: Rgb = [255, 255, 255];
 
 export function rgb(color: string): Rgb {
+  const short = color.match(/^#([\da-f])([\da-f])([\da-f])$/i);
+  if (short)
+    return rgb(
+      `#${short
+        .slice(1)
+        .map((digit) => digit + digit)
+        .join("")}`,
+    );
   const hex = color.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i);
   const channels = hex
     ? hex.slice(1).map((pair) => Number.parseInt(pair, 16))
