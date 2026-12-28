@@ -1,0 +1,46 @@
+# Edition brand
+
+The logos, characters, illustrations and partner logos that campaign pieces draw (#2138). Each
+edition has its own; none is copied when an edition is created, and none can be used in another.
+The art is not AGPL ([BRANDING.md](../BRANDING.md)), so it is never in the repo: the organization
+uploads it to hackOS.
+
+## Slots
+
+`packages/shared/src/brand.ts` lists the slots. Templates ask for a slot (`characters.emilia`), not
+for a file, so changing what is in it changes the pieces made from then on without a deploy. A slot
+has a width and a height because layouts are made for that shape. The drawings hackOS ships
+(`apps/render/art/`, the hackOS mark) belong to the templates and are not slots.
+
+A new slot is one line in `SHAPES`, with a file name that no other slot has.
+
+## What an upload must be
+
+- A PNG or an SVG up to 2 MB, told apart by its bytes. A JPEG has no transparency.
+- The proportions of its slot, within 2 %. A drawing of another shape needs transparent margins:
+  stretched or cropped, it would end up away from what the layout puts beside it.
+- A PNG is at least as wide as its slot. An SVG can have any size.
+
+A PNG is stored without the metadata of its editor. An SVG is written again by `cleanSvg`
+(`apps/api/src/modules/brand/svg.ts`) with only a list of drawing elements: scripts, events, links,
+animations and other documents are left out. An SVG is refused when it is not well formed, has no
+view box or measures, or loads something from outside the file. So is one with `@import` or a
+backslash in its styles, which could hide it: leaving its styles out would change the colors without
+anybody knowing.
+
+## API
+
+| Route | |
+|---|---|
+| `GET /api/brand/files` | What the viewed edition has |
+| `GET /api/brand/files/:slot` | The bytes, also with `?edition=` for an `<img>` |
+| `PUT /api/brand/files/:slot` | Upload or replace |
+| `DELETE /api/brand/files/:slot` | Leave the slot empty |
+
+All of them take `brand:manage`, which the Event Director role has by default (H8). A closed
+edition is read-only. Every change is audited with the slot and the SHA-256 of the file before and
+after (H53), and shows in the history of the event settings.
+
+Files are at `brand/<random id>` in private storage and `edition_brand_files` (migration `1068`)
+says which one each slot has. A new version never takes the address of the old one, which is deleted
+after the change is committed.

@@ -194,6 +194,16 @@ export const ERROR_REASONS = {
   EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
   /** 400: the email source is nested too deeply or has too many elements (H52). */
   EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
+  /** 404: the edition has no file in that slot of its brand (#2138). */
+  BRAND_FILE_NOT_FOUND: "brand_file_not_found",
+  /** 400: the bytes are not a PNG or an SVG that can be read (#2138). */
+  BRAND_FILE_UNSUPPORTED: "brand_file_unsupported",
+  /** 400: an SVG that loads something from outside it, or whose styles could (#2138). */
+  BRAND_FILE_REACHES_OUT: "brand_file_reaches_out",
+  /** 400: not the proportions of the slot, which are in `details` (#2138). */
+  BRAND_FILE_PROPORTIONS: "brand_file_proportions",
+  /** 400: a PNG smaller than the slot, whose size is in `details` (#2138). */
+  BRAND_FILE_TOO_SMALL: "brand_file_too_small",
   /** 404: no such campaign in the viewed edition (#1420). */
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
@@ -379,8 +389,9 @@ export function errorDetailsReason(details: unknown): string | null {
 export function errorDetailsValues(details: unknown): Record<string, string> {
   const values = (details ?? {}) as Record<string, unknown>;
   return Object.fromEntries(
-    ["maxMb", "maxFiles", "certificates", "variable"].flatMap((name) =>
-      ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
+    ["maxMb", "maxFiles", "certificates", "variable", "width", "height", "maxDays"].flatMap(
+      (name) =>
+        ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
     ),
   );
 }

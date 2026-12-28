@@ -33,7 +33,7 @@ export function campaignRequests(getApp: ReturnType<typeof useTestApp>) {
   return { call, createCampaign };
 }
 
-export async function auditRows(id: number, entityType = "campaign") {
+export async function auditRows(id: number | string, entityType = "campaign") {
   const { rows } = await pool.query(
     `SELECT actor_id, action, before, after, changed_fields FROM audit_log
       WHERE entity_type = $2 AND entity_id = $1 ORDER BY id`,

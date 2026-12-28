@@ -212,6 +212,7 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   discord_settings: [
     ...["discordServer", "discordSponsorRole", "discordOrganizerRole", "discordOrganizerFrom"],
   ],
+  brand_file: ["sha256"],
   help_topic: ["name", "names"],
   queue_group: ["display_name", "displayName"],
   sponsor_activity: ["title", "title_i18n"],

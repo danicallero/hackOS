@@ -887,6 +887,23 @@ Table discord_settings {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
+Table edition_brand_files {
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  event_key text [not null, default: `current_edition()`]
+  height "double precision" [not null]
+  mime_type text [not null]
+  sha256 text [not null]
+  size_bytes integer [not null]
+  slot text [not null]
+  storage_key text [unique, not null]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  width "double precision" [not null]
+
+  indexes {
+  (event_key, slot) [pk]
+  }
+}
+
 Table edition_participation {
   event_key text
   source text
@@ -2476,6 +2493,7 @@ Ref: discord_accounts.user_id > users.id
 Ref: discord_given_roles.event_key > editions.event_key
 Ref: discord_given_roles.user_id > users.id
 Ref: discord_settings.event_key > editions.event_key
+Ref: edition_brand_files.event_key > editions.event_key
 Ref: email_verification_tokens.enterprise_id > enterprises.id
 Ref: email_verification_tokens.user_id > users.id
 Ref: enterprise_invite_link_redemptions.link_id > enterprise_invite_links.id

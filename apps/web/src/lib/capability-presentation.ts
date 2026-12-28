@@ -177,6 +177,10 @@ const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey
     title: "capabilityDescriptionVenueManage",
     name: "capabilityNameVenueManage",
   },
+  [CAPABILITIES.BRAND_MANAGE]: {
+    title: "capabilityDescriptionBrandManage",
+    name: "capabilityNameBrandManage",
+  },
   [CAPABILITIES.WALLET_MANAGE]: {
     title: "capabilityDescriptionWalletManage",
     name: "capabilityNameWalletManage",
@@ -272,6 +276,7 @@ const CAPABILITY_GROUPS = [
     label: "workspaceEventSetup",
     capabilities: [
       CAPABILITIES.EVENT_MANAGE,
+      CAPABILITIES.BRAND_MANAGE,
       CAPABILITIES.WALLET_MANAGE,
       CAPABILITIES.STATISTICS_MANAGE,
     ],
