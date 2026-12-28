@@ -387,8 +387,9 @@ export function errorDetailsReason(details: unknown): string | null {
 export function errorDetailsValues(details: unknown): Record<string, string> {
   const values = (details ?? {}) as Record<string, unknown>;
   return Object.fromEntries(
-    ["maxMb", "maxFiles", "certificates", "variable"].flatMap((name) =>
-      ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
+    ["maxMb", "maxFiles", "certificates", "variable", "width", "height", "maxDays"].flatMap(
+      (name) =>
+        ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
     ),
   );
 }
