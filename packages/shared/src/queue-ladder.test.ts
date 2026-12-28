@@ -37,8 +37,6 @@ describe("hiddenPlacesText (H38)", () => {
   });
 });
 
-const none = { precalled: false, enterNotified: false };
-
 const entry = (id: number, position: number | null = null): QueueEntry => ({
   entryId: id,
   repoId: id,
@@ -55,8 +53,8 @@ describe("queue ladder (H29, H30, H31, H38)", () => {
   it("maps every queue_status to exactly one step", () => {
     for (const status of QUEUE_STATUSES) {
       for (const precalled of [false, true]) {
-        for (const enterNotified of [false, true]) {
-          const step = queueStepOf(status, { precalled, enterNotified });
+        for (const letIn of [false, true]) {
+          const step = queueStepOf({ status, precalled, letIn });
           expect(QUEUE_STEP_ORDER.filter((candidate) => candidate === step)).toHaveLength(1);
         }
       }
@@ -67,8 +65,8 @@ describe("queue ladder (H29, H30, H31, H38)", () => {
     const reached = new Set<QueueStep>();
     for (const status of QUEUE_STATUSES) {
       for (const precalled of [false, true]) {
-        for (const enterNotified of [false, true]) {
-          reached.add(queueStepOf(status, { precalled, enterNotified }));
+        for (const letIn of [false, true]) {
+          reached.add(queueStepOf({ status, precalled, letIn }));
         }
       }
     }
@@ -76,18 +74,18 @@ describe("queue ladder (H29, H30, H31, H38)", () => {
   });
 
   it("walks waiting, get ready, door, enter, presenting and done", () => {
-    expect(queueStepOf("waiting", none)).toBe("waiting");
-    expect(queueStepOf("waiting", { ...none, precalled: true })).toBe("getReady");
-    expect(queueStepOf("called", none)).toBe("goToDoor");
-    expect(queueStepOf("called", { ...none, enterNotified: true })).toBe("enterNow");
-    expect(queueStepOf("in_room", none)).toBe("presenting");
-    expect(queueStepOf("presenting", none)).toBe("presenting");
-    expect(queueStepOf("completed", none)).toBe("done");
+    expect(queueStepOf({ status: "waiting" })).toBe("waiting");
+    expect(queueStepOf({ status: "waiting", precalled: true })).toBe("getReady");
+    expect(queueStepOf({ status: "called" })).toBe("goToDoor");
+    expect(queueStepOf({ status: "called", letIn: true })).toBe("enterNow");
+    expect(queueStepOf({ status: "in_room" })).toBe("presenting");
+    expect(queueStepOf({ status: "presenting" })).toBe("presenting");
+    expect(queueStepOf({ status: "completed" })).toBe("done");
   });
 
   it("ignores stale pushes once the status has moved on", () => {
-    expect(queueStepOf("presenting", { precalled: true, enterNotified: true })).toBe("presenting");
-    expect(queueStepOf("completed", { precalled: true, enterNotified: true })).toBe("done");
+    expect(queueStepOf({ status: "presenting", precalled: true, letIn: true })).toBe("presenting");
+    expect(queueStepOf({ status: "completed", precalled: true, letIn: true })).toBe("done");
   });
 
   it("sorts the door first, then by position, judged teams last", () => {

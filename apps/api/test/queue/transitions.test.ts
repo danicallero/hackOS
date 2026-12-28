@@ -612,6 +612,40 @@ describe("notify_enter (H31)", () => {
     ]);
   });
 
+  it("answers who was told to get ready and to enter, also after a reload (H31, H38)", async () => {
+    const { challengeId, roomId } = await setup();
+    const member = await createUser();
+    const { repoId } = await createRepoWithTeam([member]);
+    const entryId = await enqueueRepo(challengeId, repoId, 1);
+    const mine = async () => {
+      const res = await app.inject({ url: "/api/queue/me", headers: asUser(member) });
+      const [entry] = res.json();
+      return [entry.status, entry.precalled, entry.letIn];
+    };
+    const act = async (url: string, as = operatorId) => {
+      const res = await app.inject({
+        method: "POST",
+        url,
+        headers: asUser(as),
+        payload: {},
+      });
+      expect(res.statusCode).toBe(200);
+      return mine();
+    };
+    expect(await mine()).toEqual(["waiting", false, false]);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE queue_entries SET precalled_at = now() WHERE id = $1`, [entryId]);
+    expect(await mine()).toEqual(["waiting", true, false]);
+
+    const entry = `/api/queue/entries/${entryId}`;
+    expect(await act(`/api/queue/rooms/${roomId}/call-next`)).toEqual(["called", false, false]);
+    expect(await act(`${entry}/notify-enter`)).toEqual(["called", false, true]);
+    // A reminder sends the team to the door again.
+    expect(await act(`${entry}/remind-waiting`)).toEqual(["called", false, false]);
+    expect(await act(`${entry}/notify-enter`)).toEqual(["called", false, true]);
+    expect(await act(`${entry}/bring-in`, judgeId)).toEqual(["in_room", false, false]);
+  });
+
   it("409 from waiting", async () => {
     const { challengeId } = await setup();
     const { repoId } = await createRepoWithTeam();
