@@ -2048,7 +2048,7 @@ export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
     requiredProp("id", "string", "dsPropTextFormId"),
     prop("label", "string", "dsPropTextFormLabel"),
     requiredProp("value", "string | null", "dsPropTextFormValue"),
-    requiredProp("onSave", "(next: string | null) => Promise<boolean>", "dsPropTextFormSave"),
+    requiredProp("onSave", "(next: string | null) => Promise<unknown>", "dsPropTextFormSave"),
     requiredProp("onClose", "(focusWithin: boolean) => void", "dsPropTextFormClose"),
     booleanProp("multiline", "dsPropTextFormMultiline"),
     booleanProp("required", "dsPropTextFormRequired"),

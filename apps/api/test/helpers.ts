@@ -50,7 +50,7 @@ export async function expectIdempotentReplay(
 /** Keeps the schema; inserts the default current edition and its default settings rows. */
 export async function truncateAll(): Promise<void> {
   resetStatement ??= await buildResetStatement();
-  await pool.query(resetStatement);
+  await resetTables(resetStatement);
   // As after a fresh install: one current edition that nobody has named. The editions trigger
   // seeds the six per-edition settings tables with id = 1.
   await pool.query(
@@ -78,6 +78,21 @@ export async function makeCurrentEdition(eventKey: string, name = eventKey): Pro
 }
 
 let resetStatement: string | undefined;
+
+const DEADLOCK_DETECTED = "40P01";
+
+/**
+ * `inject()` resolves before the `onResponse` hooks finish, so their reads can still hold some of
+ * the tables the reset locks. Postgres aborts one side of that cycle; the reset starts over.
+ */
+async function resetTables(statement: string, attempts = 5): Promise<void> {
+  try {
+    await pool.query(statement);
+  } catch (error) {
+    if (attempts === 1 || (error as { code?: string }).code !== DEADLOCK_DETECTED) throw error;
+    await resetTables(statement, attempts - 1);
+  }
+}
 
 /**
  * Empties only the tables a test wrote to: TRUNCATE rewrites the files of all of them, which took
