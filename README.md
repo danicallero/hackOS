@@ -1,123 +1,164 @@
 # hackOS
 
-hackOS runs the parts of a hackathon that usually end up spread across forms,
-spreadsheets, a check-in app and a judging tool. Applications, participant
-records, projects, badges, meals, judging rooms, announcements and venue
-screens all work from the same data.
+hackOS is the platform that runs [HackUDC](https://hackudc.com), the hackathon
+organized by [GPUL](https://gpul.org) in A Coruña. It covers the whole event
+from one place: applications, check-in, meals, schedule, help desk, projects,
+judging, sponsors and the screens at the venue.
 
-The project started with a practical goal: replace four disconnected tools
-without making event day depend on perfect Wi-Fi. It is built as a Fastify API,
-a Next.js web app and an Expo mobile app, with Postgres as the source of truth
-for all three.
+It is a web app, a mobile app for iOS and Android, and the API behind both, in
+Spanish, Galician and English. The first event it will run is HackUDC 2027,
+from February 26 to 28.
 
-## Where to go
+[Web app](https://os.hackudc.com) |
+[App Store](https://apps.apple.com/app/id6790912214) |
+[Google Play](https://play.google.com/store/apps/details?id=com.hackudc.os) |
+[Android APK](https://github.com/danicallero/hackOS/releases/tag/android-apk) |
+[Design system](https://os.hackudc.com/design-system) |
+[Documentation](docs/README.md)
 
-| You want to | Read |
+![A team being called to present: on the TV at the venue, on the team's phone and on the judges' screen](docs/images/cover.webp)
+
+## Contents
+
+- [What it does](#what-it-does)
+- [How it works](#how-it-works)
+- [Run it locally](#run-it-locally)
+- [Development](#development)
+- [Deployment](#deployment)
+- [Documentation](#documentation)
+- [Use it for your own event](#use-it-for-your-own-event)
+- [License](#license)
+
+## What it does
+
+In 2026 HackUDC needed six tools, and the same schedule and challenges had to
+be typed into several of them. hackOS replaces them with one database and one
+account per person.
+
+| In 2026 | In hackOS |
 |---|---|
-| Run it on your machine | [Run it locally](#run-it-locally) below |
-| Change code (people and coding agents) | [`AGENTS.md`](AGENTS.md), then [`CLAUDE.md`](CLAUDE.md) |
-| Know what the product must do | [`plan/historias-hackos.md`](plan/historias-hackos.md) (stories H1–H67) |
-| Know the rules that can never break | [`plan/07-datos-relevantes-ers.md`](plan/07-datos-relevantes-ers.md) |
-| Find the doc for a module, screen or system | [`docs/README.md`](docs/README.md) |
-| See every API route | `/documentation` on a running API |
-| Deploy or operate it | [`deploy/README.md`](deploy/README.md) |
+| Google Sheets | Schedule and run of show |
+| Directus | Public pages, venue screens and sponsors |
+| FastTrack | Queues, rooms and judging |
+| A separate staff app | Check-in, meals and attendance scanners |
+| Grafana | Statistics |
+| Devpost | Project submissions, gallery and winners |
 
-If two documents disagree, the user stories win.
+### Before the event
 
-## What it covers
+- **Applications.** Configurable forms, review with scores, duplicate
+  detection, waitlist, and decisions that stay hidden until they are sent.
+- **Confirmation and tickets.** Accepted people confirm their place before a
+  deadline and add the ticket to Apple Wallet or Google Wallet.
+- **Sponsors.** Each company has a portal for its profile, challenges, talks
+  and merchandise.
 
-Before the event, hackOS handles account verification, configurable application
-forms, review and acceptance, place confirmation, sponsor profiles, challenge
-publishing, schedules and project submissions. An account whose email is
-still unverified can sign in, browse its workspace and save preparation drafts,
-but event transactions—such as submitting an application, confirming a place,
-or changing event operations—require verification. Participants can follow
-their own application and project without getting access to the staff side of
-the system.
+### During the event
 
-At the venue, staff can accredit arrivals, assign or replace badges, record
-entries and exits, serve meals and scan attendance at activities. The mobile
-scanner keeps an encrypted local roster and a durable queue of pending scans,
-so a bad connection does not turn the door or meal line into a spreadsheet.
-The API still gives the final acknowledgment for every operation.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/scanner.webp" alt="Three phones with the scanner, at the door and at lunch"></td>
+    <td width="50%"><img src="docs/images/judging.webp" alt="The judging desk of a room and the TV with the teams at each door"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Check-in, meals and attendance.</b> Volunteers scan tickets and wristbands with their own phones. The scanner shows dietary needs and keeps working without a connection.</td>
+    <td valign="top"><b>Queues and judging.</b> The next team is called automatically, skipping any with a member in another room. Judges fill in the same sheet together, and teams see their position and estimated time.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/schedule.webp" alt="The schedule on the web and on a phone"></td>
+    <td><img src="docs/images/help-desk.webp" alt="Help requests on the web and on a phone"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Schedule.</b> The same schedule on the web, the app and the TVs, with reminders for the activities each person chooses.</td>
+    <td valign="top"><b>Help desk.</b> Participants describe the problem and where they are. Mentors who know the topic are notified and say when they are on their way.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/tv-control.webp" alt="The page that controls the TVs, next to a TV"></td>
+    <td><img src="docs/images/gallery.webp" alt="The project gallery"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Venue screens.</b> One page decides what every TV shows: rooms, schedule, sponsors, wifi or project activity.</td>
+    <td valign="top"><b>Projects.</b> Teams write and submit their project here. Submitted projects go to a gallery, and winners stay private until they are published.</td>
+  </tr>
+</table>
 
-Judging has its own explicit workflow: a team can be waiting, called, in the
-room, presenting or complete. Shared queues prevent the same team from being
-called into two rooms at once. Judges score together, operators can recover
-from no-shows and room pauses, participants see their position and estimated
-time, and the venue screens update over server-sent events.
+All the people, companies and projects in these images are made up.
 
-There is also an inbox and notification preference system, scheduled
-announcements, Apple and Google Wallet support, operational CSV exports, data
-export/deletion workflows and a queryable audit trail.
+### After the event
 
-## The three apps
+- Attendance certificates that anyone can verify, for participants with enough
+  hours.
+- Statistics, CSV exports, and personal data export and account deletion.
+- Accounts carry over to the next edition, and past projects stay online.
 
+## How it works
 
-| App                          | Who it is for                                 | Main jobs                                                                                                   |
-| ---------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [`apps/web`](apps/web)       | Participants, organizers, judges and sponsors | Applications, administration, projects, judging,        logistics dashboards, public schedule and TV screens |
-| [`apps/mobile`](apps/mobile) | Participants and on-site operators            | Schedule, queue status, passes, notifications, queue operations and offline-capable scanners                |
-| [`apps/api`](apps/api)       | Both clients and external consumers           | Authentication, domain rules, OpenAPI, background work, realtime streams and storage access                 |
+```mermaid
+flowchart TB
+    web["Web app and TVs<br/>Next.js"] <--> api
+    mobile["Mobile app and scanners<br/>Expo"] <--> api
+    api["API<br/>Fastify"] --> pg[("Postgres<br/>source of truth")]
+    api --> vk[("Valkey<br/>realtime and job queues")]
+    api --> s3[("MinIO<br/>files")]
+    worker["Worker<br/>email, reminders, scheduled jobs"] --> pg
+    worker --> vk
+    worker --> s3
+```
 
+| Part | Path | Built with |
+|---|---|---|
+| API and worker | [`apps/api`](apps/api) | Fastify 5, Zod, Better Auth, BullMQ, raw SQL on Postgres 17 |
+| Web app and TVs | [`apps/web`](apps/web) | Next.js 16, React 19, Tailwind CSS 4, shadcn/ui |
+| Mobile app | [`apps/mobile`](apps/mobile) | Expo Router, React Native, SQLite, native widgets and Wallet |
+| Shared contracts | [`packages/shared`](packages/shared) | Permission names, realtime events and rules used by every app |
+| Campaign images and videos | [`apps/render`](apps/render) | HyperFrames, from the command line |
 
-Navigation is additive. Everyone keeps their personal area, while workspaces
-and mobile tabs appear from the account's effective capabilities. A participant
-who is also judging does not need to switch roles, and a permission change can
-change the mobile navigation without a new build.
+These decisions explain most of the code:
 
-Public pages do not require an account. They expose the published schedule,
-challenges, sponsors and TV display, while operational streams and private
-project data stay behind authentication and contextual access checks.
+- **Postgres is the only source of truth.** Valkey can be emptied without
+  losing data: pending emails, notifications and retries are rows in Postgres.
+- **Access depends on permissions, never on role names.** Each role is a set of
+  permissions, and one account can hold several roles. The web and the app show
+  only the areas that person can use.
+- **One change at a time.** A queue transition locks its rows, so when two
+  judges press the same button, one of them wins and nobody is called twice.
+- **Scans can be repeated safely.** The phone saves each scan with an id before
+  sending it, and sends it again with the same id until the server answers. A
+  repeated request does not count a meal twice.
+- **Screens are told that something changed.** The API sends an event and each
+  screen asks again for the part it needs.
+- **Sensitive changes are audited** in the same transaction that makes them.
 
-## How it is put together
-
-- **API:** Fastify 5, TypeScript, Better Auth and Zod-backed route schemas.
-Those schemas generate the live OpenAPI documentation at `/documentation`.
-- **Web:** Next.js 16 App Router, React 19, Tailwind CSS v4 and shadcn/ui.
-- **Mobile:** Expo Router, React Native, Secure Store, SQLite, Expo
-Notifications and native Wallet integrations.
-- **Database:** Postgres 17 with parameterized raw SQL and versioned SQL
-migrations. There is no ORM.
-- **Background work and realtime:** BullMQ ticks and SSE fan-out use Valkey.
-Durable work, retries and dead-letter state remain in Postgres, so Valkey can
-be treated as ephemeral.
-- **Files and mail:** MinIO provides S3-compatible storage locally. Email uses
-  SMTP (Amazon SES can provide the production relay); local mail is caught by
-  Mailpit.
-- **Shared contracts:** [`packages/shared`](packages/shared) owns capability
-names, realtime event names and cross-client UI test identifiers.
-
-The API and worker use the same image in production. The API serves HTTP and
-SSE; the worker wakes up periodically to drain durable database-backed work
-such as email delivery, scheduled publishing, confirmation expiry and queue
-top-up. In development those workers run inside the API process.
-
-For the fuller system diagram and the reasoning behind these choices, read
-[`docs/architecture.md`](docs/architecture.md).
+[`docs/architecture.md`](docs/architecture.md) has the full picture, including
+how the API modules depend on each other.
 
 ## Run it locally
 
-You need Docker, Node 22 or newer, and pnpm 10.
+You need [Node.js](https://nodejs.org) 22 or newer,
+[pnpm](https://pnpm.io) 10 and [Docker](https://docs.docker.com/get-docker/).
 
 ```sh
+git clone https://github.com/danicallero/hackOS.git
+cd hackOS
 pnpm install
-pnpm infra:up     # Postgres, Valkey, MinIO and Mailpit in Docker
-pnpm migrate
-pnpm dev          # API and web on the host
+pnpm infra:up     # Postgres, Valkey, MinIO and Mailpit, in Docker
+pnpm migrate      # create the database tables
+pnpm dev          # API and web, with reload
 ```
 
-No environment file is needed for the first start. To change credentials or
-ports, copy [`.env.example`](.env.example) to `apps/api/.env` and edit only
-what you need.
+No environment file is needed. To change a port or a credential, copy
+[`.env.example`](.env.example) to `apps/api/.env` and edit what you need.
 
-| Service           | Address                                                                    |
-| ----------------- | -------------------------------------------------------------------------- |
-| Web app           | [http://localhost:3001](http://localhost:3001)                             |
-| API               | [http://localhost:3000](http://localhost:3000)                             |
-| API documentation | [http://localhost:3000/documentation](http://localhost:3000/documentation) |
-| Mailpit inbox     | [http://localhost:8025](http://localhost:8025)                             |
-| MinIO console     | [http://localhost:9001](http://localhost:9001)                             |
+| Service | Address |
+|---|---|
+| Web app | <http://localhost:3001> |
+| API | <http://localhost:3000> |
+| API reference | <http://localhost:3000/documentation> |
+| Email inbox (Mailpit) | <http://localhost:8025> |
+| File storage (MinIO) | <http://localhost:9001> |
+
+Local email never leaves your computer. Verification links and every other
+message arrive in Mailpit.
 
 ### Create the first administrator
 
@@ -142,136 +183,177 @@ change is written to the audit log. On a deployed host use
 
 ### Demo data
 
-Against a disposable local database:
+To work with something on the screen, fill a disposable local database with
+invented people, companies, applications, projects and rooms:
 
 ```sh
-pnpm --filter @hackos/api seed        # bootstrap admin role and user
-pnpm --filter @hackos/api seed:mock   # realistic people, companies, applications, projects, tickets
+pnpm --filter @hackos/api seed
+pnpm --filter @hackos/api seed:mock
 ```
 
-Details are in [`docs/ui-testing.md`](docs/ui-testing.md).
+These accounts have no password, so sign in with the administrator you created
+above. [`docs/ui-testing.md`](docs/ui-testing.md#demo-data-for-local-screenshots)
+explains what each command creates.
 
 ### Start the mobile app
 
-`pnpm dev` starts the API and web app only. Run Expo separately:
+`pnpm dev` does not start it. With the API running:
 
 ```sh
 cd apps/mobile
 EXPO_PUBLIC_API_URL=http://localhost:3000 pnpm start
 ```
 
-Then press `w`, `i` or `a` for web, iOS or Android. A phone cannot reach your
-computer through `localhost`; use the computer's LAN address. The camera, push
-notifications, encrypted scanner storage and Wallet passes need a development
-build or a real device. The complete setup is in
-[`docs/mobile-release.md`](docs/mobile-release.md).
+Without that variable the app talks to the production API. The address depends
+on where the app runs:
 
-## Everyday commands
+| Device | `EXPO_PUBLIC_API_URL` |
+|---|---|
+| iOS simulator | `http://localhost:3000` |
+| Android emulator | `http://10.0.2.2:3000` |
+| Physical phone, same network | `http://<your computer's IP>:3000` |
 
-```sh
-pnpm dev                              # API :3000 and web :3001
-pnpm dev:api                          # API only
-pnpm dev:web                          # web only
-pnpm build                            # build every workspace
-pnpm typecheck                        # API, web and mobile
+Camera, NFC, push notifications and Wallet need a development build, not Expo
+Go. [`docs/mobile-dev-setup.md`](docs/mobile-dev-setup.md) covers that setup.
 
-pnpm lint                             # Biome and repository guards
-pnpm design-system [entry…]            # print /design-system, the interface docs, as text
-pnpm design-system --search <text>     # list the entries that mention a text (in English)
-pnpm check:patterns                   # UI pattern guard
-pnpm check:motion                     # motion guard: tokens, curves, one way to animate
-pnpm check:architecture               # import cycles and layer order
-pnpm check:mocks                      # test mocks that point at missing files
-pnpm check:duplication                # blocks SonarCloud would count as duplicated
-pnpm --filter @hackos/api test        # API integration tests (needs pnpm infra:up)
-pnpm --filter @hackos/api test:serial test/<file>.test.ts   # one API test file
-pnpm --filter @hackos/web test        # web unit tests
-pnpm --filter @hackos/mobile test     # mobile Jest tests
-pnpm --filter @hackos/shared test     # shared contracts
-pnpm --filter @hackos/render test     # campaign render contract (no Chrome needed)
-pnpm test:ui:install                  # install Playwright browsers once
-pnpm test:ui                          # Playwright + fast native screen tests
-pnpm test:ui:native                   # Detox on a simulator or device
+### If something fails
 
-pnpm migrate                          # apply pending SQL migrations
-pnpm schema:dump                      # regenerate the schema ERD
-pnpm schema:check                     # compare a migrated DB with the checked-in ERD
-pnpm infra:down                       # stop local infrastructure
-```
+| Problem | Cause and solution |
+|---|---|
+| Every page of the web returns 404, or the log says `EMFILE` | Too many open files. Run `ulimit -n 65536` in that terminal and start again. |
+| `pnpm infra:up` says a port is in use | Another service has 5433, 6379, 9000, 9001, 1025 or 8025. Stop it, or change the port in [`docker-compose.yml`](docker-compose.yml) and `apps/api/.env`. |
+| The API cannot find a table or a column | A migration is missing. Run `pnpm migrate`. |
+| The app on a phone cannot connect | `localhost` is the phone itself. Use your computer's IP. |
 
-API tests run against real Postgres, Valkey, MinIO and Mailpit, in eight
-shards with their own databases. How the runner works, and how to point it at
-isolated services, is in [`docs/testing.md`](docs/testing.md). Load tests and
-the pre-event qualification run are in
-[`docs/big-event-readiness.md`](docs/big-event-readiness.md).
+## Development
 
-## Contributing
-
-- Read [`AGENTS.md`](AGENTS.md) first. It says what else to read for the area
-  you are touching, and applies to people and coding agents alike.
-- [`CLAUDE.md`](CLAUDE.md) lists the conventions every change follows:
-  capability-based permissions, audited mutations in the same transaction,
-  idempotent and row-locked state transitions, raw parameterized SQL,
-  es/gl/en copy, and which doc to update with which code.
-- Reference the story (`H29`) or the issue (`#934`) in every commit and PR.
-- Open every pull request as a draft against `staging` (development) or
-  `main` (production). Drafts run lint, contract tests and typecheck; marking
-  a PR ready runs the full test matrix.
-- Commits run a Husky pre-commit hook (`.husky/pre-commit`): Biome on the
-  staged files (`lint-staged`), `pnpm check:copy`, and, when the commit
-  includes a migration, `pnpm migrate` plus `schema:check` so a stale
-  `apps/api/db/schema.dbml` never reaches CI. The migration check needs the
-  local services (`pnpm infra:up`); if it fails, run `pnpm schema:dump` and
-  stage the file.
-- A change that alters a screen ships screenshots in a PR comment
-  ([`docs/ui-testing.md`](docs/ui-testing.md)).
-
-## Repository guide
+### Repository layout
 
 ```text
-apps/api/             Fastify routes, domain services, workers and migrations
-apps/web/             Next.js app, public site, operator workspaces and TVs
-apps/mobile/          Expo app, native integrations and offline scanner data
-packages/shared/      capability, event and cross-client contracts
-e2e/                  Playwright and Detox flows
-plan/                 normative user stories and hard invariants
-docs/                 how the current code works, one doc per topic
-deploy/               canonical Docker Compose runtime and host runbook
-.claude/              agent skills and lessons learned from corrections
+apps/api/          routes, domain rules, workers and SQL migrations
+apps/web/          web app, public pages and venue screens
+apps/mobile/       iOS and Android app, with the scanners
+apps/render/       campaign images and videos
+packages/shared/   what the API, web and mobile share
+e2e/               browser and device tests
+deploy/            Docker Compose runtime and operations guide
+docs/              how the code works, one document per topic
+plan/              what the product must do: user stories and invariants
 ```
 
-The backend is split by domain under `apps/api/src/modules`; the map of what
-each module owns is in [`docs/api-reference.md`](docs/api-reference.md). Web
-conventions and the component library are in
-[`apps/web/README.md`](apps/web/README.md), the mobile app in
-[`docs/mobile.md`](docs/mobile.md), and the design rules for every surface in
-[`docs/DESIGN.md`](docs/DESIGN.md).
+### Commands
+
+```sh
+pnpm dev                      # API on :3000 and web on :3001
+pnpm dev:api                  # only the API
+pnpm dev:web                  # only the web
+pnpm build                    # build every workspace
+pnpm typecheck                # API, web, mobile and render
+pnpm lint                     # Biome and every repository check
+pnpm lint:fix                 # format and fix what Biome can
+
+pnpm migrate                  # apply pending migrations
+pnpm schema:dump              # regenerate apps/api/db/schema.dbml
+pnpm schema:check             # compare the database with that file
+
+pnpm design-system            # list the interface documentation (web running)
+pnpm design-system button     # print one entry
+
+pnpm infra:down               # stop the local services
+```
+
+`pnpm lint` runs all the `check:*` scripts in [`package.json`](package.json).
+Each one can also run alone, for example `pnpm check:copy`.
+
+### Tests
+
+```sh
+pnpm --filter @hackos/api test                             # API, needs pnpm infra:up
+pnpm --filter @hackos/api test:serial test/<file>.test.ts  # one API file
+pnpm --filter @hackos/web test
+pnpm --filter @hackos/mobile test
+pnpm --filter @hackos/shared test
+pnpm --filter @hackos/render test
+pnpm test:ui:install                                       # browsers, only once
+pnpm test:ui:browser                                       # Playwright
+pnpm test:ui:native                                        # Detox, on a simulator or device
+```
+
+API tests use real Postgres, Valkey, MinIO and Mailpit, with separate databases
+for the tests. [`docs/testing.md`](docs/testing.md) describes every suite, and
+[`docs/big-event-readiness.md`](docs/big-event-readiness.md) the load tests.
+
+### Contributing
+
+1. Read [`AGENTS.md`](AGENTS.md). It says what to read for each area, for people
+   and coding agents alike. [`CLAUDE.md`](CLAUDE.md) has the conventions.
+2. Branch from `staging` and open a draft pull request against it. `main` is
+   production.
+3. Name the user story (`H29`) or the issue (`#934`) in commits and pull
+   requests.
+4. Update the tests and the documentation in the same change. If a screen
+   changes, add [screenshots](docs/ui-testing.md#screenshots-on-ui-prs).
+5. Mark the pull request as ready to run the full test suite.
+
+A pre-commit hook formats the staged files and checks the copy. If the commit
+has a migration, it also applies it to your local database, so `pnpm infra:up`
+must be running.
 
 ## Deployment
 
-Staging and production are separate Compose projects built from the same
-images: staging on an ARM64 host, production in a Linux/x86_64 LXC. Merging
-into `staging` or `main` builds only the affected API or web image; staging
-then deploys automatically and production is rolled out by an operator.
-Postgres, Valkey and MinIO stay on private networks, and migrations run under
-an advisory lock before the API starts.
+hackOS runs with Docker Compose from images published on GitHub Packages for
+ARM64 and x86-64.
 
-[`deploy/README.md`](deploy/README.md) is the runbook (CI/CD paths, secrets,
-health gates, rollback) and [`docs/env-vars.md`](docs/env-vars.md) the
-per-service environment checklist. Checks that still need real devices before
-a mobile release are tracked in
-[`docs/mobile-store-release.md`](docs/mobile-store-release.md#before-release).
+| Branch | Environment | What happens after a merge |
+|---|---|---|
+| `staging` | Staging | The affected images are built and deployed |
+| `main` | Production | The images are built and a release is published. The production host installs it within minutes |
+
+Database migrations run before the new version starts, and a failed deployment
+goes back to the previous one.
+
+- [`deploy/README.md`](deploy/README.md): installation, secrets, backups,
+  rollback and incidents (in Spanish).
+- [`docs/env-vars.md`](docs/env-vars.md): every variable of each service (in
+  Spanish).
+- [`docs/mobile-release.md`](docs/mobile-release.md): building and publishing
+  the mobile app.
+
+## Documentation
+
+| To | Read |
+|---|---|
+| Find the document for any topic | [`docs/README.md`](docs/README.md) |
+| Know what the product must do | [`plan/historias-hackos.md`](plan/historias-hackos.md), user stories H1 to H75 (in Spanish) |
+| Know the rules that can never break | [`plan/07-datos-relevantes-ers.md`](plan/07-datos-relevantes-ers.md) |
+| Understand the system | [`docs/architecture.md`](docs/architecture.md) |
+| Find what each API module does | [`docs/api-reference.md`](docs/api-reference.md) |
+| See every API route | `/documentation` on a running API |
+| Know where something is stored | [`docs/database-schema.md`](docs/database-schema.md) |
+| Design or change a screen | [Design system](https://os.hackudc.com/design-system) and [`docs/DESIGN.md`](docs/DESIGN.md) |
+| Work on the web or the mobile app | [`apps/web/README.md`](apps/web/README.md) and [`docs/mobile.md`](docs/mobile.md) |
+
+If two documents disagree, the user stories win.
+
+## Use it for your own event
+
+One installation serves one hackathon, with a separate edition for each year. To
+run it for another event:
+
+1. Follow [`deploy/README.md`](deploy/README.md) to install it with your own
+   domain, email server and secrets.
+2. Replace the HackUDC and GPUL names, logos and drawings.
+   [`BRANDING.md`](BRANDING.md) lists where each one is.
+3. To publish the mobile app, use your own Apple and Google accounts and
+   identifiers.
+4. Follow the terms of the license below. The AGPL requires you to offer the
+   source code of your version to the people who use it.
 
 ## License
 
-The source code is released under [AGPL-3.0-only](LICENSE.md).
+The source code is available under [AGPL-3.0-only](LICENSE.md).
 
-### What the license does not cover
-
-The AGPL applies to the code only. It does not cover the **HackUDC and GPUL
-brand and artwork**: the names and logos, the hexagon mark, the mascots
-(Emilia and the avatar set) and the illustrations. They are the property of
-GPUL, for and by HackUDC, with all rights reserved, and other events or
-deployments may not use them. A fork replaces them with its own before going
-live. [BRANDING.md](BRANDING.md) lists where each one lives and how the
-branding of a deployment is changed.
+The license does not cover the HackUDC and GPUL brand and artwork: the names,
+the logos, the hexagon mark, the mascots and the illustrations, including the
+images in this README. They belong to GPUL, all rights reserved, and other
+events may not use them. See [`BRANDING.md`](BRANDING.md).
