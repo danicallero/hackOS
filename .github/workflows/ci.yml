@@ -368,15 +368,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
 
-      - name: Cache Next.js build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/.next/cache
-          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/next.config.ts') }}
-          restore-keys: |
-            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-            next-build-${{ runner.os }}-
-
       # The same production build the nightly cross-engine run and the image serve
       # (`next build` + `next start`), compiled once per shard in the background
       # while Chromium installs. The dev server compiled every route on first hit.
@@ -563,10 +554,9 @@ jobs:
           file: apps/${{ matrix.image }}/Dockerfile
           platforms: linux/amd64
           push: false
-          cache-from: |
-            type=gha,scope=hackos-${{ matrix.image }}-amd64
-            type=gha,scope=pr-hackos-${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=pr-hackos-${{ matrix.image }}
+          # Reads what the post-merge build saved and saves nothing: only this pull request could
+          # read it back, and exporting it took longer than the build.
+          cache-from: type=gha,scope=hackos-${{ matrix.image }}-amd64
 
   container-test:
     name: memory collector container runtime

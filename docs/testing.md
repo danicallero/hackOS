@@ -152,7 +152,8 @@ build-tool config, `apps/web/public` or an unlisted file at an app's top level
 (`.github/scripts/classify-pr-build.sh`). Source changes under `apps/api/src`,
 `db`, `scripts`, `assets` and `apps/web/src` are compiled by the CI jobs (`tsup` in the
 migration upgrade check, `next build` in the browser shards) and by the post-merge
-`Build images` workflow. The two images build in parallel.
+`Build images` workflow. The two images build in parallel. They read the layers that
+`Build images` cached and save none of their own.
 
 ## CI path filtering
 

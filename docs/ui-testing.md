@@ -100,9 +100,8 @@ generates the route types and checks the same code once. Image builds never set 
 The dev server it replaced compiled every route on first request. Every shard uploads separate diagnostics, including the build and
 server logs; the aggregate `browser critical-flow smoke` check passes only when all
 shards pass. The config's worker default remains overridable with `E2E_WORKERS`.
-Each shard restores `~/.cache/ms-playwright` (keyed on the Playwright version)
-and `apps/web/.next/cache` so the browser download and incremental compilation are
-skipped when unchanged.
+Each shard restores `~/.cache/ms-playwright` (keyed on the Playwright version), so
+the browser download is skipped when unchanged.
 The subset includes
 the judging-room transition scenario, whose API read model and SSE connection
 are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
