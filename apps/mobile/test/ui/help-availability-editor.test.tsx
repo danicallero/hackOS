@@ -119,9 +119,10 @@ describe("the plan others read (H62, H63)", () => {
       <AvailabilityOverview intervals={[night]} now={Date.parse("2026-11-27T21:00:00.000Z")} />,
     );
     expect(screen.getByText(friday)).toBeTruthy();
-    expect(screen.getByText("11:00 PM – 11:59 PM")).toBeTruthy();
+    // Unbroken, so a line never ends inside a stretch.
+    expect(screen.getByText("11:00\u00a0PM\u00a0–\u00a011:59\u00a0PM")).toBeTruthy();
     expect(screen.getByText(saturday)).toBeTruthy();
-    expect(screen.getByText("12:00 AM – 02:00 AM")).toBeTruthy();
+    expect(screen.getByText("12:00\u00a0AM\u00a0–\u00a002:00\u00a0AM")).toBeTruthy();
     expect(screen.getAllByTestId("availability-now")).toHaveLength(1);
   });
 });

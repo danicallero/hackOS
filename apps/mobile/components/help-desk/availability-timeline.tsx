@@ -9,6 +9,8 @@ import { readingOf } from "./availability-dial";
 
 const LINE_HEIGHT = 40;
 const RIM = 4;
+/** A line breaks between two stretches, never inside one. */
+const unbroken = (hours: string) => hours.replaceAll(" ", "\u00a0");
 const share = (time: number) => `${(time / TURN) * 100}%` as const;
 
 function Hours({ from, to, style }: { from: number; to: number; style: ViewStyle }) {
@@ -70,7 +72,7 @@ export function AvailabilityOverview({
           >
             <AppText variant="headline">{item.label}</AppText>
             <AppText variant="body" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
-              {readingOf(item, language, t).join(", ")}
+              {readingOf(item, language, t).map(unbroken).join(", ")}
             </AppText>
           </View>
           <View>
