@@ -199,7 +199,11 @@ export function PagedTutorial({
                   : null),
               }}
             >
-              {step.example}
+              {step.grounded ? (
+                step.example
+              ) : (
+                <InkContext.Provider value={BACKDROP_INK}>{step.example}</InkContext.Provider>
+              )}
             </View>
             {step.after}
           </Animated.View>

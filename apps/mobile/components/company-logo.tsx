@@ -1,14 +1,17 @@
 import { Image } from "expo-image";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useApiImage, useFallbackFade } from "@/components/person-avatar";
 import { SymbolView } from "@/components/symbol";
-import { useColorScheme } from "@/components/useColorScheme";
 import { prefetchImageTint, useImageBleed } from "@/lib/image-tint";
 import { colors, radius } from "@/theme";
 
 const LOGO = 96;
+
+/** Every tile large enough for the album or a page has the same corners. */
+export const logoCorner = (size: number) =>
+  size >= 64 ? radius.sheet : Math.min(radius.control, Math.round(size * 0.27));
 
 /** Every company, everywhere (H44, H55). */
 export function Logo({
@@ -16,16 +19,20 @@ export function Logo({
   muted = false,
   size = LOGO,
   flat = false,
+  clear = 0,
+  art,
 }: {
   profile: { logoUrl: string | null; logoNegativeUrl?: string | null };
   muted?: boolean;
   size?: number;
   /** No shadow: a clipping parent would cut it. */
   flat?: boolean;
+  /** The least margin on each side, for a tile whose edge another one covers. */
+  clear?: number;
+  /** Drawn in place of a logo to load, for a company that is only an example. */
+  art?: ReactNode;
 }) {
-  const dark = useColorScheme() === "dark";
-  // The negative artwork is drawn for dark grounds.
-  const shown = dark && profile.logoNegativeUrl ? profile.logoNegativeUrl : profile.logoUrl;
+  const shown = profile.logoUrl;
   const photo = useApiImage(shown);
   const fallbackFade = useFallbackFade(photo.loaded);
   useEffect(() => prefetchImageTint(shown), [shown]);
@@ -33,11 +40,9 @@ export function Logo({
   const inset = useImageBleed(shown) ? 0.84 : 1;
   // A small tile keeps a thin margin so the logo is not shrunk to a speck.
   const large = size >= 64 && !flat;
-  const margin = large ? 28 : Math.round(size * 0.16);
-  const [ground, standIn] =
-    dark && profile.logoNegativeUrl
-      ? [colors.elevatedSurface, colors.secondaryLabel]
-      : [colors.accentText, colors.onLogoPlate];
+  const margin = Math.max(large ? 28 : Math.round(size * 0.16), clear * 2);
+  const ground = colors.accentText;
+  const standIn = colors.onLogoPlate;
   return (
     <View
       style={{
@@ -47,7 +52,7 @@ export function Logo({
           ? null
           : { borderColor: colors.separator, borderWidth: StyleSheet.hairlineWidth }),
         borderCurve: "continuous",
-        borderRadius: large ? radius.sheet : Math.min(radius.control, Math.round(size * 0.27)),
+        borderRadius: logoCorner(size),
         boxShadow: large ? "0 10px 28px rgba(0, 0, 0, 0.25)" : undefined,
         height: size,
         overflow: "hidden",
@@ -64,22 +69,26 @@ export function Logo({
           justifyContent: "center",
         }}
       >
-        {/* Under the logo, fading out as the logo dissolves in (H44). */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { alignItems: "center", justifyContent: "center" },
-            fallbackFade,
-          ]}
-        >
-          <SymbolView
-            name="building.2"
-            size={Math.round(size * 0.54)}
-            tintColor={standIn}
-            accessible={false}
-          />
-        </Animated.View>
+        {art ? (
+          <View style={{ opacity: muted ? 0.5 : 1 }}>{art}</View>
+        ) : (
+          // Under the logo, fading out as the logo dissolves in (H44).
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { alignItems: "center", justifyContent: "center" },
+              fallbackFade,
+            ]}
+          >
+            <SymbolView
+              name="building.2"
+              size={Math.round(size * 0.54)}
+              tintColor={standIn}
+              accessible={false}
+            />
+          </Animated.View>
+        )}
         {photo.props ? (
           <Image
             {...photo.props}

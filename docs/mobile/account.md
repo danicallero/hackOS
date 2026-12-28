@@ -87,8 +87,7 @@ decision and applies at once: turning it on first asks for confirmation with the
 (#934, #935), turning it off never asks, and a failure puts it back. Onboarding never opens this screen: it asks
 one question per page with the same pieces (see "Onboarding journey").
 
-The card keeps its layout and is edited in place, with no visible labels: headline, bio and
-where-to-find-you ([`design-mobile.md`](../design-mobile.md), "Fields without a
+The card keeps its layout and is edited in place, with no visible labels: headline, where-to-find-you and bio ([`design-mobile.md`](../design-mobile.md), "Fields without a
 label"), the account photo through
 `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
 stored by the upload itself (`?showOnProfile=true`), while the other edits stay
