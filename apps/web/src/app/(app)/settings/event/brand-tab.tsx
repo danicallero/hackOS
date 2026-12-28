@@ -55,8 +55,9 @@ export function BrandTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
   useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
   return (
     <SettingsSections>
-      <BrandColorsForm onDirtyChange={setColorsDirty} />
-      <BrandFiles onBusyChange={setFilesBusy} />
+      <BrandColorsForm onDirtyChange={setColorsDirty}>
+        <BrandFiles onBusyChange={setFilesBusy} />
+      </BrandColorsForm>
     </SettingsSections>
   );
 }
@@ -99,8 +100,8 @@ function BrandFiles({ onBusyChange }: { onBusyChange: (busy: boolean) => void })
     <>
       <div
         className={cn(
-          "space-y-3",
-          transfers.transfers.length > 0 && "sticky top-0 z-raised bg-background py-2",
+          "space-y-3 border-t pt-(--space-within-section)",
+          transfers.transfers.length > 0 && "sticky top-0 z-raised bg-background pb-2",
         )}
       >
         <UploadButton variant="outline" accept={BRAND_FILE_ACCEPT} onFiles={uploadMany} />

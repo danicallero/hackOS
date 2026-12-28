@@ -10,6 +10,7 @@ import {
 } from "@hackos/shared/brand-colors";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { useId, useState } from "react";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
@@ -22,7 +23,6 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { ConfigForm } from "./config-form";
 import { SettingsLoadState } from "./settings-load-state";
 import { useSettingsDraft } from "./use-settings-draft";
 
@@ -54,8 +54,14 @@ function clashesOf(draft: BrandColors): Map<BrandColor, BrandColor[]> {
   return clashes;
 }
 
-/** #2138 */
-export function BrandColorsForm({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+/** #2138. `children` go between the form and its save bar, whose space would move them. */
+export function BrandColorsForm({
+  onDirtyChange,
+  children,
+}: {
+  onDirtyChange: (dirty: boolean) => void;
+  children?: React.ReactNode;
+}) {
   const { t } = useLocale();
   const id = useId();
   const [pending, setPending] = useState(false);
@@ -94,63 +100,67 @@ export function BrandColorsForm({ onDirtyChange }: { onDirtyChange: (dirty: bool
 
   const clashes = clashesOf(draft ?? {});
   return (
-    <ConfigForm
-      onSubmit={submit}
-      pending={pending}
-      dirty={part.dirty}
-      disabled={part.invalid}
-      error={saveError}
-      onDiscard={() => {
-        clearSaveError();
-        part.discard();
-      }}
-    >
-      <AnnotatedSection title={t("brandColors")}>
-        {draft ? (
-          <RowGroup>
-            {BRAND_COLORS.map((color) => {
-              const others = clashes.get(color)?.map((other) => t(NAMES[other]));
-              return (
-                <FieldRow
-                  key={color}
-                  id={`${id}-${color}`}
-                  label={t(NAMES[color])}
-                  error={others && t("brandColorUnreadable", { names: others.join(", ") })}
-                >
-                  <Input
+    <>
+      <form id={id} onSubmit={submit} noValidate className="min-w-0">
+        <AnnotatedSection title={t("brandColors")}>
+          {draft ? (
+            <RowGroup>
+              {BRAND_COLORS.map((color) => {
+                const others = clashes.get(color)?.map((other) => t(NAMES[other]));
+                return (
+                  <FieldRow
+                    key={color}
                     id={`${id}-${color}`}
-                    type="color"
-                    className="w-20 p-1"
-                    disabled={pending}
-                    value={draft[color] ?? BRAND_COLOR_DEFAULTS[color]}
-                    onChange={(event) => {
-                      const { value } = event.target;
-                      update((colors) => ({ ...colors, [color]: value }));
-                    }}
-                  />
-                  {draft[color] && (
-                    <IconButton
-                      variant="ghost"
-                      label={t("brandColorReset", { name: t(NAMES[color]) })}
+                    label={t(NAMES[color])}
+                    error={others && t("brandColorUnreadable", { names: others.join(", ") })}
+                  >
+                    <Input
+                      id={`${id}-${color}`}
+                      type="color"
+                      className="w-20 p-1"
                       disabled={pending}
-                      onClick={() => {
-                        update((colors) => withoutColor(colors, color));
-                        document.getElementById(`${id}-${color}`)?.focus();
+                      value={draft[color] ?? BRAND_COLOR_DEFAULTS[color]}
+                      onChange={(event) => {
+                        const { value } = event.target;
+                        update((colors) => ({ ...colors, [color]: value }));
                       }}
-                    >
-                      <ArrowCounterClockwiseIcon aria-hidden="true" />
-                    </IconButton>
-                  )}
-                </FieldRow>
-              );
-            })}
-          </RowGroup>
-        ) : (
-          <SettingsLoadState error={error} errorKey="couldNotLoadBrandColors" onRetry={reload}>
-            <SkeletonRows rows={BRAND_COLORS.length} compact />
-          </SettingsLoadState>
-        )}
-      </AnnotatedSection>
-    </ConfigForm>
+                    />
+                    {draft[color] && (
+                      <IconButton
+                        variant="ghost"
+                        label={t("brandColorReset", { name: t(NAMES[color]) })}
+                        disabled={pending}
+                        onClick={() => {
+                          update((colors) => withoutColor(colors, color));
+                          document.getElementById(`${id}-${color}`)?.focus();
+                        }}
+                      >
+                        <ArrowCounterClockwiseIcon aria-hidden="true" />
+                      </IconButton>
+                    )}
+                  </FieldRow>
+                );
+              })}
+            </RowGroup>
+          ) : (
+            <SettingsLoadState error={error} errorKey="couldNotLoadBrandColors" onRetry={reload}>
+              <SkeletonRows rows={BRAND_COLORS.length} compact />
+            </SettingsLoadState>
+          )}
+        </AnnotatedSection>
+      </form>
+      {children}
+      <ContextualSaveBar
+        form={id}
+        dirty={part.dirty}
+        pending={pending}
+        disabled={part.invalid}
+        error={saveError}
+        onDiscard={() => {
+          clearSaveError();
+          part.discard();
+        }}
+      />
+    </>
   );
 }

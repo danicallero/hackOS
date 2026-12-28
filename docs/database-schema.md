@@ -566,6 +566,7 @@ erDiagram
 | `campaign_sends` | The only send a delivery can have, and why it stopped | campaigns; a worker |
 | `campaign_send_recipients` | One person of that send and what happened with their message, without name or address | campaigns; a worker |
 | `campaign_scheduled_sends` | A time chosen to send an email, with the number of people confirmed | campaigns; a worker |
+| `edition_brand_colors` | A color an edition chose for its brand; the templates have a default for the rest | brand |
 | `edition_brand_files` | The logo or drawing an edition has in one slot of its brand. The file is in private storage | brand |
 | `discord_settings` | The Discord server where an edition publishes, and which roles sponsors and organizers get there | campaigns |
 | `discord_accounts` | The Discord account of a person, proved by signing in there | campaigns |

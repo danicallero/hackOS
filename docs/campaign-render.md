@@ -48,11 +48,11 @@ Templates lay out each format on their own; nothing crops one image into the oth
 
 ## Brand library
 
-`apps/render/src/brand/hackudc-2027.ts` lists the HackUDC 2027 palette and typefaces, and the
-logos, characters and illustrations, each with a width and a height so a template keeps its
-proportions. The art is not AGPL ([BRANDING.md](../BRANDING.md)), so the library only points at
-what the repo already ships (Arvo, the mark, the standing Emilia); Inter comes from
-`@fontsource/inter`. The rest are the slots of the [edition's brand](./brand.md):
+`apps/render/src/brand/hackudc-2027.ts` lists the HackUDC 2027 typefaces, and the logos, characters
+and illustrations, each with a width and a height so a template keeps its proportions. The art is
+not AGPL ([BRANDING.md](../BRANDING.md)), so the library only points at what the repo already ships
+(Arvo, the mark, the standing Emilia); Inter comes from `@fontsource/inter`. The rest are the slots
+of the [edition's brand](./brand.md):
 
 - **On the servers** each edition uploads its files in its event settings, and the API sends the
   ones a piece uses with the piece. Which ones is in `campaignBrandSlots`
@@ -80,6 +80,11 @@ The files of HackUDC 2027 come from:
 every slot, with its proportions. The render tests check the repo files on every run. Templates
 reach the files through `BrandStage`, which copies the ones a composition uses next to its
 `index.html` and records the SHA-256 of each in the result, as `brand:<slot>` for an edition's.
+
+Colors come from the edition too. A template writes `shade("red")`, never a hex value, for a color
+that follows one of the brand's five; `apps/render/src/brand/shades.ts` lists the shades and how
+each is made. The color of a thing, such as the metal of a medal, stays in its template. In the
+command line, `--colors` takes them.
 
 Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
 `apps/render/art/` and the library names them with `repo(…)`.
