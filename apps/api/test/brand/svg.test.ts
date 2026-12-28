@@ -5,10 +5,13 @@ const XMLNS =
   'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ink="urn:ink"';
 const svg = (body: string, attributes = 'viewBox="0 0 20 10"') =>
   `<?xml version="1.0"?><!DOCTYPE svg><svg ${XMLNS} ${attributes}>${body}</svg>`;
-const cleaned = (body: string, attributes?: string) =>
-  cleanSvg(svg(body, attributes))?.bytes.toString();
+const written = (source: string) => {
+  const result = cleanSvg(source);
+  return "problem" in result ? result.problem : result.bytes.toString();
+};
+const cleaned = (body: string, attributes?: string) => written(svg(body, attributes));
 /** What is left between the root's tags. */
-const inside = (body: string) => cleaned(body)?.replace(/^<svg[^>]*>|<\/svg>$/g, "");
+const inside = (body: string) => cleaned(body).replace(/^<svg[^>]*>|<\/svg>$/g, "");
 
 describe("cleaning an SVG (#2138)", () => {
   it("leaves a drawing as it is", () => {
@@ -20,8 +23,8 @@ describe("cleaning an SVG (#2138)", () => {
   });
 
   it("gives the same bytes when it is cleaned again", () => {
-    const once = cleaned('<path d="M0 0\nh9" fill="red"/><style><![CDATA[a>b{}]]></style>') ?? "";
-    expect(cleanSvg(once)?.bytes.toString()).toBe(once);
+    const once = cleaned('<path d="M0 0\nh9" fill="red"/><style><![CDATA[a>b{}]]></style>');
+    expect(written(once)).toBe(once);
   });
 
   it.each([
@@ -39,28 +42,36 @@ describe("cleaning an SVG (#2138)", () => {
 
   it.each([
     'onload="alert(1)"',
-    'href="https://example.com/a.svg#b"',
-    'xlink:href="data:image/svg+xml;base64,AAAA"',
-    'fill="url(https://example.com/a)"',
-    'style="fill:url(//example.com)"',
-    'style="fill:u\\72l(//example.com)"',
     'ink:label="Someone"',
+    'data-name="Layer \\1"',
   ])("leaves out the attribute %s", (attribute) => {
     expect(inside(`<use id="a" ${attribute}/>`)).toBe('<use id="a"></use>');
   });
 
-  it("only keeps an image that is inside the file", () => {
+  it("keeps an image that is inside the file", () => {
     const own = '<image href="data:image/png;base64,iVBORw0="></image>';
     expect(inside(own)).toBe(own);
-    expect(inside('<image href="https://example.com/a.png"/>')).toBe("<image></image>");
   });
 
   it.each([
-    "@import 'https://example.com/a.css';",
-    "a{fill:url(//example.com)}",
-    "a{b:\\75rl(x)}",
-  ])("empties a style with %s", (css) =>
-    expect(inside(`<style>${css}</style>`)).toBe("<style></style>"));
+    '<use href="https://example.com/a.svg#b"/>',
+    '<use xlink:href="data:image/svg+xml;base64,AAAA"/>',
+    '<image href="https://example.com/a.png"/>',
+    '<path fill="url(https://example.com/a)"/>',
+    '<path style="fill:url(//example.com)"/>',
+    '<path style="fill:u\\72l(//example.com)"/>',
+    "<style>@import 'https://example.com/a.css';</style>",
+    "<style>a{fill:url(//example.com)}</style>",
+    "<style>a{b:\\75rl(x)}</style>",
+    "<style><style/>@import url(https://example.com/a.css);</style>",
+    "<style>@im<g/>port 'https://example.com/a.css';</style>",
+  ])("refuses one that reaches out with %s", (body) => {
+    expect(cleaned(body)).toBe("reaches_out");
+  });
+
+  it("keeps only the text of a style", () => {
+    expect(inside("<style>a{}<style>b{}</style><g/>c{}</style>")).toBe("<style>a{}c{}</style>");
+  });
 
   it("takes the size from its measures when it has no view box", () => {
     expect(cleanSvg(svg("", 'width="30px" height="15"'))).toMatchObject({ width: 30, height: 15 });
@@ -76,6 +87,6 @@ describe("cleaning an SVG (#2138)", () => {
     ["no namespace", '<svg viewBox="0 0 1 1"/>'],
     ["nothing", ""],
   ])("refuses one with %s", (_name, source) => {
-    expect(cleanSvg(source)).toBeNull();
+    expect(cleanSvg(source)).toEqual({ problem: "unreadable" });
   });
 });

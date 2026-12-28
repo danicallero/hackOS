@@ -80,7 +80,12 @@ async function readDrawing(bytes: Buffer): Promise<Drawing> {
     return { mimeType: "image/png", ...image };
   }
   const svg = cleanSvg(bytes.toString("utf8"));
-  if (!svg) throw unsupported();
+  if ("problem" in svg) {
+    if (svg.problem === "unreadable") throw unsupported();
+    throw new BadRequestError("The SVG loads something from outside it, or could", {
+      code: ERROR_REASONS.BRAND_FILE_REACHES_OUT,
+    });
+  }
   return { mimeType: "image/svg+xml", ...svg };
 }
 
