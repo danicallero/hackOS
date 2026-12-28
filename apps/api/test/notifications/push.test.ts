@@ -46,10 +46,10 @@ async function addPushToken(userId: number, token: string): Promise<void> {
   await pool.query(`INSERT INTO push_tokens (user_id, token) VALUES ($1, $2)`, [userId, token]);
 }
 
-async function deliveredQueuePush(template: string, vars: Record<string, string>) {
+async function deliveredPush(payload: Record<string, unknown>, category: string) {
   const userId = await createUser();
   await addPushToken(userId, "ExponentPushToken[queue]");
-  await enqueueOutbox(userId, "push", { template, vars }, "queue");
+  await enqueueOutbox(userId, "push", payload, category);
 
   const fetchMock = vi.fn(
     async () =>
@@ -67,6 +67,9 @@ async function deliveredQueuePush(template: string, vars: Record<string, string>
   if (!message) throw new Error("Expected one push message");
   return message;
 }
+
+const deliveredQueuePush = (template: string, vars: Record<string, string>) =>
+  deliveredPush({ template, vars }, "queue");
 
 describe("push channel", () => {
   it("sends one batched Expo request to all of the user's tokens", async () => {
@@ -155,18 +158,21 @@ describe("push channel", () => {
     });
   });
 
-  it("includes category and template in the push data payload for client-side routing", async () => {
-    const message = await deliveredQueuePush("queue.called", {
-      roomName: "Sala 1",
-      teamName: "Rocket",
-      challengeName: "General",
-    });
-    expect(message.data).toMatchObject({
+  it("sends the ids a tap needs, wherever the sender put them (H51)", async () => {
+    const message = await deliveredPush(
+      {
+        template: "queue.called",
+        roomId: 3,
+        roomName: "A2.1",
+        vars: { challengeId: 7, roomName: "A2.1", teamName: "Rocket", challengeName: "General" },
+      },
+      "queue",
+    );
+    expect(message.data).toEqual({
       category: "queue",
       template: "queue.called",
-      roomName: "Sala 1",
-      teamName: "Rocket",
-      challengeName: "General",
+      roomId: 3,
+      challengeId: 7,
     });
     expect(message).toMatchObject({
       priority: "high",
@@ -174,6 +180,28 @@ describe("push channel", () => {
       sound: "default",
       // #966: wakes a backgrounded iOS app to refresh its Live Activity.
       _contentAvailable: true,
+    });
+  });
+
+  it("never sends out the links that confirm or give up a spot (H51)", async () => {
+    const message = await deliveredPush(
+      {
+        template: "application.decision",
+        applicationId: 5,
+        recipient: "ada@example.test",
+        vars: {
+          name: "Ada",
+          decision: "accepted",
+          decisionDetails: "https://hackos.test/applications/confirm#token=secret",
+          confirmationExpiresAt: "2026-12-01T10:00:00.000Z",
+        },
+      },
+      "application",
+    );
+    expect(message.data).toEqual({
+      category: "application",
+      template: "application.decision",
+      applicationId: 5,
     });
   });
 

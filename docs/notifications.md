@@ -253,6 +253,11 @@ The route accepts `Idempotency-Key`, so a client retry replays the state change
 without creating another set of notification rows. Batch re-accept uses the
 same contract for the whole request.
 
+A push's `data` holds its category, its template and the ids that `notificationIds`
+(`packages/shared/src/notification-destinations.ts`) reads from the payload, never its
+`vars`: the data goes through Expo, Apple and Google, and an acceptance's vars hold the
+links that confirm or give up a spot. A new destination adds its id to that list.
+
 Push batches are sent to every current token for the user. A batch is marked
 `sent` when at least one Expo ticket succeeds; that only means Expo accepted
 the message, not that FCM/APNs delivered it to the device. A batch with no

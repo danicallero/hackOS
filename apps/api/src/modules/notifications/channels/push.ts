@@ -1,4 +1,5 @@
 import { isLiveActivityPushCategory } from "@hackos/shared/live-activities";
+import { notificationIds } from "@hackos/shared/notification-destinations";
 import { config } from "../../../config.js";
 import { pool, type Queryable } from "../../../db/pool.js";
 import { QUEUE_CATEGORY, QUEUE_STAFF_CATEGORY } from "../service.js";
@@ -114,8 +115,9 @@ function buildMessages(
   payload: EmailPayload,
   category: string | undefined,
 ): ExpoPushMessage[] {
-  // The mobile app routes a tap and refetches from these without guessing from the vars shape.
-  const data = { ...(payload.vars ?? {}), category, template: payload.template };
+  // H51: push data goes through Expo, Apple and Google, and an acceptance's vars hold the links that
+  // confirm or give up a spot.
+  const data = { ...notificationIds(payload), category, template: payload.template };
   const timeSensitive =
     category === QUEUE_CATEGORY || category === QUEUE_STAFF_CATEGORY
       ? {
