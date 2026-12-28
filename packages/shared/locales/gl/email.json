@@ -270,5 +270,11 @@
         "body": "Tes actividades sen responder."
       }
     }
+  },
+  "discord": {
+    "roleCommand": "Consegue o teu rol de sponsor ou organizador",
+    "roleAnswer": "Entra en hackOS e vincula a túa conta de Discord para conseguir o teu rol.",
+    "openHackos": "Abrir hackOS",
+    "rolesClosed": "Este evento non está a dar roles agora mesmo."
   }
 }

@@ -36,6 +36,15 @@ const overwrite = z.object({ id, allow: z.string(), deny: z.string() });
 
 export const discordAnswers = {
   me: z.object({ id, username: z.string() }),
+  application: z.object({
+    id,
+    verify_key: z.string(),
+    redirect_uris: z
+      .array(z.string())
+      .nullish()
+      .transform((list) => list ?? []),
+    interactions_endpoint_url: z.string().nullish(),
+  }),
   servers: z.array(z.object({ id, name: z.string() })),
   channels: z.array(
     z.object({
@@ -139,6 +148,7 @@ export function createDiscordApi(settings: DiscordSettings) {
           authorization: `Bot ${settings.token}`,
           accept: "application/json",
           "user-agent": `DiscordBot (${settings.webUrl}, 1)`,
+          ...(typeof request.body === "string" && { "content-type": "application/json" }),
         },
         secret: settings.token,
       });
@@ -148,6 +158,7 @@ export function createDiscordApi(settings: DiscordSettings) {
       throw new SocialProviderError(code);
     }
     if (answer.status >= 200 && answer.status < 300) return answer;
+    if (answer.status === 404 && request.method === "DELETE") return answer;
     logFailure(operation, `HTTP ${answer.status}`);
     throw refusal(answer, whenUnanswered);
   }
@@ -164,13 +175,25 @@ export function createDiscordApi(settings: DiscordSettings) {
     throw new SocialProviderError(otherwise);
   }
 
+  const timeoutMs = settings.callTimeoutMs ?? CALL_TIMEOUT_MS;
+
   return {
     async read<T>(operation: string, schema: z.ZodType<T>, path: string): Promise<T> {
-      const timeoutMs = settings.callTimeoutMs ?? CALL_TIMEOUT_MS;
       const answer = await ask(operation, "provider_unavailable", {
         ...{ method: "GET", path, timeoutMs },
       });
       return understood(operation, schema, answer, "provider_unavailable");
+    },
+
+    /** For what ends the same when it is asked twice. */
+    async change(operation: string, method: "PUT" | "PATCH", path: string, body = {}) {
+      const change = { method, path, body: JSON.stringify(body), timeoutMs };
+      await ask(operation, "provider_unavailable", change);
+    },
+
+    /** What is already gone counts as removed. */
+    async remove(operation: string, path: string): Promise<void> {
+      await ask(operation, "provider_unavailable", { method: "DELETE", path, timeoutMs });
     },
 
     async create(path: string, body: FormData): Promise<{ id: string }> {

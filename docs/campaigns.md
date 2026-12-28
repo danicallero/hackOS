@@ -941,6 +941,8 @@ Request and response shapes are in `/documentation`.
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
 | `discord_server_not_chosen` | 503 | The edition has not chosen its Discord server |
 | `discord_server_unknown` | 400 | The bot is not in that Discord server |
+| `discord_roles_refused` | 400 | The bot cannot give one of those roles, it is the same for both, or something is still missing |
+| `discord_cannot_reach` | 400 | Discord got no good answer from the public address of hackOS |
 | `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
 
 ## Social channels

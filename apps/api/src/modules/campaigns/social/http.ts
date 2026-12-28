@@ -9,7 +9,7 @@ export class NotSentError extends Error {}
 export class NoAnswerError extends Error {}
 
 export interface ProviderRequest {
-  method: "GET" | "POST" | "PUT";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
   headers: Record<string, string>;
   body?: string | Readable | FormData;

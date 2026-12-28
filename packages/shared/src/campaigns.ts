@@ -730,4 +730,55 @@ export interface DiscordServerSettings {
     /** The ones it is in. */
     servers: { id: string; name: string }[];
   } | null;
+  roles: DiscordRoleSettings;
+  /** Of the server that is saved. Null without one or if the bot is not there. */
+  roleOptions: {
+    roles: DiscordRoleOption[];
+    /** The roles of hackOS that can make somebody an organizer. */
+    organizerFrom: { id: number; name: string }[];
+    /** Only while the bot cannot manage roles: invites it again with that permission too. */
+    inviteUrl: string | null;
+    /** `DISCORD_CLIENT_SECRET` is not set. */
+    needsSecret: boolean;
+    /** The address that Discord's portal does not have yet, or null when it has it. */
+    missingRedirect: string | null;
+  } | null;
+}
+
+export type DiscordRoleKind = "sponsor" | "organizer";
+
+/** Which role of the server each one gets (H43). Null while hackOS does not give it. */
+export interface DiscordRoleSettings {
+  sponsorRoleId: string | null;
+  organizerRoleId: string | null;
+  /** Holding one of these roles of hackOS (H8) makes somebody an organizer in Discord. */
+  organizerFrom: number[];
+}
+
+export interface DiscordRoleOption {
+  id: string;
+  name: string;
+  /**
+   * Why hackOS does not give it: it is above the one of the bot, or it can do everything. A
+   * `powerful` one can manage part of the server, so only organizers get it.
+   */
+  problem: "above_bot" | "administrator" | "powerful" | null;
+}
+
+export const canGiveDiscordRole = (
+  { problem }: Pick<DiscordRoleOption, "problem">,
+  kind: DiscordRoleKind,
+): boolean => problem === null || (kind === "organizer" && problem === "powerful");
+
+/** Somebody's Discord account and the roles that correspond to them in the edition's server (H43). */
+export interface DiscordAccountStatus {
+  /** False while the edition gives no roles. */
+  isAvailable: boolean;
+  /** Null while they have not linked one. */
+  username: string | null;
+  roles: {
+    kind: DiscordRoleKind;
+    /** `outside`: they are not in the server. `pending`: Discord could not, and hackOS tries again. */
+    status: "given" | "pending" | "outside";
+  }[];
 }
