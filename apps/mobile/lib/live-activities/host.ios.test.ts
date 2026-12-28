@@ -169,17 +169,17 @@ describe("iOS Live Activity host (#966)", () => {
         name: "Keynote",
         category: "talk",
         location: null,
-        startsAt: "2026-10-11T10:01:00.000Z",
+        startsAt: "2026-10-11T10:05:00.000Z",
         endsAt: "2026-10-11T11:00:00.000Z",
         url: "hackos://schedule/21",
-        labels: attendeeActivityLiveLabels("en", "2026-10-11T10:01:00.000Z", "Europe/Madrid"),
+        labels: attendeeActivityLiveLabels("en", "2026-10-11T10:05:00.000Z", "Europe/Madrid"),
         updatedAt: "2026-10-11T10:00:00.000Z",
       };
       const item = { kind: "attendee_activity" as const, subject: "schedule:21" };
       const id = await liveActivityHost.start({ ...item, props: attendee }, null);
       // The start minus the leeway iOS adds before marking it stale.
       expect((mockAttendeeStart.mock.calls[0]![2] as Date).toISOString()).toBe(
-        "2026-10-11T10:00:00.000Z",
+        "2026-10-11T10:04:00.000Z",
       );
       expect(id).toBeTruthy();
     } finally {

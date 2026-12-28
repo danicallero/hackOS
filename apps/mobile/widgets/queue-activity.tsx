@@ -49,22 +49,23 @@ export const QueueActivityLayout = withLiveActivityKit(
     const minutes = whole(props.etaMinutes);
     const place = labels.place ?? (position === null ? null : `#${position}`);
 
-    // The same words as `queueWaitText`, which this runtime cannot import. The spaces before the
-    // units are thin.
+    // The same words as `queueWaitText`, which this runtime cannot import. The space before a unit is
+    // a sixth of an em, as wide as the countdown's.
     const hours = minutes === null ? 0 : Math.floor(minutes / 60);
     const rest = minutes === null ? 0 : minutes % 60;
-    const duration = [hours && `${hours}\u2009h`, rest && `${rest}\u2009min`]
+    const duration = [hours && `${hours}\u2006h`, rest && `${rest}\u2006min`]
       .filter(Boolean)
       .join(" ");
     const long = minutes !== null && minutes > 180;
     const longWait = long ? labels.longWait : undefined;
-    const waitWords = minutes === null ? labels.estimating : minutes === 0 ? labels.soon : longWait;
+    const waitWords =
+      minutes === null ? labels.estimating : minutes === 0 ? labels.soon : undefined;
     const waitLine = (accent: string | null) =>
       waitWords || !duration
         ? kit.line(waitWords)
         : kit.around(
-            (hours ? (labels.aboutHours ?? labels.about) : labels.about) ?? "~{time}",
-            kit.semibold(duration, 15, accent),
+            longWait ?? (hours ? (labels.aboutHours ?? labels.about) : labels.about) ?? "~{time}",
+            kit.semibold(longWait ? "3\u2006h" : duration, 15, accent, 1),
             { size: 15 },
           );
 
@@ -181,7 +182,7 @@ export const QueueActivityLayout = withLiveActivityKit(
         {kit.semibold(name, 14, watchAccent)}
       </HStack>
     );
-    const figured = Boolean(duration) && (long || !waitWords);
+    const figured = Boolean(duration) && !waitWords;
     const watchWaiting = watchRow(
       <>
         {kit.big(headline, null, 17, figured ? 2 : 1)}
@@ -204,11 +205,13 @@ export const QueueActivityLayout = withLiveActivityKit(
     const white = go ? "#FFFFFF" : null;
     const watchRoom = watchRow(
       <>
-        {room ? kit.line(called ? labels.goTo : headline, white) : null}
+        {room && called ? kit.line(labels.goTo, white) : null}
+        {room && !called ? kit.line(headline, null, 1, 13) : null}
         {kit.big(destination, white, roomSize, longRoom ? 2 : 1)}
         {longRoom ? null : kit.line(props.roomLocation, white)}
       </>,
-      kit.glyph(symbol, 34, white),
+      // In the room, the sentence needs the whole width of a 40 mm watch.
+      called ? kit.glyph(symbol, 34, white) : null,
     );
 
     // A name past the slot becomes a code a person can match to the door: "Aula Magna 3.0" -> "AM3.0",
@@ -247,7 +250,7 @@ export const QueueActivityLayout = withLiveActivityKit(
             {position !== null && position < 100 ? kit.digits(String(position), 11) : null}
           </ZStack>
         ),
-      expandedLeading: kit.islandSide(glyph(18), "leading"),
+      expandedLeading: kit.islandMark(glyph(18)),
       expandedTrailing: <Text> </Text>,
       expandedBottom: card(
         called

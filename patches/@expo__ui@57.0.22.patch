@@ -1,5 +1,5 @@
 diff --git a/build/swift-ui/Text/index.d.ts b/build/swift-ui/Text/index.d.ts
-index a8843b7..e195cfc 100644
+index a8843b7..feff624 100644
 --- a/build/swift-ui/Text/index.d.ts
 +++ b/build/swift-ui/Text/index.d.ts
 @@ -41,6 +41,15 @@ export interface TextProps extends CommonViewModifierProps {
@@ -10,7 +10,7 @@ index a8843b7..e195cfc 100644
 +     * Live countdown: `2 h 34 min`, `1 h 5 min`, `34 min`; `4:05` in the last five minutes; `48 s`
 +     * under a minute; `4 min` / `<1 min` in Always-On. Size defaults to 12; weight defaults to
 +     * semibold; `short` is the compact island form: under an hour the number stands over `min`
-+     * (`41`, `<1` under a minute, then the bare seconds 30, 29, 28… in the last half minute). (hackOS patch, #966)
++     * (`41`, `<1` under a minute), then the seconds over `s` in the last half minute. (hackOS patch, #966)
 +     */
 +    compactCountdown?: 'full' | 'short' | 'long';
 +    compactCountdownSize?: number;
@@ -19,8 +19,24 @@ index a8843b7..e195cfc 100644
  export declare function Text(props: TextProps): import("react/jsx-runtime").JSX.Element | null;
  //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
+diff --git a/ios/ProgressView.swift b/ios/ProgressView.swift
+index 99cd99b..f8ac44b 100644
+--- a/ios/ProgressView.swift
++++ b/ios/ProgressView.swift
+@@ -27,8 +27,11 @@ public struct ProgressView: ExpoSwiftUI.View {
+       let upper = timerInterval.upper,
+       lower <= upper,
+       #available(iOS 16.0, tvOS 16.0, *) {
++      // SwiftUI writes the elapsed time inside a circular one, and `labelsHidden` does not remove it.
+       SwiftUI.ProgressView(timerInterval: ClosedRange(uncheckedBounds: (lower: lower, upper: upper)), countsDown: props.countsDown ?? true) {
+         Children()
++      } currentValueLabel: {
++        EmptyView()
+       }
+     } else if let value = props.value {
+       SwiftUI.ProgressView(value: value) {
 diff --git a/ios/TextView.swift b/ios/TextView.swift
-index 7dfe0a9..d5a3bd6 100644
+index 7dfe0a9..211e014 100644
 --- a/ios/TextView.swift
 +++ b/ios/TextView.swift
 @@ -25,6 +25,10 @@ public final class TextViewProps: UIBaseViewProps {
@@ -56,13 +72,13 @@ index 7dfe0a9..d5a3bd6 100644
    }
  
    internal func buildText(applyModifiers: Bool = true) -> Text {
-@@ -73,3 +88,191 @@ public struct TextView: ExpoSwiftUI.View {
+@@ -73,3 +88,205 @@ public struct TextView: ExpoSwiftUI.View {
      return result
    }
  }
 +
-+/// #966: live countdown, minute precision until the last five minutes. One size, one weight, a thin
-+/// space before the unit and a full one between hours and minutes: `2 h 40 min`, `9 min`, `9 s`; `h`
++/// #966: live countdown, minute precision until the last five minutes. One size, one weight, a
++/// sixth of an em before the unit and twice that between hours and minutes: `2 h 40 min`, `9 min`, `9 s`; `h`
 +/// and `min` never lead with a zero. Only colon notation (`4:05`) is zero-padded, which the native
 +/// timer draws itself. The API and the app send an update at each width boundary (hour,
 +/// minutes-of-hour 10, ten minutes, five minutes, a minute, ten seconds); only timer Text ticks in
@@ -99,26 +115,39 @@ index 7dfe0a9..d5a3bd6 100644
 +/// closes it, in points between two digits.
 +struct CompactCountdownDigits {
 +  let font: UIFont
-+  let tight: CGFloat
++  private let tight: CGFloat
++  private let edge: CGFloat
 +
 +  init(size: Double, weight: UIFont.Weight) {
 +    font = .monospacedDigitSystemFont(ofSize: size, weight: weight)
 +    tight = size * 0.035
++    edge = size * 0.02
 +  }
 +
 +  private func advance(_ text: String) -> CGFloat {
 +    (text as NSString).size(withAttributes: [.font: font]).width
 +  }
-+  /// What `text` takes when more of the timer follows it.
-+  func skip(digits: Int, colons: Int) -> CGFloat {
-+    CGFloat(digits) * advance("0") + CGFloat(colons) * advance(":") - CGFloat(digits + colons) * tight
++  /// The timer hides a zero before a digit that stands alone (`1:04:00`). Rounding to the pixel shows
++  /// the side of that zero unless it is moved away.
++  func tracking(digits: Int) -> CGFloat {
++    digits == 1 ? font.pointSize * 0.05 : -tight
 +  }
-+  func width(digits: Int, colons: Int = 0) -> CGFloat { skip(digits: digits, colons: colons) + tight / 2 }
++  /// From the end of a field of `digits` to the end of the timer, `hidden` digits and colons later.
++  /// SwiftUI counts the tracking after a timer's last digit only when it is negative.
++  func skip(after digits: Int, hidden: (digits: Int, colons: Int)) -> CGFloat {
++    let tracking = tracking(digits: digits)
++    return CGFloat(hidden.digits) * advance("0") + CGFloat(hidden.colons) * advance(":")
++      + CGFloat(hidden.digits + hidden.colons) * tracking + min(tracking, 0) + tight / 2
++  }
++  func width(digits: Int, colons: Int) -> CGFloat {
++    CGFloat(digits) * advance("0") + CGFloat(colons) * advance(":")
++      + CGFloat(digits + colons - 1) * tracking(digits: digits) - tight / 2 - edge
++  }
 +
 +  /// How much further in than plain text the first digit starts.
 +  func indent(_ digit: Character) -> CGFloat {
 +    let plain = UIFont.systemFont(ofSize: font.pointSize, weight: .bold)
-+    return max(0, Self.inkStart(digit, font) - Self.inkStart(digit, plain))
++    return Self.inkStart(digit, font) - edge - Self.inkStart(digit, plain)
 +  }
 +  private static func inkStart(_ digit: Character, _ font: UIFont) -> CGFloat {
 +    let text = NSAttributedString(string: String(digit), attributes: [.font: font])
@@ -133,21 +162,21 @@ index 7dfe0a9..d5a3bd6 100644
 +  let short: Bool
 +  let reduced: Bool
 +
-+  private static let thin = "\u{2009}"
-+
 +  private var digits: CompactCountdownDigits { .init(size: size, weight: bold ? .bold : .semibold) }
 +
-+  /// One field of the live timer, after which `skip` of it stays hidden.
-+  private func field(_ digits: CompactCountdownDigits, skip: CGFloat, width: CGFloat) -> some View {
++  /// One field of the live timer; the `hidden` part of it comes after.
++  private func field(
++    _ digits: CompactCountdownDigits, _ count: Int, colons: Int = 0, hidden: (digits: Int, colons: Int) = (0, 0)
++  ) -> some View {
 +    let run = digits.font.pointSize * 16
 +    return Text(timerInterval: Date.now...max(Date.now, end), countsDown: true)
 +      .font(Font(digits.font))
-+      .tracking(-digits.tight)
++      .tracking(digits.tracking(digits: count))
 +      .lineLimit(1)
 +      .multilineTextAlignment(.trailing)
 +      .frame(width: run, alignment: .trailing)
-+      .offset(x: skip)
-+      .frame(width: width, alignment: .trailing)
++      .offset(x: digits.skip(after: count, hidden: hidden))
++      .frame(width: digits.width(digits: count, colons: colons), alignment: .trailing)
 +      .clipped()
 +  }
 +
@@ -158,21 +187,22 @@ index 7dfe0a9..d5a3bd6 100644
 +      .fixedSize()
 +  }
 +
++  /// A thin space is lost beside digits drawn this close together.
++  private func unit(_ name: String) -> some View {
++    text(name).padding(.leading, size * 0.17)
++  }
++
 +  private func hours(_ left: TimeInterval) -> some View {
 +    HStack(spacing: 0) {
-+      field(digits, skip: digits.skip(digits: 4, colons: 2) - digits.tight / 2, width: digits.width(digits: left >= 36000 ? 2 : 1))
-+      text(Self.thin + "h")
++      field(digits, left >= 36000 ? 2 : 1, hidden: (4, 2))
++      unit("h")
 +    }
 +  }
 +
 +  private func minutes(_ left: TimeInterval) -> some View {
 +    HStack(spacing: 0) {
-+      field(
-+        digits,
-+        skip: digits.skip(digits: 2, colons: 1) - digits.tight / 2,
-+        width: digits.width(digits: left.truncatingRemainder(dividingBy: 3600) >= 600 ? 2 : 1)
-+      )
-+      text(Self.thin + "min")
++      field(digits, left.truncatingRemainder(dividingBy: 3600) >= 600 ? 2 : 1, hidden: (2, 1))
++      unit("min")
 +    }
 +  }
 +
@@ -181,17 +211,17 @@ index 7dfe0a9..d5a3bd6 100644
 +    HStack(spacing: 0) {
 +      if left >= 3600 {
 +        hours(left)
-+        text(" ")
-+        minutes(left)
++        minutes(left).padding(.leading, size * 0.3)
 +      } else if left < 60 {
 +        if reduced {
-+          text("<1" + Self.thin + "min")
++          text("<1")
++          unit("min")
 +        } else {
-+          field(digits, skip: 0, width: digits.width(digits: left >= 10 ? 2 : 1))
-+          text(Self.thin + "s")
++          field(digits, left >= 10 ? 2 : 1)
++          unit("s")
 +        }
 +      } else if left <= 300 && !reduced {
-+        field(digits, skip: 0, width: digits.width(digits: 3, colons: 1))
++        field(digits, 3, colons: 1)
 +      } else {
 +        minutes(left)
 +      }
@@ -204,8 +234,8 @@ index 7dfe0a9..d5a3bd6 100644
 +    return String(Int(value)).first ?? "0"
 +  }
 +
-+  /// Compact island under an hour: a big number over a small unit (`41` over `min`); `<1` under a
-+  /// minute, and the seconds alone in the last half minute.
++  /// Compact island under an hour: a big number over a small unit (`41` over `min`); `<1` over `min`
++  /// under a minute, and the seconds over `s` in the last half minute.
 +  private func stacked(_ left: TimeInterval) -> some View {
 +    let seconds = left <= 30 && !reduced
 +    let count = (seconds ? left >= 10 : left >= 600) ? 2 : 1
@@ -213,18 +243,18 @@ index 7dfe0a9..d5a3bd6 100644
 +    let big = CompactCountdownDigits(size: size * (count == 2 ? 1.35 : 1.2), weight: .bold)
 +    return VStack(spacing: -2) {
 +      if seconds {
-+        field(big, skip: 0, width: big.width(digits: count))
++        field(big, count)
 +      } else {
 +        if left < 60 {
 +          text("<1", scale: 1.2, bold: true)
 +        } else {
-+          field(big, skip: big.skip(digits: 2, colons: 1) - big.tight / 2, width: big.width(digits: count))
++          field(big, count, hidden: (2, 1))
 +        }
-+        text("min", scale: 0.72, bold: false)
 +      }
++      text(seconds ? "s" : "min", scale: 0.72, bold: false)
 +    }
-+    // Two points of air so the island's rounded corner does not cut the label.
-+    .padding(.horizontal, 1)
++    // The island's rounded corner cuts the end of the unit any closer to the edge.
++    .padding(.trailing, 3)
 +  }
 +
 +  var body: some View {
@@ -249,7 +279,7 @@ index 7dfe0a9..d5a3bd6 100644
 +  }
 +}
 diff --git a/src/swift-ui/Text/index.tsx b/src/swift-ui/Text/index.tsx
-index 2351ee8..89ce5aa 100644
+index 2351ee8..8a44cb0 100644
 --- a/src/swift-ui/Text/index.tsx
 +++ b/src/swift-ui/Text/index.tsx
 @@ -52,6 +52,15 @@ export interface TextProps extends CommonViewModifierProps {
@@ -260,7 +290,7 @@ index 2351ee8..89ce5aa 100644
 +   * Live countdown: `2 h 34 min`, `1 h 5 min`, `34 min`; `4:05` in the last five minutes; `48 s`
 +   * under a minute; `4 min` / `<1 min` in Always-On. Size defaults to 12; weight defaults to
 +   * semibold; `short` is the compact island form: under an hour the number stands over `min`
-+   * (`41`, `<1` under a minute, then the bare seconds 30, 29, 28… in the last half minute). (hackOS patch, #966)
++   * (`41`, `<1` under a minute), then the seconds over `s` in the last half minute. (hackOS patch, #966)
 +   */
 +  compactCountdown?: 'full' | 'short' | 'long';
 +  compactCountdownSize?: number;

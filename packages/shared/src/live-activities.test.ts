@@ -4,6 +4,8 @@ import {
   activityLiveLabels,
   attendeeActivityLiveLabels,
   LIVE_ETA_MAX_MINUTES,
+  type LiveActivityProps,
+  liveActivityStaleDate,
   type QueueLiveCopyState,
   queueLiveLabels,
   queueWaitText,
@@ -140,5 +142,25 @@ describe("activity labels", () => {
       ofTotal: "of 600",
       timeLeft: "{time} left",
     });
+  });
+});
+
+describe("liveActivityStaleDate (H25, H59)", () => {
+  const START = Date.parse("2027-02-26T13:00:00.000Z");
+  const upcoming = {
+    kind: "activity",
+    phase: "upcoming",
+    startsAt: new Date(START).toISOString(),
+    endsAt: new Date(START + 3_600_000).toISOString(),
+  } as LiveActivityProps;
+  const secondsAhead = (now: number) =>
+    (liveActivityStaleDate(upcoming, now).getTime() - now) / 1000;
+
+  it("asks for a minute before the start", () => {
+    expect(liveActivityStaleDate(upcoming, START - 900_000).getTime()).toBe(START - 60_000);
+  });
+
+  it.each([60, 30, 1])("is never past %i s before the start", (left) => {
+    expect(secondsAhead(START - left * 1000)).toBe(10);
   });
 });

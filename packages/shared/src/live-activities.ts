@@ -248,7 +248,9 @@ export function queueWaitText({
   if (etaMinutes === null || !Number.isFinite(etaMinutes)) return labels.estimating ?? null;
   if (etaMinutes <= 0 && labels.soon) return labels.soon;
   const minutes = Math.max(1, Math.round(etaMinutes));
-  if (minutes > LIVE_ETA_MAX_MINUTES && labels.longWait) return labels.longWait;
+  if (minutes > LIVE_ETA_MAX_MINUTES && labels.longWait) {
+    return labels.longWait.replace(LIVE_TIME_SLOT, formatMinutes(LIVE_ETA_MAX_MINUTES));
+  }
   const about = minutes < 60 ? labels.about : (labels.aboutHours ?? labels.about);
   return (about ?? `~${LIVE_TIME_SLOT}`).replace(LIVE_TIME_SLOT, formatMinutes(minutes));
 }
@@ -268,7 +270,7 @@ function countdownMsLeft(target: string | Date, now: Date | number): number {
 
 /**
  * Whether the countdown to `target` is under an hour (#966). The iOS widget
- * shows `2h 34m` from an hour and `34m` below it, and picks the form only
+ * shows `2 h 34 min` from an hour and `34 min` below it, and picks the form only
  * when it renders, so the props carry this flag: it flips once, at the hour,
  * which changes the state hash and sends the one update that re-renders the
  * widget in the shorter form.
@@ -284,7 +286,7 @@ export function countdownLastFiveMinutes(target: string | Date, now: Date | numb
   return countdownMsLeft(target, now) <= 300_000;
 }
 
-/** #966: re-render below a minute; active shows `48s`, Always-On shows `<1m`. */
+/** #966: re-render below a minute; active shows `48 s`, Always-On shows `<1 min`. */
 export function countdownLastMinute(target: string | Date, now: Date | number): boolean {
   return countdownMsLeft(target, now) < 60_000;
 }
@@ -294,19 +296,19 @@ export function countdownLastHalfMinute(target: string | Date, now: Date | numbe
   return countdownMsLeft(target, now) <= 30_000;
 }
 
-/** #966: re-render under ten minutes, when the minutes field shrinks to one digit (`9m`). */
+/** #966: re-render under ten minutes, when the minutes field shrinks to one digit (`9 min`). */
 export function countdownUnderTenMinutes(target: string | Date, now: Date | number): boolean {
   return countdownMsLeft(target, now) < LIVE_COUNTDOWN_TEN_MINUTES_MS;
 }
 
-/** #966: re-render under ten seconds, when the seconds field shrinks to one digit (`9s`). */
+/** #966: re-render under ten seconds, when the seconds field shrinks to one digit (`9 s`). */
 export function countdownLastTenSeconds(target: string | Date, now: Date | number): boolean {
   return countdownMsLeft(target, now) < 10_000;
 }
 
 /**
- * #966: from an hour up, the minutes-of-hour are a single digit (`1h 5m`, not
- * `1h 05m`). It flips off at each full hour (`2h 0m` to `1h 59m`) and on ten
+ * #966: from an hour up, the minutes-of-hour are a single digit (`1 h 5 min`, not
+ * `1 h 05 min`). It flips off at each full hour (`2 h 0 min` to `1 h 59 min`) and on ten
  * minutes later, so the widget re-renders with the field width that fits.
  */
 export function countdownShortMinutes(target: string | Date, now: Date | number): boolean {
@@ -433,16 +435,16 @@ export interface ActivityLiveProps {
   labels: ActivityLiveLabels;
   /** The countdown shown is under an hour (`countdownUnderHour`). Optional (post-v1). */
   countdownUnderHour?: boolean;
-  /** From an hour up, minutes-of-hour are one digit (`1h 5m`); see `countdownShortMinutes`. */
+  /** From an hour up, minutes-of-hour are one digit (`1 h 5 min`); see `countdownShortMinutes`. */
   countdownShortMinutes?: boolean;
-  /** Under ten minutes the minutes field is one digit (`9m`). */
+  /** Under ten minutes the minutes field is one digit (`9 min`). */
   countdownUnderTenMinutes?: boolean;
   /** Re-render at five minutes remaining (`4:05`); minutes only in Always-On. */
   countdownLastFiveMinutes?: boolean;
-  /** Re-render below a minute, with seconds alone or `<1m` in Always-On. */
+  /** Re-render below a minute, with seconds alone or `<1 min` in Always-On. */
   countdownLastMinute?: boolean;
   countdownLastHalfMinute?: boolean;
-  /** Under ten seconds the seconds field is one digit (`9s`). */
+  /** Under ten seconds the seconds field is one digit (`9 s`). */
   countdownLastTenSeconds?: boolean;
   /** Device rank among the Live Activities it shows (0 = most important). Optional (post-v1). */
   rank?: number;
@@ -499,16 +501,16 @@ export interface AttendeeActivityLiveProps {
   labels: AttendeeActivityLiveLabels;
   /** The countdown shown is under an hour (`countdownUnderHour`). Optional (post-v1). */
   countdownUnderHour?: boolean;
-  /** From an hour up, minutes-of-hour are one digit (`1h 5m`); see `countdownShortMinutes`. */
+  /** From an hour up, minutes-of-hour are one digit (`1 h 5 min`); see `countdownShortMinutes`. */
   countdownShortMinutes?: boolean;
-  /** Under ten minutes the minutes field is one digit (`9m`). */
+  /** Under ten minutes the minutes field is one digit (`9 min`). */
   countdownUnderTenMinutes?: boolean;
   /** Re-render at five minutes remaining (`4:05`); minutes only in Always-On. */
   countdownLastFiveMinutes?: boolean;
-  /** Re-render below a minute, with seconds alone or `<1m` in Always-On. */
+  /** Re-render below a minute, with seconds alone or `<1 min` in Always-On. */
   countdownLastMinute?: boolean;
   countdownLastHalfMinute?: boolean;
-  /** Under ten seconds the seconds field is one digit (`9s`). */
+  /** Under ten seconds the seconds field is one digit (`9 s`). */
   countdownLastTenSeconds?: boolean;
   /** Device rank among the Live Activities it shows (0 = most important). */
   rank?: number;
@@ -562,16 +564,16 @@ export interface DeadlineLiveProps {
   labels: DeadlineLiveLabels;
   /** The countdown shown is under an hour (`countdownUnderHour`). Optional (post-v1). */
   countdownUnderHour?: boolean;
-  /** From an hour up, minutes-of-hour are one digit (`1h 5m`); see `countdownShortMinutes`. */
+  /** From an hour up, minutes-of-hour are one digit (`1 h 5 min`); see `countdownShortMinutes`. */
   countdownShortMinutes?: boolean;
-  /** Under ten minutes the minutes field is one digit (`9m`). */
+  /** Under ten minutes the minutes field is one digit (`9 min`). */
   countdownUnderTenMinutes?: boolean;
   /** Re-render at five minutes remaining (`4:05`); minutes only in Always-On. */
   countdownLastFiveMinutes?: boolean;
-  /** Re-render below a minute, with seconds alone or `<1m` in Always-On. */
+  /** Re-render below a minute, with seconds alone or `<1 min` in Always-On. */
   countdownLastMinute?: boolean;
   countdownLastHalfMinute?: boolean;
-  /** Under ten seconds the seconds field is one digit (`9s`). */
+  /** Under ten seconds the seconds field is one digit (`9 s`). */
   countdownLastTenSeconds?: boolean;
   rank?: number;
   updatedAt: string;
@@ -659,6 +661,13 @@ export const LIVE_ACTIVITY_OPEN_ENDED_STALE_MS = 30 * 60 * 1000;
 export const LIVE_ACTIVITY_STALE_LEEWAY_MS = 60_000;
 
 /**
+ * iOS accepts an activity that starts with a `staleDate` already past, but never shows it, so one
+ * opened in the last minute before its start asks for this much ahead (H25, H59). It covers the way
+ * of a push to the phone.
+ */
+export const LIVE_ACTIVITY_STALE_MIN_AHEAD_MS = 10_000;
+
+/**
  * ActivityKit `staleDate` of a state, sent as APNs `stale-date` and passed on
  * every local start and update (#966). An upcoming staff or attendee activity
  * goes stale at its start (H25, H26, H59; requested a leeway earlier, see
@@ -668,16 +677,18 @@ export const LIVE_ACTIVITY_STALE_LEEWAY_MS = 60_000;
  * ahead.
  */
 export function liveActivityStaleDate(props: LiveActivityProps, now: Date | number): Date {
-  if (props.kind === "queue") {
-    return new Date(
-      (typeof now === "number" ? now : now.getTime()) + LIVE_ACTIVITY_OPEN_ENDED_STALE_MS,
-    );
-  }
+  const at = typeof now === "number" ? now : now.getTime();
+  if (props.kind === "queue") return new Date(at + LIVE_ACTIVITY_OPEN_ENDED_STALE_MS);
   if (
     (props.kind === "activity" || props.kind === "attendee_activity") &&
     props.phase === "upcoming"
   ) {
-    return new Date(Date.parse(props.startsAt) - LIVE_ACTIVITY_STALE_LEEWAY_MS);
+    return new Date(
+      Math.max(
+        Date.parse(props.startsAt) - LIVE_ACTIVITY_STALE_LEEWAY_MS,
+        at + LIVE_ACTIVITY_STALE_MIN_AHEAD_MS,
+      ),
+    );
   }
   return new Date(props.endsAt);
 }
@@ -754,7 +765,7 @@ const QUEUE_TEXTS = {
   someMore: ["and {count} more queues", "y {count} colas más", "e {count} colas máis"],
   about: ["About {time}", "Unos {time}", "Uns {time}"],
   aboutHours: ["About {time}", "Unas {time}", "Unhas {time}"],
-  longWait: ["More than 3 h", "Más de 3 h", "Máis de 3 h"],
+  longWait: ["More than {time}", "Más de {time}", "Máis de {time}"],
   calledAgo: ["{time} ago", "hace {time}", "hai {time}"],
   door: ["Wait at the door", "Esperad en la puerta", "Agardade na porta"],
   presenting: ["You're presenting", "Estáis presentando", "Estades presentando"],

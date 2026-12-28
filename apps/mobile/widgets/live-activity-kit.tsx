@@ -102,11 +102,11 @@ export const liveActivityKit = () => {
   // past the region into the sensor housing (#1171), so nothing inside these
   // regions is fixed: text shrinks to the region, at a fixed type size like
   // the compact slots. 8 pt keeps labels off the island's curved corners.
-  const islandSide = (view: View, edge: "leading" | "trailing") => (
+  const islandSide = (view: View, edge: "leading" | "trailing", air = 0) => (
     <VStack
       alignment={edge}
       modifiers={[
-        padding({ [edge]: 8, top: 6 }),
+        padding({ [edge]: 8, top: 6 - air, bottom: air }),
         minimumScaleFactor(0.6),
         dynamicTypeSize("large"),
       ]}
@@ -114,6 +114,9 @@ export const liveActivityKit = () => {
       {view}
     </VStack>
   );
+
+  /** The symbol over a sentence, raised off the line below without making the island any taller. */
+  const islandMark = (view: View) => islandSide(view, "leading", 6);
 
   const small = (text: string | null | undefined, color: Color = null) =>
     text ? (
@@ -256,7 +259,7 @@ export const liveActivityKit = () => {
 
   // A sentence: a small line, the big one, a line of detail and one bar.
   const sentenceCard = (
-    parts: { top: View; side?: View; big: View; detail?: View; bar?: View },
+    parts: { top: View; side?: View; big: View; detail?: View; bar?: View; tight?: boolean },
     modifiers: Modifiers,
   ) => (
     <VStack alignment="leading" spacing={2} modifiers={modifiers}>
@@ -271,18 +274,20 @@ export const liveActivityKit = () => {
       )}
       {parts.big}
       {parts.detail}
-      {parts.bar ? <VStack modifiers={[padding({ top: 6 })]}>{parts.bar}</VStack> : null}
+      {parts.bar ? (
+        <VStack modifiers={[padding({ top: parts.tight ? 2 : 6 })]}>{parts.bar}</VStack>
+      ) : null}
     </VStack>
   );
 
-  const digits = (value: string, size: number, color: Color = null) => (
+  const digits = (value: string, size: number, color: Color = null, smallest = 0.6) => (
     <Text
       modifiers={[
         font({ size, weight: "bold" }),
         monospacedDigit(),
         contentTransition("numericText"),
         lineLimit(1),
-        minimumScaleFactor(0.6),
+        minimumScaleFactor(smallest),
         ...colorMods(color),
       ]}
     >
@@ -305,24 +310,28 @@ export const liveActivityKit = () => {
   );
 
   // #966
-  const semibold = (text: string, size: number, color: Color) => (
+  const semibold = (text: string, size: number, color: Color, smallest = 0.6) => (
     <Text
       modifiers={[
         font({ size, weight: "semibold" }),
         monospacedDigit(),
         lineLimit(1),
-        minimumScaleFactor(0.6),
+        minimumScaleFactor(smallest),
         ...colorMods(color),
       ]}
     >
       {text}
     </Text>
   );
-  /** A time that does not tick, its number over its unit: `12` over `min`. */
+  /**
+   * A time that does not tick, its number over its unit: `12` over `min`. Neither may shrink: each
+   * is offered half the height, and the number would end up as small as the unit. In the island, its
+   * rounded corner cuts the end of the unit any closer to the edge.
+   */
   const stackedTime = (value: string, name: string, size: number, color: Color) => (
-    <VStack spacing={-2}>
-      {digits(value, size, color)}
-      {semibold(name, size > 20 ? 14 : 9, color)}
+    <VStack spacing={-2} modifiers={size > 20 ? [] : [padding({ trailing: 3 })]}>
+      {digits(value, size, color, 1)}
+      {semibold(name, size > 20 ? 14 : 9, color, 1)}
     </VStack>
   );
 
@@ -343,20 +352,20 @@ export const liveActivityKit = () => {
     const mods = [
       progressViewStyle("circular"),
       ...barMods(color),
-      frame({ width: 56, height: 56 }),
+      frame({ width: 52, height: 52 }),
     ];
     return (
       <HStack alignment="center" spacing={6} modifiers={watchMods}>
         <VStack
           alignment="leading"
           spacing={0}
-          modifiers={[frame({ maxWidth: 10000, alignment: "leading" })]}
+          modifiers={[frame({ maxWidth: 10000, alignment: "leading" }), minimumScaleFactor(0.8)]}
         >
           <Text
             modifiers={[
               font({ size: 17, weight: "bold" }),
               lineLimit(1),
-              minimumScaleFactor(0.8),
+              minimumScaleFactor(0.6),
               allowsTightening(true),
             ]}
           >
@@ -365,7 +374,7 @@ export const liveActivityKit = () => {
           {line(parts.status, parts.statusColor)}
           {parts.time}
         </VStack>
-        <ZStack modifiers={[frame({ width: 56, height: 56 })]}>
+        <ZStack modifiers={[frame({ width: 52, height: 52 })]}>
           {lower.getTime() < upper.getTime() ? (
             <ProgressView timerInterval={{ lower, upper }} countsDown={false} modifiers={mods} />
           ) : (
@@ -419,13 +428,17 @@ export const liveActivityKit = () => {
     const label = live ? labels.endsIn : labels.startsIn;
     const context = [item.location, labels.startTime].filter(Boolean).join(", ");
     const longName = item.name.length > 26;
-    const card = (accent: Color, modifiers: Modifiers) =>
+    // The bar takes the expanded island to its height limit, where iOS shrinks the name: it gives up
+    // the air over it, and a two-line name also the rest of the air and some of its size.
+    const full = live && longName;
+    const card = (accent: Color, modifiers: Modifiers, tight = false) =>
       sentenceCard(
         {
           top: small(context),
-          big: big(item.name, null, longName ? 20 : 26, longName ? 2 : 1),
+          big: big(item.name, null, longName ? (tight ? 17 : 20) : 26, longName ? 2 : 1),
           detail: countdownLine(label && `${label} {time}`, target, accent),
           bar: live ? timeBar(item.startsAt, item.endsAt, accent) : null,
+          tight,
         },
         modifiers,
       );
@@ -449,9 +462,20 @@ export const liveActivityKit = () => {
       compactLeading: glyph(symbol, 15),
       compactTrailing: islandCountdown(target),
       minimal: glyph(symbol, 20),
-      expandedLeading: islandSide(glyph(symbol, 18), "leading"),
+      expandedLeading: full
+        ? islandSide(glyph(symbol, 18), "leading")
+        : islandMark(glyph(symbol, 18)),
       expandedTrailing: <Text> </Text>,
-      expandedBottom: card(island.blue, bottomMods),
+      expandedBottom: full
+        ? card(
+            island.blue,
+            [
+              frame({ maxWidth: 10000, alignment: "leading" }),
+              padding({ horizontal: 8, bottom: 1 }),
+            ],
+            true,
+          )
+        : card(island.blue, bottomMods, live),
     });
   };
 
@@ -576,6 +600,7 @@ export const liveActivityKit = () => {
     glyph,
     island,
     islandCountdown,
+    islandMark,
     islandSide,
     line,
     lock,

@@ -70,7 +70,7 @@ export const DeadlineActivityLayout = withLiveActivityKit(
         closing ? kit.island.red : kit.island.blue,
       ),
       minimal: glyph(20),
-      expandedLeading: kit.islandSide(glyph(18), "leading"),
+      expandedLeading: kit.islandMark(glyph(18)),
       expandedTrailing: <Text> </Text>,
       expandedBottom: card(kit.island, kit.bottomMods),
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCountdown, formatMinutes, withUnit } from "./duration";
+import { formatCountdown, formatMinutes, withUnit } from "./duration.js";
 
 const plain = (text: string) => text.replaceAll("\u2009", " ");
 

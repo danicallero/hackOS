@@ -21,13 +21,38 @@ import type { DesiredActivity } from "./model";
 /**
  * DEVELOPMENT ONLY (#966): `hackos://dev/live-activity?sample=<name>` shows sample Live Activities
  * without a backend. Only reachable through `app/+native-intent.tsx` behind `__DEV__`. `-starting`
- * samples turn live on their own after a minute (H25, H59) and `staff-started` at once; `-long`
- * ones are the layout worst cases; `-es` and `-gl` at the end pick the language of the labels;
+ * samples turn live on their own after a minute (H25, H59); `-long` ones are the layout worst
+ * cases; `-es` and `-gl` at the end pick the language of the labels;
  * `end` removes them.
  */
 const MINUTE = 60_000;
 
 type Sample = (language: Language) => DesiredActivity[];
+
+type Names = Record<Language, string>;
+const CHALLENGE: Names = {
+  en: "Best use of open data",
+  es: "Mejor uso de datos abiertos",
+  gl: "Mellor uso de datos abertos",
+};
+const LONG_CHALLENGE: Names = {
+  en: "Best use of open government data for civic engagement",
+  es: "Mejor uso de datos abiertos de la Administración para la participación",
+  gl: "Mellor uso de datos abertos da Administración para a participación",
+};
+const MEAL: Names = { en: "Lunch", es: "Comida", gl: "Xantar" };
+const CEREMONY: Names = { en: "Opening ceremony", es: "Inauguración", gl: "Inauguración" };
+const LONG_CEREMONY: Names = {
+  en: "Opening ceremony and sponsor presentations",
+  es: "Inauguración y presentación de los patrocinadores",
+  gl: "Inauguración e presentación dos patrocinadores",
+};
+const WORKSHOP: Names = { en: "Intro to Rust", es: "Taller de Rust", gl: "Obradoiro de Rust" };
+const LONG_WORKSHOP: Names = {
+  en: "Introduction to embedded Rust with Patatas Cuánticas SL",
+  es: "Introducción a Rust embebido con Patatas Cuánticas SL",
+  gl: "Introdución a Rust embebido con Patatas Cuánticas SL",
+};
 
 type QueueSample = Pick<QueueLiveProps, "phase" | "position" | "etaMinutes" | "queueTotal"> & {
   calledMinutesAgo?: number;
@@ -48,9 +73,7 @@ function queue(
       v: 1,
       kind: "queue",
       entryId: 1,
-      challengeTitle: long
-        ? "Best use of open government data for civic engagement"
-        : "Best use of open data",
+      challengeTitle: (long ? LONG_CHALLENGE : CHALLENGE)[language],
       roomName: called ? (long ? "Auditorium Ramón Piñeiro" : "A2.1") : null,
       roomLocation: called
         ? long
@@ -101,11 +124,7 @@ function staff(
       kind: "activity",
       phase,
       activityId: id,
-      name: long
-        ? "Opening ceremony and sponsor presentations"
-        : meal
-          ? "Lunch"
-          : "Opening ceremony",
+      name: (long ? LONG_CEREMONY : meal ? MEAL : CEREMONY)[language],
       category: meal ? "meal" : "ceremony",
       location: long ? "Facultad de Informática, planta 2" : meal ? "Cafetería" : "A2.1",
       startsAt,
@@ -147,7 +166,6 @@ const STAFF_SAMPLES: Record<string, StaffSample> = {
   "staff-live-other": { phase: "live", meal: false },
   "staff-live-uncounted": { phase: "live", meal: true, uncounted: true },
   "staff-starting": { phase: "upcoming", meal: true, startsIn: MINUTE },
-  "staff-started": { phase: "upcoming", meal: true, startsIn: 2_000 },
   "staff-upcoming-long": {
     phase: "upcoming",
     meal: false,
@@ -156,7 +174,7 @@ const STAFF_SAMPLES: Record<string, StaffSample> = {
   },
   "staff-upcoming-soon": { phase: "upcoming", meal: false, startsIn: 4 * MINUTE },
   "staff-live-ending": { phase: "live", meal: true, endsIn: 4 * MINUTE },
-  "staff-live-long": { phase: "live", meal: true, long: true },
+  "staff-live-long": { phase: "live", meal: false, long: true },
 };
 
 const SAMPLES: Record<string, Sample> = {
@@ -206,9 +224,11 @@ function attendee(
   phase: "upcoming" | "live",
   startsIn = 12 * MINUTE,
   long = false,
+  endsIn?: number,
 ): DesiredActivity {
   const now = Date.now();
   const start = phase === "upcoming" ? now + startsIn : now - 20 * MINUTE;
+  const lasts = (startsIn < MINUTE * 2 ? 35 : 60) * MINUTE;
   const startsAt = new Date(start).toISOString();
   return {
     kind: "attendee_activity",
@@ -218,11 +238,11 @@ function attendee(
       kind: "attendee_activity",
       phase,
       scheduleId: 21,
-      name: long ? "Introduction to embedded Rust with Patatas Cuánticas SL" : "Intro to Rust",
+      name: (long ? LONG_WORKSHOP : WORKSHOP)[language],
       category: "workshop",
       location: long ? "Facultad de Informática, planta 2" : "A2.1",
       startsAt,
-      endsAt: new Date(start + (startsIn < MINUTE * 2 ? 35 : 60) * MINUTE).toISOString(),
+      endsAt: new Date(endsIn === undefined ? start + lasts : now + endsIn).toISOString(),
       url: "hackos://schedule/21",
       labels: attendeeActivityLiveLabels(language, startsAt, deviceTimeZone()),
       rank: 0,
@@ -270,7 +290,7 @@ function deadline(
   };
 }
 
-function accreditation(language: Language, long = false): DesiredActivity {
+function accreditation(language: Language, long = false, endsIn = 47 * MINUTE): DesiredActivity {
   const now = Date.now();
   const eligible = long ? 1600 : 600;
   const recentArrivals = long ? 123 : 18;
@@ -285,7 +305,7 @@ function accreditation(language: Language, long = false): DesiredActivity {
       eligible,
       inside: long ? 1380 : 380,
       recentArrivals,
-      endsAt: new Date(now + 47 * MINUTE).toISOString(),
+      endsAt: new Date(now + endsIn).toISOString(),
       scanUrl: "hackos://scan",
       url: "hackos://scan",
       labels: accreditationLiveLabels(language, eligible),
@@ -299,6 +319,7 @@ const KIND_SAMPLES: Record<string, Sample> = {
   "attendee-upcoming": (language) => [attendee(language, "upcoming")],
   "attendee-upcoming-hours": (language) => [attendee(language, "upcoming", 160 * MINUTE)],
   "attendee-live": (language) => [attendee(language, "live")],
+  "attendee-live-ending": (language) => [attendee(language, "live", undefined, false, 4 * MINUTE)],
   "attendee-upcoming-soon": (language) => [attendee(language, "upcoming", 4 * MINUTE)],
   "attendee-starting": (language) => [attendee(language, "upcoming", MINUTE)],
   "attendee-upcoming-long": (language) => [
@@ -321,5 +342,6 @@ const KIND_SAMPLES: Record<string, Sample> = {
   "deadline-closing-long": (language) => [deadline(language, "closing", "draft", true)],
   "deadline-submitted-long": (language) => [deadline(language, "submitted", "submitted", true)],
   accreditation: (language) => [accreditation(language)],
+  "accreditation-ending": (language) => [accreditation(language, false, 4 * MINUTE)],
   "accreditation-long": (language) => [accreditation(language, true)],
 };

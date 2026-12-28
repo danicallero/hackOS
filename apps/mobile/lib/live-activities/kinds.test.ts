@@ -236,17 +236,17 @@ describe("no leading zero beside a unit (#966)", () => {
   const MIN = 60_000;
   const HOUR = 60 * MIN;
 
-  it("countdownUnderTenMinutes: the minutes field drops to one digit (`9m`)", () => {
+  it("countdownUnderTenMinutes: the minutes field drops to one digit (`9 min`)", () => {
     expect(countdownUnderTenMinutes(target, left(10 * MIN))).toBe(false);
     expect(countdownUnderTenMinutes(target, left(10 * MIN - 1))).toBe(true);
   });
 
-  it("countdownLastTenSeconds: the seconds field drops to one digit (`9s`)", () => {
+  it("countdownLastTenSeconds: the seconds field drops to one digit (`9 s`)", () => {
     expect(countdownLastTenSeconds(target, left(10_000))).toBe(false);
     expect(countdownLastTenSeconds(target, left(9_999))).toBe(true);
   });
 
-  it("countdownShortMinutes: `1h 5m` while the minutes-of-hour are under ten, never under an hour", () => {
+  it("countdownShortMinutes: `1 h 5 min` while the minutes-of-hour are under ten, never under an hour", () => {
     expect(countdownShortMinutes(target, left(2 * HOUR + 34 * MIN))).toBe(false);
     expect(countdownShortMinutes(target, left(2 * HOUR + 10 * MIN))).toBe(false);
     expect(countdownShortMinutes(target, left(2 * HOUR + 10 * MIN - 1))).toBe(true);
@@ -274,15 +274,15 @@ describe("no leading zero beside a unit (#966)", () => {
       now = next;
     }
     expect(walk).toEqual([
-      "11:50:00", // 2h 10m left: minutes-of-hour reach 9 (`2h 9m`)
-      "12:00:00", // 2h: `1h 59m`
-      "12:50:00", // 1h 10m: `1h 9m`
-      "13:00:00", // 1h: `59m`
-      "13:50:00", // 10m: `9m`
-      "13:55:00", // 5m: `4:59`
-      "13:59:00", // 1m: `<1 min`
+      "11:50:00", // 2 h 10 min left: minutes-of-hour reach 9 (`2 h 9 min`)
+      "12:00:00", // 2 h: `1 h 59 min`
+      "12:50:00", // 1 h 10 min: `1 h 9 min`
+      "13:00:00", // 1 h: `59 min`
+      "13:50:00", // 10 min: `9 min`
+      "13:55:00", // 5 min: `4:59`
+      "13:59:00", // 1 min: `<1 min`
       "13:59:30", // 30s: the bare seconds countdown
-      "13:59:50", // 10s: `9s`
+      "13:59:50", // 10s: `9 s`
     ]);
     expect(nextCountdownBoundary(target, left(9_000))).toBeNull();
     expect(nextCountdownBoundary("not a date", 0)).toBeNull();

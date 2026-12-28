@@ -121,7 +121,7 @@ function texts(node: unknown): string[] {
   if (node === null || node === undefined || typeof node === "boolean") return [];
   // The thin space before a unit is the shared `duration.test.ts`'s.
   if (typeof node === "string" || typeof node === "number")
-    return [String(node).replaceAll("\u2009", " ")];
+    return [String(node).replaceAll("\u2006", " ")];
   if (Array.isArray(node)) return node.flatMap(texts);
   const props = (node as { props?: { children?: unknown } }).props;
   return props ? texts(props.children) : [];
@@ -425,6 +425,14 @@ describe("queue (H38)", () => {
       expect(long.words).toEqual(["Go to", LONG]);
       expect(long.size).toBeLessThan(hall.size);
       expect(hall.size).toBeLessThan(36);
+    });
+
+    it("on the watch leaves the whole width to the sentence once in the room", () => {
+      const small = (state: Partial<QueueLiveProps>) =>
+        QueueActivityLayout(queue(state), environment).bannerSmall;
+      expect(symbols(small(CALLED))).toEqual(["door.left.hand.open"]);
+      expect(symbols(small(IN_ROOM))).toEqual([]);
+      expect(texts(small(IN_ROOM))[0]).toBe("You're presenting");
     });
 
     it.each([
