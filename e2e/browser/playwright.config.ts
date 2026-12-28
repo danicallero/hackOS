@@ -14,6 +14,10 @@ function defaultPort(): number {
   return 4100 + (hash % 2000);
 }
 
+// Recording every test and deleting it on success took a quarter of the suite's time. CI repeats a
+// failed test once, so that repeat is the one recorded; a local run has no retry.
+const recording = process.env.CI ? "on-first-retry" : "retain-on-failure";
+
 const port = Number(process.env.E2E_WEB_PORT ?? defaultPort());
 const baseURL = process.env.E2E_WEB_URL ?? `http://localhost:${port}`;
 
@@ -41,9 +45,9 @@ export default defineConfig({
   use: {
     baseURL,
     locale: "es-ES",
-    trace: "retain-on-failure",
+    trace: recording,
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: recording,
   },
   webServer: process.env.E2E_WEB_URL
     ? undefined

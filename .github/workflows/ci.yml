@@ -414,6 +414,7 @@ jobs:
         if: always()
         env:
           SUMMARY_TITLE: Chromium shard ${{ matrix.shard }}/5
+          BROWSER_BUDGET_MINUTES: 4
         shell: bash
         run: node scripts/ci-browser-summary.mjs artifacts/browser-results.json
 

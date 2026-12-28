@@ -4,14 +4,18 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
 const files = process.argv.slice(2);
 const buckets = { unexpected: [], flaky: [] };
+const specSeconds = new Map();
 let total = 0;
 let reports = 0;
+let longestRunMinutes = 0;
 
 function walk(suite, titles) {
   const path = suite.title ? [...titles, suite.title] : titles;
   for (const spec of suite.specs ?? []) {
     for (const test of spec.tests ?? []) {
       total += 1;
+      const seconds = (test.results ?? []).reduce((sum, r) => sum + r.duration, 0) / 1000;
+      specSeconds.set(spec.file, (specSeconds.get(spec.file) ?? 0) + seconds);
       const bucket = buckets[test.status];
       if (!bucket) continue;
       const retries = (test.results ?? []).filter((r) => r.status !== "passed").length;
@@ -30,6 +34,7 @@ for (const file of files) {
   try {
     const report = JSON.parse(readFileSync(file, "utf8"));
     reports += 1;
+    longestRunMinutes = Math.max(longestRunMinutes, (report.stats?.duration ?? 0) / 60_000);
     for (const suite of report.suites ?? []) walk(suite, []);
   } catch (error) {
     console.log(`::warning::Could not read ${file}: ${error.message}`);
@@ -60,9 +65,28 @@ if (reports === 0) {
     for (const row of rows)
       lines.push(`| ${row.project} | ${row.name.replaceAll("|", "\\|")} | ${row.retries} |`);
   }
+  const testSeconds = [...specSeconds.values()].reduce((sum, seconds) => sum + seconds, 0);
+  lines.push(
+    "",
+    `Longest run: ${longestRunMinutes.toFixed(1)} min. Slowest specs:`,
+    "",
+    "| Spec | Seconds | Share |",
+    "| --- | ---: | ---: |",
+  );
+  for (const [file, seconds] of [...specSeconds].sort((a, b) => b[1] - a[1]).slice(0, 10))
+    lines.push(
+      `| ${file} | ${seconds.toFixed(0)} | ${((100 * seconds) / testSeconds).toFixed(0)}% |`,
+    );
 }
 for (const row of buckets.flaky)
   console.log(`::warning title=Flaky browser test::${row.project}: ${row.name}`);
+
+// The suite once grew fourfold in nine days without anyone noticing.
+const budget = Number(process.env.BROWSER_BUDGET_MINUTES);
+if (budget && longestRunMinutes > budget)
+  console.log(
+    `::warning title=Slow browser shard::${heading} took ${longestRunMinutes.toFixed(1)} min, over its ${budget} min budget. Its slowest specs are in the job summary.`,
+  );
 
 const output = lines.join("\n");
 console.log(output);

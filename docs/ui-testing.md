@@ -85,12 +85,14 @@ visibility and challenge memberships remain scenario-specific (#1135).
 CI logs report each test's start, result and duration, completed/remaining counts,
 and a heartbeat every 30 seconds listing active tests and their elapsed time.
 The final log ranks the ten slowest tests. The `browser-diagnostics` artifact
-contains JSON timings and retained failure traces, screenshots and videos;
-successful scenarios discard traces/videos. Runner CPU and memory are printed
+contains JSON timings, failure screenshots, and the trace and video of the retry.
+CI records only that retry: recording every test took a quarter of the suite's
+time. A local run has no retry, so it records every test and keeps the failures.
+Runner CPU and memory are printed
 before server startup. Other jobs' progress remains visible in the Actions job list.
 
 The Chromium project is the required pull-request smoke subset. CI splits it
-across three shard jobs, each with its own runner and its own production Next.js
+across five shard jobs, each with its own runner and its own production Next.js
 server (`next build` + `next start`, started in the background while Chromium
 installs; Playwright attaches through `E2E_WEB_URL`), with two workers per shard.
 The dev server it replaced compiled every route on first request. Every shard uploads separate diagnostics, including the build and
@@ -121,8 +123,9 @@ navigation after the route's RSC payload and chunks had already loaded, failing
 the shell route-focus scenario in 2-4 of 8 cold runs (0 of 8 on the production
 build; #1472). Each shard job and the closing summary job
 list failed and flaky tests in the run summary. The Chromium shards list their
-flaky tests (those that passed only on retry) the same way; scenarios wait for observable UI state rather
-than fixed delays. Invitation-language scenarios seed the language and the
+flaky tests (those that passed only on retry) the same way, with their ten slowest
+specs, and warn when a shard takes longer than `BROWSER_BUDGET_MINUTES`. Scenarios
+wait for observable UI state rather than fixed delays. Invitation-language scenarios seed the language and the
 cookie-notice dismissal preference before hydration; they test onboarding
 language synchronization without racing the unrelated cookie overlay.
 Filter scenarios wait for dismissed menus to unmount and restore trigger focus
