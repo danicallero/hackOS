@@ -108,7 +108,7 @@ export function HelperProfileSection({
       ...(scope === "all" ? { challengeIds: [] } : {}),
     });
   const saveAvailability = (intervals: AvailabilityInterval[]) =>
-    save({ availability: intervals }, () =>
+    void save({ availability: intervals }, () =>
       apiMutation<HelperProfile>("/api/me/helper-profile/availability", { intervals }, "PUT"),
     );
 
@@ -205,7 +205,7 @@ export function HelperProfileSection({
           <AvailabilityEditor
             intervals={profile.availability}
             window={profile.suggestedInterval}
-            onSave={saveAvailability}
+            onChange={saveAvailability}
           />
         </Section>
       ) : null}

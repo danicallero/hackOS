@@ -39,7 +39,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry } from "@/lib/diary";
 import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
-import { type HelperDetail, overviewDays } from "@/lib/help-desk";
+import type { HelperDetail } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
@@ -126,7 +126,7 @@ function PersonProfile({
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = preview ? preview.person.userId : Number(id);
   const router = useRouter();
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const readable = useParticipantLayout("detail");
   const side = useSideInsets();
   const barTop = useBarTop();
@@ -491,11 +491,7 @@ function PersonProfile({
                     {helper.availability.length > 0 ? (
                       <>
                         <View style={{ marginHorizontal: -16 }}>
-                          <AvailabilityOverview
-                            days={overviewDays(helper.availability, language)}
-                            intervals={helper.availability}
-                            language={language}
-                          />
+                          <AvailabilityOverview intervals={helper.availability} />
                         </View>
                         <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
                           {t("helpScheduleNote")}
@@ -516,15 +512,17 @@ function PersonProfile({
             <RevealView>
               <View
                 style={{
-                  columnGap: space.xxl,
                   flexDirection: "row",
                   flexWrap: "wrap",
+                  gap: space.sm,
                   justifyContent: "center",
                 }}
               >
                 {entry ? (
                   <ActionButton
                     destructive
+                    size="compact"
+                    variant="quiet"
                     label={t("diaryRemoveFromDiary")}
                     busy={busy === "remove"}
                     disabled={busy !== null}
@@ -532,7 +530,8 @@ function PersonProfile({
                   />
                 ) : null}
                 <ActionButton
-                  destructive
+                  size="compact"
+                  variant="quiet"
                   label={t("reportContent")}
                   onPress={(event) =>
                     preview || reportContent({ userId: person.userId }, t, event.currentTarget)

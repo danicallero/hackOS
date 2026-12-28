@@ -122,9 +122,10 @@ avatar that collapses into the Dynamic Island — fed by
 `GET /api/helpdesk/helpers/:id` (`profile` has the directory entry's shape), plus
 a presence row (inside or outside the venue, H24: an actual state, kept out of the
 plan) and one "Planned availability" section: a "Scheduled now" row when the plan
-covers the moment and the editor's 24-hour day lines read-only (`AvailabilityOverview`); a stretch
-past midnight names its end day ("13:30 – Thu 10:00") and continues on the next day's
-line; today's line carries a hairline at the current time. Editing happens in the same public profile
+covers the moment and one 24-hour line per day (`AvailabilityOverview`); from
+0:00 to 23:59 with the stated stretches as blocks on it, the hours before 8:00 and from 22:00 darker
+and the hours in words beside the day, so a stretch over midnight shows on both days; today's line
+carries a red mark at the current time. Editing happens in the same public profile
 editor: `components/help-desk/helper-profile-section.tsx` sits under the card
 for eligible helpers, as a **Help desk** section under the card (there is no separate help desk page: `/helper-profile` is the same
 screen, or only the section plus Sign out for an accepted mentor without event
@@ -147,17 +148,31 @@ searchable multi-select sheet used by the request creator, and while it is the c
 selected = every request; the checkmark saves the draft, Close discards it); the
 categories; then
 
-"When you plan to be here" (`availability-timeline.tsx`), the web timeline on
-a phone: one 24-hour line per hacking day (`planDays` from `suggestedInterval`:
-hacking window, else event window, always including its last day), the stated
-stretches marked on it and listed beside the day, the time before hacking
-dimmed, the hours under the last line. A stretch crossing midnight continues on
-the next day's line (`dayPieces`). Without event dates or stated hours the section is not shown. Touching a free spot starts a two-hour
-stretch at that half hour (`slotInterval`), the day's plus adds one at the usual
-hour, and touching a stretch opens it; the sheet sets one stretch by clock
-(`DateTimeField timeOnly`; an end at or before the start means the next day,
-named beside it), with Remove for a saved one. There is no dragging. Nobody can
-be available before the hacking time (checked on the client and by the API). Saves
+"When you can help" (`availability-editor.tsx`, also the hours page of the onboarding's mentor step):
+a 24-hour dial (`availability-dial.tsx`, rules in `lib/availability-dial.ts`) for the day chosen in
+the row above it, where each day shows its own hours in small. The days are those of
+`suggestedInterval` (hacking window, else event window, always including its last day). The dial is
+ours, not a system control, so it is the same on iOS and Android.
+
+- A dial is one calendar day. It is open on top, with 0:00 on one side and 24:00 on the other: an
+  edge stops there however far the finger goes round, and never reaches another day. Turning back
+  picks the edge up where the finger is (`lapped`). A whole day has no ends, so its ring closes and
+  its two grips become one.
+- Before hacking starts there is no ring, only a dot an hour, and the hour it starts is written on the
+  dial. An edge pulled past a stop gives a little and is felt (`rigid` haptic).
+- An edge follows the finger and lands on the quarter hour; the half hours are felt, and 8:00 more. An
+  edge within an hour of the other takes it along (`follow`), the middle of a stretch moves it whole,
+  and a finger anywhere else scrolls the page. The hours being set are read in the middle, clear of
+  the finger.
+- Add section puts a stretch in the free hours with the most daylight (`withAnother`, up to four a
+  day). Stretches that touch become one. With more than one, the button beside it removes the last one
+  touched and says its hours.
+- Not this day clears the day; I can help this day gives back what it had while the screen is open,
+  or 8:00 to 20:00 cut to the event (`usualHours`).
+- A screen reader gets the day and its hours in one phrase and each edge as an adjustable value.
+
+A stretch over midnight is drawn on both days and saved as one, up to 24 hours (`dialIntervals`).
+Without event dates or stated hours the section is not shown. Saves
 are optimistic (controls never disable or fade while one is in flight, so toggles
 do not flicker) and go out one after another (`lib/use-optimistic-writes.ts`): a refused
 change takes back only itself.

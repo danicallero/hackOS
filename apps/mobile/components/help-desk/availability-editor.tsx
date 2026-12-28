@@ -1,214 +1,175 @@
-import { useState } from "react";
-import { Text, View } from "react-native";
-import { DateTimeField } from "@/components/date-time-field";
-import { InfoRow, Section, Separator } from "@/components/native-ui";
-import { ModalSheet } from "@/components/sheet-scaffold";
-import { showError } from "@/lib/error-toast";
-import { eventDayKey } from "@/lib/event-time";
+import { useRef, useState } from "react";
+import { Text, useWindowDimensions, View } from "react-native";
+import { useInk } from "@/components/form-ink";
+import { AvailabilityDial, DayRing, hoursOf } from "@/components/help-desk/availability-dial";
+import { ActionButton } from "@/components/native-ui";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import {
-  type AvailabilityInterval,
-  dayLabel,
-  type PlanDay,
-  planDays,
-  slotInterval,
-  validAvailability,
-} from "@/lib/help-desk";
+  type DialDay,
+  dialDays,
+  dialIntervals,
+  type Stretch,
+  usualHours,
+  withAnother,
+  without,
+} from "@/lib/availability-dial";
+import { formatEventTime } from "@/lib/event-time";
+import type { AvailabilityInterval } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import { colors } from "@/theme";
-import { AppText } from "../app-text";
-import { AvailabilityTimeline } from "./availability-timeline";
+import { radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
-const HOUR = 3_600_000;
+const DIAL = 340;
+const SHORT_DAY = { weekday: "short", day: "numeric" } as const;
+/** The page's and the card's own margins, either side. */
+const AROUND_DIAL = 4 * space.lg;
 
-interface Draft {
-  label: string;
-  index: number | null;
-  startsAt: Date;
-  endsAt: Date;
-}
-
-/** H62: the hours by day, each stretch edited in its own sheet. */
+/** H62: one clock, the day it shows chosen above it. */
 export function AvailabilityEditor({
   intervals,
   window,
-  onSave,
+  onChange,
 }: {
   intervals: AvailabilityInterval[];
   window: AvailabilityInterval | null;
-  /** Resolves false when the hours could not be kept, and the sheet stays open. */
-  onSave: (intervals: AvailabilityInterval[]) => Promise<boolean>;
+  onChange: (intervals: AvailabilityInterval[]) => void;
 }) {
   const { t, language } = useLocale();
-  const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const days = planDays(window, intervals, language);
+  const { width } = useWindowDimensions();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<DialDay | null>(null);
+  // The stretch last moved or added is the one offered to remove.
+  const [touched, setTouched] = useState(-1);
+  // What a day had before it was turned off, to give back while the screen is open.
+  const before = useRef(new Map<string, Stretch[]>());
 
-  function openNew(day: PlanDay, minute: number | null) {
-    // The day's plus continues after what is already stated, else starts at the usual hour.
-    const last = day.ranges[day.ranges.length - 1];
-    const interval =
-      minute === null
-        ? (() => {
-            const start = Math.max(
-              last ? Date.parse(last.interval.endsAt) + HOUR : day.anchor.getTime(),
-              window ? Date.parse(window.startsAt) : 0,
-            );
-            return {
-              startsAt: new Date(start).toISOString(),
-              endsAt: new Date(start + 2 * HOUR).toISOString(),
-            };
-          })()
-        : slotInterval(day.key, minute, intervals, window?.startsAt);
-    setDraft({
-      label: day.label,
-      index: null,
-      startsAt: new Date(interval.startsAt),
-      endsAt: new Date(interval.endsAt),
-    });
-  }
-  function openExisting(index: number) {
-    const interval = intervals[index];
-    if (!interval) return;
-    setDraft({
-      label: dayLabel(interval.startsAt, language),
-      index,
-      startsAt: new Date(interval.startsAt),
-      endsAt: new Date(interval.endsAt),
-    });
-  }
-  function commit(next: AvailabilityInterval[]) {
-    if (!validAvailability(next)) {
-      showError(t("helpInvalidInterval"));
-      return;
-    }
-    // Nobody is available before the hacking time (H62).
-    if (window && next.some((item) => Date.parse(item.startsAt) < Date.parse(window.startsAt))) {
-      showError(t("helpDeskIntervalBeforeHacking"));
-      return;
-    }
-    setBusy(true);
-    void onSave(next).then((saved) => {
-      setBusy(false);
-      if (saved) setDraft(null);
-    });
-  }
-  function commitDraft() {
-    if (!draft) return;
-    commit([
-      ...intervals.filter((_, index) => index !== draft.index),
-      { startsAt: draft.startsAt.toISOString(), endsAt: draft.endsAt.toISOString() },
-    ]);
-  }
-  const endsNextDay =
-    draft !== null && eventDayKey(draft.endsAt) !== eventDayKey(draft.startsAt)
-      ? dayLabel(draft.endsAt.toISOString(), language)
-      : null;
+  const stated = dialDays(intervals, window, language);
+  const days = stated.map((item) => (item.key === dragged?.key ? dragged : item));
+  const day = days.find(({ key }) => key === chosen) ?? days[0];
+  if (!day) return null;
 
+  function save(next: DialDay, index = -1) {
+    setDragged(null);
+    setTouched(index);
+    const plan = dialIntervals(stated.map((item) => (item.key === next.key ? next : item)));
+    // A finger that let go where it started states nothing new.
+    if (JSON.stringify(plan) !== JSON.stringify(dialIntervals(stated))) onChange(plan);
+  }
+
+  function turnOff() {
+    before.current.set(day.key, day.stretches);
+    save({ ...day, stretches: [] });
+  }
+
+  const turnOn = () =>
+    save({ ...day, stretches: before.current.get(day.key) ?? [usualHours(day, window)] });
+
+  const more = withAnother(day);
+  const extra = day.stretches[touched] ? touched : day.stretches.length - 1;
   return (
-    <>
-      <AvailabilityTimeline
-        days={days}
-        intervals={intervals}
-        notBefore={window?.startsAt}
-        onAdd={openNew}
-        onEdit={openExisting}
+    <View style={{ alignItems: "center", gap: space.md, padding: space.lg }}>
+      <View
+        accessibilityRole="tablist"
+        style={{ alignSelf: "stretch", flexDirection: "row", flexWrap: "wrap", gap: space.xs }}
+      >
+        {days.map((item) => (
+          <DayChoice
+            key={item.key}
+            day={item}
+            selected={item.key === day.key}
+            onPress={() => {
+              setChosen(item.key);
+              setTouched(-1);
+            }}
+          />
+        ))}
+      </View>
+      <AvailabilityDial
+        key={day.key}
+        day={day}
+        size={Math.min(DIAL, width - AROUND_DIAL)}
+        onChange={(next, index) => {
+          setDragged(next);
+          setTouched(index);
+        }}
+        onSettle={save}
       />
-      <ModalSheet
-        visible={draft !== null}
-        title={draft?.label ?? ""}
-        closes="cancel"
-        closeDisabled={busy}
-        onClose={() => setDraft(null)}
-        action={{
-          icon: "checkmark",
-          label: t("save"),
-          prominent: true,
-          busy,
-          onPress: commitDraft,
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "center",
         }}
       >
-        {draft ? (
-          <Section>
-            <RangeRow
-              range={draft}
-              onChange={(patch) => setDraft({ ...draft, ...patch })}
-              endsNextDay={endsNextDay}
-            />
-            {draft.index !== null ? (
-              <>
-                <Separator inset={16} />
-                <InfoRow
-                  destructive
-                  label={t("helpRemoveInterval")}
-                  disabled={busy}
-                  onPress={() => commit(intervals.filter((_, index) => index !== draft.index))}
-                />
-              </>
-            ) : null}
-          </Section>
+        {day.stretches.length === 0 ? (
+          <ActionButton size="compact" label={t("helpDayYes")} onPress={turnOn} />
         ) : null}
-      </ModalSheet>
-    </>
+        {more && day.stretches.length > 0 ? (
+          <ActionButton
+            size="compact"
+            label={t("helpAddStretch")}
+            onPress={() => save(more.day, more.index)}
+          />
+        ) : null}
+        {day.stretches.length === 1 ? (
+          <ActionButton size="compact" label={t("helpDayNo")} onPress={turnOff} />
+        ) : null}
+        {day.stretches.length > 1 ? (
+          <ActionButton
+            size="compact"
+            label={t("helpRemoveStretch", { hours: hoursOf(day, day.stretches[extra], language) })}
+            onPress={() => save(without(day, extra))}
+          />
+        ) : null}
+      </View>
+    </View>
   );
 }
 
-/**
- * One stretch by clock. An end at or before the start means the next day, so a
- * night shift needs no date field; the day it then ends on is shown beside it.
- */
-function RangeRow({
-  range,
-  onChange,
-  endsNextDay,
+function DayChoice({
+  day,
+  selected,
+  onPress,
 }: {
-  range: { startsAt: Date; endsAt: Date };
-  onChange: (patch: Partial<{ startsAt: Date; endsAt: Date }>) => void;
-  endsNextDay: string | null;
+  day: DialDay;
+  selected: boolean;
+  onPress: () => void;
 }) {
-  const { t } = useLocale();
+  const ink = useInk();
+  const { language } = useLocale();
   return (
-    <View
+    <PressableFeedback
+      accessibilityRole="tab"
+      accessibilityLabel={day.label}
+      accessibilityState={{ selected }}
+      focusRadius={radius.control}
+      haptic="selection"
+      onPress={onPress}
       style={{
         alignItems: "center",
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 8,
-        justifyContent: "space-between",
-        minHeight: 50,
-        paddingHorizontal: 16,
-        paddingVertical: 8,
+        backgroundColor: selected ? ink.fill : undefined,
+        borderCurve: "continuous",
+        borderRadius: radius.control,
+        flex: 1,
+        gap: space.xs,
+        minWidth: 72,
+        paddingVertical: space.sm,
       }}
     >
-      <DateTimeField
-        timeOnly
-        value={range.startsAt}
-        onChange={(startsAt) => {
-          // Moving the start keeps the duration, as Calendar does.
-          const length = range.endsAt.getTime() - range.startsAt.getTime();
-          onChange({ startsAt, endsAt: new Date(startsAt.getTime() + length) });
-        }}
-        dateAccessibilityLabel={t("helpStart")}
-        timeAccessibilityLabel={t("helpStart")}
-      />
-      <Text style={{ color: colors.secondaryLabel }}>–</Text>
-      <DateTimeField
-        timeOnly
-        value={range.endsAt}
-        onChange={(picked) => {
-          let end = picked.getTime();
-          const start = range.startsAt.getTime();
-          while (end <= start) end += 24 * HOUR;
-          while (end - start > 24 * HOUR) end -= 24 * HOUR;
-          onChange({ endsAt: new Date(end) });
-        }}
-        dateAccessibilityLabel={t("helpEnd")}
-        timeAccessibilityLabel={t("helpEnd")}
-      />
-      {endsNextDay ? (
-        <AppText variant="footnote" tone="secondary">
-          {endsNextDay}
-        </AppText>
-      ) : null}
-    </View>
+      <DayRing day={day} />
+      <Text
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+        numberOfLines={1}
+        style={[
+          type.footnote,
+          {
+            color: selected ? ink.label : ink.secondaryLabel,
+            fontWeight: selected ? "600" : "400",
+          },
+        ]}
+      >
+        {formatEventTime(new Date(day.turn).toISOString(), language, SHORT_DAY)}
+      </Text>
+    </PressableFeedback>
   );
 }
