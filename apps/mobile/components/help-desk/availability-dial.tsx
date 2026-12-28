@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useInk } from "@/components/form-ink";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import {
   DAWN,
@@ -32,13 +33,14 @@ import {
   SWEEP,
   settled,
   TURN,
+  without,
   withStretch,
 } from "@/lib/availability-dial";
 import { formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { scheduleDurationLabel } from "@/lib/schedule";
-import { colors, radius, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 const CLOCK = { hour: "2-digit", minute: "2-digit" } as const;
 const TROUGH = 48;
@@ -55,6 +57,8 @@ const JOINED_SHIFT = MARGIN * 0.45;
 const SETTLE = { duration: 160 };
 /** Clear of the trough and of the numbers inside it. */
 const READING_INSET = TROUGH + 26;
+/** The height all the stretches of a day share, one under another. */
+const READING_ROWS = 120;
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -388,8 +392,8 @@ export function AvailabilityDial({
 }: {
   day: DialDay;
   size: number;
-  onChange: (day: DialDay, touched: number) => void;
-  onSettle: (day: DialDay, touched: number) => void;
+  onChange: (day: DialDay) => void;
+  onSettle: (day: DialDay) => void;
 }) {
   const { t, language } = useLocale();
   const face = faceOf(size, TROUGH);
@@ -415,7 +419,7 @@ export function AvailabilityDial({
 
   function step({ index, part }: Held, stretch: Stretch, stopped: boolean) {
     latest.current = withStretch(latest.current, index, stretch);
-    onChange(latest.current, index);
+    onChange(latest.current);
     const after = stretch[part === "end" ? "end" : "start"] - day.turn;
     if (stopped) void haptic("rigid");
     // The hour a working day begins is felt apart from the rest.
@@ -432,7 +436,7 @@ export function AvailabilityDial({
       (item) => item.start === last.start && item.end === last.end,
     );
     setMoving(place < 0 ? null : place);
-    onSettle(next, place);
+    onSettle(next);
   }
 
   const pan = Gesture.Pan()
@@ -493,6 +497,15 @@ export function AvailabilityDial({
   const nudged = (index: number, edge: Edge, by: number) =>
     follow(roomFor(day, index), edge, day.stretches[index][edge] + by, day.stretches[index]).landed;
 
+  const reading = {
+    alignItems: "center",
+    bottom: READING_INSET,
+    justifyContent: "center",
+    left: READING_INSET,
+    position: "absolute",
+    right: READING_INSET,
+    top: READING_INSET,
+  } as const;
   return (
     <GestureDetector gesture={pan}>
       <View collapsable={false} testID="availability-dial" style={{ height: size, width: size }}>
@@ -517,17 +530,10 @@ export function AvailabilityDial({
           accessible
           accessibilityLabel={`${day.label}, ${readingOf(day, language, t).join(", ")}`}
           pointerEvents="none"
-          style={{
-            alignItems: "center",
-            bottom: 0,
-            justifyContent: "center",
-            left: READING_INSET,
-            position: "absolute",
-            right: READING_INSET,
-            top: 0,
-          }}
-        >
-          <Reading day={day} held={held} />
+          style={reading}
+        />
+        <View pointerEvents="box-none" style={reading}>
+          <Reading day={day} held={held} onRemove={(index) => onSettle(without(day, index))} />
         </View>
         {day.stretches.flatMap((stretch, index) =>
           (["start", "end"] as const).map((edge) => (
@@ -544,7 +550,7 @@ export function AvailabilityDial({
               canMove={(by) => nudged(index, edge, by)[edge] !== stretch[edge]}
               onNudge={(by) => {
                 void haptic("selection");
-                onSettle(settled(withStretch(day, index, nudged(index, edge, by))), index);
+                onSettle(settled(withStretch(day, index, nudged(index, edge, by))));
               }}
             />
           )),
@@ -559,7 +565,7 @@ const clockOf = (at: number, language: string) =>
 /** The last minute of a day stands for the midnight that closes it. */
 const lastMinute = (day: DialDay, at: number) => (at === day.next ? at - 1 : at);
 
-export const hoursOf = (day: DialDay, { start, end }: Stretch, language: string) =>
+const hoursOf = (day: DialDay, { start, end }: Stretch, language: string) =>
   `${clockOf(start, language)} – ${clockOf(lastMinute(day, end), language)}`;
 
 /** What a day says of itself. */
@@ -571,17 +577,27 @@ export function readingOf(day: DialDay, language: string, t: (key: MessageKey) =
 }
 
 /** Clear of the finger, in the middle. Nothing moves when an edge is taken: the rest dims. */
-function Reading({ day, held }: { day: DialDay; held: Held | null }) {
+function Reading({
+  day,
+  held,
+  onRemove,
+}: {
+  day: DialDay;
+  held: Held | null;
+  onRemove: (index: number) => void;
+}) {
   const { t, language } = useLocale();
   const ink = useDialColors();
+  const several = day.stretches.length > 1;
   const numerals = [
-    day.stretches.length > 3 ? type.footnote : type.title2,
+    several ? type.headline : type.title2,
     { color: ink.label, fontVariant: ["tabular-nums" as const], textAlign: "center" as const },
   ];
-  const caption = [type.footnote, { color: ink.secondary, textAlign: "center" as const }];
+  // The dial reads itself out in one phrase.
+  const unread = { accessibilityElementsHidden: true, importantForAccessibility: "no" } as const;
   if (day.stretches.length === 0) {
     return (
-      <Text maxFontSizeMultiplier={1} style={[numerals, { color: ink.secondary }]}>
+      <Text {...unread} maxFontSizeMultiplier={1} style={[numerals, { color: ink.secondary }]}>
         {t("helpDayNone")}
       </Text>
     );
@@ -598,15 +614,45 @@ function Reading({ day, held }: { day: DialDay; held: Held | null }) {
               : ink.secondary,
         });
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: by place in the day, since its hours change while it is held.
-          <Text key={index} maxFontSizeMultiplier={1} style={numerals}>
-            <Text style={tone("start")}>{clockOf(stretch.start, language)}</Text>
-            <Text style={{ color: ink.secondary }}> – </Text>
-            <Text style={tone("end")}>{clockOf(lastMinute(day, stretch.end), language)}</Text>
-          </Text>
+          <View
+            // biome-ignore lint/suspicious/noArrayIndexKey: by place in the day, since its hours change while it is held.
+            key={index}
+            pointerEvents="box-none"
+            style={{ alignItems: "center", flexDirection: "row" }}
+          >
+            <Text {...unread} maxFontSizeMultiplier={1} style={numerals}>
+              <Text style={tone("start")}>{clockOf(stretch.start, language)}</Text>
+              <Text style={{ color: ink.secondary }}> – </Text>
+              <Text style={tone("end")}>{clockOf(lastMinute(day, stretch.end), language)}</Text>
+            </Text>
+            {several ? (
+              <PressableFeedback
+                accessibilityRole="button"
+                accessibilityLabel={t("helpRemoveStretch", {
+                  hours: hoursOf(day, stretch, language),
+                })}
+                haptic="light"
+                hitSlop={{ left: space.sm, right: space.lg }}
+                onPress={() => onRemove(index)}
+                style={{
+                  alignItems: "center",
+                  // As tall as the ring leaves room for.
+                  height: Math.min(40, READING_ROWS / day.stretches.length),
+                  justifyContent: "center",
+                  width: 36,
+                }}
+              >
+                <SymbolView name="minus.circle.fill" size={20} tintColor={ink.secondary} />
+              </PressableFeedback>
+            ) : null}
+          </View>
         );
       })}
-      <Text maxFontSizeMultiplier={1} style={caption}>
+      <Text
+        {...unread}
+        maxFontSizeMultiplier={1}
+        style={[type.footnote, { color: ink.secondary, textAlign: "center" }]}
+      >
         {opening && day.stretches[held.index]?.start === day.floor
           ? t("helpHackingStarts")
           : isAllDay(day, day.stretches[0])
@@ -647,7 +693,8 @@ function Numbers({ day, face }: { day: DialDay; face: Face }) {
       return `M${outer.x} ${outer.y}L${inner.x} ${inner.y}`;
     })
     .join("");
-  const dawn = pointAt(face, DAWN, inside - 40);
+  // Between two numbers, like the moon, so the middle stays free for the hours.
+  const dawn = pointAt(face, DAWN - HOUR, inside - 20);
   return (
     <View
       accessibilityElementsHidden

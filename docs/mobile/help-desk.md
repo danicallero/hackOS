@@ -165,8 +165,8 @@ ours, not a system control, so it is the same on iOS and Android.
   and a finger anywhere else scrolls the page. The hours being set are read in the middle, clear of
   the finger.
 - Add section puts a stretch in the free hours with the most daylight (`withAnother`, up to four a
-  day). Stretches that touch become one. With more than one, the button beside it removes the last one
-  touched and says its hours.
+  day). Stretches that touch become one. With more than one, each has a minus beside its hours in the
+  middle.
 - Not this day clears the day; I can help this day gives back what it had while the screen is open,
   or 8:00 to 20:00 cut to the event (`usualHours`).
 - A screen reader gets the day and its hours in one phrase and each edge as an adjustable value.

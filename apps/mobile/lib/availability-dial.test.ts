@@ -142,10 +142,10 @@ describe("dragging the dial (H62)", () => {
 
 describe("a day's break and usual hours (H62)", () => {
   it("adds a stretch in the free hours with the most daylight, touching nothing", () => {
-    const added = (day: DialDay) => {
-      const more = withAnother(day);
-      return more?.day.stretches[more.index];
-    };
+    const added = (day: DialDay) =>
+      withAnother(day)?.stretches.find(
+        ({ start }) => !day.stretches.some((stated) => stated.start === start),
+      );
     expect(added(having(saturday, stretch(28, "08:00", "20:00")))).toEqual(
       stretch(28, "21:00", "23:00"),
     );

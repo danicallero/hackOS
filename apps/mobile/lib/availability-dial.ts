@@ -196,7 +196,7 @@ export function settled(day: DialDay): DialDay {
 }
 
 /** Another stretch in the free hours with the most daylight; none when there is no room left. */
-export function withAnother(day: DialDay): { day: DialDay; index: number } | null {
+export function withAnother(day: DialDay): DialDay | null {
   if (day.stretches.length >= MOST_A_DAY) return null;
   const lit = ({ start, end }: Stretch): Stretch => ({
     start: Math.max(start, day.turn + DAWN),
@@ -215,7 +215,7 @@ export function withAnother(day: DialDay): { day: DialDay; index: number } | nul
     day.turn + Math.round((room.start + (length(room) - lasts) / 2 - day.turn) / STEP) * STEP;
   const added = { start, end: start + lasts };
   const stretches = [...day.stretches, added].sort((a, b) => a.start - b.start);
-  return { day: { ...day, stretches }, index: stretches.indexOf(added) };
+  return { ...day, stretches };
 }
 
 export function without(day: DialDay, index: number): DialDay {

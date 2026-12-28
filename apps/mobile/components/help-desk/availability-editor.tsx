@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { AvailabilityDial, DayRing, hoursOf } from "@/components/help-desk/availability-dial";
+import { AvailabilityDial, DayRing } from "@/components/help-desk/availability-dial";
 import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import {
@@ -11,7 +11,6 @@ import {
   type Stretch,
   usualHours,
   withAnother,
-  without,
 } from "@/lib/availability-dial";
 import { formatEventTime } from "@/lib/event-time";
 import type { AvailabilityInterval } from "@/lib/help-desk";
@@ -38,8 +37,6 @@ export function AvailabilityEditor({
   const { width } = useWindowDimensions();
   const [chosen, setChosen] = useState<string | null>(null);
   const [dragged, setDragged] = useState<DialDay | null>(null);
-  // The stretch last moved or added is the one offered to remove.
-  const [touched, setTouched] = useState(-1);
   // What a day had before it was turned off, to give back while the screen is open.
   const before = useRef(new Map<string, Stretch[]>());
 
@@ -48,9 +45,8 @@ export function AvailabilityEditor({
   const day = days.find(({ key }) => key === chosen) ?? days[0];
   if (!day) return null;
 
-  function save(next: DialDay, index = -1) {
+  function save(next: DialDay) {
     setDragged(null);
-    setTouched(index);
     const plan = dialIntervals(stated.map((item) => (item.key === next.key ? next : item)));
     // A finger that let go where it started states nothing new.
     if (JSON.stringify(plan) !== JSON.stringify(dialIntervals(stated))) onChange(plan);
@@ -65,7 +61,6 @@ export function AvailabilityEditor({
     save({ ...day, stretches: before.current.get(day.key) ?? [usualHours(day, window)] });
 
   const more = withAnother(day);
-  const extra = day.stretches[touched] ? touched : day.stretches.length - 1;
   return (
     <View style={{ alignItems: "center", gap: space.md, padding: space.lg }}>
       <View
@@ -77,10 +72,7 @@ export function AvailabilityEditor({
             key={item.key}
             day={item}
             selected={item.key === day.key}
-            onPress={() => {
-              setChosen(item.key);
-              setTouched(-1);
-            }}
+            onPress={() => setChosen(item.key)}
           />
         ))}
       </View>
@@ -88,10 +80,7 @@ export function AvailabilityEditor({
         key={day.key}
         day={day}
         size={Math.min(DIAL, width - AROUND_DIAL)}
-        onChange={(next, index) => {
-          setDragged(next);
-          setTouched(index);
-        }}
+        onChange={setDragged}
         onSettle={save}
       />
       <View
@@ -101,26 +90,14 @@ export function AvailabilityEditor({
           justifyContent: "center",
         }}
       >
-        {day.stretches.length === 0 ? (
-          <ActionButton size="compact" label={t("helpDayYes")} onPress={turnOn} />
-        ) : null}
         {more && day.stretches.length > 0 ? (
-          <ActionButton
-            size="compact"
-            label={t("helpAddStretch")}
-            onPress={() => save(more.day, more.index)}
-          />
+          <ActionButton size="compact" label={t("helpAddStretch")} onPress={() => save(more)} />
         ) : null}
-        {day.stretches.length === 1 ? (
+        {day.stretches.length > 0 ? (
           <ActionButton size="compact" label={t("helpDayNo")} onPress={turnOff} />
-        ) : null}
-        {day.stretches.length > 1 ? (
-          <ActionButton
-            size="compact"
-            label={t("helpRemoveStretch", { hours: hoursOf(day, day.stretches[extra], language) })}
-            onPress={() => save(without(day, extra))}
-          />
-        ) : null}
+        ) : (
+          <ActionButton size="compact" label={t("helpDayYes")} onPress={turnOn} />
+        )}
       </View>
     </View>
   );

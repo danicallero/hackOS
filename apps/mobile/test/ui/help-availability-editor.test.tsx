@@ -38,7 +38,7 @@ function Editor({
 }
 const lastChange = () => changed.mock.calls.at(-1)?.[0];
 const tab = (day: string) => screen.getByRole("tab", { name: day });
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
+const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
 const edge = (day: string, name: "helpStart" | "helpEnd") =>
   screen.getAllByLabelText(`${day}, ${name}`);
 const move = (handle: ReturnType<typeof edge>[number], actionName: string) =>
@@ -70,15 +70,18 @@ it("gives back the hours of a day turned off by mistake (H62)", async () => {
   expect(lastChange()).toEqual([night]);
 });
 
-it("adds a stretch to a day, and removes the one last touched (H62)", async () => {
+it("adds a stretch to a day, and removes the one beside its minus (H62)", async () => {
   await renderMobile(<Editor initial={[usual]} />);
   await fireEvent.press(tab(saturday));
   await press("helpAddStretch");
   expect(lastChange()).toHaveLength(2);
   expect(edge(saturday, "helpStart")).toHaveLength(2);
-  expect(screen.queryByRole("button", { name: "helpDayNo" })).toBeNull();
-  await press(/^helpRemoveStretch/);
+  const removals = screen.getAllByRole("button", { name: /^helpRemoveStretch/ });
+  expect(removals).toHaveLength(2);
+  await fireEvent.press(removals[1]);
   expect(lastChange()).toEqual([usual]);
+  // One stretch goes with the day.
+  expect(screen.queryByRole("button", { name: /^helpRemoveStretch/ })).toBeNull();
 });
 
 it("moves an edge a quarter of an hour at a time for a screen reader (H62)", async () => {
