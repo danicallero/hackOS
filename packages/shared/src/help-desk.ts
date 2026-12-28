@@ -2,6 +2,8 @@
  * Help desk client model (H61-H67), shared by web and mobile so both read the
  * same API shapes and apply the same pre-submit checks the API enforces.
  */
+import { endOfEventDay } from "@hackos/shared/event-time";
+
 export interface HelpTopic {
   id: number;
   name: string;
@@ -139,6 +141,26 @@ export function validAvailability(intervals: AvailabilityInterval[]): boolean {
       end - start <= MAX_INTERVAL_MS &&
       (!previous || Date.parse(previous.endsAt) <= start)
     );
+  });
+}
+
+/**
+ * H62: the stated hours the event still has room for. Its dates can move after they were stated, and
+ * the API refuses a whole plan for one stretch outside them.
+ */
+export function availabilityWithin(
+  intervals: AvailabilityInterval[],
+  window: AvailabilityInterval | null,
+  timeZone: string,
+): AvailabilityInterval[] {
+  if (!window) return intervals;
+  const opens = Date.parse(window.startsAt);
+  const closes = Date.parse(endOfEventDay(window.endsAt, timeZone) ?? window.endsAt);
+  return intervals.flatMap((item) => {
+    const start = Math.max(opens, Date.parse(item.startsAt));
+    const end = Math.min(closes, Date.parse(item.endsAt));
+    if (end <= start) return [];
+    return [{ startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() }];
   });
 }
 
