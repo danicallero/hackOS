@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@hackos/shared"],
   // Link previewers read only <head>; streamed metadata would arrive after it.
   htmlLimitedBots: /.*/,
+  // CI builds the app once per browser shard, after its `typecheck` job has checked the same types.
+  // Every other build, the images included, keeps the check.
+  typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === "1" },
   // The share card (app/og) reads the edition palette at runtime.
   outputFileTracingIncludes: { "/og": ["./src/styles/theme.css"] },
   async rewrites() {

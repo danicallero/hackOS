@@ -8,13 +8,22 @@ on:
       - synchronize
       - ready_for_review
       - converted_to_draft
+  # Every suite, whatever changed: what a pull request skipped, and what two of them break together.
+  push:
+    branches:
+      - staging
+      - main
 
 permissions:
   contents: read
 
+# After a merge nothing in progress is cancelled. GitHub keeps one run going and one waiting per
+# branch, so in a burst the last merge is tested with the ones before it.
+# Marking a pull request ready does not cancel its draft run: both test the same commit, and the
+# cancelled `ci` job would leave a red check there that no later run replaces.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.draft && 'draft' || 'full' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -35,8 +44,22 @@ jobs:
       - name: Run lint
         env:
           CI_PROGRESS_LABEL: "Run lint"
-          CI_PROGRESS_REMAINING: "Run shared contract tests -> Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Check the workflow files -> Run shared contract tests -> Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: pnpm lint
+
+      # Without shellcheck: the runner image updates it by itself, so it could start to fail alone.
+      - name: Check the workflow files
+        env:
+          CI_PROGRESS_LABEL: "Check the workflow files"
+          CI_PROGRESS_REMAINING: "Run shared contract tests -> Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --proto '=https' --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
 
       - name: Run shared contract tests
         env:
@@ -168,7 +191,7 @@ jobs:
       - name: Start S3Mock
         env:
           CI_PROGRESS_LABEL: "Start S3Mock"
-          CI_PROGRESS_REMAINING: "Set up workspace -> Wait for S3Mock -> Run API integration tests -> Stop S3Mock"
+          CI_PROGRESS_REMAINING: "Set up workspace -> Wait for S3Mock -> Check the migration upgrade path from the base branch -> Run API integration tests -> Stop S3Mock"
         run: |
           docker run --detach --name hackos-ci-s3mock \
             --publish 9000:9090 \
@@ -176,11 +199,13 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/api...
 
       - name: Wait for S3Mock
         env:
           CI_PROGRESS_LABEL: "Wait for S3Mock"
-          CI_PROGRESS_REMAINING: "Run API integration tests -> Stop S3Mock"
+          CI_PROGRESS_REMAINING: "Check the migration upgrade path from the base branch -> Run API integration tests -> Stop S3Mock"
         run: |
           set -euo pipefail
           for attempt in {1..60}; do
@@ -192,59 +217,17 @@ jobs:
           docker logs hackos-ci-s3mock
           exit 1
 
-      - name: Run API integration tests
-        env:
-          CI_PROGRESS_LABEL: "Run API integration tests"
-          CI_PROGRESS_REMAINING: "Stop S3Mock"
-        run: pnpm --filter @hackos/api test
-
-      - name: Stop S3Mock
-        env:
-          CI_PROGRESS_LABEL: "Stop S3Mock"
-          CI_PROGRESS_REMAINING: "job cleanup"
-        if: always()
-        run: docker rm --force hackos-ci-s3mock || true
-
-  # #1276: a database already at the base branch's migrations must upgrade to
-  # this PR's set with the built `node dist/migrate.js` (the command the
-  # deploy runs). Fresh-database tests cannot see ordering conflicts such as
-  # a lower-numbered migration landing after a higher one was applied.
-  # Its own job so it runs beside the shards instead of lengthening one.
-  migration-upgrade:
-    name: API migration upgrade path
-    needs: changes
-    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CI: true
-      NODE_ENV: test
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: hackos
-          POSTGRES_PASSWORD: hackos
-          POSTGRES_DB: hackos_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U hackos -d hackos_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up workspace
-        uses: ./.github/actions/setup-node-pnpm
-
+      # #1276: a database already at the base branch's migrations must upgrade to
+      # this commit's set with the built `node dist/migrate.js` (the command the
+      # deploy runs). Fresh-database tests cannot see ordering conflicts such as
+      # a lower-numbered migration landing after a higher one was applied.
       - name: Check the migration upgrade path from the base branch
+        if: matrix.shard == 1
         env:
           CI_PROGRESS_LABEL: "Check the migration upgrade path from the base branch"
-          CI_PROGRESS_REMAINING: "job cleanup"
-          BASE_REF: ${{ github.base_ref }}
+          CI_PROGRESS_REMAINING: "Run API integration tests -> Stop S3Mock"
+          # After a merge, `staging` upgrades from what production runs and `main` from what it had.
+          BASE_REF: ${{ github.base_ref || (github.ref_name == 'main' && github.event.before) || 'main' }}
           PGPASSWORD: hackos
         run: |
           set -euo pipefail
@@ -261,52 +244,85 @@ jobs:
           applied="$(psql -h localhost -U hackos -d hackos_upgrade -Atc 'SELECT count(*) FROM _migrations')"
           test "$applied" -ge "$expected" || { echo "ledger has $applied of $expected migrations"; exit 1; }
 
+      - name: Run API integration tests
+        env:
+          CI_PROGRESS_LABEL: "Run API integration tests"
+          CI_PROGRESS_REMAINING: "Stop S3Mock"
+        run: pnpm --filter @hackos/api test
+
+      - name: Stop S3Mock
+        env:
+          CI_PROGRESS_LABEL: "Stop S3Mock"
+          CI_PROGRESS_REMAINING: "job cleanup"
+        if: always()
+        run: docker rm --force hackos-ci-s3mock || true
+
+  # The three summaries repeat the result of their shards under the names the rulesets still
+  # require. They can go when the rulesets require only `ci` (docs/operations/ci-audit.md, finding 12).
   api-test-summary:
     name: API integration tests
-    needs: [changes, api-test, migration-upgrade]
+    needs: [changes, api-test]
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require every API shard and the migration upgrade check to pass
+      - name: Require every API shard to pass
         shell: bash
         env:
           SHARD_RESULT: ${{ needs.api-test.result }}
-          UPGRADE_RESULT: ${{ needs.migration-upgrade.result }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           SUITE_RELEVANT: ${{ needs.changes.outputs.api }}
         run: |
-          echo "All API shards finished: $SHARD_RESULT; migration upgrade: $UPGRADE_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
-          if [ "$SHARD_RESULT" = success ] && [ "$UPGRADE_RESULT" = success ]; then exit 0; fi
-          # No API-relevant path changed: both were skipped on purpose.
-          test "$SHARD_RESULT" = skipped && test "$UPGRADE_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
+          echo "All API shards finished: $SHARD_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
+          test "$SHARD_RESULT" = success && exit 0
+          # No API-relevant path changed: the shards were skipped on purpose.
+          test "$SHARD_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
 
-  # The job itself always runs (it is a required status context, and a job that
-  # never starts would depend on skipped-check semantics); only its steps are
-  # skipped when no web-relevant path changed.
   web-test:
-    name: web unit tests
+    name: web unit shard ${{ matrix.shard }}/2
     needs: changes
-    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       CI: true
     steps:
       - name: Check out repository
-        if: needs.changes.outputs.web != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up workspace
-        if: needs.changes.outputs.web != 'false'
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/web...
 
       - name: Run web unit tests
-        if: needs.changes.outputs.web != 'false'
         env:
           CI_PROGRESS_LABEL: "Run web unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
-        run: pnpm --filter @hackos/web test --reporter=verbose
+        run: pnpm --filter @hackos/web test --reporter=verbose --shard=${{ matrix.shard }}/2
+
+  web-test-summary:
+    name: web unit tests
+    needs: [changes, web-test]
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every web unit shard to pass
+        shell: bash
+        env:
+          SHARD_RESULT: ${{ needs.web-test.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          SUITE_RELEVANT: ${{ needs.changes.outputs.web }}
+        run: |
+          echo "All web unit shards finished: $SHARD_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
+          test "$SHARD_RESULT" = success && exit 0
+          # No web-relevant path changed: the shards were skipped on purpose.
+          test "$SHARD_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
 
   browser-smoke:
     name: browser smoke shard ${{ matrix.shard }}/5
@@ -331,6 +347,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/web...
 
       - name: Resolve Playwright version
         id: playwright
@@ -343,22 +361,13 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
 
-      - name: Cache Next.js build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/.next/cache
-          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/next.config.ts') }}
-          restore-keys: |
-            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-            next-build-${{ runner.os }}-
-
       # The same production build the nightly cross-engine run and the image serve
       # (`next build` + `next start`), compiled once per shard in the background
       # while Chromium installs. The dev server compiled every route on first hit.
       - name: Build and start the production web server
         shell: bash
         run: |
-          export API_URL="http://127.0.0.1:$E2E_GALLERY_API_PORT"
+          export API_URL="http://127.0.0.1:$E2E_GALLERY_API_PORT" SKIP_BUILD_TYPECHECK=1
           mkdir -p artifacts
           nohup bash -c '
             if pnpm --filter @hackos/web build > artifacts/next-build.log 2>&1; then
@@ -373,17 +382,17 @@ jobs:
           CI_PROGRESS_REMAINING: "Wait for the production web server -> Run deterministic browser smoke -> Upload browser diagnostics"
           BROWSER_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         timeout-minutes: 12
-        # The runner's Ubuntu mirror sometimes fails to resolve and apt then hangs for
-        # minutes. Bound each attempt, and fall back to the browser download alone:
+        # The runner's Ubuntu mirror is sometimes unreachable or very slow, and apt then takes
+        # minutes instead of the usual 35 s. Bound each attempt, and fall back to the browser download alone:
         # the runner image already ships most of the system libraries. With the
         # browser download restored from cache only the system libraries are needed.
         run: |
           if [ "$BROWSER_CACHE_HIT" = true ]; then
-            timeout 240 pnpm exec playwright install-deps chromium || echo "System packages not refreshed; using the runner image's libraries"
+            timeout 90 pnpm exec playwright install-deps chromium || echo "System packages not refreshed; using the runner image's libraries"
             exit 0
           fi
           for attempt in 1 2; do
-            timeout 240 pnpm exec playwright install --with-deps chromium && exit 0
+            timeout 90 pnpm exec playwright install --with-deps chromium && exit 0
             echo "Chromium install with system packages failed (attempt $attempt)"
           done
           pnpm exec playwright install chromium
@@ -414,6 +423,7 @@ jobs:
         if: always()
         env:
           SUMMARY_TITLE: Chromium shard ${{ matrix.shard }}/5
+          BROWSER_BUDGET_MINUTES: 4
         shell: bash
         run: node scripts/ci-browser-summary.mjs artifacts/browser-results.json
 
@@ -451,76 +461,88 @@ jobs:
   mobile-test:
     name: mobile unit tests
     needs: changes
-    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.mobile != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       CI: true
     steps:
       - name: Check out repository
-        if: needs.changes.outputs.mobile != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up workspace
-        if: needs.changes.outputs.mobile != 'false'
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/mobile...
+
+      # Most of the start is Babel compiling React Native and Expo. A run after a merge compiles
+      # everything and saves it; pull requests read the newest copy and save none, because nothing
+      # but the same pull request could read theirs.
+      - name: Restore the compiled modules
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-${{ runner.os }}-${{ github.sha }}
+          restore-keys: jest-${{ runner.os }}-
 
       - name: Run mobile unit tests
-        if: needs.changes.outputs.mobile != 'false'
         env:
           CI_PROGRESS_LABEL: "Run mobile unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
-        run: pnpm --filter @hackos/mobile exec jest --maxWorkers=2 --verbose
+        run: pnpm --filter @hackos/mobile exec jest --maxWorkers=4 --cacheDirectory="$RUNNER_TEMP/jest" --verbose
 
+      - name: Save the compiled modules
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-${{ runner.os }}-${{ github.sha }}
+
+  # Every other job waits for this one, so it downloads commits and folders, but no file contents
+  # except `scripts/`.
   changes:
     name: detect build-relevant changes
-    if: github.event.pull_request.draft != true
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      build: ${{ steps.classify.outputs.build }}
       api: ${{ steps.jobs.outputs.api }}
       web: ${{ steps.jobs.outputs.web }}
       browser: ${{ steps.jobs.outputs.browser }}
       mobile: ${{ steps.jobs.outputs.mobile }}
+      collector: ${{ steps.jobs.outputs.collector }}
+      images: ${{ steps.jobs.outputs.images }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          sparse-checkout: scripts
 
-      - name: Classify changed paths
-        id: classify
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        shell: bash
-        run: ./.github/scripts/classify-pr-build.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
-
-      # Which heavy suites can the changed paths affect? lint, typecheck and the
-      # container test always run; see the script for the (fail-open) rules.
-      - name: Classify the suites the changed paths can affect
+      # `--no-renames` lists both ends of a moved file: leaving a workspace affects it too.
+      - name: Decide which jobs the changed paths need
         id: jobs
         env:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
-        run: ./.github/scripts/classify-pr-jobs.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
+        run: |
+          git diff --name-only --no-renames "origin/$BASE_REF...HEAD" |
+            node scripts/ci-changes.mjs | tee -a "$GITHUB_OUTPUT"
 
-  # Not a required check: a skipped run (no Docker-relevant paths) must not block.
-  # Only changes the Docker build alone can break reach it (Dockerfiles, dependency
-  # resolution, build-tool config; see classify-pr-build.sh): source changes are
-  # compiled by the CI jobs and again by the post-merge image build. The images
-  # build in parallel; the Dockerfiles run the compilers themselves, so nothing is
-  # built or installed on the runner first.
+  # Only for what an image build alone can break (scripts/ci-changes.mjs): the suites compile the
+  # source, and build.yml builds the images after the merge. The Dockerfiles run the compilers
+  # themselves, so nothing is installed on the runner.
   build:
     name: image build (${{ matrix.image }})
     needs: changes
-    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true'
+    if: needs.changes.outputs.images != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        image: [api, web, render]
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -535,14 +557,14 @@ jobs:
           file: apps/${{ matrix.image }}/Dockerfile
           platforms: linux/amd64
           push: false
-          cache-from: |
-            type=gha,scope=hackos-${{ matrix.image }}-amd64
-            type=gha,scope=pr-hackos-${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=pr-hackos-${{ matrix.image }}
+          # Reads what the post-merge build saved and saves nothing: only this pull request could
+          # read it back, and exporting it took longer than the build.
+          cache-from: type=gha,scope=hackos-${{ matrix.image }}-amd64
 
   container-test:
     name: memory collector container runtime
-    if: github.event.pull_request.draft != true
+    needs: changes
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.collector != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -554,3 +576,27 @@ jobs:
           CI_PROGRESS_LABEL: "Verify real cgroup limits and collector privileges"
           CI_PROGRESS_REMAINING: "job cleanup"
         run: bash deploy/metrics/test-runtime.sh
+
+  # The one check a ruleset needs: it fails if any other job failed, was cancelled or was skipped
+  # without a reason (scripts/ci-gate.mjs).
+  ci:
+    # A draft reports another name, so the required check stays missing until the pull request is
+    # ready and tested; a skipped one would count as passed.
+    name: ${{ github.event.pull_request.draft && 'ci (draft)' || 'ci' }}
+    needs: [lint, typecheck, changes, api-test, web-test, browser-smoke, mobile-test, build, container-test]
+    # `always()` would hold back the run that replaces a cancelled one. A cancelled check does not pass.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: scripts
+
+      - name: Require every job to pass or to have a reason to be skipped
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
+        run: node scripts/ci-gate.mjs

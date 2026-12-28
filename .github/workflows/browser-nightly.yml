@@ -65,11 +65,13 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/web...
 
       - name: Serve production build
         shell: bash
         run: |
-          pnpm --filter @hackos/web build
+          SKIP_BUILD_TYPECHECK=1 pnpm --filter @hackos/web build
           export API_URL="http://127.0.0.1:$E2E_GALLERY_API_PORT"
           (cd apps/web && nohup pnpm exec next start -p 3101 > /tmp/next.log 2>&1 &)
           for _ in $(seq 60); do curl -sf localhost:3101/ >/dev/null && exit 0; sleep 2; done
