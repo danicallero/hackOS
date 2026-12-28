@@ -10,7 +10,8 @@ import {
   activateEdition,
   closeEdition,
   createEdition,
-  listEditions,
+  deleteEdition,
+  listAdminEditions,
   myEditions,
   reopenEdition,
   updateEdition,
@@ -64,10 +65,10 @@ export function registerEditionRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List editions",
         description:
-          "Every edition with its status (draft, active, closed) and whether it is the current one, newest first. Requires event:manage.",
+          "Every edition with its status (draft, active, closed), whether it is the current one, and whether it can be deleted (`deletable`: non-current and unused), newest first. Requires event:manage.",
       },
     },
-    async () => ({ items: await listEditions() }),
+    async () => ({ items: await listAdminEditions() }),
   );
 
   r.post(
@@ -147,5 +148,20 @@ export function registerEditionRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => reopenEdition(req.userId as number, req.params.eventKey),
+  );
+
+  r.delete(
+    "/api/editions/:eventKey",
+    {
+      ...access(manageLifecycle),
+      preHandler: [requireCapability(CAPABILITIES.EVENT_MANAGE), idempotencyGuard],
+      schema: {
+        params: eventKeyParams,
+        summary: "Delete an unused edition",
+        description:
+          "Deletes a non-current edition that has no data in any edition-scoped table, along with its default per-edition settings rows. The current edition and editions with any data are rejected (409). Audited (H53). Requires event:manage and Idempotency-Key.",
+      },
+    },
+    async (req) => deleteEdition(req.userId as number, req.params.eventKey),
   );
 }

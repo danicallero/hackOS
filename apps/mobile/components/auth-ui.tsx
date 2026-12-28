@@ -39,6 +39,7 @@ import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
+import { ROW_SYMBOL_INSET } from "@/components/native-ui";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
@@ -110,7 +111,7 @@ export function AuthScreen({
       contentContainerStyle={{
         flexGrow: 1,
         ...authGutters(extra),
-        paddingTop: safe.top + 40,
+        paddingTop: safe.top + space.xxxl,
         paddingBottom: safe.bottom + 16,
       }}
       style={{ backgroundColor: backdrop ? colors.transparent : colors.background }}
@@ -120,7 +121,9 @@ export function AuthScreen({
           // Hung from the bottom over a footer of one height, so each screen's button and link
           // land where the previous screen's were.
           <>
-            <View style={{ flexGrow: 1, gap: 28, justifyContent: "flex-end" }}>{children}</View>
+            <View style={{ flexGrow: 1, gap: space.xxl, justifyContent: "flex-end" }}>
+              {children}
+            </View>
             <View style={{ height: windowHeight * 0.14 }} />
             <View style={{ justifyContent: "flex-end", minHeight: FLOW_FOOTER_HEIGHT }}>
               {footer}
@@ -128,7 +131,9 @@ export function AuthScreen({
           </>
         ) : (
           <>
-            <View style={{ flexGrow: 1, gap: 28, justifyContent: "center" }}>{children}</View>
+            <View style={{ flexGrow: 1, gap: space.xxl, justifyContent: "center" }}>
+              {children}
+            </View>
             <AuthFooter>{footer}</AuthFooter>
           </>
         )}
@@ -243,7 +248,7 @@ export function AuthHeader({
   const ink = useInk();
   const leading = align === "leading";
   return (
-    <View style={{ alignItems: leading ? "flex-start" : "center", gap: 14 }}>
+    <View style={{ alignItems: leading ? "flex-start" : "center", gap: space.md }}>
       <EmptyArt
         kind={art}
         fallback={
@@ -313,8 +318,6 @@ export function useRejectionShake(rejections: number) {
   return useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
 }
 
-const FIELD_TEXT_INSET = space.lg + 22 + space.md;
-
 export function AuthFieldGroup({
   children,
   rejections = 0,
@@ -343,7 +346,7 @@ export function AuthFieldGroup({
               style={{
                 backgroundColor: ink.separator,
                 height: StyleSheet.hairlineWidth,
-                marginLeft: FIELD_TEXT_INSET,
+                marginLeft: ROW_SYMBOL_INSET,
               }}
             />
           ) : null}

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { surfaceVariants } from "@/components/ui/surface";
+import { HoverHint } from "@/components/ui/tooltip";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { brandFilesApi, brandFileUrl } from "@/lib/brand-files";
 import { brandSlotName } from "@/lib/brand-slot-name";
@@ -103,9 +104,9 @@ export function BrandSlotTile({
       <div className="flex min-w-0 items-start gap-1">
         <div className="min-w-0 flex-1 type-meta">
           <p className="type-row-title text-pretty text-foreground">{name}</p>
-          <p className="truncate" title={slot.fileName}>
-            {slot.fileName}
-          </p>
+          <HoverHint text={slot.fileName} whenCut>
+            <p className="truncate">{slot.fileName}</p>
+          </HoverHint>
           <p className="tabular-nums">
             {Math.round(width)} × {Math.round(height)}
           </p>

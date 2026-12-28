@@ -272,7 +272,7 @@ export function TranslationReview({
             <StatusBadge tone="warning">{t("translationOutdated")}</StatusBadge>
           )}
           {approved.has(id) && !waiting && (
-            <StatusBadge tone="success">{t("translationApproved")}</StatusBadge>
+            <span className="type-meta text-muted-foreground">{t("translationApproved")}</span>
           )}
         </div>
         <Textarea

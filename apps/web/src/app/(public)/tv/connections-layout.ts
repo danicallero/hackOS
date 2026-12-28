@@ -81,21 +81,201 @@ export function placeCompanyAngles(order: number[], preferred: number[]): number
   return out;
 }
 
+/**
+ * A few links must read one by one, while many add up to a solid mass. Company links fade faster
+ * than links between people, so the groups stand out.
+ */
 export function linkAlpha(
   personDegree: number,
   mode: "overview" | "focus" | "dim",
   companyDegree?: number,
+  totalEdges = Number.POSITIVE_INFINITY,
 ): number {
   const hub = Math.sqrt(Math.max(1, personDegree));
   if (companyDegree !== undefined) {
     // A sponsor has hundreds of spokes, so in the overview its ink is shared over its degree.
     if (mode === "dim") return 0.02;
-    if (mode === "focus") return 0.4 / (1 + 0.05 * hub);
-    return Math.min(0.03, 3 / Math.max(1, companyDegree));
+    if (mode === "focus") return 0.6 / (1 + 0.05 * hub);
+    return Math.max(
+      Math.min(0.03, 3 / Math.max(1, companyDegree)),
+      Math.min(0.95, 24 / Math.max(1, totalEdges)),
+    );
   }
   if (mode === "dim") return 0.06;
   if (mode === "focus") return 0.85 / (1 + 0.05 * hub);
-  return 0.2 / (1 + 0.2 * hub);
+  return Math.max(0.2 / (1 + 0.05 * hub), Math.min(0.95, 5 / Math.sqrt(Math.max(1, totalEdges))));
+}
+
+/** Screen pixels: the lines are drawn with `non-scaling-stroke`. */
+export function linkWidth(totalEdges: number, focused: boolean, unit: number): number {
+  const sparse = Math.min(5, Math.max(1, 42 / Math.sqrt(Math.max(1, totalEdges))));
+  return (focused ? Math.max(2.4, sparse) : sparse) * unit;
+}
+
+/** A logo never sits under another node: people, and the later of two logos, move. */
+function clearLogos(
+  ids: string[],
+  points: Point[],
+  radius: ArrayLike<number>,
+  isCompany: boolean[],
+): void {
+  for (let pass = 0; pass < 12; pass++) {
+    let moved = false;
+    for (let c = 0; c < ids.length; c++) {
+      if (!isCompany[c]) continue;
+      for (let j = 0; j < ids.length; j++) {
+        if (j === c || (isCompany[j] && j < c)) continue;
+        const need = (radius[c] + radius[j]) * 1.15;
+        const dx = points[j].x - points[c].x;
+        const dy = points[j].y - points[c].y;
+        const d = Math.hypot(dx, dy);
+        if (d >= need) continue;
+        const angle = d < 1e-9 ? hashUnit(ids[j], 9) * Math.PI * 2 : Math.atan2(dy, dx);
+        points[j] = {
+          x: points[c].x + Math.cos(angle) * need,
+          y: points[c].y + Math.sin(angle) * need,
+        };
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+}
+
+/** Up to here every link can be followed by eye, so the drawing is optimized for few crossings. */
+const SMALL_GRAPH_MAX = 24;
+/** One link of a small graph, in unit-square coordinates. */
+const HOP = 0.15;
+const UNREACHABLE_HOPS = 2.5;
+/** Logos are wide, and shared visitors would otherwise pull them onto each other. */
+const LOGO_HOPS = 3;
+const LAYOUT_ATTEMPTS = 16;
+
+function hopDistances(neighbours: number[][], isCompany: boolean[]): number[][] {
+  return neighbours.map((_, start) => {
+    const hops = neighbours.map(() => Number.POSITIVE_INFINITY);
+    hops[start] = 0;
+    const queue = [start];
+    for (const i of queue)
+      for (const j of neighbours[i])
+        if (hops[j] === Number.POSITIVE_INFINITY) {
+          hops[j] = hops[i] + 1;
+          queue.push(j);
+        }
+    return hops.map((h, i) => {
+      const distance = h === Number.POSITIVE_INFINITY ? UNREACHABLE_HOPS : h;
+      return isCompany[start] && isCompany[i] ? Math.max(LOGO_HOPS, distance) : distance;
+    });
+  });
+}
+
+/** Stress majorization: screen distance follows the number of links between two nodes. */
+function relaxStress(points: Point[], hops: number[][]): void {
+  for (let step = 0; step < 200; step++)
+    for (let i = 0; i < points.length; i++) {
+      let sx = 0;
+      let sy = 0;
+      let total = 0;
+      for (let j = 0; j < points.length; j++) {
+        if (i === j) continue;
+        const dx = points[i].x - points[j].x;
+        const dy = points[i].y - points[j].y;
+        const pull = hops[i][j] / Math.max(Math.hypot(dx, dy), 1e-6);
+        const weight = 1 / hops[i][j] ** 2;
+        sx += weight * (points[j].x + dx * pull);
+        sy += weight * (points[j].y + dy * pull);
+        total += weight;
+      }
+      if (total > 0) points[i] = { x: sx / total, y: sy / total };
+    }
+}
+
+const side = (a: Point, b: Point, c: Point) =>
+  Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+const segmentsCross = (a: Point, b: Point, c: Point, d: Point) =>
+  side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+
+function segmentDistance(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+  const t = Math.min(1, Math.max(0, along));
+  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+}
+
+/** Crossed links, and nodes that look linked because a line passes through them. */
+export function countTangles(points: Point[], links: Array<[number, number]>, near: number) {
+  let tangles = 0;
+  links.forEach(([a, b], k) => {
+    for (const [c, d] of links.slice(k + 1)) {
+      if (a === c || a === d || b === c || b === d) continue;
+      if (segmentsCross(points[a], points[b], points[c], points[d])) tangles++;
+    }
+    points.forEach((p, i) => {
+      if (i !== a && i !== b && segmentDistance(p, points[a], points[b]) < near) tangles++;
+    });
+  });
+  return tangles;
+}
+
+/** Turns the longest direction to the horizontal, the long side of a wall. */
+function levelled(points: Point[]): Point[] {
+  const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+  const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (const p of points) {
+    xx += (p.x - cx) ** 2;
+    yy += (p.y - cy) ** 2;
+    xy += (p.x - cx) * (p.y - cy);
+  }
+  const angle = -Math.atan2(2 * xy, xx - yy) / 2;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return points.map((p) => ({
+    x: (p.x - cx) * cos - (p.y - cy) * sin,
+    y: (p.x - cx) * sin + (p.y - cy) * cos,
+  }));
+}
+
+function layoutSmallGraph(
+  ids: string[],
+  links: Array<[number, number]>,
+  neighbours: number[][],
+  isCompany: boolean[],
+  previous?: Positions,
+): Point[] {
+  const hops = hopDistances(neighbours, isCompany);
+  const toUnit = (p: Point) => ({ x: 0.5 + p.x * HOP, y: 0.5 + p.y * HOP });
+  if (previous && ids.some((id) => previous.has(id))) {
+    const known = ids.map((id) => {
+      const p = previous.get(id);
+      return p && { x: (p.x - 0.5) / HOP, y: (p.y - 0.5) / HOP };
+    });
+    const points = known.map((own, i) => {
+      if (own) return own;
+      const around = neighbours[i].map((j) => known[j]).filter((p): p is Point => Boolean(p));
+      const from = spawnPoint({ x: 0, y: 0 }, around);
+      const angle = hashUnit(ids[i], 1) * Math.PI * 2;
+      return { x: from.x + Math.cos(angle), y: from.y + Math.sin(angle) };
+    });
+    relaxStress(points, hops);
+    return points.map(toUnit);
+  }
+  let best: Point[] = [];
+  let fewest = Number.POSITIVE_INFINITY;
+  for (let attempt = 0; attempt < LAYOUT_ATTEMPTS && fewest > 0; attempt++) {
+    const points = ids.map((id) => {
+      const angle = hashUnit(id, 20 + attempt) * Math.PI * 2;
+      const radius = 1 + hashUnit(id, 60 + attempt);
+      return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+    });
+    relaxStress(points, hops);
+    const tangles = countTangles(points, links, 0.25);
+    if (tangles < fewest) [best, fewest] = [points, tangles];
+  }
+  return levelled(best).map(toUnit);
 }
 
 /** Runs a bounded simulation once; `previous` positions are only gently relaxed. */
@@ -126,6 +306,18 @@ export function layoutGraph(
     neighbours[b].push(a);
   }
   const isCompany = ids.map((id) => byId.get(id)?.kind === "company");
+  if (n <= SMALL_GRAPH_MAX) {
+    const points = layoutSmallGraph(ids, links, neighbours, isCompany, previous);
+    const marks = ids.map((id) => {
+      const node = byId.get(id);
+      return node ? nodeRadius(node.degree, node.kind, markScale(n) / 1000) : 0;
+    });
+    clearLogos(ids, points, marks, isCompany);
+    ids.forEach((id, i) => {
+      result.set(id, points[i]);
+    });
+    return result;
+  }
 
   const sections = detectSections(nodes, edges);
   const anchors = communityAnchors(sections.length);
@@ -310,38 +502,55 @@ export function layoutGraph(
     alpha *= cooling;
   }
 
-  // A logo never sits under another node: people, and the later of two logos, move.
-  const logos: number[] = [];
-  for (let i = 0; i < n; i++) if (isCompany[i]) logos.push(i);
-  for (let pass = 0; pass < 12; pass++) {
-    let moved = false;
-    for (const c of logos) {
-      for (let j = 0; j < n; j++) {
-        if (j === c || (isCompany[j] && j < c)) continue;
-        const need = (radius[c] + radius[j]) * 1.15;
-        let dx = x[j] - x[c];
-        let dy = y[j] - y[c];
-        let d = Math.hypot(dx, dy);
-        if (d >= need) continue;
-        if (d < 1e-9) {
-          const angle = hashUnit(ids[j], 9) * Math.PI * 2;
-          dx = Math.cos(angle);
-          dy = Math.sin(angle);
-          d = 1;
-          x[j] += dx * need;
-          y[j] += dy * need;
-        } else {
-          x[j] += (dx / d) * (need - d);
-          y[j] += (dy / d) * (need - d);
-        }
-        moved = true;
-      }
-    }
-    if (!moved) break;
-  }
-
-  for (let i = 0; i < n; i++) result.set(ids[i], { x: x[i], y: y[i] });
+  const settled = ids.map((_, i) => ({ x: x[i], y: y[i] }));
+  clearLogos(ids, settled, radius, isCompany);
+  ids.forEach((id, i) => {
+    result.set(id, settled[i]);
+  });
   return result;
+}
+
+const MAX_STRETCH = 1.5;
+/** Keeps two linked people from ending up at opposite corners of an almost empty wall. */
+const MAX_FIT = 2.3;
+
+/** Centers the layout in the box; a portrait screen gets it on its side. */
+export function fitToBox(
+  positions: Positions,
+  width: number,
+  height: number,
+  pad: { x: number; top: number; bottom: number },
+): Positions {
+  const turned = height > width;
+  const points = [...positions].map(([id, p]) => ({
+    id,
+    x: turned ? p.y : p.x,
+    y: turned ? p.x : p.y,
+  }));
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [minX, maxX, minY, maxY] = [
+    Math.min(...xs),
+    Math.max(...xs),
+    Math.min(...ys),
+    Math.max(...ys),
+  ];
+  const limit = MAX_FIT * Math.min(width, height);
+  const freeX = Math.max(0, width - pad.x * 2);
+  const freeY = Math.max(0, height - pad.top - pad.bottom);
+  const fitX = Math.min(limit, freeX / Math.max(maxX - minX, 1e-6));
+  const fitY = Math.min(limit, freeY / Math.max(maxY - minY, 1e-6));
+  const scaleX = Math.min(fitX, fitY * MAX_STRETCH);
+  const scaleY = Math.min(fitY, fitX * MAX_STRETCH);
+  return new Map(
+    points.map((p) => [
+      p.id,
+      {
+        x: pad.x + freeX / 2 + (p.x - (minX + maxX) / 2) * scaleX,
+        y: pad.top + freeY / 2 + (p.y - (minY + maxY) / 2) * scaleY,
+      },
+    ]),
+  );
 }
 
 /** -1 is the overview, which also returns after every `every` sections. */
@@ -432,6 +641,27 @@ export interface Obstacle {
   r: number;
 }
 
+type Box = [number, number, number, number];
+
+function lengthInside([a, b]: [Point, Point], [left, top, right, bottom]: Box): number {
+  let from = 0;
+  let to = 1;
+  for (const [start, delta, low, high] of [
+    [a.x, b.x - a.x, left, right],
+    [a.y, b.y - a.y, top, bottom],
+  ]) {
+    if (delta === 0) {
+      if (start < low || start > high) return 0;
+      continue;
+    }
+    const t = [(low - start) / delta, (high - start) / delta];
+    from = Math.max(from, Math.min(...t));
+    to = Math.min(to, Math.max(...t));
+  }
+  return Math.max(0, to - from) * Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+/** Each name takes the free side of its dot where it hides the least of the `lines`. */
 export function selectLabels(
   candidates: LabelCandidate[],
   width: number,
@@ -439,9 +669,10 @@ export function selectLabels(
   fontSize: number,
   max: number,
   obstacles: Obstacle[] = [],
+  lines: Array<[Point, Point]> = [],
 ): PlacedLabel[] {
   const placed: PlacedLabel[] = [];
-  const boxes: Array<[number, number, number, number]> = [];
+  const boxes: Box[] = [];
   const margin = fontSize * 0.5;
   const sorted = [...candidates]
     .filter((c) => c.text.trim())
@@ -459,9 +690,24 @@ export function selectLabels(
       { anchor: "end", x: c.x - gap, y: c.y, left: c.x - gap - textWidth },
       { anchor: "middle", x: c.x, y: c.y - c.r - half, left: c.x - textWidth / 2 },
       { anchor: "middle", x: c.x, y: c.y + c.r + half, left: c.x - textWidth / 2 },
+      ...[-1, 1].flatMap((up): typeof options => {
+        const y = c.y + up * (c.r * 0.7 + half);
+        const out = c.r * 0.7 + fontSize * 0.1;
+        return [
+          { anchor: "start", x: c.x + out, y, left: c.x + out },
+          { anchor: "end", x: c.x - out, y, left: c.x - out - textWidth },
+        ];
+      }),
     ];
+    let best: { box: Box; option: (typeof options)[number] } | null = null;
+    let least = Number.POSITIVE_INFINITY;
     for (const option of options) {
-      const box = [option.left - 4, option.y - half, option.left + textWidth + 4, option.y + half];
+      const box: Box = [
+        option.left - 4,
+        option.y - half,
+        option.left + textWidth + 4,
+        option.y + half,
+      ];
       if (box[0] < margin || box[2] > width - margin || box[1] < margin || box[3] > height - margin)
         continue;
       if (boxes.some((o) => hits(box, o))) continue;
@@ -471,10 +717,16 @@ export function selectLabels(
         )
       )
         continue;
-      boxes.push(box as [number, number, number, number]);
-      placed.push({ id: c.id, text: c.text, x: option.x, y: option.y, anchor: option.anchor });
-      break;
+      const hidden = lines.reduce((sum, line) => sum + lengthInside(line, box), 0);
+      if (hidden >= least) continue;
+      best = { box, option };
+      least = hidden;
+      if (hidden === 0) break;
     }
+    if (!best) continue;
+    boxes.push(best.box);
+    const { x, y, anchor } = best.option;
+    placed.push({ id: c.id, text: c.text, x, y, anchor });
   }
   return placed;
 }
@@ -504,6 +756,10 @@ export function nodeRadius(degree: number, kind: "person" | "company", unit: num
     );
   return unit * Math.max(8, personRadius(degree));
 }
+
+/** A handful of nodes gets bigger marks, so an early wall does not look empty. */
+export const markScale = (count: number) =>
+  Math.min(1.6, Math.max(1, Math.sqrt(40 / Math.max(1, count))));
 
 /** Company squares grow with sqrt(zoom) so they never hide a zoomed section. */
 export function apparentRadius(

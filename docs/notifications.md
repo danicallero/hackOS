@@ -126,6 +126,15 @@ reminders) use `notifyMany(client, items)`: identical per-item semantics, but
 every step (user `FOR SHARE` lock, fixture/actor scope, channel resolution,
 inbox rendering, outbox insert) is one set-based query for the whole batch, so
 cost no longer grows per recipient. `notify()` is `notifyMany` with one item.
+
+An inbox row stores the short text of its push template (`push.<template>`), or the
+email's without its greeting when the template has none. `GET /api/me/notifications`
+adds who and what it is about when it is read (`inbox-context.ts`): `actor` from
+`payload.actorId`, and `about`, the company of `payload.challengeId` or the activity
+of a `schedule:<id>` category. Set `actorId` only when the text already names that
+person. A closed account and a hidden company come back as null. Payload keys
+that end in `Id` are never shown to the person.
+
 These background workers do the actual work:
 
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
@@ -189,20 +198,29 @@ delayed receipt check below).
 ### Promotional email needs consent (H51, #1420)
 
 `promotional` (`PROMOTIONAL_CATEGORY`) is email from the organizers about news and
-other activities. It is **off until the person turns it on**: the privacy policy
-says permission for optional communications is requested separately and that
-accepting the terms is not blanket consent, and no form or sign-up step asks
-for it. A missing row therefore means no. It has no other channel, `notify()`
+other activities. It is **off until the person turns it on**, at sign-up or in their
+settings: the privacy policy says permission for optional communications is
+requested separately and that accepting the terms is not blanket consent. The
+box of the sign-up form starts empty and is not required, and leaving it empty
+records nothing. A missing row therefore means no. It has no other channel, `notify()`
 sends nothing else for it, and it never touches operational email, whose content
 stays the same and carries no unsubscribe control.
 
 The choice is a `notification_preferences` row like any other, plus the evidence a
 check constraint requires for this category: `decided_at`, `decided_via`
-(`settings`, `email_link`, `one_click`, `complaint`) and `consented_at`, the last time the
-person gave consent in their settings. Each change is audited as
+(`settings`, `sign_up`, `email_link`, `one_click`, `complaint`) and `consented_at`,
+the last time the person gave consent. Each change is audited as
 `promotional_mail.allowed` or `promotional_mail.stopped` on the person's account
-([audit trail](./audit-trail.md)); repeating a choice records nothing, except a complaint after unsubscribing. The
-first-run prompt refuses the category, so consent is only given in the settings.
+([audit trail](./audit-trail.md)); repeating a choice records nothing,
+except a complaint after unsubscribing. The
+first-run prompt refuses the category.
+
+The box of the sign-up form is not consent yet, because anyone can type an
+address: it stays in `users.promotional_mail_asked_at` until the address is
+verified, and only then becomes the choice, with that date and `sign_up`. Another
+sign-up with the same unverified address and an empty box takes it back; a box
+marked later never adds it. A choice made in the settings before verifying stands.
+
 Like other preferences, it belongs to the account and not to an edition.
 
 - **Who can get it now:** `promotionalMailRecipients(db, userIds)` in
@@ -223,7 +241,7 @@ Like other preferences, it belongs to the account and not to an edition.
   (`MailMessage.headers`) and does not sign: the relay has to include both names
   in the signed headers (`h=`). See [email-ses.md](./email-ses.md#7-comprobar-antes-de-abrir).
 - **Undo:** for an hour, the link restores consent that a link withdrew. It never
-  grants consent the person had not given in their settings, because an email can
+  grants consent the person had not given, because an email can
   be forwarded.
 - **Spam complaint:** when the mail service reports that the person marked a
   campaign email as spam, `stopPromotionalMail` takes the consent back. It is

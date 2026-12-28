@@ -55,7 +55,6 @@ jest.mock("@/lib/i18n", () => ({
         typeMeal: "Meal",
         scannerIn: "Entry",
         scannerOut: "Exit",
-        scanLogLoadMore: "Load more",
         scanLogUnknownPerson: `Person #${values?.id ?? ""}`,
       })[key] ?? key,
   }),
@@ -160,5 +159,22 @@ describe("scan history context", () => {
 
     expect(screen.getByText("Activity scan, Lunch, Meal")).toBeTruthy();
     expect(screen.queryByText("Door scan, Entry")).toBeNull();
+  });
+
+  it("reads the whole history while searching, and finds what a later page holds (H55)", async () => {
+    const [activity, door] = entries as [ScanLogEntry, ScanLogEntry];
+    const first = Array.from({ length: 50 }, (_, index) => ({ ...activity, id: 100 + index }));
+    mockFetchScanLog.mockImplementation((_limit: number, offset: number) =>
+      Promise.resolve({ items: offset === 0 ? first : [door], total: 51 }),
+    );
+    await renderMobile(<ScanLogScreen />);
+    const options = mockSetOptions.mock.calls.at(-1)?.[0];
+
+    await act(async () => {
+      options.headerSearchBarOptions.onChangeText({ nativeEvent: { text: "Entry" } });
+    });
+
+    expect(await screen.findByText("Door scan, Entry")).toBeTruthy();
+    expect(mockFetchScanLog).toHaveBeenCalledWith(50, 50);
   });
 });

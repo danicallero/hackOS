@@ -42,8 +42,7 @@ export interface Me {
   edition?: { eventKey: string; name: string; status: EditionStatus; isCurrent: boolean };
   /** H8: highest position first. */
   roles: AssignedRoleSummary[];
-  /** H55: a sponsor rep who also judges needs both workspaces. */
-  isEnterpriseJudge: boolean;
+  /** H46/H55: every member of a company judges its challenges. */
   isSponsorRep: boolean;
   soleSponsorEnterpriseId: number | null;
   /** Participant confirmation wins over mentor, sponsor and staff. */

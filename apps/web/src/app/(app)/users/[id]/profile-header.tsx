@@ -35,7 +35,6 @@ import { UserPhoto } from "./user-photo";
 export function ProfileHeader({
   user,
   onPhotoChanged,
-  state,
   facts,
   primaryAction,
   menuItems,
@@ -43,7 +42,6 @@ export function ProfileHeader({
 }: {
   user: UserDetail;
   onPhotoChanged: () => unknown;
-  state?: React.ReactNode;
   facts: React.ReactNode;
   primaryAction?: React.ReactNode;
   /** Account removal is appended after these. */
@@ -59,7 +57,6 @@ export function ProfileHeader({
         context={<BackLink href="/users" label={t("users")} />}
         leading={<UserPhoto user={user} onChanged={onPhotoChanged} />}
         title={fullName(user)}
-        state={state}
         meta={facts}
         primaryAction={primaryAction}
         secondaryActions={
@@ -192,9 +189,7 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
               : t("anonymizeThisAccount", { name: fullName(user) })
           }
           description={
-            eligibility.action === "delete"
-              ? t("removeAccountDesc", { name: fullName(user), email: user.email })
-              : t("accountAnonymizeDescription")
+            eligibility.action === "delete" ? user.email : t("accountAnonymizeDescription")
           }
           cancelLabel={t("cancel")}
           confirmLabel={eligibility.action === "delete" ? t("deleteAction") : t("anonymizeAction")}

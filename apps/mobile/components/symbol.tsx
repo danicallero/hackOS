@@ -18,20 +18,50 @@ const UNREAD = {
   importantForAccessibility: "no-hide-descendants",
 } as const;
 
+/**
+ * H48: SF Symbols are fitted into their box, so the waves would shrink the bell beside a plain one.
+ * They stand outside it instead, as a share of its size.
+ */
+const WAVES_ROOM = 0.5;
+
+const FILLED_WEIGHT = {
+  ios: "regular" as const,
+  android: {
+    name: "MaterialSymbolsFilled",
+    font: require("../assets/fonts/MaterialSymbolsFilled.ttf"),
+  },
+};
+
 export function SymbolView(props: SymbolViewProps) {
   const reading = props.accessibilityLabel
     ? { accessible: true, accessibilityLabel: props.accessibilityLabel }
     : UNREAD;
   if (Platform.OS !== "android") {
-    return <ExpoSymbolView type="hierarchical" {...props} {...reading} />;
+    const height = props.size ?? 24;
+    const extra = props.name === "bell.and.waves.left.and.right.fill" ? height * WAVES_ROOM : 0;
+    return (
+      <ExpoSymbolView
+        type="hierarchical"
+        {...props}
+        {...reading}
+        {...(extra > 0 && {
+          style: [{ height, marginHorizontal: -extra / 2, width: height + extra }, props.style],
+        })}
+      />
+    );
   }
   const { accessibilityLabel: _, style, ...drawing } = props;
   const size = props.size ?? 24;
   const isBadge = props.name === "bell.badge" || props.name === "bell.badge.fill";
+  const filled = /\.fill(\.|$)/.test(props.name);
+  // The static Material Symbols fonts have no filled style, so `bell.fill` would draw `bell`.
+  // expo-symbols loads its font on mount only, hence the key.
   const symbol = (
     <ExpoSymbolView
+      key={filled ? "filled" : "outlined"}
       type="hierarchical"
       {...drawing}
+      {...(filled && { weight: FILLED_WEIGHT })}
       name={{ android: ANDROID_SYMBOL_NAMES[props.name], ios: props.name }}
     />
   );

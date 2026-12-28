@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
+import { animate } from "@/lib/motion";
 
 /** Rows must carry `data-flip-key`. */
 export function useFlipList(ref: RefObject<HTMLElement | null>, order: string) {
@@ -15,10 +16,10 @@ export function useFlipList(ref: RefObject<HTMLElement | null>, order: string) {
       next.set(key, top);
       const before = tops.current.get(key);
       if (before === undefined || before === top) continue;
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) continue;
-      row.animate(
+      animate(
+        row,
         [{ transform: `translateY(${before - top}px)` }, { transform: "translateY(0)" }],
-        { duration: 600, easing: "cubic-bezier(0.65, 0, 0.35, 1)" },
+        { time: "--tv-motion-move", curve: "--tv-ease-in-out" },
       );
     }
     tops.current = next;

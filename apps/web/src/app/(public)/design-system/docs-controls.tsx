@@ -323,6 +323,7 @@ export const SCALE_BUTTONS_DOC: ComponentDoc = {
       min={Number(values.min)}
       max={Number(values.max)}
       clearSize={values.clearSize as "xs" | "default"}
+      toggles={values.toggles === true}
       disabled={values.disabled === true}
     />
   ),
@@ -338,6 +339,9 @@ export const SCALE_BUTTONS_DOC: ComponentDoc = {
       </MatrixRow>
       <MatrixRow label='clearSize="xs"'>
         <ScaleDemo clearSize="xs" question="judgingDemoCriterionInnovation" />
+      </MatrixRow>
+      <MatrixRow label="toggles">
+        <ScaleDemo toggles question="judgingDemoCriterionInnovation" />
       </MatrixRow>
     </Preview>
   ),
@@ -372,6 +376,7 @@ export const SCALE_BUTTONS_DOC: ComponentDoc = {
       default: '"default"',
       description: "dsPropScaleButtonsClear",
     },
+    booleanProp("toggles", "dsPropScaleButtonsToggles"),
     booleanProp("disabled", "dsPropDisabled"),
     prop("aria-labelledby", "string", "dsPropScaleButtonsLabelledby"),
     prop("aria-describedby", "string", "dsPropScaleButtonsDescribedby"),

@@ -87,14 +87,6 @@ export const memberParams = z.object({
   userId: z.coerce.number().int().positive(),
 });
 
-/** H46 */
-export const addJudgeBody = z.object({ userId: z.number().int().positive() }).strict();
-
-export const judgeParams = z.object({
-  id: z.coerce.number().int().positive(),
-  userId: z.coerce.number().int().positive(),
-});
-
 const LOGO_CONTENT_TYPES = [
   "image/png",
   "image/jpeg",

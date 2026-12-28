@@ -1,5 +1,6 @@
 // H29-H40: shapes mirror apps/api/src/modules/queue/{reads,types}.ts.
 import type { JudgingPlannerData, PlanChanges } from "@hackos/shared/judging-plan";
+import type { ScoringMode } from "@hackos/shared/judging-scores";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { ReviewDetail as SharedReviewDetail } from "@hackos/shared/review-detail";
@@ -96,7 +97,13 @@ export interface RoomView {
     /** The public TV projection omits both. */
     challenge_count?: number;
     judging_panel_criteria?: Question[] | null;
+    scoring?: ScoringMode;
   } | null;
+  /** H36: who scores for the room, where one judge does. */
+  scorer?: { id: number; name: string; surname: string } | null;
+  /** H41: only on the public TV projection. */
+  idle?: boolean;
+  host?: { enterprise_name: string | null; challenges: string[] } | null;
   active: QueueEntry | null;
   called: QueueEntry[];
   next: QueueEntry[];
@@ -105,6 +112,15 @@ export interface RoomView {
   /** The first number after the called teams of the queue. The public TV projection omits it. */
   firstWaitingPosition?: number;
   crossRoomSkips: CrossRoomSkip[];
+  /** H36, H37: only on the judging desk's read of one room. */
+  evaluated?: EvaluatedEntry[];
+}
+
+/** A team that finished presenting; this judge may still have to finish its evaluation. */
+export interface EvaluatedEntry extends QueueEntry {
+  review_status: "draft" | "submitted" | null;
+  /** Of the sheet this judge fills in. */
+  scores?: Record<string, unknown> | null;
 }
 
 /** H30 occupancy or H38 eligibility. */
@@ -185,6 +201,8 @@ export interface QueueGroup {
   }>;
   rooms: Array<LocalizedRoom & { id: number; maxInWaitingArea: number | null }>;
   criteria: Question[] | null;
+  /** Null while the challenge of the queue decides. */
+  scoring: ScoringMode | null;
   /** A team in two of its challenges counts once. */
   teams: number;
   /** H40: the judging desk's figures; the total keeps withdrawn and disqualified teams. */
@@ -238,6 +256,7 @@ export interface MergedPanelPreview {
   questions: Question[];
   duplicatesDropped: number;
   renamedKeys: Array<{ from: string; to: string }>;
+  scoring: ScoringMode;
 }
 
 export const previewQueueGroupMerge = (enterpriseId: number, challengeIds: number[]) =>
@@ -258,7 +277,12 @@ export const splitQueueGroup = (enterpriseId: number, queueGroupId: number) =>
 
 export const updateQueueGroup = (
   queueGroupId: number,
-  body: { displayName?: string; criteria?: Question[]; maxInWaitingArea?: number },
+  body: {
+    displayName?: string;
+    criteria?: Question[];
+    scoring?: ScoringMode;
+    maxInWaitingArea?: number;
+  },
 ) => api.patch<QueueGroup>(`/api/queue/groups/${queueGroupId}`, body);
 
 export const getAssignableRooms = (enterpriseId: number) =>
@@ -278,7 +302,7 @@ export const moveQueueEntry = (entryId: number, position: number) =>
 
 export const getRoomView = (roomId: number, signal?: AbortSignal) =>
   api.get<RoomView>(`/api/queue/rooms/${roomId}/view`, { signal });
-/** H41: what the public screens show. Before the judging it leaves out the rooms that have not called. */
+/** H41: what the public screens show. Rooms judging has not reached come as `idle`. */
 export const getAllRoomViews = () => api.get<RoomView[]>("/api/tv/rooms", { credentials: "omit" });
 /** H29: every room of the event, for whoever operates the queues. */
 export const getOperatorRoomViews = () => api.get<RoomView[]>("/api/queue/rooms/views");
@@ -510,25 +534,33 @@ export const moveQueueEntryToPosition = (
     idem(idempotencyKey),
   );
 // H36-H37
-interface AttemptReview {
-  attempt_id: number;
-  scores: Record<string, unknown>;
-  notes: string | null;
-  status: "draft" | "submitted" | string;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface AttemptReviewVersion {
-  id: number;
-  attempt_id: number;
-  author_id: number;
-  changed_fields: string[];
-  previous: Record<string, unknown>;
-  new: Record<string, unknown>;
-  created_at: string;
+export interface PeerEvaluation {
+  /** Null once the account is gone. */
+  judge_id: number | null;
   name: string | null;
   surname: string | null;
+  complete: boolean;
+  /** Null until both this judge and the reader have finished. */
+  answers: { scores: Record<string, unknown>; notes: string | null; total: number | null } | null;
+}
+
+/** H36: the evaluation as this judge may see it. */
+export interface AttemptReview {
+  attempt_id: number;
+  scoring: ScoringMode;
+  scorer: { id: number; name: string; surname: string } | null;
+  editable: boolean;
+  sheet_id: number | null;
+  scores: Record<string, unknown>;
+  notes: string | null;
+  /** `submitted` is a complete one. */
+  status: "draft" | "submitted";
+  total: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+  /** Null unless one judge scores for the room. */
+  private_notes: string | null;
+  peers: PeerEvaluation[];
 }
 
 export interface JudgingSession {
@@ -542,14 +574,6 @@ export interface JudgingSession {
   surname?: string;
   /** Null without a photo this reader may see. */
   photoUrl: string | null;
-}
-
-export interface ReviewFieldLease {
-  field: string;
-  judgeId: number;
-  name: string | null;
-  surname: string | null;
-  expiresAt: string;
 }
 
 export interface QueueSearchResult extends QueueEntry {
@@ -566,20 +590,14 @@ export const getReview = (entryId: number) =>
   api.get<AttemptReview>(`/api/queue/entries/${entryId}/review`);
 export const saveReview = (entryId: number, body: Record<string, unknown>) =>
   api.patch<AttemptReview>(`/api/queue/entries/${entryId}/review`, body);
-export const getReviewVersions = (entryId: number) =>
-  api.get<AttemptReviewVersion[]>(`/api/queue/entries/${entryId}/review/versions`);
 export const openSession = (entryId: number, roomId?: number) =>
   api.post<Omit<JudgingSession, "photoUrl">>(`/api/queue/entries/${entryId}/session`, { roomId });
 export const closeSession = (entryId: number) =>
   api.delete(`/api/queue/entries/${entryId}/session`);
 export const getSessions = (entryId: number) =>
   api.get<JudgingSession[]>(`/api/queue/entries/${entryId}/sessions`);
-export const getReviewFieldLeases = (entryId: number) =>
-  api.get<ReviewFieldLease[]>(`/api/queue/entries/${entryId}/review/leases`);
-export const acquireReviewFieldLease = (entryId: number, field: string) =>
-  api.put<ReviewFieldLease>(`/api/queue/entries/${entryId}/review/leases`, { field });
-export const releaseReviewFieldLease = (entryId: number, field: string) =>
-  api.delete(`/api/queue/entries/${entryId}/review/leases`, { body: { field } });
+export const takeOverScoring = (roomId: number) =>
+  api.post<{ roomId: number; scorerId: number }>(`/api/queue/rooms/${roomId}/scorer`, {});
 export const searchTeams = (challengeId: number, q: string) =>
   api.get<QueueSearchResult[]>(`/api/queue/challenges/${challengeId}/search`, { query: { q } });
 

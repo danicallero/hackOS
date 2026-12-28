@@ -19,7 +19,6 @@ import { NfcReader } from "@/components/nfc-reader";
 import { PersonHeroPage } from "@/components/person-hero-page";
 import { PersonProfileShell } from "@/components/person-profile-shell";
 import { formatMinutes, PresenceManagement } from "@/components/presence-management";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -28,7 +27,7 @@ import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import { SwipeActionRow } from "@/components/swipe-action-row";
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { SymbolView } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
@@ -40,7 +39,7 @@ import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { nativeBarHeight } from "@/lib/native-bar-height";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
-import { iconForRole, roleDisplayName } from "@/lib/role-filters";
+import { roleDisplayName } from "@/lib/role-filters";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
 import { enqueueLocalScan, findPersonById, pendingScans } from "@/lib/scanner-db";
 import { scannerFetch } from "@/lib/scanner-request";
@@ -65,19 +64,6 @@ interface PersonDetails extends ScannerPerson {
 type PersonLoadState = "loading" | "ready" | "missing" | "error";
 
 /** Status and role labels are context only; neither grants admission. */
-function personRolePill(
-  person: ScannerPerson,
-  t: ReturnType<typeof useLocale>["t"],
-): { icon: SymbolViewProps["name"]; label: string; tone: "accent" | "warning" } {
-  if (!person.eventAccess)
-    return {
-      icon: "exclamationmark.circle.fill",
-      label: t("scannerNoEventAccess"),
-      tone: "warning",
-    };
-  return { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
-}
-
 /** `embedded` (two-pane Scanner) takes the person as props and leaves the header to the host. */
 export function PersonOperationsScreen({
   embedded = false,
@@ -567,7 +553,10 @@ export function PersonOperationsScreen({
     );
   }
 
-  const rolePill = personRolePill(person, t);
+  // H22: no access is the exception a scanner acts on; the role is a line of the header.
+  const noAccess = person.eventAccess ? null : (
+    <RolePill icon="exclamationmark.circle.fill" label={t("scannerNoEventAccess")} tone="warning" />
+  );
 
   const serverAt = serverDoor ? Date.parse(serverDoor.at) : Number.NEGATIVE_INFINITY;
   const localAt = person.lastPresenceAt
@@ -669,27 +658,12 @@ export function PersonOperationsScreen({
       </Text>
     </View>
   ) : divergence.secondary?.reason === "invalid-window" ? (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={t("presenceFixStaleSession")}
+    <ActionButton
+      size="compact"
+      icon="exclamationmark.triangle.fill"
+      label={t("presenceFixStaleSession")}
       onPress={() => openPresenceDraft(divergence.secondary!.kind, divergence.secondary!.at)}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 6,
-      }}
-    >
-      <SymbolView
-        name="exclamationmark.triangle.fill"
-        tintColor={colors.warningText}
-        size={13}
-        accessible={false}
-      />
-      <Text style={{ ...type.footnote, color: colors.warningText, fontWeight: "600" }}>
-        {t("presenceFixStaleSession")}
-      </Text>
-    </PressableFeedback>
+    />
   ) : null;
 
   // A failed read cannot tell a missing value from an unread one; the notice above says it failed.
@@ -753,7 +727,12 @@ export function PersonOperationsScreen({
       />
       <PersonHeroPage
         userId={userId}
-        identity={{ name: fullName, email: person.email, photoUrl: person.photoUrl }}
+        identity={{
+          name: fullName,
+          email: person.email,
+          role: person.eventAccess ? roleDisplayName(person.role, t) : null,
+          photoUrl: person.photoUrl,
+        }}
         embedded={embedded}
         topInset={topInset}
         overscroll={heroOverscroll}
@@ -796,11 +775,9 @@ export function PersonOperationsScreen({
           </>
         }
         headerAccessory={
-          sideRegion.edge || embedded ? (
+          noAccess && (sideRegion.edge || embedded) ? (
             // The overlay below would cover the name beside a side column.
-            <View style={{ alignSelf: "center", marginTop: 6 }}>
-              <RolePill {...rolePill} />
-            </View>
+            <View style={{ alignSelf: "center", marginTop: 6 }}>{noAccess}</View>
           ) : null
         }
       >
@@ -918,7 +895,7 @@ export function PersonOperationsScreen({
         </SideBleed>
       ) : null}
 
-      {!sideRegion.edge && !embedded ? (
+      {noAccess && !sideRegion.edge && !embedded ? (
         <View
           pointerEvents="none"
           style={{
@@ -930,7 +907,7 @@ export function PersonOperationsScreen({
             top: insets.top,
           }}
         >
-          <RolePill {...rolePill} />
+          {noAccess}
         </View>
       ) : null}
       <BadgeReplacementDialog

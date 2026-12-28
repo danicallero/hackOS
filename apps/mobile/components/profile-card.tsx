@@ -6,7 +6,7 @@ import { ExpandableText } from "@/components/expandable-text";
 import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
-import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts";
+import { Chips, IdentityButtons, LINK_BLEED, ProjectList } from "@/components/profile-facts";
 import {
   DetailRow,
   PROFILE_ROW_INSET,
@@ -119,18 +119,6 @@ export function ProfileCard({
   } = useChallengeCompanies(edit ? [] : data.challenges.map((challenge) => challenge.id));
 
   const rows: ReactNode[] = [];
-  if (edit) {
-    rows.push(
-      <ProfileFieldRow
-        key="location"
-        icon="mappin"
-        name={t("publicProfileLocation")}
-        value={edit.locationNote}
-        maxLength={edit.locationMax}
-        onChangeText={edit.onLocationNote}
-      />,
-    );
-  }
   // Every project (#935). The first row
   // carries the owner's eye.
   let eyeUsed = false;
@@ -175,7 +163,7 @@ export function ProfileCard({
   }
 
   const actionsAtEnd = identityTrailing ? (
-    <View style={{ alignItems: "center", flexDirection: "row", margin: -11 }}>
+    <View style={{ alignItems: "center", flexDirection: "row", margin: -LINK_BLEED }}>
       {identityTrailing}
     </View>
   ) : undefined;
@@ -189,7 +177,7 @@ export function ProfileCard({
     />
   );
   const header = (
-    <View style={{ alignItems: "center", gap: pageHeader ? space.sm : 14 }}>
+    <View style={{ alignItems: "center", gap: pageHeader ? space.sm : space.md }}>
       {pageHeader ? null : avatar}
       {/* Under a page header the name is drawn above: an empty block would only add a gap. */}
       <View
@@ -206,6 +194,7 @@ export function ProfileCard({
               dynamicTypeRamp="title1"
               style={{
                 color: nameColor ?? ink.label,
+                flexShrink: 1,
                 fontSize: type.title.fontSize,
                 fontWeight: "700",
                 textAlign: "center",
@@ -228,7 +217,7 @@ export function ProfileCard({
             style={{
               color: onImageHero ? colors.label : ink.secondaryLabel,
               fontSize: type.callout.fontSize,
-              lineHeight: 21,
+              lineHeight: type.callout.lineHeight,
               textAlign: "center",
             }}
           >
@@ -288,6 +277,14 @@ export function ProfileCard({
             value={edit.headline}
             maxLength={edit.headlineMax}
             onChangeText={edit.onHeadline}
+          />
+          <Separator inset={PROFILE_ROW_INSET} />
+          <ProfileFieldRow
+            icon="mappin"
+            name={t("publicProfileLocation")}
+            value={edit.locationNote}
+            maxLength={edit.locationMax}
+            onChangeText={edit.onLocationNote}
           />
           <Separator inset={PROFILE_ROW_INSET} />
           <ProfileFieldRow

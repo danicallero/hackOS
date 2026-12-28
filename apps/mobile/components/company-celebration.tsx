@@ -1,38 +1,47 @@
-import { useEffect, useRef } from "react";
-import { AccessibilityInfo, Modal, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Text, View } from "react-native";
 import Animated, {
   Easing,
-  type SharedValue,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withRepeat,
   withSequence,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { Logo } from "@/components/company-logo";
+import { AlbumCount, RING_MS } from "@/components/album-count";
+import { Burst } from "@/components/burst";
+import { Logo, logoCorner } from "@/components/company-logo";
 import { TapSurface } from "@/components/pressable-feedback";
 import { useColorScheme } from "@/components/useColorScheme";
+import { WindowModal } from "@/components/window-modal";
 import type { DiarySponsor } from "@/lib/diary";
+import type { CollectionStep } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { useCompanyLogoTint } from "@/lib/image-tint";
-import { colors, radius, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 export interface CompanyCelebrationTarget {
   key: number;
   sponsor: Pick<DiarySponsor, "enterpriseId" | "name" | "logoUrl" | "logoNegativeUrl">;
+  /** The count it moves; without one the overlay only says it was added. */
+  step: CollectionStep | null;
 }
 
 const LOGO = 188;
-const PULSES = 3;
-const PULSE_MS = 1500;
-const ENTER_MS = 650;
-const TOTAL_MS = 3000;
-const REDUCED_MS = 1400;
+const FADE_IN_MS = 160;
+const FADE_OUT_MS = 320;
+const FALL_MS = 340;
+const LAND_MS = 240 + FALL_MS;
+const COUNT_MS = LAND_MS + 420;
+const TOTAL_MS = 2900;
+/** The last company of the album stays for its second burst. */
+const COMPLETE_MS = 3900;
+const REDUCED_MS = 1600;
 
 /**
  * #935: `onCovered` fires once the screen is hidden, so the company page is already open when the
@@ -57,7 +66,7 @@ export function CompanyCelebration({
     ) : null;
   }
   return (
-    <Modal
+    <WindowModal
       visible={target !== null}
       transparent
       animationType="none"
@@ -67,7 +76,7 @@ export function CompanyCelebration({
       {target ? (
         <CompanyScene key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
       ) : null}
-    </Modal>
+    </WindowModal>
   );
 }
 
@@ -93,13 +102,29 @@ function CompanyScene({
   const { sponsor } = target;
   const tint = useCompanyLogoTint(sponsor, dark);
   const [r, g, b] = rgb(tint.color);
-  const message = `${sponsor.name}. ${t("companyCollected")}`;
+  const { step } = target;
+  const completes = step !== null && step.before < step.total && step.collected >= step.total;
+  const [counted, setCounted] = useState(reduceMotion);
+  const message = [
+    sponsor.name,
+    t("companyCollected"),
+    step &&
+      t("diaryCompaniesProgress", {
+        collected: String(step.collected),
+        total: String(step.total),
+      }),
+  ]
+    .filter(Boolean)
+    .join(". ");
 
   const fade = useSharedValue(0);
   const wash = useSharedValue(0);
-  const logo = useSharedValue(reduceMotion ? 1 : 0);
+  const fall = useSharedValue(reduceMotion ? 1 : 0);
+  const hit = useSharedValue(1);
+  const burst = useSharedValue(0);
+  const cheer = useSharedValue(0);
   const label = useSharedValue(reduceMotion ? 1 : 0);
-  const pulse = useSharedValue(0);
+  const bump = useSharedValue(1);
   const finished = useRef(false);
   const covered = useRef(false);
   const onDoneRef = useRef(onDone);
@@ -121,37 +146,55 @@ function CompanyScene({
   // The wash fades in once the logo color is known, and not at all if it never is.
   // biome-ignore lint/correctness/useExhaustiveDependencies: shared values are stable.
   useEffect(() => {
-    wash.value = withTiming(1, { duration: 500 });
+    wash.value = withTiming(1, { duration: 500, reduceMotion: ReduceMotion.Never });
   }, [tint.settled]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: shared values are stable; the key remounts per celebration.
   useEffect(() => {
-    const total = reduceMotion ? REDUCED_MS : TOTAL_MS;
+    const total = reduceMotion ? REDUCED_MS : completes ? COMPLETE_MS : TOTAL_MS;
     fade.value = withSequence(
-      withTiming(1, { duration: 160 }),
-      withDelay(total - 160 - 320, withTiming(0, { duration: 320 })),
+      ReduceMotion.Never,
+      withTiming(1, { duration: FADE_IN_MS, reduceMotion: ReduceMotion.Never }),
+      withDelay(
+        total - FADE_IN_MS - FADE_OUT_MS,
+        withTiming(0, { duration: FADE_OUT_MS, reduceMotion: ReduceMotion.Never }),
+        ReduceMotion.Never,
+      ),
     );
     const timers: ReturnType<typeof setTimeout>[] = [];
-    if (reduceMotion) {
-      void haptic("success");
-    } else {
-      logo.value = withDelay(180, withSpring(1, { damping: 11, stiffness: 140, mass: 0.9 }));
-      label.value = withDelay(180 + ENTER_MS, withTiming(1, { duration: 450 }));
-      pulse.value = withDelay(
-        180 + ENTER_MS * 0.5,
-        withRepeat(withTiming(1, { duration: PULSE_MS, easing: Easing.out(Easing.quad) }), -1),
+    const at = (delay: number, play: () => void) => timers.push(setTimeout(play, delay));
+    if (!reduceMotion) {
+      const spring = { damping: 11, stiffness: 220 };
+      const out = (duration: number) => ({ duration, easing: Easing.out(Easing.cubic) });
+      // It speeds up until it touches the page, like a sticker pressed down.
+      fall.value = withDelay(
+        LAND_MS - FALL_MS,
+        withTiming(1, { duration: FALL_MS, easing: Easing.in(Easing.cubic) }),
       );
-      // A rising beat: tap, thump as the logo lands, success, then a soft
-      // tick with each pulse that leaves.
-      timers.push(setTimeout(() => void haptic("light"), 180));
-      timers.push(setTimeout(() => void haptic("medium"), 180 + ENTER_MS * 0.55));
-      timers.push(setTimeout(() => void haptic("success"), 180 + ENTER_MS));
-      for (let i = 1; i <= PULSES - 1; i += 1) {
-        timers.push(setTimeout(() => void haptic("light"), 180 + ENTER_MS + i * (PULSE_MS * 0.6)));
+      hit.value = withDelay(
+        LAND_MS,
+        withSequence(withTiming(0.92, { duration: 70 }), withSpring(1, spring)),
+      );
+      burst.value = withDelay(LAND_MS, withTiming(1, out(900)));
+      label.value = withDelay(LAND_MS + 80, withTiming(1, out(320)));
+      at(LAND_MS, () => void haptic("medium"));
+      if (step && step.collected > step.before) {
+        bump.value = withDelay(
+          COUNT_MS,
+          withSequence(withTiming(1.14, { duration: 120 }), withSpring(1, spring)),
+        );
+        at(COUNT_MS, () => {
+          setCounted(true);
+          void haptic("light");
+        });
+      }
+      if (completes) {
+        cheer.value = withDelay(COUNT_MS + RING_MS, withTiming(1, out(1300)));
+        at(COUNT_MS + RING_MS, () => void haptic("success"));
       }
     }
-    timers.push(setTimeout(cover, 220));
-    timers.push(setTimeout(finish, total));
+    at(FADE_IN_MS + 60, cover);
+    at(total, finish);
     void AccessibilityInfo.announceForAccessibility(message);
     return () => {
       for (const timer of timers) clearTimeout(timer);
@@ -159,13 +202,23 @@ function CompanyScene({
   }, []);
 
   const scrim = useAnimatedStyle(() => ({ opacity: fade.value }));
-  const washStyle = useAnimatedStyle(() => ({
-    opacity: wash.value * (0.75 + 0.25 * (1 - pulse.value)),
-  }));
+  // The page takes the company's colour as the logo lands.
+  const washStyle = useAnimatedStyle(() => ({ opacity: wash.value * (0.45 + 0.55 * fall.value) }));
+  const slotStyle = useAnimatedStyle(() => ({ transform: [{ scale: hit.value }] }));
   const logoStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(1, logo.value * 2),
-    transform: [{ scale: 0.35 + logo.value * 0.65 }],
+    // The fall starts slowly: a plain fade would leave a ghost hanging over most of it.
+    opacity: Math.min(1, fall.value * 40),
+    transform: [
+      { translateY: (1 - fall.value) * -72 },
+      { rotate: `${(1 - fall.value) * -14}deg` },
+      { scale: (1 + (1 - fall.value) * 0.7) * hit.value },
+    ],
   }));
+  const shockStyle = useAnimatedStyle(() => ({
+    opacity: burst.value > 0 ? (1 - burst.value) * 0.8 : 0,
+    transform: [{ scale: 1 + burst.value * 0.5 }],
+  }));
+  const countStyle = useAnimatedStyle(() => ({ transform: [{ scale: bump.value }] }));
   const labelStyle = useAnimatedStyle(() => ({
     opacity: label.value,
     transform: [{ translateY: (1 - label.value) * 14 }],
@@ -196,17 +249,50 @@ function CompanyScene({
             washStyle,
           ]}
         />
-        <View style={{ alignItems: "center", flex: 1, gap: 28, justifyContent: "center" }}>
+        <View style={{ alignItems: "center", flex: 1, gap: space.xxl, justifyContent: "center" }}>
           <View
             style={{ alignItems: "center", height: LOGO, justifyContent: "center", width: LOGO }}
           >
-            {reduceMotion
-              ? null
-              : [0, 1, 2].map((index) => (
-                  <PulseRing key={index} index={index} pulse={pulse} rgb={[r, g, b]} dark={dark} />
-                ))}
+            {reduceMotion ? null : (
+              <>
+                <Animated.View style={[{ position: "absolute" }, slotStyle]}>
+                  <Logo flat muted profile={sponsor} size={LOGO} />
+                </Animated.View>
+                <Animated.View
+                  testID="company-celebration-burst"
+                  style={[
+                    {
+                      borderColor: `rgb(${r},${g},${b})`,
+                      borderCurve: "continuous",
+                      borderRadius: logoCorner(LOGO),
+                      borderWidth: 3,
+                      height: LOGO,
+                      position: "absolute",
+                      width: LOGO,
+                    },
+                    shockStyle,
+                  ]}
+                />
+                <Burst
+                  progress={burst}
+                  from={LOGO * 0.5}
+                  reach={LOGO * 1.05}
+                  size={18}
+                  tints={[`rgb(${r},${g},${b})`, colors.accentText]}
+                />
+                {completes ? (
+                  <Burst
+                    progress={cheer}
+                    from={LOGO * 0.5}
+                    reach={LOGO * 1.3}
+                    size={24}
+                    tints={[colors.success, colors.accentText]}
+                  />
+                ) : null}
+              </>
+            )}
             <Animated.View style={logoStyle}>
-              <Logo profile={sponsor} dark={dark} muted={false} size={LOGO} />
+              <Logo profile={sponsor} size={LOGO} />
             </Animated.View>
           </View>
           <Animated.View
@@ -223,51 +309,18 @@ function CompanyScene({
             >
               {sponsor.name}
             </Text>
-            <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
-              {t("companyCollected")}
-            </Text>
+            {step ? (
+              <Animated.View style={countStyle}>
+                <AlbumCount collected={counted ? step.collected : step.before} total={step.total} />
+              </Animated.View>
+            ) : (
+              <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
+                {t("companyCollected")}
+              </Text>
+            )}
           </Animated.View>
         </View>
       </Animated.View>
     </TapSurface>
-  );
-}
-
-/** Staggered a third of a beat apart. */
-function PulseRing({
-  index,
-  pulse,
-  rgb: [r, g, b],
-  dark,
-}: {
-  index: number;
-  pulse: SharedValue<number>;
-  rgb: [number, number, number];
-  dark: boolean;
-}) {
-  const style = useAnimatedStyle(() => {
-    const phase = (pulse.value + index / 3) % 1;
-    return {
-      opacity: (1 - phase) * (pulse.value > 0 ? 1 : 0),
-      transform: [{ scale: 1 + phase * 1.9 }],
-    };
-  });
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        {
-          backgroundColor: `rgba(${r},${g},${b},${dark ? 0.35 : 0.3})`,
-          borderColor: `rgba(${r},${g},${b},0.7)`,
-          borderCurve: "continuous",
-          borderRadius: radius.sheet,
-          borderWidth: 2,
-          height: LOGO,
-          position: "absolute",
-          width: LOGO,
-        },
-        style,
-      ]}
-    />
   );
 }

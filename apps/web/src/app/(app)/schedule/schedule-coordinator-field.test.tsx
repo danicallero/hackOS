@@ -1,6 +1,7 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { logisticsApi, type ScheduleOwner } from "@/lib/logistics";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { setupReactRoot } from "@/test/react-root";
 import { useCoordinators } from "./schedule-coordinator-field";
@@ -40,13 +41,14 @@ const guest = {
   email: null,
 };
 
-describe("Coordinators of an activity (H59)", () => {
-  const dom = setupReactRoot();
+const dom = setupReactRoot();
 
+describe("Coordinators of an activity (H59)", () => {
   it.each([
     [0, 3, { userId: 9 }],
     [1, 4, { freeTextName: "Guest" }],
   ])("puts back removed coordinator %i on Undo", async (index, id, input) => {
+    resetServerStateForTests();
     vi.clearAllMocks();
     vi.mocked(logisticsApi.scheduleOwners).mockResolvedValue({
       owners: [person, guest] as unknown as ScheduleOwner[],
@@ -62,4 +64,31 @@ describe("Coordinators of an activity (H59)", () => {
     await act(async () => vi.mocked(toast.success).mock.calls[0][1]?.undo?.());
     expect(logisticsApi.addScheduleOwner).toHaveBeenCalledWith(1, input);
   });
+});
+
+it("shows a coordinator put back after the editor was opened again (H59, #2120)", async () => {
+  resetServerStateForTests();
+  vi.clearAllMocks();
+  let owners = [person, guest];
+  vi.mocked(logisticsApi.scheduleOwners).mockImplementation(
+    async () => ({ owners }) as unknown as { owners: ScheduleOwner[] },
+  );
+  vi.mocked(logisticsApi.removeScheduleOwner).mockImplementation(async () => {
+    owners = [guest];
+  });
+  vi.mocked(logisticsApi.addScheduleOwner).mockImplementation(async () => {
+    owners = [person, guest];
+    return person as unknown as ScheduleOwner;
+  });
+  let coordinators!: ReturnType<typeof useCoordinators>;
+  function Editor() {
+    coordinators = useCoordinators(1);
+    return null;
+  }
+  await act(async () => dom.root.render(<Editor key="first" />));
+  await act(async () => coordinators.remove(0));
+  await act(async () => dom.root.render(<Editor key="second" />));
+  expect(coordinators.owners.map(({ name }) => name)).toEqual(["Guest"]);
+  await act(async () => vi.mocked(toast.success).mock.calls[0][1]?.undo?.());
+  expect(coordinators.owners.map(({ name }) => name)).toEqual(["Ada Sample", "Guest"]);
 });

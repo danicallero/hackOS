@@ -3,6 +3,7 @@ import { useNavigation } from "expo-router";
 import { createElement, useLayoutEffect, useMemo } from "react";
 import { Platform, useColorScheme, type ViewStyle } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { fixedScrollHeaderOptions, hiddenBarTitle } from "@/lib/screen-header-options";
 import { useSideRegion } from "@/lib/side-region";
@@ -178,6 +179,22 @@ export function useBackMenuTitle(title: string | null | undefined) {
   useLayoutEffect(() => {
     if (title) navigation.setOptions({ title });
   }, [navigation, title]);
+}
+
+/** Android's bar draws Back outside the page, so it cannot read the ink of the page's wash. */
+export function useWashStackBack() {
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    if (process.env.EXPO_OS !== "android") return;
+    navigation.setOptions({
+      headerLeft: (props: { canGoBack?: boolean }) =>
+        createElement(
+          InkContext.Provider,
+          { value: BACKDROP_INK },
+          createElement(AndroidStackBack, props),
+        ),
+    });
+  }, [navigation]);
 }
 
 /**

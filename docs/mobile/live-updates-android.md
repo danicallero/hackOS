@@ -66,6 +66,11 @@ custom views, so the poster picks one of two renderings per post
 | Android 16+ with promotion revoked (user/OEM) or a build the system would not promote; Android 8–15 (API 26–35) | **Custom card**: `DecoratedCustomViewStyle` with collapsed and expanded layouts (`res/layout/hackos_live_update_card_*.xml`): header, 34 sp metrics (one in the phase color), meal stats row, the same track drawn as day and night bitmaps (resources pick one) with stage labels, a capsule Scan button inside the card, chronometers for countdowns/count-ups |
 | < 8 (API 24–25) | `isSupported()` is false; `show` posts nothing |
 
+A `Chronometer` counts past zero into negative time, so the card path sets an alarm at each
+countdown's instant (`LiveUpdateCountdowns`): metrics stop at `00:00` and the footer goes, on the
+posted notification. The alarm is inexact and asks for no permission (`SCHEDULE_EXACT_ALARM`), so
+the card can count negative until Android delivers it, up to ten minutes after zero.
+
 **Lock screen (verified on the Android 16 emulator).** A promoted Live Update
 always shows as a full card on the lock screen (title, text, track, action),
 even after the person has seen it in the shade. A non-promoted notification

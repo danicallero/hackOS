@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
+import { Dimensions, Platform } from "react-native";
 import type { ScheduleItem } from "@/lib/schedule";
 
 const mockSchedule: { data: ScheduleItem[] } = { data: [] };
@@ -14,7 +14,7 @@ const mockTogglePreference = jest.fn();
 const mockSetChannels = jest.fn();
 jest.mock("expo-router", () => ({
   useIsFocused: () => true,
-  useNavigation: () => ({ setOptions: mockSetOptions }),
+  useNavigation: () => ({ canGoBack: () => true, goBack: jest.fn(), setOptions: mockSetOptions }),
   useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: () => {},
 }));
@@ -296,5 +296,31 @@ describe("Activity reminders settings (H59)", () => {
     const row = screen.getByRole("button", { name: /^Activity 1/ });
     expect(row).toHaveStyle({ flexDirection: "column" });
     Dimensions.set({ window: before, screen: before });
+  });
+
+  describe("on Android (#1997)", () => {
+    beforeEach(() => jest.replaceProperty(Platform, "OS", "android"));
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each([
+      ["the reminders of a kind", () => <ReminderPickerScreen kind="talk" />],
+      ["the activity reminders", () => <NotificationCategoryScreen />],
+    ])("searches %s from the app's own button, not Material's", async (_name, page) => {
+      await renderMobile(page());
+      for (const [options] of mockSetOptions.mock.calls)
+        expect(options).not.toHaveProperty("headerSearchBarOptions");
+      expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+
+      await act(async () => fireEvent.press(screen.getByRole("button", { name: "Search" })));
+      await act(async () =>
+        fireEvent.changeText(screen.getByPlaceholderText("Search schedule"), "activity 3"),
+      );
+      expect(screen.getByText("Activity 3")).toBeTruthy();
+      expect(screen.queryByText("Activity 1")).toBeNull();
+
+      await act(async () => fireEvent.press(screen.getByRole("button", { name: "Cancel" })));
+      expect(screen.queryByPlaceholderText("Search schedule")).toBeNull();
+      expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+    });
   });
 });

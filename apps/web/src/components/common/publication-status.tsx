@@ -1,5 +1,6 @@
 "use client";
 
+import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { StatusBadge } from "@/components/common/status-badge";
 import { isScheduled, type Visibility, visibilityTone } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
@@ -17,9 +18,10 @@ export function VisibilityBadge({
   if (visibility === "hidden" && isScheduled(availableFrom ?? null)) {
     return <StatusBadge tone="warning">{t("dataStatusScheduled")}</StatusBadge>;
   }
+  if (visibility === "visible") return <span className="text-sm">{t("visibleLabel")}</span>;
   return (
-    <StatusBadge tone={visibilityTone(visibility)}>
-      {visibility === "visible" ? t("visibleLabel") : t("hiddenOption")}
+    <StatusBadge tone={visibilityTone(visibility)} icon={<EyeSlashIcon aria-hidden="true" />}>
+      {t("hiddenOption")}
     </StatusBadge>
   );
 }

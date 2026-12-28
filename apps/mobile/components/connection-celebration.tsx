@@ -1,14 +1,8 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import {
-  AccessibilityInfo,
-  Modal,
-  Text,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { AccessibilityInfo, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -18,8 +12,10 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { Burst } from "@/components/burst";
+import { PersonAvatar } from "@/components/person-avatar";
 import { TapSurface } from "@/components/pressable-feedback";
-import { UserAvatar } from "@/components/user-avatar";
+import { WindowModal } from "@/components/window-modal";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
@@ -41,7 +37,6 @@ export interface ConnectionCelebrationSelf {
 
 const AVATAR = 92;
 const OVERLAP = AVATAR * 0.3;
-const PARTICLES = 10;
 const FADE_IN_MS = 140;
 const ENTER_DELAY_MS = 220;
 const ENTER_MS = 850;
@@ -81,7 +76,7 @@ export function ConnectionCelebration({
     ) : null;
   }
   return (
-    <Modal
+    <WindowModal
       visible={target !== null}
       transparent
       animationType="none"
@@ -97,7 +92,7 @@ export function ConnectionCelebration({
           onCovered={onCovered}
         />
       ) : null}
-    </Modal>
+    </WindowModal>
   );
 }
 
@@ -144,8 +139,13 @@ function ConnectionScene({
   useEffect(() => {
     const total = reduceMotion ? REDUCED_MS : MOTION_MS;
     fade.value = withSequence(
-      withTiming(1, { duration: FADE_IN_MS }),
-      withDelay(total - FADE_IN_MS - 320, withTiming(0, { duration: 320 })),
+      ReduceMotion.Never,
+      withTiming(1, { duration: FADE_IN_MS, reduceMotion: ReduceMotion.Never }),
+      withDelay(
+        total - FADE_IN_MS - 320,
+        withTiming(0, { duration: 320, reduceMotion: ReduceMotion.Never }),
+        ReduceMotion.Never,
+      ),
     );
     const timers: ReturnType<typeof setTimeout>[] = [];
     if (reduceMotion) {
@@ -257,34 +257,6 @@ function Ringed({ children }: { children: ReactNode }) {
   );
 }
 
-function Particle({ index, burst }: { index: number; burst: SharedValue<number> }) {
-  const angle = (index / PARTICLES) * Math.PI * 2;
-  const reach = index % 2 === 0 ? 150 : 110;
-  const size = index % 2 === 0 ? 10 : 7;
-  const style = useAnimatedStyle(() => ({
-    opacity: burst.value > 0 ? 1 - burst.value : 0,
-    transform: [
-      { translateX: Math.cos(angle) * reach * burst.value },
-      { translateY: Math.sin(angle) * reach * burst.value },
-      { scale: 1 - burst.value * 0.7 },
-    ],
-  }));
-  return (
-    <Animated.View
-      style={[
-        {
-          backgroundColor: colors.accent,
-          borderRadius: size / 2,
-          height: size,
-          position: "absolute",
-          width: size,
-        },
-        style,
-      ]}
-    />
-  );
-}
-
 type AnimatedStyle = ReturnType<typeof useAnimatedStyle<ViewStyle>>;
 
 function SpringStage({
@@ -321,18 +293,15 @@ function SpringStage({
               stage.ring,
             ]}
           />
-          {Array.from({ length: PARTICLES }, (_, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed ring of identical particles.
-            <Particle key={index} index={index} burst={stage.burst} />
-          ))}
+          <Burst progress={stage.burst} reach={150} tints={[colors.accent]} />
         </>
       )}
       <Animated.View style={[{ position: "absolute" }, stage.left]}>
         <Ringed>
-          <UserAvatar
+          <PersonAvatar
             userId={self.userId}
             name={self.name}
-            image={self.image}
+            uri={self.image}
             size={AVATAR}
             persist
           />
@@ -340,10 +309,10 @@ function SpringStage({
       </Animated.View>
       <Animated.View style={[{ position: "absolute" }, stage.right]}>
         <Ringed>
-          <UserAvatar
+          <PersonAvatar
             userId={target.userId}
             name={target.name}
-            image={target.photoUrl}
+            uri={target.photoUrl}
             size={AVATAR}
           />
         </Ringed>

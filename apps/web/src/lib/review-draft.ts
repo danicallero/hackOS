@@ -11,27 +11,23 @@ const MAX_AGE_MS = 12 * 60 * 60_000;
 export interface ReviewEdit {
   value: unknown;
   base: unknown;
-  /** Text fields need a lease to be saved. */
+  /** Written by the judge, so it is shown again if the form no longer takes it. */
   text: boolean;
 }
-/** Keyed as the server names them: `notes` or `scores.<question key>`. */
+/** Keyed as the server names them: `notes`, `privateNotes` or `scores.<question key>`. */
 export type ReviewEdits = Map<string, ReviewEdit>;
 
 export interface ReviewDraft {
   entryId: number;
   team: string;
-  /** Review status when the first of these edits began. */
-  status: string | null;
   edits: ReviewEdits;
 }
 
 export interface ReviewVersion {
   scores?: Record<string, unknown> | null;
   notes?: string | null;
-  status: string | null;
+  private_notes?: string | null;
 }
-
-export type ReviewConflict = "changed" | "submitted";
 
 let owner: { userId: number; eventKey: string } | null = null;
 
@@ -82,7 +78,6 @@ export function readReviewDraft(key: string): ReviewDraft | null {
       return {
         entryId: stored.entryId,
         team: stored.team,
-        status: stored.status,
         edits: new Map(stored.edits),
       };
   } catch {
@@ -112,7 +107,6 @@ export function keepReviewEdits(key: string, draft: ReviewDraft): boolean {
   const stored = readReviewDraft(key);
   return writeReviewDraft(key, {
     ...draft,
-    status: stored?.status ?? draft.status,
     edits: new Map([...(stored?.edits ?? []), ...draft.edits]),
   });
 }
@@ -128,10 +122,9 @@ export function withoutSavedEdits(edits: ReviewEdits, saved: ReviewEdits): Revie
   return left;
 }
 
-export function settleReviewDraft(key: string, saved: ReviewEdits, status: string | null): void {
+export function settleReviewDraft(key: string, saved: ReviewEdits): void {
   const stored = readReviewDraft(key);
-  if (stored)
-    writeReviewDraft(key, { ...stored, status, edits: withoutSavedEdits(stored.edits, saved) });
+  if (stored) writeReviewDraft(key, { ...stored, edits: withoutSavedEdits(stored.edits, saved) });
 }
 
 export function storedReviewDrafts(): ReviewDraft[] {
@@ -157,33 +150,25 @@ const scoreKey = (field: string) => (field.startsWith("scores.") ? field.slice(7
 
 export function reviewValue(review: ReviewVersion, field: string): unknown {
   const key = scoreKey(field);
-  return key === null ? review.notes : review.scores?.[key];
+  if (key !== null) return review.scores?.[key];
+  return field === "privateNotes" ? review.private_notes : review.notes;
 }
 
-export function reviewPatch(edits: ReviewEdits): { scores: Answers; notes?: unknown } {
-  const scores: Answers = {};
+/** Only what the judge changed. `null` clears an answer. */
+export function reviewPatch(edits: ReviewEdits): Record<string, unknown> {
+  const scores: Record<string, unknown> = {};
+  const patch: Record<string, unknown> = {};
   for (const [field, { value }] of edits) {
     const key = scoreKey(field);
-    if (key !== null) scores[key] = value as Answers[string];
+    if (key === null) patch[field] = value;
+    else scores[key] = isEmpty(value) ? null : value;
   }
-  const notes = edits.get("notes");
-  return { scores, ...(notes ? { notes: notes.value } : {}) };
-}
-
-/** What a submission adds: the answers the form shows and the server never received. */
-export function unsentAnswers(panel: Question[], answers: Answers, review: ReviewVersion): Answers {
-  const unsent: Answers = {};
-  for (const { key, kind } of panel) {
-    const answer = answers[key];
-    if (kind === "short_text" || kind === "long_text" || answer === "") continue;
-    if (answer !== undefined && review.scores?.[key] === undefined) unsent[key] = answer;
-  }
-  return unsent;
+  return Object.keys(scores).length > 0 ? { ...patch, scores } : patch;
 }
 
 function fitsPanel(panel: Question[], field: string, value: unknown): boolean {
   const key = scoreKey(field);
-  if (key === null) return true;
+  if (key === null || isEmpty(value)) return true;
   const answers = { [key]: value } as Answers;
   // A text over the limit is still the judge's to shorten.
   return (
@@ -194,14 +179,14 @@ function fitsPanel(panel: Question[], field: string, value: unknown): boolean {
 
 /** Compares pending edits with what the server holds now. Without a panel every edit fits. */
 export function reconcileReviewEdits(
-  draft: Pick<ReviewDraft, "status" | "edits">,
+  pending: ReviewEdits,
   review: ReviewVersion,
   panel: Question[] = [],
-): { edits: ReviewEdits; conflict: ReviewConflict | null; dropped: ReviewEdit[] } {
+): { edits: ReviewEdits; conflict: boolean; dropped: ReviewEdit[] } {
   const edits: ReviewEdits = new Map();
   const dropped: ReviewEdit[] = [];
-  let changed = false;
-  for (const [field, edit] of draft.edits) {
+  let conflict = false;
+  for (const [field, edit] of pending) {
     const current = reviewValue(review, field);
     if (sameAnswer(current, edit.value)) continue;
     if (panel.length > 0 && !fitsPanel(panel, field, edit.value)) {
@@ -209,9 +194,7 @@ export function reconcileReviewEdits(
       continue;
     }
     edits.set(field, edit);
-    if (!sameAnswer(current, edit.base)) changed = true;
+    if (!sameAnswer(current, edit.base)) conflict = true;
   }
-  const submitted = review.status === "submitted" && draft.status !== "submitted";
-  const conflict = submitted ? "submitted" : changed ? "changed" : null;
-  return { edits, conflict: edits.size > 0 ? conflict : null, dropped };
+  return { edits, conflict, dropped };
 }

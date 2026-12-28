@@ -5,7 +5,7 @@
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
 import { i18nOverLimit } from "@/components/common/character-count";
-import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow, Row, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
@@ -146,20 +146,23 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         return (
           <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
             <RowGroup>
-              <SwitchRow
+              <CheckboxRow
+                framed
                 id={`${id}-enabled`}
                 label={t("onboardingSettingEnabled")}
                 checked={item.enabled}
                 onCheckedChange={(enabled) => patchStep(step, { enabled })}
               />
-              <SwitchRow
+              <CheckboxRow
+                framed
                 id={`${id}-required`}
                 label={t("onboardingSettingRequired")}
                 checked={item.required}
                 disabled={!item.enabled || step === "networking" || optOut}
                 onCheckedChange={(required) => patchStep(step, { required })}
               />
-              <SwitchRow
+              <CheckboxRow
+                framed
                 id={`${id}-reask`}
                 label={t("onboardingSettingReask")}
                 checked={item.reaskOnChange}

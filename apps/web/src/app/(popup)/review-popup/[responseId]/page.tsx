@@ -13,10 +13,10 @@ import { type ReviewSyncMessage, useReviewSync } from "@/components/applications
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
 import { EmptyState } from "@/components/common/empty-state";
 import { FullPageSpinner } from "@/components/layout/full-page-spinner";
+import { HoverHint } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
-import { titleWhenCut } from "@/lib/title-when-cut";
 
 interface PopupResponseDetail {
   response: { id: number; status: string };
@@ -119,9 +119,9 @@ function ReviewPopupInner() {
   return (
     <div className="min-h-dvh p-3">
       <div className="mb-2 min-w-0">
-        <p className="truncate type-label" {...titleWhenCut(applicant.name ?? applicant.email)}>
-          {applicant.name ?? applicant.email}
-        </p>
+        <HoverHint text={applicant.name ?? applicant.email} whenCut>
+          <p className="truncate type-label">{applicant.name ?? applicant.email}</p>
+        </HoverHint>
         {applicant.name && <p className="truncate type-meta">{applicant.email}</p>}
       </div>
       {canScore ? (

@@ -12,6 +12,7 @@ export function ScaleButtons({
   min = 0,
   max = 10,
   clearSize,
+  toggles = false,
   className,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
@@ -23,6 +24,8 @@ export function ScaleButtons({
   min?: number;
   max?: number;
   clearSize?: "xs" | "default";
+  /** Pressing the chosen score clears it, where Clear does not fit. */
+  toggles?: boolean;
   className?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -42,32 +45,34 @@ export function ScaleButtons({
         <Button
           key={score}
           type="button"
-          variant="outline"
+          variant={value === score ? "default" : "outline"}
           aria-pressed={value === score}
           className={cn("w-control px-0 text-xs", ariaInvalid && "border-destructive")}
           disabled={disabled}
-          onClick={() => onChange(score)}
+          onClick={() => onChange(toggles && value === score ? null : score)}
         >
           {score}
         </Button>
       ))}
-      <Button
-        type="button"
-        size={clearSize ?? "default"}
-        variant="ghost"
-        disabled={disabled || value === null}
-        onClick={(event) => {
-          // Focus moves to a score before Clear disables: its stable DOM node keeps outside-event
-          // detection working in a dialog's detached composer.
-          const selected = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
-            'button[aria-pressed="true"]',
-          );
-          selected?.focus();
-          onChange(null);
-        }}
-      >
-        {t("clearScore")}
-      </Button>
+      {!toggles && (
+        <Button
+          type="button"
+          size={clearSize ?? "default"}
+          variant="ghost"
+          disabled={disabled || value === null}
+          onClick={(event) => {
+            // Focus moves to a score before Clear disables: its stable DOM node keeps outside-event
+            // detection working in a dialog's detached composer.
+            const selected = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+              'button[aria-pressed="true"]',
+            );
+            selected?.focus();
+            onChange(null);
+          }}
+        >
+          {t("clearScore")}
+        </Button>
+      )}
     </ActionGroup>
   );
 }

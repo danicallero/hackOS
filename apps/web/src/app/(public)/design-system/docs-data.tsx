@@ -152,6 +152,12 @@ export const USER_AVATAR_DOC: ComponentDoc = {
       dont: { text: "dsRuleAvatarEnlargeDont", demo: <MemberPhoto /> },
     },
     { do: { text: "dsDocUserAvatarDo2" }, dont: { text: "dsDocUserAvatarDont2" } },
+    {
+      rule: "dsRuleAppFace",
+      why: "dsRuleAppFaceWhy",
+      do: { text: "dsRuleAppFaceDo" },
+      dont: { text: "dsRuleAppFaceDont" },
+    },
   ],
   related: ["avatar-stack", "person-cell", "company-mark", "avatar", "mobile-row"],
 };
@@ -247,6 +253,12 @@ export const AVATAR_STACK_DOC: ComponentDoc = {
       do: { text: "dsRuleStackNamesDo", demo: <NamedStack /> },
       dont: { text: "dsRuleStackNamesDont", demo: <NamedStack squeezed /> },
     },
+    {
+      rule: "dsRuleAppStack",
+      why: "dsRuleAppStackWhy",
+      do: { text: "dsRuleAppStackDo" },
+      dont: { text: "dsRuleAppStackDont" },
+    },
   ],
   related: ["user-avatar", "person-cell", "popover"],
 };
@@ -323,6 +335,12 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
     {
       do: { text: "dsDocCompanyMarkDo1", demo: <NamedMark /> },
       dont: { text: "dsDocCompanyMarkDont1", demo: <NamedMark named={false} /> },
+    },
+    {
+      rule: "dsRuleAppLogo",
+      why: "dsRuleAppLogoWhy",
+      do: { text: "dsRuleAppLogoDo" },
+      dont: { text: "dsRuleAppLogoDont" },
     },
   ],
   related: ["sponsor-logo", "user-avatar", "avatar"],
@@ -578,7 +596,6 @@ function RowActionsDemo({
                   value={person.name}
                   onSave={async (next) => {
                     update(person.id, { name: next ?? person.name });
-                    return true;
                   }}
                   onClose={() => setEditing(null)}
                 />

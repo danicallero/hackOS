@@ -37,8 +37,13 @@ test("a catalogue name is edited, explained, undone and guarded in its cell", as
   await cell("Alpha").press("Enter");
   await field.fill("Alpha One");
   await field.press("Tab");
-  await expect(cell("Alpha One")).toBeVisible();
-  await expect(field).toHaveValue("Beta");
+  // Leaving never saves: the draft stays, with its Save and Cancel.
+  await expect(field).toHaveValue("Alpha One");
+  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  expect(server.patches).toEqual([]);
+  await field.press("Enter");
+  await expect(cell("Alpha One")).toBeFocused();
+  await cell("Beta").click();
   await field.fill("Beta Two");
   await field.press("Enter");
   await expect(cell("Beta Two")).toBeFocused();

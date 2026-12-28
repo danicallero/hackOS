@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
-import { expectPanelLevel } from "./record-alignment";
+import { expectColumnsLevel } from "./record-alignment";
 
 const LONG_NOTE = "No shellfish, and the kitchen must keep a separate board. ".repeat(4).trim();
 
@@ -66,7 +66,7 @@ for (const tab of ["attendance", "access"])
   test(`a person's properties are level with ${tab}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openPerson(page, tab);
-    await expectPanelLevel(page, tab);
+    await expectColumnsLevel(page, tab);
   });
 
 /** H55 */

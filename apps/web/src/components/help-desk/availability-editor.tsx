@@ -1,6 +1,10 @@
 "use client";
 import { endOfEventDay, instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
-import { MAX_AVAILABILITY_INTERVALS, MAX_INTERVAL_MS } from "@hackos/shared/help-desk";
+import {
+  availabilityWithin,
+  MAX_AVAILABILITY_INTERVALS,
+  MAX_INTERVAL_MS,
+} from "@hackos/shared/help-desk";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -62,6 +66,7 @@ export function AvailabilityEditor({
   const rejectDrag = (problem: string) =>
     toast.warning(problem, { compactTitle: t("toastAvailability"), duration: 5_000 });
   const window = profile.suggestedInterval;
+  const stated = availabilityWithin(profile.availability, window, zone);
   const startsAllowed = (interval: AvailabilityInterval) =>
     !window || Date.parse(interval.startsAt) >= Date.parse(window.startsAt);
   const notAfter = window ? endOfEventDay(window.endsAt, zone) : null;
@@ -103,7 +108,7 @@ export function AvailabilityEditor({
           type="button"
           variant="outline"
           className="ml-auto"
-          disabled={pending || profile.availability.length >= MAX_AVAILABILITY_INTERVALS}
+          disabled={pending || stated.length >= MAX_AVAILABILITY_INTERVALS}
           onClick={() => {
             setError(null);
             setEditing(null);
@@ -115,24 +120,24 @@ export function AvailabilityEditor({
           {t("helpDeskAddInterval")}
         </Button>
       </div>
-      {profile.availability.length >= MAX_AVAILABILITY_INTERVALS ? (
+      {stated.length >= MAX_AVAILABILITY_INTERVALS ? (
         <p className="text-muted-foreground text-sm">
           {t("helpDeskIntervalLimit", { count: MAX_AVAILABILITY_INTERVALS })}
         </p>
       ) : null}
       <AvailabilityTimeline
-        intervals={optimistic ?? profile.availability}
+        intervals={optimistic ?? stated}
         days={plannedDays}
         fixedDays={Boolean(window)}
         notBefore={window?.startsAt}
         onCreate={(interval) => {
-          if (!pending) place(interval, profile.availability);
+          if (!pending) place(interval, stated);
         }}
         onChange={(interval, next) => {
           if (pending) return;
           place(
             next,
-            profile.availability.filter((item) => item.startsAt !== interval.startsAt),
+            stated.filter((item) => item.startsAt !== interval.startsAt),
           );
         }}
         onAddDay={(day) => {
@@ -155,7 +160,7 @@ export function AvailabilityEditor({
       ) : null}
       {adding ? (
         <AddIntervalDialog
-          existing={profile.availability.filter((item) => item.startsAt !== editing?.startsAt)}
+          existing={stated.filter((item) => item.startsAt !== editing?.startsAt)}
           suggested={editing ?? dayPrefill ?? profile.suggestedInterval}
           editing={!!editing}
           notBefore={window?.startsAt}
@@ -166,11 +171,7 @@ export function AvailabilityEditor({
           onRemove={
             editing
               ? async () => {
-                  if (
-                    await replace(
-                      profile.availability.filter((item) => item.startsAt !== editing.startsAt),
-                    )
-                  )
+                  if (await replace(stated.filter((item) => item.startsAt !== editing.startsAt)))
                     setAdding(false);
                 }
               : undefined
@@ -179,10 +180,8 @@ export function AvailabilityEditor({
             if (
               await replace(
                 editing
-                  ? profile.availability.map((item) =>
-                      item.startsAt === editing.startsAt ? interval : item,
-                    )
-                  : [...profile.availability, interval],
+                  ? stated.map((item) => (item.startsAt === editing.startsAt ? interval : item))
+                  : [...stated, interval],
               )
             )
               setAdding(false);

@@ -11,7 +11,6 @@ import { FunnelIcon } from "@phosphor-icons/react/dist/csr/Funnel";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
-import { CountChip } from "@/components/common/count-chip";
 import { FilterChip } from "@/components/common/filter-chip";
 import {
   DropdownMenu,
@@ -261,13 +260,9 @@ export function StatisticsScopeFilterMenu({
                 ? `${t("filtersLabel")} ${activeCount}`
                 : t("filtersLabel")
             }
-            className="relative"
           >
             <FunnelIcon aria-hidden="true" />
             {!iconOnly && t("filtersLabel")}
-            {iconOnly && activeCount > 0 && (
-              <CountChip className="absolute -top-1 -right-1">{activeCount}</CountChip>
-            )}
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent

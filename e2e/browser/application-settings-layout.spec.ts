@@ -22,7 +22,8 @@ test("application settings protect a draft when switching sections", async ({ pa
                 sections: [],
                 grants_role_ids: [],
                 description: null,
-                open_at: null,
+                // Only an exception gets a badge; an open form has none.
+                open_at: "2099-01-01T00:00:00Z",
                 close_at: null,
                 capacity: 100,
                 confirmation_window_hours: 48,
@@ -60,12 +61,14 @@ test("application settings protect a draft when switching sections", async ({ pa
   ).toHaveAttribute("aria-current", "page");
   // docs/ui-standard.md §3: the status sits on the title's line, 16 px after its last word.
   const status = page.locator("[data-slot=page-header] [data-slot=status-badge]");
-  await expect(status).toHaveText("Open");
+  await expect(status).toHaveText("Scheduled");
   const title = page.getByRole("heading", { level: 1 });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const [name, mark] = [await title.boundingBox(), await status.boundingBox()];
-    if (!name || !mark) throw new Error("The header has no title or status");
+    // The title may wrap, so the gap is measured from its last line.
+    const name = await title.evaluate((heading) => [...heading.getClientRects()].at(-1)!.toJSON());
+    const mark = await status.boundingBox();
+    if (!mark) throw new Error("The header has no status");
     expect(mark.x - (name.x + name.width)).toBeCloseTo(16, 0);
     expect(Math.abs(mark.y + mark.height / 2 - (name.y + name.height / 2))).toBeLessThan(4);
   }

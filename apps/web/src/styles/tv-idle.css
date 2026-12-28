@@ -1,0 +1,73 @@
+/* H41: the TV mark fidgets now and then, and mostly holds still. */
+@keyframes tv-mark-head {
+  0%,
+  38%,
+  52%,
+  70%,
+  76%,
+  100% {
+    transform: none;
+  }
+  42% {
+    transform: rotate(-4deg);
+  }
+  47% {
+    transform: rotate(3deg);
+  }
+  73% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes tv-mark-antenna {
+  0%,
+  8%,
+  24%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: rotate(-9deg);
+  }
+  16% {
+    transform: rotate(6deg);
+  }
+  20% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes tv-mark-foot {
+  0%,
+  84%,
+  90%,
+  96%,
+  100% {
+    transform: none;
+  }
+  87%,
+  93% {
+    transform: rotate(-14deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tv-mark-head {
+    transform-origin: 32px 50px;
+    animation: tv-mark-head 11s ease-in-out infinite;
+  }
+  .tv-mark-antenna-left {
+    transform-origin: 26px 19px;
+    animation: tv-mark-antenna 7s ease-in-out infinite;
+  }
+  .tv-mark-antenna-right {
+    transform-origin: 38px 19px;
+    animation: tv-mark-antenna 7s ease-in-out 0.25s infinite;
+  }
+  .tv-mark-foot {
+    transform-origin: 40px 50px;
+    animation: tv-mark-foot 9s ease-in-out infinite;
+  }
+}
+
+/* The line drawing has no paper of its own, and the sofa would show through her. */
+.tv-visit [data-part="body"] {
+  fill: var(--brand-ink);
+}

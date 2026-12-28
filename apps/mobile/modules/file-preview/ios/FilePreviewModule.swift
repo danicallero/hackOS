@@ -8,17 +8,20 @@ public class FilePreviewModule: Module {
     Name("FilePreview")
 
     AsyncFunction("preview") { (url: URL, title: String, promise: Promise) in
-      guard url.isFileURL, let presenter = self.appContext?.utilities?.currentViewController() else {
+      // UIKit ignores a presentation from a controller that is leaving.
+      guard url.isFileURL, let presenter = self.appContext?.utilities?.currentViewController(),
+        presenter.presentedViewController == nil, !presenter.isBeingDismissed
+      else {
         promise.reject("ERR_FILE_PREVIEW", "A local file and a visible screen are required")
         return
       }
-      let source = PreviewSource(item: PreviewItem(url: url, title: title)) { promise.resolve(nil) }
+      let source = PreviewSource(item: PreviewItem(url: url, title: title), promise: promise)
       let controller = QLPreviewController()
       controller.dataSource = source
       controller.delegate = source
       // The controller only keeps weak references to its data source.
       objc_setAssociatedObject(controller, &PreviewSource.key, source, .OBJC_ASSOCIATION_RETAIN)
-      presenter.present(controller, animated: true)
+      presenter.present(controller, animated: true) { source.wasShown = true }
     }.runOnQueue(.main)
   }
 }
@@ -34,15 +37,20 @@ private final class PreviewItem: NSObject, QLPreviewItem {
   }
 }
 
+/// Lives as long as its Quick Look controller, so the promise settles however that goes away: its
+/// Done button, a screen dismissed under it, or a presentation UIKit refused.
 private final class PreviewSource: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
   static var key = 0
   private let item: PreviewItem
-  private var onClose: (() -> Void)?
+  private var promise: Promise?
+  var wasShown = false
 
-  init(item: PreviewItem, onClose: @escaping () -> Void) {
+  init(item: PreviewItem, promise: Promise) {
     self.item = item
-    self.onClose = onClose
+    self.promise = promise
   }
+
+  deinit { settle() }
 
   func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
 
@@ -51,7 +59,15 @@ private final class PreviewSource: NSObject, QLPreviewControllerDataSource, QLPr
   }
 
   func previewControllerDidDismiss(_ controller: QLPreviewController) {
-    onClose?()
-    onClose = nil
+    settle()
+  }
+
+  private func settle() {
+    if wasShown {
+      promise?.resolve(nil)
+    } else {
+      promise?.reject("ERR_FILE_PREVIEW", "The preview could not be shown")
+    }
+    promise = nil
   }
 }

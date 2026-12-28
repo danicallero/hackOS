@@ -4,7 +4,6 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { accountShape, CredentialFields, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter, AuthFooter, OrDivider } from "@/components/auth/auth-card";
@@ -15,6 +14,7 @@ import { DietaryFields } from "@/components/profile/dietary-fields";
 import { NO_SHIRT_SIZE, ShirtSizeField } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
+import { useAppForm } from "@/hooks/use-app-form";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { signIn } from "@/lib/auth-client";
@@ -118,9 +118,7 @@ export function CreateAccount({
     () => claimSchema(t, lookup, step) as unknown as z.ZodType<Values, Values>,
     [t, lookup, step],
   );
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
       email: lookup.email ?? "",
@@ -244,11 +242,7 @@ export function CreateAccount({
         )}
         {steps.panel(
           "credentials",
-          <CredentialFields
-            control={form.control}
-            emailLocked={!lookup.reusable}
-            emailHint={lookup.reusable ? t("enterpriseInviteEmailNote") : undefined}
-          />,
+          <CredentialFields control={form.control} emailLocked={!lookup.reusable} />,
         )}
         {asksForEvent &&
           steps.panel(

@@ -91,7 +91,7 @@ export function ListPreview<T>({
       {item !== undefined && (
         <section
           aria-label={label}
-          className="sticky top-0 hidden min-w-0 lg:pointer-fine:block"
+          className="sticky top-(--sticky-top-offset) hidden min-w-0 lg:pointer-fine:block"
           data-slot="list-preview-panel"
         >
           <div className={HEADER}>

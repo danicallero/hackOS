@@ -53,6 +53,7 @@ async function seedHistory() {
     criteria: "Old criteria",
     prizes: [{ name: "Gold" }],
     judgingPanelCriteria: panel("Impact"),
+    scoring: "room_scorer",
     targetSeconds: 300,
     maxInWaitingArea: 3,
   });
@@ -63,6 +64,7 @@ async function seedHistory() {
     criteria: null,
     prizes: null,
     judgingPanelCriteria: panel("Reach"),
+    scoring: "none",
     targetSeconds: 600,
     maxInWaitingArea: 5,
   });
@@ -107,6 +109,7 @@ describe("restore a challenge version (H74)", () => {
       max_in_waiting_area: 3,
       visibility: "visible",
       mandatory: true,
+      scoring: "room_scorer",
     });
     expect(after.judging_panel_criteria[0].label.en).toBe("Impact");
     expect(after.available_from).toEqual(before.available_from);

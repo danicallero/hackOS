@@ -35,6 +35,11 @@ describe("router tab bar geometry", () => {
     });
   });
 
+  it("stands over Android's three buttons, and dips into a gesture area (#1997)", () => {
+    expect(routerTabBarInsets(48, 411).tabBarBottomPadding).toBe(48);
+    expect(routerTabBarInsets(24, 411).tabBarBottomPadding).toBe(12);
+  });
+
   it("does not double-count the iOS safe area with automatic scroll adjustment", () => {
     const insets = routerTabBarInsets(34, 390);
 

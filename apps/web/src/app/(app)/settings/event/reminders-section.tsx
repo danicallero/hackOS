@@ -8,7 +8,7 @@ import {
   SCHEDULE_REMINDER_LEAD_MINUTES_MAX,
   SCHEDULE_REMINDER_LEAD_MINUTES_MIN,
 } from "@hackos/shared/notification-automation";
-import { RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow, RowGroup } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -62,7 +62,8 @@ export function RemindersSection({ state }: { state: ReturnType<typeof useRemind
     <AnnotatedSection title={t("scheduleRemindersGroup")}>
       {draft && data ? (
         <RowGroup>
-          <SwitchRow
+          <CheckboxRow
+            framed
             id="schedule-reminders-enabled"
             label={t("activityReminders")}
             checked={draft.scheduleRemindersEnabled}

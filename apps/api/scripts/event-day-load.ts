@@ -465,9 +465,8 @@ async function prepareFixture(options: Options): Promise<Fixture> {
     );
     const sharedQueueGroupIds = queueGroupIds.slice(0, options.sharedQueues);
     await client.query(
-      `INSERT INTO enterprise_judges (enterprise_id, user_id, added_by)
-       SELECT $1, unnest($2::int[]), $3`,
-      [enterpriseId, judges, operators[0]],
+      `INSERT INTO sponsors (enterprise_id, user_id) SELECT $1, unnest($2::int[])`,
+      [enterpriseId, judges],
     );
 
     const roomRows = await client.query<{ id: number }>(
@@ -588,7 +587,7 @@ function metricKey(name: string, labels: Record<string, string>): string {
 
 function parseMetricLabels(raw: string): Record<string, string> {
   const labels: Record<string, string> = {};
-  const expression = /([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"])*)"/g;
+  const expression = /(?<![a-zA-Z0-9_])([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"\\])*)"/g;
   for (const match of raw.matchAll(expression)) {
     const key = match[1];
     const value = match[2];

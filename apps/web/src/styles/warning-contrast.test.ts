@@ -17,7 +17,10 @@ function themeBlock(selector: string) {
 function themeTokens(selector: string) {
   const declarations = `${themeBlock(LIGHT)}\n${selector === LIGHT ? "" : themeBlock(selector)}`;
   return Object.fromEntries(
-    [...declarations.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2]]),
+    [...declarations.matchAll(/(?<![\w-])(--[\w-]+):\s*([^\s:;][^:;]*);/g)].map((match) => [
+      match[1],
+      match[2],
+    ]),
   );
 }
 

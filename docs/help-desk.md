@@ -60,6 +60,9 @@ the other. Availability starts no earlier than hacking and may continue through
 midnight after the final hacking day in the event timezone. The event window
 is the fallback when hacking dates are absent; no dates means no date bounds.
 Personal intervals remain limited to 24 actual hours, including clock changes.
+The event's dates can move after somebody states their hours: both editors leave
+out or cut what falls outside (`availabilityWithin` in `packages/shared`), since
+the API refuses the whole replacement for one such interval.
 A helper's own availability and topic edits are not audit events; publishing
 or unpublishing is. Successive staff availability edits coalesce in the audit
 trail under the same bounded edit policy as draft autosaves (see

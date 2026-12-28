@@ -57,6 +57,8 @@ export function setupNotificationListeners(
   });
 
   const handleResponse = (data: Record<string, unknown> | undefined) => {
+    // The system keeps the last tap: left there, every later launch would follow it again.
+    Notifications.clearLastNotificationResponse();
     noteOpenedNotification();
     const category = categoryOf(data);
     notifyLiveActivityPush(data);

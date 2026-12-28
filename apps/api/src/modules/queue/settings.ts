@@ -11,8 +11,11 @@ export async function saveQueueSettings(
   actorId: number,
   patch: z.infer<typeof queueSettingsBody>,
 ) {
-  const existing = (await client.query(`SELECT * FROM queue_settings WHERE id = 1 FOR UPDATE`))
-    .rows[0];
+  const existing = (
+    await client.query(
+      `SELECT * FROM queue_settings WHERE event_key = current_edition() FOR UPDATE`,
+    )
+  ).rows[0];
   const windowStart =
     patch.scheduleStartAt === undefined ? existing.schedule_start_at : patch.scheduleStartAt;
   const windowEnd =
@@ -30,7 +33,7 @@ export async function saveQueueSettings(
         SET handoff_buffer_minutes = $1, schedule_start_at = $2, schedule_end_at = $3,
             pre_call_notification_eta_minutes = $4, called_too_long_threshold_minutes = $5,
             wish_opens_at = $6
-      WHERE id = 1
+      WHERE event_key = current_edition()
       RETURNING *`,
     [
       patch.handoffBufferMinutes ?? existing.handoff_buffer_minutes,

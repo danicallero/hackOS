@@ -150,7 +150,7 @@ export function ConnectionsView({
 
   return (
     <TvScreen announcement={announcement}>
-      <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name}>
+      <TvHeader eventName={event.name}>
         <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
       </TvHeader>
       <TvBody className="p-0">

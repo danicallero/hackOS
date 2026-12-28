@@ -13,7 +13,7 @@ const REST = REST_SHARE * 100;
 const MARQUEE_CSS = `
 @property --tv-marquee-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes tv-marquee-lap {
-  0%, ${REST}% { transform: translateX(0); animation-timing-function: cubic-bezier(0.35, 0, 0.65, 1); }
+  0%, ${REST}% { transform: translateX(0); animation-timing-function: var(--tv-ease-in-out); }
   100% { transform: translateX(-50%); }
 }
 @keyframes tv-marquee-fade {

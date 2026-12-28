@@ -118,7 +118,7 @@
       },
       "waitlisted": {
         "subject": "Estás na lista de reserva de {{applicationName}}",
-        "body": "Ola {{name}}:\n\nMoitísimas grazas por apuntarte a {{applicationName}} para {{eventName}}! De verdade, témonos moita ilusión de que tanta xente queira ser parte disto.\n\nContámosllo sen rodeos: as prazas xa están todas ocupadas e, por desgraza, fisicamente non podemos acoller a máis xente este ano. Por iso a túa solicitude quedou en lista de reserva.\n\nSe se liberase algunha praza, é posible que che avisemos, pero non contes con iso: o máis probable é que esta vez non poida ser.\n\nEso si, o ano que vén agardámoste cos brazos abertos. Apúntate canto antes e cóntanos ben quen es e que queres facer: canto mellor te vendas, máis opcións terás.\n\nGrazas outra vez polo teu interese. Vémonos pronto!\n\n[Ver a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
+        "body": "Ola {{name}}:\n\nMoitísimas grazas por apuntarte a {{applicationName}} para {{eventName}}! De verdade, fainos moita ilusión que tanta xente queira ser parte disto.\n\nContámoscho sen rodeos: as prazas xa están todas ocupadas e, por desgraza, fisicamente non podemos acoller a máis xente este ano. Por iso a túa solicitude quedou en lista de reserva.\n\nSe se liberase algunha praza, é posible que che avisemos, pero non contes con iso: o máis probable é que esta vez non poida ser.\n\nEso si, o ano que vén agardámoste cos brazos abertos. Apúntate canto antes e cóntanos ben quen es e que queres facer: canto mellor te vendas, máis opcións terás.\n\nGrazas outra vez polo teu interese. Vémonos pronto!\n\n[Ver a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
       },
       "confirmationReminder": {
         "subject": "Confirma a túa praza en {{eventName}}",
@@ -181,7 +181,7 @@
       },
       "released": {
         "subject": "A túa solicitude de axuda volve estar aberta",
-        "body": "A persoa que ía axudarche xa non pode ir. Outras persoas aínda poden atender a túa solicitude."
+        "body": "A persoa que ía axudarche xa non pode ir. A túa solicitude segue aberta."
       },
       "cancelled": {
         "subject": "Solicitude de axuda cancelada",
@@ -203,7 +203,7 @@
     "queue": {
       "precall": {
         "title": "Preparádevos: chamarémosvos axiña",
-        "body": "Aínda non vaiades á sala. Chamaremos ao equipo {{teamName}} para {{challengeName}} en uns {{etaMinutes}} minutos."
+        "body": "Aínda non vaiades á sala. Chamaremos ao equipo {{teamName}} para {{challengeName}} nuns {{etaMinutes}} minutos."
       },
       "staff": {
         "enter": {
@@ -216,7 +216,7 @@
         }
       },
       "message": {
-        "title": "Mensaxe sobre {{challengeName}}",
+        "title": "{{senderName}} escríbevos sobre {{challengeName}}",
         "body": "{{message}}"
       },
       "called": {
@@ -268,6 +268,12 @@
       "reminder": {
         "title": "Dinos se vés",
         "body": "Tes actividades sen responder."
+      }
+    },
+    "project": {
+      "invite": {
+        "title": "{{inviterName}} convídate a {{projectName}}",
+        "body": "Abre Os meus proxectos para aceptar ou rexeitar."
       }
     }
   },

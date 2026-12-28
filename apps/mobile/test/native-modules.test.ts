@@ -21,6 +21,14 @@ describe("our own iOS modules", () => {
     expect(source).toContain("windowLevel == .normal");
   });
 
+  it.each(sources)("$file replaces no method of a class it does not own (#1997)", ({ source }) => {
+    expect(source).not.toMatch(/class_replaceMethod|method_setImplementation|method_exchange/);
+  });
+
+  it.each(sources)("$file waits to be told instead of polling (#1997)", ({ source }) => {
+    expect(source).not.toMatch(/makeTimerSource|scheduledTimer|CADisplayLink|postDelayed/);
+  });
+
   it("the tab bar takes touches only on its glass", () => {
     expect(read("system-tab-bar/ios/SystemTabBarView.swift")).toContain("override func hitTest");
   });

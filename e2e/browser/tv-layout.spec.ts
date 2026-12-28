@@ -107,6 +107,7 @@ const SCREENS = [
 for (const mode of MODES)
   test(`the top bar keeps its logo and blocks apart on every screen, ${mode}`, async ({ page }) => {
     await openWall(page, mode);
+    await expect(page.locator("header h1")).toHaveCount(0);
     for (const [width, height] of SCREENS) {
       await page.setViewportSize({ width, height });
       await expect
@@ -137,6 +138,22 @@ for (const mode of MODES)
       await expect.poll(problems, { message: `${width}x${height}` }).toEqual([]);
     }
   });
+
+test("a countdown of weeks reads in days", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openWall(page, "schedule", false, {
+    "/api/public/event": {
+      name: "HackUDC",
+      timezone: "Europe/Madrid",
+      hackingStartsAt: at(61 * 24 + 8.5),
+      hackingEndsAt: at(63 * 24),
+      judgingStartsAt: null,
+      judgingEndsAt: null,
+      showStartCountdown: true,
+    },
+  });
+  await expect(page.locator("header time .sr-only")).toHaveText(/^61d 08:\d\d:\d\d$/);
+});
 
 test("the programme keeps times clear of titles and shows whole rows", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });

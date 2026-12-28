@@ -2,7 +2,6 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { broadcastForActiveUsers } from "../../lib/active-broadcast.js";
-import { auditMany } from "../../lib/audit.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import {
@@ -129,17 +128,6 @@ async function closeSessions(
     if (state?.account_state === "removal_pending" && state.removal_action)
       pendingIds.push({ userId: candidate.user_id, action: state.removal_action });
   }
-  await auditMany(
-    client,
-    toClose.map((candidate) => ({
-      actorId: null,
-      source: "system",
-      entityType: "presence",
-      entityId: candidate.user_id,
-      action: "event_end_auto_exit",
-      after: { kind: "out", scannedAt: candidate.event_ends_at },
-    })),
-  );
   return toClose.map((candidate) => candidate.user_id);
 }
 

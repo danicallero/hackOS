@@ -79,7 +79,7 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
         body: z.object({ name }),
         summary: "Propose a question library value",
         description:
-          "Creates or reuses a case-insensitive normalized value in this question only. No quota on how many values a participant may propose. Audited atomically (H11/H16/H53).",
+          "Creates or reuses a case-insensitive normalized value in this question only. No quota on how many values a participant may propose. (H11/H16).",
       },
     },
     async (q) =>
@@ -92,13 +92,6 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
           `INSERT INTO form_library_values(library_id,name,is_test_account) SELECT $1,$2,is_test_account FROM users WHERE id=$3 ON CONFLICT(library_id,lower(name),is_test_account) DO UPDATE SET name=form_library_values.name RETURNING id,name`,
           [q.params.id, q.body.name, q.userId],
         );
-        await audit(db, {
-          actorId: q.userId,
-          entityType: "form_library",
-          entityId: q.params.id,
-          action: "propose",
-          after: { id: rows[0].id, name: rows[0].name },
-        });
         return rows[0];
       }),
   );
@@ -171,13 +164,11 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
       capability,
       library: "form_library_values",
       table: "form_library_values",
-      auditEntityType: "form_library",
       scope: async (db, req) => {
         const library = await ownedLibrary(db, project, pathParams.parse(req.params), req.userId);
         return {
           where: "library_id = $1 AND is_test_account = $2",
           params: [library.id, library.fixture],
-          auditEntityId: library.id,
         };
       },
     });

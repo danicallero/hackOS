@@ -70,7 +70,7 @@ test("company representative profile and return navigation", async ({ page }, in
   await page.getByRole("link", { name: "Ana Pérez" }).click();
   await expect(page).toHaveURL(/people\/42\?company=7/);
   const back = page.locator("[data-back-link]");
-  await expect(back).toHaveAttribute("title", "GPUL");
+  await expect(back).toHaveAccessibleName(/GPUL/);
   await page.screenshot({ path: info.outputPath("person-company.png"), fullPage: true });
   await back.click();
   await expect(page).toHaveURL(/companies\/7$/);
@@ -78,13 +78,13 @@ test("company representative profile and return navigation", async ({ page }, in
   await expect(page.locator("[data-back-link]")).toHaveAttribute("href", "/people");
   await page.getByRole("link", { name: "GPUL", exact: true }).click();
   await expect(page).toHaveURL(/companies\/7$/);
-  await expect(back).toHaveAttribute("title", "Ana Pérez");
+  await expect(back).toHaveAccessibleName(/Ana Pérez/);
   await expect(back).toHaveAttribute("href", "/people/42");
   await page.getByRole("link", { name: "Ana Pérez", exact: true }).click();
-  await expect(back).toHaveAttribute("title", "GPUL");
+  await expect(back).toHaveAccessibleName(/GPUL/);
   await back.click();
   await expect(page).toHaveURL(/companies\/7$/);
-  await expect(back).toHaveAttribute("title", "Ana Pérez");
+  await expect(back).toHaveAccessibleName(/Ana Pérez/);
   await page.screenshot({ path: info.outputPath("company-from-person.png"), fullPage: true });
   await back.click();
   await expect(page).toHaveURL(/people\/42$/);

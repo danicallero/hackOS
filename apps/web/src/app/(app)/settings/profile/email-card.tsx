@@ -22,9 +22,7 @@ export function EmailRow() {
           </span>
         </p>
       </div>
-      <StatusBadge tone={me.emailVerified ? "success" : "warning"}>
-        {t(me.emailVerified ? "verified" : "unverified")}
-      </StatusBadge>
+      {!me.emailVerified && <StatusBadge tone="warning">{t("unverified")}</StatusBadge>}
     </li>
   );
 }

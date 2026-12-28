@@ -360,7 +360,7 @@ export async function passPayload(pass: PassRow) {
   const revoked = pass.status === "voided";
   if (!revoked) await assertPassIssuable(pass, holder);
 
-  const settings = await readWalletSettings();
+  const settings = await readWalletSettings(pool, pass.event_key);
   const event = await loadEvent(pass, settings);
   const actionLabels =
     WALLET_ACTION_LABELS[holder.language as keyof typeof WALLET_ACTION_LABELS] ??

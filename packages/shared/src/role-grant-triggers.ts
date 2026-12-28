@@ -14,8 +14,6 @@ export const TRIGGER_EVENTS = {
   /** H43-H46 */
   SPONSOR_ENTERPRISE_LINKED: "sponsor.enterprise_linked",
   SPONSOR_ENTERPRISE_UNLINKED: "sponsor.enterprise_unlinked",
-  JUDGE_ENTERPRISE_ASSIGNED: "judge.enterprise_assigned",
-  JUDGE_ENTERPRISE_REMOVED: "judge.enterprise_removed",
 } as const;
 
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[keyof typeof TRIGGER_EVENTS];

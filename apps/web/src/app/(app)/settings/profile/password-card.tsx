@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { useMemo, useState } from "react";
-import { type Control, useForm } from "react-hook-form";
+import type { Control } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Modal } from "@/components/common/modal";
@@ -18,6 +18,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { useAppForm } from "@/hooks/use-app-form";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -73,9 +74,7 @@ export function PasswordRow() {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const schema = useMemo(() => passwordSchema(t), [t]);
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
   });

@@ -78,6 +78,9 @@ jest.mock("@/components/native-ui", () => {
         { accessibilityRole: "button", accessibilityLabel: label, disabled, onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
+    FieldInput: (props: object) => ReactLib.createElement(Native.TextInput, props),
+    FieldRow: ({ children }: { children?: unknown }) =>
+      ReactLib.createElement(Native.View, null, children),
     FloatingGlassButton: () => null,
     Section: ({
       title,
@@ -413,9 +416,8 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("announcements")).toBeTruthy();
-    expect(screen.queryByText("You can change these any time in Account.")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Continue"));
-    expect(await screen.findByText("You can change these any time in Account.")).toBeTruthy();
+    expect(await screen.findByText("Email")).toBeTruthy();
   });
 
   it("goes straight to email without a registered phone", async () => {
@@ -583,11 +585,11 @@ describe("OnboardingJourneyScreen", () => {
     );
   });
 
-  it("explains why attendance is asked", async () => {
+  it("says until when attendance answers can change", async () => {
     onlyOpen("rsvp");
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText(/It helps us plan seats and food/)).toBeTruthy();
+    expect(await screen.findByText(/until they close/)).toBeTruthy();
   });
 
   it("lets the food details be changed from their review while they are open", async () => {

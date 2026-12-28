@@ -6,12 +6,11 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useId } from "react";
 import { RowGroup, SummaryRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
-import { StatusBadge } from "@/components/common/status-badge";
 import { RoomStatus } from "@/components/queue/room-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { HoverHint, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
 import { EDITOR_SIZES, MODAL_SIZES, union } from "./doc-props";
@@ -170,7 +169,7 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("title", "string", "dsPropAlertModalTitle"),
-    requiredProp("description", "string", "dsPropAlertModalDescription"),
+    prop("description", "string", "dsPropAlertModalDescription"),
     requiredProp("cancelLabel", "string", "dsPropAlertModalCancelLabel"),
     requiredProp("confirmLabel", "string", "dsPropAlertModalConfirmLabel"),
     requiredProp("onConfirm", "() => void", "dsPropAlertModalOnconfirm"),
@@ -348,28 +347,24 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
   ],
 };
 
-const TOOLTIP_SIDES = ["top", "right", "bottom", "left"] as const;
+const SIDES = ["top", "right", "bottom", "left"] as const;
 
 function TooltipSides() {
-  return TOOLTIP_SIDES.map((side) => (
-    <Tooltip key={side}>
-      <TooltipTrigger asChild>
-        <Button variant="outline">{side}</Button>
-      </TooltipTrigger>
-      <TooltipContent side={side}>{side}</TooltipContent>
-    </Tooltip>
+  return SIDES.map((side) => (
+    <HoverHint key={side} text={side} side={side}>
+      <Button variant="outline">{side}</Button>
+    </HoverHint>
   ));
 }
 
 function TruncatedName() {
   const { t } = useLocale();
   return (
-    <Tooltip>
-      <TooltipTrigger className="max-w-48 truncate rounded-control text-sm">
+    <HoverHint text={t("designSystemSampleLongName")} whenCut>
+      <button type="button" className="max-w-48 truncate rounded-control text-sm">
         {t("designSystemSampleLongName")}
-      </TooltipTrigger>
-      <TooltipContent>{t("designSystemSampleLongName")}</TooltipContent>
-    </Tooltip>
+      </button>
+    </HoverHint>
   );
 }
 
@@ -426,17 +421,18 @@ export const TOOLTIP_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    prop("open", "boolean", "dsPropOverlayOpen"),
-    prop("onOpenChange", "(open: boolean) => void", "dsPropOverlayOnOpenChange"),
-    prop("TooltipTrigger asChild", "boolean", "dsPropTooltipTooltiptriggerAschild", "false"),
+    requiredProp(
+      "HoverHint text",
+      "string | null | undefined | ((node: HTMLElement) => string | null | undefined)",
+      "dsPropHintText",
+    ),
+    prop("HoverHint whenCut", "boolean", "dsPropHintWhenCut", "false"),
     prop(
-      "TooltipContent side",
+      "HoverHint side",
       '"top" | "right" | "bottom" | "left"',
       "dsPropTooltipTooltipcontentSide",
       '"top"',
     ),
-    prop("TooltipContent sideOffset", "number", "dsPropPopoverOffset", "4"),
-    prop("TooltipProvider delayDuration", "number", "dsPropTooltipDelayduration", "500"),
   ],
   guidelines: [
     {

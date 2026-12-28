@@ -1,4 +1,4 @@
-import { act, createElement } from "react";
+import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +18,8 @@ vi.mock("@/lib/use-event-source", () => ({
 }));
 
 import { ApiError } from "@/lib/api";
-import { resetServerStateForTests } from "@/lib/server-state";
+import { invalidateServerState, resetServerStateForTests } from "@/lib/server-state";
+import { setupReactRoot } from "@/test/react-root";
 import { useLiveQuery } from "./use-live-query";
 
 type Result = ReturnType<typeof useLiveQuery<{ n: number }>>;
@@ -153,5 +154,82 @@ describe("useLiveQuery stale data (#1012)", () => {
     });
     expect(result.connected).toBe(false);
     expect(result.hasConnected).toBe(true);
+  });
+});
+
+describe("a read that starts or ends late (#2120)", () => {
+  const dom = setupReactRoot();
+  const rooms = new Map<string, Result>();
+  const reads: number[] = [];
+  const versions: Record<number, number> = {};
+
+  function Room({ id, name = "view" }: { id: number; name?: string }) {
+    rooms.set(
+      name,
+      useLiveQuery(
+        async () => {
+          reads.push(id);
+          return { n: id * 100 + (versions[id] ?? 0) };
+        },
+        "scope",
+        [],
+        { resourceKey: ["late-room", id] },
+      ),
+    );
+    return null;
+  }
+  const show = (node: ReactNode) => act(async () => dom.root.render(node));
+
+  beforeEach(() => {
+    resetServerStateForTests();
+    reads.length = 0;
+    for (const id of Object.keys(versions)) delete versions[Number(id)];
+    stream.connected = true;
+  });
+
+  it("never shows or stores one room's data as another's", async () => {
+    await show(<Room id={1} />);
+    const refetchFirst = rooms.get("view")!.refetch;
+    await show(<Room id={2} />);
+    versions[1] = 1;
+    await act(async () => refetchFirst());
+    expect(rooms.get("view")?.data).toEqual({ n: 200 });
+    await show(<Room id={1} />);
+    expect(rooms.get("view")?.data).toEqual({ n: 101 });
+    expect(reads).toEqual([1, 2, 1]);
+  });
+
+  it("reaches the view opened after the one that started it closed", async () => {
+    await show(<Room key="old" id={1} />);
+    const refetchClosed = rooms.get("view")!.refetch;
+    await show(<Room key="new" id={1} />);
+    versions[1] = 1;
+    await act(async () => refetchClosed());
+    expect(rooms.get("view")?.data).toEqual({ n: 101 });
+  });
+
+  it("reads an invalidated key once for every open view", async () => {
+    await show(
+      <>
+        <Room id={1} name="list" />
+        <Room id={1} name="detail" />
+      </>,
+    );
+    reads.length = 0;
+    versions[1] = 1;
+    await act(async () => invalidateServerState(["late-room", 1]));
+    expect(rooms.get("list")?.data).toEqual({ n: 101 });
+    expect(rooms.get("detail")?.data).toEqual({ n: 101 });
+    expect(reads).toEqual([1]);
+  });
+
+  it("does not read twice when whoever invalidates also refetches", async () => {
+    await show(<Room id={1} />);
+    reads.length = 0;
+    await act(async () => {
+      invalidateServerState(["late-room", 1]);
+      await rooms.get("view")!.refetch();
+    });
+    expect(reads).toEqual([1]);
   });
 });

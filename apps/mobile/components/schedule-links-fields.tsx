@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   companyEntity,
   EntityPicker,
   type PickerEntity,
   personEntity,
 } from "@/components/entity-picker";
+import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { fetchScheduleOwnerCandidates } from "@/lib/schedule";
+import { useRead } from "@/lib/use-read";
 
 /** H48/H59: list order is display order. */
 export type SpeakerEntry = { userId: number; name: string };
@@ -95,26 +97,14 @@ const companyOption = (company: CompanyOption) =>
     logoNegativeUrl: company.logo_negative_url,
   });
 
+const fetchCompanies = async () =>
+  (await apiFetch<{ enterprises: CompanyOption[] }>("/api/enterprises")).enterprises;
+
 /** `available` is false when there are none to offer. */
 export function useCompanies() {
   const [options, setOptions] = useState<CompanyOption[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch<{ enterprises: CompanyOption[] }>("/api/enterprises")
-      .then((response) => {
-        if (!cancelled) setOptions(response.enterprises);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return { options, available: !failed && options?.length !== 0 };
+  const read = useRead(fetchCompanies, setOptions);
+  return { options, available: options?.length !== 0, read };
 }
 
 export type Companies = ReturnType<typeof useCompanies>;
@@ -123,7 +113,7 @@ export const chosenCompanies = (options: CompanyOption[] | null, ids: number[]) 
   ids.flatMap((id) => options?.filter((company) => company.id === id) ?? []);
 
 export function CompaniesField({
-  companies: { options, available },
+  companies: { options, available, read },
   enterpriseIds,
   onChange,
 }: {
@@ -137,6 +127,7 @@ export function CompaniesField({
     [options],
   );
   if (!available) return null;
+  if (read.error) return <RequestFeedback error={read.error} onRetry={read.retry} />;
   return (
     <EntityPicker
       title={t("scheduleCompaniesLabel")}

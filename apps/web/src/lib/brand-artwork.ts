@@ -3,6 +3,7 @@ import {
   EMILIA_FRIENDS,
   EMILIA_STANDING,
   type MascotArtKind,
+  SAMPLE_LOGOS,
 } from "@hackos/shared/mascot-art";
 
 /**
@@ -16,12 +17,15 @@ export interface BrandArtwork {
   mascotFriends: typeof EMILIA_FRIENDS;
   /** The mascot on the empty-state kinds it draws, as SVG markup of that set. */
   emptyArt: Record<MascotArtKind, readonly string[]>;
+  /** The logos of made-up companies. */
+  sampleLogos: typeof SAMPLE_LOGOS;
 }
 
 export const BRAND_ARTWORK: BrandArtwork | null = {
   mascot: EMILIA_STANDING,
   mascotFriends: EMILIA_FRIENDS,
   emptyArt: EMILIA_ART,
+  sampleLogos: SAMPLE_LOGOS,
 };
 
 /** Drawn as a mask in the text colour, so it needs a single-colour file. */

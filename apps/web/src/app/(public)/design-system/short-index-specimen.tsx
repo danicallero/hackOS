@@ -28,7 +28,6 @@ export function ShortIndexSpecimen() {
         headingLevel={2}
         reserveNavigation={false}
         title={t("designSystemSampleForms")}
-        count={forms.length}
         primaryAction={
           <Button onClick={() => setOpen(true)}>
             <PlusIcon aria-hidden="true" />
@@ -43,9 +42,11 @@ export function ShortIndexSpecimen() {
             href={designSystemHref("settings")}
             title={form.name}
             status={
-              <StatusBadge tone={form.published ? "success" : "neutral"}>
-                {t(form.published ? "designSystemSamplePublished" : "dataStatusDraft")}
-              </StatusBadge>
+              form.published ? (
+                <span className="text-sm">{t("designSystemSamplePublished")}</span>
+              ) : (
+                <StatusBadge>{t("dataStatusDraft")}</StatusBadge>
+              )
             }
           />
         ))}

@@ -209,14 +209,6 @@ export async function setStandTagLabel(
       `UPDATE sponsor_stand_tags SET label = $2 WHERE id = $1 RETURNING ${TAG_COLUMNS}`,
       [tagId, label],
     );
-    await audit(db, {
-      actorId,
-      entityType: "enterprise",
-      entityId: enterpriseId,
-      action: "stand_tag.labelled",
-      before: { tagId, label: before.label },
-      after: { tagId, label },
-    });
     return { tag: toTag(updated[0]), changed: true };
   });
 }

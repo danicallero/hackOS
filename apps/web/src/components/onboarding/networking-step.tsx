@@ -278,7 +278,6 @@ export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepPr
             unnamedProject={draft.showProject && !stored.showProject}
           />
         </JourneyCard>
-        <p className="max-w-prose text-muted-foreground text-pretty">{t("sharePreviewMore")}</p>
       </GuidePage>
     );
 
@@ -377,7 +376,7 @@ const QUESTIONS = {
   name: { title: "shareNameTitle", lead: undefined },
   headline: { title: "shareHeadlineTitle", lead: "shareHeadlineLead" },
   bio: { title: "shareBioTitle", lead: "shareBioLead" },
-  link: { title: "shareLinkTitle", lead: "shareLinkLead" },
+  link: { title: "shareLinkTitle", lead: undefined },
 } as const;
 
 function LinkQuestion({

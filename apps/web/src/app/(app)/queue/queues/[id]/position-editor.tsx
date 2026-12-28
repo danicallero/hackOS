@@ -46,7 +46,6 @@ export function PositionEditor({
         }
         onSave={async (next) => {
           if (Number(next) !== position) await onMove(Number(next));
-          return true;
         }}
         onClose={() => setEditing(false)}
         closesOnLeave

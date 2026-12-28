@@ -41,8 +41,8 @@ for (const fields of [template, []]) {
       page.locator(judgingAnchorSelector(anchor, entryId)).filter({ visible: true });
 
     await page.goto("/judging");
-    if (isMobile) await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole(isMobile ? "menuitem" : "link", { name: "Demo mode" }).click();
+    await page.locator("header").getByRole("button", { name: "More actions" }).first().click();
+    await page.getByRole("menuitem", { name: "Demo mode" }).click();
     // The first visit compiles the route.
     await expect(page).toHaveURL(/\/judging\/demo\?form=room$/, { timeout: 20_000 });
     await expect(at(JUDGING_ANCHORS.demoBanner)).toBeVisible();
@@ -59,17 +59,16 @@ for (const fields of [template, []]) {
     if (!followTour) await tour.getByRole("button", { name: "Skip tutorial" }).click();
     for (const step of ["waiting", "notify", "queue", "bringIn"]) await next(step);
 
-    await at(JUDGING_ANCHORS.bringIn, 1).click();
+    await at(JUDGING_ANCHORS.nextTeam, 1).click();
     await next("start");
     await at(JUDGING_ANCHORS.start, 1).click();
     await next("sendBack");
-    await next("viewProject");
-    await at(JUDGING_ANCHORS.viewProject).click();
-    await page.getByRole("menuitemcheckbox", { name: "Show project details", exact: true }).click();
+    await page.getByRole("tab", { name: "Project", exact: true }).click();
     await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Orballo reads the rain gauges");
     if (fields.length > 0)
       await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("What did you learn?");
-    await at(JUDGING_ANCHORS.timerToggle, 1).click();
+    await at(JUDGING_ANCHORS.pauseTimer, 1).click();
+    if (isMobile) await page.getByRole("tab", { name: "Scoring", exact: true }).click();
     await next("criteria");
 
     await expect(at(JUDGING_ANCHORS.criteria)).toContainText("Score");
@@ -77,17 +76,16 @@ for (const fields of [template, []]) {
       .getByRole("button", { name: "8", exact: true })
       .all())
       await score.click();
-    const notes = at(JUDGING_ANCHORS.notes).getByRole("textbox");
-    await notes.click();
-    await notes.fill("Clear pitch");
-    await next("submit");
-    await at(JUDGING_ANCHORS.submitReview, 1).click();
+    await page.getByRole("tab", { name: "Private notes", exact: true }).click();
+    await at(JUDGING_ANCHORS.privateNotes).fill("Clear pitch");
+    await next("end");
+    await at(JUDGING_ANCHORS.endPresentation, 1).click();
     if (followTour) {
       await expect(tour).toHaveAttribute("data-judging-tour", "next");
       await tour.getByRole("button", { name: "Done" }).click();
     }
     await expect(tour).toHaveCount(0);
-    await expect(at(JUDGING_ANCHORS.project, 1)).toHaveCount(0);
+    await expect(at(JUDGING_ANCHORS.timers, 1)).toHaveCount(0);
 
     await at(JUDGING_ANCHORS.demoReset).click();
     await expect(at(JUDGING_ANCHORS.bringIn, 1)).toBeVisible();

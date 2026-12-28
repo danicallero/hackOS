@@ -1,7 +1,8 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, TextInput, type TextInputProps, View } from "react-native";
 
 /** Plain stand-ins for `components/native-ui` that keep labels, roles and disabled states. */
 export const nativeUi = {
+  GroupTitle: ({ title }: { title: string }) => <Text accessibilityRole="header">{title}</Text>,
   ROW_ICON_INSET: 58,
   RowIcon: () => null,
   ACTION_HEIGHT: 50,
@@ -48,6 +49,22 @@ export const nativeUi = {
           onPress={action.onPress}
         />
       ) : null}
+    </View>
+  ),
+  FieldInput: (props: TextInputProps) => <TextInput {...props} />,
+  FieldRow: ({
+    label,
+    error,
+    children,
+  }: {
+    label: string;
+    error?: string | null;
+    children: React.ReactNode;
+  }) => (
+    <View>
+      <Text>{label}</Text>
+      {children}
+      {error ? <Text>{error}</Text> : null}
     </View>
   ),
   InfoRow,

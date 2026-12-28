@@ -151,7 +151,7 @@ export function detectSections(nodes: TvConnectionNode[], edges: TvConnectionEdg
   });
 }
 
-/** Only this many of a section's most-connected people are named; the overview names nobody. */
+/** Only this many of a section's most-connected people are named. */
 export const TV_NAMED_PER_SECTION = 9;
 
 /**
@@ -160,4 +160,15 @@ export const TV_NAMED_PER_SECTION = 9;
  */
 export function namedPeople(section: Section): string[] {
   return section.people.slice(0, TV_NAMED_PER_SECTION);
+}
+
+/** A graph with at most this many people has room to name every one of them. */
+export const TV_NAME_EVERYONE_MAX = 30;
+
+export function wallNamedPeople(nodes: TvConnectionNode[], edges: TvConnectionEdge[]): string[] {
+  const people = nodes.filter((node) => node.kind === "person").sort(byDegree);
+  if (people.length <= TV_NAME_EVERYONE_MAX) return people.map((node) => node.id);
+  const sections = detectSections(nodes, edges);
+  if (sections.length > 0) return sections.flatMap(namedPeople);
+  return people.slice(0, TV_NAMED_PER_SECTION).map((node) => node.id);
 }

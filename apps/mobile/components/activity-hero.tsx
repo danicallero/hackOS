@@ -4,7 +4,7 @@ import {
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
 import MaskedView from "@react-native-masked-view/masked-view";
-import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
@@ -36,12 +36,6 @@ function meshFor(type: string | null): Mesh {
   );
 }
 
-/** Cards on the tinted page let its colour through. */
-export const washSurface: ColorValue | undefined =
-  Platform.OS === "ios"
-    ? DynamicColorIOS({ light: "rgba(255, 255, 255, 0.78)", dark: "rgba(255, 255, 255, 0.11)" })
-    : undefined;
-
 function mix(rgb: string, base: number, amount: number) {
   const channels = rgb
     .split(",")
@@ -55,6 +49,8 @@ function mix(rgb: string, base: number, amount: number) {
  * the result and not on the strength.
  */
 const WHITE_TEXT_LUMINANCE = 0.062;
+/** The brightest a solid tile under a white symbol may be: 3:1. */
+const WHITE_SYMBOL_LUMINANCE = 0.3;
 
 function luminance(channels: number[]) {
   const [r, g, b] = channels.map((value) => {
@@ -64,10 +60,10 @@ function luminance(channels: number[]) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function holdWhiteText(rgb: string) {
+function holdWhiteText(rgb: string, brightest = WHITE_TEXT_LUMINANCE) {
   const channels = rgb.split(",").map(Number);
   let strength = 1;
-  while (luminance(channels.map((channel) => channel * strength)) > WHITE_TEXT_LUMINANCE) {
+  while (luminance(channels.map((channel) => channel * strength)) > brightest) {
     strength -= 0.01;
   }
   return channels.map((channel) => Math.floor(channel * strength)).join(", ");
@@ -137,6 +133,15 @@ export function sheetTint(rgb: string) {
 export function activityTint(type: string | null) {
   const [a] = meshFor(type);
   return sheetTint(mix(a, 0, 0.3).slice(4, -1));
+}
+
+/** A small tile with the activity's white symbol. */
+export function activityTile(type: string | null): [string, string] {
+  const [a, b] = meshFor(type);
+  return [
+    `rgb(${holdWhiteText(a, WHITE_SYMBOL_LUMINANCE)})`,
+    `rgb(${holdWhiteText(b, WHITE_SYMBOL_LUMINANCE)})`,
+  ];
 }
 
 export function activityColors(type: string | null): [string, string] {

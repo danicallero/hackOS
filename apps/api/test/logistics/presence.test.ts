@@ -665,13 +665,6 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
     expect(outs.rows[0].scanned_by).toBeNull();
     expect(outs.rows[0].notes).toBe("Automatic exit at event end");
 
-    const audits = await pool.query(
-      `SELECT * FROM audit_log
-        WHERE entity_type = 'presence' AND action = 'event_end_auto_exit' AND entity_id = $1`,
-      [String(uid)],
-    );
-    expect(audits.rows).toHaveLength(1);
-
     const again = await runPresenceEventEndCloserOnce();
     expect(again.closed).toEqual([]);
   });

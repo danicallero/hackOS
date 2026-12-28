@@ -108,6 +108,12 @@ export function readingColumn(
   };
 }
 
+/** H55: where the rows start in the band a side column leaves, for what is not laid out in it. */
+export function bandLead(windowWidth: number, side: { left: number; right: number }): number {
+  const { maxWidth, paddingHorizontal } = readingColumn(windowWidth).content;
+  return paddingHorizontal + Math.max(0, (windowWidth - side.left - side.right - maxWidth) / 2);
+}
+
 export function useReadingColumn(options?: Parameters<typeof readingColumn>[1]): ReadingColumn {
   return readingColumn(useWindowDimensions().width, options);
 }

@@ -27,20 +27,17 @@ When the challenges page is shared, `GET /api/sponsor-challenges` lets sponsor r
 
 **Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. `GET /api/sponsor-merch/versions` lists the caller's company history, supports pagination and optional enterprise/item filters, and `POST /api/enterprises/:enterpriseId/merch/:id/versions/:versionId/restore` restores one record under the same id when it was deleted, adding a new version and transactional audit entry. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
 
-Also owns **who judges** (`/api/enterprises/:id/judges`,
-`/api/enterprises/:id/judge-candidates`). `GET /judges` returns every member plus
-the outside judges (`external: true`), each with a `photoUrl` that is null unless
-the caller may read that photo ([Directory](../directory.md)); `POST` and `DELETE` act on outside judges
-(`enterprise_judges`) only, managed by a `queue:admin`/`sponsors:manage`
-administrator or the company's own representatives (the
-`enterprise-judge-manage` contextual policy). The candidate pool is every account
-(searchable with `q`; optional `limit`/`offset` return a page plus `total`) and
-adding one is silent. Outside judges get **no** sponsor-portal/FAQ access.
-Adding or removing a member applies the judge role rules, audit and realtime
-events in the same way; removing one also drops any outside entry, so they stop
-judging. The company page's Members section shows this single list: `sponsors:manage`
-adds and removes members, representatives remove outside judges only (the web
-offers no way to add one).
+Also owns **who judges**: every member of the company (H46), and nobody else.
+`GET /api/enterprises/:id/judges` lists them, each with a `photoUrl` that is null
+unless the caller may read that photo ([Directory](../directory.md)), to a
+`queue:admin`/`sponsors:manage` administrator or the company's own
+representatives (the `enterprise-judge-manage` contextual policy).
+`GET /api/enterprises/:id/judge-candidates` is the pool for a new member: every
+account, searchable with `q`, with optional `limit`/`offset` that return a page
+plus `total`. Only `sponsors:manage` reads it, as only it adds and removes members.
+Adding or removing one applies the company rules for roles
+(`sponsor.enterprise_linked`, `sponsor.enterprise_unlinked`), audit and realtime
+events.
 `GET /api/enterprises/:id/members` is also readable by the company's own
 representatives.
 

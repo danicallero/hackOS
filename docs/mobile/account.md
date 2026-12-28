@@ -76,19 +76,18 @@ checkmark: edits save themselves a moment after the last one, and on closing or 
 the app, so the X or a drag only closes. Saves run one after another (`lib/networking-profile.ts`)
 and an answer never overwrites what was typed meanwhile. A failed save keeps the edits and
 offers Retry; a link that is invalid or repeated is marked on its row and left out, without
-holding back the rest. While a CV or photo uploads, saving and closing wait for it. A glass panel docked at the bottom, as wide as the cards, holds the
+holding back the rest. While a CV or photo uploads, saving and closing wait for it. A glass panel docked at the bottom, in the cards' own column, holds the
 "Share my profile" switch with its state (Shared or Not shared) right beside it, also part of
 the switch's name, and "More info" (a glass card: wristband scanning, being a
 dot in the connections graph on public screens, which can be photographed, and
-turning sharing off). "Preview", opposite the close button,
+turning sharing off). "Vista previa" (Preview), opposite the close button,
 opens the pending card in the very screen a scan opens
 (`PersonProfileScreen` with `preview`; nothing there writes), shared or not. The switch is the only
 decision and applies at once: turning it on first asks for confirmation with the full notice
 (#934, #935), turning it off never asks, and a failure puts it back. Onboarding never opens this screen: it asks
 one question per page with the same pieces (see "Onboarding journey").
 
-The card keeps its layout and is edited in place, with no visible labels: headline, bio and
-where-to-find-you ([`design-mobile.md`](../design-mobile.md), "Fields without a
+The card keeps its layout and is edited in place, with no visible labels: headline, where-to-find-you and bio ([`design-mobile.md`](../design-mobile.md), "Fields without a
 label"), the account photo through
 `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
 stored by the upload itself (`?showOnProfile=true`), while the other edits stay

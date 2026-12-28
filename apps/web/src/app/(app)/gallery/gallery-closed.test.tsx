@@ -22,7 +22,7 @@ describe("GalleryClosed (H18)", () => {
 
   it.each([
     { hasEventAccess: true },
-    { hasEventAccess: false, isEnterpriseJudge: true },
+    { hasEventAccess: false, isSponsorRep: true },
   ])("only says when it opens to %o", (me) => {
     const html = markup(me);
     expect(html).toContain("La galería abre el 21 feb");

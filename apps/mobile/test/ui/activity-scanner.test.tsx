@@ -109,7 +109,7 @@ jest.mock("@/lib/scanner-db", () => ({
       email: "ada@example.com",
       role: "participant",
       hasCapabilities: false,
-      isEnterpriseJudge: false,
+      isSponsorRep: false,
       eventAccess: true,
       ticketToken: null,
       badgeId: "BADGE-1",
@@ -241,7 +241,7 @@ describe("activity scanner result (H26)", () => {
     await screen.findByText("Ada Lovelace");
     expect(
       JSON.stringify(
-        screen.getByTestId("scan-result-avatar-photo", { includeHiddenElements: true }).props
+        screen.getByTestId("scan-result-avatar-image", { includeHiddenElements: true }).props
           .source,
       ),
     ).toContain("/api/users/21/photo?v=ada");

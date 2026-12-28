@@ -89,11 +89,8 @@ function ReporterLink({ reporter }: { reporter: Person }) {
 
 function ReportStatus({ status }: { status: Report["status"] }) {
   const { t } = useLocale();
-  return (
-    <StatusBadge tone={status === "open" ? "warning" : "neutral"}>
-      {t(STATUS_KEY[status])}
-    </StatusBadge>
-  );
+  if (status !== "open") return <span className="text-sm">{t(STATUS_KEY[status])}</span>;
+  return <StatusBadge tone="warning">{t(STATUS_KEY[status])}</StatusBadge>;
 }
 
 export default function ReportsPage() {

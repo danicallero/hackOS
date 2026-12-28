@@ -1,29 +1,23 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { AndroidLiveUpdateMessage } from "@hackos/shared/live-activities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import type { AndroidLiveUpdateTransport } from "../../src/modules/live-activities/android.js";
 import type { ApnsTransport } from "../../src/modules/live-activities/apns.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   allowLiveActivities,
   createScannableActivity,
   openJudgingWindow,
   participantInQueue,
   registerDevice,
-  resetJudgingWindow,
   sessionsOf,
 } from "./fixtures.js";
 
 /** #966, H38, H25, H59, H19, H22 */
 
+const getApp = useTestApp();
 let app: App;
 
 class StubAndroid implements AndroidLiveUpdateTransport {
@@ -40,21 +34,7 @@ const noApns: ApnsTransport = {
 };
 
 beforeEach(async () => {
-  await truncateAll();
-  await resetJudgingWindow();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 function getPreferences(userId: number) {

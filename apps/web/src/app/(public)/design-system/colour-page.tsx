@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { mark } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { contrastOf } from "./contrast";
 import { Code, DocSection, DoDont, Sample, useAnchor, useComputedValue } from "./doc-kit";
@@ -22,15 +23,10 @@ const THEMES = [
   ["dark", "designSystemColDark"],
 ] as const satisfies readonly (readonly ["light" | "dark", MessageKey])[];
 
-/** A long jump lands among look-alike rows, so the destination flashes on every click. */
-function flash(name: string) {
-  const lit = { backgroundColor: "var(--accent)" };
-  const plain = { backgroundColor: "transparent" };
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.getElementById(name.slice(2))?.animate(calm ? [lit, lit, plain] : [plain, lit, plain], {
-    duration: calm ? 1500 : 600,
-    iterations: calm ? 1 : 3,
-  });
+/** A long jump lands among look-alike rows. */
+function markRow(name: string) {
+  const row = document.getElementById(name.slice(2));
+  if (row) mark(row);
 }
 
 function ColourRow({ token }: { token: ColourToken }) {
@@ -68,7 +64,7 @@ function ColourRow({ token }: { token: ColourToken }) {
             <a
               key={name}
               href={`#${name.slice(2)}`}
-              onClick={() => flash(name)}
+              onClick={() => markRow(name)}
               className="underline underline-offset-4"
             >
               <Code>{name}</Code>

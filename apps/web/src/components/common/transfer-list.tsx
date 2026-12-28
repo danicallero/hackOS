@@ -6,6 +6,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
 import { surfaceVariants } from "@/components/ui/surface";
+import { HoverHint } from "@/components/ui/tooltip";
 import type { Transfer, Transfers } from "@/hooks/use-transfers";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -58,9 +59,9 @@ function TransferRow({
     <li className="flex min-h-12 items-center gap-3 px-3 py-2">
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
-          <span className="truncate" title={name}>
-            {name}
-          </span>
+          <HoverHint text={name} whenCut>
+            <span className="truncate">{name}</span>
+          </HoverHint>
           {!hasFailed && (
             <span className="shrink-0 tabular-nums type-meta">
               {status === "waiting" ? t("fileWaiting") : `${percent} %`}

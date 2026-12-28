@@ -140,7 +140,6 @@ export function SponsorScheduleTab({
       <PageSection
         prominent
         title={t("sponsorYourTalks", { count: talks.length })}
-        count={talks.length}
         action={
           talksLeft === 0 && (
             <span className="text-muted-foreground text-sm">{t("sponsorNoTalksLeft")}</span>

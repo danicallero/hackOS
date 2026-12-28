@@ -141,7 +141,7 @@ function OnceExamples() {
       items={[
         {
           do: { text: "dsPrincipleOnceDo", demo: <SectionCountGuideline /> },
-          dont: { text: "dsPrincipleOnceDont", demo: <SectionCountGuideline repeated /> },
+          dont: { text: "dsPrincipleOnceDont", demo: <SectionCountGuideline total /> },
         },
       ]}
     />

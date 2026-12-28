@@ -4,7 +4,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
 import { LibraryDuplicates } from "@/components/common/library-duplicates";
@@ -13,6 +12,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { ApiError, api } from "@/lib/api";
@@ -57,9 +57,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
   // H55: renaming an entry out of the search keeps its row.
   const held = useHeldList(entries, (entry) => entry.id, { scope: search, source: all });
   const [creating, setCreating] = useState(false);
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: "" },
   });
@@ -112,7 +110,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       setCreating(false);
       void load();
     } catch (error) {
-      toast.error(apiErrorText(error, t, t(copy.couldNotSave)), t(copy.saveTitle));
+      form.setError("name", { message: apiErrorText(error, t, t(copy.couldNotSave)) });
     }
   }
 
@@ -120,7 +118,6 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     libraryNameColumn(t, {
       maxLength: NAME_MAX_LENGTH,
       errorMessage: t(copy.couldNotSave),
-      errorTitle: t(copy.saveTitle),
       onRename: rename,
     }),
     {

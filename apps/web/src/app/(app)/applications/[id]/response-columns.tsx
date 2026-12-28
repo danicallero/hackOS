@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import {
   type ApplicationWorkspace,
   applicationStatusLabel,
+  applicationStatusNeedsAction,
   applicationStatusTone,
 } from "@/lib/application-workflow";
 import { fmtScore, type ResponseRow } from "@/lib/applications";
@@ -17,9 +18,15 @@ export function ResponseStatus({ response, t }: { response: ResponseRow; t: Tran
   const rejectedBefore = (response.previous_rejections?.length ?? 0) > 0;
   return (
     <div className="flex flex-col items-start gap-1">
-      <StatusBadge tone={applicationStatusTone(response.status)}>
-        {applicationStatusLabel(response.status, t, response.return_on_send)}
-      </StatusBadge>
+      {applicationStatusNeedsAction(response.status, "staff") ? (
+        <StatusBadge tone={applicationStatusTone(response.status)}>
+          {applicationStatusLabel(response.status, t, response.return_on_send)}
+        </StatusBadge>
+      ) : (
+        <span className="text-sm">
+          {applicationStatusLabel(response.status, t, response.return_on_send)}
+        </span>
+      )}
       {response.status === "waitlist" && (
         <span className="type-meta">
           {t(

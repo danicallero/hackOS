@@ -2,8 +2,6 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { MarkdownText } from "@/components/markdown-text";
 
-jest.mock("@/components/activity-hero", () => ({ washSurface: undefined }));
-
 describe("MarkdownText (H45)", () => {
   it("draws headings, lists and emphasis without their markers", async () => {
     const view = await render(

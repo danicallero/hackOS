@@ -13,15 +13,15 @@ export function ReviewStatusBadge({
 
   if (status === "submitted") {
     return (
-      <StatusBadge tone="success">
+      <span className="text-sm">
         {score !== null && score !== undefined
           ? t("challengeReviewSubmittedWithNota", { nota: score })
           : t("challengeReviewSubmitted")}
-      </StatusBadge>
+      </span>
     );
   }
   if (status === "draft") {
     return <StatusBadge tone="info">{t("challengeReviewDraft")}</StatusBadge>;
   }
-  return <StatusBadge tone="neutral">{t("challengeReviewNotStarted")}</StatusBadge>;
+  return <span className="text-muted-foreground text-sm">{t("challengeReviewNotStarted")}</span>;
 }

@@ -1,12 +1,10 @@
 import type { Dispatch, SetStateAction } from "react";
 import { View } from "react-native";
-import { useInk } from "@/components/form-ink";
-import { InkTextInput } from "@/components/ink-text-input";
-import { Section, Separator, ToggleRow } from "@/components/native-ui";
+import { CheckRow } from "@/components/check-row";
+import { FieldInput, FieldRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { type DietaryDraft, setNoRestrictions, toggleIntolerance } from "@/lib/dietary";
 import { useLocale } from "@/lib/i18n";
 import type { Intolerance } from "@/lib/use-food-intolerances";
-import { type } from "@/theme";
 
 /** H7. */
 export function DietaryFields({
@@ -24,7 +22,6 @@ export function DietaryFields({
   showTitle?: boolean;
 }) {
   const { t, language } = useLocale();
-  const ink = useInk();
   return (
     <>
       <Section>
@@ -40,12 +37,17 @@ export function DietaryFields({
           {intolerances.map((item, index) => (
             <View key={item.id}>
               {index > 0 ? <Separator /> : null}
-              <ToggleRow
+              <CheckRow
+                role="checkbox"
                 label={item.label[language]}
-                value={dietary.intolerances.includes(item.id)}
+                selected={dietary.intolerances.includes(item.id)}
                 disabled={disabled}
-                onChange={(on) =>
-                  setDietary((current) => current && toggleIntolerance(current, item.id, on))
+                onPress={() =>
+                  setDietary(
+                    (current) =>
+                      current &&
+                      toggleIntolerance(current, item.id, !current.intolerances.includes(item.id)),
+                  )
                 }
               />
             </View>
@@ -53,22 +55,16 @@ export function DietaryFields({
         </Section>
       ) : null}
       {dietary.noRestrictions ? null : (
-        <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
-          <InkTextInput
-            accessibilityLabel={t("accountDietaryNotes")}
-            editable={!disabled}
-            multiline
-            onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
-            style={{
-              color: ink.label,
-              fontSize: type.callout.fontSize,
-              lineHeight: 22,
-              minHeight: 90,
-              padding: 16,
-              textAlignVertical: "top",
-            }}
-            value={dietary.notes}
-          />
+        <Section footer={t("dietaryDataHandlingNote")}>
+          <FieldRow label={t("accountDietaryNotes")}>
+            <FieldInput
+              accessibilityLabel={t("accountDietaryNotes")}
+              editable={!disabled}
+              multiline
+              onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
+              value={dietary.notes}
+            />
+          </FieldRow>
         </Section>
       )}
     </>

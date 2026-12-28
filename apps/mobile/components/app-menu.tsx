@@ -24,21 +24,23 @@ import {
   useState,
 } from "react";
 import {
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { GlassBackdropFill, useWindowBackdrop } from "@/components/glass-backdrop";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { WindowModal } from "@/components/window-modal";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { colors, motion, radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, motion, radius, space, type } from "@/theme";
 
 export type { MenuAction, MenuComponentRef };
 
@@ -188,6 +190,8 @@ export function MenuPopover({
   const { t } = useLocale();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const topInset = useAndroidTopInset();
+  const backdrop = useWindowBackdrop();
+  const dark = useColorScheme() === "dark";
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   useEffect(() => {
     if (!visible) setOpenSubmenu(null);
@@ -224,7 +228,13 @@ export function MenuPopover({
   const maxHeight = above ? at.y - space.sm - EDGE : room;
 
   return (
-    <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={onClose}>
+    <WindowModal
+      transparent
+      statusBarTranslucent
+      visible
+      animationType="none"
+      onRequestClose={onClose}
+    >
       <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
@@ -236,8 +246,10 @@ export function MenuPopover({
         exiting={FadeOut.duration(motion.duration.fast)}
         style={{
           backgroundColor: colors.elevatedSurface,
+          borderColor: dark ? colors.glassDarkRim : colors.glassLightRim,
           borderCurve: "continuous",
           borderRadius: radius.container,
+          borderWidth: backdrop ? StyleSheet.hairlineWidth : 0,
           boxShadow: "0 8px 30px rgba(0, 0, 0, 0.22)",
           left,
           maxHeight,
@@ -247,6 +259,7 @@ export function MenuPopover({
           ...(above ? { bottom: windowHeight - at.y + space.sm } : { top: below }),
         }}
       >
+        {backdrop ? <GlassBackdropFill target={backdrop} dark={dark} thick /> : null}
         <ScrollView
           bounces={false}
           contentContainerStyle={{ paddingVertical: space.xs }}
@@ -443,7 +456,7 @@ export function MenuPopover({
                     <SymbolView
                       accessible={false}
                       name="chevron.right"
-                      size={13}
+                      size={CHEVRON_SIZE}
                       tintColor={colors.secondaryLabel}
                       weight="semibold"
                     />
@@ -454,7 +467,7 @@ export function MenuPopover({
           })}
         </ScrollView>
       </Animated.View>
-    </Modal>
+    </WindowModal>
   );
 }
 

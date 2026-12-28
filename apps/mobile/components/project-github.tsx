@@ -1,8 +1,8 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useState } from "react";
-import { ActionButton, Separator } from "@/components/native-ui";
-import { NavRow, OpenSection } from "@/components/project-ui";
+import { ActionButton, InfoRow, Separator } from "@/components/native-ui";
+import { PageSection } from "@/components/page-section";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { apiFetch } from "@/lib/api";
@@ -12,7 +12,7 @@ import type { GithubStatus } from "@/lib/github";
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
-import { colors } from "@/theme";
+import { colors, space } from "@/theme";
 
 const openUrl = (url: string) => void WebBrowser.openBrowserAsync(url);
 const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -20,14 +20,13 @@ const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").repl
 /** H18 */
 export function ProjectRepoRow({ url }: { url: string }) {
   return (
-    <OpenSection title="GitHub">
-      <NavRow
-        icon="link"
+    <PageSection flush title="GitHub">
+      <InfoRow
         leading={<SocialGlyph kind="github" size={22} color={colors.label as string} />}
-        title={displayUrl(url)}
+        label={displayUrl(url)}
         onPress={() => openUrl(url)}
       />
-    </OpenSection>
+    </PageSection>
   );
 }
 
@@ -82,18 +81,17 @@ export function ProjectGithubLink({
   const { link } = status;
   if (locked && !link) return repoUrl ? <ProjectRepoRow url={repoUrl} /> : null;
   return (
-    <OpenSection title="GitHub">
+    <PageSection flush title="GitHub">
       {link ? (
         <>
-          <NavRow
-            icon="link"
+          <InfoRow
             leading={<SocialGlyph kind="github" size={22} color={colors.label as string} />}
-            title={link.fullName}
+            label={link.fullName}
             onPress={() => openUrl(`https://github.com/${link.fullName}`)}
           />
           {locked ? null : (
             <>
-              <Separator />
+              <Separator trailingInset={space.lg} />
               <ActionButton
                 label={t("githubUnlinkRepo")}
                 destructive
@@ -108,13 +106,14 @@ export function ProjectGithubLink({
         <>
           {repoUrl ? (
             <>
-              <NavRow icon="link" title={displayUrl(repoUrl)} onPress={() => openUrl(repoUrl)} />
-              <Separator />
+              <InfoRow symbol="link" label={displayUrl(repoUrl)} onPress={() => openUrl(repoUrl)} />
+              <Separator trailingInset={space.lg} />
             </>
           ) : null}
-          <NavRow
-            icon="plus.circle.fill"
-            title={t("githubLinkRepo")}
+          <InfoRow
+            symbol="plus.circle.fill"
+            symbolColor={colors.accent}
+            label={t("githubLinkRepo")}
             onPress={() =>
               router.push({ pathname: "/projects/github", params: { id: String(projectId) } })
             }
@@ -122,6 +121,6 @@ export function ProjectGithubLink({
         </>
       )}
       {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-    </OpenSection>
+    </PageSection>
   );
 }

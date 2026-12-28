@@ -1,11 +1,12 @@
 "use client";
 
-import { useContext } from "react";
+import { createContext, useContext } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { CountChip } from "@/components/common/count-chip";
 import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { PageTitle } from "@/components/common/page-title";
 import { ContainedStatusContext } from "@/components/common/status-badge";
+import { useStickyTop } from "@/components/common/sticky-top";
 import { useCompactActions } from "@/hooks/use-compact-actions";
 import { cn } from "@/lib/utils";
 
@@ -19,8 +20,11 @@ export function BackRow({ children }: { children: React.ReactNode }) {
 }
 
 /** Descriptions are only for policy or risk copy. */
+/** The way back a shell gives a page that names none, where there is no sidebar to leave by. */
+export const DefaultBack = createContext<React.ReactNode>(undefined);
+
 export function PageHeader({
-  context,
+  context: ownContext,
   leading,
   title,
   richTitle,
@@ -68,8 +72,11 @@ export function PageHeader({
   nav?: React.ReactNode;
   className?: string;
 }) {
+  const defaultBack = useContext(DefaultBack);
+  const context = ownContext ?? defaultBack;
   const hosted = useContext(HeaderHostContext) !== undefined;
   const actionsRow = useCompactActions<HTMLDivElement>();
+  const sticky = useStickyTop<HTMLElement>();
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const actionContent = (primaryAction || secondaryActions) && (
     <>
@@ -249,6 +256,7 @@ export function PageHeader({
   // docs/ui-standard.md §1
   return (
     <header
+      {...sticky}
       data-slot="page-header"
       data-views={nav ? "" : undefined}
       className={cn(nav && "mb-4 space-y-3", className)}

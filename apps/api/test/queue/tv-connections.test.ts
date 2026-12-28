@@ -142,24 +142,22 @@ describe("GET /api/tv/connections eligibility", () => {
     const core: number[] = [];
     for (let i = 0; i < 9; i++) core.push(await person({ name: `Core${i}` }));
     await meetAll(core);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 22; i++) {
       const quiet = await person({ name: `Quiet${i}` });
       for (const user of core) await meet(quiet, { user });
     }
     const { body, raw } = await graphRaw();
-    expect(body.totals.people).toBe(12);
-    expect(body.nodes).toHaveLength(12);
+    expect(body.totals.people).toBe(31);
+    expect(body.nodes).toHaveLength(31);
     expect(names(body)).toEqual(core.map((_, i) => `Core${i} L.`));
-    expect(body.nodes.filter((n) => n.label === null)).toHaveLength(3);
+    expect(body.nodes.filter((n) => n.label === null)).toHaveLength(22);
     expect(raw).not.toContain("Quiet");
   });
 
-  it("names nobody in a graph too small to have sections", async () => {
+  it("names everyone in a graph too small to have sections", async () => {
     await meetAll([await person({ name: "Solo" }), await person({ name: "Duo" })]);
-    const { body, raw } = await graphRaw();
-    expect(body.nodes).toHaveLength(2);
-    expect(names(body)).toEqual([]);
-    expect(raw).not.toMatch(/Solo|Duo/);
+    const { body } = await graphRaw();
+    expect(names(body)).toEqual(["Duo L.", "Solo L."]);
   });
 
   it("drops a person and all incident edges when sharing is off; degrees count visible people only", async () => {

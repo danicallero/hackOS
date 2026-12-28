@@ -55,7 +55,7 @@ export function matchesShortcut(event: KeyEventLike, shortcut: Shortcut, apple: 
   return key === shortcut.key;
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
+export function isEditableTarget(target: EventTarget | null): boolean {
   if (!target || typeof (target as Element).closest !== "function") return false;
   const element = target as HTMLElement;
   if (element.isContentEditable) return true;

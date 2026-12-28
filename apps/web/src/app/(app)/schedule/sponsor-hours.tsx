@@ -6,6 +6,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { PlainButton } from "@/components/common/plain-button";
 import { TimeGrid, timeAxis, timeWindows } from "@/components/common/time-grid";
 import { dayInstant } from "@/components/help-desk/schedule";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorReference, SponsorSlot } from "@/lib/sponsor-slots";
@@ -172,21 +173,24 @@ function HourBlock({
 
   if (look?.onPress)
     return (
-      <PlainButton
-        type="button"
-        aria-label={label}
-        title={label}
-        disabled={busy}
-        className={className}
-        style={style}
-        onClick={look.onPress}
-      >
-        {body}
-      </PlainButton>
+      <HoverHint text={label}>
+        <PlainButton
+          type="button"
+          aria-label={label}
+          disabled={busy}
+          className={className}
+          style={style}
+          onClick={look.onPress}
+        >
+          {body}
+        </PlainButton>
+      </HoverHint>
     );
   return (
-    <div role="img" aria-label={label} title={label} className={className} style={style}>
-      {body}
-    </div>
+    <HoverHint text={label}>
+      <div role="img" aria-label={label} className={className} style={style}>
+        {body}
+      </div>
+    </HoverHint>
   );
 }

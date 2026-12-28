@@ -179,6 +179,7 @@ pnpm lint                             # Biome and repository guards
 pnpm design-system [entry…]            # print /design-system, the interface docs, as text
 pnpm design-system --search <text>     # list the entries that mention a text (in English)
 pnpm check:patterns                   # UI pattern guard
+pnpm check:motion                     # motion guard: tokens, curves, one way to animate
 pnpm check:architecture               # import cycles and layer order
 pnpm check:mocks                      # test mocks that point at missing files
 pnpm check:duplication                # blocks SonarCloud would count as duplicated

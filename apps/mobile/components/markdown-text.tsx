@@ -1,14 +1,13 @@
 import { lexer, type Token, type Tokens } from "marked";
 import type { ReactNode } from "react";
 import { Linking, Platform, Text, View } from "react-native";
-import { washSurface } from "@/components/activity-hero";
 import { useInk } from "@/components/form-ink";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
 const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
 const OPENABLE_LINK = /^(https?:|mailto:)/i;
-const BODY = [noTextShadow, type.body, { lineHeight: 25 }];
+const BODY = [noTextShadow, type.body];
 const COMPACT_HEADING = { ...type.subhead, fontWeight: "600" } as const;
 
 /** H45: line breaks are kept as typed. */
@@ -99,7 +98,7 @@ function Block({ token, first, compact }: { token: Token; first: boolean; compac
       return (
         <View
           style={{
-            backgroundColor: washSurface ?? colors.surface,
+            backgroundColor: colors.washCard,
             borderRadius: radius.container,
             padding: space.md,
           }}

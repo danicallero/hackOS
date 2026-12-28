@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, useEffect, useRef } from "react";
+import { type PointerEvent, useRef } from "react";
 
 const SETTLE_MS = 400;
 
@@ -9,27 +9,40 @@ function poseOf(target: Element) {
   return { transform, translate, rotate, opacity };
 }
 
-/** H20, H38: a drawing plays once when it appears, and again for as long as a mouse stays on it. */
-export function useDrawingMotion<T extends HTMLElement = HTMLDivElement>() {
-  const root = useRef<T>(null);
-  const motion = useRef<Animation[]>([]);
-  useEffect(() => {
-    // Finished animations are no longer listed, so they are kept from the start.
-    motion.current = root.current?.getAnimations?.({ subtree: true }) ?? [];
-  }, []);
+const isStyled = (animation: Animation) => animation instanceof CSSAnimation;
 
-  function play() {
-    for (const animation of motion.current) {
-      animation.effect?.updateTiming({ iterations: Number.POSITIVE_INFINITY });
-      if (animation.playState !== "running") animation.play();
-    }
+/** A finished animation is no longer listed anywhere, so its part is given it again. */
+function restart(part: SVGElement) {
+  for (const settling of part.getAnimations()) settling.cancel();
+  part.style.animation = "none";
+  part.getAnimations();
+  part.style.animation = "";
+  return part.getAnimations().filter(isStyled);
+}
+
+/** H20, H38: a drawing plays once when it appears, and again for as long as a mouse stays on it. */
+export function useDrawingMotion() {
+  const playing = useRef<Animation[]>([]);
+
+  function play(drawing: SVGSVGElement) {
+    if (!drawing.getAnimations) return;
+    playing.current = [...drawing.querySelectorAll<SVGElement>("*")]
+      .filter((part) => getComputedStyle(part).animationName !== "none")
+      .flatMap((part) => {
+        const running = part.getAnimations().filter(isStyled);
+        return running.length > 0 ? running : restart(part);
+      })
+      .filter((animation) => animation.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY);
+    for (const { effect } of playing.current)
+      effect?.updateTiming({ iterations: Number.POSITIVE_INFINITY });
   }
   function settle() {
-    const poses = motion.current.map((animation) => {
+    const poses = playing.current.map((animation) => {
       const target = (animation.effect as KeyframeEffect).target as Element;
       return { target, pose: poseOf(target) };
     });
-    for (const animation of motion.current) animation.cancel();
+    for (const animation of playing.current) animation.cancel();
+    playing.current = [];
     for (const { target, pose } of poses)
       target.animate([pose, poseOf(target)], {
         duration: SETTLE_MS,
@@ -37,8 +50,11 @@ export function useDrawingMotion<T extends HTMLElement = HTMLDivElement>() {
       });
   }
   return {
-    ref: root,
-    onPointerEnter: (event: PointerEvent) => event.pointerType === "mouse" && play(),
-    onPointerLeave: (event: PointerEvent) => event.pointerType === "mouse" && settle(),
+    onPointerEnter: ({ pointerType, currentTarget }: PointerEvent<SVGSVGElement>) => {
+      if (pointerType === "mouse") play(currentTarget);
+    },
+    onPointerLeave: ({ pointerType }: PointerEvent) => {
+      if (pointerType === "mouse") settle();
+    },
   };
 }

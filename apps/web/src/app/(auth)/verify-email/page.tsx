@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { API_URL } from "@/lib/env";
@@ -66,9 +66,7 @@ function VerifyEmailInner() {
   const pendingCard =
     params.get("pending") !== null && !errorInfo && !verified && !params.get("token");
 
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { email: params.get("email") ?? "" },
   });

@@ -401,7 +401,7 @@ describe("sharing the profile (H55)", () => {
     expect(container.textContent).not.toContain("networkingShowPhoto");
     state.me = { ...state.me, image: "/api/users/7/photo" };
     await render();
-    const labels = [...container.querySelectorAll("form li:has([role=switch])")].map(
+    const labels = [...container.querySelectorAll("form li:has([role=checkbox])")].map(
       (row) => row.textContent,
     );
     expect(labels).toEqual([
@@ -410,7 +410,7 @@ describe("sharing the profile (H55)", () => {
       "publicProfileShowProject",
     ]);
     const card = () => container.querySelector("[data-photo]")?.getAttribute("data-photo");
-    const photo = container.querySelector<HTMLButtonElement>("form [role=switch]");
+    const photo = container.querySelector<HTMLButtonElement>("form [role=checkbox]");
     expect(card()).toBe("none");
     await act(async () => photo?.click());
     expect(card()).toContain("/api/users/7/photo");

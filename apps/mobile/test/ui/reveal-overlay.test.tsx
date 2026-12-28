@@ -1,8 +1,9 @@
 import { act, screen } from "@testing-library/react-native";
-import { Dimensions, StyleSheet, View } from "react-native";
+import { Dimensions, Platform, StyleSheet, View } from "react-native";
 import { RevealOverlay, useReveal } from "@/components/reveal-overlay";
 import { OfflineNotice } from "@/components/status-notice";
 import { colors } from "@/theme";
+import { readingColumn } from "@/theme/layout-participant";
 import { renderMobile } from "./render";
 
 let controller: ReturnType<typeof useReveal>;
@@ -82,4 +83,39 @@ describe("ticket stage (H28, H55, #1894)", () => {
     const notice = screen.getByText(/Offline/i);
     expect(StyleSheet.flatten(notice.props.style).color).toEqual(colors[token]);
   });
+});
+
+function Queue() {
+  controller = useReveal("Queue");
+  return (
+    <RevealOverlay
+      reveal={controller}
+      testID="queue"
+      closeLabel="Close"
+      title="My queue"
+      trailingClose
+      accessory={<View />}
+    >
+      {() => null}
+    </RevealOverlay>
+  );
+}
+
+it.each([
+  ["iPad mini on its side", 1133, 744],
+  ["iPad mini upright", 744, 1133],
+  ["iPhone", 390, 844],
+])("starts its title and ends its buttons on the lines of the rows: %s (H38, H55)", async (_device, width, height) => {
+  const metrics = { ...phone, width, height };
+  Dimensions.set({ window: metrics, screen: metrics });
+  const pad = jest.spyOn(Platform as { isPad: boolean }, "isPad", "get").mockReturnValue(true);
+  await renderMobile(<Queue />);
+  await act(async () => controller.show());
+  pad.mockRestore();
+  const { lead } = readingColumn(width);
+  const frame = (part: string) =>
+    StyleSheet.flatten(screen.getByTestId(`queue-${part}-frame`).props.style);
+  expect(frame("title").left).toBe(lead);
+  expect(frame("close").left).toBe(width - lead - 44);
+  expect(frame("accessory").right).toBe(lead + 44 + 8);
 });

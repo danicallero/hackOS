@@ -32,6 +32,7 @@ export const MASCOT_AVATARS = [
   "shell-top",
   "shell-peek",
 ] as const;
+export type MascotAvatar = (typeof MASCOT_AVATARS)[number];
 
 export const MASCOT_BACKGROUNDS = [
   "#a8d8ff",
@@ -41,6 +42,13 @@ export const MASCOT_BACKGROUNDS = [
   "#f2d37d",
   "#e8b6c8",
 ] as const;
+
+/** The one colour of each example company's logo (#935). */
+export const SAMPLE_LOGO_SHADES = {
+  crab: "#f5b5ae",
+  scallop: "#f2d37d",
+  shrimp: "#a8d8ff",
+} as const;
 
 /** Repeatable random choices; never reroll on mount or send identity to an image service (#934). */
 export function mascotAvatarChoice(userId: string | number | null | undefined, name = "") {

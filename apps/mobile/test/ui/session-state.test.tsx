@@ -75,7 +75,7 @@ describe("the drawing of each session state (H4, H55)", () => {
     await renderMobile(
       <SessionState loading={false} error={new TypeError("offline")} onRetry={jest.fn()} />,
     );
-    expect(screen.getByTestId("art-unplugged")).toBeTruthy();
+    expect(screen.getByTestId("art-noSignal")).toBeTruthy();
   });
 });
 

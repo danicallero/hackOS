@@ -284,42 +284,23 @@ describe("GET /api/me (H7)", () => {
     expect(adminRes.json().visibleRoleName).toBe(adminRes.json().roles[0].name);
   });
 
-  it("exposes isEnterpriseJudge/isSponsorRep independently so a sponsor rep who also judges keeps both (H8/H55, issue #187)", async () => {
+  it("tells a company's member apart without any role or capability (H8/H46/H55)", async () => {
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");
-
-    const both = await createUser();
+    const member = await createUser();
     const { rows: ent } = await pool.query(
-      `INSERT INTO enterprises (name) VALUES ('BothCo') RETURNING id`,
+      `INSERT INTO enterprises (name) VALUES ('MemberCo') RETURNING id`,
     );
     await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
       ent[0].id,
-      both,
-    ]);
-    await pool.query(`INSERT INTO challenges (enterprise_id, title) VALUES ($1, 'x')`, [ent[0].id]);
-    await pool.query(`INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)`, [
-      ent[0].id,
-      both,
+      member,
     ]);
 
-    const res = await a.inject({ method: "GET", url: "/api/me", headers: asUser(both) });
+    const res = await a.inject({ method: "GET", url: "/api/me", headers: asUser(member) });
     expect(res.statusCode).toBe(200);
     expect(res.json().visibleRoleName).toBeNull();
-    expect(res.json().isEnterpriseJudge).toBe(true);
     expect(res.json().isSponsorRep).toBe(true);
-
-    const judgeOnly = await createUser();
-    await pool.query(`INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)`, [
-      ent[0].id,
-      judgeOnly,
-    ]);
-    const judgeOnlyRes = await a.inject({
-      method: "GET",
-      url: "/api/me",
-      headers: asUser(judgeOnly),
-    });
-    expect(judgeOnlyRes.json().isEnterpriseJudge).toBe(true);
-    expect(judgeOnlyRes.json().isSponsorRep).toBe(false);
+    expect(res.json()).not.toHaveProperty("isEnterpriseJudge");
   });
 
   it("exposes hasProject/hasQueueItems so nav can hide My project/My queue with nothing to show (issue #424)", async () => {
@@ -742,24 +723,10 @@ describe("self-service account removal (H54)", () => {
       emailVerified: false,
     });
     await addCredentialPassword(user);
-    const { rows: enterpriseRows } = await pool.query(
-      `INSERT INTO enterprises (name) VALUES ($1) RETURNING id`,
-      [`Removal invite redemption ${user}`],
-    );
-    const { rows: enterpriseLinks } = await pool.query(
-      `INSERT INTO enterprise_invite_links (token, enterprise_id)
-       VALUES ($1, $2) RETURNING id`,
-      [`removal-enterprise-link-${user}`, enterpriseRows[0].id],
-    );
     const { rows: userLinks } = await pool.query(
       `INSERT INTO user_invite_links (token, kind)
        VALUES ($1, 'participant') RETURNING id`,
       [`removal-user-link-${user}`],
-    );
-    await pool.query(
-      `INSERT INTO enterprise_invite_link_redemptions (link_id, user_id, email, name)
-       VALUES ($1, $2, $3, 'Invited Unassigned')`,
-      [enterpriseLinks[0].id, user, email],
     );
     await pool.query(
       `INSERT INTO user_invite_link_redemptions (link_id, user_id, email, name)
@@ -785,22 +752,8 @@ describe("self-service account removal (H54)", () => {
 
     await expectSelfDeletion(a, user, "invited-delete");
     expect(
-      (
-        await pool.query(`SELECT 1 FROM enterprise_invite_link_redemptions WHERE user_id = $1`, [
-          user,
-        ])
-      ).rowCount,
-    ).toBe(0);
-    expect(
       (await pool.query(`SELECT 1 FROM user_invite_link_redemptions WHERE user_id = $1`, [user]))
         .rowCount,
-    ).toBe(0);
-    expect(
-      (
-        await pool.query(`SELECT 1 FROM enterprise_invite_link_redemptions WHERE email = $1`, [
-          email,
-        ])
-      ).rowCount,
     ).toBe(0);
     expect(
       (await pool.query(`SELECT 1 FROM user_invite_link_redemptions WHERE email = $1`, [email]))
@@ -1981,12 +1934,8 @@ describe("self-service account removal (H54)", () => {
 
     expect(removed.statusCode).toBe(200);
     expect(
-      (
-        await pool.query(
-          `SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id IS NOT NULL`,
-          [enterprise[0].id],
-        )
-      ).rowCount,
+      (await pool.query(`SELECT 1 FROM sponsors WHERE enterprise_id = $1`, [enterprise[0].id]))
+        .rowCount,
     ).toBe(0);
     expect(
       (await pool.query(`SELECT enterprise_id FROM challenges WHERE id = $1`, [challenge[0].id]))

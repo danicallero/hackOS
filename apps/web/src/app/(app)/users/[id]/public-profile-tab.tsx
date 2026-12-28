@@ -10,7 +10,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MoreMenu } from "@/components/common/more-menu";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
@@ -256,8 +256,7 @@ export function PublicProfileTab({
                   className="grid items-start gap-4 sm:grid-cols-2"
                 />
                 {profile.cv && (
-                  <SwitchRow
-                    plain
+                  <CheckboxRow
                     labelClassName="font-medium"
                     checked={settings.shareCv}
                     onCheckedChange={(shareCv) => update({ shareCv })}

@@ -6,7 +6,7 @@ import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
-import { type Control, useForm } from "react-hook-form";
+import type { Control } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -208,9 +209,7 @@ export function GrantRulesPanel({
   );
 
   const schema = ruleSchema;
-  const form = useForm<RuleValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<RuleValues>({
     resolver: zodResolver(schema),
     defaultValues: emptyValues(scopedRole?.id),
   });

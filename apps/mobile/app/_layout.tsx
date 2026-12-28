@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { AppState, InteractionManager, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WindowBackdrop } from "@/components/glass-backdrop";
 import { SignInReveal } from "@/components/sign-in-reveal";
 import "react-native-reanimated";
 
@@ -42,6 +43,7 @@ import { canEnterMobileApp, isMobileAccessDenied } from "@/lib/mobile-access";
 import { setNfcShield } from "@/lib/nfc-reader";
 import { useNotificationPermissionGate } from "@/lib/notification-permission-gate";
 import { setupNotificationListeners } from "@/lib/notifications-setup";
+import { openTabRoot } from "@/lib/open-tab-root";
 import { registerForPushNotifications } from "@/lib/push";
 import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
@@ -56,7 +58,7 @@ import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access"
 import { useLocalReminders } from "@/lib/use-local-reminders";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { warmWalletCache } from "@/lib/wallet-cache";
-import { colors, navigationCanvas, radius, type } from "@/theme";
+import { colors, navigationCanvas, radius, space, type } from "@/theme";
 import { useOrientationPolicy } from "@/theme/screen-orientation";
 
 export { ErrorBoundary } from "@/components/app-error-screen";
@@ -187,20 +189,22 @@ function RootLayoutSessionContents() {
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
       <PendingCompanyTagResume authenticated={authenticated} />
-      <AdaptiveFrame padSides={false}>
-        <AppBackGesture>
-          <RootLayoutNav
-            authenticated={authenticated}
-            helperAccess={helperAccess}
-            pending={initialSessionPending}
-            me={me}
-            loading={loading}
-            error={error}
-            offlineEntryAvailable={offlineEntryAvailable}
-            enterOffline={enterOffline}
-          />
-        </AppBackGesture>
-      </AdaptiveFrame>
+      <WindowBackdrop>
+        <AdaptiveFrame padSides={false}>
+          <AppBackGesture>
+            <RootLayoutNav
+              authenticated={authenticated}
+              helperAccess={helperAccess}
+              pending={initialSessionPending}
+              me={me}
+              loading={loading}
+              error={error}
+              offlineEntryAvailable={offlineEntryAvailable}
+              enterOffline={enterOffline}
+            />
+          </AppBackGesture>
+        </AdaptiveFrame>
+      </WindowBackdrop>
       {mode === "development" ? <DevelopmentIndicator /> : null}
     </View>
   );
@@ -386,7 +390,7 @@ function NotificationListeners() {
     }
     if (pendingNavigation.current && navigationReady) {
       pendingNavigation.current = false;
-      router.push(queueRouteRef.current);
+      openTabRoot(queueRouteRef.current);
     }
   }, [navigationReady, router]);
 
@@ -394,7 +398,7 @@ function NotificationListeners() {
     () =>
       setupNotificationListeners(
         () => {
-          if (isReady.current) router.push(queueRouteRef.current);
+          if (isReady.current) openTabRoot(queueRouteRef.current);
           else pendingNavigation.current = true;
         },
         (requestId) => {
@@ -513,10 +517,14 @@ function RootLayoutNav({
     headerTransparent: process.env.EXPO_OS === "ios",
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // `WashPage` paints its wash under the side column itself, from a page padded for it.
   const washPageOptions = {
     ...transparentDetailHeaderOptions,
-    contentStyle: noSidePadding,
     headerTintColor: colors.onBackdrop,
+  };
+  const searchedWashPageOptions = {
+    ...washPageOptions,
+    headerShown: process.env.EXPO_OS !== "android",
   };
   // Help desk pickers are the activity creator's glass sheet: the wash shows the page through.
   const helpGlassSheetOptions = glassSheetOptions(noSidePadding);
@@ -632,12 +640,15 @@ function RootLayoutNav({
           />
           <Stack.Screen name="others/dietary" options={washPageOptions} />
           <Stack.Screen name="others/notification-settings/index" options={washPageOptions} />
-          <Stack.Screen name="others/notification-settings/[category]" options={washPageOptions} />
+          <Stack.Screen
+            name="others/notification-settings/[category]"
+            options={searchedWashPageOptions}
+          />
           <Stack.Screen
             name="others/notification-settings/live-activities"
             options={washPageOptions}
           />
-          <Stack.Screen name="others/reminders/[kind]" options={washPageOptions} />
+          <Stack.Screen name="others/reminders/[kind]" options={searchedWashPageOptions} />
           <Stack.Screen
             name="others/announcements"
             options={titledPageOptions(t("notificationsAnnouncements"))}
@@ -791,7 +802,7 @@ function DevelopmentIndicator() {
         backgroundColor: colors.destructiveFill,
         borderCurve: "continuous",
         borderRadius: radius.full,
-        paddingHorizontal: 9,
+        paddingHorizontal: space.sm,
         paddingVertical: 2,
         position: "absolute",
         // Under the status icons it stays clear of every header control; without

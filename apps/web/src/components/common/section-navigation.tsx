@@ -8,7 +8,7 @@ import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/** H17: judges and representatives only see the projects entered in their challenges. */
+/** H17: company members only see the projects entered in their challenges. */
 const managementTab = (manages: boolean) =>
   manages ? "manageProjects" : "projectsFromMyChallenges";
 
@@ -28,9 +28,7 @@ function ProjectsNavigation() {
         ]
       : []),
     { href: "/gallery", label: t("projectGallery"), current: pathname.startsWith("/gallery") },
-    ...(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
-    me?.isEnterpriseJudge ||
-    me?.isSponsorRep
+    ...(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) || me?.isSponsorRep
       ? [
           {
             href: "/projects",
@@ -77,19 +75,17 @@ export function HomeSectionHeader() {
   const { t } = useLocale();
   const pathname = usePathname();
   return (
-    <div className="space-y-(--space-within-section)">
-      <PageHeader
-        title={t("home")}
-        tabTitle={t(
-          pathname === "/timetable"
-            ? "schedule"
-            : pathname === "/inbox"
-              ? "inbox"
-              : "eventInformation",
-        )}
-        nav={<HomeNavigation />}
-      />
-    </div>
+    <PageHeader
+      title={t("home")}
+      tabTitle={t(
+        pathname === "/timetable"
+          ? "schedule"
+          : pathname === "/inbox"
+            ? "inbox"
+            : "eventInformation",
+      )}
+      nav={<HomeNavigation />}
+    />
   );
 }
 
@@ -107,14 +103,12 @@ export function ProjectsSectionHeader({
   const title = status === "authenticated" ? "projects" : "projectGallery";
   const managed = managementTab(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT));
   return (
-    <div className="space-y-(--space-within-section)">
-      <PageHeader
-        title={t(title)}
-        tabTitle={management ? t(managed) : undefined}
-        primaryAction={primaryAction}
-        secondaryActions={secondaryActions}
-        nav={<ProjectsNavigation />}
-      />
-    </div>
+    <PageHeader
+      title={t(title)}
+      tabTitle={management ? t(managed) : undefined}
+      primaryAction={primaryAction}
+      secondaryActions={secondaryActions}
+      nav={<ProjectsNavigation />}
+    />
   );
 }

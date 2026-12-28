@@ -2,7 +2,6 @@ import { Fragment, useState, useSyncExternalStore } from "react";
 import {
   type AlertButton,
   KeyboardAvoidingView,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { InkTextInput } from "@/components/ink-text-input";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
+import { WindowModal } from "@/components/window-modal";
 import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "@/lib/alert";
 import { colors, motion, radius, space, type } from "@/theme";
 import { rowShare } from "@/theme/row-share";
@@ -102,7 +102,13 @@ function AlertCard({ request }: { request: AlertRequest }) {
   };
 
   return (
-    <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={dismiss}>
+    <WindowModal
+      transparent
+      statusBarTranslucent
+      visible
+      animationType="none"
+      onRequestClose={dismiss}
+    >
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Animated.View
           entering={FadeIn.duration(motion.duration.fast)}
@@ -182,7 +188,7 @@ function AlertCard({ request }: { request: AlertRequest }) {
           </Animated.View>
         </Animated.View>
       </KeyboardAvoidingView>
-    </Modal>
+    </WindowModal>
   );
 }
 

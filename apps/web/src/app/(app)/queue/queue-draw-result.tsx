@@ -91,7 +91,7 @@ export function QueueDrawResult({
         description={t("queueDrawAgainDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("queueDrawAgain")}
-        destructive
+        warning
         pending={drawing}
         onConfirm={() => void drawAgain()}
       />

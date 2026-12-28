@@ -153,7 +153,7 @@ describe("multiplexed authorization and wire contract (#892)", () => {
     const connection = await open(judge, ["personal", `review:${entry}`]);
     await broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entry}`, EVENTS.QUEUE_REVIEW_CHANGED, {});
     await expect.poll(connection.text).toContain(EVENTS.QUEUE_REVIEW_CHANGED);
-    await pool.query("DELETE FROM enterprise_judges WHERE user_id = $1", [judge]);
+    await pool.query("DELETE FROM sponsors WHERE user_id = $1", [judge]);
     await broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entry}`, EVENTS.QUEUE_REVIEW_CHANGED, {
       revoked: true,
     });

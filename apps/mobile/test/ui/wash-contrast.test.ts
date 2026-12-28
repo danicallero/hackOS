@@ -1,12 +1,20 @@
 import { ACTIVITY_KINDS } from "@hackos/shared/activity-kinds";
-import { activityTint, backdropStops, heroMesh, sheetTint } from "@/components/activity-hero";
+import {
+  activityTile,
+  activityTint,
+  backdropStops,
+  heroMesh,
+  sheetTint,
+} from "@/components/activity-hero";
+import { SHEET_VEIL } from "@/components/app-sheet";
 import { AUTH_DAY, MARK_OPACITY } from "@/components/auth-backdrop";
+import { BLUR_INTENSITY } from "@/components/glass-backdrop";
 import { colors } from "@/theme/colors";
 import { over, type Rgb, ratio, rgb, WHITE } from "./contrast";
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 
-const alpha = (color: unknown) => Number(String(color).match(/([\d.]+)\)$/)?.[1]);
+const alpha = (color: unknown) => Number(String(color).match(/(?<![\d.])([\d.]+)\)$/)?.[1]);
 const CARD = alpha(colors.onBackdropCard);
 const SECONDARY = alpha(colors.onBackdropSecondary);
 const SYMBOL = alpha(colors.onBackdropSymbol);
@@ -19,6 +27,11 @@ function weakestText(ground: Rgb) {
     ratio(DESTRUCTIVE, ground),
   );
 }
+
+it.each([...ACTIVITY_KINDS])("a white symbol reads on the %s tile (H50, H55)", (type) => {
+  for (const color of activityTile(type))
+    expect(ratio(WHITE, rgb(color))).toBeGreaterThanOrEqual(3);
+});
 
 describe.each([...ACTIVITY_KINDS, "destructive"])("white text on the %s wash (H55)", (type) => {
   const washes = {
@@ -75,5 +88,13 @@ it("the large faint symbol still shows on every wash (#1948)", () => {
       const page = rgb(stop);
       expect(ratio(over(page, WHITE, SYMBOL), page)).toBeGreaterThan(1.1);
     }
+  }
+});
+
+it("white text reads on an Android sheet with a white page blurred under it (H55)", () => {
+  const blurred = over(WHITE, [25, 25, 25], 0.69 * (BLUR_INTENSITY / 100));
+  for (const tint of ACTIVITY_KINDS.map(activityTint)) {
+    const sheet = over(blurred, rgb(tint), SHEET_VEIL);
+    expect(weakestText(over(sheet, WHITE, CARD))).toBeGreaterThanOrEqual(4.5);
   }
 });

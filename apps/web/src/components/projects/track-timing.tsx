@@ -67,7 +67,7 @@ export function TrackTiming({
     cause: unknown;
     /** Said on render: a load that depended on `t` would run again on a change of language and drop edits. */
     fallback: MessageKey;
-    retry: () => Promise<void>;
+    action: "load" | "save";
   } | null>(null);
   const load = useCallback(async () => {
     try {
@@ -82,7 +82,7 @@ export function TrackTiming({
       setFailure({
         cause: e,
         fallback: "couldNotLoadChallenge",
-        retry: load,
+        action: "load",
       });
     }
   }, [timingPath]);
@@ -106,7 +106,7 @@ export function TrackTiming({
       onSaved?.();
       setOpen(false);
     } catch (e) {
-      setFailure({ cause: e, fallback: "couldNotSaveProject", retry: save });
+      setFailure({ cause: e, fallback: "couldNotSaveProject", action: "save" });
     } finally {
       setBusy(false);
     }
@@ -245,7 +245,7 @@ export function TrackTiming({
             <ContextualError
               message={apiErrorText(failure.cause, t, t(failure.fallback))}
               error={failure.cause}
-              onRetry={failure.retry}
+              onRetry={failure.action === "save" ? save : load}
             />
           )}
         </div>

@@ -1,7 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ReviewDetailPage from "@/app/(app)/queue/reviews/[entryId]/page";
 import { LanguageSelect } from "@/components/common/language-select";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { languageName, translateMessage } from "@/lib/i18n";
@@ -9,14 +8,13 @@ import type { RoomView } from "@/lib/queue";
 import { clearReviewDrafts, keepReviewEdits, setReviewDraftOwner } from "@/lib/review-draft";
 import { notifySignOut } from "@/lib/sign-out-events";
 import { apiFailure, json } from "@/test/network";
-import { queueEntry, roomView } from "@/test/room-view";
+import { attemptReview, queueEntry, roomView } from "@/test/room-view";
 import { setupScreen, text } from "@/test/screen";
 import { JudgingWorkspace } from "./judging-workspace";
 
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   ...(await import("@/test/navigation-mock")),
-  useParams: () => ({ entryId: "20" }),
 }));
 
 const screen = setupScreen();
@@ -24,7 +22,7 @@ const REVIEW = "/api/queue/entries/20/review";
 const criteria = [
   { key: "score", kind: "scale", min: 0, max: 10, required: false, label: { en: "Score" } },
 ];
-const server = { scores: {} as Record<string, unknown>, notes: null, status: "draft" };
+const server = attemptReview();
 
 function desk(active: boolean) {
   const view = roomView(3, { active: active ? queueEntry(20, "presenting") : null });
@@ -46,7 +44,6 @@ function leaveDraft(userId = 1) {
   keepReviewEdits(`hackos.review-draft.${userId}.current.20`, {
     entryId: 20,
     team: "Team 20",
-    status: "draft",
     edits: new Map([["scores.score", { value: 6, base: null, text: false }]]),
   });
 }
@@ -67,8 +64,7 @@ const pressed = (value: string) =>
 
 beforeEach(() => {
   clearReviewDrafts();
-  for (const list of ["review/versions", "review/leases", "sessions"])
-    screen.net.reply(`GET /api/queue/entries/20/${list}`, []);
+  screen.net.reply("GET /api/queue/entries/20/sessions", []);
   screen.net.reply(`GET ${REVIEW}`, server);
   screen.net.reply(`PATCH ${REVIEW}`, () => {
     const saved = { ...server, scores: { score: 6 } };
@@ -82,7 +78,7 @@ describe("a judge's unsaved evaluation (H36)", () => {
     leaveDraft();
     await desk(true);
     await pressed("6");
-    await screen.until(() => expect(saves()).toEqual([{ scores: { score: 6 }, submit: false }]));
+    await screen.until(() => expect(saves()).toEqual([{ scores: { score: 6 } }]));
     await screen.until(() => expect(drafts()).toEqual([]));
   });
 
@@ -100,15 +96,15 @@ describe("a judge's unsaved evaluation (H36)", () => {
   it("is saved from the desk when the team has already left", async () => {
     leaveDraft();
     await desk(false);
-    await screen.until(() => expect(saves()).toEqual([{ scores: { score: 6 }, submit: false }]));
+    await screen.until(() => expect(saves()).toEqual([{ scores: { score: 6 } }]));
     expect(drafts()).toEqual([]);
   });
 
-  it("is offered at the desk when someone else submitted the evaluation", async () => {
+  it("is offered at the desk when the answer changed after the team left", async () => {
     leaveDraft();
-    screen.net.reply(`GET ${REVIEW}`, { ...server, status: "submitted" });
+    screen.net.reply(`GET ${REVIEW}`, { ...server, scores: { score: 9 } });
     await desk(false);
-    await screen.shows(text("evaluationSubmittedElsewhere"));
+    await screen.shows(text("evaluationConflictDescription"));
     await screen.shows("Team 20");
     expect(saves()).toEqual([]);
     await screen.click("button", text("discardMyEvaluation"));
@@ -160,46 +156,6 @@ describe("a judge's unsaved evaluation (H36)", () => {
     blockStorage();
     await desk(true);
     await screen.click("button", "6");
-    await screen.until(() => expect(saves()).toEqual([{ scores: { score: 6 }, submit: false }]));
-  });
-});
-
-describe("the evaluation page (H36, H46)", () => {
-  const DETAIL = "/api/queue/reviews/20";
-  const open = (review: object) => {
-    screen.net.reply(`GET ${DETAIL}`, {
-      entryId: 20,
-      status: "completed",
-      project: { id: 20, name: "Team 20", members: [] },
-      review: { ...server, updatedAt: null, ...review },
-      challenge: { id: 1, title: "Challenge", criteria, appliedChallenges: [] },
-      room: null,
-      versions: [],
-    });
-    return screen.open(<ReviewDetailPage />, [CAPABILITIES.QUEUE_ADMIN]);
-  };
-
-  it("brings the edits back and sends only them", async () => {
-    leaveDraft();
-    screen.net.reply(`PATCH ${DETAIL}`, { ...server, scores: { score: 6 } });
-    await open({ notes: "Theirs" });
-    await pressed("6");
-    await screen.click("button", text("saveDraft"));
-    await screen.until(() =>
-      expect(screen.net.writes()).toEqual([
-        [`PATCH ${DETAIL}`, { scores: { score: 6 }, submit: false }],
-      ]),
-    );
-    await screen.until(() => expect(drafts()).toEqual([]));
-  });
-
-  it("asks when the evaluation was submitted meanwhile", async () => {
-    leaveDraft();
-    await open({ status: "submitted", scores: { score: 9 } });
-    await screen.shows(text("evaluationSubmittedElsewhere"));
-    await screen.click("button", text("loadLatestEvaluation"));
-    await pressed("9");
-    expect(screen.net.writes()).toEqual([]);
-    expect(drafts()).toEqual([]);
+    await screen.until(() => expect(saves()).toEqual([{ scores: { score: 6 } }]));
   });
 });

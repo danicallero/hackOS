@@ -1,7 +1,12 @@
 import mockCommonEn from "@hackos/shared/locales/en/common.json";
 import mockhelpDeskEn from "@hackos/shared/locales/en/mobile.json";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
+import {
+  TextInput as MockInput,
+  Pressable as MockPressable,
+  Text as MockText,
+  View as MockView,
+} from "react-native";
 import { HelpRequestScreen } from "@/components/help-desk/request-screen";
 import { HelpRequestList, NewHelpRequestScreen } from "@/components/help-desk/requests-screen";
 import { ApiError } from "@/lib/api";
@@ -98,7 +103,6 @@ jest.mock("@/components/RequestFeedback", () => ({
   RequestFeedback: ({ error }: { error?: Error | null }) =>
     error ? <MockText>{error.message}</MockText> : null,
 }));
-jest.mock("@/components/project-ui", () => ({ NavRow: () => null }));
 jest.mock("@/components/status-notice", () => ({
   InfoNotice: ({ text }: { text: string }) => <MockText>{text}</MockText>,
 }));
@@ -257,9 +261,18 @@ jest.mock("@/components/native-ui", () => ({
     </MockView>
   ),
   StatusPill: ({ children }: { children: React.ReactNode }) => <MockText>{children}</MockText>,
-  InfoRow: ({ label, value }: { label: string; value: string }) => (
-    <MockText>{`${label}: ${value}`}</MockText>
-  ),
+  InfoRow: ({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) =>
+    onPress ? (
+      <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
+    ) : (
+      <MockView accessible accessibilityLabel={`${label}, ${value}`}>
+        <MockText>{label}</MockText>
+        <MockText>{value}</MockText>
+      </MockView>
+    ),
+  ROW_SYMBOL_INSET: 48,
+  FieldRow: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
+  FieldInput: (props: object) => <MockInput {...props} />,
   Section: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
   ActionButton: ({
@@ -360,30 +373,6 @@ jest.mock("@/components/form-card", () => ({
       />
       {children}
     </MockView>
-  ),
-}));
-jest.mock("@/components/schedule-form-parts", () => ({
-  OptionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => (
-    <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
-  ),
-  SwitchRow: ({
-    label,
-    value,
-    onChange,
-    disabled,
-  }: {
-    label: string;
-    value: boolean;
-    onChange: (value: boolean) => void;
-    disabled?: boolean;
-  }) => (
-    <MockPressable
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: value }}
-      disabled={disabled}
-      onPress={() => onChange(!value)}
-    />
   ),
 }));
 
@@ -522,6 +511,23 @@ it("submits a request with no topic as unspecified (H64/H65)", async () => {
     challengeId: 5,
     preferSponsor: true,
   });
+});
+
+it("retries with the text written after the failure (H64, #2120)", async () => {
+  mockMutate.mockReset().mockRejectedValueOnce(new ApiError("down", 503));
+  await render(<NewHelpRequestScreen />);
+  await fireEvent.changeText(screen.getByLabelText("What do you need?"), "Need help");
+  await fireEvent.changeText(screen.getByLabelText("Where are you?"), "Desk 5");
+  await fireEvent.press(screen.getByLabelText("Send request"));
+  await waitFor(() => expect(currentError()?.onRetry).toBeDefined());
+  await fireEvent.changeText(screen.getByLabelText("Where are you?"), "Desk 9");
+
+  mockMutate.mockResolvedValueOnce({ ...mockRequest, id: 42 });
+  await act(async () => currentError()?.onRetry?.());
+  expect(mockMutate).toHaveBeenLastCalledWith(
+    "/api/helpdesk/requests",
+    expect.objectContaining({ location: "Desk 9" }),
+  );
 });
 
 it("blocks sending while the help desk is closed and says so (H64)", async () => {

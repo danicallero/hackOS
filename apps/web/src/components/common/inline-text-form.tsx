@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -48,8 +49,8 @@ export function InlineTextForm({
   /** Only when no visible label points at `id`. */
   label?: string;
   value: string | null;
-  /** Reports its own failure and resolves false, which keeps the draft open. */
-  onSave: (next: string | null) => Promise<boolean>;
+  /** A throw is shown under the field. `false` means the caller reported it. Both keep the draft. */
+  onSave: (next: string | null) => Promise<unknown>;
   /** `focusWithin` is false when the person has already moved on to another control. */
   onClose: (focusWithin: boolean) => void;
   multiline?: boolean;
@@ -73,6 +74,7 @@ export function InlineTextForm({
   const errorId = useId();
   const [tried, setTried] = useState(false);
   const [pending, setPending] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const focusWhenSettled = useFocusWhenSettled(pending);
   const next = draft.trim() || null;
@@ -81,7 +83,7 @@ export function InlineTextForm({
   const counted = multiline && maxLength !== undefined;
   const over = counted && overLimit(draft, maxLength);
   const problem = next ? (validate?.(next) ?? null) : required ? t("fieldRequired") : null;
-  const error = tried ? problem : null;
+  const error = (tried ? problem : null) ?? saveError;
   const invalid = Boolean(error) || over;
   const countId = `${errorId}-count`;
   useUnsavedChangesGuard(changed);
@@ -107,9 +109,16 @@ export function InlineTextForm({
       document.getElementById(id)?.focus();
       return;
     }
+    setSaveError(null);
     setPending(true);
+    let saved = false;
     try {
-      if (await onSave(next)) close();
+      saved = (await onSave(next)) !== false;
+    } catch (err) {
+      setSaveError(apiErrorText(err, t, t("actionFailedGeneric")));
+    }
+    try {
+      if (saved) close();
       else if (hasFocus()) focusWhenSettled(() => document.getElementById(id)?.focus());
     } finally {
       setPending(false);
@@ -136,8 +145,10 @@ export function InlineTextForm({
   const typed = {
     maxLength: counted ? undefined : maxLength,
     placeholder,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft(event.target.value),
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setDraft(event.target.value);
+      setSaveError(null);
+    },
     onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const end = event.currentTarget.value.length;
       event.currentTarget.setSelectionRange(end, end);

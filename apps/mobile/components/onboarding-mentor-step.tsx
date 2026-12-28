@@ -23,12 +23,7 @@ import { DetailRow, PROFILE_ROW_INSET } from "@/components/profile-parts";
 import { apiFetch } from "@/lib/api";
 import { apiMutation } from "@/lib/api-mutation";
 import type { DirectoryEntry } from "@/lib/directory";
-import {
-  type AvailabilityInterval,
-  type HelpTopic,
-  type MyHelperProfile,
-  overviewDays,
-} from "@/lib/help-desk";
+import type { AvailabilityInterval, HelpTopic, MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { publishMentorProfile } from "@/lib/mentor-profile";
@@ -84,7 +79,7 @@ async function saveAnswers(
  * already is keeps showing what they had until then.
  */
 export function MentorStep({ onDone }: { onDone: () => void }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const { me } = useMeContext();
   const decide = useDecide("mentor_profile", onDone);
   const optOut = useContext(PageContext)?.mentorOptOut;
@@ -136,16 +131,18 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
 
   if (part === "ask") {
     // Someone who is not competing hears that helping is not judging.
-    const second = attendsAsParticipant(me)
-      ? ({ title: "mentorWhy2Title", body: "mentorWhy2Body" } as const)
-      : ({ title: "mentorWhyNotJudgingTitle", body: "mentorWhyNotJudgingBody" } as const);
+    const second = attendsAsParticipant(me) ? "mentorWhy2Title" : "mentorWhyNotJudgingTitle";
     return (
       <Why
         key={part}
         title={t(offering ? "mentorAskTitleOffering" : "mentorAskTitle")}
         points={[
-          { icon: "hand.raised", title: "mentorWhy1Title", body: "mentorWhy1Body" },
-          { icon: "person.2", ...second },
+          {
+            icon: "hand.raised",
+            title: "mentorWhy1Title",
+            body: "mentorWhy1Body",
+          },
+          { icon: "person.2", title: second },
         ]}
         choices={
           <>
@@ -215,16 +212,11 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
           />
           <Separator inset={PROFILE_ROW_INSET} />
           {draft.availability.length > 0 ? (
-            <AvailabilityOverview
-              days={overviewDays(draft.availability, language)}
-              intervals={draft.availability}
-              language={language}
-            />
+            <AvailabilityOverview intervals={draft.availability} />
           ) : (
             <DetailRow icon="calendar" label={t("helpSchedule")} value={t("mentorNoHours")} />
           )}
         </Section>
-        <Lead text="mentorPreviewMore" />
       </GuidePage>
     );
   }
@@ -251,10 +243,7 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
         <AvailabilityEditor
           intervals={draft.availability}
           window={stored.suggestedInterval}
-          onSave={async (availability) => {
-            patch({ availability });
-            return true;
-          }}
+          onChange={(availability) => patch({ availability })}
         />
       </Section>
     </GuidePage>
