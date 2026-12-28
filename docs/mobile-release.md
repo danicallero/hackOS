@@ -77,12 +77,14 @@ one run, from the same commit and with the same `versionCode`. To build on your
 own machine instead of EAS's servers, from `apps/mobile`, with JDK 17:
 
 ```sh
+GOOGLE_SERVICES_JSON=<absolute path of google-services.json> \
 EAS_LOCAL_BUILD_ARTIFACTS_DIR=<output folder> pnpm dlx eas-cli@latest build \
   --local --platform android --profile production-android-both
 ```
 
-EAS supplies the key and the production `google-services.json`; without that
-file the app gets no push notifications. Before uploading, check that the
+EAS supplies the signing key, but a `--local` build does not get its
+`google-services.json`: pass yours, or the build stops, as the app would get no
+push notifications without it. Before uploading, check that the
 signature matches the published APK, or installed copies cannot update:
 
 ```sh
