@@ -7,6 +7,8 @@ const mockNotificationLoad = jest.fn();
 const mockFetchAdminSchedule = jest.fn();
 const mockStackScreen = jest.fn();
 let mockFocused = true;
+let mockReminderOn: boolean | null = null;
+const mockBarActions: ({ label?: string } | null | false | undefined)[][] = [];
 let mockPaneProps: { rootOptions: Record<string, unknown> } | null = null;
 const mockAvatarRows: { key: string; subtitle?: string | null }[][] = [];
 const mockRouter = {
@@ -38,6 +40,16 @@ jest.mock("@/lib/use-rsvp-attending", () => ({
   useRsvpAttending: () => ({ count: 12, error: null, load: jest.fn() }),
 }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
+jest.mock("@/components/header-actions", () => {
+  const actual = jest.requireActual("@/components/header-actions");
+  return {
+    ...actual,
+    HeaderActions: (props: { right?: (typeof mockBarActions)[number] }) => {
+      mockBarActions.push(props.right ?? []);
+      return <actual.HeaderActions {...props} />;
+    },
+  };
+});
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: () => undefined }),
   useRoute: () => ({ key: "detail" }),
@@ -180,9 +192,9 @@ jest.mock("@/lib/use-cached-api", () => ({
 jest.mock("@/lib/use-schedule-notifications", () => ({
   itemCategory: (id: number) => `schedule:${id}`,
   useScheduleNotifications: () => ({
-    ready: false,
+    ready: mockReminderOn !== null,
     load: mockNotificationLoad,
-    isEntrySubscribed: () => false,
+    isEntrySubscribed: () => mockReminderOn,
     savingKey: null,
     error: null,
     retry: jest.fn(),
@@ -313,6 +325,24 @@ describe("schedule detail staff fields (H59)", () => {
     expect(paneProps()?.rootOptions).toBe(before);
     // The compact title is the navigation-title size, never the 26 pt screen title.
     expect(small.props.style.fontSize).toBeLessThan(20);
+  });
+
+  it.each([
+    [true, "scheduleReminderOn"],
+    [false, "scheduleReminderOff"],
+  ])("says in the bar whether the reminder is on by its name, never as a filled button: %s (H51)", async (on, label) => {
+    mockReminderOn = on;
+    mockBarActions.length = 0;
+    try {
+      await renderMobile(<ScheduleDetailScreen />);
+      await screen.findByLabelText(/^Date,/);
+      const bell = mockBarActions.at(-1)?.find((action) => action && action.label === label);
+      expect(bell).toBeTruthy();
+      // UIKit fills a selected item's half of the shared capsule, off centre under the bell's waves.
+      expect(bell).not.toHaveProperty("selected");
+    } finally {
+      mockReminderOn = null;
+    }
   });
 
   it("hops to the two-pane Schedule only while focused, once (H4)", async () => {

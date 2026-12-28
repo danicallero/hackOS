@@ -229,7 +229,8 @@ export function PageRow({
     );
   const row = (
     <PressableFeedback
-      feedback="opacity"
+      feedback={compact ? "opacity" : "row"}
+      flush={!inset}
       accessibilityRole={role}
       accessibilityLabel={label}
       onPress={

@@ -117,7 +117,7 @@ those screens use `formatDeviceClock` (`pnpm check:patterns`).
 
 - `app/schedule/[id].tsx` — a [`DetailPage`](./ui.md#detail-bar-titles) over a category-tinted
 backdrop (`components/activity-hero.tsx`): the kind over the name, the company
-byline when there is exactly one, the day, the start time in bold with the
+byline when there is exactly one or the stack of their logos when there are more, the day, the start time in bold with the
 end secondary, and the location. Within a day of the start it shows "Starts
 in …"; while running, a pulsing "Live" with the time left
 (`components/activity-status.tsx`); nothing once over. Glass back and action
@@ -126,7 +126,9 @@ buttons float on top and the title joins them once it scrolls away.
   stay available at any time: scanners get Scanner (highlighted from 30
   minutes before until 30 after), schedule managers Edit, everyone the
   reminder, attendees Calendar, and Staff info / Contact when there is
-  something to show. Scanner needs the item's `activityId` from
+  something to show. Someone who runs it sees four, whose labels fit side by side on a
+  phone in every language (`test/activity-tile-labels.test.ts` measures them). The bell in the bar says it is on with its symbol and its
+  name, never `selected`: iOS fills a selected item, off centre under the bell's waves. Scanner needs the item's `activityId` from
   `GET /api/schedule`.
 - **Calendar** opens the system new-event editor (`expo-calendar`, a native
   module; a build without it asks for an app update).
@@ -139,8 +141,7 @@ RSVP (`GET /api/schedule/:id/rsvp`). The attendance switch stays disabled until 
 
 The schedule detail lists Speakers
 (avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the person's mascot, as for the company's Representatives) as rows
-after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several get their own
-Companies list (logo, name; opens `companies/[id]`), from the item's optional
+after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several sit there as their overlapping logos (`components/company-stack.tsx`), in the order staff set. Up to five are all shown; from six on, four and "+N". Tapping them opens a glass sheet with every company, each row opening `companies/[id]`, from the item's optional
 `speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile
 shows every company they belong to (`enterprises`, one row each, opening its
 company screen with the same zoom) and Talks (`activities`) when the API sends

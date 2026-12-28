@@ -396,7 +396,8 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
   return (
     <Link href={href} asChild>
       <PressableFeedback
-        feedback="opacity"
+        feedback="row"
+        flush
         accessibilityRole="button"
         accessibilityLabel={[
           helper.displayName,

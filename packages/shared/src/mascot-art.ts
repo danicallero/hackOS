@@ -5,6 +5,7 @@
  * mascot and are NOT covered by the AGPL (BRANDING.md): apps reach them only
  * through their `brand-artwork.ts`.
  */
+import { SAMPLE_LOGO_SHADES } from "@hackos/shared/mascot-avatars";
 import type { QueueStep } from "./queue-ladder";
 
 const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--muted)" stroke="none"/>
@@ -488,6 +489,50 @@ export const EMILIA_FRIENDS = {
     { name: "shrimp", x: 91, width: 47, at: [116, 50.5], markup: SHRIMP, eyes: null },
   ],
 } as const;
+
+export const SAMPLE_LOGO_SIDE = 64;
+
+const necktie = (place: string) =>
+  `<g transform="${place}" fill="currentColor" stroke-width="1"><path d="M-2 0h4l-1 3h-2z"/><path d="M-1 3.600L-2.800 11 0 14 2.800 11 1 3.600z"/></g>`;
+const briefcase = (place: string) =>
+  `<g transform="${place}"><path d="M-3 0v-2q0-1.600 1.600-1.600h2.800q1.600 0 1.600 1.600v2" stroke-width="1.800"/><path d="M-7.500 0h15q1.500 0 1.500 1.500v8q0 1.500-1.500 1.500h-15q-1.500 0-1.500-1.500v-8q0-1.500 1.500-1.500z" fill="var(--muted)" stroke-width="2.200"/><path d="M-9 4.500h18M0 3.500v2.200" stroke-width="1.800"/></g>`;
+const BOW_TIE = `<path d="M0-5.500l-5.500-3v6zM0-5.500l5.500-3v6z" fill="currentColor" stroke-width="1.400"/>`;
+const BOWLER = `<g transform="translate(0 -29.500)"><path d="M-7 0C-7.500-11 7.500-11 7 0z" fill="currentColor" stroke-width="2"/><path d="M-11 0q11 3 22 0" stroke-width="2.800"/></g>`;
+/** `x`, `y` and `side` are the square of the friend's own canvas that the logo shows. */
+const logo = (x: number, y: number, side: number, markup: string) =>
+  `<g transform="scale(${(SAMPLE_LOGO_SIDE / side).toFixed(3)}) translate(${-x} ${-y})" stroke-width="2.400">${markup}</g>`;
+
+/**
+ * Her friends dressed for business, as the logos of made-up companies (#935): each on a square
+ * canvas, for the white tile of a logo, with `shade` as its `--muted`.
+ */
+export const SAMPLE_LOGOS = [
+  {
+    name: "crab",
+    shade: SAMPLE_LOGO_SHADES.crab,
+    markup: logo(
+      -25,
+      -45,
+      56,
+      `${CRAB}${necktie("translate(0 -13) scale(1.050)")}${briefcase("translate(20 -10.500)")}`,
+    ),
+  },
+  {
+    name: "scallop",
+    shade: SAMPLE_LOGO_SHADES.scallop,
+    markup: logo(-21.5, -42.5, 46, `${SCALLOP}${BOW_TIE}${BOWLER}`),
+  },
+  {
+    name: "shrimp",
+    shade: SAMPLE_LOGO_SHADES.shrimp,
+    markup: logo(
+      -27.5,
+      -49,
+      54,
+      `${SHRIMP}${necktie("translate(-6 -26.500) rotate(10) scale(1.150)")}${briefcase("translate(-15 -11.500) scale(.95)")}`,
+    ),
+  },
+] as const;
 
 /** The `lost` drawing where the mascot holds a map. */
 export const LOST_MAP_VARIANT = 1;

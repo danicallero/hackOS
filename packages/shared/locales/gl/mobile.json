@@ -366,7 +366,7 @@
   "scheduleToday": "Hoxe",
   "scheduleTomorrow": "Mañá",
   "scheduleRemindMe": "Avísame",
-  "scheduleReminderSet": "Aviso activado",
+  "scheduleReminderSet": "Con aviso",
   "scheduleReminderError": "Non se puido actualizar o recordatorio. Revisa a conexión e téntao de novo.",
   "accountLanguageError": "Non se puido actualizar o idioma. Revisa a conexión e téntao de novo.",
   "scannerAccreditation": "Acreditación",

@@ -87,7 +87,7 @@ export function LicensesScreen() {
         <View key={`${entry.name}@${entry.version}`}>
           {index > 0 ? <Separator /> : null}
           <PressableFeedback
-            feedback="opacity"
+            feedback="row"
             accessibilityLabel={`${entry.name}, ${entry.license}`}
             accessibilityRole="button"
             onPress={() =>

@@ -455,7 +455,7 @@ export function DateTimeValueRow({
         accessibilityLabel={`${label}, ${text}`}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        feedback="opacity"
+        feedback="row"
         onPress={onToggle}
         style={{
           justifyContent: "center",

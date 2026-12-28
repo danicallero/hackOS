@@ -119,18 +119,6 @@ export function ProfileCard({
   } = useChallengeCompanies(edit ? [] : data.challenges.map((challenge) => challenge.id));
 
   const rows: ReactNode[] = [];
-  if (edit) {
-    rows.push(
-      <ProfileFieldRow
-        key="location"
-        icon="mappin"
-        name={t("publicProfileLocation")}
-        value={edit.locationNote}
-        maxLength={edit.locationMax}
-        onChangeText={edit.onLocationNote}
-      />,
-    );
-  }
   // Every project (#935). The first row
   // carries the owner's eye.
   let eyeUsed = false;
@@ -289,6 +277,14 @@ export function ProfileCard({
             value={edit.headline}
             maxLength={edit.headlineMax}
             onChangeText={edit.onHeadline}
+          />
+          <Separator inset={PROFILE_ROW_INSET} />
+          <ProfileFieldRow
+            icon="mappin"
+            name={t("publicProfileLocation")}
+            value={edit.locationNote}
+            maxLength={edit.locationMax}
+            onChangeText={edit.onLocationNote}
           />
           <Separator inset={PROFILE_ROW_INSET} />
           <ProfileFieldRow

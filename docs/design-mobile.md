@@ -42,7 +42,8 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
 | A status, a queue stage | `StatusPill` (`native-ui`); `QueueStatus` (`queue-status`) for a queue stage, with its name and colour from `queueStatusName` and `queueStatusTone` (`lib/projects.ts`); `QueueCalledBanner` (`queue-called-banner`) for a called team (`test/queue-status-one-version.test.ts`) |
 | A person's face | `PersonAvatar` (`person-avatar`); overlapping, `AvatarStack` (`avatar-stack`) |
-| A company | `Logo` (`company-logo`), never a face or initials |
+| A company | `Logo` (`company-logo`), never a face or initials; several in one line, `CompanyStack` (`company-stack`); one that is only an example, `sampleLogo` (`sample-logo`) |
+| Overlapping tiles | `OverlapStack` (`overlap-stack`), which cuts the gap out of each tile so whatever is behind shows through; never a ring in the page's colour. A logo stays clear of the part the next tile covers (`coveredBy`, `Logo`'s `clear`) |
 | People and companies in a list | `ProfileRows`, or `ProfileRow` for one (`profile-rows`); a row with controls of its own builds on `PageRowText` and `PERSON_PHOTO` |
 | Roles | `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
@@ -157,7 +158,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **The highlight of a pressed row keeps clear of its content (H55).** `PressableFeedback` with
   `feedback="row"` either has a side padding of its own or is `flush`: its content starts at the page's
   line, and the highlight reaches 12 pt past it into the margin. Never move the content in to make
-  room. `test/row-highlight.test.ts` fails on a row with neither.
+  room. `test/row-highlight.test.ts` fails on a row with neither, and on a row with a face or a logo that only
+  fades, which barely shows on glass or over a wash.
+- **A row in a sheet opens its page with `useOpenFromSheet` (H55).** The sheet is a route on iOS and a window on
+  Android, so each closes in its own way; `router.back()` on Android would close the page under it.
 - **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
   (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
   (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
@@ -255,7 +259,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `onCard` inside a card, `onSubmit` for a search that runs only when asked. Never both on a screen.
   `test/one-of-each.test.ts` fails on either one written by hand.
 - **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
-  title, inside `ActionTiles`: 68 pt, its icon over its label on one line. At accessibility
+  title, inside `ActionTiles`: 68 pt, its icon over its label on one line. Four that no longer fit side by side go two and two. At accessibility
   sizes the tiles go one under another, icon beside a label that wraps, so no word is cut. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
   card is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
   follows; on a content page it is `SectionTitle` or `PageSection`, days included. Neither is a
@@ -475,6 +479,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
     in a card, a sheet or a picker.
   - `ScreenState`: the page itself is missing or closed to this person. It always has a way out.
   - `PanePlaceholder`: the second pane before anything is chosen.
+- **Her friends are the example companies.** The crab, the scallop and the shrimp dressed for business
+  (`SAMPLE_LOGOS`, in the same file and on the same page of `/design-system`) are the logos of made-up companies, as in
+  the last step of the Contacts tutorial. A real company without a logo keeps the building.
 - **She also stands outside empty screens**, always one per page: over My queue, for the most urgent turn; on an own
   project once it is submitted or wins, never on a draft; over the example of each tutorial step; on
   "check your email" and every screen that holds the whole app: `key` while the session is checked, `unplugged`
