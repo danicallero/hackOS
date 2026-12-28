@@ -83,8 +83,8 @@ reach the files through `BrandStage`, which copies the ones a composition uses n
 
 Colors come from the edition too. A template writes `shade("red")`, never a hex value, for a color
 that follows one of the brand's five; `apps/render/src/brand/shades.ts` lists the shades and how
-each is made. The color of a thing, such as the metal of a medal, stays in its template. In the
-command line, `--colors` takes them.
+each is made. The color of a thing, such as the metal of a medal, stays in its template. The
+command line and the lab draw with the defaults.
 
 Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
 `apps/render/art/` and the library names them with `repo(…)`.
