@@ -752,7 +752,7 @@
   "challengeNotFound": "Reto no disponible",
   "projectSend": "Enviar",
   "scanReplayExpired": "No se sincronizó en {days} días. Regístralo manualmente.",
-  "localReminderBody": "Empieza a las {time}",
+  "localReminderBody": "Empieza el {day} a las {time}",
   "fieldLibrarySearch": "Buscar valores",
   "fieldLibraryAdd": "Añadir «{name}»",
   "githubUnlinkRepo": "Desvincular",

@@ -1,6 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
-  CHALLENGE_CATEGORY,
   EMAIL_OPT_IN_CATEGORIES,
   PROMOTIONAL_CATEGORY,
 } from "@hackos/shared/notification-channels";
@@ -151,20 +150,16 @@ function needsInboxRendering(payload: unknown): payload is EmailPayload & Record
   return typeof p.subject !== "string" && Boolean(p.template);
 }
 
-/** A template without a push text falls back to its email, whose first paragraph is "Hi Marta,". */
-const GREETING = /^(?:Hi|Hola|Ola)\b[^\n]*[,:]\n+/;
-
 /**
  * The inbox UI reads `payload.subject`/`body`, so a template-only payload is rendered up front, with
- * the short text of the push: an email's greeting and links have no place in a list (H50).
- * Explicit text is kept.
+ * the short text of the push (H50). Explicit text is kept.
  */
 function renderInboxPayload(
   payload: EmailPayload & Record<string, unknown>,
   rawLanguage: string | undefined,
 ): unknown {
   const { title, body } = renderPushTemplate(payload, normalizeLanguage(rawLanguage));
-  return { ...payload, subject: title, body: body.replace(GREETING, "") };
+  return { ...payload, subject: title, body };
 }
 
 export async function notify(db: Queryable, opts: NotifyOptions): Promise<number[]> {
@@ -298,15 +293,6 @@ interface PreferenceRow {
   channel: NotificationChannel;
   enabled: boolean;
 }
-
-/** H51: the per-activity opt-in rows are membership markers, not channel rows, so they stay out. */
-export const STATIC_CATEGORIES = [
-  "announcements",
-  "application",
-  "project",
-  CHALLENGE_CATEGORY,
-  REMINDER_CHANNEL_CATEGORY,
-];
 
 export async function getPreferences(
   db: Queryable,

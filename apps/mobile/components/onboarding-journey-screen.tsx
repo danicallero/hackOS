@@ -11,7 +11,6 @@ import { DietaryFields } from "@/components/dietary-fields";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
-import { categoryTitle } from "@/components/notification-settings-screen";
 import {
   Dock,
   Failure,
@@ -44,6 +43,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
 import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
 import { useMeContext } from "@/lib/me-context";
+import { categoryTitle } from "@/lib/notification-category";
 import { emitNotificationPreferenceChange } from "@/lib/notification-events";
 import {
   completeNotificationOnboarding,

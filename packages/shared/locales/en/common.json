@@ -65,6 +65,7 @@
   "queuePresentInOne": "You present in {rooms}",
   "queuePresentInMany": "Possible rooms: {rooms}",
   "queueActionGoToDoor": "Wait outside. Do not enter yet.",
+  "notificationsProjectInvites": "Project invitations",
   "queueActionEnter": "Enter now",
   "queueEtaLong": "More than 3 h",
   "queueEtaAtTime": "{eta}, around {time}",

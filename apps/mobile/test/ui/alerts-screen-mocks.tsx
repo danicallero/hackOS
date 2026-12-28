@@ -61,6 +61,9 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({
     setOptions: (options: object) => Object.assign(mockNavOptions, options),
   }),
+  get router() {
+    return mockRouter;
+  },
   useRouter: () => mockRouter,
   useScrollToTop: () => {},
 }));

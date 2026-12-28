@@ -518,7 +518,7 @@ test("expands a message and keeps deletion behind confirmation", async ({ page }
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
   await expect(cookies).toBeHidden();
-  const message = page.getByRole("button", { name: /Dinner is ready/ });
+  const message = page.getByRole("button", { name: /^Dinner is ready/ });
   await expect(message).toHaveAttribute("aria-expanded", "false");
   await page.screenshot({
     path: `artifacts/settings/messages-${test.info().project.name}.png`,
@@ -535,7 +535,8 @@ test("expands a message and keeps deletion behind confirmation", async ({ page }
     path: `artifacts/settings/message-open-${test.info().project.name}.png`,
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Delete message", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Dinner is ready", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete message", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
 });
 

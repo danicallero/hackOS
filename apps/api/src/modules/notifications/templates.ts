@@ -1,5 +1,6 @@
 import { LANGS, type Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
+import { excerpt } from "../../lib/excerpt.js";
 import { emailTemplateExists, translateEmail } from "../../lib/i18n.js";
 
 /**
@@ -94,11 +95,6 @@ function headerMarkup(): string {
                   <img src="${escapeHtml(`${config.WEB_URL}/email/hackudc-2027-dark.png`)}" alt="HackUDC 2027" width="176" style="${imageStyle}" />
                 </div>
                 <!--<![endif]-->`;
-}
-
-function derivePreheader(plainText: string): string {
-  const flat = plainText.replace(/\s+/g, " ").trim();
-  return flat.length > 140 ? `${flat.slice(0, 139)}…` : flat;
 }
 
 function brandWrapHtml(
@@ -295,9 +291,7 @@ function renderBodyHtml(text: string, wallet?: WalletLinks): string {
     .join("\n");
 }
 
-function bodyToPlainText(text: string): string {
-  return text.replace(/\[([^[\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1: $2");
-}
+const LABELED_LINK = /\[([^[\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
 
 export interface EmailPayload {
   template?: string;
@@ -315,28 +309,29 @@ export function hasRenderableContent(payload: EmailPayload, channel: "email" | "
   if (typeof payload.subject === "string" || typeof payload.body === "string") return true;
   const { template } = payload;
   if (!template) return false;
-  return (
-    template === "generic" ||
-    emailTemplateExists(`mail.${template}.subject`, "en") ||
-    (channel === "push" && emailTemplateExists(`push.${template}.title`, "en"))
-  );
+  return channel === "push"
+    ? pushTemplateOf(payload, "en") !== null
+    : template === "generic" || emailTemplateExists(`mail.${template}.subject`, "en");
 }
 
-function resolveTemplateName(payload: EmailPayload, language: Language): string {
-  const templateName =
-    payload.template && emailTemplateExists(`mail.${payload.template}.subject`, language)
-      ? payload.template
-      : "generic";
-  // H14/H52: complete localized sentences keep internal decision keys out of copy,
-  // including decisions already queued with the original template name.
-  const decision = payload.vars?.decision;
-  if (
-    templateName === "application.decision" &&
-    (decision === "accepted" || decision === "rejected")
-  ) {
-    return `${templateName}.${decision}`;
-  }
-  return templateName;
+/** H14/H52: whole localized sentences per decision keep its internal key out of the copy. */
+function templateOf({ template, vars }: EmailPayload): string | undefined {
+  const decided = vars?.decision === "accepted" || vars?.decision === "rejected";
+  return template === "application.decision" && decided ? `${template}.${vars.decision}` : template;
+}
+
+/** `etaMinutes` chooses between the texts for one minute and for several (H38). */
+function textVars(vars: Record<string, unknown> = {}): Record<string, unknown> {
+  return vars.etaMinutes === undefined
+    ? vars
+    : { ...vars, count: Math.max(1, Number(vars.etaMinutes)) };
+}
+
+function emailTemplateOf(payload: EmailPayload, language: Language): string {
+  const template = templateOf(payload);
+  return template && emailTemplateExists(`mail.${template}.subject`, language)
+    ? template
+    : "generic";
 }
 
 function inviteVars(vars: Record<string, unknown>, language: Language): Record<string, unknown> {
@@ -370,7 +365,7 @@ function eventReminderWallet(payload: EmailPayload, language: Language): WalletL
 
 /** Never throws: an unknown template renders as generic. */
 export function renderEmailTemplate(payload: EmailPayload, language: Language): RenderedEmail {
-  const templateName = resolveTemplateName(payload, language);
+  const templateName = emailTemplateOf(payload, language);
   const vars: Record<string, unknown> = {
     subject: payload.subject ?? "hackOS notification",
     body: payload.body ?? "",
@@ -378,7 +373,7 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
     eventName: config.APPLE_PASS_ORGANIZATION,
     // Decisions queued before the optional rejection reason existed omit it.
     rejectionDetails: "",
-    ...payload.vars,
+    ...textVars(payload.vars),
   };
   if (templateName === "auth.invite") Object.assign(vars, inviteVars(vars, language));
   if (templateName === "project.invite") {
@@ -389,33 +384,40 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
     ? translateEmail(`mail.${templateName}.heading`, language, vars)
     : subject;
   const rendered = translateEmail(`mail.${templateName}.body`, language, vars);
-  const text = bodyToPlainText(rendered);
+  const text = rendered.replace(LABELED_LINK, "$1: $2");
   const html = brandWrapHtml(
     subject,
     renderBodyHtml(
       rendered,
       templateName === "event.reminder" ? eventReminderWallet(payload, language) : undefined,
     ),
-    derivePreheader(text),
+    excerpt(text),
     language,
     heading,
   );
   return { subject, html, text };
 }
 
-/** Falls back to the email rendering. */
-export function renderPushTemplate(payload: EmailPayload, language: Language): RenderedPush {
-  const exists =
-    payload.template && emailTemplateExists(`push.${payload.template}.title`, language);
-  if (!exists) {
-    const rendered = renderEmailTemplate(payload, language);
-    return { title: rendered.subject, body: rendered.text };
-  }
+function pushTemplateOf(payload: EmailPayload, language: Language): string | null {
+  const template = templateOf(payload);
+  return template && emailTemplateExists(`push.${template}.title`, language) ? template : null;
+}
 
-  const templateName = payload.template as string;
-  const vars = payload.vars ?? {};
+/** H50: also the text of the inbox. An email's greeting and links have no place in either. */
+export function renderPushTemplate(payload: EmailPayload, language: Language): RenderedPush {
+  const template = pushTemplateOf(payload, language);
+  if (template) {
+    const vars = textVars(payload.vars);
+    return {
+      title: translateEmail(`push.${template}.title`, language, vars),
+      body: translateEmail(`push.${template}.body`, language, vars),
+    };
+  }
+  if (typeof payload.subject !== "string" && typeof payload.body !== "string") {
+    throw new Error(`The notice "${payload.template}" has no short text`);
+  }
   return {
-    title: translateEmail(`push.${templateName}.title`, language, vars),
-    body: translateEmail(`push.${templateName}.body`, language, vars),
+    title: payload.subject ?? "hackOS notification",
+    body: (payload.body ?? "").replace(LABELED_LINK, "$1"),
   };
 }

@@ -16,6 +16,10 @@ export interface QueueEntry {
   challengeTitle: string;
   repoName: string;
   status: string;
+  /** H38: the team was told to get ready. */
+  precalled?: boolean;
+  /** H31: called, and told to enter: no status says so. */
+  letIn?: boolean;
   position: number | null;
   etaMinutes: number | null;
   /** While it is set there is no place, wait or room to show. */
@@ -32,12 +36,6 @@ export interface QueueEntry {
  */
 export type QueueStep = "waiting" | "getReady" | "goToDoor" | "enterNow" | "presenting" | "done";
 
-/** Real-time signals the read model does not carry: the pre-call and "let them in" pushes. */
-export interface QueueSignals {
-  precalled: boolean;
-  enterNotified: boolean;
-}
-
 /** Every value of the `queue_status` enum (migration 0001), including those the read model filters out. */
 export const QUEUE_STATUSES = [
   "waiting",
@@ -52,11 +50,14 @@ export const QUEUE_STATUSES = [
   "disqualified",
 ] as const;
 
-export function queueStepOf(status: string, signals: QueueSignals): QueueStep {
+export function queueStepOf({
+  status,
+  precalled,
+  letIn,
+}: Pick<QueueEntry, "status" | "precalled" | "letIn">): QueueStep {
   switch (status) {
     case "called":
-      // H31: notify_enter changes no status, so only the push says the door is open.
-      return signals.enterNotified ? "enterNow" : "goToDoor";
+      return letIn ? "enterNow" : "goToDoor";
     case "in_room":
     case "presenting":
       return "presenting";
@@ -67,7 +68,7 @@ export function queueStepOf(status: string, signals: QueueSignals): QueueStep {
       return "done";
     default:
       // waiting, plus returned_to_queue and skipped, which keep their place in line.
-      return signals.precalled ? "getReady" : "waiting";
+      return precalled ? "getReady" : "waiting";
   }
 }
 

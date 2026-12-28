@@ -65,10 +65,10 @@ describe("a notification in the inbox (H50)", () => {
     const row = await show({ category: "schedule:7", about });
     expect(row.props.accessibilityState.expanded).toBeUndefined();
     await fireEvent.press(row);
-    expect(mockRouter.navigate).toHaveBeenCalledWith({
-      pathname: "/schedule/[id]",
-      params: { id: 7 },
-    });
+    expect(mockRouter.navigate).toHaveBeenCalledWith(
+      { pathname: "/schedule/[id]", params: { id: "7" } },
+      { withAnchor: true },
+    );
     expect(mockRouter.dismiss.mock.invocationCallOrder[0]).toBeLessThan(
       mockRouter.navigate.mock.invocationCallOrder[0],
     );
