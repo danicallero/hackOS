@@ -97,6 +97,7 @@ describe("rendering in the background (H53, #1420)", () => {
         made_with: {
           brand: "kit",
           colors: {},
+          fonts: {},
           assets: [{ source: "logo.svg", sha256: "0".repeat(64) }],
           engine: { name: "hyperframes", version: "1.2.3" },
         },

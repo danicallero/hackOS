@@ -33,6 +33,7 @@ const repo = (path: string, width: number, height: number): BrandAsset => ({
   height,
 });
 
+const INTER_LINES = { ascent: 1984 / 2048, descent: 494 / 2048 };
 const inter = (weight: number) => ({
   weight,
   source: {
@@ -50,6 +51,7 @@ export const HACKUDC_2027: BrandLibrary = {
   fonts: {
     display: {
       family: "Arvo",
+      ...{ ascent: 1968 / 2048, descent: 506 / 2048 },
       files: [
         {
           weight: 400,
@@ -61,8 +63,8 @@ export const HACKUDC_2027: BrandLibrary = {
         },
       ],
     },
-    text: { family: "Inter", files: [inter(400), inter(600), inter(700)] },
-    heavy: { family: "Inter", files: [inter(800), inter(900)] },
+    text: { family: "Inter", ...INTER_LINES, files: [inter(400), inter(600), inter(700)] },
+    heavy: { family: "Inter", ...INTER_LINES, files: [inter(800), inter(900)] },
   },
   logos: slotsOf("logos"),
   mark: repo("apps/web/public/icons/brand-mark.svg", 431.4, 378),

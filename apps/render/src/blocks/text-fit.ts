@@ -46,12 +46,31 @@ const ADVANCES = {
 } as const;
 
 export type MeasuredFont = keyof typeof ADVANCES;
+export type FontWidths = Record<MeasuredFont, readonly number[]>;
 
-const widths = Object.fromEntries(
+const WIDTHS = Object.fromEntries(
   Object.entries(ADVANCES).map(([font, list]) => [font, list.split(" ").map(Number)]),
-) as Record<MeasuredFont, number[]>;
+) as unknown as FontWidths;
+
+let widths = WIDTHS;
+
+/** #2138: measures with the edition's fonts what `compose` writes, which must not be async. */
+export function measuredWith<T>(own: Partial<FontWidths>, compose: () => T): T {
+  widths = { ...WIDTHS, ...own };
+  try {
+    return compose();
+  } finally {
+    widths = WIDTHS;
+  }
+}
 
 const FIRST = 32;
+const LAST = 126;
+
+/** The characters whose advances `FontWidths` lists, in its order. */
+export const MEASURED_CHARACTERS = Array.from({ length: LAST - FIRST + 1 }, (_, index) =>
+  String.fromCodePoint(FIRST + index),
+);
 
 function charWidth(font: MeasuredFont, char: string): number {
   const mirrored = { "¡": "!", "¿": "o" }[char] ?? char;

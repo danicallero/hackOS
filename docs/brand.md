@@ -1,6 +1,7 @@
 # Edition brand
 
-The colors, logos, characters, illustrations and partner logos that campaign pieces draw (#2138). Each
+The colors, typefaces, logos, characters, illustrations and partner logos that campaign pieces draw
+(#2138). Each
 edition has its own; none is copied when an edition is created, and none can be used in another.
 The art is not AGPL ([BRANDING.md](../BRANDING.md)), so it is never in the repo: the organization
 uploads it to hackOS.
@@ -27,7 +28,25 @@ are in the same file: a template that puts a text on another color adds its pair
 is checked together with the colors saved at that moment, because two people can change two of them
 at once.
 
-## What an upload must be
+## Typefaces
+
+One font for the titles and one for each of the five weights of the texts (`BRAND_FONTS`), all of
+them optional. Without a title font the titles are in Arvo, and without any text font the texts are
+in Inter. A text weight the edition has not uploaded takes the nearest one it has
+(`brandFontUsed`), so the texts of a piece never mix two typefaces. The section says what each
+empty weight uses.
+
+- A TTF or an OTF of up to 2 MB, told apart by its bytes. WOFF and WOFF2 are packed, so what they
+  hold can be much larger than the file.
+- One weight. A variable font is refused: a layout measures its texts with the widths of the file,
+  and a variable one has others for each weight.
+- The characters of Spanish, Galician and English (`BRAND_FONT_CHARACTERS`), or a word would have a
+  letter of another typeface. The answer lists the ones it lacks.
+
+The file is stored as it came, and only `readFont` (`apps/api/src/modules/brand/font.ts`) opens it
+in the API. The organization needs a license to use the typeface in its images.
+
+## What a drawing must be
 
 - A PNG or an SVG up to 2 MB, told apart by its bytes. A JPEG has no transparency.
 - The proportions of its slot, within 2 %. A drawing of another shape needs transparent margins:
@@ -43,8 +62,8 @@ anybody knowing.
 
 ## Screen
 
-Event settings, section Brand (`/settings/event?tab=brand`), shows the five colors and every slot by group,
-with its file name and measures. A file goes to one slot from its tile, or several go at once to the slots
+Event settings, section Brand (`/settings/event?tab=brand`), shows the five colors, the typefaces and every
+slot by group, with its file name and measures. A file goes to one slot from its tile, or several go at once to the slots
 their names say (`brandSlotOfFile`): `hackudc-2027-horizontal-navy.svg` is the horizontal navy logo.
 Names that say no slot, or that two of the files share, are listed and not uploaded. Uploading
 several over existing files asks first, because the old ones are deleted. The uploads stop, after a
@@ -52,11 +71,12 @@ warning, when the person leaves the section.
 
 ## In a piece
 
-The API sends each piece to the render worker with the colors and the files its template draws
+The API sends each piece to the render worker with the colors, the typefaces and the files its
+template draws
 ([campaign rendering](./campaign-render.md#brand-library)). A preview or a render that needs an
 empty slot answers 409 `campaign_brand_missing` with the slots, and the page names them. A file
-that is already made keeps its image; asking for it again after a color or one of its brand
-files changed makes a new one.
+that is already made keeps its image; asking for it again after a color, a typeface or one
+of its brand files changed makes a new one.
 
 ## API
 
@@ -74,5 +94,6 @@ edition is read-only. Every change is audited with the slot and the SHA-256 of t
 after, or with the colors before and after (H53), and shows in the history of the event settings.
 
 Files are at `brand/<random id>` in private storage and `edition_brand_files` (migration `1068`)
-says which one each slot has. A new version never takes the address of the old one, which is deleted
+says which one each slot has. A typeface has no
+width or height (migration `1070`). A new version never takes the address of the old one, which is deleted
 after the change is committed. The colors are in `edition_brand_colors` (migration `1069`).

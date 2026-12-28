@@ -81,6 +81,13 @@ every slot, with its proportions. The render tests check the repo files on every
 reach the files through `BrandStage`, which copies the ones a composition uses next to its
 `index.html` and records the SHA-256 of each in the result, as `brand:<slot>` for an edition's.
 
+Typefaces are the exception to that rule: an edition without its own draws with Arvo and Inter.
+With its own, `brand/own-fonts.ts` reads the widths of its letters from the files, and the templates
+fit their texts with them (`measuredWith`); kerning is off in those pieces because the widths do not
+count it. The CSS keeps the names Arvo and Inter, and gives the new font the ascent and descent of
+the one it replaces, so the letters stand on the same line. In a brand folder their names are
+`title-font`, `text-regular`, `text-semibold`, `text-bold`, `text-extrabold` and `text-black`.
+
 Colors come from the edition too. A template writes `shade("red")`, never a hex value, for a color
 that follows one of the brand's five; `apps/render/src/brand/shades.ts` lists the shades and how
 each is made. The color of a thing, such as the metal of a medal, stays in its template. The

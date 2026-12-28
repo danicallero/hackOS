@@ -92,7 +92,7 @@ function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
     <div id="root" data-composition-id="main" data-no-timeline data-start="0" data-duration="${DURATION}" data-width="${width}" data-height="${height}">
       <div id="sheet" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="0">
         <h1>${escapeHtml(brand.library.id)}</h1>
-        <p>Arvo 700 · Inter 400 / <b>700</b></p>
+        <p>${brand.fontName("display", 700)} 700 · ${brand.fontName("text", 400)} 400 / <b>700</b></p>
         <div class="row">${swatches}</div>
         <div class="row"><div class="tile" style="background:${POSTER.ink}">${image(brand.library.mark, unit * 4)}</div></div>
         ${logoRows}

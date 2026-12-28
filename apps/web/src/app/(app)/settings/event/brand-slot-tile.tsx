@@ -1,6 +1,6 @@
 "use client";
 
-import type { BrandFile, BrandSlot } from "@hackos/shared/brand";
+import type { BrandFile, BrandPlace } from "@hackos/shared/brand";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
@@ -13,21 +13,27 @@ import { brandFilesApi, brandFileUrl } from "@/lib/brand-files";
 import { brandSlotName } from "@/lib/brand-slot-name";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { BrandFontSample } from "./brand-font-sample";
 
-export const brandSlotButtonId = (slot: BrandSlot) => `brand-slot-${slot.key}`;
+export const brandSlotButtonId = (slot: BrandPlace) => `brand-slot-${slot.key}`;
 
-/** Drawn in a light color, to go over a dark one. */
-const isLight = ({ fileName }: BrandSlot) => fileName.endsWith("-cream");
+/** The art keeps its colors in both themes, so what is behind it does too. */
+const groundOf = ({ group, fileName }: BrandPlace) => {
+  if (group === "fonts") return null;
+  return fileName.endsWith("-cream") ? "dark" : "light";
+};
 
 /** The picture is the button in both states, so uploading does not take the focus away with it. */
 export function BrandSlotTile({
   slot,
   file,
+  detail,
   onPick,
   onDelete,
 }: {
-  slot: BrandSlot;
+  slot: BrandPlace;
   file: BrandFile | null;
+  detail?: string;
   onPick: () => void;
   onDelete: () => void;
 }) {
@@ -35,7 +41,7 @@ export function BrandSlotTile({
   const name = brandSlotName(slot, t);
   const [failure, setFailure] = useState<{ sha256: string; error: unknown } | null>(null);
   const failed = file !== null && failure?.sha256 === file.sha256 ? failure : null;
-  const { width, height } = file ?? slot;
+  const showFailure = (error: unknown) => file && setFailure({ sha256: file.sha256, error });
 
   const actions: RowAction[] = [
     ...(failed && canRetry(failed.error)
@@ -72,9 +78,8 @@ export function BrandSlotTile({
         className={cn(
           surfaceVariants({ padding: "none" }),
           "grid aspect-4/3 w-full place-items-center overflow-hidden p-3",
-          // The art keeps its colors in both themes, so what is behind it does too.
           file && !failed
-            ? ["bg-muted", isLight(slot) ? "dark" : "light"]
+            ? ["bg-muted", groundOf(slot)]
             : "border-dashed bg-transparent text-muted-foreground hover:bg-row-hover",
         )}
       >
@@ -84,7 +89,10 @@ export function BrandSlotTile({
             {apiErrorText(failed.error, t, t("couldNotLoadBrandFile"))}
           </span>
         )}
-        {file && !failed && (
+        {file && !failed && slot.group === "fonts" && (
+          <BrandFontSample file={file} onError={showFailure} />
+        )}
+        {file && !failed && slot.group !== "fonts" && (
           // biome-ignore lint/performance/noImgElement: private and served by the API, which next/image cannot read.
           <img
             src={brandFileUrl(file)}
@@ -92,11 +100,7 @@ export function BrandSlotTile({
             loading="lazy"
             decoding="async"
             className="size-full min-h-0 object-contain"
-            onError={() =>
-              void brandFilesApi
-                .previewError(slot.key)
-                .then((error) => setFailure({ sha256: file.sha256, error }))
-            }
+            onError={() => void brandFilesApi.previewError(slot.key).then(showFailure)}
           />
         )}
       </PlainButton>
@@ -106,9 +110,7 @@ export function BrandSlotTile({
           <p className="truncate" title={slot.fileName}>
             {slot.fileName}
           </p>
-          <p className="tabular-nums">
-            {Math.round(width)} × {Math.round(height)}
-          </p>
+          {detail && <p className="tabular-nums">{detail}</p>}
         </div>
         {file && (
           <RowActions menuOnly menuLabel={t("rowActionsAria", { name })} actions={actions} />

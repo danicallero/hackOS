@@ -1,4 +1,4 @@
-import { BRAND_FILE_MAX_MB, BRAND_SLOTS, brandSlot } from "@hackos/shared/brand";
+import { BRAND_FILE_MAX_MB, BRAND_PLACES, brandPlace } from "@hackos/shared/brand";
 import { type BrandColors, brandColorsSchema } from "@hackos/shared/brand-colors";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
@@ -116,6 +116,8 @@ export interface CampaignRenderResult {
   brand: string;
   /** The ones the edition had chosen; the rest are the template's. */
   colors: BrandColors;
+  /** The SHA-256 of each font the edition had, by its slot. */
+  fonts: Record<string, string>;
   assets: { source: string; sha256: string }[];
   engine: { name: string; version: string };
   width: number;
@@ -153,10 +155,10 @@ export const campaignRenderJobSchema = z.strictObject({
       error: `Up to ${CAMPAIGN_RENDER_MAX_IMAGES} images`,
     })
     .default({}),
-  /** The edition's own files in base64, by their slot: only the ones the piece uses. */
+  /** The edition's own files in base64, by their slot: its fonts and the drawings of the piece. */
   brand: z
     .record(
-      z.string().refine((slot) => brandSlot(slot) !== null, { error: "Unknown slot" }),
+      z.string().refine((slot) => brandPlace(slot) !== null, { error: "Unknown slot" }),
       z.string().max(base64Length(BRAND_FILE_MAX_BYTES)),
     )
     .default({}),
@@ -166,7 +168,7 @@ export const campaignRenderJobSchema = z.strictObject({
 export type CampaignRenderJob = z.infer<typeof campaignRenderJobSchema>;
 
 /** Every slot at the size an upload can have, which only the brand sheet comes near. */
-const BRAND_MAX_BYTES = BRAND_SLOTS.length * base64Length(BRAND_FILE_MAX_MB * 1024 * 1024);
+const BRAND_MAX_BYTES = BRAND_PLACES.length * base64Length(BRAND_FILE_MAX_MB * 1024 * 1024);
 
 /** The largest body the worker reads, with room for its text. */
 export const CAMPAIGN_RENDER_JOB_MAX_BYTES =

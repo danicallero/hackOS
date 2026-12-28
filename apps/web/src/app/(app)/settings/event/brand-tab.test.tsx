@@ -1,9 +1,15 @@
 import type { BrandFile } from "@hackos/shared/brand";
-import { getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
+import {
+  getByRole,
+  getByText,
+  queryAllByText,
+  queryByRole,
+  queryByText,
+} from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, apiFileError, apiUpload } from "@/lib/api";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { ApiError, api, apiFile, apiFileError, apiUpload } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
@@ -14,6 +20,7 @@ vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), delete: vi.fn() },
   apiUpload: vi.fn(),
+  apiFile: vi.fn(),
   apiFileError: vi.fn(),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -85,7 +92,7 @@ describe("the brand of an edition (#2138)", () => {
   it("shows every slot, with the file of the edition being viewed", async () => {
     files.set("characters.emiliaWave", stored("characters.emiliaWave"));
     await open();
-    expect(dom.container.querySelectorAll("li")).toHaveLength(48);
+    expect(dom.container.querySelectorAll("li")).toHaveLength(54);
     expect(button("brandReplaceNamed brandEmiliaWave")).toBeTruthy();
     expect(button("brandUploadNamed brandLogoHorizontal brandLogoNavy")).toBeTruthy();
     expect(getByText(dom.container, "brandUploadedOf 1 17")).toBeTruthy();
@@ -185,6 +192,50 @@ describe("the brand of an edition (#2138)", () => {
     await inMenu("brandCrab", "retry");
     expect(dom.container.querySelector("img")).toBeTruthy();
     expect(queryByText(dom.container, "couldNotLoadBrandFile")).toBeNull();
+  });
+
+  it("shows a typeface with its letters, and what is used where there is none", async () => {
+    const family = `brand-${"a".repeat(64)}`;
+    const load = vi.fn(async function (this: unknown) {
+      return this;
+    });
+    const created = vi.fn();
+    vi.stubGlobal(
+      "FontFace",
+      class {
+        load = load;
+        constructor(...args: unknown[]) {
+          created(...args);
+        }
+      },
+    );
+    const fonts = { add: vi.fn(), delete: vi.fn() };
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true });
+    onTestFinished(() => void Reflect.deleteProperty(document, "fonts"));
+    const bytes = new ArrayBuffer(4);
+    vi.mocked(apiFile).mockResolvedValue({ arrayBuffer: async () => bytes } as Blob);
+    files.set("fonts.textBold", {
+      ...stored("fonts.textBold"),
+      ...{ mimeType: "font/ttf", width: null, height: null },
+    });
+    await open();
+    await vi.waitFor(() => expect(fonts.add).toHaveBeenCalledOnce());
+    expect(created).toHaveBeenCalledWith(family, bytes);
+    expect(getByText(dom.container, "Aa").style.fontFamily).toBe(family);
+    expect(getByText(dom.container, "brandFontInUse Arvo")).toBeTruthy();
+    expect(queryAllByText(dom.container, "brandFontInUse brandFontTextBold")).toHaveLength(4);
+    await act(async () => dom.root.render(null));
+    expect(fonts.delete).toHaveBeenCalledOnce();
+  });
+
+  it("takes a font by its name, whatever type the browser gives it", async () => {
+    await open();
+    await choose(null, png("title-font.ttf", ""), png("text-bold.woff2", "font/woff2"));
+    expect(uploadedSlots()).toEqual(["fonts.title"]);
+    expect(getByText(dom.container, "apiError_brand_font_unsupported")).toBeTruthy();
+    await click("brandUploadNamed brandCrab");
+    const picker = dom.container.querySelector<HTMLInputElement>('[data-testid="brand-slot-file"]');
+    expect(picker?.accept).toBe("image/png,image/svg+xml");
   });
 
   it("offers to try again when the list does not load", async () => {

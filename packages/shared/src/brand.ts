@@ -96,21 +96,79 @@ const byKey = new Map(BRAND_SLOTS.map((slot) => [slot.key, slot]));
 
 export const brandSlot = (key: string): BrandSlot | null => byKey.get(key) ?? null;
 
+/** A typeface of the pieces: one for the titles, and one file for each weight of the texts. */
+export interface BrandFont {
+  key: string;
+  group: "fonts";
+  name: string;
+  fileName: string;
+  weight: number;
+}
+
+const FONTS: Record<string, readonly [fileName: string, weight: number]> = {
+  title: ["title-font", 700],
+  textRegular: ["text-regular", 400],
+  textSemibold: ["text-semibold", 600],
+  textBold: ["text-bold", 700],
+  textExtrabold: ["text-extrabold", 800],
+  textBlack: ["text-black", 900],
+};
+
+/** An edition can leave these empty: its pieces use the typefaces of hackOS (`brandFontUsed`). */
+export const BRAND_FONTS: readonly BrandFont[] = Object.entries(FONTS).map(
+  ([name, [fileName, weight]]) => ({
+    ...{ key: `fonts.${name}`, group: "fonts", name, fileName, weight },
+  }),
+);
+export const BRAND_TITLE_FONT = BRAND_FONTS[0] as BrandFont;
+const TEXT_FONTS = BRAND_FONTS.slice(1);
+
 /**
- * The slot a file is for, by its name: `hackudc-2027-horizontal-navy.svg` is the horizontal navy
+ * The font a piece takes for this one: its own file, or the uploaded text weight nearest to it, so
+ * the texts of a piece never mix two typefaces. Null when it takes the one of hackOS.
+ */
+export function brandFontUsed(
+  font: BrandFont,
+  isUploaded: (key: string) => boolean,
+): BrandFont | null {
+  if (isUploaded(font.key)) return font;
+  if (font === BRAND_TITLE_FONT) return null;
+  const distance = ({ weight }: BrandFont) => Math.abs(weight - font.weight);
+  const uploaded = TEXT_FONTS.filter(({ key }) => isUploaded(key));
+  return uploaded.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+}
+
+/** Where a file of the brand goes. */
+export type BrandPlace = BrandSlot | BrandFont;
+export const BRAND_PLACES: readonly BrandPlace[] = [...BRAND_FONTS, ...BRAND_SLOTS];
+
+export const brandPlace = (key: string): BrandPlace | null =>
+  brandSlot(key) ?? BRAND_FONTS.find((font) => font.key === key) ?? null;
+
+/**
+ * What a file is for, by its name: `hackudc-2027-horizontal-navy.svg` is the horizontal navy
  * logo. The longest name wins, so `emilia-wave.png` is not taken for `emilia`.
  */
-export function brandSlotOfFile(fileName: string): BrandSlot | null {
+export function brandPlaceOfFile(fileName: string): BrandPlace | null {
   const words = `-${fileName
-    .replace(/\.[a-z]+$/i, "")
+    .replace(/\.[a-z][a-z0-9]*$/i, "")
     .toLowerCase()
     .replace(/[\s_]+/g, "-")}-`;
-  const named = BRAND_SLOTS.filter((slot) => words.includes(`-${slot.fileName}-`));
+  const named = BRAND_PLACES.filter((place) => words.includes(`-${place.fileName}-`));
   return named.sort((a, b) => b.fileName.length - a.fileName.length)[0] ?? null;
 }
 
-export const BRAND_FILE_TYPES = ["image/png", "image/svg+xml"] as const;
-export type BrandFileType = (typeof BRAND_FILE_TYPES)[number];
+export const BRAND_DRAWING_TYPES = ["image/png", "image/svg+xml"] as const;
+export type BrandDrawingType = (typeof BRAND_DRAWING_TYPES)[number];
+export const BRAND_FONT_TYPES = ["font/ttf", "font/otf"] as const;
+export type BrandFontType = (typeof BRAND_FONT_TYPES)[number];
+
+/** What the templates and people write in the languages of hackOS. A font without one of these
+ * would leave a letter of another typeface in the middle of a word. */
+export const BRAND_FONT_CHARACTERS: readonly string[] = [
+  ...Array.from({ length: 95 }, (_, index) => String.fromCodePoint(32 + index)),
+  ..."áéíóúüïñçàèòÁÉÍÓÚÜÏÑÇÀÈÒ¡¿ºª«»–—‘’“”…",
+];
 
 export const BRAND_FILE_MAX_MB = 2;
 
@@ -120,7 +178,7 @@ const SHAPE_TOLERANCE = 0.02;
 /** Why a drawing of this size does not fit its slot; null when it does. */
 export function brandShapeProblem(
   slot: Pick<BrandSlot, "width" | "height">,
-  file: { mimeType: BrandFileType; width: number; height: number },
+  file: { mimeType: BrandDrawingType; width: number; height: number },
 ): "proportions" | "too_small" | null {
   const ratio = file.width / file.height / (slot.width / slot.height);
   if (Math.abs(ratio - 1) > SHAPE_TOLERANCE) return "proportions";
@@ -131,10 +189,11 @@ export function brandShapeProblem(
 
 export interface BrandFile {
   slot: string;
-  mimeType: BrandFileType;
+  mimeType: BrandDrawingType | BrandFontType;
   sizeBytes: number;
-  width: number;
-  height: number;
+  /** Null for a font. */
+  width: number | null;
+  height: number | null;
   sha256: string;
   updatedAt: string;
 }

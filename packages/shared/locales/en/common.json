@@ -184,6 +184,8 @@
   "apiError_queue_capacity_shared": "This queue is shared by several challenges: its waiting room capacity is changed on the queue.",
   "apiError_room_without_queue": "This room serves no queue. Give it one first.",
   "apiError_file_too_large": "The file is over the {maxMb} MB limit.",
+  "apiError_brand_font_unsupported": "This typeface can't be used. Upload a TTF or OTF for each weight, not a variable font.",
+  "apiError_brand_font_incomplete": "This typeface lacks some characters: {characters}",
   "apiError_brand_colors_unreadable": "The texts would be hard to read in these colors.",
   "apiError_brand_file_not_found": "The edition doesn't have this file.",
   "apiError_brand_file_unsupported": "This file can't be used. Upload a PNG or SVG image.",

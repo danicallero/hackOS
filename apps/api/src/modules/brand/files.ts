@@ -1,12 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   BRAND_FILE_MAX_MB,
+  BRAND_FONTS,
+  type BrandDrawingType,
   type BrandFile,
   type BrandFileList,
-  type BrandFileType,
+  type BrandPlace,
   type BrandSlot,
+  brandPlace,
   brandShapeProblem,
-  brandSlot,
 } from "@hackos/shared/brand";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -23,6 +25,7 @@ import {
 import { recordStagedFile } from "../../lib/staged-files.js";
 import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from "../../runtime/errors.js";
+import { readFont } from "./font.js";
 import { lockBrand } from "./lock.js";
 import { cleanSvg } from "./svg.js";
 
@@ -30,10 +33,10 @@ const MAX_BYTES = BRAND_FILE_MAX_MB * 1024 * 1024;
 
 interface FileRow {
   slot: string;
-  mime_type: BrandFileType;
+  mime_type: BrandFile["mimeType"];
   size_bytes: number;
-  width: number;
-  height: number;
+  width: number | null;
+  height: number | null;
   sha256: string;
   storage_key: string;
   updated_at: Date;
@@ -55,7 +58,7 @@ const present = (row: FileRow): BrandFile => ({
 export async function listBrandFiles(): Promise<BrandFileList> {
   const { rows } = await pool.query<FileRow>(`${SELECT_FILES} ORDER BY slot`);
   // A slot that a later version of hackOS no longer has.
-  return { items: rows.filter(({ slot }) => brandSlot(slot)).map(present) };
+  return { items: rows.filter(({ slot }) => brandPlace(slot)).map(present) };
 }
 
 /** Which of these slots the edition has no file in. */
@@ -71,9 +74,20 @@ export async function emptyBrandSlots(db: Queryable, slots: readonly string[]): 
   return rows.map(({ slot }) => slot);
 }
 
+/** The SHA-256 of each font the edition has, by its slot. */
+export async function readBrandFonts(db: Queryable): Promise<Record<string, string>> {
+  const { rows } = await db.query<FileRow>(`${SELECT_FILES} AND slot = ANY($1::text[])`, [
+    BRAND_FONTS.map(({ key }) => key),
+  ]);
+  return Object.fromEntries(rows.map(({ slot, sha256 }) => [slot, sha256]));
+}
+
+/** What a piece is drawn with: the files of these slots, and every font the edition has. */
+export const readPieceBrand = (slots: readonly string[]) =>
+  readBrandFiles([...slots, ...BRAND_FONTS.map(({ key }) => key)]);
+
 /** The bytes in base64 of the files the edition has in these slots. */
-export async function readBrandFiles(slots: readonly string[]): Promise<Record<string, string>> {
-  if (slots.length === 0) return {};
+async function readBrandFiles(slots: readonly string[]): Promise<Record<string, string>> {
   const { rows } = await pool.query<FileRow>(`${SELECT_FILES} AND slot = ANY($1::text[])`, [slots]);
   const read = rows.map(async ({ slot, storage_key: key }): Promise<[string, string]> => {
     const object = await getObjectIfPresent(key);
@@ -93,7 +107,8 @@ async function findFile(db: Queryable, slot: string): Promise<FileRow | null> {
 const notFound = () =>
   new NotFoundError("The edition has no file there", { code: ERROR_REASONS.BRAND_FILE_NOT_FOUND });
 
-type Drawing = Pick<BrandFile, "mimeType" | "width" | "height"> & { bytes: Buffer };
+type ReadFile = Pick<BrandFile, "mimeType" | "width" | "height"> & { bytes: Buffer };
+type Drawing = ReadFile & { mimeType: BrandDrawingType; width: number; height: number };
 
 /** By its bytes: the name and the type the browser sends are not trusted. */
 async function readDrawing(bytes: Buffer): Promise<Drawing> {
@@ -131,6 +146,27 @@ function assertFits(slot: BrandSlot, drawing: Drawing): void {
   });
 }
 
+function readTypeface(bytes: Buffer): ReadFile {
+  const font = readFont(bytes);
+  if ("mimeType" in font) return { mimeType: font.mimeType, width: null, height: null, bytes };
+  if ("missing" in font) {
+    throw new BadRequestError("The font lacks characters", {
+      code: ERROR_REASONS.BRAND_FONT_INCOMPLETE,
+      characters: font.missing,
+    });
+  }
+  throw new BadRequestError("The file is not a readable TTF or OTF of one weight", {
+    code: ERROR_REASONS.BRAND_FONT_UNSUPPORTED,
+  });
+}
+
+async function readFileFor(place: BrandPlace, bytes: Buffer): Promise<ReadFile> {
+  if (place.group === "fonts") return readTypeface(bytes);
+  const drawing = await readDrawing(bytes);
+  assertFits(place, drawing);
+  return drawing;
+}
+
 const auditedFile = ({ slot, sha256, size_bytes: sizeBytes }: FileRow) => ({
   ...{ slot, sha256, sizeBytes },
 });
@@ -138,7 +174,7 @@ const auditedFile = ({ slot, sha256, size_bytes: sizeBytes }: FileRow) => ({
 async function saveFile(
   client: PoolClient,
   { actorId, slot, storageKey }: { actorId: number; slot: string; storageKey: string },
-  { mimeType, width, height, bytes }: Drawing,
+  { mimeType, width, height, bytes }: ReadFile,
   sha256: string,
 ) {
   await lockBrand(client);
@@ -169,20 +205,18 @@ async function saveFile(
 export async function putBrandFile(
   req: FastifyRequest,
   actorId: number,
-  slot: BrandSlot,
+  slot: BrandPlace,
 ): Promise<BrandFile> {
   const { bytes: received } = await readUpload(req, MAX_BYTES);
-  const drawing = await readDrawing(received);
-  assertFits(slot, drawing);
-  const sha256 = createHash("sha256").update(drawing.bytes).digest("hex");
+  const file = await readFileFor(slot, received);
+  const sha256 = createHash("sha256").update(file.bytes).digest("hex");
   // Never the address of another version: a render may still be reading that one.
   const storageKey = `brand/${randomUUID()}`;
-  const staged = await stageObject(storageKey, drawing.mimeType, once(drawing.bytes));
-  const { file, replaced } = await recordStagedFile(
+  const staged = await stageObject(storageKey, file.mimeType, once(file.bytes));
+  const { file: saved, replaced } = await recordStagedFile(
     { storageKey, staged },
     {
-      record: (client) =>
-        saveFile(client, { actorId, slot: slot.key, storageKey }, drawing, sha256),
+      record: (client) => saveFile(client, { actorId, slot: slot.key, storageKey }, file, sha256),
       isRecorded: async (client) => {
         await lockBrand(client);
         const { rowCount } = await client.query(
@@ -193,9 +227,9 @@ export async function putBrandFile(
       },
     },
   );
-  req.domainUnchanged = file.storage_key !== storageKey;
+  req.domainUnchanged = saved.storage_key !== storageKey;
   await deleteReplacedObject(req, replaced);
-  return present(file);
+  return present(saved);
 }
 
 async function* once(bytes: Buffer): AsyncGenerator<Buffer> {
@@ -205,7 +239,7 @@ async function* once(bytes: Buffer): AsyncGenerator<Buffer> {
 export async function deleteBrandFile(
   req: FastifyRequest,
   actorId: number,
-  slot: BrandSlot,
+  slot: BrandPlace,
 ): Promise<void> {
   const removed = await withTransaction(async (client) => {
     await lockBrand(client);
@@ -228,7 +262,7 @@ export async function deleteBrandFile(
 }
 
 /** The sandbox keeps an SVG opened by its address from acting as a page of this origin. */
-export async function sendBrandFile(reply: FastifyReply, slot: BrandSlot): Promise<FastifyReply> {
+export async function sendBrandFile(reply: FastifyReply, slot: BrandPlace): Promise<FastifyReply> {
   const file = await findFile(pool, slot.key);
   if (!file) throw notFound();
   reply.header(

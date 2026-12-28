@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { brandSlotOfFile } from "@hackos/shared/brand";
+import { brandPlaceOfFile } from "@hackos/shared/brand";
 
 /**
  * #2138: the files of a brand folder by slot, matched by name as the Brand tab does when many are
@@ -12,8 +12,8 @@ export async function readBrandFolder(folder: string): Promise<Record<string, st
   });
   const files: Record<string, string> = {};
   for (const entry of entries) {
-    if (!entry.isFile() || !/\.(png|svg)$/i.test(entry.name)) continue;
-    const slot = brandSlotOfFile(entry.name)?.key;
+    if (!entry.isFile() || !/\.(png|svg|ttf|otf)$/i.test(entry.name)) continue;
+    const slot = brandPlaceOfFile(entry.name)?.key;
     if (!slot) continue;
     const path = join(entry.parentPath, entry.name);
     if (files[slot]) throw new Error(`${files[slot]} and ${path} are both for ${slot}`);

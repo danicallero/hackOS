@@ -15,7 +15,7 @@ import { ServiceUnavailableError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import { readBrandColors } from "../brand/colors.js";
-import { emptyBrandSlots, readBrandFiles } from "../brand/files.js";
+import { emptyBrandSlots, readPieceBrand } from "../brand/files.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
 import {
@@ -98,7 +98,7 @@ async function brandFor(
   if (empty.length > 0) {
     throw giveUp(ERROR_REASONS.CAMPAIGN_BRAND_MISSING, `The brand lacks ${empty.join(", ")}`);
   }
-  return readBrandFiles(slots);
+  return readPieceBrand(slots);
 }
 
 /** The render keeps with the file whether its result was public when it was made (H60). */
