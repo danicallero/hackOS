@@ -538,7 +538,7 @@ describe("offering help as a mentor, step by step (H61)", () => {
 
   it("offers nothing to teams when it is turned down", async () => {
     await open("mentor_profile");
-    await choose("I won't be a mentor");
+    await choose("I can't help");
     await done();
     expect(writes()).toEqual([["onboarding/mentor_profile", { action: "decline" }]]);
   });
@@ -549,7 +549,7 @@ describe("offering help as a mentor, step by step (H61)", () => {
     expect(writes()).toEqual([]);
     expect(screen.getByText(/Your profile is shared too/)).toBeTruthy();
     expect(screen.getByText(/can be photographed/)).toBeTruthy();
-    await press("Offer help as a mentor");
+    await press("Join the support team");
     await done();
     expect(writes()).toEqual([
       ["helper-profile", { published: true, topicIds: [] }],
@@ -586,8 +586,8 @@ describe("offering help as a mentor, step by step (H61)", () => {
 
   it("gives an accepted mentor only the one answer", async () => {
     await open("mentor_profile", { optOut: false });
-    await title("Do you want to help as a mentor?");
-    expect(screen.queryByLabelText("I won't be a mentor")).toBeNull();
+    await title("Do you want to join the support team?");
+    expect(screen.queryByLabelText("I can't help")).toBeNull();
     await press("Continue");
     await title("What can you help with?");
   });
@@ -595,7 +595,7 @@ describe("offering help as a mentor, step by step (H61)", () => {
   it("leaves somebody who already offers help as they were", async () => {
     helper = { ...helper, published: true, availability: HOURS };
     await open("mentor_profile");
-    await title("You already offer help as a mentor");
+    await title("You are already in the support team");
     await choose("Leave it as it is");
     await done();
     expect(helper).toMatchObject({ published: true, availability: HOURS });

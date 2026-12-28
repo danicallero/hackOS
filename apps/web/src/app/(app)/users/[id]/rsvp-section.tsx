@@ -58,7 +58,7 @@ export function RsvpSection({ userId }: { userId: number }) {
 
   if (error && !items) {
     return (
-      <PageSection prominent title={t("profileRsvpTitle")}>
+      <PageSection prominent title={t("rsvpOverviewTitle")}>
         <LoadFailure title={t("couldNotLoadRsvps")} error={error} onRetry={reload} />
       </PageSection>
     );
@@ -130,7 +130,7 @@ export function RsvpSection({ userId }: { userId: number }) {
   };
 
   return (
-    <PageSection prominent title={t("profileRsvpTitle")}>
+    <PageSection prominent title={t("rsvpOverviewTitle")}>
       <RowList>
         {inTimeOrder(items).map((item) => (
           <PageRow

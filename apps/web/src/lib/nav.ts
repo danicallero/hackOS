@@ -524,7 +524,6 @@ export const WORKSPACES: Workspace[] = [
     items: [
       {
         title: "queueOperations",
-        navTitle: "navQueues",
         href: "/queue",
         icon: ListNumbersIcon,
         subItems: [
@@ -544,7 +543,6 @@ export const WORKSPACES: Workspace[] = [
       },
       {
         title: "judging",
-        navTitle: "navJudging",
         href: "/judging",
         icon: GavelIcon,
         anyCapability: [
