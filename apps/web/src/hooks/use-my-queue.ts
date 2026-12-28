@@ -1,6 +1,6 @@
 "use client";
 
-import { EVENTS, REALTIME_SCOPES, type SseEnvelope } from "@hackos/shared/events";
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
 import {
   compareQueueEntries,
@@ -9,7 +9,7 @@ import {
   queueStepOf,
   withReadAt,
 } from "@hackos/shared/queue-ladder";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -19,21 +19,9 @@ export interface QueueTurn {
   entry: QueueEntry;
 }
 
-/** H31, H38: only pushes carry these two, so they last as long as the page. */
-type Signal = "precalled" | "enterNotified";
-
-function signalOf(event: SseEnvelope): Signal | null {
-  if (event.type === EVENTS.USER_QUEUE_PRECALL) return "precalled";
-  const { type } = event.data as { type?: string };
-  return event.type === EVENTS.USER_NOTIFICATION && type === "notify_enter"
-    ? "enterNotified"
-    : null;
-}
-
 /** H38: the signed-in person's queues, most urgent first, with the same steps as the app. */
 export function useMyQueue({ enabled, projectId }: { enabled: boolean; projectId?: number }) {
   const { language } = useLocale();
-  const [signals, setSignals] = useState<Record<number, Signal | null>>({});
   const { data } = useLiveQuery(
     async (signal) => {
       const entries = await api.get<QueueEntry[]>("/api/queue/me", { signal });
@@ -46,17 +34,7 @@ export function useMyQueue({ enabled, projectId }: { enabled: boolean; projectId
       EVENTS.USER_QUEUE_CHANGED,
       EVENTS.USER_NOTIFICATION,
     ],
-    {
-      resourceKey: ["my-queue"],
-      enabled,
-      onEvent: (event) => {
-        const { entryId } = (event.data ?? {}) as { entryId?: number };
-        if (entryId === undefined) return;
-        const signal = signalOf(event);
-        if (signal || event.type === EVENTS.USER_QUEUE_CALLED)
-          setSignals((current) => ({ ...current, [entryId]: signal }));
-      },
-    },
+    { resourceKey: ["my-queue"], enabled },
   );
   return useMemo<QueueTurn[]>(
     () =>
@@ -68,12 +46,9 @@ export function useMyQueue({ enabled, projectId }: { enabled: boolean; projectId
             room: entry.room && resolveRoom(entry.room, language),
             rooms: entry.rooms.map((room) => resolveRoom(room, language)),
           },
-          step: queueStepOf(entry.status, {
-            precalled: signals[entry.entryId] === "precalled",
-            enterNotified: signals[entry.entryId] === "enterNotified",
-          }),
+          step: queueStepOf(entry),
         }))
         .sort(compareQueueEntries),
-    [data, language, projectId, signals],
+    [data, language, projectId],
   );
 }

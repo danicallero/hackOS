@@ -20,6 +20,7 @@ import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { mascotPose } from "@/lib/mascot-avatar";
+import { categoryTitle, isNotificationCategory } from "@/lib/notification-category";
 import {
   type InboxItem,
   notificationKind,
@@ -237,8 +238,6 @@ function useWhen(instant: string) {
 }
 
 function categoryLabel(category: string, t: ReturnType<typeof useLocale>["t"]) {
-  if (category === "announcements") return t("notificationsAnnouncements");
-  if (category.startsWith("schedule")) return t("notificationsActivityReminders");
-  if (category === "helpdesk") return t("helpDesk");
-  return t("notificationsApplications");
+  const kind = category.startsWith("schedule:") ? "schedule" : category;
+  return isNotificationCategory(kind) ? categoryTitle(kind, t) : t("alertsNotifications");
 }

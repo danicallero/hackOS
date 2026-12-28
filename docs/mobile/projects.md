@@ -236,14 +236,14 @@ have no switch of their own to turn off.
 #### Queue ladder
 
 The ladder lives in `@hackos/shared/queue-ladder` (`queueStepOf`), shared with web, and maps every `queue_status`
-to exactly one step, with the same name in the accessibility label and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
-`user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
-the room, do not enter), Your turn (`called` after the `user.notification` push of type
-`notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Presented (`completed`,
+to exactly one step, with the same name in the accessibility label and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` with
+`precalled`, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
+the room, do not enter), Your turn (`called` with `letIn`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Presented (`completed`,
 `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
-The
-pre-call and enter signals are session pushes: the read model carries neither, so a row
-reopened after the app was closed shows the door step until the status changes.
+`GET /api/queue/me`
+carries both marks, so the step is the same after closing the app; the live events only read it
+again. `letIn` is true while the team's last call-room action is `notify_enter`: a reminder or a
+move to another room sends it to a door again.
 
 #### Queue tutorial
 

@@ -1,5 +1,9 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
+import {
+  OPTIONAL_CATEGORIES,
+  optionalCategories,
+  PROMOTIONAL_CATEGORY,
+} from "@hackos/shared/notification-channels";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
@@ -14,28 +18,13 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
 import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
 import { useMeContext } from "@/lib/me-context";
+import { categoryTitle, type NotificationCategory } from "@/lib/notification-category";
 import type { NotificationChannel } from "@/lib/notification-preferences";
 import { has } from "@/lib/tabs";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors } from "@/theme";
 
 type Translate = ReturnType<typeof useLocale>["t"];
-
-/** H51: in display order. */
-export type NotificationCategory =
-  | "announcements"
-  | "schedule"
-  | "queue"
-  | "challenge"
-  | "queue.staff";
-
-export function categoryTitle(category: NotificationCategory, t: Translate): string {
-  if (category === "announcements") return t("notificationsAnnouncements");
-  if (category === "schedule") return t("notificationsActivityReminders");
-  if (category === "queue") return t("queueCalls");
-  if (category === "challenge") return t("notificationsChallenges");
-  return t("notificationsQueueStaff");
-}
 
 function channelLabel(channel: NotificationChannel, t: Translate) {
   const labels: Record<NotificationChannel, string> = {
@@ -58,7 +47,8 @@ function canReceiveQueueStaffAlerts(capabilities: string[]) {
 function categoryChannels(category: NotificationCategory, channels: NotificationChannel[]) {
   if (category === "queue.staff") return channels.filter((channel) => channel === "push");
   if (category === "queue") return channels.filter((channel) => channel === "email");
-  return channels;
+  const sent: readonly NotificationChannel[] = OPTIONAL_CATEGORIES[category];
+  return channels.filter((channel) => sent.includes(channel));
 }
 
 /** H51 */
@@ -169,7 +159,9 @@ export function NotificationSettingsScreen() {
   const groups: Array<{ title: string; categories: NotificationCategory[] }> = [
     {
       title: t("alertsSectionEvent"),
-      categories: ["announcements", "schedule", "challenge"],
+      categories: optionalCategories({
+        sendsCampaigns: has(capabilities, CAPABILITIES.CAMPAIGNS_SEND),
+      }),
     },
     {
       title: t("projectJudging"),

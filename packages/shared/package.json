@@ -36,6 +36,7 @@
     "./locale": "./src/locale.ts",
     "./notification-automation": "./src/notification-automation.ts",
     "./notification-channels": "./src/notification-channels.ts",
+    "./notification-destinations": "./src/notification-destinations.ts",
     "./locales/*": "./locales/*",
     "./questions": "./src/questions.ts",
     "./role-grant-triggers": "./src/role-grant-triggers.ts",

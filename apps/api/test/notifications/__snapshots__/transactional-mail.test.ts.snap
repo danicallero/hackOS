@@ -42,7 +42,7 @@ exports[`transactional mail (H52) > keeps the whole document readable in the sna
     </style>
   </head>
   <body style="margin:0;padding:0;background:#FAFAFA;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">First &lt;b&gt;line&lt;/b&gt; &amp; &quot;second&quot; same paragraph https://hackos.example.com/open?a=1&amp;b=2#token=sample Do it: https://hackos.example.com/open?a=1…</div>
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">First &lt;b&gt;line&lt;/b&gt; &amp; &quot;second&quot; same paragraph https://hackos.example.com/open?a=1&amp;b=2#token=sample Do it:…</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-page" style="background:#FAFAFA;">
       <tr>
         <td align="center" class="email-pad" style="padding:48px 24px;">
@@ -94,21 +94,21 @@ exports[`transactional mail (H52) > keeps the whole document readable in the sna
 
 exports[`transactional mail (H52) > wraps a notice byte for byte as recorded (en) 1`] = `
 {
-  "generic": "ab090d94e9d2da63ed38f518e533b709a530bf47e18ed06e087d70ca209288a0",
-  "unknown": "b102d445df7a0469807c8ce165512006cebafd493d80a318c99b3e73265bf762",
+  "generic": "5c067b1fe3b1416135c4bf4d9feb32e06ceb34ad46abc7b0e196e1051d7d2cb1",
+  "unknown": "9d72dbdaded4c7b2cbbd040151d41de70f7e5ee5064ca8186449c09d3238f831",
 }
 `;
 
 exports[`transactional mail (H52) > wraps a notice byte for byte as recorded (es) 1`] = `
 {
-  "generic": "98e41f7a9ad10c151e5725ec5986fd8e50cbca08f8aa7ceac78d01cc3632637f",
-  "unknown": "8b6d7ae0c76ffcb045f9cf35fb11dc83c859449928250ca6534c229079eb2d93",
+  "generic": "9ad01c79fe792909c6338cff9f9f6ac8c47daeb6c35f74f3bec2d9f34eba7220",
+  "unknown": "f2a0a40d1579fd847933cedc66ecdb6a75c4a9ad341adbe32c6e69d44264c335",
 }
 `;
 
 exports[`transactional mail (H52) > wraps a notice byte for byte as recorded (gl) 1`] = `
 {
-  "generic": "de282ac5d6afbe0fd36c7e2d3f144b4e1eb81a3d70339db9b6f9e7e59a317e3c",
-  "unknown": "fd0ba95d3cce01b84370d3c0bccff92d4452d1824af29b35bb2bcd10f93a29a5",
+  "generic": "5e7a83350f5d9f65322dc2e17c525b7a71c8370a36fdbe957d731e9e1c6530a7",
+  "unknown": "4acf4a2e7ce65d277d6a494e22f48218fa28f557a21e7fc0ecd8e12388da5111",
 }
 `;

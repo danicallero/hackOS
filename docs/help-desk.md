@@ -234,10 +234,12 @@ requests that no available helper covers.
   help desk capability. Helper-profile writes also wake `domain:directory`,
   since they change the shared bio and `helpTopics`.
 - `helpdesk.request.changed` on `user:<id>`.
-- Notification templates `mail.helpdesk.*` / `push.helpdesk.*` in
+- Notification templates `push.helpdesk.*` in
   `packages/shared/locales/*/email.json` (`request`, `requestOther`,
-  `onMyWay`, `meetAt`, `released`, `cancelled`). Payloads carry `kind` and
-  `requestId` for deep links.
+  `onMyWay`, `meetAt`, `released`, `cancelled`, `resolved`); the help desk sends no
+  email. A request's notice has its place and the first 140 characters of its
+  description, a released one who can't come, and a cancelled one where the helper was
+  going. Payloads carry `kind` and `requestId` for deep links.
 
 ## Account removal and export (H54)
 

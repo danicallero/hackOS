@@ -15,6 +15,38 @@ export const CHALLENGE_CATEGORY = "challenge";
 /** Email only, and only for people who turned it on: no other default applies (H51, #1420). */
 export const PROMOTIONAL_CATEGORY = "promotional";
 
+/** Only for whoever can send campaigns (#1420). */
+export const CAMPAIGNS_CATEGORY = "campaigns";
+
+const EVERY_CHANNEL: readonly NotificationChannel[] = ["in_app", "email", "push"];
+
+/**
+ * H51: what a person may switch off, in the order the settings list it, and what each one is sent
+ * through. `queue` is mandatory; `queue.staff` and `promotional` have one channel and rules of
+ * their own.
+ */
+export const OPTIONAL_CATEGORIES = {
+  announcements: EVERY_CHANNEL,
+  application: EVERY_CHANNEL,
+  project: EVERY_CHANNEL,
+  [REMINDER_CATEGORY]: EVERY_CHANNEL,
+  [CHALLENGE_CATEGORY]: EVERY_CHANNEL,
+  helpdesk: ["in_app", "push"],
+  [CAMPAIGNS_CATEGORY]: EVERY_CHANNEL,
+} as const satisfies Record<string, readonly NotificationChannel[]>;
+
+export type OptionalCategory = keyof typeof OPTIONAL_CATEGORIES;
+
+export function optionalCategories({
+  sendsCampaigns,
+}: {
+  sendsCampaigns: boolean;
+}): OptionalCategory[] {
+  return (Object.keys(OPTIONAL_CATEGORIES) as OptionalCategory[]).filter(
+    (category) => category !== CAMPAIGNS_CATEGORY || sendsCampaigns,
+  );
+}
+
 /** Categories whose email is off while a mobile device is registered. */
 export const EMAIL_OPT_IN_CATEGORIES = [QUEUE_CATEGORY, REMINDER_CATEGORY, CHALLENGE_CATEGORY];
 

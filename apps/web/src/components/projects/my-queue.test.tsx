@@ -50,6 +50,12 @@ describe("a team's queue (H38)", () => {
     expect(times(opening)).toBe(1);
   });
 
+  it("still says to enter after a reload (H31)", async () => {
+    await open([entry(1, { status: "called", position: null, room, rooms: [], letIn: true })]);
+    await screen.shows(text("queueStepNameEnterNow"));
+    expect(pageText()).not.toContain(text("queueStepNameGoToDoor"));
+  });
+
   it("shows the place once the judging has started", async () => {
     await open([entry(1)]);
     await screen.shows("41");

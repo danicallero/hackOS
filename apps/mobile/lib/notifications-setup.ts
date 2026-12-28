@@ -37,13 +37,18 @@ function categoryOf(data: Record<string, unknown> | undefined): string | undefin
   return typeof category === "string" ? category : undefined;
 }
 
+/** The data of a push, shaped as the inbox item it stands for. */
+export interface TappedNotification {
+  category: string;
+  payload: unknown;
+}
+
 /**
  * `getLastNotificationResponseAsync` covers the cold start: the tap that launched the app happened
  * before these listeners existed.
  */
 export function setupNotificationListeners(
-  navigateToQueue: () => void,
-  navigateToHelpRequest?: (requestId: number) => void,
+  onTap: (notification: TappedNotification) => void,
 ): () => void {
   const received = Notifications.addNotificationReceivedListener((event) => {
     // #966: an Android Live Update data push delivered while open renders
@@ -63,10 +68,7 @@ export function setupNotificationListeners(
     const category = categoryOf(data);
     notifyLiveActivityPush(data);
     emitCategory(category);
-    if (category?.startsWith("queue")) navigateToQueue();
-    const requestId = Number(data?.requestId);
-    if (category === "helpdesk" && Number.isSafeInteger(requestId) && requestId > 0)
-      navigateToHelpRequest?.(requestId);
+    if (category) onTap({ category, payload: data });
   };
 
   const responded = Notifications.addNotificationResponseReceivedListener((response) => {

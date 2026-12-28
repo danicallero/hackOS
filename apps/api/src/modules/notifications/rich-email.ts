@@ -8,12 +8,12 @@ import {
   emailDocumentSchema,
 } from "@hackos/shared/email-document";
 import type { Language } from "@hackos/shared/locale";
+import { excerpt } from "../../lib/excerpt.js";
 import { translateEmail } from "../../lib/i18n.js";
 import { oneLine } from "./email-content/warnings.js";
 import {
   brandWrapHtml,
   ctaButton,
-  derivePreheader,
   EMAIL_DISPLAY_FONT_STACK,
   EMAIL_INK,
   escapeHtml,
@@ -135,7 +135,7 @@ export function renderRichEmail(email: RichEmail, language: Language): RenderedE
     [...(greeting ? [paragraphHtml(escapeHtml(greeting))] : []), ...blocks.map(blockHtml)].join(
       "\n",
     ),
-    email.preheader ?? derivePreheader(body),
+    email.preheader ?? excerpt(body),
     language,
     email.subject,
     unsubscribeUrl &&

@@ -35,7 +35,8 @@ jest.mock("@/lib/router-tabs-inset", () => ({
   useRouterTabBarBottomInset: () => 0,
   useRouterTabBarScrollBottomInset: () => 0,
 }));
-jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { capabilities: [] } }) }));
+const mockMe = { capabilities: [] as string[] };
+jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: mockMe }) }));
 jest.mock("@/lib/use-cached-api", () => ({
   useCachedApi: () => ({
     data: mockSchedule.data,
@@ -192,6 +193,7 @@ beforeEach(() => {
   mockTogglePreference.mockClear();
   mockSetChannels.mockClear();
   mockSubscribed.clear();
+  mockMe.capabilities = [];
   mockSetOptions.mockClear();
   mockSchedule.data = [1, 2, 3, 4, 5].map((id) => activity(id, 8 + id, id % 2 ? "talk" : "meal"));
 });
@@ -248,6 +250,26 @@ describe("Activity reminders settings (H59)", () => {
     if (!push) throw new Error("no push choice");
     await act(async () => fireEvent.press(push));
     expect(mockTogglePreference).toHaveBeenCalledWith("announcements", "push", false);
+  });
+
+  it("lists what reaches the person, with the channels it is sent through (H51)", async () => {
+    await renderMobile(<NotificationSettingsScreen />);
+    for (const label of ["Application updates", "Project invitations"])
+      expect(screen.getByLabelText(`${label}, Inbox, Email, Push`)).toBeTruthy();
+    // The help desk sends no email.
+    expect(screen.getByLabelText("Help desk, Inbox, Push")).toBeTruthy();
+  });
+
+  it("offers the notices of campaigns only to whoever sends them (H51, #1420)", async () => {
+    const row = "Campaigns, Inbox, Email, Push";
+    const { unmount } = await renderMobile(<NotificationSettingsScreen />);
+    expect(await screen.findByLabelText("Announcements, Inbox, Email, Push")).toBeTruthy();
+    expect(screen.queryByLabelText(row)).toBeNull();
+    await unmount();
+
+    mockMe.capabilities = ["campaigns:send"];
+    await renderMobile(<NotificationSettingsScreen />);
+    expect(await screen.findByLabelText(row)).toBeTruthy();
   });
 
   it("turns a type off in one save from its menu's Off (H51)", async () => {

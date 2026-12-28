@@ -10,10 +10,15 @@ const inbox = vi.hoisted(() => ({
   items: [] as unknown[],
   refetch: vi.fn(),
   markRead: vi.fn(),
+  markUnread: vi.fn(),
   remove: vi.fn(),
+  capabilities: [] as string[],
 }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => {
+  const locale = { language: "en", t: (key: string) => key };
+  return { useLocale: () => locale };
+});
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/use-unread-count", () => ({ notifyNotificationsRead: vi.fn() }));
 vi.mock("@/hooks/use-live-query", () => ({
@@ -25,11 +30,25 @@ vi.mock("@/hooks/use-live-query", () => ({
   }),
 }));
 vi.mock("@/lib/notifications", () => ({
-  STATIC_CATEGORIES: [],
-  notificationsApi: { markInboxRead: inbox.markRead, deleteInbox: inbox.remove },
+  notificationsApi: {
+    markInboxRead: inbox.markRead,
+    markInboxUnread: inbox.markUnread,
+    deleteInbox: inbox.remove,
+    getPreferences: async () => ({
+      ...{ channels: ["in_app", "email", "push"], mandatoryCategories: ["queue"] },
+      ...{ emailOptInCategories: [], hasPushDevice: true, overrides: [] },
+    }),
+  },
 }));
 
-import { MessagesTab } from "./inbox-tabs";
+vi.mock("@/lib/logistics", () => ({
+  logisticsApi: { publicSchedule: async () => ({ items: [] }) },
+}));
+vi.mock("@/lib/session", () => ({
+  useCan: (capability: string) => inbox.capabilities.includes(capability),
+}));
+
+import { MessagesTab, PreferencesTab } from "./inbox-tabs";
 
 const message = (id: number, subject: string) => ({
   id,
@@ -82,23 +101,74 @@ describe("Unread inbox (H50)", () => {
     expect(subjects()).toEqual(["Lunch is ready"]);
   });
 
-  it("opens a message without its internal identifiers (H50)", async () => {
+  const actions = async (user: ReturnType<typeof userEvent.setup>, choice: string) => {
+    const [trigger] = container.querySelectorAll<HTMLButtonElement>('[aria-haspopup="menu"]');
+    await act(async () => user.click(trigger as HTMLButtonElement));
+    const item = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
+      el.textContent?.includes(choice),
+    );
+    await act(async () => user.click(item as HTMLElement));
+  };
+
+  it("opens what a message is about in one press, marked as read", async () => {
+    inbox.items = [
+      {
+        ...message(1, "Somebody needs help"),
+        category: "helpdesk",
+        payload: { subject: "Somebody needs help", body: "At A2.1", requestId: 9, kind: "created" },
+      },
+    ];
+    await render(true);
+    const link = container.querySelector("a") as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe("/help-desk/requests/9");
+    expect(link.textContent).toContain("At A2.1");
+    expect(container.querySelector("[aria-expanded]:not([aria-haspopup])")).toBeNull();
+    link.addEventListener("click", (event) => event.preventDefault());
+    await act(async () => userEvent.setup().click(link));
+    expect(inbox.markRead).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it("reads an announcement in place, with nothing but its text (H50)", async () => {
     const user = userEvent.setup();
     const sent = message(1, "Kickoff moved");
     inbox.items = [
-      { ...sent, payload: { ...sent.payload, actorId: 57, challengeId: 58, place: "Hall" } },
+      { ...sent, payload: { ...sent.payload, body: "To the hall.", etaMinutes: 8, kind: "news" } },
     ];
     await render(true);
+    expect(container.querySelector("a")).toBeNull();
     await act(async () => user.click(button("Kickoff moved")));
-    expect(container.textContent).toContain("Hall");
-    expect(container.textContent).not.toMatch(/57|58/);
+    expect(container.querySelector("#message-1")?.textContent).toBe("To the hall.");
+  });
+
+  it("marks a message unread again (H51)", async () => {
+    const user = userEvent.setup();
+    inbox.items = [{ ...message(1, "Kickoff moved"), read_at: "2026-12-01T11:00:00.000Z" }];
+    await render(false);
+    await actions(user, "markUnread");
+    expect(inbox.markUnread).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it("opens the delivery that a notice of campaigns is about (#1420)", async () => {
+    const payload = { subject: "Not published", campaignId: 3, deliveryId: 8 };
+    inbox.items = [{ ...message(1, "Not published"), category: "campaigns", payload }];
+    await render(true);
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/campaigns/3/deliveries/8");
+  });
+
+  it("offers the notices of campaigns only to whoever sends them (H51, #1420)", async () => {
+    await act(async () => root.render(<PreferencesTab />));
+    expect(container.textContent).toContain("helpDeskTitle");
+    expect(container.textContent).not.toContain("campaigns");
+    inbox.capabilities = ["campaigns:send"];
+    await act(async () => root.render(<PreferencesTab key="sender" />));
+    expect(container.textContent).toContain("campaigns");
+    inbox.capabilities = [];
   });
 
   it("removes a deleted message at once", async () => {
     const user = userEvent.setup();
     await render(true);
-    await act(async () => user.click(button("Kickoff moved")));
-    await act(async () => user.click(button("toastDeleteMessage")));
+    await actions(user, "toastDeleteMessage");
     expect(inbox.remove).not.toHaveBeenCalled();
     await act(async () => user.click(button("deleteAction")));
     expect(inbox.remove).toHaveBeenCalledExactlyOnceWith(1);

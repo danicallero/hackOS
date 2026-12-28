@@ -7,27 +7,26 @@ import {
   activityKindPluralKey,
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import {
   channelEnabled,
   emailLocked,
+  OPTIONAL_CATEGORIES,
+  optionalCategories,
   PROMOTIONAL_CATEGORY,
 } from "@hackos/shared/notification-channels";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
-import { Dot } from "@/components/common/dot";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Alert } from "@/components/ui/alert";
@@ -39,7 +38,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { LinkButton } from "@/components/ui/link-button";
 import { Spinner } from "@/components/ui/spinner";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -55,12 +53,12 @@ import {
   notificationsApi,
   type PreferenceOverride,
   type PreferencesResponse,
-  STATIC_CATEGORIES,
 } from "@/lib/notifications";
+import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { cn } from "@/lib/utils";
+import { MessageRow } from "./message-row";
 import { PromotionalMailSection } from "./promotional-mail-section";
 
 const LIMIT = 20;
@@ -68,12 +66,14 @@ const PERSONAL_STREAM = REALTIME_SCOPES.PERSONAL;
 
 function categoryLabelMap(t: Translate): Record<string, string> {
   return {
+    campaigns: t("campaigns"),
     helpdesk: t("helpDeskTitle"),
     queue: t("categoryQueueCalls"),
     challenge: t("challenges"),
     announcements: t("announcements"),
     announcement: t("announcements"),
     application: t("categoryApplicationUpdates"),
+    project: t("notificationsProjectInvites"),
     schedule: t("categoryReminderChannels"),
   };
 }
@@ -101,45 +101,12 @@ function payloadField(payload: unknown, key: "subject" | "title" | "body"): stri
   return typeof value === "string" && value.trim() ? value : null;
 }
 
-/** Internal to the notify() pipeline (notifications/templates.ts). */
-const HIDDEN_PAYLOAD_KEYS = new Set([
-  "subject",
-  "title",
-  "body",
-  "template",
-  "vars",
-  "recipient",
-  "language",
-]);
-
 function messageSubject(item: InboxItem, t: Translate, language: Language): string {
   return (
     payloadField(item.payload, "subject") ??
     payloadField(item.payload, "title") ??
     categoryLabel(item.category, [], t, language)
   );
-}
-
-function humanizeKey(key: string): string {
-  const spaced = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-function payloadDetails(payload: unknown): Array<{ key: string; value: string }> {
-  if (!payload || typeof payload !== "object") return [];
-  return Object.entries(payload as Record<string, unknown>)
-    .filter(
-      ([key, value]) =>
-        // An identifier, such as `actorId`, is for the apps to find what the message is about.
-        !HIDDEN_PAYLOAD_KEYS.has(key) &&
-        !key.endsWith("Id") &&
-        value !== null &&
-        value !== undefined,
-    )
-    .map(([key, value]) => ({
-      key: humanizeKey(key),
-      value: typeof value === "string" ? value : JSON.stringify(value),
-    }));
 }
 
 function categoryLabel(
@@ -172,7 +139,6 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     setSeenFilter(unreadOnly);
     setOffset(0);
   }
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [deleting, setDeleting] = useState<InboxItem | null>(null);
   const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -207,15 +173,16 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     }
   }
 
-  // Parity with the mobile notifications tab: opening an item marks it read.
-  function toggleExpanded(item: InboxItem) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(item.id)) next.delete(item.id);
-      else next.add(item.id);
-      return next;
-    });
-    if (!item.read_at) void markRead(item);
+  async function markUnread(item: InboxItem) {
+    held.hold(item);
+    try {
+      await notificationsApi.markInboxUnread(item.id);
+      held.hold({ ...item, read_at: null });
+      notifyNotificationsRead();
+      void refetch();
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotMarkUnread")), t("markUnread"));
+    }
   }
 
   async function remove(item: InboxItem) {
@@ -251,106 +218,20 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
         <EmptyState art="inbox" title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (
         <ul className="divide-y divide-border">
-          {items.map((item) => {
-            const unread = !item.read_at;
-            const subject = messageSubject(item, t, language);
-            const body = payloadField(item.payload, "body");
-            const helpRequestId =
-              item.category === "helpdesk" && item.payload && typeof item.payload === "object"
-                ? (item.payload as { requestId?: unknown }).requestId
-                : null;
-            const helpLink =
-              typeof helpRequestId === "number" &&
-              Number.isSafeInteger(helpRequestId) &&
-              helpRequestId > 0
-                ? `/help-desk/requests/${helpRequestId}`
-                : null;
-            const details = helpLink ? [] : payloadDetails(item.payload);
-            const isOpen = expanded.has(item.id);
-            return (
-              <li key={item.id}>
-                <div className="list-row">
-                  <PlainButton
-                    type="button"
-                    onClick={() => toggleExpanded(item)}
-                    aria-expanded={isOpen}
-                    aria-controls={`message-${item.id}`}
-                    className="row-target flex w-full items-start gap-3 py-3 text-left"
-                  >
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                        <h2
-                          className={cn(
-                            "min-w-0 wrap-break-word",
-                            unread ? "type-subheading" : "type-row-title",
-                          )}
-                        >
-                          {subject}
-                          {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
-                        </h2>
-                        <time
-                          dateTime={item.created_at}
-                          className="shrink-0 type-meta tabular-nums"
-                        >
-                          {formatEventDate(item.created_at, language, "dateTime")}
-                        </time>
-                      </div>
-                      {body && !isOpen && (
-                        <p className="line-clamp-2 text-muted-foreground text-sm">{body}</p>
-                      )}
-                    </div>
-                    {isOpen ? (
-                      <CaretUpIcon
-                        className="mt-1 size-4 shrink-0 text-muted-foreground"
-                        aria-hidden
-                      />
-                    ) : (
-                      <CaretDownIcon
-                        className="mt-1 size-4 shrink-0 text-muted-foreground"
-                        aria-hidden
-                      />
-                    )}
-                  </PlainButton>
-                </div>
-
-                {isOpen && (
-                  <div
-                    id={`message-${item.id}`}
-                    className="space-y-(--space-within-section) px-(--row-inset) pb-4"
-                  >
-                    {body && <p className="whitespace-pre-line wrap-break-word text-sm">{body}</p>}
-                    {details.length > 0 && (
-                      <dl className="grid max-w-xl gap-x-(--space-within-section) gap-y-2 border-t border-border pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                        {details.map((d) => (
-                          <div key={d.key} className="contents">
-                            <dt className="text-muted-foreground">{d.key}</dt>
-                            <dd className="min-w-0 wrap-break-word">{d.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {helpLink && (
-                        <LinkButton variant="outline" href={helpLink}>
-                          {t("helpDeskInboxRequest")}
-                        </LinkButton>
-                      )}
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setDeleteError(null);
-                          setDeleting(item);
-                        }}
-                      >
-                        <TrashIcon className="size-4" aria-hidden="true" />
-                        {t("toastDeleteMessage")}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {items.map((item) => (
+            <MessageRow
+              key={item.id}
+              item={item}
+              subject={messageSubject(item, t, language)}
+              body={payloadField(item.payload, "body")}
+              onRead={() => void markRead(item)}
+              onUnread={() => void markUnread(item)}
+              onDelete={() => {
+                setDeleteError(null);
+                setDeleting(item);
+              }}
+            />
+          ))}
         </ul>
       )}
 
@@ -383,6 +264,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
 
 export function PreferencesTab() {
   const { t, language } = useLocale();
+  const sendsCampaigns = useCan(CAPABILITIES.CAMPAIGNS_SEND);
   const channelLabels = channelLabelMap(t);
   const [prefs, setPrefs] = useState<PreferencesResponse | null>(null);
   const [scheduleItems, setScheduleItems] = useState<PublicScheduleItem[]>([]);
@@ -567,15 +449,22 @@ export function PreferencesTab() {
     return prefs ? channelEnabled(prefs, category, channel) : true;
   }
 
-  const rows: { category: string; label: string; mandatory?: boolean }[] = [
+  const rows: {
+    category: string;
+    label: string;
+    channels: readonly NotificationChannel[];
+    mandatory?: boolean;
+  }[] = [
     ...prefs.mandatoryCategories.map((category) => ({
       category,
       label: categoryLabel(category, scheduleItems, t, language),
+      channels: prefs.channels,
       mandatory: true,
     })),
-    ...STATIC_CATEGORIES.map((category) => ({
+    ...optionalCategories({ sendsCampaigns }).map((category) => ({
       category,
       label: categoryLabel(category, scheduleItems, t, language),
+      channels: OPTIONAL_CATEGORIES[category],
     })),
   ];
 
@@ -584,7 +473,7 @@ export function PreferencesTab() {
       <PageSection prominent title={t("notificationChannels")}>
         <div className="divide-y divide-border">
           {rows.map((row) => {
-            const enabledChannels = prefs.channels.filter((channel) =>
+            const enabledChannels = row.channels.filter((channel) =>
               enabledFor(row.category, channel),
             );
             const channelSummary =
@@ -593,8 +482,8 @@ export function PreferencesTab() {
                 : t("notificationsOff");
             // Queue notices keep in-app and push; only their email can change.
             const choosableChannels = row.mandatory
-              ? prefs.channels.filter((channel) => channel === "email")
-              : prefs.channels;
+              ? row.channels.filter((channel) => channel === "email")
+              : row.channels;
             return (
               <div
                 key={row.category}

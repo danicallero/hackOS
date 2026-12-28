@@ -157,7 +157,7 @@ jest.mock("@/components/live-activity-kinds-screen", () => ({ KindOrderList: () 
 jest.mock("@/components/sortable-list", () => ({
   SortableScrollLock: { Provider: ({ children }: { children: unknown }) => children },
 }));
-jest.mock("@/components/notification-settings-screen", () => ({ categoryTitle: (c: string) => c }));
+jest.mock("@/lib/notification-category", () => ({ categoryTitle: (c: string) => c }));
 jest.mock("@/lib/live-activities/use-live-activities-setting", () => ({
   useLiveActivitiesSetting: () => ({ available: false }),
 }));

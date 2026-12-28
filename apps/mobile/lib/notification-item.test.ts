@@ -1,3 +1,4 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
   type InboxItem,
   notificationHref,
@@ -25,35 +26,47 @@ describe("where a notification leads (H50)", () => {
     [
       "a help request",
       { category: "helpdesk", payload: { requestId: 4 } },
-      { pathname: "/help-desk/request/[id]", params: { id: 4 } },
+      { pathname: "/help-desk/request/[id]", params: { id: "4" } },
     ],
     [
       "a reminder",
       { category: "schedule:7", about: activity },
-      { pathname: "/schedule/[id]", params: { id: 7 } },
+      { pathname: "/schedule/[id]", params: { id: "7" } },
     ],
     ["a deleted activity", { category: "schedule:7" }, null],
     [
       "an invite",
       { category: "project", payload: { template: "project.invite" } },
-      "/queue/invites",
+      { pathname: "/queue/invites" },
     ],
     [
       "a call to a room",
       { category: "queue", about: company, payload: { template: "queue.called" } },
-      "/(tabs)/queue",
+      { pathname: "/(tabs)/queue" },
     ],
-    // These carry a text someone wrote, which only the inbox shows whole.
     [
-      "a message to the team",
-      { category: "queue", about: company, payload: { template: "queue.message" } },
-      null,
+      "a challenge's alert",
+      { category: "challenge", about: company, payload: { vars: { challengeId: 8 } } },
+      { pathname: "/projects/challenge", params: { challengeId: "8" } },
     ],
-    ["a challenge's alert", { category: "challenge", about: company }, null],
     ["an announcement", {}, null],
     ["a help request without its number", { category: "helpdesk", payload: null }, null],
   ])("%s", (_, overrides, href) => {
     expect(notificationHref(item(overrides), [])).toEqual(href);
+  });
+
+  it("opens My queue where a volunteer has it, under Others (H55)", () => {
+    const called = item({ category: "queue", payload: { template: "queue.called" } });
+    expect(notificationHref(called, [CAPABILITIES.ACCREDIT_SCAN])).toEqual({
+      pathname: "/(tabs)/others/queue",
+    });
+  });
+
+  it("follows a push to an activity, which carries nothing about it", () => {
+    expect(notificationHref({ category: "schedule:7", payload: {} }, [])).toEqual({
+      pathname: "/schedule/[id]",
+      params: { id: "7" },
+    });
   });
 });
 

@@ -4,7 +4,10 @@ import { beforeEach, expect, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { valkey } from "../../src/lib/valkey.js";
 import type { MailMessage } from "../../src/modules/notifications/channels/email-types.js";
-import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
+import {
+  renderEmailTemplate,
+  renderPushTemplate,
+} from "../../src/modules/notifications/templates.js";
 
 type SentMail = Omit<MailMessage, "from"> & { from: string; headers: Record<string, string> };
 type Outgoing = SentMail & { onHandover?: () => void };
@@ -86,6 +89,11 @@ export function expectEveryLanguage(template: string, reasonCode?: string): void
     expect(subject).toContain("Launch");
     expect(`${subject}${text}`).not.toMatch(/\{\{|apiError|undefined/);
     expect(text).toBe(text.trim());
+    const { title, body } = renderPushTemplate(payload, language);
+    expect(title).toContain("Launch");
+    expect(`${title}${body}`).not.toMatch(/\{\{|apiError|undefined/);
+    expect(body).toBe(body.trim());
+    expect(body).not.toBe("");
     return subject;
   });
   expect(new Set(subjects).size).toBe(LANGS.length);
