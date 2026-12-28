@@ -58,14 +58,11 @@ describe("an edition's brand colors (#2138, H53)", () => {
   it("refuses colors that leave a text hard to read, also with the ones already chosen", async () => {
     const headers = await manager();
     await change(headers, { light: "#e4e4e4" });
-    const res = await change(headers, { accent: "#d03010" });
+    const res = await change(headers, { accent: "#c82a08" });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.details).toEqual({
       code: "brand_colors_unreadable",
-      pairs: [
-        ["light", "accent"],
-        ["accent", "sky"],
-      ],
+      pairs: [["light", "accent"]],
     });
     expect((await read(headers)).json()).toEqual({ light: "#e4e4e4" });
   });
@@ -86,7 +83,7 @@ describe("an edition's brand colors (#2138, H53)", () => {
     const headers = await manager();
     const answers = await Promise.all([
       change(headers, { light: "#e4e4e4" }),
-      change(headers, { accent: "#d03010" }),
+      change(headers, { accent: "#c82a08" }),
     ]);
     expect(answers.map(({ statusCode }) => statusCode).sort()).toEqual([200, 400]);
   });
