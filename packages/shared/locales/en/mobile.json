@@ -170,6 +170,7 @@
   "scheduleRsvpAttending": "Attending",
   "scheduleDurationMinutes": "{minutes} min",
   "scheduleDurationHours": "{hours} h",
+  "queueTutorialFloor": "Floor 2",
   "queueNowAt": "We’ll call you around {time}",
   "queueNowSoon": "We’ll call you very soon",
   "queueNowUnknown": "We’ll call you when it’s your turn",

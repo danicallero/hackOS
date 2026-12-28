@@ -198,7 +198,7 @@ import * as ImagePicker from "expo-image-picker";
 import { ChallengeDetailScreen } from "@/components/challenge-detail";
 import { DynamicForm } from "@/components/dynamic-form";
 import { InviteTeammatesScreen } from "@/components/invite-teammates-screen";
-import { MyProjectsScreen } from "@/components/my-projects-screen";
+import { MyProjects, ProjectsBesideQueue } from "@/components/my-projects-screen";
 import { NewProjectModal } from "@/components/new-project-screen";
 import { ProjectChallengesScreen } from "@/components/project-challenges-screen";
 import {
@@ -212,11 +212,13 @@ import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
 import type { NativeProject } from "@/lib/projects";
+import { useMyQueue } from "@/lib/use-my-queue";
 import { drawnButtons } from "./header-options";
 import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
 import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
+const MyProjectsScreen = () => <MyProjects queue={useMyQueue()} />;
 const mockApi = apiFetch as jest.Mock;
 const project: NativeProject = {
   id: 5,
@@ -446,6 +448,21 @@ it("shows several projects as compact rows with the state and what needs action 
   expect(screen.queryByText("projectSubmitted")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: /^Lander/ }));
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
+});
+
+it("offers the way back and no second My queue when that is the page below (H38)", async () => {
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === "/api/me/projects") return { projects: [project], canCreate: false };
+    if (path === "/api/queue/me")
+      return [{ entryId: 1, repoId: 5, challengeTitle: "Space", status: "waiting", position: 3 }];
+    return { invites: [] };
+  });
+  await renderMobile(<ProjectsBesideQueue />);
+  expect(await screen.findByText("Rover")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "back" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "gallery" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "projectQueue" })).toBeNull();
+  expect(screen.queryByTestId("coach-mark")).toBeNull();
 });
 
 it("points at My queue only once the projects say whether + is there (H38, #1893)", async () => {

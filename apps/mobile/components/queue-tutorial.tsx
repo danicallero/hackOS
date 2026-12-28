@@ -9,10 +9,9 @@ import type { SymbolViewProps } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
 
-const ROOM: QueueRoom = { id: 1, name: "Room 2.4", location: "Floor 2" };
-const OTHER_ROOM: QueueRoom = { id: 2, name: "Room 2.0", location: "Floor 2" };
-
-export function sampleQueueEntry(step: QueueStep): QueueEntry {
+export function sampleQueueEntry(step: QueueStep, floor: string): QueueEntry {
+  const room: QueueRoom = { id: 1, name: "A2.1", location: floor };
+  const otherRoom: QueueRoom = { id: 2, name: "A2.2", location: floor };
   const base = {
     entryId: 1,
     repoId: 1,
@@ -28,7 +27,7 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
         position: 6,
         etaMinutes: 20,
         room: null,
-        rooms: [ROOM, OTHER_ROOM],
+        rooms: [room, otherRoom],
       };
     case "getReady":
       return {
@@ -37,18 +36,18 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
         position: 3,
         etaMinutes: 3,
         room: null,
-        rooms: [ROOM, OTHER_ROOM],
+        rooms: [room, otherRoom],
       };
     case "goToDoor":
     case "enterNow":
-      return { ...base, status: "called", position: null, etaMinutes: null, room: ROOM, rooms: [] };
+      return { ...base, status: "called", position: null, etaMinutes: null, room, rooms: [] };
     case "presenting":
       return {
         ...base,
         status: "presenting",
         position: null,
         etaMinutes: null,
-        room: ROOM,
+        room,
         rooms: [],
       };
     case "done":
@@ -147,8 +146,9 @@ function StepGuidance({ step }: { step: TourStep }) {
 
 /** What the screen shows in that step, without the drawing that already heads the page. */
 function StepExample({ step }: { step: TourStep }) {
+  const { t } = useLocale();
   if (step === "present") return <PresentMockup />;
-  const entry = sampleQueueEntry(step);
+  const entry = sampleQueueEntry(step, t("queueTutorialFloor"));
   if (step === "waiting" || step === "getReady")
     return (
       <QueueRow item={entry} step={step} marks={step === "waiting" ? WAITING_MARKS : undefined} />

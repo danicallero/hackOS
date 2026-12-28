@@ -14,13 +14,11 @@ let mockLoading = false;
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   useFocusEffect: () => {},
-  useNavigation: () => ({ getState: () => ({ index: 1 }) }),
+  useNavigation: () => ({ getState: () => ({ index: 1 }), setOptions: jest.fn() }),
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
   useScrollToTop: () => {},
 }));
-jest.mock("expo-router/stack", () => ({
-  Stack: { Screen: () => null, Toolbar: Object.assign(() => null, { Button: () => null }) },
-}));
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 const mockDrawn: { step: string; item: unknown }[] = [];
 jest.mock("@/components/queue-row", () => {
@@ -58,7 +56,10 @@ jest.mock("@/lib/push", () => ({
   registerForPushNotifications: (userId: number) => mockRegister(userId),
 }));
 jest.mock("@/lib/notification-events", () => ({ subscribeToCategory: () => () => {} }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  useRouterTabBarBottomInset: () => 0,
+  useRouterTabBarScrollBottomInset: () => 0,
+}));
 jest.mock("@/lib/server-events", () => ({
   subscribeToServerEvent: () => () => {},
   isServerEventConnected: () => false,
@@ -77,12 +78,22 @@ jest.mock("@/lib/use-cached-api", () => ({
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 
 import { QUEUE_STEP_ORDER } from "@hackos/shared/queue-ladder";
-import QueueScreen, { QueueReveal } from "@/components/my-queue-screen";
+import QueueScreen, { MyQueuePage, QueueReveal } from "@/components/my-queue-screen";
 import { QUEUE_TUTORIAL_STEPS, QueueTutorial, sampleQueueEntry } from "@/components/queue-tutorial";
+import type { RevealController } from "@/components/reveal-overlay";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
+import { useMyQueue } from "@/lib/use-my-queue";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { readingColumn } from "@/theme/layout-participant";
 import { renderMobile } from "./render";
+
+const Queue = ({ helpRequest }: { helpRequest?: number }) => (
+  <QueueScreen queue={useMyQueue()} contentTopInset={0} helpRequest={helpRequest} />
+);
+const Reveal = ({ reveal }: { reveal: RevealController }) => (
+  <QueueReveal queue={useMyQueue()} reveal={reveal} />
+);
+const Page = () => <MyQueuePage queue={useMyQueue()} />;
 
 const room = (id: number, name: string) => ({ id, name, location: "Floor 2" });
 
@@ -107,16 +118,16 @@ describe("My queue (H29, H30, H31, H38)", () => {
   });
 
   it("opens the tutorial only when help is requested", async () => {
-    const view = await renderMobile(<QueueScreen contentTopInset={0} />);
+    const view = await renderMobile(<Queue />);
     expect(screen.queryByText("Present to the judges")).toBeNull();
     await view.unmount();
-    await renderMobile(<QueueScreen contentTopInset={0} helpRequest={1} />);
+    await renderMobile(<Queue helpRequest={1} />);
     expect(screen.getByText("Present to the judges")).toBeTruthy();
   });
 
   it("says when the team is called, then its place and the wait on the queue's own row", async () => {
     mockData = [entry(3, "waiting")];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText(/^We’ll call you around \d\d?:\d[05]( [AP]M)?$/)).toBeTruthy();
     expect(screen.getByText("No need to wait by the door.")).toBeTruthy();
     expect(screen.getByText("3rd")).toBeTruthy();
@@ -127,7 +138,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
 
   it("speaks of the queue that calls first, whatever its place", async () => {
     mockData = [entry(1, "waiting", { etaMinutes: 60 }), entry(2, "waiting", { etaMinutes: 2 })];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(
       screen.getByLabelText(/^We’ll call you very soon.*Challenge 2, Project 2$/),
     ).toBeTruthy();
@@ -135,18 +146,18 @@ describe("My queue (H29, H30, H31, H38)", () => {
 
   it("does not promise a time without an estimate", async () => {
     mockData = [entry(1, "waiting", { etaMinutes: null })];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("We’ll call you when it’s your turn")).toBeTruthy();
     expect(screen.queryByText(/~/)).toBeNull();
   });
 
   it("names the project only for a person with several", async () => {
     mockData = [entry(1, "waiting"), entry(2, "waiting", { repoId: 101, repoName: "Project 1" })];
-    const view = await renderMobile(<QueueScreen contentTopInset={0} />);
+    const view = await renderMobile(<Queue />);
     expect(screen.queryByText("Project 1")).toBeNull();
     await view.unmount();
     mockData = [entry(1, "waiting"), entry(2, "waiting")];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("Project 1")).toBeTruthy();
     expect(screen.getByText("Project 2")).toBeTruthy();
   });
@@ -155,7 +166,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
     const hidden = { hidden: { startsAt: "2027-01-10T09:00:00.000Z" } };
     const nothing = { position: null, etaMinutes: null, rooms: [], ...hidden };
     mockData = [entry(1, "waiting", nothing), entry(2, "waiting", nothing)];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getAllByText(/^You'll see your turn on Sunday 10 at \d/)).toHaveLength(1);
     expect(screen.getByText("Challenge 1")).toBeTruthy();
     expect(screen.getByText("Challenge 2")).toBeTruthy();
@@ -170,7 +181,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
       entry(3, "called", { room: room(9, "Room 2.4") }),
       entry(4, "waiting"),
     ];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("Go to Room 2.4")).toBeTruthy();
     expect(screen.getByText("Floor 2")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
@@ -181,20 +192,20 @@ describe("My queue (H29, H30, H31, H38)", () => {
 
   it("keeps a second call in the list, with the room it is in", async () => {
     mockData = [1, 2].map((id) => entry(id, "called", { room: room(id, `Room ${id}`) }));
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("Go to Room 1")).toBeTruthy();
     expect(screen.getByLabelText(/^Challenge 2, .*Room 2$/)).toBeTruthy();
   });
 
   it("tells a called team whose room is unknown to go to the door", async () => {
     mockData = [entry(1, "called")];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("Go to the door")).toBeTruthy();
   });
 
   it("names a single possible room as where the team will present", async () => {
     mockData = [entry(1, "waiting")];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("You present in 2.4")).toBeTruthy();
   });
 
@@ -204,7 +215,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
       entry(1, "waiting", { rooms, challengeTitle: "Shared" }),
       entry(2, "waiting", { rooms, challengeTitle: "Shared" }),
     ];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getAllByText("Possible rooms: 2.0, 2.1, 2.4")).toHaveLength(2);
   });
 
@@ -212,7 +223,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
     mockData = [1, 2, 10, 100, 1000].map((position, index) =>
       entry(index + 1, "waiting", { position }),
     );
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     const figures = screen.getAllByTestId("queue-position");
     for (const node of figures) {
       expect(node.props.adjustsFontSizeToFit).toBeUndefined();
@@ -228,28 +239,28 @@ describe("My queue (H29, H30, H31, H38)", () => {
 
   it("is headed by the drawing of the most urgent turn only (H55)", async () => {
     mockData = [entry(1, "waiting"), entry(2, "called"), entry(3, "completed")];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     const drawings = screen.getAllByTestId(/^empty-art-/, { includeHiddenElements: true });
     expect(drawings.map((drawing) => drawing.props.testID)).toEqual(["empty-art-queueGoToDoor"]);
   });
 
   it("tells a team being presented where it is", async () => {
     mockData = [entry(1, "presenting", { room: room(1, "2.4") })];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("You’re presenting")).toBeTruthy();
     expect(screen.getByText("2.4, Floor 2")).toBeTruthy();
     expect(screen.queryByTestId("queue-position")).toBeNull();
   });
 
   it("explains an empty queue", async () => {
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByText("Not in a queue")).toBeTruthy();
   });
 
   it("holds the place of the cards while loading", async () => {
     mockData = null;
     mockLoading = true;
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.getByTestId("queue-skeleton")).toBeTruthy();
     expect(screen.queryByText("Not in a queue")).toBeNull();
   });
@@ -275,7 +286,7 @@ describe("notifications off while a team waits (H29, H51)", () => {
 
   it("says nothing when they are on", async () => {
     mockPermission = { status: "granted", canAskAgain: true };
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(mockAsk).toHaveBeenCalledWith({ prompt: false });
     expect(screen.queryByText(OFF)).toBeNull();
   });
@@ -286,14 +297,14 @@ describe("notifications off while a team waits (H29, H51)", () => {
     "completed",
   ])("says nothing when no team is waiting (%s)", async (status) => {
     mockData = [entry(1, status, { room: room(9, "Room 2.4") })];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(screen.queryByText(OFF)).toBeNull();
     expect(mockAsk).not.toHaveBeenCalled();
   });
 
   it("opens the settings when refused, and goes away on coming back with them on", async () => {
     const open = jest.spyOn(Linking, "openSettings").mockResolvedValue();
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     expect(await screen.findByText(OFF)).toBeTruthy();
     await userEvent.setup().press(screen.getByRole("button", { name: "Open Settings" }));
     expect(open).toHaveBeenCalled();
@@ -308,7 +319,7 @@ describe("notifications off while a team waits (H29, H51)", () => {
 
   it("asks when the system still allows it, and goes away on a yes", async () => {
     mockPermission = { status: "undetermined", canAskAgain: true };
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     const button = await screen.findByRole("button", { name: "Turn on" });
     expect(mockAsk).not.toHaveBeenCalledWith({ prompt: "again" });
     mockPermission = { status: "granted", canAskAgain: true };
@@ -320,7 +331,7 @@ describe("notifications off while a team waits (H29, H51)", () => {
 
   it("sends a refusal to the settings", async () => {
     mockPermission = { status: "undetermined", canAskAgain: true };
-    await renderMobile(<QueueScreen contentTopInset={0} />);
+    await renderMobile(<Queue />);
     const button = await screen.findByRole("button", { name: "Turn on" });
     mockPermission = { status: "denied", canAskAgain: false };
     await userEvent.setup().press(button);
@@ -341,7 +352,10 @@ describe("queue tutorial (H38)", () => {
       await next(user);
       const drawn = mockDrawn[mockDrawn.length - 1];
       expect(drawn?.step).toBe(step);
-      expect(drawn?.item).toEqual({ ...sampleQueueEntry(step), readAt: expect.any(Number) });
+      expect(drawn?.item).toEqual({
+        ...sampleQueueEntry(step, "Floor 2"),
+        readAt: expect.any(Number),
+      });
       expect(QUEUE_STEP_ORDER).toContain(step);
     }
     expect(ladder).toEqual(["waiting", "getReady", "goToDoor", "enterNow"]);
@@ -363,7 +377,7 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getByText(/No need to wait by the door/)).toBeTruthy();
     expect(screen.getByText("6th")).toBeTruthy();
     expect(screen.getByText("~20 min")).toBeTruthy();
-    expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
+    expect(screen.getByText("Possible rooms: A2.1, A2.2")).toBeTruthy();
     for (const n of ["1", "2", "3"])
       expect(screen.getAllByText(n).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/About how long until you go to the door/)).toBeTruthy();
@@ -381,21 +395,36 @@ describe("queue tutorial (H38)", () => {
     await next(user);
     expect(screen.getByText(/We’ll call you soon/)).toBeTruthy();
     expect(screen.getByText("Coming up soon")).toBeTruthy();
-    expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
+    expect(screen.getByText("Possible rooms: A2.1, A2.2")).toBeTruthy();
 
     await next(user);
     expect(screen.getByText("Wait outside the room")).toBeTruthy();
-    expect(screen.getByText("Go to Room 2.4")).toBeTruthy();
+    expect(screen.getByText("Go to A2.1")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
     expect(screen.getByText(/Keep your voice down, another team may be presenting/)).toBeTruthy();
     expect(screen.getByText(/you won’t be called to another challenge/)).toBeTruthy();
 
     await next(user);
-    expect(screen.getByText("Go into Room 2.4 now")).toBeTruthy();
+    expect(screen.getByText("Go into A2.1 now")).toBeTruthy();
     expect(screen.getByText(/or someone inside calls you/)).toBeTruthy();
 
     await user.press(screen.getByRole("button", { name: "Done" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("My queue as the first page of its tab (H38)", () => {
+  it("has the queues, the help and the way to My projects", async () => {
+    mockData = [entry(1, "waiting")];
+    const user = userEvent.setup();
+    await renderMobile(<Page />);
+    expect(screen.getByRole("header", { name: "My queue" })).toBeTruthy();
+    expect(screen.getByText("Challenge 1")).toBeTruthy();
+    expect(screen.queryByTestId("queue-close")).toBeNull();
+    await user.press(screen.getByRole("button", { name: "My Projects" }));
+    expect(mockPush).toHaveBeenCalledWith("/queue/projects");
+    await user.press(screen.getByRole("button", { name: "How the queue works" }));
+    expect(screen.getByRole("button", { name: "Next" })).toBeTruthy();
   });
 });
 
@@ -410,7 +439,7 @@ describe("queue reveal (H38, H28)", () => {
 
   it("opens over the whole display like the wallet, with its title in the content and a close circle", async () => {
     const controller = reveal(true);
-    await renderMobile(<QueueReveal reveal={controller} />);
+    await renderMobile(<Reveal reveal={controller} />);
     expect(screen.getByTestId("queue-reveal")).toBeTruthy();
     expect(screen.getByText("My queue")).toBeTruthy();
     await userEvent.setup().press(screen.getByTestId("queue-close"));
@@ -418,7 +447,7 @@ describe("queue reveal (H38, H28)", () => {
   });
 
   it("puts help then close on the right, with the title on the same row at the left", async () => {
-    await renderMobile(<QueueReveal reveal={reveal(true)} />);
+    await renderMobile(<Reveal reveal={reveal(true)} />);
     const flat = (id: string) =>
       StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>);
     const width = Dimensions.get("window").width;
@@ -445,7 +474,7 @@ describe("queue reveal (H38, H28)", () => {
     const opener = { x: openerX, y: 236, width: 44, height: 44 };
     await renderMobile(
       <SurfaceInsetsContext.Provider value={side}>
-        <QueueReveal reveal={{ ...reveal(true), origin: opener }} />
+        <Reveal reveal={{ ...reveal(true), origin: opener }} />
       </SurfaceInsetsContext.Provider>,
       { insets: { top: 0, ...side } },
     );
@@ -471,7 +500,7 @@ describe("queue reveal (H38, H28)", () => {
   });
 
   it("renders nothing while closed", async () => {
-    await renderMobile(<QueueReveal reveal={reveal(false)} />);
+    await renderMobile(<Reveal reveal={reveal(false)} />);
     expect(screen.queryByTestId("queue-reveal")).toBeNull();
   });
 });

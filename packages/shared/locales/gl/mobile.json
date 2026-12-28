@@ -170,6 +170,7 @@
   "scheduleRsvpAttending": "Asistirán",
   "scheduleDurationMinutes": "{minutes} min",
   "scheduleDurationHours": "{hours} h",
+  "queueTutorialFloor": "Andar 2",
   "queueNowAt": "Chámanvos sobre as {time}",
   "queueNowSoon": "Chamarémosvos moi pronto",
   "queueNowUnknown": "Chamarémosvos cando vos toque",

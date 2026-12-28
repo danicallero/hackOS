@@ -367,7 +367,8 @@ hidden destinations stay routable:
   directory to browse, opened directly with `?view=companies`; the direct tab is
   `app/(tabs)/diary/`, its own Stack for the native header and search) and
   **Account** are direct, with **My Projects** (tab key `queue`, labeled
-  **Projects** in the tab bar so it fits, H19/H20) always
+  **Projects** in the tab bar so it fits, H19/H20; it opens with My queue
+  [during the judging](./mobile/projects.md#what-the-tab-opens-with), H38) always
   added: every account in the event-access shell can open it before any queue
   entry, and the live queue status appears inside each project record, so five fit
   directly. Wallet

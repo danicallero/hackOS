@@ -24,6 +24,19 @@ above it only while invitations are pending, and the Gallery link sits below. Th
 view opens from the queue button over My Projects (`QueueReveal`), with its tutorial, pre-call
 notifications, SSE updates and polling.
 
+### What the tab opens with
+
+During the judging the tab opens with My queue, and a hammer in its bar pushes My Projects
+(`/queue/projects`), which then has a back button and no queue button. `ProjectTab`
+(`components/project-tab.tsx`) chooses the page with `opensWithQueue` (`lib/project-tab.ts`, H38): My queue while a
+team of the person is waiting with its place already shown and `judgingEndsAt` has not passed, or is
+called, in a room or presenting, even past that hour. So a person with no queue, one whose teams have all presented and
+a past edition get My Projects.
+
+It chooses each time the tab or the app opens, from what the device remembers and then from the
+server's answer, and never changes the page under the reader or closes a project being created. A person with queues
+sees neither page until the first answer, so the wrong title never flashes.
+
 ### Submission screen
 
 `/projects/:id` is the submission
@@ -179,7 +192,7 @@ refreshes when the tab regains focus and keeps its last response on the device
 (`cacheFirst`), shown under the quiet "Offline mode" line when the server does
 not answer; My Projects shares that cache entry.
 
-My queue is not a route: it opens out of its
+Outside the judging ([what the tab opens with](#what-the-tab-opens-with)) it opens out of its
 button in My Projects' bar over the whole display, exactly like the wallet (`RevealOverlay` in
 `components/reveal-overlay.tsx`, shared by `WalletReveal` and `QueueReveal`): a card grows from the
 button, and the page closes with the close circle, the system back on Android, or a pull down or
