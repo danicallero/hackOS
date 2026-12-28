@@ -252,16 +252,17 @@ it("every face in a list is one size (H55)", () => {
   });
 });
 
-function overlappedFaces(tree: ts.SourceFile) {
+function overlappedTiles(tree: ts.SourceFile) {
   const text = tree.getText();
-  return /<PersonAvatar\b/.test(text) && /marginLeft:[^,}\n]*-(OVERLAP|space|\d)/.test(text)
+  return /<(PersonAvatar|Logo)\b|MaskedView/.test(text) &&
+    /marginLeft:[^,}\n]*-(OVERLAP|overlap|space|\d)/.test(text)
     ? 1
     : 0;
 }
 
-it("overlapping faces are AvatarStack (H55)", () => {
-  expect(countIn(["app", "components"], overlappedFaces)).toEqual({
-    "components/avatar-stack.tsx": 1,
+it("overlapping faces and logos are cut by OverlapStack (H48, H55)", () => {
+  expect(countIn(["app", "components"], overlappedTiles)).toEqual({
+    "components/overlap-stack.tsx": 1,
   });
 });
 
@@ -506,12 +507,10 @@ function cardsByHand(tree: ts.SourceFile) {
 
 it("a card is Section (H55)", () => {
   expect(countIn(["app", "components"], cardsByHand)).toEqual({
-    // A dialog, the sign-in form, a hint over the dimmed page, a sticker of the album and a callout
-    // in running text.
+    // A dialog, the sign-in form, a hint over the dimmed page and a callout in running text.
     "components/alert-host.tsx": 1,
     "components/auth-ui.tsx": 1,
     "components/coach-mark.tsx": 1,
-    "components/company-album.tsx": 1,
     "components/markdown-text.tsx": 1,
     // Section itself and the tile of an icon on an empty state.
     "components/native-ui.tsx": 2,

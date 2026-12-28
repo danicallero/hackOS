@@ -46,7 +46,7 @@ import {
   isOfflineError,
   readPendingScans,
 } from "@/lib/diary-pending";
-import { filterCompanies, type SponsorCollection } from "@/lib/diary-sponsors";
+import { collectionStep, filterCompanies, type SponsorCollection } from "@/lib/diary-sponsors";
 import { filterDiaryEntries } from "@/lib/directory";
 import { formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
@@ -110,7 +110,6 @@ export function DiaryScreen() {
   );
   const companyId = useRef<number | null>(null);
   const { me } = useMeContext();
-  const [highlightId, setHighlightId] = useState<number | null>(null);
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
   const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
   const requestId = useRef(0);
@@ -278,13 +277,16 @@ export function DiaryScreen() {
         void loadCollection();
         celebrations.current += 1;
         companyId.current = entry.sponsor.enterpriseId;
-        setCompanyCelebration({ key: celebrations.current, sponsor: entry.sponsor });
+        setCompanyCelebration({
+          key: celebrations.current,
+          sponsor: entry.sponsor,
+          step: collectionStep(collection, entry.sponsor.enterpriseId),
+        });
         return;
       }
       if (fromQr) setInput(null);
       if (entry.kind === "sponsor") {
         setSection("companies");
-        setHighlightId(entry.sponsor?.enterpriseId ?? null);
         await loadCollection();
         scrollToTop();
       } else {
@@ -568,10 +570,7 @@ export function DiaryScreen() {
           collection.items.length > 0 && companies.length === 0 ? (
             nothingFound
           ) : (
-            <CompanyAlbum
-              collection={{ ...collection, items: companies }}
-              highlightId={highlightId}
-            />
+            <CompanyAlbum collection={{ ...collection, items: companies }} />
           )
         ) : (
           <RequestFeedback

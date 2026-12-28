@@ -1,16 +1,13 @@
 import { Link } from "expo-router";
-import { useEffect, useRef } from "react";
-import { Animated, Easing, Text, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import { type ReactNode, useEffect } from "react";
+import { Text, View } from "react-native";
+import { AlbumCount } from "@/components/album-count";
 import { Logo } from "@/components/company-logo";
 import { FavouriteStar } from "@/components/favourite-star";
+import { useInk } from "@/components/form-ink";
 import { EmptyState } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import {
-  collectionProgress,
-  type SponsorCollection,
-  type SponsorCollectionItem,
-} from "@/lib/diary-sponsors";
+import type { SponsorCollection, SponsorCollectionItem } from "@/lib/diary-sponsors";
 import { useLocale } from "@/lib/i18n";
 import { seedCompanies } from "@/lib/profile-seed";
 import { colors, radius, type } from "@/theme";
@@ -21,13 +18,7 @@ const MAX_COLUMNS = 6;
 const GRID_GAP = 12;
 
 /** #935. */
-export function CompanyAlbum({
-  collection,
-  highlightId,
-}: {
-  collection: SponsorCollection;
-  highlightId: number | null;
-}) {
+export function CompanyAlbum({ collection }: { collection: SponsorCollection }) {
   const { t } = useLocale();
   const readable = useParticipantLayout("grid");
   // A company's page opens on its logo and name (H44, #935), from memory only.
@@ -57,92 +48,13 @@ export function CompanyAlbum({
   const size = Math.max(64, Math.min(88, Math.floor(cell) - 12));
   return (
     <View style={{ gap: 20 }}>
-      <AlbumProgress collected={collection.collected} total={collection.total} />
+      <AlbumCount collected={collection.collected} total={collection.total} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 20 }}>
         {collection.items.map((item) => (
           <View key={item.enterpriseId} style={{ width: `${100 / columns}%` }}>
-            <CompanyBadge item={item} size={size} celebrate={item.enterpriseId === highlightId} />
+            <CompanyBadge item={item} size={size} />
           </View>
         ))}
-      </View>
-    </View>
-  );
-}
-
-export function AlbumProgress({ collected, total }: { collected: number; total: number }) {
-  const { t } = useLocale();
-  const size = 76;
-  const stroke = 8;
-  const ringRadius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * ringRadius;
-  const progress = collectionProgress({ collected, total });
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={t("diaryCompaniesProgress", {
-        collected: String(collected),
-        total: String(total),
-      })}
-      accessibilityValue={{ min: 0, max: total, now: collected }}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flexDirection: "row",
-        gap: 16,
-        padding: 16,
-      }}
-    >
-      <View style={{ alignItems: "center", height: size, justifyContent: "center", width: size }}>
-        <Svg width={size} height={size} style={{ position: "absolute" }}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={ringRadius}
-            stroke={colors.elevatedSurface as string}
-            strokeWidth={stroke}
-            fill="none"
-          />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={ringRadius}
-            stroke={colors.accent as string}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={circumference * (1 - progress)}
-            fill="none"
-            rotation={-90}
-            origin={`${size / 2}, ${size / 2}`}
-          />
-        </Svg>
-        <Text style={{ color: colors.label, fontSize: type.subhead.fontSize, fontWeight: "700" }}>
-          {Math.round(progress * 100)}%
-        </Text>
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          dynamicTypeRamp="title1"
-          style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
-        >
-          {collected}
-          <Text
-            dynamicTypeRamp="title3"
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.title3.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {` / ${total}`}
-          </Text>
-        </Text>
-        <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
-          {t("diaryCompaniesCollected")}
-        </Text>
       </View>
     </View>
   );
@@ -153,14 +65,16 @@ export function Medallion({
   item,
   size,
   collected,
+  art,
 }: {
   item: SponsorCollectionItem;
   size: number;
   collected: boolean;
+  art?: ReactNode;
 }) {
   return (
     <View style={{ height: size, width: size }}>
-      <Logo profile={item} size={size} flat muted={!collected} />
+      <Logo profile={item} size={size} flat muted={!collected} art={art} />
       {collected && item.entry?.starred ? (
         <View
           style={{
@@ -183,65 +97,22 @@ export function Medallion({
   );
 }
 
-function CompanyBadge({
-  item,
-  size,
-  celebrate,
-}: {
-  item: SponsorCollectionItem;
-  size: number;
-  celebrate: boolean;
-}) {
+function CompanyBadge({ item, size }: { item: SponsorCollectionItem; size: number }) {
   const { t } = useLocale();
+  const ink = useInk();
   const collected = item.entry !== null;
-  const scale = useRef(new Animated.Value(1)).current;
-  const halo = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!celebrate) return;
-    scale.setValue(0.4);
-    halo.setValue(1);
-    Animated.parallel([
-      Animated.spring(scale, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }),
-      Animated.timing(halo, {
-        toValue: 0,
-        duration: 1800,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [celebrate, halo, scale]);
 
   const content = (
     <View style={{ alignItems: "center", gap: 8 }}>
-      <View style={{ alignItems: "center", justifyContent: "center" }}>
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            borderColor: colors.accent,
-            borderRadius: size,
-            borderWidth: 4,
-            height: size + 16,
-            opacity: halo,
-            position: "absolute",
-            transform: [{ scale: Animated.add(1.35, Animated.multiply(halo, -0.35)) }],
-            width: size + 16,
-          }}
-        />
-        {/* The zoom source is a plain, untransformed view: iOS snapshots it, and an animated
-            transform on the source itself breaks the open and dismiss zoom. */}
-        <Link.AppleZoom>
-          <View style={{ height: size, width: size }}>
-            <Animated.View style={{ transform: [{ scale }] }}>
-              <Medallion item={item} size={size} collected={collected} />
-            </Animated.View>
-          </View>
-        </Link.AppleZoom>
-      </View>
+      <Link.AppleZoom>
+        <View collapsable={false} style={{ height: size, width: size }}>
+          <Medallion item={item} size={size} collected={collected} />
+        </View>
+      </Link.AppleZoom>
       <Text
         numberOfLines={2}
         style={{
-          color: collected ? colors.label : colors.secondaryLabel,
+          color: collected ? ink.label : ink.secondaryLabel,
           fontSize: type.footnote.fontSize,
           fontWeight: collected ? "600" : "500",
           lineHeight: type.footnote.lineHeight,

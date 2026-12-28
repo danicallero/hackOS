@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
+import { OverlapStack } from "@/components/overlap-stack";
 import { PersonAvatar } from "@/components/person-avatar";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 export interface StackPerson {
   userId: number;
@@ -9,7 +10,6 @@ export interface StackPerson {
 }
 
 const SIZE = 24;
-const OVERLAP = space.sm;
 
 /** H55: overlapping faces. */
 export function AvatarStack({
@@ -33,26 +33,17 @@ export function AvatarStack({
       accessibilityLabel={label}
       style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
     >
-      <View style={{ flexDirection: "row" }}>
-        {shown.map((person, index) => (
-          <View
+      <OverlapStack size={SIZE} corner={SIZE / 2} overlap={space.xxs}>
+        {shown.map((person) => (
+          <PersonAvatar
             key={person.userId}
-            style={{
-              borderColor: colors.background,
-              borderRadius: radius.full,
-              borderWidth: 2,
-              marginLeft: index === 0 ? 0 : -OVERLAP,
-            }}
-          >
-            <PersonAvatar
-              userId={person.userId}
-              size={SIZE}
-              name={person.name}
-              uri={person.photoUrl}
-            />
-          </View>
+            userId={person.userId}
+            size={SIZE}
+            name={person.name}
+            uri={person.photoUrl}
+          />
         ))}
-      </View>
+      </OverlapStack>
       {written ? (
         <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
           {written}

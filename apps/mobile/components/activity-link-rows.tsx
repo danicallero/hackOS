@@ -6,6 +6,7 @@ import { PageRow, PageSection, RowList } from "@/components/page-section";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
+import { useOpenFromSheet } from "@/lib/use-open-from-sheet";
 import { colors } from "@/theme/colors";
 
 export interface ActivityLink extends LocalizedPlace {
@@ -25,6 +26,7 @@ export function ActivityLinkSection({ title, items }: { title: string; items: Ac
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const [all, setAll] = useState(false);
+  const openFromSheet = useOpenFromSheet(() => setAll(false));
   if (items.length === 0) return null;
   const now = Date.now();
   const startOf = (item: ActivityLink) => new Date(item.startsAt).getTime();
@@ -47,11 +49,7 @@ export function ActivityLinkSection({ title, items }: { title: string; items: Ac
           .filter(Boolean)
           .join(", ")}
         subtitleColor={live ? colors.label : undefined}
-        onPress={() => {
-          // The sheet goes first, so the detail is not pushed over it.
-          if (inSheet) router.back();
-          router.push(`/schedule/${item.id}`);
-        }}
+        onPress={() => (inSheet ? openFromSheet : router.push)(`/schedule/${item.id}`)}
       />
     );
   };
