@@ -118,7 +118,7 @@
   "accountDeleteVerificationBody": "Te enviamos un código de 6 dígitos a tu correo.",
   "accountDeleteVerificationCodeLabel": "Código de seguridad",
   "accountDeleteResendCode": "Reenviar código",
-  "accountDeleteResendIn": "Reenviar código en {seconds}s",
+  "accountDeleteResendIn": "Reenviar código en {seconds} s",
   "accountDeleteWarning": "No se puede deshacer.",
   "accountDeleteAction": "Eliminar mi cuenta para siempre",
   "accountRemovalLoadError": "No se pudo comprobar tu cuenta. Revisa la conexión e inténtalo de nuevo.",

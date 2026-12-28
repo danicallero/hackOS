@@ -17,17 +17,17 @@ class LiveUpdateCountdownsTest {
     )
 
   @Test
-  fun leavesTheHeadlineAtZeroWithItsWords() {
+  fun stopsTheHeadlineAtZero() {
     assertEquals(
-      Ending(later, R.id.lu_headline_timer, "Quedan 00:00"),
+      Ending(later, R.id.lu_headline_timer),
       ending(LiveUpdateCard(header = "h", headline = "Quedan {time}", detail = "Sigue siendo un borrador")),
     )
   }
 
   @Test
-  fun leavesTheDetailAtZeroWithItsWords() {
+  fun stopsTheDetailAtZero() {
     assertEquals(
-      Ending(later, R.id.lu_detail_timer, "Starts in 00:00"),
+      Ending(later, R.id.lu_detail_timer),
       ending(LiveUpdateCard(header = "h", headline = "Opening ceremony", detail = "Starts in {time}")),
     )
   }
@@ -40,6 +40,13 @@ class LiveUpdateCountdownsTest {
     assertNull(ending(null))
     // The time since the call counts up and never ends.
     assertNull(ending(LiveUpdateCard(header = "h", headerTrailing = "{time} ago", headline = "Go to Room B")))
+  }
+
+  @Test
+  fun keepsTheWordsOutOfTheTimeAndItsColor() {
+    assertEquals(Pair("Quedan\u00A0", ""), LiveUpdateCardViews.words("Quedan {time}"))
+    assertEquals(Pair("", "\u00A0left"), LiveUpdateCardViews.words("{time} left"))
+    assertEquals(Pair("Starts in\u00A0", ""), LiveUpdateCardViews.words("Starts in {time}"))
   }
 
   @Test

@@ -21,8 +21,9 @@ import type { DesiredActivity } from "./model";
 /**
  * DEVELOPMENT ONLY (#966): `hackos://dev/live-activity?sample=<name>` shows sample Live Activities
  * without a backend. Only reachable through `app/+native-intent.tsx` behind `__DEV__`. `-starting`
- * samples turn live on their own after a minute (H25, H59); `-long` ones are the layout worst
- * cases; `-es` and `-gl` at the end pick the language of the labels; `end` removes them.
+ * samples turn live on their own after a minute (H25, H59) and `staff-started` at once; `-long`
+ * ones are the layout worst cases; `-es` and `-gl` at the end pick the language of the labels;
+ * `end` removes them.
  */
 const MINUTE = 60_000;
 
@@ -33,8 +34,6 @@ type QueueSample = Pick<QueueLiveProps, "phase" | "position" | "etaMinutes" | "q
   letIn?: boolean;
   otherQueues?: number;
 };
-
-const ROOM: Record<Language, string> = { en: "Room B", es: "Sala B", gl: "Sala B" };
 
 function queue(
   language: Language,
@@ -52,11 +51,11 @@ function queue(
       challengeTitle: long
         ? "Best use of open government data for civic engagement"
         : "Best use of open data",
-      roomName: called ? (long ? "Auditorium Ramón Piñeiro" : ROOM[language]) : null,
+      roomName: called ? (long ? "Auditorium Ramón Piñeiro" : "A2.1") : null,
       roomLocation: called
         ? long
-          ? "Faculty of Computer Science, floor 2, east wing"
-          : "Floor 1, east wing"
+          ? "Facultad de Informática, planta 2, ala este"
+          : "Planta 2"
         : null,
       calledAt:
         calledMinutesAgo === undefined
@@ -75,13 +74,15 @@ type StaffSample = {
   phase: ActivityLiveProps["phase"];
   meal: boolean;
   startsIn?: number;
+  /** Live, before the event has a number of accredited people. */
+  uncounted?: boolean;
   endsIn?: number;
   long?: boolean;
 };
 
 function staff(
   language: Language,
-  { phase, meal, startsIn = 18 * MINUTE, endsIn, long = false }: StaffSample,
+  { phase, meal, startsIn = 18 * MINUTE, endsIn, long = false, uncounted = false }: StaffSample,
 ): DesiredActivity {
   const now = Date.now();
   const start = phase === "upcoming" ? now + startsIn : now - 25 * MINUTE;
@@ -90,7 +91,7 @@ function staff(
     endsIn === undefined ? start + (startsIn < MINUTE * 2 ? 65 : 90) * MINUTE : now + endsIn,
   ).toISOString();
   const live = phase === "live";
-  const accredited = live ? (long ? 1380 : 180) : null;
+  const accredited = live && !uncounted ? (long ? 1380 : 180) : null;
   const id = meal ? 7 : 8;
   return {
     kind: "activity",
@@ -106,14 +107,14 @@ function staff(
           ? "Lunch"
           : "Opening ceremony",
       category: meal ? "meal" : "ceremony",
-      location: long ? "Faculty of Computer Science main hall" : meal ? "Cafeteria" : "Main hall",
+      location: long ? "Facultad de Informática, planta 2" : meal ? "Cafetería" : "A2.1",
       startsAt,
       endsAt,
       scanned: live ? (long ? 1142 : 142) : 0,
       accredited,
       scanUrl: `hackos://scan?activity=${id}`,
       url: `hackos://scan?activity=${id}`,
-      labels: activityLiveLabels(language, { startsAt, endsAt, accredited }, deviceTimeZone()),
+      labels: activityLiveLabels(language, { startsAt, accredited }, deviceTimeZone()),
       updatedAt: new Date(now).toISOString(),
     },
   };
@@ -144,7 +145,9 @@ const STAFF_SAMPLES: Record<string, StaffSample> = {
   "staff-upcoming": { phase: "upcoming", meal: true },
   "staff-live": { phase: "live", meal: true },
   "staff-live-other": { phase: "live", meal: false },
+  "staff-live-uncounted": { phase: "live", meal: true, uncounted: true },
   "staff-starting": { phase: "upcoming", meal: true, startsIn: MINUTE },
+  "staff-started": { phase: "upcoming", meal: true, startsIn: 2_000 },
   "staff-upcoming-long": {
     phase: "upcoming",
     meal: false,
@@ -215,11 +218,9 @@ function attendee(
       kind: "attendee_activity",
       phase,
       scheduleId: 21,
-      name: long
-        ? "Intro to Rust for embedded systems and microcontrollers"
-        : "Intro to Rust workshop",
+      name: long ? "Introduction to embedded Rust with Patatas Cuánticas SL" : "Intro to Rust",
       category: "workshop",
-      location: long ? "Faculty of Computer Science, lab 0.2" : "Room A2",
+      location: long ? "Facultad de Informática, planta 2" : "A2.1",
       startsAt,
       endsAt: new Date(start + (startsIn < MINUTE * 2 ? 35 : 60) * MINUTE).toISOString(),
       url: "hackos://schedule/21",
@@ -287,7 +288,7 @@ function accreditation(language: Language, long = false): DesiredActivity {
       endsAt: new Date(now + 47 * MINUTE).toISOString(),
       scanUrl: "hackos://scan",
       url: "hackos://scan",
-      labels: accreditationLiveLabels(language, { eligible, recentArrivals }),
+      labels: accreditationLiveLabels(language, eligible),
       rank: 0,
       updatedAt: new Date(now).toISOString(),
     },
@@ -296,6 +297,7 @@ function accreditation(language: Language, long = false): DesiredActivity {
 
 const KIND_SAMPLES: Record<string, Sample> = {
   "attendee-upcoming": (language) => [attendee(language, "upcoming")],
+  "attendee-upcoming-hours": (language) => [attendee(language, "upcoming", 160 * MINUTE)],
   "attendee-live": (language) => [attendee(language, "live")],
   "attendee-upcoming-soon": (language) => [attendee(language, "upcoming", 4 * MINUTE)],
   "attendee-starting": (language) => [attendee(language, "upcoming", MINUTE)],

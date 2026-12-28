@@ -1,4 +1,4 @@
-import { Image, Text } from "@expo/ui/swift-ui";
+import { Text } from "@expo/ui/swift-ui";
 import type { DeadlineLiveProps } from "@hackos/shared/live-activities";
 import { LIVE_ACTIVITY_WIDGET_NAMES } from "@hackos/shared/live-activities";
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
@@ -25,55 +25,50 @@ export const DeadlineActivityLayout = withLiveActivityKit(
     const symbol = submitted ? "checkmark.circle.fill" : "tray.and.arrow.up.fill";
     const islandTone = kit.island[submitted ? "green" : closing ? "red" : "blue"];
 
-    const card = (
-      tones: typeof kit.island | null,
-      modifiers: typeof kit.bannerMods,
-      watch = false,
-    ) => {
-      const size = watch ? 22 : 26;
-      const detailSize = watch ? 13 : 15;
+    const draft = props.submission === "draft";
+    const card = (tones: typeof kit.island | null, modifiers: typeof kit.bannerMods) => {
       const urgent = closing ? (tones?.red ?? null) : null;
-      const left = kit.countdown(props.endsAt, { size, weight: "bold", color: urgent });
+      const accent = urgent ?? tones?.blue ?? null;
+      const left = kit.countdown(props.endsAt, { size: 26, weight: "bold", color: accent });
       return kit.sentenceCard(
         {
           top: kit.small(labels.title),
           big: submitted
-            ? kit.big(labels.submitted, tones?.green ?? null, size)
+            ? kit.big(labels.submitted, tones?.green ?? null)
             : kit.around(labels.timeLeft ?? `${labels.closesIn} {time}`, left, {
-                size,
+                size: 26,
                 weight: "bold",
                 color: kit.colorMods(urgent),
-                inset: 3,
               }),
           detail: submitted
-            ? kit.countdownLine(labels.closesIn, props.endsAt, detailSize)
-            : props.submission === "draft"
-              ? kit.line(
-                  labels.notSubmitted,
-                  closing ? null : (tones?.amber ?? null),
-                  1,
-                  detailSize,
-                )
+            ? kit.countdownLine(`${labels.closesIn} {time}`, props.endsAt, accent)
+            : draft
+              ? kit.line(labels.notSubmitted, closing ? null : (tones?.amber ?? null))
               : null,
-          bar:
-            submitted || watch
-              ? null
-              : kit.timeBar(props.startsAt, props.endsAt, urgent ?? tones?.blue ?? null),
+          bar: submitted ? null : kit.timeBar(props.startsAt, props.endsAt, accent),
         },
         modifiers,
       );
     };
+    const watch = (color: string | null) => (reduced ? null : color);
 
-    const glyph = (size: number) => <Image systemName={symbol} color={islandTone} size={size} />;
+    const glyph = (size: number) => kit.glyph(symbol, size, islandTone);
     return kit.capped({
       banner: card(reduced ? null : kit.lock, kit.bannerMods),
-      bannerSmall: card(reduced ? null : kit.island, kit.watchMods, true),
+      bannerSmall: kit.watchCard({
+        title: labels.titleShort ?? labels.title,
+        status: submitted ? labels.submitted : draft ? (labels.draft ?? labels.notSubmitted) : null,
+        statusColor: watch(submitted ? kit.island.green : closing ? null : kit.island.amber),
+        time: kit.watchTime(props.endsAt, watch(closing ? kit.island.red : kit.island.blue)),
+        symbol,
+        color: watch(islandTone),
+        progress: { from: props.startsAt, to: props.endsAt },
+      }),
       compactLeading: glyph(15),
-      compactTrailing: kit.countdown(props.endsAt, {
-        size: 12,
-        form: "short",
-        color: closing ? kit.island.red : null,
-      }) ?? <Text> </Text>,
+      compactTrailing: kit.islandCountdown(
+        props.endsAt,
+        closing ? kit.island.red : kit.island.blue,
+      ),
       minimal: glyph(20),
       expandedLeading: kit.islandSide(glyph(18), "leading"),
       expandedTrailing: <Text> </Text>,

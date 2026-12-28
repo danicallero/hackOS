@@ -4,8 +4,6 @@ import {
   activityLiveLabels,
   attendeeActivityLiveLabels,
   LIVE_ETA_MAX_MINUTES,
-  LIVE_TIME_SLOT,
-  liveDuration,
   type QueueLiveCopyState,
   queueLiveLabels,
   queueWaitText,
@@ -65,8 +63,10 @@ describe("queueLiveLabels (H38)", () => {
 });
 
 describe("queueWaitText (H38)", () => {
+  // The thin space before a unit is `duration.test.ts`'s.
+  const plain = (text: string | null) => text?.replaceAll("\u2009", " ") ?? null;
   const text = (language: Language, etaMinutes: number | null) =>
-    queueWaitText({ etaMinutes, labels: queueLiveLabels(language, waiting(3)) });
+    plain(queueWaitText({ etaMinutes, labels: queueLiveLabels(language, waiting(3)) }));
 
   it("agrees with the unit it counts in", () => {
     expect([text("es", 34), text("es", 120), text("es", 154)]).toEqual([
@@ -88,52 +88,57 @@ describe("queueWaitText (H38)", () => {
   it("invents no copy for an older server", () => {
     const labels = { position: "Posición", minutes: "min", goTo: "Ve a", inRoom: "En sala" };
     const older = { ...labels, wait: "Espera", moreQueues: null };
-    expect(queueWaitText({ etaMinutes: 12, labels: older })).toBe("~12 min");
+    expect(plain(queueWaitText({ etaMinutes: 12, labels: older }))).toBe("~12 min");
     expect(queueWaitText({ etaMinutes: null, labels: older })).toBeNull();
-  });
-
-  it("writes a duration without empty parts", () => {
-    expect([1, 60, 61].map(liveDuration)).toEqual(["1 min", "1 h", "1 h 1 min"]);
   });
 });
 
 describe("activity labels", () => {
-  const at = (startsAt: string, endsAt: string, accredited: number | null = null) =>
-    (["en", "es", "gl"] as const).map((language) => {
-      const labels = activityLiveLabels(
-        language,
-        { startsAt, endsAt, accredited },
+  const LANGUAGES = ["en", "es", "gl"] as const;
+  const startsAt = "2026-10-11T11:00:00Z";
+  const staff = (accredited: number | null) =>
+    LANGUAGES.map((language) =>
+      activityLiveLabels(language, { startsAt, accredited }, "Europe/Madrid"),
+    );
+
+  it("gives the start on the event's clock, the same to staff and attendees (H45, H47)", () => {
+    for (const [index, labels] of staff(null).entries()) {
+      const { now: _now, ...attendee } = attendeeActivityLiveLabels(
+        LANGUAGES[index]!,
+        startsAt,
         "Europe/Madrid",
       );
-      return [labels.startsAt, labels.until, labels.ofPeople];
-    });
+      expect(labels).toMatchObject(attendee);
+      expect(labels.startTime).toBe("13:00");
+    }
+  });
 
-  it("gives the hours on the event's clock, one o'clock in the singular (H45, H47)", () => {
-    expect(at("2026-10-11T11:00:00Z", "2026-10-11T12:30:00Z")).toEqual([
-      ["Starts at 13:00", "Until 14:30", null],
-      ["Empieza a las 13:00", "Hasta las 14:30", null],
-      ["Comeza ás 13:00", "Ata as 14:30", null],
+  it("words the time around the countdown (H25)", () => {
+    const words = staff(null).map(({ timeLeft, startsInShort }) => [timeLeft, startsInShort]);
+    expect(words).toEqual([
+      ["{time} left", "In {time}"],
+      ["Quedan {time}", "En {time}"],
+      ["Quedan {time}", "En {time}"],
     ]);
-    expect(at("2026-10-10T23:00:00Z", "2026-10-10T23:30:00Z").slice(1)).toEqual([
-      ["Empieza a la 01:00", "Hasta la 01:30", null],
-      ["Comeza á 01:00", "Ata a 01:30", null],
-    ]);
-    expect(attendeeActivityLiveLabels("en", "2026-10-11T16:00:00Z", "Europe/Madrid")).toMatchObject(
-      { startTime: "18:00" },
-    );
   });
 
   it("counts people in the plural, and nobody not at all (H24, H25)", () => {
-    const people = (accredited: number) =>
-      at("2026-10-11T11:00:00Z", "2026-10-11T12:30:00Z", accredited).map((labels) => labels[2]);
+    const people = (accredited: number) => staff(accredited).map((labels) => labels.ofPeople);
     expect(people(180)).toEqual(["of 180 people", "de 180 personas", "de 180 persoas"]);
     expect(people(1)).toEqual(["of 1 person", "de 1 persona", "de 1 persoa"]);
     expect(people(0)).toEqual([null, null, null]);
+    const short = [180, 0].map((total) => staff(total).map((labels) => labels.ofTotal));
+    expect(short).toEqual([
+      ["of 180", "de 180", "de 180"],
+      [null, null, null],
+    ]);
   });
 
-  it("words the pace of the desk (H22)", () => {
-    const labels = accreditationLiveLabels("en", { eligible: 600, recentArrivals: 18 });
-    expect(labels).toMatchObject({ ofPeople: "of 600 people", pace: "18 in the last 10 min" });
-    expect(JSON.stringify(labels)).not.toContain(LIVE_TIME_SLOT);
+  it("says of how many, and the time left, at the desk (H22)", () => {
+    expect(accreditationLiveLabels("en", 600)).toMatchObject({
+      ofPeople: "of 600 people",
+      ofTotal: "of 600",
+      timeLeft: "{time} left",
+    });
   });
 });

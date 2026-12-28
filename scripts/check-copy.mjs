@@ -19,6 +19,27 @@ const CAP_KEY_RE = /\b[a-z][a-z_]{2,}:[a-z][a-z_]{2,}\b/;
 const MIDDOT = "\u00b7";
 // The code says "enterprise"; people read "company". Identifiers and paths are not matched.
 const ENTERPRISE_RE = /(?<![\w./:{-])enterprises?(?![\w/}]|[.:-]\w)/i;
+// #966: a time is written "2 h 40 min": a space before the unit, and "min", never "m".
+const GLUED_UNIT = "(?:h|min|m|s|d)(?![\\p{L}\\d_-])";
+const GLUED_UNIT_RE = new RegExp(
+  `(?:\\{\\w+\\}|\\d)${GLUED_UNIT}|\\{\\w*min\\w*\\} m(?!\\p{L})`,
+  "iu",
+);
+const LEADING_UNIT_RE = new RegExp(`^${GLUED_UNIT}`, "u");
+/** `${hours}h`, `{hours}h`; styles and the commands of an SVG path do need the unit glued on. */
+function gluesUnit(node) {
+  if (!LEADING_UNIT_RE.test(node.text)) return false;
+  if (ts.isJsxText(node)) {
+    const siblings = node.parent.children;
+    return ts.isJsxExpression(siblings[siblings.indexOf(node) - 1] ?? node);
+  }
+  if (ts.isTemplateMiddle(node)) return node.text !== "h";
+  if (!ts.isTemplateTail(node)) return false;
+  const property = node.parent.parent.parent;
+  return !(
+    ts.isPropertyAssignment(property) && /^(?:--|animation|transition)/.test(property.name.text)
+  );
+}
 const SQL_RE = /\b(?:SELECT|FROM|JOIN|INSERT|UPDATE|DELETE|WHERE|WITH|AND|ON)\b/;
 /** The API reference describes fields such as `enterpriseId` to developers. */
 function isApiReference(file, node) {
@@ -139,6 +160,11 @@ for (const ns of NAMESPACES) {
     for (const [locale, text] of Object.entries(values)) {
       if (text.includes(MIDDOT)) {
         failures.push(`${ns}/${key}.${locale} joins text with a middot: ${JSON.stringify(text)}`);
+      }
+      if (GLUED_UNIT_RE.test(text)) {
+        failures.push(
+          `${ns}/${key}.${locale} glues a unit to its number; write "2 h 40 min": ${JSON.stringify(text)}`,
+        );
       }
       if (ENTERPRISE_RE.test(text)) {
         failures.push(
@@ -414,6 +440,9 @@ for (const dir of COPY_ROOTS) {
         const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
         if (node.text.includes(MIDDOT) || node.text.includes("&middot;")) {
           failures.push(`${file}:${line}: joins text with a middot; use commas or layout`);
+        }
+        if (gluesUnit(node)) {
+          failures.push(`${file}:${line}: glues a unit to its number; write "2 h 40 min"`);
         }
         if (
           ENTERPRISE_RE.test(node.text) &&

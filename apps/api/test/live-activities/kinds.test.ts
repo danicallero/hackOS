@@ -179,6 +179,49 @@ describe("attendee activity (H59)", () => {
   });
 });
 
+describe("one card per schedule item (H25, H59)", () => {
+  async function cards(userId: number) {
+    const { activities, attendeeActivities } = await mine(userId);
+    return [...activities, ...attendeeActivities].map((card) => card.kind);
+  }
+
+  it("gives whoever can scan it the staff card, and everyone else the attendees' one", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
+    const attendee = await createUser();
+    const helper = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
+    await createScannableActivity({ forAttendees: true });
+    await allowLiveActivities();
+
+    expect(await cards(staff)).toEqual(["activity"]);
+    expect(await cards(attendee)).toEqual(["attendee_activity"]);
+    // Staff who cannot scan activities are part of the audience (H8).
+    expect(await cards(helper)).toEqual(["attendee_activity"]);
+
+    await scheduleItem({ title: "Nothing to scan" });
+    expect((await cards(staff)).sort()).toEqual(["activity", "attendee_activity"]);
+  });
+
+  it("keeps the attendees' card when the staff one is not offered to the person", async () => {
+    const pool = await db();
+    const optedOut = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
+    const staff = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
+    await createScannableActivity({ forAttendees: true });
+    const roleId = await allowLiveActivities();
+    await pool.query(
+      `INSERT INTO live_activity_kind_opt_outs (user_id, kind) VALUES ($1, 'activity')`,
+      [optedOut],
+    );
+    expect(await cards(optedOut)).toEqual(["attendee_activity"]);
+    expect(await cards(staff)).toEqual(["activity"]);
+
+    await pool.query(
+      `DELETE FROM live_activity_kind_roles WHERE kind = 'activity' AND role_id = $1`,
+      [roleId],
+    );
+    expect(await cards(staff)).toEqual(["attendee_activity"]);
+  });
+});
+
 describe("configured lead time (H25, H26, H59)", () => {
   async function setLead(minutes: number | null) {
     const pool = await db();

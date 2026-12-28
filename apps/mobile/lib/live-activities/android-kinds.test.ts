@@ -51,7 +51,7 @@ function attendee(overrides: Partial<AttendeeActivityLiveProps> = {}): AttendeeA
     scheduleId: 21,
     name: "Intro to Rust",
     category: "workshop",
-    location: "Room A2",
+    location: "A2.1",
     startsAt: iso(NOW + 12 * MIN),
     endsAt: iso(NOW + 72 * MIN),
     url: "hackos://schedule/21",
@@ -89,10 +89,7 @@ function accreditation(overrides: Partial<AccreditationLiveProps> = {}): Accredi
     endsAt: iso(NOW + 47 * MIN),
     scanUrl: "hackos://scan",
     url: "hackos://scan",
-    labels: accreditationLiveLabels("en", {
-      eligible: overrides.eligible ?? 600,
-      recentArrivals: 23,
-    }),
+    labels: accreditationLiveLabels("en", overrides.eligible ?? 600),
     updatedAt: iso(NOW),
     ...overrides,
   };
@@ -104,13 +101,13 @@ const spec = (props: Parameters<typeof toLiveUpdateSpec>[0], previous: string | 
 describe("attendee activity (H59)", () => {
   it("gives the time on the event's clock, not the phone's (H45, H47)", () => {
     setEventTimeZone("Pacific/Kiritimati");
-    expect(spec(attendee()).text).toBe("Room A2, 02:12");
+    expect(spec(attendee()).text).toBe("A2.1, 02:12");
     setEventTimeZone(null);
   });
 
   it("leads with the name and counts down to the start", () => {
     const result = spec(attendee());
-    const where = `Room A2, ${hhmm(NOW + 12 * MIN)}`;
+    const where = `A2.1, ${hhmm(NOW + 12 * MIN)}`;
     expect(result).toMatchObject({
       id: "schedule:21",
       title: "Intro to Rust",
@@ -251,15 +248,14 @@ describe("submission deadline (H19, H20)", () => {
 });
 
 describe("accreditation desk (H22, H24)", () => {
-  it("leads with the people accredited, of how many, the pace, and offers Scan", () => {
-    const result = spec(accreditation());
-    expect(result).toMatchObject({
+  it("leads with the people accredited, of how many, the time left, and offers Scan", () => {
+    expect(spec(accreditation())).toMatchObject({
       id: "accreditation",
       title: "412 of 600 people",
       emphasis: "412",
-      text: "23 in the last 10 min",
-      subText: "Accreditation",
+      text: "Accreditation",
       shortCriticalText: "412/600",
+      countdownTo: NOW + 47 * MIN,
       icon: "badge",
       tone: "accent",
       url: "hackos://scan",
@@ -269,29 +265,25 @@ describe("accreditation desk (H22, H24)", () => {
         header: "Accreditation",
         headline: "412",
         unit: "of 600 people",
-        detail: "23 in the last 10 min",
+        detail: "{time} left",
       },
     });
-    // A count in the chip: no `when` to displace it.
-    expect(result.countdownTo ?? null).toBeNull();
-    expect(result.countUpFrom ?? null).toBeNull();
   });
 
   it("omits anything whose label is missing, and reads an older server's", () => {
     const bare = spec(accreditation({ labels: {} as AccreditationLiveProps["labels"] }));
     expect(bare.title).toBe("412/600");
-    expect(bare.text).toBeNull();
-    expect(bare.subText).toBeNull();
+    expect(bare.card).toMatchObject({ unit: null, detail: null });
     expect(bare.action).toBeNull();
 
     const {
       ofPeople: _ofPeople,
-      pace: _pace,
+      timeLeft: _timeLeft,
       ...older
-    } = accreditationLiveLabels("en", { eligible: 600, recentArrivals: 23 });
+    } = accreditationLiveLabels("en", 600);
     expect(spec(accreditation({ labels: older }))).toMatchObject({
       title: "412/600 accredited",
-      text: "+23 last 10 min",
+      card: { headline: "412/600", unit: "accredited", detail: null },
     });
   });
 
@@ -303,10 +295,9 @@ describe("accreditation desk (H22, H24)", () => {
   });
 
   it("localizes", () => {
-    const labels = accreditationLiveLabels("es", { eligible: 600, recentArrivals: 23 });
-    const result = spec(accreditation({ labels }));
+    const result = spec(accreditation({ labels: accreditationLiveLabels("es", 600) }));
     expect(result.title).toBe("412 de 600 personas");
-    expect(result.text).toBe("23 en los últimos 10 min");
+    expect(result.card?.detail).toBe("Quedan {time}");
     expect(result.action?.label).toBe("Escanear");
   });
 });

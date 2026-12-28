@@ -1,11 +1,13 @@
 import {
   type ActivityLiveProps,
   activityLiveLabels,
+  attendeeActivityLiveLabels,
   type MyLiveActivities,
   type QueueLiveProps,
-  queueLiveLabels,
   queueWaitText,
 } from "@hackos/shared/live-activities";
+import type { LiveUpdateSpec } from "@/modules/live-updates";
+import { queueProps } from "@/test/live-activity-samples";
 import {
   androidLiveUpdateId,
   type DesiredActivity,
@@ -22,32 +24,9 @@ import {
   withScannedIncrement,
 } from "./model";
 
-function queueProps({
-  letIn = false,
-  ...overrides
-}: Partial<QueueLiveProps> & { letIn?: boolean } = {}): QueueLiveProps {
-  const { phase = "waiting", position = 4, otherQueues = 0 } = overrides;
-  return {
-    v: 1,
-    kind: "queue",
-    phase: "waiting",
-    entryId: 3,
-    challengeTitle: "Open data",
-    position: 4,
-    etaMinutes: 12,
-    roomName: null,
-    roomLocation: null,
-    otherQueues: 0,
-    url: "hackos://queue",
-    labels: queueLiveLabels("en", { phase, position, otherQueues, letIn }),
-    updatedAt: "2026-02-20T10:00:00.000Z",
-    ...overrides,
-  };
-}
-
 const LUNCH = { startsAt: "2026-02-20T12:00:00.000Z", endsAt: "2026-02-20T13:30:00.000Z" };
 const lunchLabels = (language: "en" | "es", accredited: number | null) =>
-  activityLiveLabels(language, { ...LUNCH, accredited }, "Europe/Madrid");
+  activityLiveLabels(language, { startsAt: LUNCH.startsAt, accredited }, "Europe/Madrid");
 
 function activityProps(overrides: Partial<ActivityLiveProps> = {}): ActivityLiveProps {
   return {
@@ -213,8 +192,15 @@ describe("staff counter and boundaries", () => {
 
 describe("toLiveUpdateSpec (Android, #966)", () => {
   const waiting = () => queueProps({ position: 4, queueTotal: 9, etaMinutes: 12 });
-  const spec = (props: Parameters<typeof toLiveUpdateSpec>[0], previous: string | null = null) =>
-    toLiveUpdateSpec(props, previous, Date.parse("2026-02-20T12:45:00.000Z"))!;
+  // The thin space before a unit is the shared `duration.test.ts`'s.
+  const spec = (
+    props: Parameters<typeof toLiveUpdateSpec>[0],
+    previous: string | null = null,
+    at = "2026-02-20T12:45:00.000Z",
+  ): LiveUpdateSpec =>
+    JSON.parse(
+      JSON.stringify(toLiveUpdateSpec(props, previous, Date.parse(at))).replaceAll("\u2009", " "),
+    );
 
   it("says how many teams are ahead, about how long, and draws one bar (H38)", () => {
     const result = spec({
@@ -253,7 +239,7 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
   ])("writes a wait of %s min in the 7-character chip", (etaMinutes, expected) => {
     const props = queueProps({ etaMinutes });
     expect(spec(props).shortCriticalText).toBe(expected);
-    expect(spec(props).text).toBe(queueWaitText(props));
+    expect(spec(props).text).toBe(queueWaitText(props)?.replaceAll("\u2009", " "));
   });
 
   it("puts the place in the chip when there is no figure for the wait", () => {
@@ -390,24 +376,42 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
     });
   });
 
-  it("counts down to an upcoming activity, with no chip text, bar or action", () => {
-    const result = spec(activityProps());
-    expect(result).toMatchObject({
-      id: "activity:12",
+  const BEFORE = "2026-02-20T11:45:00.000Z";
+
+  it("shows an activity before its start as attendees see it, with nothing to scan (H25, H59)", () => {
+    const props = activityProps();
+    const { id, url, ...card } = spec(props, null, BEFORE);
+    expect([id, url]).toEqual(["activity:12", "hackos://scan?activity=12"]);
+    const attendee = attendeeActivityLiveLabels("en", LUNCH.startsAt, "Europe/Madrid");
+    const { activityId: _id, scanned: _scanned, scanUrl: _scanUrl, ...item } = props;
+    const {
+      id: _attendeeId,
+      url: _url,
+      ...expected
+    } = spec({ ...item, kind: "attendee_activity", scheduleId: 3, labels: attendee }, null, BEFORE);
+    expect(card).toEqual(expected);
+    expect(card).toMatchObject({
       title: "Lunch",
-      text: expect.stringMatching(/^Cafeteria, \d\d:\d\d$/),
-      subText: "Starts in",
       countdownTo: Date.parse(LUNCH.startsAt),
       icon: "meal",
-      phase: "upcoming",
-      card: { header: "Lunch", headline: "Starts in {time}" },
+      card: { headline: "Lunch", detail: "Starts in {time}" },
     });
-    expect(result.shortCriticalText ?? null).toBeNull();
-    expect(result.progress ?? null).toBeNull();
-    expect(result.action ?? null).toBeNull();
+    expect(card.action ?? null).toBeNull();
   });
 
-  it("leads a live activity with the people scanned, of how many, and its share (H24, H25)", () => {
+  it("offers Scan from the start, before the count is known (H25)", () => {
+    const result = spec(activityProps());
+    expect(result).toMatchObject({
+      title: "Lunch",
+      text: "Cafeteria",
+      countdownTo: Date.parse(LUNCH.endsAt),
+      action: { label: "Scan", url: "hackos://scan?activity=12" },
+      card: { header: "Cafeteria", headline: "Lunch", detail: "{time} left" },
+    });
+    expect(result.shortCriticalText ?? null).toBeNull();
+  });
+
+  it("leads a live activity with the people scanned, of how many, and the time left (H24, H25)", () => {
     const result = spec(
       activityProps({ phase: "live", scanned: 142, accredited: 180 }),
       "upcoming",
@@ -416,15 +420,13 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
       title: "142 of 180 people",
       emphasis: "142",
       text: "Lunch",
-      subText: "Until 14:30",
+      subText: "Cafeteria",
       shortCriticalText: "142/180",
+      countdownTo: Date.parse(LUNCH.endsAt),
       progress: { value: 79, tone: "accent" },
       action: { label: "Scan", url: "hackos://scan?activity=12" },
-      card: { header: "Lunch", headline: "142", unit: "of 180 people", detail: "Until 14:30" },
+      card: { header: "Lunch", headline: "142", unit: "of 180 people", detail: "{time} left" },
     });
-    // No `when` on live staff updates: the chip keeps the count.
-    expect(result.countdownTo ?? null).toBeNull();
-    expect(result.countUpFrom ?? null).toBeNull();
   });
 
   it("localizes the count and shows it alone when the ratio overflows the chip", () => {

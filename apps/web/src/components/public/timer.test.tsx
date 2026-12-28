@@ -21,7 +21,7 @@ it.each([
 ])("counts in days only above 48 hours, fixed cells %s (H41, H47)", async (fixedCells) => {
   expect(await text("2027-02-22T00:00:00Z", fixedCells)).toBe("36:00:00");
   expect(await text("2027-02-22T12:00:00Z", fixedCells)).toBe("48:00:00");
-  expect(await text("2027-02-22T12:00:01Z", fixedCells)).toBe("2d 00:00:01");
-  expect(await text("2027-02-25T13:02:03Z", fixedCells)).toBe("5d 01:02:03");
+  expect(await text("2027-02-22T12:00:01Z", fixedCells)).toBe("2\u2009d 00:00:01");
+  expect(await text("2027-02-25T13:02:03Z", fixedCells)).toBe("5\u2009d 01:02:03");
   expect(await text("2027-02-20T11:00:00Z", fixedCells)).toBe("00:00:00");
 });

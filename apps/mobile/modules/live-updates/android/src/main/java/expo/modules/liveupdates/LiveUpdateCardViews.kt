@@ -32,7 +32,7 @@ object LiveUpdateCardViews {
   fun big(context: Context, content: LiveUpdateContent, card: LiveUpdateCard, actionIntent: PendingIntent?): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.hackos_live_update_card_big)
     text(views, R.id.lu_header, card.header)
-    line(views, R.id.lu_header_trailing, R.id.lu_header_timer, card.headerTrailing, content.countUpFrom, countDown = false)
+    timeSince(views, card.headerTrailing, content.countUpFrom)
     headline(context, views, content, card, longSizeSp = 20f)
     detail(context, views, content, card)
 
@@ -65,6 +65,13 @@ object LiveUpdateCardViews {
   /** The words of a line around its timer, once it stands at `time`. */
   fun at(line: String, time: String): String = line.replace(TIME_SLOT, time)
 
+  /** The words before and after the timer. Their spaces do not break, or a view would drop them. */
+  fun words(line: String): Pair<String, String> {
+    val before = line.substringBefore(TIME_SLOT).trim()
+    val after = line.substringAfter(TIME_SLOT).trim()
+    return Pair(if (before.isEmpty()) "" else "$before\u00A0", if (after.isEmpty()) "" else "\u00A0$after")
+  }
+
   /** The same words as a `Chronometer` format, where a `%` of the copy is not a placeholder. */
   fun chronometerFormat(line: String): String = at(line.replace("%", "%%"), "%s")
 
@@ -77,33 +84,67 @@ object LiveUpdateCardViews {
     card: LiveUpdateCard,
     longSizeSp: Float,
   ) {
-    line(views, R.id.lu_headline, R.id.lu_headline_timer, card.headline, content.countdownTo, countDown = true)
+    timeLeft(
+      context, views, card.headline, content.countdownTo, card.headlineTone,
+      R.id.lu_headline, R.id.lu_headline_timer, R.id.lu_headline_after,
+    )
     if (isLong(card)) {
       views.setTextViewTextSize(R.id.lu_headline, TypedValue.COMPLEX_UNIT_SP, longSizeSp)
     }
-    tone(context, views, card.headlineTone, R.id.lu_headline, R.id.lu_headline_timer)
     text(views, R.id.lu_unit, card.unit)
   }
 
   private fun detail(context: Context, views: RemoteViews, content: LiveUpdateContent, card: LiveUpdateCard?) {
-    line(views, R.id.lu_detail, R.id.lu_detail_timer, card?.detail, content.countdownTo, countDown = true)
-    tone(context, views, card?.detailTone, R.id.lu_detail, R.id.lu_detail_timer)
+    timeLeft(
+      context, views, card?.detail, content.countdownTo, card?.detailTone,
+      R.id.lu_detail, R.id.lu_detail_timer, R.id.lu_detail_after,
+    )
   }
 
-  /** A line whose timer has no instant to run to stands at zero. */
-  private fun line(views: RemoteViews, textId: Int, timerId: Int, line: String?, instant: Long?, countDown: Boolean) {
-    val runs = isTimer(line) && instant != null && (!countDown || instant > System.currentTimeMillis())
-    if (line == null || !runs) {
+  /**
+   * A line that may hold a countdown, which stands at zero without an instant to run to. The time
+   * has a color of its own, and a `Chronometer` only one, so the words stand in views beside it.
+   */
+  private fun timeLeft(
+    context: Context,
+    views: RemoteViews,
+    line: String?,
+    until: Long?,
+    tone: String?,
+    wordsId: Int,
+    timerId: Int,
+    afterId: Int,
+  ) {
+    tone(context, views, tone, wordsId, afterId)
+    if (line == null || !isTimer(line) || until == null || until <= System.currentTimeMillis()) {
       views.setViewVisibility(timerId, View.GONE)
-      text(views, textId, line?.let { at(it, LiveUpdateCountdowns.ENDED_TIME) })
+      views.setViewVisibility(afterId, View.GONE)
+      text(views, wordsId, line?.let { at(it, LiveUpdateCountdowns.ENDED_TIME) })
       return
     }
-    views.setViewVisibility(textId, View.GONE)
-    views.setViewVisibility(timerId, View.VISIBLE)
+    val (before, after) = words(line)
+    text(views, wordsId, before)
+    text(views, afterId, after)
+    timer(views, timerId, until, format = null, countDown = true)
+    tone(context, views, tone ?: "accent", timerId)
+  }
+
+  private fun timeSince(views: RemoteViews, line: String?, since: Long?) {
+    if (line == null || !isTimer(line) || since == null) {
+      views.setViewVisibility(R.id.lu_header_timer, View.GONE)
+      text(views, R.id.lu_header_trailing, line?.let { at(it, LiveUpdateCountdowns.ENDED_TIME) })
+      return
+    }
+    views.setViewVisibility(R.id.lu_header_trailing, View.GONE)
+    timer(views, R.id.lu_header_timer, since, chronometerFormat(line), countDown = false)
+  }
+
+  private fun timer(views: RemoteViews, id: Int, instant: Long, format: String?, countDown: Boolean) {
+    views.setViewVisibility(id, View.VISIBLE)
     // Chronometer bases are elapsed-realtime.
-    val base = SystemClock.elapsedRealtime() + (instant!! - System.currentTimeMillis())
-    views.setChronometer(timerId, base, chronometerFormat(line), true)
-    views.setChronometerCountDown(timerId, countDown)
+    val base = SystemClock.elapsedRealtime() + (instant - System.currentTimeMillis())
+    views.setChronometer(id, base, format, true)
+    views.setChronometerCountDown(id, countDown)
   }
 
   /** A bitmap keeps its colors, so each mode gets one and the host's resources pick. */

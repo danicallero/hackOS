@@ -160,6 +160,7 @@ function waitingFields(nearest: ParticipantQueueStatus) {
 
 export interface LiveScannableActivity {
   id: number;
+  scheduleId: number;
   name: string;
   nameI18n: Record<string, string>;
   category: string;
@@ -177,6 +178,7 @@ export async function loadLiveScannableActivities(
   const lead = leadMinutes ?? (await readLeadMinutes(db));
   const { rows } = await db.query<{
     id: number;
+    schedule_id: number;
     name: string;
     name_i18n: Record<string, string> | null;
     category: string;
@@ -185,7 +187,7 @@ export async function loadLiveScannableActivities(
     starts_at: Date;
     ends_at: Date;
   }>(
-    `SELECT a.id, a.name, a.name_i18n, a.category, s.location, s.location_i18n, s.starts_at, s.ends_at
+    `SELECT a.id, a.schedule_id, a.name, a.name_i18n, a.category, s.location, s.location_i18n, s.starts_at, s.ends_at
        FROM activities a
        JOIN schedule s ON s.id = a.schedule_id
       WHERE (a.category = ANY($1::text[]) OR a.requires_scan = true)
@@ -197,6 +199,7 @@ export async function loadLiveScannableActivities(
   );
   return rows.map((r) => ({
     id: r.id,
+    scheduleId: r.schedule_id,
     name: r.name,
     nameI18n: r.name_i18n ?? {},
     category: r.category,
@@ -262,7 +265,11 @@ export function buildActivityLiveProps(
     accredited: denominator,
     scanUrl: link,
     url: link,
-    labels: activityLiveLabels(language, { ...instants, accredited: denominator }, timeZone),
+    labels: activityLiveLabels(
+      language,
+      { startsAt: instants.startsAt, accredited: denominator },
+      timeZone,
+    ),
     ...countdownFlags(live ? activity.endsAt : activity.startsAt, now),
     updatedAt: now.toISOString(),
   };

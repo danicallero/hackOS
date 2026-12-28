@@ -46,6 +46,19 @@
       android:visibility="gone" />
 
     <TextView
+      android:id="@+id/lu_headline_after"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:includeFontPadding="false"
+      android:textStyle="bold"
+      android:fontFamily="sans-serif"
+      android:textColor="@color/hackos_lu_primary"
+      android:textSize="20sp"
+      android:visibility="gone" />
+
+    <TextView
       android:id="@+id/lu_unit"
       android:layout_width="0dp"
       android:layout_height="wrap_content"
@@ -58,23 +71,41 @@
       android:textSize="15sp" />
   </LinearLayout>
 
-  <TextView
-    android:id="@+id/lu_detail"
+  <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:ellipsize="end"
-    android:maxLines="1"
-    android:fontFamily="sans-serif-medium"
-    android:textColor="@color/hackos_lu_primary"
-    android:textSize="13sp" />
+    android:baselineAligned="true"
+    android:orientation="horizontal">
 
-  <Chronometer
-    android:id="@+id/lu_detail_timer"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:maxLines="1"
-    android:fontFamily="sans-serif-medium"
-    android:textColor="@color/hackos_lu_primary"
-    android:textSize="13sp"
-    android:visibility="gone" />
+    <TextView
+      android:id="@+id/lu_detail"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:fontFamily="sans-serif-medium"
+      android:textColor="@color/hackos_lu_primary"
+      android:textSize="13sp" />
+
+    <Chronometer
+      android:id="@+id/lu_detail_timer"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:maxLines="1"
+      android:fontFamily="sans-serif-medium"
+      android:textColor="@color/hackos_lu_primary"
+      android:textSize="13sp"
+      android:visibility="gone" />
+
+    <TextView
+      android:id="@+id/lu_detail_after"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:fontFamily="sans-serif-medium"
+      android:textColor="@color/hackos_lu_primary"
+      android:textSize="13sp"
+      android:visibility="gone" />
+  </LinearLayout>
 </LinearLayout>

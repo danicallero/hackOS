@@ -576,6 +576,25 @@ describe("staff activity Live Activity (H25, H26)", () => {
     expect(await sessionsOf(device.id)).toHaveLength(0);
   });
 
+  it("swaps the scanner's card for the attendees' one when the person can no longer scan (H8, H59)", async () => {
+    const staffId = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
+    await registerDevice(staffId, { platform: "android" });
+    await createScannableActivity({ startsInMinutes: -5, forAttendees: true });
+    expect(await tick()).toMatchObject({ started: 1 });
+
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`DELETE FROM role_capabilities WHERE capability = $1`, [
+      CAPABILITIES.ACTIVITY_SCAN,
+    ]);
+    expect(await tick()).toMatchObject({ started: 1, ended: 1 });
+    const sent = android.sent.map(({ message }) => {
+      const { event, kind } = message.hackosLiveUpdate;
+      return `${event} ${kind}`;
+    });
+    expect(sent.sort()).toEqual(["end activity", "start activity", "start attendee_activity"]);
+    expect(await tick()).toMatchObject({ started: 0, ended: 0 });
+  });
+
   it("pushes a rescheduled activity at once on both platforms, past the counter throttle", async () => {
     const staffId = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
     const phone = await registerDevice(staffId, { platform: "ios" });
@@ -706,7 +725,7 @@ describe("configurable kinds in the worker (#966)", () => {
     expect(apsOf(0)).toMatchObject({
       event: "start",
       attributes: { url: "hackos://project" },
-      alert: { title: "Rocket", body: "1 h left. Still a draft" },
+      alert: { title: "Rocket", body: "1\u2009h left. Still a draft" },
     });
     expect((apsOf(0)["content-state"] as { name: string }).name).toBe("DeadlineActivity");
     expect(propsOf(0)).toMatchObject({ kind: "deadline", phase: "open", submission: "draft" });
@@ -729,7 +748,7 @@ describe("configurable kinds in the worker (#966)", () => {
     );
     expect(await tick()).toMatchObject({ updated: 1 });
     expect(apns.sent[1]!.priority).toBe(10);
-    expect(apsOf(1).alert).toEqual({ title: "Rocket", body: "10 min left. Still a draft" });
+    expect(apsOf(1).alert).toEqual({ title: "Rocket", body: "10\u2009min left. Still a draft" });
     expect(propsOf(1).phase).toBe("closing");
 
     await db.query(

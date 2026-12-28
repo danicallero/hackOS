@@ -279,7 +279,6 @@ export function buildAccreditationLiveProps(
 ): AccreditationLiveProps {
   const link = accreditationDeepLink();
   const eligible = counts?.eligible ?? 0;
-  const recentArrivals = counts?.recentArrivals ?? 0;
   return {
     v: LIVE_ACTIVITY_PROPS_VERSION,
     kind: "accreditation",
@@ -287,11 +286,12 @@ export function buildAccreditationLiveProps(
     accredited: counts?.accredited ?? 0,
     eligible,
     inside,
-    recentArrivals,
+    recentArrivals: counts?.recentArrivals ?? 0,
     endsAt: window.endsAt.toISOString(),
     scanUrl: link,
     url: link,
-    labels: accreditationLiveLabels(language, { eligible, recentArrivals }),
+    labels: accreditationLiveLabels(language, eligible),
+    ...countdownFlags(window.endsAt, now),
     updatedAt: now.toISOString(),
   };
 }

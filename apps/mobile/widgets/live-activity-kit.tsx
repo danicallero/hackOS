@@ -26,6 +26,7 @@ import {
   minimumScaleFactor,
   monospacedDigit,
   padding,
+  progressViewStyle,
   scaleEffect,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
@@ -91,7 +92,8 @@ export const liveActivityKit = () => {
   ) => ({
     ...layout,
     compactLeading: islandSlot(layout.compactLeading as View, { width: 40, alignment: "center" }),
-    compactTrailing: islandSlot(layout.compactTrailing as View, { width: 60, alignment: "center" }),
+    // As wide as `14 h 22 min`, the longest countdown.
+    compactTrailing: islandSlot(layout.compactTrailing as View, { width: 68, alignment: "center" }),
     minimal: islandSlot(layout.minimal as View, { width: 36, alignment: "center" }),
   });
 
@@ -126,9 +128,19 @@ export const liveActivityKit = () => {
       </Text>
     ) : null;
 
-  const line = (text: string | null | undefined, color: Color = null, lines = 1, size = 15) =>
+  const line = (
+    text: string | null | undefined,
+    color: Color = null,
+    lines = 1,
+    size = 15,
+    soft = false,
+  ) =>
     text ? (
-      <Text modifiers={[font({ size }), lineLimit(lines), ...colorMods(color)]}>{text}</Text>
+      <Text
+        modifiers={[font({ size }), lineLimit(lines), ...(soft ? [secondary] : colorMods(color))]}
+      >
+        {text}
+      </Text>
     ) : null;
 
   const big = (text: string, color: Color = null, size = 26, lines = 1) => (
@@ -148,19 +160,20 @@ export const liveActivityKit = () => {
     </Text>
   );
 
-  // #966: unit values carry no leading zero (`1h 5m`, `9m`, `9s`); the last five minutes use colon
-  // notation (`4:05`). The native timer drops the seconds in Always-On and fits its width. Any
-  // lower bound before now renders the same time left.
+  // #966: unit values carry no leading zero (`1 h 5 min`, `9 min`, `9 s`); the last five minutes use
+  // colon notation (`4:05`). The native timer drops the seconds in Always-On and fits its width. Any
+  // lower bound before now renders the same time left. Times are blue, or red when urgent; `null`
+  // is Always-On, which has no accents.
   const countdown = (
     to: string,
     {
       size,
-      color = null,
+      color,
       weight = "semibold",
       form = "full",
     }: {
       size: number;
-      color?: Color;
+      color: Color;
       weight?: "semibold" | "bold";
       form?: "full" | "short";
     },
@@ -188,13 +201,10 @@ export const liveActivityKit = () => {
       size,
       weight = "regular",
       color = [],
-      inset = 0,
     }: {
       size: number;
       weight?: "regular" | "medium" | "bold";
       color?: Modifier[];
-      /** Space the value already leaves before itself, as the native countdown does. */
-      inset?: number;
     },
   ) => {
     const word = (text: string) =>
@@ -213,18 +223,21 @@ export const liveActivityKit = () => {
     // Not destructured: Babel may turn that into a helper this runtime does not have.
     const parts = template.split("{time}").map((part) => part.trim());
     return (
-      <HStack alignment="firstTextBaseline" spacing={Math.round(size / 4) - (parts[0] ? inset : 0)}>
+      <HStack alignment="firstTextBaseline" spacing={Math.round(size / 4)}>
         {word(parts[0] ?? "")}
         {value}
         {word(parts[1] ?? "")}
       </HStack>
     );
   };
-  /** "Starts in 12m", "Ends in 1h 5m". */
-  const countdownLine = (label: string | undefined, to: string, size = 15) => {
-    const value = countdown(to, { size });
-    return label && value ? around(`${label} {time}`, value, { size, inset: 2 }) : value;
+  /** "Starts in 12 min", "52 min left". Without its words a time says nothing: neither is shown. */
+  const countdownLine = (template: string | undefined, to: string, color: Color) => {
+    const value = countdown(to, { size: 15, color });
+    return template && value ? around(template, value, { size: 15 }) : null;
   };
+
+  const islandCountdown = (to: string, color: Color = island.blue) =>
+    countdown(to, { size: 12, form: "short", color }) ?? <Text> </Text>;
 
   const barMods = (color: Color) => [tint(color ?? neutral), labelsHidden()];
   const bar = (share: number | null, color: Color) =>
@@ -262,26 +275,6 @@ export const liveActivityKit = () => {
     </VStack>
   );
 
-  // A scoreboard: the figure, what it counts, and the action.
-  const facts = (title: string, detail: View, note: View) => (
-    <VStack
-      alignment="leading"
-      spacing={1}
-      modifiers={[frame({ maxWidth: 10000, alignment: "leading" })]}
-    >
-      <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(2)]}>{title}</Text>
-      {detail}
-      {note}
-    </VStack>
-  );
-  const scoreCard = (parts: { figure: View; facts: View; action: View }, modifiers: Modifiers) => (
-    <HStack alignment="center" spacing={14} modifiers={modifiers}>
-      {parts.figure}
-      {parts.facts}
-      {parts.action}
-    </HStack>
-  );
-
   const digits = (value: string, size: number, color: Color = null) => (
     <Text
       modifiers={[
@@ -307,54 +300,85 @@ export const liveActivityKit = () => {
       ]}
     />
   );
-  const ring = (value: number, share: number, side: number, color: Color) => (
-    <ZStack modifiers={[frame({ width: side, height: side })]}>
-      {gauge(share, side, color)}
-      <VStack modifiers={[frame({ width: Math.round(side * 0.7) })]}>
-        {digits(String(value), Math.round(side * 0.28))}
-      </VStack>
-    </ZStack>
+  const glyph = (symbol: SFSymbol, size: number, color: Color = island.blue) => (
+    <Image systemName={symbol} size={size} modifiers={colorMods(color)} />
   );
-  /** A big number over its unit, where there is no share to draw. */
-  const tile = (value: View, side: number, reduced: boolean) => (
-    <VStack
-      spacing={0}
-      modifiers={[
-        padding({ horizontal: 6 }),
-        frame({ width: side, height: side }),
-        foregroundStyle("#FFFFFF"),
-        background(reduced ? reducedFill : "#0B4F9E", {
-          shape: "roundedRectangle",
-          cornerRadius: Math.round(side * 0.24),
-        }),
-      ]}
-    >
-      {value}
-    </VStack>
-  );
-  const countTile = (value: number, unit: string | undefined, side: number, reduced: boolean) =>
-    tile(
-      <VStack spacing={0}>
-        {digits(String(value), Math.round(side * 0.34))}
-        {unit ? (
-          <Text modifiers={[font({ size: 11 }), lineLimit(1), minimumScaleFactor(0.6)]}>
-            {unit}
-          </Text>
-        ) : null}
-      </VStack>,
-      side,
-      reduced,
-    );
-  const countdownTile = (to: string, side: number, reduced: boolean) =>
-    tile(countdown(to, { size: Math.round(side * 0.27), form: "short" }), side, reduced);
-
-  /** The compact island's figure: `142/180`, or the count alone where that does not fit. */
-  const ratio = (count: number, total: number | null) => {
-    const full = `${count}/${total}`;
-    return digits(total && full.length <= 7 ? full : String(count), 12);
-  };
 
   // #966
+  const semibold = (text: string, size: number, color: Color) => (
+    <Text
+      modifiers={[
+        font({ size, weight: "semibold" }),
+        monospacedDigit(),
+        lineLimit(1),
+        minimumScaleFactor(0.6),
+        ...colorMods(color),
+      ]}
+    >
+      {text}
+    </Text>
+  );
+  /** A time that does not tick, its number over its unit: `12` over `min`. */
+  const stackedTime = (value: string, name: string, size: number, color: Color) => (
+    <VStack spacing={-2}>
+      {digits(value, size, color)}
+      {semibold(name, size > 20 ? 14 : 9, color)}
+    </VStack>
+  );
+
+  // The watch: three lines and a ring around the symbol, the time elapsed or the people counted.
+  // The name is cut before the time is. #1885 does not apply: a called team has its own card.
+  const watchCard = (parts: {
+    title: string;
+    status: string | null | undefined;
+    statusColor?: Color;
+    time: View;
+    symbol: SFSymbol;
+    color: Color;
+    progress: number | { from: string | null; to: string } | null;
+  }) => {
+    const { progress, color } = parts;
+    const lower = new Date(typeof progress === "object" ? (progress?.from ?? Number.NaN) : 0);
+    const upper = new Date(typeof progress === "object" ? (progress?.to ?? Number.NaN) : 0);
+    const mods = [
+      progressViewStyle("circular"),
+      ...barMods(color),
+      frame({ width: 56, height: 56 }),
+    ];
+    return (
+      <HStack alignment="center" spacing={6} modifiers={watchMods}>
+        <VStack
+          alignment="leading"
+          spacing={0}
+          modifiers={[frame({ maxWidth: 10000, alignment: "leading" })]}
+        >
+          <Text
+            modifiers={[
+              font({ size: 17, weight: "bold" }),
+              lineLimit(1),
+              minimumScaleFactor(0.8),
+              allowsTightening(true),
+            ]}
+          >
+            {parts.title}
+          </Text>
+          {line(parts.status, parts.statusColor)}
+          {parts.time}
+        </VStack>
+        <ZStack modifiers={[frame({ width: 56, height: 56 })]}>
+          {lower.getTime() < upper.getTime() ? (
+            <ProgressView timerInterval={{ lower, upper }} countsDown={false} modifiers={mods} />
+          ) : (
+            <ProgressView value={typeof progress === "number" ? progress : 0} modifiers={mods} />
+          )}
+          {glyph(parts.symbol, 24, color ?? neutral)}
+        </ZStack>
+      </HStack>
+    );
+  };
+  const watchTime = (to: string, color: Color) =>
+    countdown(to, { size: 18, weight: "bold", color });
+
   const scanButton = (destination: string, label: string, reduced: boolean, side: number) => (
     <Link destination={destination} modifiers={[accessibilityLabel(label)]}>
       <HStack
@@ -375,9 +399,141 @@ export const liveActivityKit = () => {
   ];
   const watchMods = [
     frame({ maxWidth: 10000, alignment: "leading" }),
-    padding({ horizontal: 10, vertical: 8 }),
-    dynamicTypeSize({ max: "xLarge" }),
+    padding({ horizontal: 10, vertical: 4 }),
   ];
+
+  // H59, H25: an activity as its audience sees it, on every surface. Whoever can scan it sees this
+  // same card until it starts.
+  const eventLayout = (
+    item: {
+      name: string;
+      location: string | null;
+      startsAt: string;
+      endsAt: string;
+      labels: { startsIn?: string; endsIn?: string; startTime?: string; startsInShort?: string };
+    },
+    { symbol, live, reduced }: { symbol: SFSymbol; live: boolean; reduced: boolean },
+  ) => {
+    const { labels } = item;
+    const target = live ? item.endsAt : item.startsAt;
+    const label = live ? labels.endsIn : labels.startsIn;
+    const context = [item.location, labels.startTime].filter(Boolean).join(", ");
+    const longName = item.name.length > 26;
+    const card = (accent: Color, modifiers: Modifiers) =>
+      sentenceCard(
+        {
+          top: small(context),
+          big: big(item.name, null, longName ? 20 : 26, longName ? 2 : 1),
+          detail: countdownLine(label && `${label} {time}`, target, accent),
+          bar: live ? timeBar(item.startsAt, item.endsAt, accent) : null,
+        },
+        modifiers,
+      );
+    const watchAccent = reduced ? null : island.blue;
+    const time = watchTime(target, watchAccent);
+    // "In" tells it from a time left. From an hour up there is no room for it.
+    const soon = !live && new Date(target).getTime() - Date.now() < 3_600_000;
+    return capped({
+      banner: card(reduced ? null : lock.blue, bannerMods),
+      bannerSmall: watchCard({
+        title: item.name,
+        status: item.location,
+        time:
+          soon && labels.startsInShort
+            ? around(labels.startsInShort, time, { size: 18, weight: "bold" })
+            : time,
+        symbol,
+        color: watchAccent,
+        progress: live ? { from: item.startsAt, to: item.endsAt } : null,
+      }),
+      compactLeading: glyph(symbol, 15),
+      compactTrailing: islandCountdown(target),
+      minimal: glyph(symbol, 20),
+      expandedLeading: islandSide(glyph(symbol, 18), "leading"),
+      expandedTrailing: <Text> </Text>,
+      expandedBottom: card(island.blue, bottomMods),
+    });
+  };
+
+  // H22, H24, H25: a scoreboard for whoever scans, on every surface: the count in its ring, what it
+  // counts, the time left and Scan. Until the count is known the ring is empty, around the symbol.
+  const scoreLayout = (item: {
+    title: string;
+    symbol: SFSymbol;
+    count: unknown;
+    total: unknown;
+    place: string | null;
+    labels: { noun: string; ofPeople?: string | null; ofTotal?: string | null };
+    timeLeft: string | undefined;
+    endsAt: string;
+    scanUrl: string;
+    scanLabel: string | undefined;
+    reduced: boolean;
+  }) => {
+    const whole = (value: unknown) =>
+      typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+    const counted = item.count !== null;
+    const count = whole(item.count);
+    const total = whole(item.total);
+    const share = counted && total ? Math.min(1, count / total) : null;
+
+    const ring = (side: number, color: Color) => (
+      <ZStack modifiers={[frame({ width: side, height: side })]}>
+        {gauge(share ?? 0, side, color)}
+        <VStack modifiers={[frame({ width: Math.round(side * 0.7) })]}>
+          {counted
+            ? digits(String(count), Math.round(side * 0.28))
+            : glyph(item.symbol, Math.round(side * 0.34), color)}
+        </VStack>
+      </ZStack>
+    );
+    const { noun, ofPeople, ofTotal } = item.labels;
+    const facts = (accent: Color) => (
+      <VStack
+        alignment="leading"
+        spacing={1}
+        modifiers={[frame({ maxWidth: 10000, alignment: "leading" })]}
+      >
+        <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(2)]}>{item.title}</Text>
+        {line(counted ? (ofPeople ?? noun) : item.place)}
+        {countdownLine(item.timeLeft, item.endsAt, accent)}
+      </VStack>
+    );
+    const card = (figure: View, factsView: View, action: View, modifiers: Modifiers) => (
+      <HStack alignment="center" spacing={14} modifiers={modifiers}>
+        {figure}
+        {factsView}
+        {action}
+      </HStack>
+    );
+    const accent = item.reduced ? null : lock.blue;
+    const watchAccent = item.reduced ? null : island.blue;
+    const outOf = ofTotal ?? ofPeople;
+    const scan = item.scanLabel ? scanButton(item.scanUrl, item.scanLabel, item.reduced, 52) : null;
+    const known = `${count}/${total}`;
+    return capped({
+      banner: card(ring(76, accent), facts(accent), scan, bannerMods),
+      bannerSmall: watchCard({
+        title: item.title,
+        status: counted
+          ? `${count} ${outOf ?? `${noun.charAt(0).toLowerCase()}${noun.slice(1)}`}`
+          : item.place,
+        time: watchTime(item.endsAt, watchAccent),
+        symbol: item.symbol,
+        color: watchAccent,
+        progress: share,
+      }),
+      compactLeading: glyph(item.symbol, 15),
+      // `142/180`, or the count alone where that does not fit.
+      compactTrailing: counted
+        ? digits(total && known.length <= 7 ? known : String(count), 12)
+        : islandCountdown(item.endsAt),
+      minimal: share !== null ? gauge(share, 28, island.blue) : glyph(item.symbol, 20),
+      expandedLeading: islandSide(ring(56, island.blue), "leading"),
+      expandedTrailing: islandSide(scan ?? glyph(item.symbol, 24), "trailing"),
+      expandedBottom: card(null, facts(island.blue), null, bottomMods),
+    });
+  };
 
   // A newer, incompatible props shape (`v` bumped) lands here.
   const fallback = (name: unknown, symbolName: SFSymbol) => {
@@ -411,28 +567,29 @@ export const liveActivityKit = () => {
     bottomMods,
     capped,
     colorMods,
-    countTile,
     countdown,
     countdownLine,
-    countdownTile,
     digits,
-    facts,
+    eventLayout,
     fallback,
     gauge,
+    glyph,
     island,
+    islandCountdown,
     islandSide,
     line,
     lock,
     neutral,
-    ratio,
-    ring,
-    scanButton,
-    scoreCard,
+    scoreLayout,
     secondary,
+    semibold,
     sentenceCard,
     small,
+    stackedTime,
     timeBar,
+    watchCard,
     watchMods,
+    watchTime,
   };
 };
 

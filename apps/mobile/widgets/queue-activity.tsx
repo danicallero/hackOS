@@ -1,4 +1,4 @@
-import { Image, Text, ZStack } from "@expo/ui/swift-ui";
+import { HStack, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import {
   activityBackgroundTint,
   font,
@@ -13,6 +13,8 @@ import type { QueueLiveProps } from "@hackos/shared/live-activities";
 import { LIVE_ACTIVITY_WIDGET_NAMES } from "@hackos/shared/live-activities";
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import { type LiveActivityKit, withLiveActivityKit } from "./live-activity-kit";
+
+type Children = Parameters<typeof HStack>[0]["children"];
 
 /**
  * H38, #966: the participant's nearest judging queue.
@@ -47,25 +49,24 @@ export const QueueActivityLayout = withLiveActivityKit(
     const minutes = whole(props.etaMinutes);
     const place = labels.place ?? (position === null ? null : `#${position}`);
 
-    // The same words as `queueWaitText`, which this runtime cannot import.
-    const duration = (left: number, unit: string) =>
-      left < 60
-        ? `${left} min`
-        : left % 60
-          ? `${Math.floor(left / 60)} h ${left % 60}${unit}`
-          : `${left / 60} h`;
+    // The same words as `queueWaitText`, which this runtime cannot import. The spaces before the
+    // units are thin.
+    const hours = minutes === null ? 0 : Math.floor(minutes / 60);
+    const rest = minutes === null ? 0 : minutes % 60;
+    const duration = [hours && `${hours}\u2009h`, rest && `${rest}\u2009min`]
+      .filter(Boolean)
+      .join(" ");
     const long = minutes !== null && minutes > 180;
-    const wait =
-      minutes === null
-        ? labels.estimating
-        : minutes === 0 && labels.soon
-          ? labels.soon
-          : long && labels.longWait
-            ? labels.longWait
-            : ((minutes < 60 ? labels.about : (labels.aboutHours ?? labels.about)) ?? "~{time}")
-                .split("{time}")
-                .join(duration(Math.max(1, minutes), " min"));
-    const compactWait = !minutes ? null : long ? ">3 h" : duration(minutes, "");
+    const longWait = long ? labels.longWait : undefined;
+    const waitWords = minutes === null ? labels.estimating : minutes === 0 ? labels.soon : longWait;
+    const waitLine = (accent: string | null) =>
+      waitWords || !duration
+        ? kit.line(waitWords)
+        : kit.around(
+            (hours ? (labels.aboutHours ?? labels.about) : labels.about) ?? "~{time}",
+            kit.semibold(duration, 15, accent),
+            { size: 15 },
+          );
 
     const share =
       waiting && total !== null && position !== null && position >= 1 && position <= total
@@ -73,7 +74,7 @@ export const QueueActivityLayout = withLiveActivityKit(
         : null;
 
     const headline = waiting
-      ? (labels.ahead ?? (place ? `${labels.position} ${place}` : (wait ?? "")))
+      ? (labels.ahead ?? (place ? `${labels.position} ${place}` : (waitWords ?? duration)))
       : called
         ? room
           ? `${labels.goTo} ${room}`
@@ -121,29 +122,16 @@ export const QueueActivityLayout = withLiveActivityKit(
     const card = (
       tones: { accent: string | null; text: string | null; soft: string | null },
       modifiers: Parameters<typeof kit.sentenceCard>[1],
-      watch = false,
     ) =>
       kit.sentenceCard(
         {
           top: kit.small(props.challengeTitle, tones.soft),
-          side: watch ? null : sideNote(tones.soft),
-          big: kit.big(
-            headline,
-            tones.text,
-            longHeadline ? 21 : watch ? 22 : 26,
-            longHeadline ? 2 : 1,
-          ),
-          // On the watch a long room takes this line's place instead of being cut.
-          detail:
-            watch && longHeadline
-              ? null
-              : kit.line(
-                  waiting ? wait : called ? where : room,
-                  tones.soft,
-                  called && !watch ? 2 : 1,
-                  watch ? 13 : 15,
-                ),
-          bar: watch ? null : kit.bar(share, tones.accent),
+          side: sideNote(tones.soft),
+          big: kit.big(headline, tones.text, longHeadline ? 21 : 26, longHeadline ? 2 : 1),
+          detail: waiting
+            ? waitLine(tones.accent)
+            : kit.line(called ? where : room, tones.soft, called ? 2 : 1),
+          bar: kit.bar(share, tones.accent),
         },
         modifiers,
       );
@@ -164,19 +152,63 @@ export const QueueActivityLayout = withLiveActivityKit(
         ? "door.left.hand.open"
         : "person.2.fill";
     const tone = waiting ? kit.island.blue : called ? kit.island.green : kit.neutral;
-    const glyph = (size: number) => <Image systemName={symbol} color={tone} size={size} />;
-    const compactText = (text: string, color: string | null) => (
-      <Text
-        modifiers={[
-          font({ size: 12, weight: "semibold" }),
-          monospacedDigit(),
-          lineLimit(1),
-          minimumScaleFactor(0.6),
-          ...(color ? [foregroundStyle(color)] : []),
-        ]}
-      >
-        {text}
-      </Text>
+    const glyph = (size: number) => kit.glyph(symbol, size, tone);
+    /** The wait as a figure: `12` over `min`, `>3` over `h`; none for a wait told in words. */
+    const waitFigure = (size: number, accent: string | null) =>
+      long
+        ? kit.stackedTime(">3", "h", size, accent)
+        : hours && !rest
+          ? kit.stackedTime(String(hours), "h", size, accent)
+          : kit.stackedTime(String(rest), "min", size, accent);
+
+    // The watch says less and larger. Waiting: the teams ahead and the wait, so it needs no bar.
+    const watchAccent = reduced ? null : kit.island.blue;
+    const watchRow = (lines: Children, figure: Children) => (
+      <HStack alignment="center" spacing={8} modifiers={[...kit.watchMods, tint]}>
+        <VStack
+          alignment="leading"
+          spacing={1}
+          modifiers={[frame({ maxWidth: 10000, alignment: "leading" })]}
+        >
+          {lines}
+        </VStack>
+        {figure}
+      </HStack>
+    );
+    const hour = (value: number, name: string) => (
+      <HStack alignment="firstTextBaseline" spacing={2}>
+        {kit.digits(String(value), 23, watchAccent)}
+        {kit.semibold(name, 14, watchAccent)}
+      </HStack>
+    );
+    const figured = Boolean(duration) && (long || !waitWords);
+    const watchWaiting = watchRow(
+      <>
+        {kit.big(headline, null, 17, figured ? 2 : 1)}
+        {figured ? null : kit.line(waitWords, watchAccent)}
+        {kit.line(props.challengeTitle, null, 1, 14, true)}
+      </>,
+      !figured ? null : hours && rest && !long ? (
+        <VStack alignment="trailing" spacing={-3}>
+          {hour(hours, "h")}
+          {hour(rest, "min")}
+        </VStack>
+      ) : (
+        waitFigure(34, watchAccent)
+      ),
+    );
+    // #1885: the room gives up size and then the location's line, never a letter.
+    const destination = room || headline;
+    const longRoom = destination.length > 10;
+    const roomSize = destination.length <= 6 ? 36 : longRoom ? 19 : 26;
+    const white = go ? "#FFFFFF" : null;
+    const watchRoom = watchRow(
+      <>
+        {room ? kit.line(called ? labels.goTo : headline, white) : null}
+        {kit.big(destination, white, roomSize, longRoom ? 2 : 1)}
+        {longRoom ? null : kit.line(props.roomLocation, white)}
+      </>,
+      kit.glyph(symbol, 34, white),
     );
 
     // A name past the slot becomes a code a person can match to the door: "Aula Magna 3.0" -> "AM3.0",
@@ -196,12 +228,16 @@ export const QueueActivityLayout = withLiveActivityKit(
 
     return kit.capped({
       banner: card(go ? onGreen : plain(kit.lock.blue), [...kit.bannerMods, tint]),
-      bannerSmall: card(go ? onGreen : plain(kit.island.blue), [...kit.watchMods, tint], true),
+      bannerSmall: waiting ? watchWaiting : watchRoom,
       compactLeading:
-        waiting && place && compactWait ? compactText(place, kit.island.blue) : glyph(15),
-      compactTrailing: waiting
-        ? compactText(compactWait ?? place ?? " ", null)
-        : compactText(roomCompact || " ", called ? kit.island.green : null),
+        waiting && place && figured ? kit.semibold(place, 12, kit.island.blue) : glyph(15),
+      compactTrailing: !waiting
+        ? kit.semibold(roomCompact || " ", 12, called ? kit.island.green : null)
+        : !figured
+          ? kit.semibold(place ?? " ", 12, null)
+          : hours && rest && !long
+            ? kit.semibold(duration, 12, kit.island.blue)
+            : waitFigure(16, kit.island.blue),
       minimal:
         share === null ? (
           glyph(18)

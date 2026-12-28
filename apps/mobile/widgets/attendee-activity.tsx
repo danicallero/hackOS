@@ -1,4 +1,3 @@
-import { Image, Text } from "@expo/ui/swift-ui";
 import type { AttendeeActivityLiveProps } from "@hackos/shared/live-activities";
 import { LIVE_ACTIVITY_WIDGET_NAMES } from "@hackos/shared/live-activities";
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
@@ -28,41 +27,10 @@ export const AttendeeActivityLayout = withLiveActivityKit(
     if (props.v !== 1 || !props.labels) {
       return kit.capped(kit.fallback(props.name, "calendar"));
     }
-    const labels = props.labels;
-    const live =
-      props.phase === "live" || (props.phase === "upcoming" && environment.isStale === true);
-    const target = live ? props.endsAt : props.startsAt;
-    const symbol = kit.kindSymbols[props.category] ?? "calendar";
-    const context = [props.location, labels.startTime].filter(Boolean).join(", ");
-    const longName = props.name.length > 26;
-
-    const card = (accent: string | null, modifiers: typeof kit.bannerMods, watch = false) =>
-      kit.sentenceCard(
-        {
-          top: kit.small(context),
-          big: kit.big(props.name, null, watch || longName ? 20 : 26, longName ? 2 : 1),
-          detail: kit.countdownLine(
-            live ? labels.endsIn : labels.startsIn,
-            target,
-            watch ? 13 : 15,
-          ),
-          bar: live && !watch ? kit.timeBar(props.startsAt, props.endsAt, accent) : null,
-        },
-        modifiers,
-      );
-    const glyph = (size: number) => (
-      <Image systemName={symbol} color={kit.island.blue} size={size} />
-    );
-
-    return kit.capped({
-      banner: card(environment.isLuminanceReduced ? null : kit.lock.blue, kit.bannerMods),
-      bannerSmall: card(null, kit.watchMods, true),
-      compactLeading: glyph(15),
-      compactTrailing: kit.countdown(target, { size: 12, form: "short" }) ?? <Text> </Text>,
-      minimal: glyph(20),
-      expandedLeading: kit.islandSide(glyph(18), "leading"),
-      expandedTrailing: <Text> </Text>,
-      expandedBottom: card(kit.island.blue, kit.bottomMods),
+    return kit.eventLayout(props, {
+      symbol: kit.kindSymbols[props.category] ?? "calendar",
+      live: props.phase === "live" || environment.isStale === true,
+      reduced: environment.isLuminanceReduced === true,
     });
   },
 );

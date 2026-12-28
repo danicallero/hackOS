@@ -315,9 +315,16 @@ export async function candidatesFor(
 ): Promise<Candidate[]> {
   const user = ctx.users.get(userId);
   if (!user) return [];
+  const scannable = activityCandidates(user, language, ctx);
+  // Who gets the scanner's card for a schedule item does not get the audience's one too (H25, H59).
+  const scannedItems = new Set(
+    scannable.length > 0 ? ctx.activities.map((activity) => activity.scheduleId) : [],
+  );
   const found = [
-    ...activityCandidates(user, language, ctx),
-    ...attendeeCandidates(userId, user, language, ctx),
+    ...scannable,
+    ...attendeeCandidates(userId, user, language, ctx).filter(
+      ({ props }) => !scannedItems.has(props.scheduleId),
+    ),
     ...queueCandidates(userId, user, language, ctx),
     ...accreditationCandidates(user, language, ctx),
     ...deadlineCandidates(userId, user, language, ctx),
@@ -332,7 +339,10 @@ export async function candidatesFor(
   return out.sort((a, b) => a.priority - b.priority);
 }
 
-type Found = Omit<Candidate, "priority">;
+type Found<P extends LiveActivityProps = LiveActivityProps> = Omit<
+  Candidate,
+  "priority" | "props"
+> & { props: P };
 
 function activityCandidates(
   user: UserFacts,
@@ -357,7 +367,7 @@ function attendeeCandidates(
   user: UserFacts,
   language: Language,
   ctx: LiveActivityContext,
-): Found[] {
+): Found<AttendeeActivityLiveProps>[] {
   const audiences = ctx.audiences.get(userId);
   if (!user.kinds.has("attendee_activity") || !audiences) return [];
   return ctx.attendeeItems

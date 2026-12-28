@@ -64,7 +64,7 @@ const accreditation = (rank?: number): AccreditationLiveProps => ({
   endsAt: "2026-02-20T13:30:00.000Z",
   scanUrl: "hackos://scan",
   url: "hackos://scan",
-  labels: accreditationLiveLabels("en", { eligible: 2, recentArrivals: 0 }),
+  labels: accreditationLiveLabels("en", 2),
   ...(rank === undefined ? {} : { rank }),
   updatedAt: "2026-02-20T12:00:00.000Z",
 });
@@ -84,11 +84,7 @@ const staff = (rank?: number): ActivityLiveProps => ({
   url: "hackos://scan?activity=7",
   labels: activityLiveLabels(
     "en",
-    {
-      startsAt: "2026-02-20T12:30:00.000Z",
-      endsAt: "2026-02-20T13:30:00.000Z",
-      accredited: null,
-    },
+    { startsAt: "2026-02-20T12:30:00.000Z", accredited: null },
     "Europe/Madrid",
   ),
   ...(rank === undefined ? {} : { rank }),
@@ -171,21 +167,26 @@ describe("nextPhaseBoundary: new kinds", () => {
   it("refreshes at an attendee start, the deadline and the desk's end", () => {
     const now = Date.parse("2026-02-20T12:00:00.000Z");
     const at = (iso: string) => Date.parse(iso);
-    const desk = desiredActivities(response({ accreditation: accreditation() }));
-    expect(nextPhaseBoundary(desk, now)).toBe(at("2026-02-20T13:30:00.000Z"));
-    // #966: the deadline (14:00) is first refreshed when the minutes-of-hour
-    // reach 9 (`1h 10m` left), so the widget goes from `1h 12m` to `1h 9m`.
+    // #966: each countdown refreshes where its width changes. The desk closes at 13:30 and the
+    // deadline is at 14:00: an hour and ten left, an hour, ten minutes, five, one, and in its last seconds.
     const desired = desiredActivities(
       response({ deadline: deadline(), accreditation: accreditation() }),
     );
-    expect(nextPhaseBoundary(desired, now)).toBe(at("2026-02-20T12:50:00.000Z"));
-    // Then the full hour (`1h 0m` to `59m`), before the desk ends at 13:30.
-    expect(nextPhaseBoundary(desired, at("2026-02-20T12:50:00.000Z"))).toBe(
-      at("2026-02-20T13:00:00.000Z"),
-    );
-    expect(nextPhaseBoundary(desired, at("2026-02-20T13:00:00.000Z"))).toBe(
-      at("2026-02-20T13:30:00.000Z"),
-    );
+    const boundaries: string[] = [];
+    let last = now;
+    for (
+      let next = nextPhaseBoundary(desired, last);
+      next;
+      next = nextPhaseBoundary(desired, last)
+    ) {
+      boundaries.push(new Date(next).toISOString().slice(11, 19));
+      last = next;
+    }
+    expect(boundaries).toEqual([
+      ...["12:20:00", "12:30:00", "12:50:00", "13:00:00", "13:20:00", "13:25:00"],
+      ...["13:29:00", "13:29:30", "13:29:50", "13:30:00"],
+      ...["13:50:00", "13:55:00", "13:59:00", "13:59:30", "13:59:50", "14:00:00"],
+    ]);
     const withAttendee = desiredActivities(
       response({ attendeeActivities: [attendee(21)], deadline: deadline() }),
     );

@@ -1,4 +1,5 @@
 import { type ActivityKind, toActivityKind } from "@hackos/shared/activity-kinds";
+import { formatMinutes } from "@hackos/shared/duration";
 import {
   ACCREDITATION_LIVE_ACTIVITY_SUBJECT,
   type AccreditationLiveProps,
@@ -15,7 +16,6 @@ import {
   LIVE_TIME_SLOT,
   type LiveActivityKind,
   type LiveActivityProps,
-  liveDuration,
   type MyLiveActivities,
   nextCountdownBoundary,
   QUEUE_LIVE_ACTIVITY_SUBJECT,
@@ -266,7 +266,7 @@ export function nextPhaseBoundary(desired: DesiredActivity[], now: number): numb
       const target = now < start ? props.startsAt : props.endsAt;
       const at = nextCountdownBoundary(target, now);
       if (at !== null) consider(at);
-    } else if (props.kind === "deadline") {
+    } else if (props.kind === "deadline" || props.kind === "accreditation") {
       const at = nextCountdownBoundary(props.endsAt, now);
       if (at !== null) consider(at);
     }
@@ -349,9 +349,9 @@ export function queueShare(props: QueueLiveProps): number | null {
 /** "12 min", "2 h 34", ">3 h": the wait in the chip, as in the compact Dynamic Island. */
 function chipWait(etaMinutes: number | null): string | null {
   if (!etaMinutes) return null;
-  if (etaMinutes > LIVE_ETA_MAX_MINUTES) return ">3 h";
-  const text = liveDuration(Math.max(1, Math.round(etaMinutes)));
-  return etaMinutes < 60 ? text : text.replace(/ min$/, "");
+  if (etaMinutes > LIVE_ETA_MAX_MINUTES) return `>${formatMinutes(LIVE_ETA_MAX_MINUTES)}`;
+  const text = formatMinutes(Math.max(1, Math.round(etaMinutes)));
+  return etaMinutes < 60 ? text : text.replace(/\smin$/, "");
 }
 
 function queueSpec(props: QueueLiveProps, previousPhase: string | null): LiveUpdateSpec {
@@ -459,87 +459,25 @@ function activityGlyph(category: string, unknown: LiveUpdateGlyph): LiveUpdateGl
   return kind ? ACTIVITY_KIND_GLYPHS[kind] : unknown;
 }
 
-/** H22, H24, H25: "142 of 180 people", or the older "142/180 scanned" without that label. */
-function tally(
-  value: number,
-  total: number | null,
-  { ofPeople, unit }: { ofPeople: string | null | undefined; unit: string | undefined },
-) {
-  const ratio = total ? `${value}/${total}` : String(value);
-  const figure = ofPeople ? String(value) : ratio;
-  const of = ofPeople ?? (unit ? lowerFirst(unit) : null);
-  return {
-    title: [figure, of].filter(Boolean).join(" "),
-    emphasis: String(value),
-    shortCriticalText: ratio.length <= CHIP_MAX ? ratio : chip(String(value)),
-    progress: total ? shareProgress(value / total) : null,
-    headline: figure,
-    unit: of,
-  };
-}
-
-function activitySpec(props: ActivityLiveProps): LiveUpdateSpec {
-  const { labels } = props;
-  const base = {
-    id: androidLiveUpdateId("activity", activityLiveActivitySubject(props.activityId)),
-    url: props.url,
-    phase: props.phase,
-    tone: "accent" as const,
-    icon: activityGlyph(props.category, "people"),
-    alert: false,
-  };
-
-  if (props.phase === "upcoming") {
-    const where = placeAndTime(props.location, props.startsAt);
-    return {
-      ...base,
-      title: props.name,
-      text: where,
-      subText: labels.startsIn,
-      countdownTo: Date.parse(props.startsAt),
-      card: {
-        header: props.name,
-        headline: `${labels.startsIn} ${LIVE_TIME_SLOT}`,
-        detail: where,
-      },
-    };
-  }
-
-  const { headline, unit, ...figures } = tally(count(props.scanned) ?? 0, count(props.accredited), {
-    ofPeople: labels.ofPeople,
-    unit: labels.scanned,
-  });
-  const note = labels.until ?? props.location;
-  return {
-    ...base,
-    ...figures,
-    text: props.name,
-    subText: note,
-    card: { header: props.name, headline, unit, detail: note },
-    action: { label: labels.scan, url: props.scanUrl },
-  };
-}
-
 /**
- * H59 attendee activity: counts down to the start, then to the end with the
- * elapsed time as the bar. No action: the whole surface opens the schedule
- * item. The chip shows the countdown itself.
+ * H59, H25: an activity as its audience sees it, counting down to the start and then to the end
+ * with the elapsed time as the bar. Whoever can scan it sees this same card until it starts.
  */
-function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdateSpec {
+function eventSpec(
+  props: ActivityLiveProps | AttendeeActivityLiveProps,
+  { id, icon, live }: { id: string; icon: LiveUpdateGlyph; live: boolean },
+  now: number,
+): LiveUpdateSpec {
   const labels = props.labels ?? ({} as Partial<AttendeeActivityLiveProps["labels"]>);
-  const live = props.phase === "live";
   const caption = (live ? labels.endsIn : labels.startsIn) ?? null;
   const where = placeAndTime(props.location, props.startsAt);
   const elapsed = live ? elapsedShare(props.startsAt, props.endsAt, now) : null;
   return {
-    id: androidLiveUpdateId(
-      "attendee_activity",
-      attendeeActivityLiveActivitySubject(props.scheduleId),
-    ),
+    id,
     url: props.url,
     phase: props.phase,
     tone: "accent",
-    icon: activityGlyph(props.category, "calendar"),
+    icon,
     alert: false,
     title: props.name,
     text: where,
@@ -553,6 +491,93 @@ function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdate
       collapsed: "detail",
     },
   };
+}
+
+/**
+ * H22, H24, H25: what whoever scans needs, the count, the time left and Scan. A null count is not
+ * known yet, and the name leads.
+ */
+function scoreSpec(
+  props: ActivityLiveProps | AccreditationLiveProps,
+  item: {
+    id: string;
+    icon: LiveUpdateGlyph;
+    name: string;
+    place: string | null;
+    count: number | null;
+    total: number | null;
+    /** The older "scanned", without the denominator's own words. */
+    unit: string | undefined;
+  },
+  now: number,
+): LiveUpdateSpec {
+  const labels: Partial<ActivityLiveProps["labels"]> = props.labels ?? {};
+  const { name, place, count: value, total } = item;
+  const base = {
+    id: item.id,
+    url: props.url,
+    phase: props.phase,
+    tone: "accent" as const,
+    icon: item.icon,
+    alert: false,
+    countdownTo: futureInstant(props.endsAt, now),
+    action: labels.scan ? { label: labels.scan, url: props.scanUrl } : null,
+  };
+  const detail = labels.timeLeft ?? (labels.endsIn ? `${labels.endsIn} ${LIVE_TIME_SLOT}` : null);
+  if (value === null) {
+    return {
+      ...base,
+      title: name,
+      text: place,
+      card: { header: place ?? "", headline: name, detail },
+    };
+  }
+  const ratio = total ? `${value}/${total}` : String(value);
+  const headline = labels.ofPeople ? String(value) : ratio;
+  const unit = labels.ofPeople ?? (item.unit ? lowerFirst(item.unit) : null);
+  return {
+    ...base,
+    title: [headline, unit].filter(Boolean).join(" "),
+    emphasis: String(value),
+    text: name,
+    subText: place,
+    shortCriticalText: ratio.length <= CHIP_MAX ? ratio : chip(String(value)),
+    progress: total ? shareProgress(value / total) : null,
+    card: { header: name, headline, unit, detail: detail ?? place },
+  };
+}
+
+/** H25/H26: the audience's card until the activity starts, then the count. */
+function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
+  const id = androidLiveUpdateId("activity", activityLiveActivitySubject(props.activityId));
+  const icon = activityGlyph(props.category, "calendar");
+  const upcoming = props.phase === "upcoming";
+  if (upcoming && Date.parse(props.startsAt) > now) {
+    return eventSpec(props, { id, icon, live: false }, now);
+  }
+  return scoreSpec(
+    props,
+    {
+      id,
+      icon,
+      name: props.name,
+      place: props.location,
+      count: upcoming ? null : (count(props.scanned) ?? 0),
+      total: count(props.accredited),
+      unit: props.labels.scanned,
+    },
+    now,
+  );
+}
+
+/** H59: no action, the whole surface opens the schedule item. */
+function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdateSpec {
+  const id = androidLiveUpdateId(
+    "attendee_activity",
+    attendeeActivityLiveActivitySubject(props.scheduleId),
+  );
+  const icon = activityGlyph(props.category, "calendar");
+  return eventSpec(props, { id, icon, live: props.phase === "live" }, now);
 }
 
 /**
@@ -611,31 +636,20 @@ function deadlineSpec(
 }
 
 /** H22 accreditation desk; Scan opens the accreditation scanner. */
-function accreditationSpec(props: AccreditationLiveProps): LiveUpdateSpec {
-  const labels = props.labels ?? ({} as Partial<AccreditationLiveProps["labels"]>);
-  const { headline, unit, ...figures } = tally(
-    count(props.accredited) ?? 0,
-    count(props.eligible),
-    { ofPeople: labels.ofPeople, unit: labels.accredited },
+function accreditationSpec(props: AccreditationLiveProps, now: number): LiveUpdateSpec {
+  return scoreSpec(
+    props,
+    {
+      id: androidLiveUpdateId("accreditation", ACCREDITATION_LIVE_ACTIVITY_SUBJECT),
+      icon: "badge",
+      name: props.labels?.title ?? "",
+      place: null,
+      count: count(props.accredited) ?? 0,
+      total: count(props.eligible),
+      unit: props.labels?.accredited,
+    },
+    now,
   );
-  const pace =
-    labels.pace ??
-    (labels.lastTenMinutes
-      ? `+${count(props.recentArrivals) ?? 0} ${lowerFirst(labels.lastTenMinutes)}`
-      : null);
-  return {
-    id: androidLiveUpdateId("accreditation", ACCREDITATION_LIVE_ACTIVITY_SUBJECT),
-    url: props.url,
-    phase: props.phase,
-    tone: "accent",
-    icon: "badge",
-    alert: false,
-    ...figures,
-    text: pace,
-    subText: labels.title ?? null,
-    card: { header: labels.title ?? figures.title, headline, unit, detail: pace },
-    action: labels.scan ? { label: labels.scan, url: props.scanUrl } : null,
-  };
 }
 
 /**
@@ -653,13 +667,13 @@ export function toLiveUpdateSpec(
     props.kind === "queue"
       ? queueSpec(props, previousPhase)
       : props.kind === "activity"
-        ? activitySpec(props)
+        ? activitySpec(props, now)
         : props.kind === "attendee_activity"
           ? attendeeSpec(props, now)
           : props.kind === "deadline"
             ? deadlineSpec(props, previousPhase, now)
             : props.kind === "accreditation"
-              ? accreditationSpec(props)
+              ? accreditationSpec(props, now)
               : null;
   if (!spec) return null;
   return typeof props.rank === "number" && Number.isFinite(props.rank) && props.rank >= 0

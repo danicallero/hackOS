@@ -9,6 +9,7 @@
  * user-visible string travels pre-localized inside the props (`labels`).
  * Keep payloads small: ActivityKit caps a push at 4 KB.
  */
+import { formatMinutes } from "@hackos/shared/duration";
 import { formatInZone } from "@hackos/shared/event-time";
 import { ordinal } from "@hackos/shared/ordinal";
 import type { Language } from "./locale.js";
@@ -239,13 +240,6 @@ export interface QueueLiveProps {
   updatedAt: string;
 }
 
-/** "34 min", "2 h", "2 h 34 min": how every surface that is not a ticking timer writes it. */
-export function liveDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  const rest = minutes % 60;
-  return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
-}
-
 /** The wait in words (H38); null when an older server says nothing about an unknown one. */
 export function queueWaitText({
   etaMinutes,
@@ -256,7 +250,7 @@ export function queueWaitText({
   const minutes = Math.max(1, Math.round(etaMinutes));
   if (minutes > LIVE_ETA_MAX_MINUTES && labels.longWait) return labels.longWait;
   const about = minutes < 60 ? labels.about : (labels.aboutHours ?? labels.about);
-  return (about ?? `~${LIVE_TIME_SLOT}`).replace(LIVE_TIME_SLOT, liveDuration(minutes));
+  return (about ?? `~${LIVE_TIME_SLOT}`).replace(LIVE_TIME_SLOT, formatMinutes(minutes));
 }
 
 export type ActivityLivePhase = "upcoming" | "live";
@@ -400,12 +394,16 @@ export interface ActivityLiveLabels {
    * an upcoming state iOS marks stale at `startsAt`). Optional (post-v1).
    */
   live?: string;
-  /** "Starts at 13:00", on the event's clock (H45, H47). Optional (post-v1), as all below. */
-  startsAt?: string;
-  /** "Until 14:30", on the event's clock. */
-  until?: string;
+  /** "18:00", when it starts on the event's clock (H45, H47). Optional (post-v1), as all below. */
+  startTime?: string;
+  /** "{time} left": the words around the countdown to the end. */
+  timeLeft?: string;
+  /** "In {time}": the words around the countdown to the start on the watch. */
+  startsInShort?: string;
   /** "of 180 people"; null without the denominator. */
   ofPeople?: string | null;
+  /** "of 180", for the watch. */
+  ofTotal?: string | null;
 }
 
 export interface ActivityLiveProps {
@@ -471,8 +469,10 @@ export interface AttendeeActivityLiveLabels {
    * `startsAt`). Optional (post-v1); renderers fall back to `now`.
    */
   live?: string;
-  /** "18:00", when it starts on the event's clock (H45, H47). Optional (post-v1). */
+  /** "18:00", when it starts on the event's clock (H45, H47). Optional (post-v1), as the next. */
   startTime?: string;
+  /** "In {time}": the words around the countdown to the start on the watch. */
+  startsInShort?: string;
 }
 
 /**
@@ -533,8 +533,12 @@ export interface DeadlineLiveLabels {
   submitted: string;
   /** "Still a draft". */
   notSubmitted: string;
-  /** "{time} left". Optional (post-v1). */
+  /** "{time} left". Optional (post-v1), as the short forms of the watch below. */
   timeLeft?: string;
+  /** "Submission". */
+  titleShort?: string;
+  /** "Draft". */
+  draft?: string;
 }
 
 export interface DeadlineLiveProps {
@@ -586,13 +590,16 @@ export interface AccreditationLiveLabels {
   /** "Last 10 min" — labels `recentArrivals`. */
   lastTenMinutes: string;
   scan: string;
-  /** "of 600 people"; null without anyone eligible. Optional (post-v1), as `pace`. */
+  /** "of 600 people"; null without anyone eligible. Optional (post-v1), as `timeLeft`. */
   ofPeople?: string | null;
-  /** "18 in the last 10 min". */
-  pace?: string;
+  /** "{time} left": the words around the countdown to `endsAt`. */
+  timeLeft?: string;
+  /** "of 600", for the watch. */
+  ofTotal?: string | null;
 }
 
-export interface AccreditationLiveProps {
+/** The countdown flags are optional (post-v1): the desk had no countdown on its card. */
+export interface AccreditationLiveProps extends Partial<CountdownFlags> {
   v: typeof LIVE_ACTIVITY_PROPS_VERSION;
   kind: "accreditation";
   /** Single phase: the desk window is open. */
@@ -708,96 +715,108 @@ export interface AndroidLiveUpdateMessage {
   };
 }
 
-type Counted = { one: string; other: string };
+type Text = readonly [en: string, es: string, gl: string];
 
-const counted = (forms: Counted, count: number) =>
-  (count === 1 ? forms.one : forms.other).replace("{count}", String(count));
+const COLUMN: Record<Language, 0 | 1 | 2> = { en: 0, es: 1, gl: 2 };
 
-type QueueCopy = Required<
-  Omit<QueueLiveLabels, "goTo" | "moreQueues" | "ahead" | "place" | "door">
-> & { goTo: string; goInto: string; next: string; ahead: Counted; more: Counted; door: string };
+function inLanguage<K extends string>(texts: Record<K, Text>, lang: Language): Record<K, string> {
+  const entries = Object.entries<Text>(texts).map(([key, text]) => [key, text[COLUMN[lang]]]);
+  return Object.fromEntries(entries) as Record<K, string>;
+}
 
-const QUEUE_LABELS: Record<Language, QueueCopy> = {
-  en: {
-    position: "Position",
-    wait: "Wait",
-    goTo: "Go to",
-    goInto: "Go into",
-    inRoom: "In room",
-    minutes: "min",
-    called: "Called",
-    estimating: "Estimating…",
-    soon: "Very soon",
-    stageInLine: "In line",
-    stageCalled: "Called",
-    stageInRoom: "In room",
-    next: "You're next",
-    ahead: { one: "{count} team ahead of you", other: "{count} teams ahead of you" },
-    more: { one: "and {count} more queue", other: "and {count} more queues" },
-    about: "About {time}",
-    aboutHours: "About {time}",
-    longWait: "More than 3 h",
-    calledAgo: "{time} ago",
-    door: "Wait at the door",
-    presenting: "You're presenting",
-  },
-  es: {
-    position: "Posición",
-    wait: "Espera",
-    goTo: "Id a",
-    goInto: "Entrad en",
-    inRoom: "En sala",
-    minutes: "min",
-    called: "Llamados",
-    estimating: "Calculando…",
-    soon: "Muy pronto",
-    stageInLine: "En cola",
-    stageCalled: "Llamados",
-    stageInRoom: "En sala",
-    next: "Sois los siguientes",
-    ahead: { one: "{count} equipo por delante", other: "{count} equipos por delante" },
-    more: { one: "y {count} cola más", other: "y {count} colas más" },
-    about: "Unos {time}",
-    aboutHours: "Unas {time}",
-    longWait: "Más de 3 h",
-    calledAgo: "hace {time}",
-    door: "Esperad en la puerta",
-    presenting: "Estáis presentando",
-  },
-  gl: {
-    position: "Posición",
-    wait: "Espera",
-    goTo: "Ide a",
-    goInto: "Entrade en",
-    inRoom: "Na sala",
-    minutes: "min",
-    called: "Chamados",
-    estimating: "Calculando…",
-    soon: "Moi pronto",
-    stageInLine: "Na cola",
-    stageCalled: "Chamados",
-    stageInRoom: "Na sala",
-    next: "Sodes os seguintes",
-    ahead: { one: "{count} equipo por diante", other: "{count} equipos por diante" },
-    more: { one: "e {count} cola máis", other: "e {count} colas máis" },
-    about: "Uns {time}",
-    aboutHours: "Unhas {time}",
-    longWait: "Máis de 3 h",
-    calledAgo: "hai {time}",
-    door: "Agardade na porta",
-    presenting: "Estades presentando",
-  },
-};
+const withCount = (text: string, count: number) => text.replace("{count}", String(count));
 
-/** H24, H25 */
-const PEOPLE: Record<Language, Counted> = {
-  en: { one: "of {count} person", other: "of {count} people" },
-  es: { one: "de {count} persona", other: "de {count} personas" },
-  gl: { one: "de {count} persoa", other: "de {count} persoas" },
-};
+const QUEUE_TEXTS = {
+  position: ["Position", "Posición", "Posición"],
+  wait: ["Wait", "Espera", "Espera"],
+  goTo: ["Go to", "Id a", "Ide a"],
+  goInto: ["Go into", "Entrad en", "Entrade en"],
+  inRoom: ["In room", "En sala", "Na sala"],
+  minutes: ["min", "min", "min"],
+  called: ["Called", "Llamados", "Chamados"],
+  estimating: ["Estimating…", "Calculando…", "Calculando…"],
+  soon: ["Very soon", "Muy pronto", "Moi pronto"],
+  stageInLine: ["In line", "En cola", "Na cola"],
+  stageCalled: ["Called", "Llamados", "Chamados"],
+  stageInRoom: ["In room", "En sala", "Na sala"],
+  next: ["You're next", "Sois los siguientes", "Sodes os seguintes"],
+  oneAhead: [
+    "{count} team ahead of you",
+    "{count} equipo por delante",
+    "{count} equipo por diante",
+  ],
+  someAhead: [
+    "{count} teams ahead of you",
+    "{count} equipos por delante",
+    "{count} equipos por diante",
+  ],
+  oneMore: ["and {count} more queue", "y {count} cola más", "e {count} cola máis"],
+  someMore: ["and {count} more queues", "y {count} colas más", "e {count} colas máis"],
+  about: ["About {time}", "Unos {time}", "Uns {time}"],
+  aboutHours: ["About {time}", "Unas {time}", "Unhas {time}"],
+  longWait: ["More than 3 h", "Más de 3 h", "Máis de 3 h"],
+  calledAgo: ["{time} ago", "hace {time}", "hai {time}"],
+  door: ["Wait at the door", "Esperad en la puerta", "Agardade na porta"],
+  presenting: ["You're presenting", "Estáis presentando", "Estades presentando"],
+} satisfies Record<string, Text>;
 
-const ofPeople = (lang: Language, total: number | null) =>
-  total ? counted(PEOPLE[lang], total) : null;
+const TIME_LEFT: Text = ["{time} left", "Quedan {time}", "Quedan {time}"];
+const SCAN: Text = ["Scan", "Escanear", "Escanear"];
+
+/** H25, H59 */
+const EVENT_TEXTS = {
+  startsIn: ["Starts in", "Empieza en", "Comeza en"],
+  startsInShort: ["In {time}", "En {time}", "En {time}"],
+  endsIn: ["Ends in", "Acaba en", "Remata en"],
+  live: ["Live", "En curso", "En curso"],
+} satisfies Record<string, Text>;
+
+const ACTIVITY_TEXTS = {
+  ...EVENT_TEXTS,
+  scanned: ["Scanned", "Escaneados", "Escaneados"],
+  scan: SCAN,
+  timeLeft: TIME_LEFT,
+} satisfies Record<string, Text>;
+
+const ATTENDEE_ACTIVITY_TEXTS = {
+  ...EVENT_TEXTS,
+  now: ["Now", "Ahora", "Agora"],
+} satisfies Record<string, Text>;
+
+const DEADLINE_TEXTS = {
+  title: ["Project submission", "Entrega del proyecto", "Entrega do proxecto"],
+  titleShort: ["Submission", "Entrega", "Entrega"],
+  closesIn: ["Closes in", "Cierra en", "Pecha en"],
+  submitted: ["Submitted", "Entregado", "Entregado"],
+  notSubmitted: ["Still a draft", "Sigue siendo un borrador", "Segue sendo un borrador"],
+  draft: ["Draft", "En borrador", "En borrador"],
+  timeLeft: TIME_LEFT,
+} satisfies Record<string, Text>;
+
+const ACCREDITATION_TEXTS = {
+  title: ["Accreditation", "Acreditación", "Acreditación"],
+  accredited: ["Accredited", "Acreditados", "Acreditados"],
+  inside: ["Inside", "Dentro", "Dentro"],
+  lastTenMinutes: ["Last 10 min", "Últimos 10 min", "Últimos 10 min"],
+  scan: SCAN,
+  timeLeft: TIME_LEFT,
+} satisfies Record<string, Text>;
+
+const OF_HOW_MANY = {
+  onePerson: ["of {count} person", "de {count} persona", "de {count} persoa"],
+  somePeople: ["of {count} people", "de {count} personas", "de {count} persoas"],
+  total: ["of {count}", "de {count}", "de {count}"],
+} satisfies Record<string, Text>;
+
+/** H24, H25: null when there is nobody to count out of. */
+function ofHowMany(lang: Language, total: number | null) {
+  if (!total) return { ofPeople: null, ofTotal: null };
+  const texts = inLanguage(OF_HOW_MANY, lang);
+  return {
+    ofPeople: withCount(total === 1 ? texts.onePerson : texts.somePeople, total),
+    ofTotal: withCount(texts.total, total),
+  };
+}
 
 /** H45, H47: the 24-hour clock of the event, whatever the device's. */
 export const eventClock = (instant: string, timeZone: string) =>
@@ -806,49 +825,6 @@ export const eventClock = (instant: string, timeZone: string) =>
     minute: "2-digit",
     hourCycle: "h23",
   });
-
-type AtTime = (time: string) => string;
-/** One o'clock is the only singular hour: "Hasta la 01:30", "Hasta las 14:30". */
-const singularHour = (time: string) => time.startsWith("01:");
-
-const STARTS_AT: Record<Language, AtTime> = {
-  en: (time) => `Starts at ${time}`,
-  es: (time) => `Empieza a ${singularHour(time) ? "la" : "las"} ${time}`,
-  gl: (time) => `Comeza ${singularHour(time) ? "á" : "ás"} ${time}`,
-};
-
-const UNTIL: Record<Language, AtTime> = {
-  en: (time) => `Until ${time}`,
-  es: (time) => `Hasta ${singularHour(time) ? "la" : "las"} ${time}`,
-  gl: (time) => `Ata ${singularHour(time) ? "a" : "as"} ${time}`,
-};
-
-const ACTIVITY_LABELS: Record<
-  Language,
-  Required<Omit<ActivityLiveLabels, "startsAt" | "until" | "ofPeople">>
-> = {
-  en: {
-    startsIn: "Starts in",
-    scanned: "Scanned",
-    scan: "Scan",
-    endsIn: "Ends in",
-    live: "Live",
-  },
-  es: {
-    startsIn: "Empieza en",
-    scanned: "Escaneados",
-    scan: "Escanear",
-    endsIn: "Acaba en",
-    live: "En curso",
-  },
-  gl: {
-    startsIn: "Comeza en",
-    scanned: "Escaneados",
-    scan: "Escanear",
-    endsIn: "Remata en",
-    live: "En curso",
-  },
-};
 
 export interface QueueLiveCopyState {
   phase: QueueLivePhase;
@@ -859,14 +835,24 @@ export interface QueueLiveCopyState {
 }
 
 export function queueLiveLabels(lang: Language, state: QueueLiveCopyState): QueueLiveLabels {
-  const { next, ahead, more, goTo, goInto, door, ...fixed } = QUEUE_LABELS[lang];
+  const { next, oneAhead, someAhead, oneMore, someMore, goTo, goInto, door, ...fixed } = inLanguage(
+    QUEUE_TEXTS,
+    lang,
+  );
   const called = state.phase === "called";
   const place = state.phase === "waiting" ? state.position : null;
+  const ahead = place === null ? null : place - 1;
+  const more = state.otherQueues;
   return {
     ...fixed,
     goTo: called && state.letIn ? goInto : goTo,
-    moreQueues: state.otherQueues > 0 ? counted(more, state.otherQueues) : null,
-    ahead: place === null ? null : place <= 1 ? next : counted(ahead, place - 1),
+    moreQueues: more > 0 ? withCount(more === 1 ? oneMore : someMore, more) : null,
+    ahead:
+      ahead === null
+        ? null
+        : ahead <= 0
+          ? next
+          : withCount(ahead === 1 ? oneAhead : someAhead, ahead),
     place: place === null ? null : ordinal(place, lang),
     door: called && !state.letIn ? door : null,
   };
@@ -874,99 +860,31 @@ export function queueLiveLabels(lang: Language, state: QueueLiveCopyState): Queu
 
 export function activityLiveLabels(
   lang: Language,
-  state: { startsAt: string; endsAt: string; accredited: number | null },
+  state: { startsAt: string; accredited: number | null },
   timeZone: string,
 ): ActivityLiveLabels {
   return {
-    ...ACTIVITY_LABELS[lang],
-    startsAt: STARTS_AT[lang](eventClock(state.startsAt, timeZone)),
-    until: UNTIL[lang](eventClock(state.endsAt, timeZone)),
-    ofPeople: ofPeople(lang, state.accredited),
+    ...inLanguage(ACTIVITY_TEXTS, lang),
+    startTime: eventClock(state.startsAt, timeZone),
+    ...ofHowMany(lang, state.accredited),
   };
 }
-
-const ATTENDEE_ACTIVITY_LABELS: Record<
-  Language,
-  Required<Omit<AttendeeActivityLiveLabels, "startTime">>
-> = {
-  en: { startsIn: "Starts in", now: "Now", endsIn: "Ends in", live: "Live" },
-  es: { startsIn: "Empieza en", now: "Ahora", endsIn: "Acaba en", live: "En curso" },
-  gl: { startsIn: "Comeza en", now: "Agora", endsIn: "Remata en", live: "En curso" },
-};
-
-const DEADLINE_LABELS: Record<Language, Required<DeadlineLiveLabels>> = {
-  en: {
-    title: "Project submission",
-    closesIn: "Closes in",
-    submitted: "Submitted",
-    notSubmitted: "Still a draft",
-    timeLeft: "{time} left",
-  },
-  es: {
-    title: "Entrega del proyecto",
-    closesIn: "Cierra en",
-    submitted: "Entregado",
-    notSubmitted: "Sigue siendo un borrador",
-    timeLeft: "Quedan {time}",
-  },
-  gl: {
-    title: "Entrega do proxecto",
-    closesIn: "Pecha en",
-    submitted: "Entregado",
-    notSubmitted: "Segue sendo un borrador",
-    timeLeft: "Quedan {time}",
-  },
-};
-
-type AccreditationCopy = Required<Omit<AccreditationLiveLabels, "ofPeople">>;
-
-const ACCREDITATION_LABELS: Record<Language, AccreditationCopy> = {
-  en: {
-    title: "Accreditation",
-    accredited: "Accredited",
-    inside: "Inside",
-    lastTenMinutes: "Last 10 min",
-    scan: "Scan",
-    pace: "{count} in the last 10 min",
-  },
-  es: {
-    title: "Acreditación",
-    accredited: "Acreditados",
-    inside: "Dentro",
-    lastTenMinutes: "Últimos 10 min",
-    scan: "Escanear",
-    pace: "{count} en los últimos 10 min",
-  },
-  gl: {
-    title: "Acreditación",
-    accredited: "Acreditados",
-    inside: "Dentro",
-    lastTenMinutes: "Últimos 10 min",
-    scan: "Escanear",
-    pace: "{count} nos últimos 10 min",
-  },
-};
 
 export function attendeeActivityLiveLabels(
   lang: Language,
   startsAt: string,
   timeZone: string,
 ): AttendeeActivityLiveLabels {
-  return { ...ATTENDEE_ACTIVITY_LABELS[lang], startTime: eventClock(startsAt, timeZone) };
+  return {
+    ...inLanguage(ATTENDEE_ACTIVITY_TEXTS, lang),
+    startTime: eventClock(startsAt, timeZone),
+  };
 }
 
 export function deadlineLiveLabels(lang: Language): DeadlineLiveLabels {
-  return DEADLINE_LABELS[lang];
+  return inLanguage(DEADLINE_TEXTS, lang);
 }
 
-export function accreditationLiveLabels(
-  lang: Language,
-  state: { eligible: number; recentArrivals: number },
-): AccreditationLiveLabels {
-  const { pace, ...fixed } = ACCREDITATION_LABELS[lang];
-  return {
-    ...fixed,
-    ofPeople: ofPeople(lang, state.eligible),
-    pace: pace.replace("{count}", String(state.recentArrivals)),
-  };
+export function accreditationLiveLabels(lang: Language, eligible: number): AccreditationLiveLabels {
+  return { ...inLanguage(ACCREDITATION_TEXTS, lang), ...ofHowMany(lang, eligible) };
 }

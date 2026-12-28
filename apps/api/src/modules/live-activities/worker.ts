@@ -1,3 +1,4 @@
+import { formatMinutes } from "@hackos/shared/duration";
 import {
   type AndroidLiveUpdateMessage,
   COUNTDOWN_FLAG_KEYS,
@@ -7,7 +8,6 @@ import {
   type LiveActivityKind,
   type LiveActivityProps,
   liveActivityStaleDate,
-  liveDuration,
   nextCountdownBoundary,
   queueWaitText,
   relevanceForRank,
@@ -161,7 +161,7 @@ function deadlineAlert(
 ): ApnsAlert {
   const { labels } = props;
   const minutes = Math.max(1, Math.round((Date.parse(props.endsAt) - now.getTime()) / 60_000));
-  const left = labels.timeLeft?.replace(LIVE_TIME_SLOT, liveDuration(minutes));
+  const left = labels.timeLeft?.replace(LIVE_TIME_SLOT, formatMinutes(minutes));
   const draft = props.submission === "draft" ? labels.notSubmitted : null;
   return {
     title: props.projectName ?? labels.title,
@@ -196,12 +196,10 @@ function updateAlert(props: LiveActivityProps, previousPhase: string | null): bo
 
 /** #966, H19, H25, H26, H59 */
 function boundaryInstants(props: LiveActivityProps, now: Date): Date[] {
-  if (props.kind !== "activity" && props.kind !== "attendee_activity" && props.kind !== "deadline")
-    return [];
+  if (props.kind === "queue") return [];
   const out: Date[] = [];
-  // A deadline ends at `endsAt`: ticking then removes it at 0:00.
-  const target =
-    props.kind !== "deadline" && props.phase === "upcoming" ? props.startsAt : props.endsAt;
+  // The deadline and the desk end at `endsAt`: ticking then removes them at 0:00.
+  const target = props.phase === "upcoming" ? props.startsAt : props.endsAt;
   const phaseAt = new Date(target);
   if (Number.isFinite(phaseAt.getTime()) && phaseAt > now) out.push(phaseAt);
   const precisionAt = nextCountdownBoundary(target, now);

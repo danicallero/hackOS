@@ -281,7 +281,7 @@ describe("GET /api/me/live-activities", () => {
         {
           kind: "activity",
           phase: "upcoming",
-          labels: { scan: "Scan", until: expect.stringMatching(/^Until \d\d:\d\d$/) },
+          labels: { scan: "Scan", timeLeft: "{time} left" },
         },
       ],
     });
