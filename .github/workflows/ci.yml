@@ -8,13 +8,20 @@ on:
       - synchronize
       - ready_for_review
       - converted_to_draft
+  # Every suite, whatever changed: what a pull request skipped, and what two of them break together.
+  push:
+    branches:
+      - staging
+      - main
 
 permissions:
   contents: read
 
+# After a merge nothing in progress is cancelled. GitHub keeps one run going and one waiting per
+# branch, so in a burst the last merge is tested with the ones before it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -208,7 +215,7 @@ jobs:
         run: docker rm --force hackos-ci-s3mock || true
 
   # #1276: a database already at the base branch's migrations must upgrade to
-  # this PR's set with the built `node dist/migrate.js` (the command the
+  # this commit's set with the built `node dist/migrate.js` (the command the
   # deploy runs). Fresh-database tests cannot see ordering conflicts such as
   # a lower-numbered migration landing after a higher one was applied.
   # Its own job so it runs beside the shards instead of lengthening one.
@@ -248,7 +255,8 @@ jobs:
         env:
           CI_PROGRESS_LABEL: "Check the migration upgrade path from the base branch"
           CI_PROGRESS_REMAINING: "job cleanup"
-          BASE_REF: ${{ github.base_ref }}
+          # After a merge, `staging` upgrades from what production runs and `main` from what it had.
+          BASE_REF: ${{ github.base_ref || (github.ref_name == 'main' && github.event.before) || 'main' }}
           PGPASSWORD: hackos
         run: |
           set -euo pipefail
@@ -493,7 +501,7 @@ jobs:
 
   changes:
     name: detect build-relevant changes
-    if: github.event.pull_request.draft != true
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

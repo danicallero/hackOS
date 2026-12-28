@@ -155,9 +155,24 @@ migration upgrade check, `next build` in the browser shards) and by the post-mer
 `Build images` workflow. The two images build in parallel. They read the layers that
 `Build images` cached and save none of their own.
 
+## CI triggers
+
+| Event | What runs |
+|---|---|
+| Draft pull request | `lint` and `typecheck` |
+| Ready pull request | The suites its changes can affect. A newer commit cancels the run |
+| Push to `staging` or `main` | Every suite, whatever changed. Nothing in progress is cancelled |
+
+The run after a merge covers what the pull request skipped, and what two pull
+requests break together: neither had to be up to date with the other. In a burst
+of merges GitHub keeps one run going and only the newest waiting, so the last one
+tests all of them. `Build images` builds the images of those pushes, so CI does not.
+The migration upgrade check starts from the target branch in a pull request, from
+`main` after a merge into `staging`, and from the previous commit after one into `main`.
+
 ## CI path filtering
 
-The `detect build-relevant changes` job in `ci.yml` runs
+In a pull request, the `detect build-relevant changes` job in `ci.yml` runs
 `.github/scripts/classify-pr-jobs.sh` and publishes which heavy suites the changed
 paths can affect: API shards (`apps/api`), web unit tests (`apps/web`), browser smoke
 (`apps/web`, `e2e/browser`) and mobile unit tests (`apps/mobile`, `e2e/mobile`).
