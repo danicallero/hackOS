@@ -35,6 +35,7 @@ import {
 } from "@/lib/router-tabs-inset";
 import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
+import { useNativeBarClearance } from "@/lib/use-native-bar-clearance";
 import { colors, motion, space, type } from "@/theme";
 import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { useParticipantLayout, useReadingColumn } from "@/theme/layout-participant";
@@ -91,7 +92,8 @@ export function WashPage({
   const scroll = useRef<Animated.ScrollView>(null);
   const onLayout = useEndAboveKeyboard(scroll);
   const [dockHeight, setDockHeight] = useState(2 * space.sm + ACTION_HEIGHT);
-  const band = insets.top + nativeBarHeight();
+  const top = useNativeBarClearance(insets.top + nativeBarHeight() + space.sm);
+  const band = top - space.sm;
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
   const scrolled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -109,7 +111,7 @@ export function WashPage({
           {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
           <View style={{ flex: 1 }}>
             {showField ? (
-              <View style={[readable.content, { paddingTop: band + space.sm }]}>
+              <View style={[readable.content, { paddingTop: top }]}>
                 <SearchField
                   autoFocus
                   onChange={fieldSearch.onChange}
@@ -136,7 +138,7 @@ export function WashPage({
                 contentContainerStyle={{
                   ...bleed.column(readable.content),
                   gap: space.xxl,
-                  paddingTop: (showField ? 0 : band) + space.sm,
+                  paddingTop: showField ? space.sm : top,
                   paddingBottom:
                     dock === undefined
                       ? Math.max(space.xl, bottomInset + space.lg)
@@ -175,14 +177,16 @@ export function WashPage({
           </View>
         </KeyboardRoomView>
       </InkContext.Provider>
-      <TopEdgeBlur
-        dark
-        strong
-        painted={process.env.EXPO_OS === "ios"}
-        height={showField ? band : band + space.lg}
-        progress={scrolled}
-        backdrop={<ActivityBackdrop dark type={wash} vivid />}
-      />
+      <SideBleed>
+        <TopEdgeBlur
+          dark
+          strong
+          painted={process.env.EXPO_OS === "ios"}
+          height={showField ? band : band + space.lg}
+          progress={scrolled}
+          backdrop={<ActivityBackdrop dark type={wash} vivid />}
+        />
+      </SideBleed>
       {fieldSearch ? (
         <HeaderActions
           right={[
@@ -194,11 +198,7 @@ export function WashPage({
       ) : null}
       {search && Platform.OS === "android" ? <DrawnSearchBar search={search} /> : null}
       {error ? (
-        <ErrorToast
-          error={error}
-          onDismiss={onDismissError ?? (() => undefined)}
-          top={band + space.sm}
-        />
+        <ErrorToast error={error} onDismiss={onDismissError ?? (() => undefined)} top={top} />
       ) : null}
     </View>
   );

@@ -47,7 +47,7 @@ import {
   TimelineNode,
   TimelineRail,
 } from "@/components/schedule-timeline";
-import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
+import { PinnedDateHeader, ScrollEdgeContainer } from "@/components/scroll-edge-container";
 import { ScrollGestureBoundary } from "@/components/scroll-gesture-boundary";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -708,6 +708,7 @@ export default function ScheduleScreen() {
                                     tabBarBottomInset + (nativePane ? space.xl : space.sm),
                             }}
                             stickySectionHeadersEnabled
+                            StickyHeaderComponent={banded ? undefined : PinnedDateHeader}
                             onScrollBeginDrag={() => {
                               userScrolled.current = true;
                             }}
@@ -787,7 +788,7 @@ export default function ScheduleScreen() {
                                   title={section.title}
                                   listShown={listShown}
                                   horizontalInset={gutter}
-                                  style={{ ...headerStyle, backgroundColor: colors.background }}
+                                  style={headerStyle}
                                 >
                                   {title}
                                 </ScrollEdgeContainer>
