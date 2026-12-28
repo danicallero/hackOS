@@ -17,8 +17,6 @@ for obtaining credentials see
 
 ## Before release
 
-## Before release
-
 Resolve these items before submitting either app:
 
 - Confirm that `ios.bundleIdentifier` and `android.package` remain
@@ -26,8 +24,6 @@ Resolve these items before submitting either app:
   updates.
 - Review the launcher and splash artwork at device size, on light and dark
   backgrounds.
-- Add the Android notification icon: a 96×96 white PNG with transparency,
-  configured through `expo-notifications`.
 - Publish the privacy policy and support URLs. The mobile UI now exposes the
   privacy policy and the authenticated in-app Account/Data removal controls;
   keep the public support/privacy URLs available as the secondary contact and
@@ -51,6 +47,7 @@ Current source assets live in `apps/mobile/assets/images`:
 | `android-icon-foreground.png` | 512×512 | Android adaptive foreground layer |
 | `android-icon-background.png` | 512×512 | Android adaptive background image |
 | `android-icon-monochrome.png` | 432×432 | Android themed monochrome icon |
+| `android-icon-notification.png` | 96×96 | Android notification icon: white on transparent, the hexagon and the tower alone, as the circuit does not read at 24 dp |
 | `splash-icon.png` | 1024×1024 | Splash-screen center image |
 
 Requirements/checks:
