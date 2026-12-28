@@ -285,7 +285,7 @@ async function resolveStandTarget(db: PoolClient, code: string) {
   const stand = await standEnterpriseForCode(db, code);
   if (!stand) return { found: false, enterpriseId: null, closedEdition: null };
   const inScope = stand.eventKey === stand.scopedKey;
-  // Plan §9: a closed edition's tag answers "edition closed" and never writes.
+  // docs/features/editions.md §6: a closed edition's tag answers "edition closed" and never writes.
   const closedEdition = !inScope && stand.editionStatus === "closed" ? stand.eventKey : null;
   const cards =
     stand.scannable && inScope

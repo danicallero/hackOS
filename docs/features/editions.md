@@ -1,162 +1,153 @@
-# Multi-edition support
+# Editions
 
-One installation hosts one edition per year without mixing their data and
-without people losing their identity; each participant applies again every year.
-Implemented (migrations `1001_multi_edition.sql`,
-`1002_content_reports_edition.sql`). Section numbers are cited from code; keep
-them stable (gaps are retired sections).
+One installation hosts one edition per year. Data of different years never mixes,
+people keep their account, and each participant applies again every year. This
+document covers the model, who can read and write each edition, and what closing or
+changing edition does. Code cites its section numbers.
 
 ## 1. Decisions
 
 | Topic | Rule |
 |---|---|
-| Users, profile, preferences | Global, persist across editions |
-| Companies | Per edition, one row per company and edition, created from scratch each year with no link between years |
-| Roles | `roles` and `role_capabilities` are one global catalog; assignment (`user_roles`) is per edition. Only protected roles (`system:superadmin`, provisioned by CLI) are global |
-| Mentor profiles and the like | Stored per edition; hidden where the person lacks the role, never deleted for that |
+| Users, profile, preferences | Global, kept across editions |
+| Companies | One row per company and edition, created from scratch each year, with no link between years |
+| Roles | `roles` and `role_capabilities` are one global catalog; the assignment (`user_roles`) is per edition. Only protected roles (`system:superadmin`, granted by the command line) are global |
+| Mentor profiles | Per edition; hidden while the person lacks the capability, never deleted for that |
 | Catalogs (universities, degrees, form libraries, help topics) | Global |
-| No role in the current edition | Someone who has not applied yet: sees that edition's application flow with global profile prefilled |
+| No role in the current edition | The person has not applied yet: they see that edition's application flow with their profile prefilled |
 | Projects of past editions | Public and linkable forever |
 | Closed edition | Read-only. Whoever had a role there browses it with the same screens and read permissions. Writing needs a reopen or a superadmin |
 
 ## 2. Data model
 
-- `editions` has one row per edition, with its status, name, dates and settings
-  (venue, project rules, pass, TV, onboarding…). `status` is one of `draft | active | closed`. `event_key` is text matching
-  `^[a-z0-9][a-z0-9-]{0,39}$` (readable in URLs and exports).
-- `editions.is_current` marks the **current** edition; an index allows only one.
-- Every edition-owned root table has `event_key` (FK to `editions`, `ON UPDATE
-  CASCADE`, default `current_edition()`) and the closed-edition guard trigger.
-  Children inherit the edition through their FK; children with their own column
-  copy it from the parent by trigger. A new edition-owned table follows the same
-  pattern.
-- `current_edition()` returns the request's `X-Edition` (set by the API as
-  `hackos.edition` on the connection), else the current edition.
-- `user_roles` is unique on `(user_id, role_id, event_key)` with `NULLS NOT
-  DISTINCT`; the `user_roles_edition_scope` trigger nulls the edition of
-  protected roles and rejects `NULL` for the rest.
-- `edition_participation` (view) lists the editions a person took part in: a
-  role, an application or a company membership.
-- Unique per edition: company name, diary pair, ticket (`(user_id, event_key)`),
-  certificate approval, helper profile, scanner revocations, live wallet pass
-  and live certificate. Globally unique: `users.badge_id`,
-  `sponsor_stand_tags.code`, `tickets.token`, certificate `code`.
-- Global: accounts and sessions, public profiles, notification preferences and
-  push tokens, catalogs, `notification_outbox`, `audit_log`,
-  `idempotency_keys`.
+- `editions` has one row per edition with its status (`draft`, `active` or `closed`),
+  name, dates and settings. `event_key` matches `^[a-z0-9][a-z0-9-]{0,39}$`, so it
+  reads well in URLs and exports.
+- `editions.is_current` marks the current edition. An index allows only one.
+- Every root table that belongs to an edition has `event_key` (foreign key to
+  `editions`, `ON UPDATE CASCADE`, default `current_edition()`) and the
+  closed-edition guard trigger. Children take the edition from their parent; the ones
+  with their own column copy it by trigger. A new table follows the same pattern.
+- `current_edition()` returns the edition the request asked for in `X-Edition` (the API
+  sets it on the connection as `hackos.edition`), or the current one.
+- `user_roles` is unique on `(user_id, role_id, event_key)` with `NULLS NOT DISTINCT`.
+  The trigger `user_roles_edition_scope` clears the edition of protected roles and
+  rejects `NULL` for the rest.
+- The view `edition_participation` lists the editions a person took part in: a role, an
+  application or a company membership.
+
+| Unique per edition | Unique everywhere |
+|---|---|
+| Company name, diary pair, ticket per person, certificate approval, helper profile, scanner revocation, live wallet pass, live certificate | `users.badge_id`, `sponsor_stand_tags.code`, `tickets.token`, certificate `code` |
+
+- Global tables: accounts and sessions, public profiles, notification preferences, push
+  tokens, catalogs, `notification_outbox`, `audit_log` and `idempotency_keys`.
 - `queue_settings`, `wallet_settings`, `certificate_settings`,
-  `live_activity_settings`, `notification_automation_settings` and
-  `sponsor_faq` keep one row per edition, keyed by `event_key` (with `ON UPDATE
-  CASCADE ON DELETE CASCADE`). `id` stays nullable and `UNIQUE` with `id = 1`
-  on the current edition's row only for rolling-deploy compatibility; new code
-  filters by `event_key = current_edition()` (or the pass's own `event_key`).
-- The legacy key `default` can be renamed once, by the first `eventKey` change
-  in `PUT /api/event` (cascades everywhere). Any later key change creates or
-  activates another edition.
+  `live_activity_settings`, `notification_automation_settings` and `sponsor_faq` keep
+  one row per edition. Filter them by `event_key = current_edition()`, or by the pass's
+  own `event_key`. Their `id` column (`1` on the current edition's row, empty on the
+  others) only exists so that the previous release keeps working during a deploy.
+- The reserved key `default` can be renamed once, by the first `eventKey` change in
+  `PUT /api/event`. The rename reaches every table, and `default` cannot be used
+  again. Any later key change creates or activates another edition.
 
 ## 3. Authorization and closed editions
 
-- Capabilities come from the roles of the viewed edition plus global roles.
-- Every mutation passes one shared `preHandler`, backed by the database trigger
-  (SQLSTATE `HKE01` maps to `EditionClosedError`, 409 `edition_closed`). Routes
-  declare their write scope in the access policy: `scoped` (default), `current`
-  (settings singletons; also rejected while viewing another edition), `global`
-  (account, catalogs, edition lifecycle) or `self-service`.
-- In a closed edition only capabilities marked `read` in `CAPABILITY_ACCESS`
-  survive; `*` expands to all read ones.
-- Workers and scheduled notifications ignore closed editions; scanners and QR
-  codes of one write nothing.
-- Closing freezes what organizers administer, not a participant's own
-  after-event record: a self-issued attendance certificate
-  (`POST /api/me/certificates`, `.../issue`) is `self-service`, with the usual
-  eligibility. Staff issuance, revocation and configuration stay blocked.
+- Capabilities come from the person's roles in the viewed edition plus the global ones.
+- Every mutation passes one shared `preHandler`, and the database trigger backs it
+  (SQLSTATE `HKE01` becomes `EditionClosedError`, 409 `edition_closed`). Each route
+  declares its write scope in the access policy:
+
+| Scope | For |
+|---|---|
+| `scoped` (default) | Data of the viewed edition |
+| `current` | Settings of the current edition; also rejected while viewing another one |
+| `global` | Account, catalogs, edition lifecycle |
+| `self-service` | A participant's own record after the event |
+
+- In a closed edition only the capabilities marked `read` in `CAPABILITY_ACCESS`
+  survive; `*` expands to all of them.
+- Workers and scheduled notifications skip closed editions. Scanners and QR codes of
+  one write nothing.
+- Closing freezes what organizers administer. A participant can still issue their own
+  attendance certificate (`self-service`) under the usual eligibility; staff cannot
+  issue, revoke or configure certificates.
 
 ### Effects of closing
 
-One transaction, audited, idempotent; a draft edition cannot be closed.
+It runs in one audited, idempotent transaction. A draft edition cannot be closed.
 
 - Draft projects become `not_submitted`.
-- Pending queue entries become `cancelled` (the same terminal state a queue
-  clear uses, so nobody is penalized; exports show `not_evaluated`), each with a
-  `queue_history` row `edition_close`. Judging sessions end and rooms pause.
-- `open` and `claimed` help requests become `cancelled`; `resolved` ones stay.
-  Ongoing help windows and helper availability end now, future ones are removed.
+- Pending queue entries become `cancelled`, each with a `queue_history` row
+  `edition_close`. Exports show them as `not_evaluated`, so nobody is penalized.
+  Judging sessions end and rooms pause.
+- `open` and `claimed` help requests become `cancelled`. Current help windows and
+  helper availability end now, and future ones are removed.
 - Pending announcement notifications and the pre-event reminder are dropped.
-- **Nobody is notified** (no push, email or in-app): the event is over.
+- **Nobody is notified**, by push, email or in the app: the event is over.
 
-Reopening restores only the ability to edit. It revives no notification,
-request, queue entry or submission.
+Reopening only gives back the ability to edit. It revives no notification, request,
+queue entry or submission.
 
 ## 4. Viewed edition and lifecycle
 
-- Clients send `X-Edition: <event_key>` per request, not a session field; absent
-  means the current edition. Web and mobile reset to the current edition on
-  sign-in and sign-out (mobile also on launch, web at the end of the browser
-  session).
-- `GET`/`HEAD` of a published (non-draft) edition needs only the header, signed
-  in or not: without a role there are no permissions. Writing there needs
-  participation or superadmin. Draft editions are superadmin-only until
-  published.
-- By-id resources (`/gallery/:id`, a company, project or challenge) take the
-  edition from their own row, so shared links work whatever the opener has
-  selected. List reads vary their cache by edition.
-- `GET /api/me/editions`: the current edition, published ones the user took part
-  in, and all for a superadmin. The selector shows when there is more than one.
-- Lifecycle (`event:manage`): create (`draft`), activate, close, reopen, delete
-  (non-current and unused editions only). Creating copies no companies, stands,
-  challenges or personal data.
-- A new edition copies the rules of the current one: time zone, TV language, pass
-  labels and visible fields, presence window, what sponsors and staff must fill
-  in, shirt sizes, meal plan deadline, who may ask for help, project rules
-  (team size, GitHub, who sees drafts and the gallery), queue operational
-  settings (rest buffer, pre-call ETA, requeue prompt, called-too-long
-  threshold), certificate settings, Live Activity settings, and notification
-  automation settings. Dates (including judging dates and `wish_opens_at`),
-  venue, Wi-Fi, tagline, texts on the pass, onboarding, Wallet overrides/artwork
-  and `sponsor_faq` start empty.
-- Activating another edition only moves `is_current` (and the compatibility
-  `id = 1` marker on the six settings tables), so all its settings come with
-  it, and the previous edition finds its own when it comes back. The one
-  exception is the Wi-Fi password, a credential: it is erased when the edition
-  is left and must be typed again. A closed edition must be reopened before
-  activation.
+- Clients send `X-Edition: <event_key>` on each request; without it the API uses the
+  current edition. Web and mobile go back to the current edition on sign-in and
+  sign-out, mobile also on launch and web at the end of the browser session.
+- Anyone, signed in or not, can `GET` a published (not draft) edition. Without a role
+  there are no permissions in it. Writing there needs participation or a superadmin.
+  Only a superadmin sees drafts.
+- A resource read by id (`/gallery/:id`, a company, a project, a challenge) takes the
+  edition from its own row, so a shared link works whatever edition the reader has
+  selected. Cached lists vary by edition.
+- `GET /api/me/editions` returns the current edition, the published ones the person took
+  part in and, for a superadmin, all. The selector shows when there is more than one.
+- `event:manage` creates (`draft`), activates, closes, reopens and deletes editions.
+  Only an unused edition that is not the current one can be deleted. A closed edition
+  must be reopened before it can be activated.
 
-Not built: continuing a project from an earlier year
-(`repos.continues_repo_id`).
+| A new edition | Settings |
+|---|---|
+| Copies from the current one | Time zone, TV language, pass labels and visible fields, presence window, what sponsors and staff must fill in, shirt sizes, meal answers deadline, who may ask for help, project rules (team size, GitHub, who sees drafts and the gallery), the queue timings (door buffer, call notice, "called too long"), certificate, Live Activity and notification automation settings |
+| Starts empty | Dates (judging and `wish_opens_at` included), venue, Wi-Fi, tagline, texts on the pass, onboarding, Wallet overrides and artwork, `sponsor_faq` |
+| Never gets | Companies, stands, challenges or personal data |
 
-## 8. Retention and public data
+Activating an edition moves `is_current`, so its own settings come with it and the
+previous edition finds its own when it comes back. Leaving an edition also:
 
-- **8.1** Anonymous retention (`anonymous_participants`) stays global.
-- **8.2** Projects of closed editions stay public and linkable forever; an
-  anonymized author stops being credited.
+- erases its Wi-Fi password, because it is a credential; it has to be typed again;
+- cancels its pending pre-event email.
 
-## 9. Reassigning tags, wristbands and badges
+## 5. Public data of past editions
 
-The physical code (NFC UID, `STAND-…`, `users.badge_id`) is reusable; what
-belongs to an edition is its **assignment**. History (diary, check-ins, logs)
-points at the person or company, not the code, so reassigning erases nothing.
-A code has one holder at a time.
+Projects of closed editions stay public and linkable forever, whatever the gallery
+rules were; drafts never show. An anonymized author stops being credited.
+`anonymous_participants` is global.
 
-- **Stand tags:** a tag held by a company of a **closed** edition can be moved
-  to a company of the edition in scope (audited); otherwise it is rejected.
-- **Badges:** assigning a code whose holder's assignment belongs to **another**
-  edition releases it from them (audited, recorded in `badge_id_history` with
-  its edition). A holder in the same edition is rejected with a business error.
-- **Revocations** carry `event_key` and count only in their edition: a
-  revocation from one year never blocks the same code the next.
+## 6. Reassigning tags, wristbands and badges
 
-## 10. Anonymization across editions
+The physical code (NFC serial number, `STAND-…`, `users.badge_id`) is reusable. What
+belongs to an edition is its assignment. History (diary, check-ins, logs) points at the
+person or company, so reassigning a code erases nothing. A code has one holder at a
+time.
 
-Full table-by-table policy: [account deletion](./account-deletion.md). It reaches
-every edition, closed ones included, and `erasure-walk.test.ts` fails if any FK
-to `users` still references a removed person. Edition-specific rules:
+- **Company tags:** a tag held by a company of a closed edition can move to a company of
+  the viewed edition, and the move is audited. Otherwise it is rejected.
+- **Badges:** giving someone a badge whose holder got it in another edition releases it
+  from that holder, audited and recorded in `badge_id_history` with its edition. A
+  holder in the same edition is rejected.
+- **Revocations** count only in their edition, so a badge revoked one year works the
+  next.
 
-- A shared project stays public for its remaining members, without the person's
-  name or profile link; if they created it or linked it to GitHub, the
-  repository link goes too. Solo projects are deleted. Project names are never
-  rewritten or hidden, even if one identifies the person.
-- `anonymous_participant_editions` records the editions and guaranteed presence
-  of each anonymous participant, mapped to nobody.
-- Certificates of past editions stay verifiable after closing. An anonymized
-  person's certificates and approvals are **deleted** in every edition and
-  verify as nonexistent: a consequence accepted with anonymization.
+## 7. Anonymization across editions
+
+Account removal reaches every edition, closed ones included. The table by table policy is
+in [account deletion](./account-deletion-data.md). Rules that depend on editions:
+
+- A shared project stays public for its other members, without the person's name or
+  profile link. A project of one is deleted. Project names are never rewritten, even if
+  one identifies the person.
+- `anonymous_participant_editions` keeps the editions and guaranteed presence of each
+  anonymous participant, linked to nobody.
+- Certificates of past editions can be verified after closing. An anonymized person's
+  certificates and approvals are deleted in every edition and verify as nonexistent.

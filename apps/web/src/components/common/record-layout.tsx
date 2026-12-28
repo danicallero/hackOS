@@ -7,7 +7,7 @@ import { InStickyTopContext, useStickyTop } from "@/components/common/sticky-top
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
 
-/** DESIGN §10.7: a figure beside its label, not a sentence. */
+/** docs/design/README.md § Shared rules: a figure beside its label, not a sentence. */
 export function CountFacts({ items }: { items: Array<{ label: string; count: number }> }) {
   return (
     <KeyFacts>

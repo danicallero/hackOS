@@ -1,86 +1,114 @@
-# Account removal: data lifecycle by table (H54, §14)
+# Account removal: data by table (H54)
 
-Part of [account deletion](account-deletion.md).
+What [account deletion](./account-deletion.md) does with each piece of data about a person.
+Unless a row says otherwise, it applies to both outcomes and every edition, at finalization.
+"Clear" means that the row stays and the reference to the person becomes empty. Only the rows
+in [What stays](#what-stays) survive as anonymous data.
 
-“Delete” below means remove the subject's rows/values or detach the subject's
-actor FK. “Anon” means retain only if explicitly stated; it never means keep a
-synthetic identity-shaped `users` row.
+Update this file when a table gains a reference to a person or a field that can identify one.
 
-| Data / table and participant fields | Before check-in | During event | After anonymization | Permanent anonymous audit record | Reason |
-| --- | --- | --- | --- | --- | --- |
-| `users`: id, email, verification, image, photo key, name, surname, DNI, language, UI prefs, timestamps | Full account data | Active profile/service identity | Delete | No | Direct identity/auth profile. |
-| `users`: badge_id; `badge_id_history` (one row per released code and edition) | Credential before use | Active badge operations | Delete (the history rows are deleted too); one permanent unlinked keyed-digest non-reuse tombstone per edition the credential belonged to (`users.badge_event_key`, `badge_id_history.event_key`, `tickets.event_key`), so the same code in another edition is never blocked | No | Credential is not audit data; the digest tombstone exists only to reject arbitrarily late offline replay. |
-| `users`: food_intolerances, food_intolerance_notes, dietary_data_state, shirt_size | May be edited | Operational catering/badge data | Keep dietary values only during reversible `pending_exit`; clear them during finalization, then delete the remaining user row | No | Dietary data supports active/in-flight catering only and is never part of the permanent anonymous audit dataset. |
-| `users`: dietary_confirmed_at, meal_plan_confirmed_at; `activity_rsvps` (#933) | May be edited | Sponsor meal planning and the dietary re-ask | Clear the timestamps and delete plan rows with the dietary values; the user FK cascades at final deletion | No | Planned attendance supports catering headcounts only; aggregates never identify the person. |
-| University answer on `application_responses` / `universities.name` | Profile dimension | May support services | Deleted with the response; catalog survives | Only an application field explicitly configured for anonymous audit may retain a university value | Profile data is not copied merely because the shared university catalog exists. |
-| `accounts`: provider/account IDs, access/refresh/ID tokens, password | Auth credential | Auth credential | Delete | No | Credentials and provider identifiers must not survive. |
-| `sessions`: token, IP, user agent, expiry | Login session | Login/session | Delete during preparation for finalizable paths; keep existing rows while reversible `pending_exit` is active, with new/refresh sessions capped at the fixed recovery deadline, then delete at finalization | No | Pending recovery needs authenticated status/cancel/exit guidance; session metadata is never anonymous audit data. |
-| `account_removal_pin_challenges`: verified email, HMAC digest, nonce, attempts, expiry | None | Short-lived self-service proof | Expire/consume and cascade-delete with the account; raw PIN is never stored | No | Transient authentication metadata is not participant audit data. |
-| `verifications`: identifier/value | Temporary email/reset state | Temporary auth state | Preserve only rows that match a current active user's email or ID; delete detached rows | No | No user FK; an orphan identifier can be a hidden identity copy left by the old anonymizer. |
-| `email_verification_tokens`: token, email, user_id, groups | Claim/confirmation | Acceptance/account claim | Delete | No | Token and email are direct credentials/identity. |
-| `push_tokens`: token, platform, user_id | Device delivery | Push delivery | Delete during preparation for finalizable paths; delete at pending-exit finalization | No | Delivery credential/device identifier; no new participant notifications are permitted after pending begins. |
-| `live_activity_devices` (+ cascaded `live_activity_sessions`): install id, platform, push-to-start/Expo/per-activity tokens, language, opt-out (#966) | Device delivery | Live Activity / Live Update pushes | Deleted with `push_tokens` in the same steps | No | Delivery credentials/device identifiers; export bundle lists device metadata only. |
-| `live_activity_kind_opt_outs`: user_id, kind (#966) | Personal preference | Live Activity kinds the user turned off | Deleted with `live_activity_devices` in the same steps | No | Not required for audit; listed in the export bundle. |
-| `live_activity_kind_orders`: user_id, kinds (#966) | Personal preference | The user's own Live Activity kind order | Deleted with `live_activity_devices` in the same steps | No | Not required for audit; listed in the export bundle. |
-| `notification_preferences`: category/channel/enabled; for promotional email also when and where the person decided, and `users.promotional_mail_asked_at` until the address is verified (#1420) | Personal preference and consent | Service preference and consent | Delete, with its `audit_log` history; an old unsubscribe link then changes nothing and answers the same | No | Not required for audit: nobody is left to write to. Listed in the export bundle. |
-| `notification_outbox`: payload, recipient FK, status/errors | Pending welcome/service message | Operational delivery | Delete subject rows; active filters prevent new rows | No | Payload may contain identifying notification data. |
-| `announcement_reads` / `announcement_recipients`: user FK, timestamps | Personal delivery/read state | Personal delivery/read state | Delete | No | Not an audit requirement. |
-| `tickets`: user FK, token | Unused ticket | QR/ticket credential | Delete; permanent unlinked non-reuse ticket tombstone | No | Credential must not regain access or resolve to a replacement account. |
-| `wallet_passes`: user FK, serial/auth token/provider object ID | Wallet credential | Venue ticket/pass | Void during removal preparation; provider invalidation is attempted immediately; delete at finalization; pending-exit may retain the already-voided row transiently for recovery/void processing. Cancellation does not restore it; re-issuance creates a fresh active row. | No | Apple/Google copies are external residuals and the credential is not anonymous audit data. |
-| `wallet_pass_devices`: device library identifier/push token | Wallet device registration | Wallet updates | Delete with pass | No | Device/pass delivery identifiers. |
-| `wallet_access_tokens`: scoped wallet token | Acceptance/wallet retrieval | Wallet retrieval | Delete | No | Temporary credential. |
-| `applications`: template, labels, intake configuration | Shared form definition | Shared form definition | Survive | No | No subject row; the mutable form is not used to decide historical retention. |
-| `application_form_versions`: immutable template/retention metadata and creator | Shared form definition | Schema used by submitted responses | Survive; creator FK may be nulled | No | The response's version is the source of its retention purpose; it contains no response values. |
-| `application_responses`: user FK, application-specific template answers, status, decisions | Application identity/data | Acceptance/participant logistics | Copy only fields explicitly marked `ANONYMOUS_AUDIT` in the response's immutable form version; delete the response, all other answers, dietary values and files | Dynamic rows in `anonymous_participant_fields` for supplied retained values | Different applications/versions can ask different questions; labels and later edits do not change historical purpose. During `pending_exit`, the identifiable response remains transiently available for cancellation/exit and is destroyed at finalization. |
-| `anonymous_participants`: random UUID, guaranteed minutes, created timestamp | None | None until finalization | Created only for an accredited anonymization; no user FK or mapping | Random anonymous subject + system-generated verified minutes | Stable anonymous grouping without an identity bridge. |
-| `anonymous_participant_fields`: anonymous subject, form/application context, field key, open dimension, field kind, typed value | None | None until finalization | Survives only for explicitly retained, sanitized answers; no user/response FK | Dynamic retained application values; missing answers create no row | Normalized/queryable schema avoids fixed demographic columns and supports future dimensions. |
-| `users.is_test_account`, `anonymous_participants.is_test_account`: synthetic marker | QA marker | Isolated review fixture marker | Purge with the fixture; never convert a marker into a real participant attribute | No | The marker scopes synthetic data and keeps it out of ordinary operations, statistics and the permanent audit dataset. |
-| `review_fixture_accounts`: fixture key, replaceable user FK, generation, last successful sign-in timestamp/IP | QA registry | Admin fixture provisioning/usage signal | Null or replace the user pointer during purge/regeneration; retain only the bounded registry metadata needed to operate fixtures | No | This is deployment/QA control data, not a participant or audit record; it contains no password, PIN, response or user-agent/sign-in history. |
-| `review_fixture_queues`: fixture key and synthetic enterprise/sponsor/challenge/repo/queue pointers | None | Participant-facing synthetic judging queue | Purge the marked queue/project graph before fixture regeneration or closure | No | Synthetic judging state exists only to exercise the participant flow and must not affect ordinary queues, statistics or audit counts. |
-| `applicant_reviews`: response/author, score, notes | Review workflow | Selection workflow | Delete subject response reviews and subject-authored reviews | No | Identity/free text; not audit requirement. |
-| `application_duplicate_cases`: response pair, creator/resolver FKs, token hashes, pending merged answers | Review workflow | Review workflow | Response and user FKs become NULL; merged answers are cleared when the case resolves | No | A merge deletes the other account through this removal flow (`source: "duplicate_merge"`); see [`duplicate-applications.md`](duplicate-applications.md). |
-| Application upload objects: `responses` file keys, `uploads/<app>/<user>/...` | Personal file | Review/operations | Delete exact keys/prefixes | No | Personal files and identifying object paths. |
-| `data_subject_requests`: subject/requester, reason, key, error | DSR workflow | Export/delete workflow | Null subject/requester and clear reason/key/error; delete objects/prefix | No | Request metadata can identify the person. |
-| `user_email_history`: user FK, historical/current email | Transient cleanup aid | Profile email changes | Delete by `users` cascade before identity finalization; never copy to anonymous subject | No | Finds old denormalized email copies without becoming a permanent identity bridge. |
-| `check_in_logs`: user/staff/badge/time/method | Empty | Accreditation record | Calculate any required aggregate, then delete subject rows | None; represented by aggregate verified minutes | Physical participation evidence without retaining raw identifiers/timestamps. |
-| `time_logs`: user/scanned_by/kind/time/notes | Empty | Door presence and corrections | Calculate guaranteed minutes, then delete subject rows | `guaranteed_presence_minutes` only | Verify guaranteed venue time; the validated database constraint permits only `in`/`out`. |
-| `activity_logs`: user/logged_by/activity/time/device/scan ID/notes | Empty | Activity/meal/presence confirmation | Delete subject rows; detach subject actor | Only derived minutes | Raw activity can contain device/scan identity and is not needed long-term. |
-| `activities` / `schedule`: names, categories, times, locations | Shared config | Event service definition | Survive | No | Shared operational catalog. |
-| `meal_scan_batches`: activity/device/submitter/status/fixture marker | Empty | Meal ingestion metadata | Null subject submitter; retain only the non-identity fixture marker and terminal counts/status | No | The marker is captured at enqueue so scrubbing a synthetic submitter cannot route its completion to the real logistics stream; device/submitter history is operational, not permanent audit. |
-| `meal_scan_batch_items`: badge, client ID, result/error/times | Empty | Offline meal retry | Clear/delete badge and identity-bearing result/error; keep only terminal operational count/status | No | Badge is transient credential; dietary data excluded. |
-| `audit_log`: actor, entity ID/type, JSON before/after, reason, IP/UA | May contain setup actions | Staff/action history | Delete rows that can identify subject; detach unrelated actor; suppress final IP/UA | Anonymous completion event only | Audit accountability cannot justify an identity bridge. |
-| `idempotency_keys`: scope, request hash, response body | Request replay | Critical mutation replay | Delete identity-bearing rows; move current self key to identity-free completion scope | Boolean completion only, bounded by normal idempotency retention | Prevent replay from keeping user identity. |
-| `user_roles`: user/assigned_by | Access grant | Staff/role access | Delete subject's role assignments; null subject assigner on unrelated grants | No | Capability access is not audit data. |
-| `user_role_removals`: user/removed_by/time | Role taken away by hand | Keeps automatic grants from giving it back | Delete with the subject; null subject remover | No | Only means something while the account exists. |
-| `sponsors`: user FK/enterprise | Sponsor contact | Sponsor operation | Delete subject row | No | The company and its challenges do not depend on it. |
-| `enterprises`: name/config | Shared organization | Sponsor operations | Keep | No | Holds no link to a person. |
-| `food_intolerances`: label/proposer | Shared catalog | Food option catalog | Null subject proposer | No | Labels survive; authorship does not. |
-| `universities`: name/proposer | Shared catalog | Demographic lookup | Null subject proposer | University text copied to anonymous subject if required | Catalog is not a person record. |
-| `schedule_owners`: user/assigner/free-text name | Staff ownership | Operations | Delete subject-owned row; null subject assigner; never copy real name to free text | No | Avoid hidden name snapshot. |
-| `schedule_speakers`: user | Public program | Schedule, public profile, company page | Delete subject row (explicitly, and by FK cascade when the `users` row goes) | No | Speaker links are identity-bearing. |
-| `announcements`: author/payload | Staff content | Notifications | Null subject author; inspect payload/provider logs operationally | No | Personal authorship/payload is not audit data. |
-| `user_invite_link_redemptions`: user/email/name/IP/user-agent | Invite history | Access provisioning | Delete by FK and normalized email | No | Denormalized invitee identity and claim provenance. |
-| `user_invite_links`: creator/token | Shared invite config | Provisioning | Null subject creator; expire/revoke shared token as normal | No | Shared link survives; subject authorship does not. |
-| `repos`: creator/name/description/URLs; `github_repo_links` | Project/team | Judging/project service | Null creator; if the person created the repo or linked it to GitHub, clear the GitHub URL and delete the repo link; delete solo orphan; preserve shared repo for remaining members (project name untouched) | No | Shared project is not anonymous demographic audit. |
-| `onboarding_step_states`, `mentor_profiles` | Event onboarding and helper publication | Resumable choices, public helper profile and role-assignment evidence | Delete before the `users` row; cascade as well | No | The evidence and publication history are edition-scoped; audit retains only safe state metadata. |
-| `user_public_profiles`: visibility/headline/location note/bio/links/CV key | Public profile | Public profile (#934) | Delete in the removal transaction; cascades on user delete; H54 trigger rejects pending writes | No | Opt-in public profile is identity-bearing; included in the personal export bundle as `publicProfile`. |
-| `helper_profiles`, `helper_topics`, `helper_availability`, `help_request_recipients` | Help desk | Helper profile and routing (H61-H65) | Delete in the removal transaction; cascade on user delete; H54 trigger rejects pending writes | No | The helper card and stated schedule; exported as `helperProfiles`, one per edition. |
-| `help_requests`: requester/claimer, description, location | Help desk | Help requests (H64-H66) | Requester and claimer set to NULL in the removal transaction; individual requests lose description/location and are canceled if active; team requests keep their text for the team; a claim held by the subject returns to open; H54 triggers reject pending writes | No | Requests the subject opened are exported as `helpRequests`. `help_topics.proposed_by` is cleared. |
-| `diary_entries`: owner/target/note | Event diary | People diary (#935) | Delete rows owned by or pointing at the subject in the removal transaction; both FKs cascade on user delete; H54 trigger rejects pending writes | No | Private social graph and notes; the owner's own entries are exported as `diary` (saved people by user id only). Other attendees' entries about the subject are their private data and are not exported. |
-| `content_reports`: reporter/target/reason/details/status | Content moderation | Reports (H18) | Delete rows filed by or about the subject in the removal transaction; user FKs cascade on delete; H54 trigger rejects new reports by or about a pending account | No | A report is moderation context, not a participation record; the reported content is read live and never copied, so nothing else retains it. |
-| `project_files`: repo/uploader/object key/thumbnail key | Native project uploads | Projects (H54) | Original and thumbnail objects uploaded by the subject are inventoried and deleted from storage in the removal flow; rows for the subject's solo projects cascade | No | Uploaded files can carry identity. |
-| `submissions`: repo/user/inviter | Team/project relation | Judging | Delete subject membership; null subject inviter | No | No individual submission relationship needed. |
-| `challenges` | Shared challenge | Judging | Survive | No | They belong to the company, not to a person. |
-| `challenge_versions`: editor/snapshot | Content history | Challenge operations | Null subject editor; inspect free-text snapshots | No | Subject authorship not audit requirement. |
-| `challenge_winners`: setter/repo | Judging result | Judging | Null subject setter; shared result may survive | No | Result is shared, actor identity is not required. |
-| `queue_entries`: repo/challenge/room/status/times | No row or team row | Judging queue | Delete with solo orphan; shared entry survives without subject member | No | Queue state is team/project operational data. |
-| `queue_history`: actor/status/reason/metadata | No row or team row | Judging operations | Null subject actor; inspect metadata | No | Actor identity not permanent audit requirement. |
-| `judging_sheets` / `attempt_review` / `attempt_review_versions`: scores/notes/author | No row or team row | Judging evaluation | Delete with solo orphan; null subject reviewer; free text requires review | No | Shared judging result may survive, identity link does not. |
-| `judging_session`: judge/queue/room/times | No row | Judging operation | Null/delete subject judge relationship; shared session may survive | No | Judge identity not participant audit field. |
-| `queue_groups` / `queue_group_challenges`: creator/enterprise/challenges | Shared config | Judging | Null subject creator | No | Shared queue configuration. |
-| `rooms`, `room_*`, `queue_settings`: assignments/actors/config | Shared config | Venue/judging | Null subject assigner; shared config survives | No | No subject audit fields. |
-| `scanner_revoked_badges` / `_tickets`: keyed credential digest | Empty | Offline safety | Survives as an unlinked global keyed-digest security denylist entry | No | This is security metadata, not participant audit data or a mapping. Normal badge rotation may reuse an old physical badge after the assignment boundary; credentials retired with an account remain permanently tombstoned so late offline scans cannot resolve to a replacement participant ([A30](./account-deletion-assumptions.md)). |
-| `certificate_approvals`, `attendance_certificates` (every edition, #1083) | None | Review awards and issued certificates | Delete; their codes and file hashes then verify as nonexistent (404, like an unknown code) | No | No certified-hours approval may stay linked to an anonymized person. |
-| `wallet/provider payloads`, provider logs | External credential | Wallet/notification | Provider-specific revocation/expiry | No | Outside Postgres; operations confirmation required. |
-| Browser/native/offline queues | Empty | Offline logistics | Encrypt and owner-scope native queues; wipe on closure; stale items reject/delete; unreachable devices retain until reconnect/device retirement | No | Device copies need an operational control; ciphertext at rest is not a remote wipe. |
-| Reverse-proxy/app logs, analytics, error logs, DB backups/WAL, S3 versions | Infrastructure | All operations | Repository has no purge implementation; apply retention/purge policy | No | Not silently claimed deleted. |
+## Account and access
+
+| Data | What happens |
+|---|---|
+| `users` | Deleted, with its photo |
+| `users` diet fields | Kept only during a pending exit, in case a meal is being served. Cleared before finalization and never copied anywhere |
+| `users.badge_id`, `badge_id_history`, `tickets` | Deleted. The digest of each code goes to the denylist of its edition (see [What stays](#what-stays)) |
+| `accounts`, `sessions`, `push_tokens`, `live_activity_devices`, `live_activity_kind_opt_outs`, `live_activity_kind_orders` | Deleted at preparation. In a pending exit they stay until finalization, and no session can outlive the recovery deadline |
+| `github_accounts`, `github_user_installations` | Deleted |
+| `account_removal_pin_challenges` | Deleted. It only ever held a digest of the PIN |
+| `verifications` | Rows of this person deleted, and also any row that matches no active user, because an orphan can hide an email |
+| `email_verification_tokens`, `user_email_history` | Deleted |
+| `user_roles`, `user_role_removals` | The person's rows deleted; `assigned_by` and `removed_by` cleared on others |
+| `user_invite_links` | `created_by` cleared; the link stays |
+| `user_invite_link_redemptions` | Deleted: it holds email, name, address and browser |
+| `notification_preferences` | Deleted with its audit history, consent to promotional email included (#1420). An old unsubscribe link then changes nothing and answers the same |
+| `notification_outbox`, `announcement_reads`, `announcement_recipients`, `activity_rsvp_reminders` | Deleted |
+| `idempotency_keys` | Rows that identify the person deleted. The key of a self-service removal moves to a scope without identity and only says that it finished |
+
+## Applications
+
+| Data | What happens |
+|---|---|
+| `application_responses` and their files | Deleted, drafts included. Before that, the answers marked for anonymous audit are copied (see [What stays](#what-stays)). In a pending exit they stay until finalization |
+| `applicant_reviews` | Deleted, both the reviews of the person and the ones they wrote |
+| `application_late_grants` | The person's deleted; `created_by` cleared on others |
+| `application_response_rejections` | `rejected_by` cleared |
+| `application_duplicate_cases` | References cleared. The merged answers were already deleted when the case closed |
+| `application_form_versions`, `project_form_versions` | They stay, because they say what each answer was for. `created_by` cleared |
+| `universities`, `university_degrees`, `food_intolerances`, `help_topics` | The values stay. Who proposed them is cleared |
+
+## Presence, meals and wallet
+
+| Data | What happens |
+|---|---|
+| `check_in_logs`, `time_logs`, `activity_logs` | The verified minutes are calculated and the person's rows deleted. The staff member who scanned is cleared on others |
+| `activity_rsvps` | Deleted with the diet fields |
+| `meal_scan_batches` | `submitted_by` cleared. Counts, status and the synthetic marker stay |
+| `meal_scan_batch_items` | Rows with the person's badge, id or email deleted |
+| `certificate_approvals`, `attendance_certificates` | Deleted in every edition (#1083). Their codes and files then verify like unknown ones |
+| `wallet_passes`, `wallet_pass_devices` | Voided at preparation, also in a pending exit, and deleted at finalization. Canceling does not bring the pass back |
+| `wallet_access_tokens` | Deleted |
+| `wallet_operations` | `actor_id` cleared |
+
+## Profile, contacts and help desk
+
+| Data | What happens |
+|---|---|
+| `user_public_profiles` | Deleted, with the CV |
+| `diary_entries` | Deleted, both the person's own and the ones about them |
+| `content_reports` | Deleted, both filed by and about the person |
+| `onboarding_step_states`, `mentor_profiles` | Deleted |
+| `helper_profiles`, `helper_topics`, `helper_availability`, `help_request_recipients` | Deleted |
+| `help_requests` | The person's own: the requester, description and location are cleared, and open or claimed ones are cancelled. A request they were solving opens again for someone else |
+
+## Projects and judging
+
+| Data | What happens |
+|---|---|
+| `submissions` | The person's deleted; `invited_by` cleared on others |
+| `repos`, `github_repo_links` | A project without other members is deleted, with its files, queue entries and judging. A shared one stays with its name. If the person created it, the creator, the GitHub address and the link are removed; if they only linked the repository, the link is removed |
+| `project_files` | The files the person uploaded are deleted, also from shared projects |
+| `project_submission_versions` | `actor_id` cleared |
+| `judging_sheets` | A judge's own sheet is deleted when the team has a shared one. Otherwise the author and the private notes are cleared |
+| `attempt_review_versions`, `judging_session`, `queue_history`, `challenge_winners` | The person is cleared; the shared result stays |
+| `queue_groups`, `rooms` | Who created or assigned them is cleared |
+
+## Sponsors, schedule and staff work
+
+| Data | What happens |
+|---|---|
+| `sponsors` | The person's rows deleted. The company and its challenges stay |
+| `challenge_versions`, `sponsor_merch_versions` | `editor_id` cleared |
+| `schedule_owners`, `schedule_speakers` | The person's rows deleted; who assigned them is cleared. Their name is never copied to a text |
+| `sponsor_activities`, `schedule.slot_template` | The person is removed from the speakers |
+| `announcements` | The author is cleared |
+| `event_email_reminders` | `created_by` cleared |
+| `data_subject_requests` | Person, reason, storage key and error cleared; the exported files deleted |
+| `audit_log` | Rows about the person deleted. Their actions on others stay without actor, reason, request, address or device ([audit trail](../api/audit-trail.md)) |
+
+## What stays
+
+| Data | Why |
+|---|---|
+| `anonymous_participants` | A random subject with the verified minutes. Only after anonymizing |
+| `anonymous_participant_editions` | The minutes of each edition of that subject |
+| `anonymous_participant_fields` | The answers that the submitted form version marked for anonymous audit, with their form and field, and without the person or the response. Missing answers have no row |
+| `scanner_revoked_badges`, `scanner_revoked_tickets` | A keyed digest of each retired code, per edition, without a link to the person. A scan that arrives late must never count for whoever has the badge next (A30, A45). The same code in another edition is not blocked |
+| Final audit event | That an account was anonymized, the names of its visible roles and of the retained fields |
+
+## Synthetic accounts
+
+`is_test_account` marks fixture people, projects and anonymous subjects so that they never
+enter statistics, exports or real audit data. `review_fixture_accounts` keeps the scenario
+and loses the user, and the last sign-in. The projects and queues in `review_fixture_queues`
+are deleted before the account. See [reviewer fixtures](./reviewer-fixtures.md).
+
+## Outside the database
+
+| Copy | What happens |
+|---|---|
+| Uploads, exports, photo and CV | Deleted before finalization, with retries |
+| Google and Apple Wallet | Told to expire the pass. The copy on the phone and the provider's logs are theirs |
+| Phones and browsers | Erased when the account is closed there. An offline scanner keeps its encrypted queue until it reconnects or is retired |
+| Logs, analytics, backups, storage versions | Nothing here purges them. They need a retention policy in operations |

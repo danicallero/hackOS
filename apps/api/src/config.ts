@@ -49,8 +49,7 @@ const envSchema = z.object({
    * + an operational allowance must stay under Postgres's own
    * `max_connections`, with headroom for `migrate`'s one-shot connections and
    * admin/superuser use. Raise it for
-   * big-event load — see docs/operations/big-event-readiness.md, docs/operations/env-vars.md and
-   * docs/architecture.md. The production baseline is 24 per process; the
+   * big-event load — see docs/operations/production-capacity.md. The production baseline is 24 per process; the
    * Compose runtime supplies it explicitly for the event-day pool budget.
    */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).optional(),

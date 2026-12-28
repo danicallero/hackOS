@@ -1,60 +1,69 @@
 # Mobile app (`apps/mobile`)
 
-Native Expo Router client for hackOS: Better Auth session continuity,
-capability-driven tabs, participant screens, authenticated realtime, and offline
-SQLite scanners for accreditation, badge rotation, presence, meals and
-registrable activities. This page is the index; read only the area you touch.
+The Expo Router app for iOS and Android. This is the index: read it, and then only the area you touch.
 
-Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file may import from its own layer or a lower layer, and file cycles are forbidden. Window-measurement primitives belong to `theme`.
+- What screens look like and which component to use: [design/mobile.md](../design/mobile.md).
+- What the product must do: the `docs/features/` document linked from each area.
+
+Dependencies go one way: `app`, `components`, `lib`, `theme`. A file imports from its own layer or a lower one, and never
+in a cycle. What measures the window belongs to `theme`.
 
 ## Rules that apply everywhere
 
-- **Capabilities, never roles** (H8, H55). Tabs, routes and actions gate on
-  `/api/me` capabilities; hidden tab stacks check their own and redirect to
-  Schedule.
-- **Shared primitives and tokens** (`theme/`, [`design/mobile.md`](../design/mobile.md),
-  [UI building blocks](./ui.md)). `zIndex` in `theme/tokens.ts` is the only
-  ladder for numeric stacking; never write a literal `zIndex`. Every on/off
-  control is `AppSwitch`. Every SF Symbol needs a Material alias in
-  `lib/symbol-names.ts`: a name without one does not compile. A control smaller than 44 pt still gets a 44 pt hit
-  area (#1168).
-- **Layout follows the window**, never a device model or fold posture
-  ([foldables](./adaptive.md)).
-- **Failures say why.** Failed actions use `showError` / `showFailure`, Retry only
-  for transient errors (R038); a failed load never reads as an empty list. A Retry
-  sends what the screen holds when pressed (`lib/use-latest-callback.ts`).
-- **Time.** Dates and times are the event's clock (H45/H47): `formatEventTime`,
-  never `toLocaleTimeString`. The screens listed in
-  [event time](./schedule.md#event-time-h45h47) keep `formatDeviceClock`.
-- **Critical mutations** carry an `Idempotency-Key`; scanners persist it across
-  retries and always act on the current edition.
-- **Copy** comes from `packages/shared/locales/{es,gl,en}` (`lib/i18n.tsx`).
-- **Native modules** (local `modules/*`, config plugins, new native dependencies,
-  patches) need a rebuilt development client and store build.
-- **Screen changes need screenshots** ([`ui-testing.md`](../testing/ui-testing.md));
-  native fixtures do not prove appearance. Build, signing and release:
-  [`mobile/release.md`](./release.md).
+- **Capabilities, never roles** (H8, H55). Tabs, routes and actions depend on the capabilities of `/api/me`. A hidden tab
+  checks its own and sends the person to Schedule.
+- **The layout follows the window**, never a device model or how it is folded ([adaptive](./adaptive.md)).
+- **Failures say why.** A failed action uses `showError` or `showFailure`, Retry shows only when trying again can help
+  (R038), and a failed load never looks like an empty list. Retry sends what the screen holds when it is pressed
+  (`lib/use-latest-callback.ts`).
+- **Mutations** go through `apiMutation` or `jsonBody`, and caught values through `toError`. `pnpm check:patterns` rejects
+  copies. Critical ones carry an `Idempotency-Key`.
+- **Times** are on the event's clock (H45, H47): `formatEventTime`, never `toLocaleTimeString`
+  ([exceptions](./schedule.md#event-time-h45h47)).
+- **Texts** are in `packages/shared/locales/{es,gl,en}`. Those are the app's only languages, and
+  `plugins/withAndroidResConfigs.js` leaves the rest out of the Android app.
+- **Stacking** uses `zIndex` of `theme/tokens.ts`, never a number.
+- **Symbols** need a Material name in `lib/symbol-names.ts`, or they do not compile.
+- **Touch targets** are 44 pt, also for a smaller control (#1168). Every switch is `AppSwitch`.
+- **Native changes** (`modules/*`, plugins, patches, native packages) need a new development build and a store build. Expo
+  Go cannot run the app ([dev-setup](./dev-setup.md)).
+
+## Tests
+
+Screens in `test/ui` render through `renderMobile` (`test/ui/render.tsx`), with the gesture root and fixed safe areas.
+`jest.setup.js` replaces Reanimated and the gesture handler: gestures do nothing, and `Swipeable` draws its actions. Ids
+shared with the browser and device tests are in `@hackos/shared/ui-test-ids`.
+
+They do not show what a screen looks like: a visible change needs
+[screenshots](../testing/ui-testing.md).
 
 ## Areas
 
-| Area | Stories | Doc |
+| Area | Stories | Document |
 | --- | --- | --- |
-| Tabs, overflow, tab bar, back navigation | H55, H8 | [shell](./shell.md) |
+| Tabs, overflow, Account and wallet entry | H55, H8 | [shell](./shell.md) |
+| How the tab shell works inside | H55 | [router-tabs](./router-tabs.md) |
 | Foldables, large screens, panes, safe areas | H55 | [adaptive](./adaptive.md) |
-| Errors, loading, filters, sheets, haptics, Dynamic Type, Android chrome | H50, H63 | [ui](./ui.md) |
-| Sign-in, session, sign-out, offline launch, editions, developer mode | H4, H10, H12 | [auth](./auth.md) |
-| Account, profile editor, onboarding, RSVP, statistics, deletion | H7, H27, H54, H59 | [account](./account.md) |
+| Errors, loading, titles, filters, sheets, haptics, text size | H50, H63 | [ui](./ui.md) |
+| Sign-in, session, launch without connection, developer mode | H4, H10, H12 | [auth](./auth.md) |
+| Account, language, profile editor, onboarding, deletion | H7, H27, H54, H59 | [account](./account.md) |
 | Person and company profiles, photos, CV | H44, H45, H55 | [profiles](./profiles.md) |
-| Diary (Contacts tab) and company tags | #935 | [diary](./diary.md) |
-| Ticket/badge wallet, Apple and Google Wallet | H28 | [wallet](./wallet.md) |
+| Contacts and company tags | #935 | [diary](./diary.md) |
+| Ticket and badge wallet | H28 | [wallet](./wallet.md) |
 | Projects, gallery, My queue | H16-H21, H38, H60 | [projects](./projects.md) |
-| Schedule, activity detail, schedule editing | H45, H47-H49, H59 | [schedule](./schedule.md) |
-| Notifications, settings, announcements, push, realtime | H50-H52 | [notifications](./notifications.md) |
+| Schedule, activities and their form | H45, H47-H49, H59 | [schedule](./schedule.md) |
+| Inbox, settings, announcements, live connection | H50-H52 | [notifications](./notifications.md) |
 | Help desk | H61-H67 | [help-desk](./help-desk.md) |
-| Scanners, offline queue, cache encryption | H22-H27 | [scanner](./scanner.md) |
-| NFC badges and NFC-first scanner surfaces | H22-H26 | [nfc](./nfc.md) |
-| Queue operations and activity scanning list | H25-H31 | [operator](./operator.md) |
-| Live Activities (iOS) and shared orchestration | #966, H19, H22, H38, H59 | [live-activities](./live-activities.md) |
-| Android Live Updates rendering | #966 | [live-updates-android](./live-updates-android.md) |
-| API endpoints and schema the app relies on | | [api](./api.md) |
-| UI tests and surface-state coverage | | [testing](./testing.md) |
+| Scanners, offline queue, encryption | H22-H27 | [scanner](./scanner.md) |
+| NFC badges | H22-H26 | [nfc](./nfc.md) |
+| Queue operations and activity list | H25-H31 | [operator](./operator.md) |
+| Live Activities, on both platforms | #966 | [live-activities](./live-activities.md) |
+| Android's drawing of them | #966 | [live-updates-android](./live-updates-android.md) |
+
+## Build and release
+
+| Task | Document |
+| --- | --- |
+| Run it on a phone or simulator, variants, patches | [dev-setup](./dev-setup.md) |
+| Signing, push and store keys | [credentials](./credentials.md) |
+| Build and publish a version, minimum supported build | [release](./release.md) |

@@ -25,7 +25,7 @@ import { roleAudienceTagsForUsers } from "../access/role-audiences.js";
 
 export type RsvpAnswer = "yes" | "no" | "unsure";
 
-/** contracts-v2 §6 */
+/** docs/features/catering-rsvp.md */
 export interface RsvpItem {
   activityId: number;
   name: string;

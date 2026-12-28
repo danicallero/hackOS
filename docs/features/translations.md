@@ -106,14 +106,10 @@ Activities (H48) and company talks (H69) keep one text in its main language
   record as it is, and the same texts are not offered again on that device until
   one changes (`shouldOfferTranslations`, `postponeTranslations`). A text without
   letters, such as the room "2.4", is never offered.
-  - On the web every form calls `useOfferTranslations`
-    (`components/common/saved-translation-review.tsx`) with the type, the id and
-    the stored texts: activities and their RSVP question, challenges and their
-    judging panel, companies, sponsor FAQ and page instructions, application and
-    project questions, judging rooms, the event tagline and the welcome message.
-    It opens above the pages, so it survives a form that closes or a change of
-    page. A challenge offers only what was just saved, because judging freezes the
-    panel.
+  - On the web the forms call `useOfferTranslations`
+    (`components/common/saved-translation-review.tsx`). It opens above the pages,
+    so it survives a form that closes or a change of page. A challenge offers only
+    what was just saved, because judging freezes the panel.
   - On the phone the schedule has its own `useSavedTranslationReview`.
   - Only whoever may approve that type sees it (`CONTENT_CAPABILITIES`). Company
     representatives do not (H44).
@@ -123,9 +119,9 @@ Activities (H48) and company talks (H69) keep one text in its main language
   leaves the texts alone does not ask.
 - **Where nothing is offered.** Challenge alerts, Wallet alerts, dietary needs and
   certificate types cannot be saved with a language missing.
-- **Written translations.** After saving, before publishing and in the activity form, the button for all never includes a
-  result that would replace a written text. That one shows old and new, and is
-  approved on its own or by typing over it (`keepsWritten`).
+- **Written translations.** The button that approves all never includes a result
+  that would replace a written text. That one shows old and new, and is approved
+  on its own or by typing over it (`keepsWritten`).
 - **Failures.** Texts are asked for in up to six separate requests
   (`TranslationDrafts.loadEach`), so one that fails leaves the others in the
   review, with a retry for the rest.
@@ -138,10 +134,8 @@ Activities (H48) and company talks (H69) keep one text in its main language
   approval until the list is filtered again. It also lists activities that look
   filed under the wrong language.
 - **Mobile.** The announcement and schedule forms open
-  `components/translation-review-sheet.tsx`, with the same rules. The sparkle
-  appears beside the language menu of the text that changed. The sheet opens to the top
-  and wears the wash of the form that opened it. A long original is cut to four
-  lines with "Show more"; results always show whole.
+  `components/translation-review-sheet.tsx`, with the same rules. A long original
+  is cut to four lines with "Show more"; results always show whole.
 
 Web pieces: `components/common/translation-review.tsx` and
 `lib/translations.ts`. Shared contracts: `packages/shared/src/translation.ts`.
@@ -165,8 +159,8 @@ Each write goes through its own module, with that module's locks, validation and
 audit row (H53). Announcements are saved a whole language at a time, so
 approving a title approves its message too.
 
-`/api/announcements/translate` and `/api/schedule/translate` remain for released
-app versions and use the same engine.
+`/api/announcements/translate` and `/api/schedule/translate`, with their
+`translate-availability`, remain for released app versions and use the same engine.
 
 ## Places
 

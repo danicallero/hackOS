@@ -1379,7 +1379,7 @@ function typography(file) {
             : bare[index] === "uppercase" && !word.startsWith("first-letter:"),
         )
       )
-        report(node, "uppercase or letter-spacing (docs/design/README.md § 2)");
+        report(node, "uppercase or letter-spacing (docs/design/README.md § Shared rules)");
       if (
         /^(?:Button|LinkButton)$/.test(tag ?? "") &&
         words.some((word) => /^max-sm:(?:(?:w|size)-control$|px-(?!0$))/.test(word))

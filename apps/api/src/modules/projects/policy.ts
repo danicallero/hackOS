@@ -39,7 +39,7 @@ export async function projectPhase(db: Queryable, eventKey?: string) {
 }
 
 /**
- * Plan §8.2: a closed past edition is public, whatever its gallery rules said. `eventKey` defaults to the request's edition.
+ * docs/features/editions.md §5: a closed past edition is public, whatever its gallery rules said. `eventKey` defaults to the request's edition.
  */
 export async function isArchivedEdition(db: Queryable, eventKey?: string): Promise<boolean> {
   const { rows } = await db.query<{ archived: boolean }>(

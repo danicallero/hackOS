@@ -4,7 +4,7 @@ A reflection is a lesson learned from a correction — the user telling an agent
 it did something wrong, or confirming a non-obvious approach was right. This
 directory is how that learning survives past one conversation.
 
-Reflections are not a substitute for `CLAUDE.md`, or `docs/`. A
+Reflections are not a substitute for `CLAUDE.md` or `docs/`. A
 correction gets written here first because its scope isn't clear yet. Once a
 lesson repeats or proves stable, promote it to its canonical home and mark it
 promoted here — don't leave the same rule living in two places.
@@ -83,7 +83,7 @@ the entry `Status: promoted` with `Promoted-To: <path>`:
 
 ```text
 operational convention  → CLAUDE.md
-architecture decision   → docs/design/README.md (or design-web/mobile/tv.md), docs/architecture.md (or a new ADR if it needs history)
+architecture decision   → docs/design/ (web.md, mobile.md or tv.md), docs/architecture.md
 specialized workflow    → .claude/skills/<name>/SKILL.md
 reusable policy         → .claude/rules/
 ```

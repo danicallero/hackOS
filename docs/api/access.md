@@ -1,104 +1,77 @@
-# API: authorization, route policy, edition scope
+# API: authorization
 
-Part of the [API reference](README.md).
+Who may call each route, and which edition it acts on. Part of the [API reference](README.md).
 
-## Capability-based authorization (H8)
+## Capabilities (H8)
 
-Every capability is one string in [`packages/shared/src/capabilities.ts`](../../packages/shared/src/capabilities.ts)
-(`<domain>:<action>`, e.g. `queue:operate`, `applications:decide`); `*`
-(`ADMIN_ALL`) is the wildcard that passes every check. Routes never check a
-role — they guard with `requireCapability(CAPABILITIES.X)` /
-`requireAnyCapability(...)` from `lib/capabilities.ts`. A "role" (participant,
-judge, sponsor, staff…) is always *derived* from capabilities and
-relationships for display purposes only; it is never the permission source
-(`docs/product/rules.md` invariant 10). This is also why the mobile app's tabs and the web
-app's workspaces can change for a user the instant their capabilities change,
-with no reinstall or redeploy (H55).
+A capability is a string such as `queue:operate`, listed in
+[`packages/shared/src/capabilities.ts`](../../packages/shared/src/capabilities.ts). `*` (`ADMIN_ALL`)
+passes every check. Routes ask for capabilities with `requireCapability` or `requireAnyCapability`
+(`lib/capabilities.ts`), never for a role: "judge" or "sponsor" is only a name for people to read
+([invariant 10](../product/rules.md)). So a change of permissions applies at once, without installing
+anything (H55).
 
-The web names a capability by what it lets a person do, under the menu section
-where that work happens (`apps/web/src/lib/capability-presentation.ts`); keys
-never reach the screen. A new capability needs its `capabilityDescription*`
-title in es/gl/en and its menu section there.
+A role allows, denies or inherits each capability, and the highest role that decides wins
+(`user_effective_capabilities`). Only active accounts have any.
 
-Every request receives one explicit authorization context after identity
-resolution (H8, #714). The context owns the caller id, the database handle,
-and one lazily started effective-capability snapshot, so stacked route guards
-and contextual checks share one read and never silently fall back to the pool.
-Authorization inside a mutation transaction creates a separate context with
-that transaction's `PoolClient`; this keeps the capability decision in the
-same database snapshot as the state transition. The snapshot query still
-requires an active account, and the `user_effective_capabilities`
-view remains the source of the position-ordered ALLOW/DENY/INHERIT result.
+- **One read per request (#714).** The authorization context reads the capabilities once and every guard
+  uses that result.
+- **Inside a transaction** create another context with its client, so the permission and the change see
+  the same data.
+- **A new capability** also needs its title in the three languages (`capabilityDescription*`) and its
+  section in `apps/web/src/lib/capability-presentation.ts`. The key never reaches the screen.
 
-## Route access policy
+## Policy of a route
 
-Every application route declares a machine-readable `RouteAccessPolicy` in
-its `config` (`lib/route-policy.ts`), built with the shared
-`routeAccessConfig`/`routeAccessOption` helpers so every module wires it up
-the same way:
+Every route declares a `RouteAccessPolicy` (`lib/route-policy.ts`), checked when it is registered.
+[`route-policy.md`](route-policy.md) lists them all.
 
-| Kind | Meaning |
+| Kind | Who gets in |
 |---|---|
-| `public` | Anonymous, tagged with an `AnonymousAccessCategory` (health / public-content / public-announcement / public-tv / public-invalidation) for the audit script to bucket by risk. |
-| `token` | A single-purpose token proves the caller, not a session (invite accept, spot confirmation, scoped wallet access, Apple PassKit). |
-| `authenticated` | Any signed-in user; the handler scopes further by `req.userId`. |
-| `capability` | `capability` / `allOf` / `anyOf` against the catalog above — exactly one of the three. |
-| `contextual` | A named resolver loads and cross-checks the actual target resource (never trusts a parent id supplied by the caller) before deciding access — used for anything scoped to "my own X" or "X I have a relationship to" (e.g. a sponsor's own enterprise, an upload's owner). |
+| `public` | Anyone. It is an explicit exception with a category, never the default |
+| `token` | Whoever has a token with one purpose: an invitation, a confirmation, a Wallet pass |
+| `authenticated` | Any signed-in account. The handler limits it to their own data |
+| `capability` | Whoever has one, all (`allOf`) or any (`anyOf`) of those named |
+| `contextual` | Whoever has a relation with the thing, such as the company they represent. The guard loads the thing itself and never trusts a parent id from the request |
 
-`registerRoutePolicyInfrastructure` validates every declared policy at route
-registration and can enforce that *every* application route has one; the full
-current inventory is generated by `pnpm --filter @hackos/api route-policy:audit`
-into [`api/route-policy.md`](route-policy.md).
+## Edition scope
 
-Two invariants a new route must not violate: hiding a control in the UI is
-never the access check — the server-side policy is; and `public` is an
-explicit, audited allowlist entry, never a default a route falls into by
-omission.
+One installation holds several [editions](../features/editions.md). Accounts, profiles, preferences, role
+definitions and catalogs are global. Event data belongs to an edition through `event_key`, its own or its
+parent's.
 
-## Edition scope (multi-edition)
+**Which one.** The client sends `X-Edition: <event_key>`; without it, the current one. `lib/edition.ts`
+checks it:
 
-One installation hosts several editions ([plan](../features/editions.md)).
-People, profiles, preferences, roles' definitions and catalogs are global;
-event data carries `event_key` (directly, or through its parent row).
+| Edition | Who can view it |
+|---|---|
+| Current | Everybody |
+| Another published one | Whoever took part in it, and the superadmin. Without a session, only its public content |
+| Draft | The superadmin |
 
-- **Viewed edition.** Clients send `X-Edition: <event_key>`; without it the
-  API acts on the current edition (`editions.is_current`). The auth hook
-  (`lib/edition.ts`) validates the header: the current edition is always
-  allowed (a person without a role there is an applicant); another edition
-  requires participation in it (`edition_participation`) or the global
-  superadmin; drafts are superadmin-only; anonymous callers may read published
-  editions' public content. `db/pool.ts` then scopes that request's statements
-  with the `hackos.edition` setting, which the SQL function
-  `current_edition()` reads. Edition columns default to it; list and
-  by-person queries filter on it; resource-by-id routes derive the edition from
-  the row. `sharedCache` keys include the viewed edition.
-- **Capabilities** come from the viewed edition's `user_roles` plus protected
-  global roles (`event_key IS NULL`, `system:superadmin`). In a closed edition
-  only capabilities classified `read` in `CAPABILITY_ACCESS`
-  (`packages/shared/src/capabilities.ts`) survive.
-- **Closed editions are read-only.** One shared pre-handler rejects every
-  mutation of a closed viewed edition with `409 edition_closed`, unless the
-  route policy declares `edition: "global"` (account, profile, preferences,
-  devices, catalogs, the edition lifecycle) or the caller is the global
-  superadmin. Routes writing the current edition's singleton settings declare
-  `edition: "current"` and are rejected while another edition is viewed; so are
-  mutations of the global role catalog (role create/update/position/
-  capabilities/delete/restore/reset and grant rules), whose authority must come
-  from the current edition. Application, response and decision routes resolve
-  rows only in the viewed edition (another edition's id is a 404). A
-  participant's own after-event record (self-issued attendance certificates)
-  declares `edition: "self-service"` and still writes a closed edition. A
-  trigger on every edition table (SQLSTATE `HKE01`) is the in-transaction
-  backstop; erasure and the closing transaction itself use
-  `withClosedEditionWrites`.
+`db/pool.ts` then sets `hackos.edition` on the statements of the request, and `current_edition()` reads it
+in SQL. New rows take it by default. Lists filter by it, and routes that take an id use the edition of the
+row. Cache keys include it.
 
-## Primary-email verification boundary (H1–H3)
+**Capabilities** come from the roles of the viewed edition and from the global ones (`event_key` null).
 
-The Better Auth sign-in policy intentionally allows an unverified account to
-log in. A central pre-handler then protects authenticated, capability, and
-contextual mutation routes by default. The policy can mark a route as an
-explicit preparation/account exception (`emailVerification: "none"`), while
-token routes use `emailVerification: "target"` so the transition service
-checks the target account in its locking transaction. In either case, the
-policy and service checks use the user's primary `email_verified` field and
-return `403` with `email_not_verified` before event state advances.
+**A closed edition is read-only.** Only capabilities marked `read` in `CAPABILITY_ACCESS` stay, and every
+write answers `409 edition_closed`, except for the superadmin. A route changes that with its `edition`:
+
+| `edition` | Use |
+|---|---|
+| `global` | Data without an edition: account, preferences, devices, catalogs, the editions themselves |
+| `current` | Settings of the current edition and role definitions. Refused while another one is viewed |
+| `self-service` | What a participant does for themselves after the event, such as issuing their certificate |
+
+Triggers on the edition tables (`HKE01`) refuse the write too, in case a route forgets. Closing an edition
+and deleting an account use `withClosedEditionWrites` to pass them.
+
+## Verified email (H1-H3)
+
+An account may sign in without verifying its email. A shared guard then answers 403
+`email_not_verified` to its `authenticated`, `capability` and `contextual` writes.
+
+- `emailVerification: "none"` lets a route through: account settings, drafts, uploads.
+- `emailVerification: "target"` is for `token` routes: the service checks the account of the token inside
+  its transaction.

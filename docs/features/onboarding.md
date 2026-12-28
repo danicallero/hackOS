@@ -1,81 +1,66 @@
-# HackUDC 2027 onboarding
+# Onboarding
 
-The current edition is the row of `editions` with `is_current`. `PUT /api/event` changes it under
-`event:manage`; the first change from the reserved `default` key adopts the
-legacy applications and role evidence into the named edition. Later changes
-leave old applications, role evidence, RSVP answers, mentor publication and
-onboarding decisions under their original key. New application forms record
-the current key. The `default` key cannot be reused after adoption.
+The steps a person completes when they join an edition, on the server side. The web
+journey is in [onboarding (web)](../web/onboarding.md) and the mobile one in
+[account](../mobile/account.md).
 
-`GET /api/me/onboarding` resolves the fixed sequence: welcome, profile,
-dietary, networking, mentor profile, RSVP, notifications, share and completion.
-The read also lists `companies`, the current-edition companies a sponsor
-representative comes with (H73), so the journey can name them and hand off to
-their company page. The organizer edits step enablement, requirement, applicable attendance kinds,
-revision policy, trilingual welcome text, a logo/accent brand pair and a fixed list of profile fields through
-`GET/PUT /api/event/onboarding`. It is a single settings save and audit event.
-A change to enablement, requirement or applicable kinds increments the revision.
-The networking step is always optional; configuration cannot require consent.
-`PUT /api/me/onboarding/:step` persists a completed, skipped, deferred or
-declined decision with an idempotency key and row lock. Step decisions are the
-person's own and are not audited; declining networking withdraws directory
-consent, audited as that `public_profile.updated` change. A deferral
-is only recorded: the step stays `deferred`, still owed, and each client decides
-when to offer it again. Mobile does so once each time the app is opened from
-scratch, not on return from the background, and waits for the next opening when
-a link, widget, shortcut or notification opened the app. The web does so at the
-next sign-in or browser session. Skipped and declined steps never return this
-way. `deferUntil` is optional and kept for released app versions, which send
-the next morning: once it passes the step reads pending. Existing profile, dietary, notification, directory consent, mentor and RSVP facts
-are shown as completed even before a step-state row exists, so migration does not
-re-prompt people who already answered. An explicit Complete action can record
-that fact as a milestone. Completed steps re-open when their underlying fact
-becomes false, and skipped steps re-open on a later configuration revision.
-The RSVP step is pending only for an unlocked offered item without an answer;
-explicit unsure answers are valid. Offers come from the same `offeredRsvps`
-query as the profile editor, including role audiences. Locked unanswered items
-never trap onboarding. Welcome, share and completion are persisted milestones.
-Completion requires all applicable required steps to be finished. Deferring a
-required step postpones it and leaves completion unavailable.
+Code: `apps/api/src/modules/onboarding/`, `apps/api/src/modules/event/onboarding-config.ts`
+and the contract in `packages/shared/src/onboarding.ts`.
 
-Attendance is derived in `event_attendance_kinds` and read through
-`access/attendance.ts`. Confirmed participant application evidence wins over
-mentor, sponsor and staff. The seeded Participant and Mentor roles count as
-evidence in the edition of their `user_roles` row. Nobody can set the kind by
-hand. Without current-edition evidence, attendance kind
-is unknown; meal RSVP offers fail closed for that account. `helpdesk:offer`
-(including the `*` wildcard) alone gates the mentor profile step and editing.
-Losing that capability hides the profile from publication and onboarding but
-retains its row for a later grant.
+## Steps
 
-RSVP settings and answers use `(activity_id,event_key)` and
-`(user_id,activity_id,event_key)` respectively. An answer row with `attending`
-`NULL` means explicitly unsure; no row means unanswered. Historical meal-plan
-answers were copied to the current edition, and settings were created for all
-currently offered sponsor meals plus meals with historical answers. A
-participant is never offered a meal RSVP, whatever the settings say.
+The order is fixed: welcome, profile, dietary, networking, mentor profile, RSVP,
+notifications, share, completion.
 
-The networking step also discloses (#934, #935) that while the profile is
-shared, the person's name and connections appear on the public TV connections
-graph; declining to create a profile keeps the person off it. There is no
-separate switch. People who already share their profile newly appear on the
-public screens, so an announcement to existing users is needed before launch;
-it is not built and is tracked separately (see the TV connections graph spec).
-Organizer privacy review is required before launch.
+| Step | Who gets it | Pending while |
+|---|---|---|
+| Networking | Everyone. It is always optional: the settings cannot require consent | Undecided |
+| Mentor profile | Holders of `helpdesk:offer`, wildcard included | Not published. The kinds in `optOutKinds` may decline (by default participants, sponsors and staff, so accepted mentors may not) |
+| RSVP | People with offers ([activity RSVPs](./catering-rsvp.md)) | An open offer has no answer. "Not sure" is an answer, and a closed offer never blocks |
+| Welcome, share, completion | Everyone | Not marked as seen |
+| Completion | Everyone | A required step that applies is not finished |
 
-Networking completion does not create consent. Only the public-profile editor
-can opt a person in. Declining networking clears `directory_visible` and
-`consented_at` in the same transaction as the onboarding decision; deferring
-does not opt in. Mentor publication is independent of directory consent and
-exposes only the intended public mentor fields.
+`GET /api/me/onboarding` also returns `companies`, the companies of the edition the
+person represents, so the journey can name them and end on their page (H73).
 
-Account removal deletes RSVP answers, onboarding decisions and mentor profiles
-before it deletes the user row, both when deleting and when anonymizing.
+## Decisions
 
-## Editions
+`PUT /api/me/onboarding/:step` stores completed, skipped, deferred or declined. It needs
+an `Idempotency-Key` and locks the user's row. Decisions belong to the person and are not
+audited.
 
-Step decisions are stored per `(user, event_key)` and the config comes from
-that edition's row in `editions`, so a new edition starts with an empty
-onboarding config and an earlier one keeps its own. `readOnboarding` resolves the
-edition with `current_edition()`; saving the onboarding settings is a
-current-edition write.
+- What the person already filled in elsewhere (profile, diet, notifications, sharing,
+  mentor, RSVP) reads as completed even without a stored decision, or after deferring or
+  declining it. If that data goes away, the step opens again.
+- **Deferred** steps are still owed. Each client decides when to offer them again: mobile
+  once each time the app is opened from scratch, and not when a link, widget, shortcut
+  or notification opened it; the web at the next sign-in or browser session.
+  `deferUntil` is only for released app versions, which send the next morning.
+  Deferring a required step leaves completion unavailable.
+- **Skipped** steps come back when the settings get a new revision. **Completed** steps
+  come back on a new revision only with `reaskOnChange`, and **declined** ones only if
+  they are also required.
+- Declining **networking** withdraws the consent to share the profile in the same
+  transaction, audited as `public_profile.updated`. Completing or deferring it never
+  gives consent: only saving the [public profile](./public-profile.md) does.
+- Publishing the mentor profile is independent of sharing the public profile.
+
+## Settings
+
+Organizers edit them with `GET/PUT /api/event/onboarding` (`event:manage`): which steps
+are on, required or asked again, for which attendance kinds, the welcome text, a pair of
+logo and accent color, and the profile fields asked. By default only the profile step is
+required. Changing which steps are on, required, declinable or for whom raises the
+revision.
+
+Settings live in the edition's row and decisions are stored per person and edition, so a
+new edition starts with neither.
+
+## Attendance kind
+
+The view `event_attendance_kinds` derives whether someone is a participant, mentor,
+sponsor or staff in an edition, in that order of preference: a confirmed participant
+application wins over the rest. The seeded Participant and Mentor roles count in the
+edition of their `user_roles` row. Nobody sets the kind by hand. Without evidence in the
+edition the kind is unknown and no RSVP is offered. Read it through
+`access/attendance.ts`.

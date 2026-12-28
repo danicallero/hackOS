@@ -103,7 +103,7 @@ jobs:
           for undo in $(git ls-tree -r --name-only "$GITHUB_SHA" -- apps/api/db/planned-stops | grep '\.undo\.sql$' || true); do
             git cat-file -e "$release_commit:$undo" 2>/dev/null || {
               echo "$IMAGE_TAG is older than $(basename "$undo" .undo.sql), which needs a planned stop to go back." >&2
-              echo "Run it on the host: services.sh staging deploy $IMAGE_TAG --rollback (deploy/README.md, Parada planificada)." >&2
+              echo "Run it on the host: HACKOS_APP_DIR=/opt/hackos /opt/hackos/deploy.sh staging $IMAGE_TAG true true rollback (deploy/README.md, Planned stop)." >&2
               exit 1
             }
           done

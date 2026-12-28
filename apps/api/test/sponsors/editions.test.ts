@@ -3,7 +3,7 @@ import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { assignRole, asUser, createRole, createUser, useTestApp } from "../helpers.js";
 
-/** H43, H44, H45; docs/features/editions.md §2, §9. */
+/** H43, H44, H45; docs/features/editions.md §2, §6. */
 const getApp = useTestApp();
 
 function idem(userId: number, edition?: string): Record<string, string> {

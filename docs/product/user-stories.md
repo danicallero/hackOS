@@ -1,8 +1,8 @@
 # hackOS — User stories
 
-hackOS is a single management platform for hackathons. It replaces four
-disconnected legacy tools (the public content DB, the enrollment manager, the QR
-check-in app, and the judging queue system) that shared no data.
+hackOS is a single management platform for hackathons. It replaces the
+separate tools of earlier events (public content, enrollment, QR check-in, judging
+queues and others), which shared no data.
 
 ## 0. Technical platform notes
 

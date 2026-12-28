@@ -35,13 +35,13 @@ source of truth and wins over every other doc; read the stories for your area
 | Identity, roles, permissions | H1-H10 | `docs/api/README.md`, `docs/features/public-profile.md`, `docs/features/account-deletion.md` |
 | Applications and enrollment | H11-H15, H56, H57, H75 | `docs/api/README.md`, `docs/features/duplicate-applications.md`, `docs/features/form-libraries.md` |
 | Projects, gallery, winners | H16-H21, H60 | `docs/features/projects.md` |
-| Accreditation, meals, presence, wallet | H22-H28 | `docs/web/logistics.md`, `docs/features/catering-rsvp.md`, `docs/features/event-config-wallet.md` |
-| Queue, judging, rooms, TV | H29-H42 | `docs/api/background-workers.md`, `docs/features/queue-groups.md`, `docs/features/queue-operator.md`, `docs/features/tv-screens.md` |
-| Sponsors | H43-H46, H58, H68-H74 | `docs/features/sponsors.md`, `docs/features/sponsor-planning.md`, `docs/web/sponsor-planning.md` |
-| Schedule and public content | H47-H49, H59 | `docs/features/schedule-categories.md`, `docs/features/schedule-calendar.md` |
+| Accreditation, meals, presence, wallet | H22-H28 | `docs/api/logistics.md`, `docs/features/catering-rsvp.md`, `docs/features/wallet-passes.md` |
+| Queue, judging, rooms, TV | H29-H42 | `docs/api/judging.md`, `docs/features/queue-groups.md`, `docs/features/queue-operator.md`, `docs/features/tv-screens.md` |
+| Sponsors | H43-H46, H58, H68-H74 | `docs/features/sponsors.md`, `docs/features/sponsor-planning.md` |
+| Schedule and public content | H47-H49, H59 | `docs/features/schedule.md` |
 | Notifications and email | H50-H52 | `docs/features/notifications.md`, `docs/features/live-activities.md` |
-| Help desk | H61-H67 | `docs/features/help-desk.md`, `docs/features/help-desk-api.md` |
-| Audit and data export | H53, H54 | `docs/api/audit-trail.md` |
+| Help desk | H61-H67 | `docs/features/help-desk.md` |
+| Audit, data export, account deletion | H53, H54 | `docs/api/audit-trail.md`, `docs/features/account-deletion.md` |
 
 Add for the surface you touch. Open index docs first, then only the area file
 your change needs:

@@ -121,7 +121,7 @@ state, and scroll the list to check the header collapse.
 
 Status: promoted
 Date: 2026-10-03
-Promoted-To: `docs/design/README.md` §10 Copy and localization (cookie notice)
+Promoted-To: `docs/design/README.md` § Copy and localization (cookie notice)
 
 ## [R010] Align multi-column fields independently of helper text
 
@@ -301,7 +301,7 @@ Credentials and provider accounts remain deployment-only configuration.
 
 Status: promoted
 Date: 2026-10-07
-Promoted-To: `docs/features/event-config-wallet.md` (scoped-token page and existing sessions)
+Promoted-To: `docs/features/wallet-passes.md` (scoped-token page and existing sessions)
 
 ## [R021] Attach PR screenshots with the GitHub CLI
 

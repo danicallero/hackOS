@@ -314,28 +314,30 @@ ARM64 and x86-64.
 Database migrations run before the new version starts, and a failed deployment
 goes back to the previous one.
 
-- [`deploy/README.md`](deploy/README.md): installation, secrets, backups,
-  rollback and incidents (in Spanish).
-- [`docs/operations/env-vars.md`](docs/operations/env-vars.md): every variable of each service (in
-  Spanish).
+- [`deploy/README.md`](deploy/README.md): networking, secrets, releases
+  and rollback.
+- [`docs/operations/env-vars.md`](docs/operations/env-vars.md): every variable of
+  each service.
 - [`docs/mobile/release.md`](docs/mobile/release.md): building and publishing
   the mobile app.
 
 ## Documentation
 
-| To | Read |
-|---|---|
-| Find the document for any topic | [`docs/README.md`](docs/README.md) |
-| Know what the product must do | [`docs/product/user-stories.md`](docs/product/user-stories.md), user stories H1 to H75 |
-| Know the rules that can never break | [`docs/product/rules.md`](docs/product/rules.md) |
-| Understand the system | [`docs/architecture.md`](docs/architecture.md) |
-| Find what each API module does | [`docs/api/README.md`](docs/api/README.md) |
-| See every API route | `/documentation` on a running API |
-| Know where something is stored | [`docs/api/database-schema.md`](docs/api/database-schema.md) |
-| Design or change a screen | [Design system](https://os.hackudc.com/design-system) and [`docs/design/README.md`](docs/design/README.md) |
-| Work on the web or the mobile app | [`apps/web/README.md`](apps/web/README.md) and [`docs/mobile/README.md`](docs/mobile/README.md) |
+Everything is in [`docs/`](docs/README.md), one folder per topic:
 
-If two documents disagree, the user stories win.
+| Folder | What it answers |
+|---|---|
+| [`product`](docs/product/user-stories.md) | What hackOS must do: the user stories and the [rules that never break](docs/product/rules.md) |
+| [`architecture.md`](docs/architecture.md) | How the whole system fits together, and why |
+| [`features`](docs/README.md#features) | How each part of the product works: queues, projects, sponsors, notifications |
+| [`api`](docs/api/README.md) | API modules, database, realtime, background work |
+| [`web`](docs/README.md#web) and [`mobile`](docs/mobile/README.md) | How each app is built |
+| [`design`](docs/design/README.md) | Interface rules. The components are in the [design system](https://os.hackudc.com/design-system) |
+| [`operations`](docs/README.md#operations) | Environment variables, backups, alerts and capacity |
+| [`testing`](docs/testing/README.md) | What is tested and how to run it |
+
+The API documents its own routes at `/documentation`. If two documents
+disagree, `docs/product` wins.
 
 ## Use it for your own event
 

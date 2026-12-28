@@ -521,7 +521,7 @@ function drawSeagull(ctx: Ctx, o: DrawCardOptions, passW: number, height: number
 /**
  * Story keeps the top ~250 px and bottom ~340 px free of content (the bands Instagram overlays);
  * portrait and square keep a margin against the 3:4 profile-grid crop
- * (docs/web/onboarding-social-sharing.md).
+ * (docs/web/onboarding.md § Social sharing).
  */
 const STACK_LAYOUT = {
   portrait: {

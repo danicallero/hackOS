@@ -4,7 +4,7 @@ import { extname, join } from "node:path";
 import ts from "typescript";
 
 /**
- * Guards the copy rules TypeScript cannot see (docs/design/README.md §10, #196, #459).
+ * Guards the copy rules TypeScript cannot see (docs/design/README.md § Copy and localization, #196, #459).
  * Cheap enough for `pnpm lint`: no typecheck needed.
  */
 
@@ -466,7 +466,7 @@ if (failures.length > 0) {
   console.error(`check-copy: ${failures.length} issue(s) found\n`);
   for (const f of failures) console.error(`  - ${f}`);
   console.error(
-    "\nSee docs/design/README.md §10 (copy rules) and CLAUDE.md's Non-negotiable conventions.\n" +
+    "\nSee docs/design/README.md § Copy and localization and CLAUDE.md's Non-negotiable conventions.\n" +
       "Story identifiers and capability keys belong in code comments, never in user-facing copy.\n" +
       "Every changed i18n key needs real Spanish, Galician, and English text (not a copy of another locale).",
   );

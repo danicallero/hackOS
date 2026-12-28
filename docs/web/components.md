@@ -1,222 +1,77 @@
 # Component library
 
-Part of the [web conventions](../../apps/web/README.md).
-
-Three layers, most-specific wins. Before building UI, check them in order and
-reuse what exists; add to the shared layers rather than duplicating.
+Where shared web code lives, how to add to it, and the rules of the pieces that are easy to break. When and
+how to use each component is in `/design-system` (`pnpm design-system [entry…]`); sizes and templates in
+[`ui-standard.md`](../design/ui-standard.md); theme, buttons, icons and tokens in
+[`design/web.md`](../design/web.md).
 
 ## Dependency layers
 
-Web imports flow from `src/app` to `src/components`, then `src/hooks`, then
-`src/lib`. A file may import from its own layer or a lower one. Component domain
-folders and route folders under `src/app/(app)` must remain acyclic; share
-models and reusable UI in their owning lower layer. `node scripts/check-architecture.mjs web`
-checks these boundaries and file cycles.
+Imports flow from `src/app` to `src/components`, then `src/hooks`, then `src/lib`. A file may import from its
+own layer or a lower one, and domain and route folders have no cycles.
+`node scripts/check-architecture.mjs web` checks it.
 
-## Edition theme
+| Folder | Holds |
+| --- | --- |
+| `components/ui/` | shadcn primitives and their visual contract. No domain behavior |
+| `components/common/` | App widgets used across screens |
+| `components/layout/` | The shell |
+| `components/<domain>/` | Views reused inside one domain |
 
-`src/styles/theme.css` is the visual source of truth: the HackUDC 2027 palette,
-Inter/Arvo font roles, semantic light/dark colors, control/surface geometry,
-and title scale. `src/app/globals.css` imports it and exposes the standard
-shadcn/Tailwind utilities; every management page inherits it through the root
-layout. Buttons use `rounded-button`, fields use `rounded-control`, navigation
-uses `rounded-frame`, and shared headings use `font-display` via the type classes.
-New visitors follow the system appearance; saved light/dark/system preferences survive.
+- Look for an existing piece in that order before building. Each one has a single version configured by props:
+  never fork it.
+- Add a primitive with `pnpm dlx shadcn@latest add <name> -y`. Then align its geometry and states with the
+  shared tokens, because the CLI brings its own. `components.json` selects Phosphor icons; its zinc preset
+  does not own the theme.
+- A project-specific variant of a primitive is a wrapper in `components/common/`.
+- Every shared component has a `/design-system` entry or a reason in `design-system/coverage.test.ts`.
+- `pnpm check:patterns` rejects raw spacing steps, hand-made boxes and the other bans of [`ui-standard.md`
+  §6](../design/ui-standard.md).
 
-For the next edition, update the theme and font assets/loaders rather than
-restyling pages. The source landing, token mapping and step-by-step edition
-workflow are in [`docs/design/web.md`](../design/web.md#edition-standard-hackudc-2027).
-`/design-system` is the reference site: Foundations (principles, colour, spacing, radius,
-shadow, layers, type, opacity, motion, illustrations) read live from the
-stylesheet, one page per component with a fixed anatomy, and Patterns that
-build each v2 template (index, short index, record, inbox, settings, dashboard,
-live console, planner) and the auth page from the shared primitives with synthetic data, without requiring a
-signed-in account. A `playground` in a component's doc adds a live example whose controls come from its
-props table (`values`, a boolean type or `sample` on the row). A component whose examples
-fill three sections splits into Examples, Usage and Props (`?part=`); a shorter one stays on one page.
-Entries with a `family` nest under its lead, whose page opens with the table that helps choose between
-them. Entries are registered in `src/lib/design-system-registry.ts` (components grouped by purpose) and
-deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
-allowlist reason in `design-system/coverage.test.ts`; docs render the real
-components and follow the page anatomy in `docs/design/web.md`
-§ Design-system reference.
-Use its language/theme controls to check both schemes and all three locales.
-The shadcn CLI's zinc scaffolding preset in `components.json` does not own the
-active edition; preserve the shared token contract when installing primitives.
+## Pages and records
 
-Icons use Phosphor's native `*Icon` exports. Import individual modules from
-`@phosphor-icons/react/dist/csr/<Name>` in client files or `/dist/ssr/<Name>` in
-server-compatible files, preserving `size-*` and semantic color utilities.
-`Providers` sets client defaults to `regular`, 24 px and `currentColor`; server
-icons use the library's regular weight without React context. `components.json`
-also selects `phosphor`, so new shadcn primitives follow the same convention.
-See the [web icon standard](../design/web.md#web-icon-standard) for details.
+| Page | Built from |
+| --- | --- |
+| Sections and rows | `PageSection`, `RowList`, `PageRow`, `LimitedSection` (`page-section.tsx`): flat sections and hairline rows, never cards |
+| Record | `RecordLayout` with `KeyFacts`, beside a `PropertyList`, the only place where one field is edited on the page |
+| Inbox | `SplitView` |
+| Company planning sheet | `SponsorSheet` ([sponsors](../features/sponsors.md)) |
 
-## Primitives: `components/ui/*` (shadcn)
+## Text in three languages
 
-Generated by the shadcn CLI; behavior and structure remain vendored. Add more with:
-
-```sh
-pnpm dlx shadcn@latest add <name> -y
-```
-
-Layout spacing uses tokens, not scale utilities: `space-y-(--page-section-gap)`
-between page sections (`PageLayout` already applies it), `space-y-(--space-within-section)`
-inside one, `gap-x-(--column-gap)` between columns, `gap-(--space-related)` between
-related controls. `pnpm check:patterns`
-rejects `space-y-`/`gap-` 5, 6, 8, 10, 12, 1.5, 2.5 and arbitrary values in `app/` and
-`components/` (the TV and design-system surfaces and the wordmark are exempt); see
-`docs/design/web.md` § Web tokens.
-
-The maintained exception is the token-backed visual contract: default control
-geometry and interaction states in this directory may be aligned with
-`globals.css` when a shadcn update would otherwise reintroduce visual drift.
-Never add domain behavior here. If a primitive needs a project-specific
-composition or behavior variant, wrap it in `components/common/`.
-
-## Shared widgets: `components/common/*`
-
-App-level building blocks used across every screen. Reuse these instead of
-re-implementing. Each is a **single canonical component configured by props**
-— never fork a second version. Representative primitives and widgets with
-variations are previewed at `/design-system` in the running app.
-
-Person, company, activity and project pages are built from `page-section.tsx`
-(`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
-hairline rows, never cards (`docs/design/web.md` § Page layout). A record page (T2) wraps
-them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
-`UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
-the only place a single field is edited in place. `PageHeader` puts a record's status (`state`) right after the title and its facts (`meta`) on the line under it. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
-`SplitView` (`split-view.tsx`).
-
-Which component a screen uses is fixed by [`docs/design/ui-standard.md`](../design/ui-standard.md)
-(the contract; `pnpm check:patterns` enforces its bans). Key components:
-`PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
-(`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
-`KpiStrip`, `ChartPanel`, `StatusBadge`, `CountChip`,
-`EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`,
-`MergeDialog` (the one way to merge library values), `InlineConfirm` (the confirmation for an action started inside a dialog or
-side panel), `Alert` (inline
-notice; one neutral surface, only the circled icon takes the colour of the variant, never
-hand-roll a notice box), `ContextualError` (beside content or after an action),
-`LoadFailure` (in place of content that did not load),
-`FullPageError` (`components/layout/`),
-`AccessDenied`, `Spinner` (`components/ui/`), `SubmitButton`, `PasswordInput`,
-`QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,
-`EntityCombobox`, `ActionGroup`, `IconButton` (`components/ui/`), `UserAvatar`,
-`SponsorSheet` (company planning sheets, `docs/features/sponsors.md`),
-`WritingLanguageMenu`.
-
-Trilingual writing fields use `WritingLanguageMenu` to select one locale at a
-time. Missing locales are named in the menu and mark its button with a dot; the
-active locale carries a check.
-Use the shared menu instead of adding a separate expandable translation grid.
-A form with several texts adds one `TranslateButton`, which opens the review
-panel over all of them ([Translations](../features/translations.md)).
+`WritingLanguageMenu` picks the language being written, for every text of the form. It names the missing
+languages and marks its button with a dot. Never add a grid with the three. A form with several texts adds one
+`TranslateButton`, which opens the review of all of them; `useOfferTranslations` offers it after saving
+([translations](../features/translations.md)).
 
 ## Avatars
 
-`UserAvatar` renders a person's account photo from the authenticated
-`/api/users/:id/photo` route (`Me.image`, `UserListItem.image`, a list row's
-`photoUrl`). A list of accounts always passes it: `image={null}` is only for
-people without an account, such as guest speakers (`check:patterns`).
-Without a photo it renders the shared transparent HackUDC mascot on a deterministic
-background chosen from the stable user id (pass `userId`); the social-sharing canvas
-uses the same choice. `enlarge` shows a 80 px photo under the small one, over the page, on hover, focus or tap,
-from the same route, which has a single size: `"control"` makes the photo a button, `"nested"`
-is for a photo inside the link or button of its row (`e2e/browser/enlarge-photo.spec.ts`).
-Lists where staff recognise people pass it, through `PersonCell` too. Several people together are an `AvatarStack`. See [default avatars](../features/public-profile.md#default-avatars-934-h55).
-
-## Badges, sections and save footers
-
-`StatusBadge` is the only status presentation: a label with
-its tone's icon (or an `icon` in its place). `PageHeader` contains it in a small tinted
-box; anywhere else it has no border or background. Every tone but `neutral` keeps its
-marker. `RowStatus` gives it a column in rows drawn by hand. Static roles,
-identifiers and other metadata remain ordinary text. Which states get a badge,
-and when a label takes a `CountChip`: `/design-system` `status-badge` and
-`count-chip`.
-
-`PageSection` is the only titled section (open heading, hairline rows);
-`Surface` is the only bordered box, for an independent object (a stat panel, a
-judging pane, a ticket). Prefer not to nest a box in a box (advice, not a hard
-rule; sometimes it helps). Wallet separates Fields,
-Appearance, Images and Delivery by their distinct save/action owners. Forms end
-in `FormActions` and use the shared Sileo toast after saving. Inbox preferences
-use category rows with channel menus; mandatory queue delivery stays read-only, with a lock in the menu-caret gutter.
-Password changes open a focused modal from the profile section. Static metadata is
-text, not a badge.
-
-## Button states
-
-All six `Button` variants (`default`, `outline`, `ghost`, `warning`,
-`destructive`, `link`) consume the interaction tokens in `styles/theme.css`
-through `styles/buttons.css`. The same styles cover `IconButton`,
-`LinkButton`, `SplitButton`, `SubmitButton`, and dialog header actions. The `/design-system` Button page
-includes the six states for each variant and icon-only actions, all sizes and
-live loading demos.
-
-Use `loading={pending}` for requests: the primitive keeps the action label,
-shows a Phosphor spinner, exposes `aria-busy`, and blocks repeated activation.
-`SubmitButton pending={pending}` delegates to it. Keep sibling controls disabled
-without a loading indicator. `LinkButton` is a real link that also
-blocks a disabled destination. Hover requires a fine cursor; focus uses a solid,
-offset `--ring` outline; press adds a distinct color and restrained scale.
-Reduced motion and forced colors have explicit treatments.
-Native row controls use `button-interaction` to keep their specialized
-geometry. Wallet controls retain the official artwork and their separate badge
-sizes. Full rules and brand adaptations: [`docs/design/web.md`](../design/web.md#web-button-standard).
-
-## Control sizing — one geometry contract
-
-Buttons, inputs, selects, command inputs, and tabs use the same token-backed
-scale: inline controls use 28 px, the default is 36 px, and `lg` is prominent
-(40 px) for auth and public pages. Icon buttons use `icon-xs` inside rows and
-chips and the default size elsewhere. Use the component's `size` prop; do not add `h-*`,
-`min-h-*`, `size-*`, or vertical padding to override a control's geometry.
-`Textarea` keeps its multiline minimum in the shared textarea token rather than
-using a control-height override.
-`SelectTrigger size="content"` is the explicit exception for values that must
-wrap. `ActionGroup` owns wrapping and the 8 px gap for adjacent actions, while
-`IconButton` requires a localized accessible name and keeps icon-only hit areas
-consistent. `LinkIconButton` is the link to a known place, such as settings.
-
-## Tones and colors
-
-`lib/tones.ts` maps semantic tones
-(`success`/`warning`/`danger`/`info`/`brand`/`neutral`) to theme-token classes.
-Badges, meters and charts all take a `tone`. Never hardcode a hex.
+- `UserAvatar` draws the account's photo from `/api/users/:id/photo`. Without one it draws the [default
+  avatar](../features/public-profile.md#default-avatars-934-h55) of the person's id, so pass `userId`.
+- A list of accounts always passes the photo of its row. `image={null}` is only for people without an account,
+  such as guest speakers (`check:patterns`).
+- `enlarge` shows the photo bigger over the page. Use it where staff recognize people. `"control"` makes the
+  photo a button; `"nested"` is for a photo inside the link of its row (`e2e/browser/enlarge-photo.spec.ts`).
 
 ## Sortable builders
 
-The form and judging builders share `common/builder-row.tsx`: `BuilderList`
-frames the questions that belong together, `BuilderRow` is a question's
-row, open or closed, and `BuilderRowMenu` holds move, duplicate and remove. Open
-and close through `toggleInPlace`, which keeps the row under the pointer and moves
-the focus. Dragging an open question closes it first (`closeForDrag`).
+The form and judging builders share `common/builder-row.tsx` (`BuilderList`, `BuilderRow`, `BuilderRowMenu`).
+Open and close through `toggleInPlace`, which keeps the row under the pointer and moves the focus. Dragging an
+open question closes it first (`closeForDrag`).
 
-- Every list lives in a `SortableArea`, never a bare `DndContext`: it brings the
-  sensors, the translated screen reader announcements and a stable id. A drop
-  target that is not a row passes its name as `data: { label }`.
-- Drag previews use `SortableOverlay`, never dnd-kit's `DragOverlay`: it hangs
-  from the body, so an animating ancestor cannot offset it and pick the wrong
-  destination. The preview is the row itself at its own size
+- Every list lives in a `SortableArea`, never a bare `DndContext`: it brings the sensors, the translated
+  announcements and a stable id. A drop target that is not a row passes its name as `data: { label }`.
+- Previews use `SortableOverlay`, never dnd-kit's `DragOverlay`. It hangs from the body, so an animated
+  ancestor cannot move it and pick the wrong destination. The preview is the row itself at its size
   (`BuilderRowPreview`).
-- With an overlay, set `hideWhileDragging`: the item keeps its dimensions and
-  marks the destination with a dashed outline (#849). Without one, `SortableItem`
-  lifts the row, opaque and raised.
-- A row that cannot be a `SortableItem` (a table row) uses `sortableRowStyle`
-  and `LIFTED_ROW`. Never `CSS.Transform`, which scales rows of different
-  heights into each other.
-- Starting a drag never changes the layout. A drop zone that only shows during
-  the drag has its height reserved before it.
-- Keyboard sensors keep pickup, arrows, drop and Escape. `SortableOverlay` drops
-  without animation under reduced motion; a sortable wrapper of your own adds
+- With an overlay, set `hideWhileDragging`: the item keeps its size and marks the destination (#849). Without
+  one, `SortableItem` lifts the row.
+- A row that cannot be a `SortableItem`, such as a table row, uses `sortableRowStyle` and `LIFTED_ROW`. Never
+  `CSS.Transform`, which stretches rows of different heights.
+- Starting a drag never changes the layout. A drop zone that shows only while dragging has its height
+  reserved.
+- Keyboard dragging keeps pick up, arrows, drop and Escape. Your own sortable wrapper adds
   `motion-reduce:transition-none!`.
 
-## TV surfaces
-
-TV surfaces (`app/(public)/tv/*`) are their own layer with their own rules —
-one screenful, `em` sizing off a measured scale, nothing that needs hover or
-scroll. See [`docs/features/tv-screens.md`](../features/tv-screens.md) and §11b of
-[`docs/design/web.md`](../design/web.md) before touching them.
+**Sections of a form.** A field has `section_key` (inside a section) or `after_section_key` (loose, after
+one), never both. Removing a section clears both from its fields. Each group ends with its own Add field.

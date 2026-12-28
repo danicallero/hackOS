@@ -29,9 +29,9 @@ through the receiver.
 
 ## Public probe
 
-`/healthz`, `/readyz` and `/metrics` skip request admission, so they stayed
-green during the 2026-11-17 outage. The probe requests `GET /api/public/event`
-through the public proxy. Run the blackbox exporter on a machine outside the
+`/healthz`, `/readyz` and `/metrics` skip request admission, so they stay green
+while every other request waits (#1367). The probe requests `GET /api/public/event`
+through the public proxy instead. Run the blackbox exporter on a machine outside the
 production host and network; otherwise DNS, TLS and the proxy are not tested.
 If Prometheus or Alertmanager share a machine with hackOS, none of these alerts
 can report the loss of that machine: keep one uptime check with its own
@@ -71,7 +71,6 @@ its own failure.
 - Other free-form log fields are not scrubbed. Never log bodies, names,
   document numbers or tokens.
 - Retention is set in Loki (infrastructure) and must be stated before launch.
- 
 
 Errors of one release, in Grafana Explore:
 
@@ -101,8 +100,8 @@ admission is stuck, recreate `api` (`services.sh production recreate api`);
 
 ### HackosPublicProbeMissing
 
-The probe itself is not running or not scraped. Until fixed, an outage like
-2026-11-17 can go unnoticed.
+The probe itself is not running or not scraped. Until fixed, an outage that
+keeps `/readyz` green goes unnoticed.
 
 ### HackosRequestSlotsLeaking
 
@@ -194,17 +193,17 @@ The status timer stopped. Check it on the host.
 
 ## Staging fault drill
 
-Run before launch. It needs a Prometheus that scrapes staging under the same job
+The drill has not been run yet. Run it before launch. It needs a Prometheus that scrapes staging under the same job
 names and has the rules loaded. Do not add staging targets to the production
 jobs: the rules aggregate across targets. Stop one stateful
 service, wait five minutes, record the alert received, start it again. Never do
 this on production.
 
-| Fault | Expected signal | Last run |
-|---|---|---|
-| `services.sh staging stop postgres` | `HackosPostgresUnavailable` | not yet run |
-| `services.sh staging stop valkey` | `HackosValkeyUnavailable` | not yet run |
-| `services.sh staging stop minio` | `HackosObjectStorageUnavailable` | not yet run |
+| Fault | Expected signal |
+|---|---|
+| `services.sh staging stop postgres` | `HackosPostgresUnavailable` |
+| `services.sh staging stop valkey` | `HackosValkeyUnavailable` |
+| `services.sh staging stop minio` | `HackosObjectStorageUnavailable` |
 
 Check that the notification carries no participant data.
 
@@ -216,7 +215,7 @@ Check that the notification carries no participant data.
 - [ ] On-call person named for `hackos-operations`
 - [ ] Backup status timer and metrics file in place
 - [ ] Log retention and access stated
-- [ ] Staging fault drill recorded above
+- [ ] Staging fault drill run
 - [ ] Dashboards: [Grafana and alert interpretation](./production-capacity.md#grafana-and-alert-interpretation)
 - [ ] Incident runbooks reviewed: [Runbooks](#runbooks)
 - [ ] Capacity checklist: [big-event-readiness.md](./big-event-readiness.md)

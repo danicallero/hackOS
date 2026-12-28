@@ -1,83 +1,57 @@
-<!-- Open all pull requests as Draft. Mark this PR Ready for review only when
-     it is ready for the full CI matrix. -->
+<!-- Open it as a draft. Mark it ready for review when it can run the whole CI. -->
 
 # Summary
 
-<!-- Briefly describe what this PR does. Keep it to 1–3 sentences. -->
+<!-- What it does, in one to three sentences. -->
 
-**Story:** <!-- Hxx, e.g. H29, H30 -->
+**Story:** <!-- Hxx. Without a story, link the issue; never invent a number. -->
 
 ## What changed?
 
-<!-- Describe the concrete changes introduced by this PR. -->
-
-*
-*
-*
+<!-- The concrete changes. -->
 
 ## Why did it change?
 
-<!-- Explain the problem, requirement, bug, or motivation behind the change. Link the relevant issue if applicable. -->
+<!-- The problem or requirement, with its issue if there is one. -->
 
 ## How did it change?
 
-<!-- Implementation approach and decisions that aren't obvious from the diff. -->
+<!-- Decisions that the diff does not show. Delete if there are none. -->
 
 ## How was it tested?
 
-* [ ] Integration tests (`pnpm --filter @hackos/api test`)
-* [ ] Web unit tests / typecheck (`pnpm --filter @hackos/web test` / `typecheck`)
-* [ ] Manual testing
-* [ ] N/A — explain why
+* [ ] API integration tests (`pnpm --filter @hackos/api test`)
+* [ ] Web tests and typecheck (`pnpm --filter @hackos/web test`, `typecheck`)
+* [ ] Mobile tests and typecheck (`pnpm --filter @hackos/mobile test`, `typecheck`)
+* [ ] By hand
+* [ ] Not needed, because:
 
-**Test scenarios:**
-
-1.
-2.
+<!-- The cases tested, and what is still unchecked. -->
 
 ## Screenshots
 
-<!-- Required if this PR changes what a web/mobile/TV screen looks like — see docs/testing/ui-testing.md § Screenshots on UI PRs.
-     Delete this section if there's no UI change. -->
+<!-- Required if a web, mobile or TV screen looks different: docs/testing/ui-testing.md § Screenshots on UI PRs.
+     Delete if no screen changes. -->
 
 ## Migration
 
-<!-- Delete this section if this PR has no DB migration.
-     File under apps/api/db/migrations/NNNN_name.sql, correct numbering band. -->
+<!-- apps/api/db/migrations/NNNN_name.sql, in its number band. Say if the previous release can run with the
+     new schema: docs/api/schema-changes.md. Delete if there is none. -->
 
 ## Risk / impact
 
-**Risk level:** Low / Medium / High
+**Level:** Low / Medium / High
 
-**What could break?** <!-- Which users, services, APIs, jobs, or data could be affected? -->
-
-**Known limitations / edge cases:**
-
-*
+<!-- Who or what could break, and the cases it does not cover. -->
 
 ## Rollback strategy
 
-**Rollback trigger:** <!-- What would make us decide to roll back? -->
-
-**Rollback steps:**
-
-1.
-2.
-
-**Data considerations:** <!-- Backward compatible? Can migrations/data changes be reversed? -->
-
-## Reviewer notes
-
-**Please pay particular attention to:**
-
-*
+<!-- When to go back, how, and what happens to the data. -->
 
 ## Pre-merge checklist
 
-* [ ] Commit/PR message references the story (`Hxx`)
-* [ ] Tests added or updated where appropriate
-* [ ] Docs updated in this same PR (see CLAUDE.md § Documentation table)
-* [ ] Trilingual copy (`es`/`gl`/`en`) added for any new UI strings
-* [ ] No unnecessary/debug code remains
-* [ ] Security/privacy implications considered
-* [ ] Rollback strategy is clear
+* [ ] Commits and title name the story (`Hxx`) or the issue
+* [ ] Tests for what changed
+* [ ] Docs updated here (CLAUDE.md § Documentation)
+* [ ] New texts in `es`, `gl` and `en`
+* [ ] Security and privacy checked

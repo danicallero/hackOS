@@ -1,103 +1,65 @@
 # Page layout, navigation and shell
 
-Part of the [web conventions](../../apps/web/README.md).
+How pages, headers, views and tab titles are wired. Templates and sizes are in
+[`ui-standard.md`](../design/ui-standard.md); the shell's look, sticky headers and landmarks in
+[`design/web.md`](../design/web.md).
 
 ## Page canvas and headers
 
-`PageLayout` is the authenticated page canvas: `content` (1280 px), `reading`
-(896 px) for focused form/text workflows, and `workspace` (the whole page) for
-tables, inboxes and lists of rows, however short. User and enterprise detail
-use the 1280 px content canvas. Event settings and profile use the 1280 px content canvas; compact Libraries
-catalogs use the 896 px reading canvas. The reading canvas starts on the content
-canvas's left edge; nothing is centred. A full route does not
-imply unlimited width. Mixed record pages keep their table tabs in this canvas;
-constrain only their text/form blocks when needed.
-Use one `PageHeader` (sibling views as `UnderlineNav` in its `nav`), then
-`ListToolbar` and content. `UnderlineNav` is the only view switcher: links for
-routes and `?tab=` views, or `value`/`onValueChange` inside a `Tabs` root for
-in-page panels.
-`PageHeader` takes `primaryAction` (the page's create action, never in the
-toolbar) and at most two `secondaryActions`, the rest in a `⋯` menu. A record's
-`BackLink` is its `context`; every destination reserves that row, so the `h1`
-sits at the same height on every page.
-`ListToolbar` provides the Users composition on one row: a 320–400 px `SearchField`,
-the labelled `FilterMenu` button with its applied chips, then trailing actions. `SearchField` owns
-its label, icon and clear control. Pages keep filtering and query semantics.
-Keyboard shortcuts (⌘K quick search, ⌘S save, `/` list search, ⌘B sidebar)
-live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
-`SearchField` and `FormActions` opt in automatically. Show a shortcut with
-`ShortcutTooltip` (label + chip on hover/focus, sets `aria-keyshortcuts`) or
-`ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
-never a hand-written string. Rules: `docs/design/web.md` § Keyboard shortcuts.
-`RadioGroup`/`RadioOption` (ui/radio-group) is the single-answer choice: plain, inline or card options; no raw radios.
+| `PageLayout` | Width | For |
+| --- | --- | --- |
+| `content` | 1280 px | Records, settings |
+| `reading` | 896 px, on the same left edge | Forms, long text, small catalogs |
+| `workspace` | The whole page | Tables, inboxes and lists of rows, however short |
+
+One `PageHeader`, then `ListToolbar`, then the content.
+
+- `primaryAction` is the page's create action, never in the toolbar. `secondaryActions` shows two at most and
+  puts the rest in `⋯`.
+- `context` holds a record's `BackLink`, `nav` the sibling views and `state` and `meta` its status and facts.
 
 ## Shared route headers
 
-Views that share one header (Home, Sponsor logistics) keep it in their route
-`layout.tsx` with an `UnderlineNav` in its `nav`. To put a view's buttons on that title
-row, wrap them in `HeaderActions`; a `PageHeader` rendered inside such a host
-does this for its own actions, and drops its `state` and `meta`.
+Views that share a header (Home, the company portal) keep it in their route's `layout.tsx`. To put a view's
+buttons in that title row, wrap them in `HeaderActions`. A `PageHeader` inside such a layout does it for its
+own actions and drops its `state` and `meta`.
 
 ## View switching
 
-`SegmentedControl` switches the representation of the same data (2–4 options,
-never navigation): `width="full"` stretches it and `width="content"` fits it
-beside other controls. Preserve the specialized fixed judging
-workspace and
-role tree/editor layout.
+| Switch | With |
+| --- | --- |
+| Between views of a page (`?tab=`, `?view=`) or sibling routes | `UnderlineNav` |
+| Between representations of the same data, 2 to 4 | `SegmentedControl` |
 
-Tabs that select client-rendered panels on the same route use `useUrlTab`.
-It updates `?tab=` through the browser History API, which Next synchronizes
-with `useSearchParams` without fetching a new server component payload.
-`UnderlineNav` links to a view of the same route (`navItem(value, label)`
-from `useUrlTab`, or its `hrefFor` alone; an object's `?view=`) switch the same way, with `replace`: the title, the view
-row and the record stay mounted instead of falling back to the route's loading
-state. Links to another route navigate normally; modified clicks open a tab.
+- `useUrlTab` changes the address through the browser's History API, without asking the server for the page
+  again. `UnderlineNav` links to a view of the same route (`navItem`, `hrefFor`) do the same with `replace`,
+  so the title and the record stay mounted. Another route navigates normally.
+- `RadioGroup` is the single-answer choice, in its plain, inline and card forms. No raw radios.
 
-## Settings pages and section headers
+## Settings pages
 
-Settings pages use `SettingsLayout` (section nav + one section) with
-`AnnotatedSection`s of `RowGroup` rows; a form saves through
-`ContextualSaveBar`, shown only while dirty. Give it a `label` when what is pending is not
-unsaved changes, as with the plan of the judging queues. Other forms keep `FormActions`
-per save scope (`.form-action-footer` for a long one) and `SaveStatus`. Panel footers
-are fixed outside their scroll body; short forms remain in normal flow.
-Shared geometry is in `styles/surfaces.css`; the full decisions and exceptions
-are in `docs/design/web.md` § Page layout, with interactive examples in `/design-system`.
+`SettingsLayout` shows the index and one section, made of `AnnotatedSection`s with `RowGroup` rows. The form
+saves through `ContextualSaveBar`, shown only with changes. Give the bar a `label` when what is pending is not
+unsaved changes, as in the plan of the judging queues. Other forms: [forms and
+saving](../design/web.md#forms-and-saving).
 
-Shared page, section, modal and panel headers use `heading-row` to align
-visible title capitals with icons and `type-meta` counters. Useful section icons stay in the title row, independently of descriptions;
-icons that merely decorate or repeat a heading are omitted.
+## App shell
 
-## App shell: `components/layout/*`
-
-`RouteFocus` manages focus after pathname changes and preserves native history
-scroll restoration; query-only changes do not steal focus. `SkipLink` is
-shared by public and app chrome, targeting the sole `main#main-content`
-(`MAIN_CONTENT_ID`). Embedded public content uses a div. Landing section
-anchors focus their headings below the sticky top bar.
-
-`AppSidebar`, `NotificationSidebarTrigger`, `UserMenu`, `AuthGuard` and
-`VerificationBanner` make up the authed shell. The desktop sidebar header owns
-the collapse control. The clickable desktop edge highlights a 2 px line on hover
-and press. Narrow screens expose the header control in a fixed leading corner.
-There is no global workspace bar: each page renders its own name in
-`PageHeader` `h1`, whose title block reserves that leading space on narrow
-screens and starts in the same 12px top band as the fixed control.
+- `RouteFocus` moves the focus after a change of path and keeps the scroll of Back and Forward. A change of
+  only the query never moves it.
+- `SkipLink` targets the only `main#main-content` (`MAIN_CONTENT_ID`). Public content inside the app shell is
+  a `div`.
+- There is no bar over the workspace: each page writes its name in its `h1`.
 
 ## Browser tab titles
 
-`PageHeader` sets the browser title to its localized heading followed by
-` | hackOS`; loaded record names and language changes update it automatically.
-Use `tabTitle` when sibling destinations share a visible heading (Home uses
-Event, Schedule or Inbox). Embedded specimens (`headingLevel={2}`) do not set
-a title. `PageTitle` retains ownership while mounted if Next.js streams route
-metadata after hydration, and releases that ownership on unmount. When a record
-header mounts alongside a section header, the last mounted title owns the tab
-until it unmounts; other mounted titles do not compete with it. Repeated
-whitespace in a title is collapsed before it is written, because the browser
-collapses it on read: a `MutationObserver` that restores a value must compare
-it in the form the DOM returns, or it loops and freezes the tab. Screens
-without `PageHeader`, such as authentication, use `PageTitle`
-with their localized screen or status heading. Avoid imperative `document.title`
-writes in embedded content: the containing screen owns its title.
+`PageHeader` writes the title of the tab: its heading and ` | hackOS`, also when the record loads or the
+language changes.
+
+- `tabTitle` is for sibling pages with the same heading. Screens without a `PageHeader`, such as sign-in, use
+  `PageTitle`. An embedded header (`headingLevel={2}`) sets nothing.
+- `PageTitle` keeps the title while it is mounted, because Next.js can write the route's metadata after
+  hydration. With several mounted, the last one wins.
+- Repeated spaces are collapsed before writing. The browser collapses them when reading, so comparing the raw
+  text would make the observer that restores the title loop and freeze the tab.
+- Never write `document.title` by hand.

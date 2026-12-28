@@ -1,162 +1,97 @@
 # Browser server state and realtime
 
-Part of the [web conventions](../../apps/web/README.md).
+How the web reads the API, shares and refreshes what it read, and reacts to live events. How events travel:
+[realtime](../api/realtime.md).
 
-## Browser server state
+## One read pattern (#1003)
 
-`lib/server-state.ts` is the small shared policy for authenticated read models,
-not a second session or reconnect system. `SessionProvider` sets its identity
-boundary; each resource key then has one in-flight request and a short-lived
-cached response. Callers pass `AbortSignal` through to API reads and invalidate
-the exact key after a successful mutation or matching SSE signal. A confirmed
-sign-out, like an identity change, drops every old entry and ignores a late
-old-cookie profile response. The cache is only a browser deduplication
-layer: API reads remain the authoritative Postgres projection.
+Every signed-in read goes through `lib/server-state.ts`:
 
-Browser JSON GETs have a 12-second deadline that covers both response headers
-and the body. Coalesced reads share that deadline and a retry starts a fresh
-request. The deadline is shorter than the live-query fallback poll so a stuck
-initial load can show an error before the next poll.
+| Read | Hook |
+| --- | --- |
+| Refreshed by events | `useLiveQuery(fetcher, scope, events, { resourceKey })` |
+| Plain, one resource | `useServerResource(key, fetcher)`: `data`, `error`, `loading`, `reload`, `refresh`, `mutate` |
+| A page with its own loader, because it holds typed text or local rows | A `load()` callback with `useLiveReload(scope, events, load)` |
 
-### Events never starve a read
+- The key holds every parameter the fetcher uses. Readers of the same key share one request and reuse its
+  answer for 30 seconds.
+- **One endpoint, one key.** Reading the same URL under another key, or with `api.get`, asks twice on the same
+  page (#1227). Public event, challenge and application reads have theirs in `lib/public-content.ts`, the main
+  lists in `lib/list-resources.ts`, the member's projects in `MY_PROJECTS_KEY` and Contacts in `lib/diary.ts`.
+- No module-level caches and no `useEffect` with `api.get`.
+- **A failed read is never an empty or fixed list.** Render `ContextualError` with its `error` and `onRetry`.
+- Entries belong to the signed-in account. Changing account or signing out drops them all, and ignores an
+  answer that arrives late.
+- JSON reads end after 12 seconds, headers and body included. That is less than the 15 seconds between the
+  reads made while the stream is down, so a stuck first load shows its error before the next one.
+- The cache only avoids repeated requests. The API stays the source of truth.
 
-Realtime signals can arrive faster than a read completes (event days), so an
-event must never abort or discard the read in flight: the screen would keep its
-skeleton for as long as the events last. `useLiveQuery` and
-`useServerResource` (`reload`, `refresh`) call `expireServerState(key)`: the current read
-finishes and paints, readers that arrive later wait for a newer one, and one
-trailing read follows. The `useLiveQuery` debounce waits at most 1 s (or
-`jitterMs` when longer). `useLiveReload` waits for the promise its loader
-returns, so return it (`load`, never `() => void load()`), and give
-it `refresh`, not `reload`, from `useServerResource`: `refresh` keeps a failure
-on screen until the new result instead of going back to the skeleton.
+## After a change
 
-`invalidateServerState(key)` aborts, and is for local mutations. Readers of the
-same key that were waiting on the aborted request get its replacement, or the
-value the mutation wrote, instead of an `AbortError`. It also tells every open
-view of that key to read again.
+| Situation | Call | Effect |
+| --- | --- | --- |
+| This tab changed the resource | `invalidateServerState(key)`, or `mutate` with the response | Aborts the read in flight; open views of the key read again. Readers waiting get the new read or the written value, not an `AbortError` |
+| An event says it changed | `expireServerState(key)`, already inside `useLiveQuery` and `useServerResource` | The read in flight finishes and paints; later readers get a newer one |
+| Views that are not mounted also change, such as the list behind a record | `expireServerStatePrefix(prefix)` | They can still paint, but their next read goes to the API |
 
-### Actions that end late (#2120)
+**Events never stop a read.** On event days they arrive faster than a read completes. If each one aborted it,
+the screen would keep its skeleton for as long as they last. So `useLiveQuery` groups them but waits 1 second
+at most (or `jitterMs`, when longer), and `useLiveReload` waits for the promise of its loader. Return that
+promise (`load`, never `() => void load()`) and give it `refresh`, not `reload`: `refresh` keeps a failure on
+screen until the new result, `reload` goes back to the skeleton.
 
-An Undo, a Retry or a pending reload can run after its view closed or moved to another key.
+**Actions that end late (#2120).** An Undo or a retry can run after its view closed or changed key.
 
 - A read pins its fetcher to its key (`hooks/use-keyed-fetcher.ts`).
-- `reload`, `refresh` and `refetch` of a key no longer shown only invalidate it, and leave
-  the view on screen alone.
-- An Undo writes the scope it captured and invalidates its key; it never depends on state
-  of the component that offered it.
+- `reload`, `refresh` and `refetch` of a key no longer shown only invalidate it.
+- An Undo writes the scope it captured and invalidates its key. It never depends on the state of the component
+  that offered it.
 
-### Viewed edition
+**Forms** keep their draft apart from the cached data. When an event changes an open form, new values enter
+only in the fields the person has not touched. Data without an event of its own shows changes from another
+browser when its entry expires and the screen opens again (#1503).
 
-`lib/viewed-edition.ts` holds the edition this tab views (`null` = the current edition), in memory only, so every load and sign-in starts in the latest active edition. `lib/api.ts` sends `X-Edition` on JSON, upload and download requests only for a non-current edition and never shares an in-flight GET across a switch. `setViewedEdition` drops every cached read (`invalidateAllServerState`) and `SessionProvider` refetches `/api/me`, so capabilities and navigation follow the edition. `hooks/use-editions.ts` reads `/api/me/editions`; the account-menu selector and the closed-edition shell notice (`EditionNotice`) build on it. Realtime streams cannot carry the header and stay user-scoped.
+## Cached-first reads (stale-while-revalidate)
 
-### One read pattern (#1003)
+Going back to a page never flashes a loading state for data already seen. On their first render
+`useServerResource` and `useLiveQuery` paint the last value, up to 5 minutes old, and read again in the
+background.
 
-Every authenticated read goes through `lib/server-state.ts`: use
-`useLiveQuery(fetcher, stream, events, { resourceKey })` when SSE events should
-refresh it, or `useServerResource(key, fetcher)` for a plain read (dictionaries,
-meal plan). `resourceKey` is required and must contain every parameter the
-fetcher uses; entries are scoped to the signed-in identity, dropped on identity
-change, shared by concurrent readers and reused for 30 seconds. A caller's own
-`refetch()`/`reload()` bypasses the cached value. When a change also
-reaches views that are not mounted (a list behind its detail page), call
-`expireServerStatePrefix(prefix)`: those entries stay paintable but their next
-read goes to the API. One endpoint, one key: the public event, challenge and application feeds
-have their keys and fetchers in `lib/public-content.ts`; reading the same URL
-under another key (or raw `api.get`) makes a second request on the same page
-(#1227, enforced by `public-content.test.tsx`). The member's project list and invitations are one entry
-(`MY_PROJECTS_KEY`, read by `fetchMyProjects`), dropped by
-`invalidateProjectReads`, which every project mutation already calls. The diary
-has two entries, the people list shared with a person's page and the sponsor
-collection (`lib/diary.ts`). A local edit writes its response into the relevant
-read model. Diary scans invalidate both entries. The collection also refreshes
-on sponsor-domain events, including changes to stand availability. Venue-screen
-announcements and the public schedule have shared readers in
-`lib/public-content.ts`. TV control and its draft preview share reads in
-`lib/tv.ts`. A control-page remount reuses fresh data. TV events and Retry
-force a read, and control mutations store the response. The embedded `/tv`
-mirror is a separate document with its own kiosk reads and invalidation
-lifecycle (#1495).
+- `peekServerState(key)` returns that value and never starts a request. `revalidateServerState(key, fetcher)`
+  always reads the API. A page with its own loader (Schedule) uses both.
+- `warmRoute` reads a list when its sidebar link is hovered or focused, only for who can open it.
+- Tests that mount a cached page call `resetServerStateForTests()` in `beforeEach`.
 
-Event settings and the shirt size manager share one settings resource.
-Settings forms keep their draft separate from cached server data. Successful
-saves update the relevant snapshot, and content events refresh event settings
-and notification automation. Device revocation refreshes the session list.
-Invitation and membership reads refresh after their mutations and on the
-existing identity or sponsor signals. Grant rule changes refresh the edited
-role and invalidate the all-roles view. For reads with no matching domain
-signal, changes made in another browser are picked up when the cache expires
-and the screen is reopened (#1503).
+## Background refresh failures
 
-Do not add module-level
-caches or `useEffect` + `api.get` reads, and never turn a failed read into an
-empty or hard-coded list: expose `error` and render `ContextualError` with
-that `error` and `onRetry`.
+A failed refresh never looks like a failed first load: under many 429s it would blank the screen. With data
+painted, `useLiveQuery` keeps it, sets `stale` and tries again after 5 seconds, doubling up to 60 (#1012).
 
-`useServerResource` returns `data`, `error`, `loading` and a stable `reload`
-callback (plus `mutate` for a mutation response). It only applies a result to
-the mounted resource key, so a late response cannot replace a newer parameter's
-data or update an unmounted component. `reload()` expires the exact key;
-when there is no data it returns to the loading state, while an existing result
-stays visible during refresh. Use it for one-resource reads with a complete key.
-A page that owns its own loader (form state it must not clobber, optimistic
-local rows) keeps a `load()` callback and adds `useLiveReload(scope, events,
-load)`, which calls it once per debounced burst of events; there is no nonce to
-thread through an effect.
-
-The food-intolerance dictionary follows this shared pattern through
-`useFoodIntolerances()` for mounted readers and `getFoodIntolerances()` for
-one-shot reads. The libraries managers (universities, degrees, intolerances) read through
-`useLibraryList`, a `useLiveQuery` over the logistics domain; an edit calls its
-`refetch()`, which bypasses the cached value. The schedule editor and event settings subscribe to the content stream
-and merge new server values into open forms while keeping fields the user has
-changed.
-
-### Cached-first reads (stale-while-revalidate)
-
-A remount must not flash a loading state for data the user already saw.
-`peekServerState(key)` returns the last settled value (up to five minutes old,
-even past the 30 s reuse window) and never starts a request;
-`revalidateServerState(key, fetcher)` always reads the API, joins an in-flight
-read and replaces the cache. The previous value stays peekable while the new
-read runs and is dropped by `invalidateServerState` or an identity change.
-`useServerResource` and `useLiveQuery` paint the peeked value on their first
-render (no `loading`) and revalidate in the background; if that revalidation
-fails the painted data stays and no error replaces it. Pages that still own a
-hand-written loader (challenges, enterprises, applications, schedule)
-seed their state from `peekServerState` and load through
-`revalidateServerState`. `lib/list-resources.ts` holds
-each main list's key and request so the page and the navigation warm-up
-(`warmRoute`, called from sidebar links on hover/focus and gated by the viewer's
-capabilities) share one cache entry. Tests that mount a cached page must call
-`resetServerStateForTests()` in `beforeEach`.
-
-### Background refresh failures
-
-A failed background refetch must not look like a failed first load (event-day
-429s would blank the screen). `useLiveQuery` applies this itself: once data is
-painted, a failed refetch keeps `data`, flips `stale` on and retries with
-exponential backoff (5 s doubling to 60 s) until a read succeeds. Render
-`StaleDataNotice` from `stale` with `staleError`, and show `ContextualError` (or "not found") only
-when `data` is null or `isNotFoundError(error)` (from `@/lib/api`; a 404 is
-definitive even over loaded data). Keep user-local state such as selections and
-reconcile it against new rows with the "adjust state while rendering" pattern
-(never clear it). No toast per failed refetch.
+- Render `StaleDataNotice` from `stale` with `staleError`, and no toast for each failure.
+- Show the full error only when `data` is null or `isNotFoundError(error)`. A 404 is final even over loaded
+  data.
+- Keep the person's selection, and adjust it to the new rows while rendering.
 
 ## Realtime
 
-Realtime readers share one authenticated fetch/SSE transport per tab through
-`lib/sse-broker.ts`, with canonical identity owned by `SessionProvider` and
-100 ms scope-union coalescing. `useEventSource`, `useLiveReload` and `useLiveQuery` take a
-`REALTIME_SCOPES` value (`domainScope(topic)` / `reviewScope(id)` for the
-parameterized ones), never a stream URL; recovery and sequence gaps stay scope-specific. Public TV uses one
-payload-free stream. See [realtime transport](../api/realtime-transport.md)
-for the contract, bounds, revocation and migration behavior.
+One authenticated stream per tab serves every reader (`lib/sse-broker.ts`). `useEventSource`, `useLiveReload`
+and `useLiveQuery` take a `REALTIME_SCOPES` value, or `domainScope(topic)` and `reviewScope(id)`, never a
+stream URL. The TV uses the public stream, which carries no data. The `/tv` view inside the control page is a
+separate document with its own reads (#1495).
 
-## Shared client models (#1001)
+## Viewed edition
 
-Pure schedule/announcement form models, localized content resolution, presence
-math, role/category labels, timezone-store behavior and account-removal progress
-parsing live in `packages/shared` (#1001). Keep web rendering, storage and
-`datetime-local` conversion here. See [shared client models](../features/notifications.md#shared-client-models-1001)
-for drift decisions and fallback orders.
+`lib/viewed-edition.ts` holds the edition this tab shows (`null` is the current one), in memory only, so every
+load starts in the current edition ([editions](../features/editions.md)).
+
+- `lib/api.ts` sends `X-Edition` only for another edition, and never shares a request in flight across a
+  change.
+- `setViewedEdition` drops every cached read, and `/api/me` is read again, so capabilities and navigation
+  follow the edition.
+- Streams cannot carry the header and stay with the account.
+
+## Models shared with the app (#1001)
+
+Pure models (schedule and announcement forms, presence math, role and category labels, localized text) live in
+`packages/shared`. Rendering, storage and `datetime-local` conversion stay here. Fallback orders: [shared
+client models](../features/notifications.md#shared-client-models-1001).

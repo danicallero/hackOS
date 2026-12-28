@@ -1,100 +1,85 @@
 # Backups, restore and the maintenance lock (#539)
 
-Operational guide for the S3 backups taken by `deploy/scripts/backup.sh` and
-the lock that protects users while a database is replaced. Bucket setup and
-variables: `deploy/README.md` § Backups en AWS S3 and `docs/operations/env-vars.md`.
+How to list, check and restore the S3 backups that `deploy/scripts/backup.sh` takes, and what users
+see meanwhile. Only production has backups. Creating the bucket and turning them on:
+[Backups in AWS S3](../../deploy/README.md#backups-in-aws-s3).
 
 ## Maintenance lock
 
-While a restore runs, the host holds a lock file, `state.json`, in
-`$HACKOS_DATA_DIR/maintenance` (mounted read-only into `api` as
-`MAINTENANCE_DIR`). It lives outside PostgreSQL on purpose: the database is
-the thing being replaced.
+While a restore replaces the database, the host keeps a file, `state.json`, in
+`$HACKOS_DATA_DIR/maintenance`, which `api` mounts read-only. It is outside PostgreSQL because the
+database is what is being replaced. A [planned stop](../../deploy/README.md#planned-stop) uses the
+same file.
 
 ```json
 { "phase": "restoring", "restoreId": "…", "startedAt": "…", "etaAt": "…" }
 ```
 
-Phases: `draining` → `restoring` → `verifying`, or `failed`. A missing file
-means no maintenance; an unreadable file blocks traffic (fail closed).
+The phases are `draining`, `restoring`, `verifying` and `failed`. No file means no maintenance. A file
+that cannot be read blocks traffic.
 
 | Piece | Behavior |
 |---|---|
-| API gate (`plugins/maintenance.ts`) | Every route except `/healthz`, `/readyz`, `/metrics` and `GET /api/public/maintenance` answers `503 maintenance_in_progress` with `Retry-After: 30` and `details.phase`. Runs before auth context, so no session query touches the database. |
-| `GET /api/public/maintenance` | `{ "active": false }` or `{ "active": true, "phase", "restoreId", "startedAt", "etaAt" }`. Reads the file only (cached 1 s), never the database. |
-| Web | `apiFetch` arms `MaintenanceGate` on the first `503 maintenance_in_progress`; it replaces the app with a waiting screen, polls the status endpoint every 10 s and reloads when the lock is gone. |
-| Mobile | `api.ts` arms a blocking `MaintenanceScreen`, which polls the same endpoint and resumes the app by itself. |
+| API (`plugins/maintenance.ts`) | Every route except `/healthz`, `/readyz`, `/metrics` and `GET /api/public/maintenance` answers `503 maintenance_in_progress` with `Retry-After: 30` and `details.phase`. It runs before the session lookup, so nothing touches the database |
+| `GET /api/public/maintenance` | `{ "active": false }`, or `active: true` with the content of the file. Reads only the file, cached for 1 s |
+| Web | The first `503 maintenance_in_progress` replaces the app with a waiting screen. It asks every 10 s and reloads when the lock is gone |
+| Mobile | A blocking screen that asks the same and resumes by itself |
 
-A `failed` phase keeps the lock and the screens say an administrator is
-needed; nothing reopens a half-restored database automatically.
-
-## Network
-
-S3 runs in the `backup-sync` Compose service (profile `backup`, started only by
-`backup.sh`). It is the one backup container on the `egress` network with public
-DNS; `minio-init` and the data services stay on the internal `private` network.
+With `failed` the lock stays and the screens say that an administrator is needed. Nothing reopens a
+half-restored database by itself.
 
 ## Commands
 
-All of them are `backup.sh <environment> <command>` on the host
-(`/opt/hackos/backup.sh`), and the same set is in the operator console:
-`services.sh <environment> backups …` or **Backups and restore** in
-`services.sh <environment> shell`.
+On the host, `/opt/hackos/services.sh production backups <command>`, or **Backups and restore** in
+`services.sh production shell`. Both call `/opt/hackos/backup.sh production <command>`.
 
 | Command | What it does |
 |---|---|
-| `create` (default) | Dump → `snapshots/<id>/postgres.dump`, incremental MinIO mirror → `minio/`, manifest last (image, migration head, dump size and ETag). Deploys call it before `migrate`. |
-| `list` | Recent snapshots with image, migration head and dump size; an `incomplete` row has no manifest and is never restored. |
-| `status` | Latest snapshot age (exit 1 when older than the schedule allows: 26 h daily, 8 d weekly, 32 d monthly), the maintenance lock, and leftover databases. Safe to run any time; it takes no lock. |
-| `verify [id\|latest]` | Restores into a scratch database, checks migration head, table count, dump size and ETag, drops it and prints the elapsed time. Live data and users are untouched. |
-| `restore [id\|latest]` | See below. Asks to type `restore <environment>`; `--yes` skips it, `--no-pre-backup` skips step 3. |
-| `undo` | Swaps back to the database the last restore replaced, with the same lock. |
-| `unlock` | Clears a lock left by a failed restore, after you checked the database. |
-| `drop-prev NAME` | Drops a `*_prev_*` or `*_undone_*` database to free disk. |
+| `create` (default) | Saves the dump in `snapshots/<id>/postgres.dump`, copies the new files to `minio/` and writes the manifest last (image, last migration, size and ETag of the dump). Deployments call it before `migrate` when `BACKUPS_ENABLED=true` |
+| `list` | Recent snapshots with image, last migration and size. An `incomplete` one has no manifest and is never restored |
+| `status` | Age of the latest snapshot, the maintenance lock and leftover databases. Exits with 1 when the snapshot is older than the schedule allows: 26 h daily, 8 days weekly, 32 days monthly. Takes no lock, so it is safe at any time |
+| `verify [id\|latest]` | Restores into a scratch database, checks last migration, number of tables, size and ETag, deletes it and prints how long it took. Live data and users are not touched |
+| `restore [id\|latest]` | See below. Asks you to type `restore production`. `--yes` skips the question and `--no-pre-backup` skips step 3 |
+| `undo` | Goes back to the database that the last restore replaced, with the same lock |
+| `unlock` | Removes the lock of a failed restore, after you have checked the database |
+| `drop-prev NAME` | Deletes a `*_prev_*` or `*_undone_*` database to free disk |
 
-## Restore flow
+## What a restore does
 
-1. Restore the snapshot into `<db>_incoming` and verify it, with users still online.
-2. Write the lock (`draining`), wait `HACKOS_DRAIN_SECONDS` (10) and stop the worker.
-3. Take a pre-restore snapshot of the exact live state, so the rollback can itself be rolled back.
-4. `restoring`: forbid connections, terminate sessions, rename `<db>` → `<db>_prev_<id>` and `<db>_incoming` → `<db>`.
-5. Mirror the snapshot's MinIO objects back (nothing is deleted), flush Valkey, recreate `api` and `worker` (the one-shot `migrate` runs forward on the way), and write an audit row (`database.restored`) in the restored database.
-6. Clear the lock.
+1. Restores the snapshot into `<db>_incoming` and checks it, with users still online.
+2. Writes the lock (`draining`), waits `HACKOS_DRAIN_SECONDS` (10) and stops the worker.
+3. Takes a snapshot of the live state, so the way back also has a backup.
+4. With the lock in `restoring`, forbids connections, ends the open sessions and renames `<db>` to
+   `<db>_prev_<id>` and `<db>_incoming` to `<db>`.
+5. Copies the files of the snapshot back to MinIO without deleting any, empties Valkey, recreates `api`
+   and `worker`, which migrates forward, and writes the audit entry `database.restored`.
+6. Removes the lock.
 
-The previous database is kept as `<db>_prev_<id>` until you `drop-prev` it.
+The replaced database stays as `<db>_prev_<id>` until you run `drop-prev`.
 
-Failure handling: before step 4 nothing live changed, so the script reopens
-by itself and drops the scratch database. After the swap the lock stays on
-(`failed`) and the script prints the two ways out: `undo` or `unlock`.
+**If it fails before step 4**, nothing live has changed: the script reopens by itself and deletes the
+scratch database. **If it fails after**, the lock stays in `failed` and the script prints the two ways
+out, `undo` and `unlock`.
 
-The restore runs the **currently deployed** images and migrates forward. If the
-snapshot was taken on another image the script says so; align with
-`services.sh <environment> deploy sha-<commit> --both` afterwards.
+The restore runs the images that are deployed now. When the snapshot comes from another release the
+script says so; deploy that one afterwards with `services.sh production deploy sha-<commit> --both`.
 
-## Locks
+Backups, restores and deployments share the lock `/opt/hackos/.deploy.lock`, so they never overlap. A
+scheduled backup that finds it taken is skipped.
 
-`backup.sh` shares `/opt/hackos/.deploy.lock` with deploys, so a restore,
-a backup and a deploy never overlap (a timer backup that finds it busy just
-skips). `ALLOW_CONNECTIONS false` plus the API gate keep stray connections
-out during the swap.
+## Rehearse it
 
-## Drill
+- `services.sh production backups verify latest` on the real host before an event. The time it prints is
+  how long a restore takes.
+- `deploy/qualification/backup-restore-drill.sh` runs the whole cycle against disposable containers:
+  backup, verify, restore, undo, a corrupt snapshot that fails before the swap, and unlock. CI runs it
+  every month and when the script changes (`.github/workflows/backup-restore-drill.yml`).
 
-`deploy/qualification/backup-restore-drill.sh` rehearses the whole cycle (backup,
-verify, restore with the lock observed, undo, a corrupt snapshot failing before
-the swap, unlock) against throwaway PostgreSQL, Valkey and MinIO containers,
-with a second MinIO standing in for S3. CI runs it monthly and on changes to
-the script (`.github/workflows/backup-restore-drill.yml`). Run `backup.sh
-<environment> verify latest` on the real host before an event; it prints the
-restore time to record as the measured RTO on #539.
+## Limits
 
-## Cost notes
-
-Only production is backed up (`backup.sh` refuses staging). Database dumps are
-compressed and expire after 35 days (the lifecycle rule is the retention limit).
-Files are mirrored incrementally and the bucket is not versioned, so only the
-latest version of each file is stored. No Object Lock, KMS or cross-region
-replication (all billed per request or per GB). Stale-backup
-alerting: `status` exits non-zero when the newest snapshot is too old, so any
-cron or monitor that can run a command can page on it; wiring it into Grafana is
-not done yet.
+- Dumps expire after 35 days, by the lifecycle rule of the bucket.
+- The bucket has no versions, so only the latest version of each file is saved. A file that was
+  overwritten cannot be recovered.
+- Nothing warns about an old backup until infrastructure runs `status` on a timer and collects its file
+  ([backup status metric](./observability.md#backup-status-metric)).
+- S3 runs in the Compose service `backup-sync`, the only backup container with access to the internet.

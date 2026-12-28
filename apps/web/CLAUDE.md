@@ -4,7 +4,8 @@ Read the `/design-system` entries for what you touch first
 (`pnpm design-system [entry…]`, with the web app running): it is the documentation
 of the interface. Then `.claude/reflections/lessons-web.md`,
 `apps/web/README.md` and `docs/design/ui-standard.md`, and only what the change needs from
-`docs/design/web.md` (use its index; TV: `docs/design/tv.md`) and `docs/web/`.
+`docs/design/web.md` (use its index; TV: `docs/design/tv.md`) and `docs/web/`
+(topics in `apps/web/README.md`).
 
 ## Copy from
 

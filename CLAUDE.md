@@ -3,7 +3,7 @@
 > **Agents:** `AGENTS.md` is the entry point — it tells you what to read before
 > writing code. This file contains the conventions themselves.
 
-Hackathon management platform: one API replacing four legacy tools. **Functional
+Hackathon management platform: one API replacing the separate tools of earlier events. **Functional
 source of truth: `docs/product/user-stories.md`** (user stories H1-H75; H6 retired). If docs
 conflict, that file wins. Hard invariants live in `docs/product/rules.md`.
 
@@ -16,11 +16,11 @@ conflict, that file wins. Hard invariants live in `docs/product/rules.md`.
 - `apps/render` — campaign render command line (HyperFrames); `docs/features/campaign-render.md`.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
   event names live in `capabilities.ts` / `events.ts`: add new names THERE, never inline.
-- `plan/` — normative docs. Read-only.
+- `docs/product/` — what hackOS must do: user stories and hard rules. Read-only.
 - `/design-system` (web app) — the documentation of the interface: components, foundations and
   patterns, with when to use them, position, copy and do/don't. Read it with
   `pnpm design-system [entry…]`.
-- `docs/` — living implementation docs. Keep in sync with code.
+- `docs/` — how the code does it, one folder per topic; index in `docs/README.md`. Keep in sync with code.
 - `deploy/` — canonical Docker Compose runtime for the ARM64 staging host and
   the production `hackos` LXC; `deploy/README.md` is normative.
 
@@ -50,8 +50,8 @@ conflict, that file wins. Hard invariants live in `docs/product/rules.md`.
    consequence, policy, an unusual interaction, or genuinely unfamiliar domain
    rules. Don't reach for `CardDescription`/`FormDescription`/
    `DialogDescription`/tooltips just because the component offers a slot for
-   them. When uncertain, prefer less copy. Full writing rules and calibration
-   examples: `docs/design/README.md` §10 and §15.
+   them. When uncertain, prefer less copy. Full writing rules and
+   examples: the `writing` entry of `/design-system`.
 
 10. **Comments explain why, never what, and never excuse.** Code must be
     self-explanatory through names and structure. Don't write comments that
@@ -178,7 +178,9 @@ everything configurable comes from `src/config.ts` (zod-validated env).
   full CI matrix; draft updates intentionally run only lightweight checks.
 - PRs may target protected `staging` or `main`; `staging` is the development
   branch and `main` is production. Both branches build and publish their
-  release images only after their PR is merged; host rollout is manual.
+  release images only after their PR is merged, and each host then installs them by
+  itself: a merge is a deploy, except for a hold or a planned stop in production
+  (`deploy/README.md`).
 - **Never add AI-attribution to anything written for this repo.** No
   `Co-Authored-By: Claude ...` (or any other assistant) trailer, no
   `Generated with ...` footer, no session-link line — in commit messages, PR
@@ -212,9 +214,9 @@ Concrete triggers — if your change does X, update Y:
 |---|---|
 | A route's request/response shape or behavior | Its Zod schema's `summary`/`description` (this **is** the API doc — `/documentation` is generated from it, nothing to hand-sync) |
 | A new module, or a module's schema/state machine | The relevant file in `docs/` (add a new one if the module has none yet; follow the format in `docs/api/` or `docs/features/projects.md`) and its entry in `docs/api/README.md` § Modules |
-| A new `docs/*.md` file | Its link in `docs/README.md`'s index |
+| A new document | Put it in the folder of its topic and link it from `docs/README.md` or that folder's own index |
 | `packages/shared/src/capabilities.ts` or `events.ts` | Any doc that enumerates capabilities/events by name (grep before assuming there are none) |
-| A `deploy/docker-compose.yml` env var (added/renamed/removed) | The matching row in `docs/operations/env-vars.md`, `deploy/README.md`'s configuration/service-only tables, and `deploy/.env.example` when it is non-secret |
+| A `deploy/docker-compose.yml` env var (added/renamed/removed) | The matching row in `docs/operations/env-vars.md`, and `deploy/.env.example` when it is non-secret |
 | Root-level dev workflow (`pnpm` scripts, ports, infra services) | `README.md` |
 | A shared component, or how and when to use one | Its `/design-system` entry: examples, do/don't, props |
 | `apps/web` code conventions | The topic file in `docs/web/` |
@@ -222,7 +224,7 @@ Concrete triggers — if your change does X, update Y:
 | `apps/mobile` screens, scanners, or story coverage | The area file in `docs/mobile/` (build/signing/store steps: `docs/mobile/release.md`) |
 | Navigation (`apps/web/src/lib/nav.ts` workspaces, `apps/mobile/lib/tabs.ts` tabs) | `docs/design/navigation.md`'s workspace/tab mapping |
 | Worker registration or tick cadence (`registerWorker`) | `docs/api/background-workers.md`'s queue table |
-| A conflict between `plan/` and any other doc | Nothing in `plan/` — it's read-only and wins by definition. Fix the other doc, or flag the conflict to a human if `plan/` itself looks wrong. |
+| A conflict between `docs/product/` and any other doc | The other doc: `docs/product/` is read-only and wins. If it looks wrong itself, tell a human. |
 
 A change to what a screen looks like is not done until reviewers can see it:
 run the app and post screenshots of the changed states in a PR comment

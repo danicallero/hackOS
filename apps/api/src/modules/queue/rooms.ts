@@ -74,7 +74,7 @@ async function returnDoorToQueue(
   roomIds: number[],
   fixtureMarker: boolean,
 ): Promise<void> {
-  // Whole queues and in id order, as every transition locks them (docs/api/background-workers.md).
+  // Whole queues and in id order, as every transition locks them (docs/api/judging.md).
   await client.query(
     `WITH door AS (
        SELECT qe.id, qgc.queue_group_id
@@ -171,7 +171,7 @@ export const resumeRoom = (roomId: number, actorId: number) => switchRoom(roomId
 
 /**
  * H35: every room of the edition in one transaction. Locks queue groups, then rooms, then
- * entries (docs/api/background-workers.md), each in id order. Returns the rooms that changed.
+ * entries (docs/api/judging.md), each in id order. Returns the rooms that changed.
  */
 export async function switchAllRooms(actorId: number, isPaused: boolean): Promise<number[]> {
   const { roomIds, marker } = await withTransaction(async (client) => {

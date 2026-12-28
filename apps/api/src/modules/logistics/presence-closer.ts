@@ -49,7 +49,7 @@ function addPendingOnce(pending: PendingRemoval[], userId: number, action: Accou
 
 // Candidates are locked and re-checked so a concurrent account removal (same user row lock) is
 // a no-op instead of aborting the whole closer. Closed editions are read-only; pending removals
-// are global and still finalize (multi-edition plan §3).
+// are global and still finalize (docs/features/editions.md §3).
 async function lockSessionsToClose(client: Queryable) {
   const editionClosed = await isScopedEditionClosed(client);
   const { rows: candidates } = await client.query<{

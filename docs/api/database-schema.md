@@ -211,7 +211,7 @@ erDiagram
   `sponsor_faq`.
 
 Deep dives: [editions](../features/editions.md),
-[event settings](../features/event-config-wallet.md).
+[event settings](../features/event-settings.md).
 
 ## Invitations
 
@@ -368,8 +368,7 @@ erDiagram
 - A team that does not show up goes back to `waiting`. The no-show is only in
   `queue_history` and `call_count`.
 
-Deep dives: [queue groups](../features/queue-groups.md),
-[judging timing](../features/judging-timing.md),
+Deep dives: [judging queues](../features/queue-groups.md),
 [queue console](../features/queue-operator.md).
 
 ## Schedule and attendance
@@ -411,7 +410,7 @@ erDiagram
   `slot_template` keeps what the item said before, to restore it on release.
 
 Deep dives: [logistics](./logistics.md), [RSVPs](../features/catering-rsvp.md),
-[schedule kinds](../features/schedule-categories.md).
+[schedule kinds](../features/schedule.md#categories).
 
 ## Badges, tickets and wallet
 
@@ -439,7 +438,7 @@ erDiagram
 | `wallet_settings` | The only row: pass design. Empty columns use the deployment's value | wallet |
 | `wallet_artwork` | An uploaded image for the pass | wallet |
 
-Deep dive: [event settings and wallet](../features/event-config-wallet.md).
+Deep dive: [Wallet passes](../features/wallet-passes.md).
 
 ## Certificates
 

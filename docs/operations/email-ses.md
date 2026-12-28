@@ -1,52 +1,44 @@
-# Correo de producción con Amazon SES (H52)
+# Production mail with Amazon SES (H52)
 
-Guía para enviar el correo de hackOS desde Amazon SES con el DNS de
-`hackudc.com` en Cloudflare, sin tocar el correo del dominio principal.
-Staging sigue con Mailpit (o el relay que ya use); solo producción pasa a SES.
+How to send hackOS mail from Amazon SES with the DNS of `hackudc.com` in Cloudflare, without touching
+the mail of the main domain. Only production uses SES. Staging keeps Mailpit or its current relay.
 
-## Diseño
+## Two senders
 
-Dos subdominios dedicados, uno por tipo de correo:
-
-| Tipo | Plantillas | Remitente |
+| Mail | Templates | Sender |
 |---|---|---|
-| Transaccional | `auth.*` (verificar correo, restablecer contraseña, invitaciones, PIN de baja) `application.decision*` (admisión con enlace de confirmación) y `application.confirmation*` (recordatorios de confirmación) | `no-reply@auth.hackudc.com` |
-| Notificaciones | todo lo demás (cola, avisos, decisiones, recordatorios) | `no-reply@updates.hackudc.com` |
+| Account and admission | `auth.*` (verify the address, reset the password, invitations, removal PIN), `application.decision*`, `application.confirmation*`, `application.returned` and `application.duplicate*` | `no-reply@auth.hackudc.com` |
+| Notifications | Everything else: queue, announcements, reminders | `no-reply@updates.hackudc.com` |
 
-Por qué:
+- **Separate reputation.** A complaint or a bounce on a mass announcement does not hurt the delivery
+  of account verification, which is the one that leaves people locked out.
+- **The main domain stays out.** `hackudc.com` (website, team mailboxes, Mailcow) gets no SES record.
+  Its SPF, DKIM and MX do not change.
+- To use other subdomains, change them here and in the environment variables.
 
-- **Aislar la reputación.** Una queja o un rebote en avisos masivos no empeora
-  la entrega de la verificación de cuenta, que es la que bloquea a la gente.
-- **Proteger el dominio principal.** `hackudc.com` (web, buzones del equipo,
-  Mailcow) no recibe ningún registro de SES. SPF, DKIM y MX del apex no se tocan.
-- Los nombres son configurables: si prefieres otros subdominios, cámbialos aquí
-  y en las variables de entorno.
+`senderFor` in `apps/api/src/modules/notifications/channels/email.ts` picks the sender from the
+template. Without `MAIL_AUTH_FROM_ADDRESS`, as in staging and development, everything leaves from
+`MAIL_FROM_ADDRESS`.
 
-El código elige el remitente por plantilla (`senderFor` en
-`apps/api/src/modules/notifications/channels/email.ts`): si el nombre empieza
-por `auth.`, `application.decision`, `application.confirmation` o es `application.returned`, `application.duplicate` o `application.duplicate_removal` y existe `MAIL_AUTH_FROM_ADDRESS`, sale por ahí; si no, por
-`MAIL_FROM_ADDRESS`. Con las variables de cuenta vacías (staging, desarrollo)
-todo sale por el remitente normal.
+## 1. Identities in SES
 
-## 1. Identidades en SES
-
-Región: Estocolmo (`eu-north-1`), que es la de la cuenta; cámbiala en los registros MX y en `SMTP_HOST` si usas otra. Hazlo dos veces, una por
-subdominio (`auth.hackudc.com`, `updates.hackudc.com`).
+The account's region is Stockholm (`eu-north-1`). For another one, change it in the MX records and in
+`SMTP_HOST`. Do this twice, once per subdomain (`auth.hackudc.com`, `updates.hackudc.com`):
 
 1. **SES → Configuration → Identities → Create identity → Domain.**
-2. Escribe el subdominio (no `hackudc.com`).
-3. **Easy DKIM** con RSA_2048 y DKIM signatures activadas.
-4. Marca **Use a custom MAIL FROM domain** con `bounce.auth.hackudc.com`
-   (`bounce.updates.hackudc.com` para el otro) y **Reject message** si falla el
-   MX. Esto alinea SPF con el dominio visible, que es lo que exige DMARC.
-5. Crea la identidad. SES muestra los registros DNS que necesitas.
+2. Write the subdomain, not `hackudc.com`.
+3. Choose **Easy DKIM** with RSA_2048 and DKIM signatures enabled.
+4. Select **Use a custom MAIL FROM domain** with `bounce.auth.hackudc.com`
+   (`bounce.updates.hackudc.com` for the other one) and **Reject message** if the MX fails. This
+   aligns SPF with the visible domain, which DMARC requires.
+5. Create the identity. SES shows the DNS records it needs.
 
-## 2. Registros DNS en Cloudflare
+## 2. DNS records in Cloudflare
 
-Para cada subdominio, en **DNS → Records**. Todos con la nube **gris (DNS
-only)**; un registro proxied rompe la verificación.
+Add these for each subdomain in **DNS → Records**. All of them need the **grey cloud (DNS only)**: a
+proxied record breaks the verification.
 
-| Tipo | Nombre | Contenido | Prioridad |
+| Type | Name | Content | Priority |
 |---|---|---|---|
 | CNAME | `<token1>._domainkey.auth` | `<token1>.dkim.amazonses.com` | |
 | CNAME | `<token2>._domainkey.auth` | `<token2>.dkim.amazonses.com` | |
@@ -55,62 +47,51 @@ only)**; un registro proxied rompe la verificación.
 | TXT | `bounce.auth` | `v=spf1 include:amazonses.com ~all` | |
 | TXT | `_dmarc.auth` | `v=DMARC1; p=none; rua=mailto:dmarc@hackudc.com` | |
 
-Repite con `updates` en lugar de `auth` (otros tres tokens DKIM). Los tokens
-exactos y la región del MX salen de la pantalla de la identidad. Cloudflare
-añade el dominio solo al nombre: escribe `x._domainkey.auth`, no el nombre
-completo.
+Repeat with `updates` instead of `auth`, which has three other DKIM tokens. Copy the exact tokens and
+the MX region from the identity's page. Cloudflare adds the domain to the name by itself: write
+`x._domainkey.auth`, not the full name.
 
-Notas:
+- **Do not change** the SPF (`TXT hackudc.com`), MX, DKIM or `_dmarc` of the main domain. SES needs
+  nothing there.
+- DMARC starts at `p=none`, which sends reports and blocks nothing. When the reports (`rua`) come
+  clean for one or two weeks, raise it to `p=quarantine`. Somebody must read `dmarc@hackudc.com`.
+- Subdomains without a record inherit the DMARC of the main domain (`dig TXT _dmarc.hackudc.com`).
+  `_dmarc.auth` and `_dmarc.updates` replace it for them.
+- The identity becomes *Verified* in minutes. If it does not, check that the CNAME records are not
+  proxied.
 
-- **No cambies** el SPF (`TXT hackudc.com`), los MX, el DKIM ni el `_dmarc` del
-  apex. SES no necesita nada ahí.
-- DMARC empieza en `p=none` para recibir informes sin bloquear nada. Cuando
-  los informes (`rua`) salgan limpios durante una o dos semanas, súbelo a
-  `p=quarantine`. `dmarc@hackudc.com` debe ser un buzón que lea alguien.
-- Comprueba con `dig TXT _dmarc.hackudc.com` si el apex ya tiene DMARC: los
-  subdominios sin registro propio lo heredan; los registros `_dmarc.auth` y
-  `_dmarc.updates` lo sustituyen para ellos.
-- La identidad pasa a *Verified* en minutos. Si no, revisa que los CNAME no
-  estén proxied.
+## 3. Leave the sandbox
 
-## 3. Salir del sandbox
-
-SES empieza limitado a direcciones verificadas.
+SES starts limited to verified addresses, until it approves the account.
 
 1. **SES → Account dashboard → Request production access.**
-2. Tipo: *Transactional*. Describe el caso: correos de cuenta y avisos a
-   participantes de un hackathon que se han registrado ellos mismos; volumen
-   esperado por día y pico; que cada correo es consecuencia de una acción del
-   usuario; que hay supresión de rebotes y quejas.
-3. Hasta que lo aprueben solo funcionan destinatarios verificados.
+2. Type: *Transactional*. Explain the case: account mail and notices to people who signed up for a
+   hackathon themselves, the expected volume per day and at the peak, that each message follows from
+   something the person did, and that bounces and complaints are suppressed.
 
-## 4. Rebotes y quejas
+## 4. Bounces and complaints
 
-SES suspende cuentas con rebotes por encima del ~5 % o quejas por encima del
-~0,1 %.
+SES suspends accounts above roughly 5 % bounces or 0.1 % complaints.
 
-1. **Account dashboard → Suppression list settings:** activa la supresión a
-   nivel de cuenta para *Bounces* y *Complaints*. SES deja de enviar a esas
-   direcciones sin que la app haga nada.
-2. Crea un **configuration set** (`hackos-production`) con un destino de
-   eventos *SNS* para *Bounce* y *Complaint*, y suscribe tu correo para
-   enterarte. La app lo adjunta con `MAIL_SES_CONFIGURATION_SET`.
-3. La app **todavía no importa** los eventos de rebote: la supresión la hace
-   SES. Es un pendiente conocido (ver al final).
+1. **Account dashboard → Suppression list settings:** turn on account-level suppression for *Bounces*
+   and *Complaints*. SES then stops sending to those addresses by itself.
+2. Create a **configuration set** (`hackos-production`) with an *SNS* event destination for *Bounce*
+   and *Complaint*, and subscribe your address to it. The app names the set in every message through
+   `MAIL_SES_CONFIGURATION_SET`.
 
-## 5. Credenciales SMTP
+hackOS does not import those events: only the SES suppression list acts on them, and an address that
+bounces is not marked in the database.
 
-1. **SES → SMTP settings → Create SMTP credentials.** Crea un usuario IAM y
-   muestra una sola vez el usuario y la contraseña SMTP.
-2. Restringe su política a `ses:SendRawEmail` sobre las dos identidades y el
-   configuration set, no a `*`.
-3. Endpoint: `email-smtp.eu-north-1.amazonaws.com`, puerto `587` (STARTTLS), que
-   es lo que ya hace la app por defecto.
+## 5. SMTP credentials
 
-## 6. Variables de producción
+1. **SES → SMTP settings → Create SMTP credentials.** It creates an IAM user and shows the SMTP user
+   and password only once.
+2. Limit its policy to `ses:SendRawEmail` on the two identities and the configuration set, not `*`.
+3. The endpoint is `email-smtp.eu-north-1.amazonaws.com`, port `587` (STARTTLS).
 
-En el fichero de entorno de producción (`deploy/.env.example` documenta cada
-una; `SMTP_PASS` es secreto):
+## 6. Production variables
+
+In `/etc/hackos/hackos.env` ([what each one does](./env-vars.md#mail)):
 
 ```
 MAIL_FROM_ADDRESS=no-reply@updates.hackudc.com
@@ -123,74 +104,46 @@ SMTP_HOST=email-smtp.eu-north-1.amazonaws.com
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_REQUIRE_TLS=true
-SMTP_USER=<usuario SMTP de SES>
-SMTP_PASS=<contraseña SMTP de SES>
+SMTP_USER=<SES SMTP user>
+SMTP_PASS=<SES SMTP password>
 ```
 
-`MAIL_REPLY_TO` hace que respondan a un buzón real; los filtros penalizan los
-`no-reply` puros. El pie del correo sigue diciendo que no se responda a la
-dirección que envía, y apunta a `hackudc@gpul.org`.
+`MAIL_REPLY_TO` sends the answers to a real mailbox, because filters penalize a sender that nobody
+can answer. The footer of each message names it as the contact address too.
 
-En staging no definas `MAIL_AUTH_*`, `MAIL_REPLY_TO` ni
-`MAIL_SES_CONFIGURATION_SET`; sigue con Mailpit.
+In staging, leave `MAIL_AUTH_*`, `MAIL_REPLY_TO` and `MAIL_SES_CONFIGURATION_SET` unset.
 
-## 7. Comprobar antes de abrir
+## 7. Check before opening
 
-1. En la web, **Avisos → Enviar correo** (necesita `notifications:send`)
-   manda un aviso individual desde el remitente de notificaciones a cualquier
-   dirección. Es la herramienta para estas pruebas.
-2. A una cuenta de Gmail: **Mostrar original** debe indicar `SPF: PASS`,
-   `DKIM: PASS` con `d=updates.hackudc.com` y `DMARC: PASS`.
-3. Provoca un correo de cuenta (reenviar verificación) y comprueba que sale de
+1. On the website, **Avisos → Enviar correo** (needs `notifications:send`) sends one message to any
+   address from the notifications sender and shows the relay's answer.
+2. Send one to a Gmail account. **Show original** must say `SPF: PASS`, `DKIM: PASS` with
+   `d=updates.hackudc.com` and `DMARC: PASS`.
+3. Trigger an account message (resend the verification) and check that it comes from
    `auth.hackudc.com`.
-4. Prueba con [mail-tester.com](https://www.mail-tester.com) y con una cuenta
-   `@udc.es`. Los correos de UDC pasan por Exchange Online: si no llegan,
-   pide a su informática que añada `auth.hackudc.com` y `updates.hackudc.com` a
-   la lista de remitentes permitidos y un *message trace*.
+4. Try [mail-tester.com](https://www.mail-tester.com) and an `@udc.es` account. UDC mail goes through
+   Exchange Online: if it does not arrive, ask their IT service to allow `auth.hackudc.com` and
+   `updates.hackudc.com` and to run a *message trace*.
 
-## 8. Arranque y vigilancia
+## 8. Start and watch
 
-- Empieza con volumen bajo; los subdominios nuevos no tienen reputación. Manda
-  primero los correos de cuenta y deja pasar unos días antes de un envío masivo.
-- Vigila **SES → Reputation metrics** y los informes DMARC.
-- El correo masivo del evento (`event.reminder`) es el que más pesa; ver
-  `docs/operations/big-event-readiness.md`.
+- Start with a low volume, because new subdomains have no reputation. Send account mail first and
+  leave a few days before a mass message.
+- Watch **SES → Reputation metrics** and the DMARC reports.
+- The event reminder (`event.reminder`) is the largest send. See
+  [mass messages](./big-event-readiness.md#mass-messages).
 
-## Qué cambió en el código
+## Gmail's Promotions tab
 
-- `MAIL_AUTH_FROM_ADDRESS`, `MAIL_AUTH_FROM_NAME`, `MAIL_REPLY_TO` y
-  `MAIL_SES_CONFIGURATION_SET` (`src/config.ts`, `docker-compose.yml`,
-  `docs/operations/env-vars.md`, `deploy/.env.example`).
-- Remitente por tipo de plantilla y cabeceras `Reply-To`,
-  `Auto-Submitted`, `X-Auto-Response-Suppress` y `X-SES-CONFIGURATION-SET`
-  (`channels/email.ts`, `channels/email-adapters/smtp.ts`).
-- `POST /api/notifications/test-email` y su botón en Avisos.
-- Cabecera del correo en azul marino con el logo en crema (ver
-  [`notifications.md`](../features/notifications.md)).
+Gmail sorts by sender (what that domain usually sends) and by content. Announcements and reminders all
+leave from `updates.`, so Gmail learns it as a bulk sender. To keep the admission mail out of there:
 
-## Pestaña Promociones de Gmail
+- It leaves from `auth.`.
+- Subjects describe and do not sell: "Your application to X has been accepted", without exclamation
+  marks.
+- There is no invisible padding after the preheader (`&zwnj;&nbsp;…`), which marks marketing tools.
+- Confirming is the main button and declining is a secondary one with a border.
 
-Gmail clasifica por remitente (qué suele mandar ese dominio) y por contenido.
-Los avisos masivos y los recordatorios del evento salen todos de `updates.`,
-así que Gmail aprende ese remitente como masivo. Por eso:
-
-- La decisión de admisión sale del remitente transaccional, no de `updates.`.
-- Asuntos descriptivos, sin exclamaciones ni ganchos («Tu solicitud para X ha
-  sido aceptada», no «¡Tu plaza te espera!»).
-- Sin relleno invisible tras el preheader (`&zwnj;&nbsp;…`): es la firma de las
-  herramientas de marketing.
-
-La aceptación y los recordatorios usan asuntos operativos, nombres variables y
-plazos explícitos; confirmar es la acción primaria y renunciar tiene un botón
-secundario con borde. Esto reduce el tono promocional, pero no garantiza la
-pestaña Principal: Gmail decide la categoría para cada destinatario.
-[Guía de Google para remitentes](https://support.google.com/mail/answer/81126).
-
-Si aun así cae en Promociones, en **Mostrar original** comprueba que el
-`From` sea `auth.` y que SPF/DKIM/DMARC pasen.
-
-## Pendiente
-
-- Importar rebotes y quejas de SES (SNS) para marcar direcciones en la base de
-  datos. Hoy solo actúa la lista de supresión de SES.
-- Enviar solo `auth.*` a cuentas sin correo verificado.
+Gmail still decides for each person. If a message lands in Promotions, check in **Show original** that
+`From` is `auth.` and that SPF, DKIM and DMARC pass.
+[Google's guide for senders](https://support.google.com/mail/answer/81126).

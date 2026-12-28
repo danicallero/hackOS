@@ -1,234 +1,124 @@
-# hackOS design system, UI & UX
+# hackOS design system
 
-The design rules every hackOS surface shares. Product behavior stays owned by
-`docs/product/user-stories.md` (H1-H75); this set owns *how things look, read and
-feel*. Section numbers are stable references, so they are not consecutive.
-
-`/design-system` is the documentation of the interface and wins over these files.
-Read its entries first (`pnpm design-system [entry…]`); what follows is how it is
-built, and what is specific to mobile and TV.
-
-## Which file
+What every surface shares: principles, states that must stay distinct, accessibility, copy and event time.
+`/design-system` in the web app is the documentation of the interface and wins over these files. Read its
+entries first (`pnpm design-system [entry…]`); the docs hold how it is built and what is specific to a
+surface.
 
 | You need | Read |
 | --- | --- |
-| Web components: templates, sizes, headers, tables, in-place editing, overlays, states, motion | [`ui-standard.md`](./ui-standard.md) (the web contract; wins over the other files here) |
-| Other web rules: tokens (§2), edition and branding, buttons, filters, icons, lists that open, layout (§4b), shortcuts | [`design/web.md`](./web.md) |
-| Mobile (§12): component contract, tokens, tabs, editors, wallet, Live Activities | [`design/mobile.md`](./mobile.md) |
-| TV and kiosk screens (§11b) | [`design/tv.md`](./tv.md) |
+| When and how to use a web component | `/design-system` |
+| Web page templates, sizes, component composition, motion, enforced bans | [`ui-standard.md`](./ui-standard.md) |
+| Web theme, tokens, layout, overlays, saving, shortcuts, branding | [`web.md`](./web.md) |
+| Mobile | [`mobile.md`](./mobile.md) |
+| TV and kiosk screens | [`tv.md`](./tv.md) |
+| Destinations and who sees them | [`navigation.md`](./navigation.md) |
 
-## Index
+The UI serves two situations with one system: **participants and the public**, who need calm screens they see
+a few times, and **staff running a live event**, who need compact screens that stay legible under time
+pressure, on bad Wi-Fi and through long shifts. One account can hold both jobs at once.
 
-| Section | Answers |
-| --- | --- |
-| [Product brief](#product-brief) | Who the UI serves |
-| [1. Principles](#1-principles) | The rules every other rule derives from |
-| [2. Shared foundations](#2-shared-foundations) | Tokens and color meaning on every surface |
-| [7. Information architecture](#7-information-architecture) | Personal area and additive workspaces |
-| [8. Domain states](#8-domain-state-models-that-must-stay-visually-distinct) | Business distinctions the UI must never blur |
-| [9. Accessibility](#9-accessibility) | Keyboard, labels, announcements, color |
-| [10. Copy and localization](#10-copy-and-localization) | Writing rules, trilingual dictionary, event time |
-| [13. Definition of done](#13-definition-of-done-for-ui-work) | The checklist for every UI change |
-| [15. Don'ts](#15-donts) | What this system never does |
+## Shared rules
 
-## Product brief
+- **Access is additive.** Capabilities and association facts (`isSponsorRep`) add tools; nothing hides to make
+  room and there is no role switcher. `me.role` is display only (H8, H55).
+- **Semantic tokens only**, on a 4 pt grid: no hex values or off-grid spacing in components. Color meaning
+  comes from tones (`success`, `warning`, `danger`, `info`, `brand`, `neutral`). Status colors are for actual
+  state, never to make neutral UI more colorful.
+- **One interactive accent per view**, for the main action and active states.
+- **Schedule category colors** identify a category, not a status, and stay the same across dates, filters and
+  themes.
+- **Hierarchy is scale, weight and color.** No uppercase or letter-spacing for it, except TV labels
+  ([`tv.md`](./tv.md)). Numbers in columns are tabular; monospace only for codes, identifiers and countdowns
+  to a date.
+- **Never color alone, hover alone or a mouse alone** to communicate a state, show data or reach an action.
+- **One version of each component.** Extend the shared one by props, or wrap it.
+- **Web and mobile share terminology and state models**, even when their interaction patterns are native to
+  each platform.
+- **Text is the exception.** Layout, state and controls explain the workflow; supporting text is for risk,
+  privacy, irreversible consequences or unfamiliar rules. No description that restates a title, no count
+  written as a sentence (a figure beside its label), no instruction in a placeholder.
+- **No empty destinations.** A concept that is not available yet is not a nav item or a "Soon" badge.
 
-hackOS runs a hackathon end to end: applications, admissions, accreditation,
-live judging queues, sponsors, and communications — one platform replacing
-four legacy tools. Its UI serves two very different situations with one design
-system: **participants and the public**, who need calm, task-led screens they
-see a few times; and **staff running a live event**, who need compact,
-state-led screens that stay legible and safe under time pressure, flaky venue
-Wi-Fi, and long shifts. A single account can hold both jobs at once —
-capabilities add tools, they never switch identities.
+## Domain states that must stay distinct
 
-## 1. Principles
+Blurring one of these is a product bug.
 
-**Summary: one design system, two densities; capabilities add, never switch;
-layout explains, text is the exception.**
+- **Internal and communicated admission decisions** (H14, H15). "Accepted internally" never looks like a
+  communicated acceptance. Review, Outbox and Sent decisions are separate spaces.
+- **Queue physical states** (H29-H40): Called → In room → Presenting → Scored. "Bring in" and "Start
+  presentation" stay separate primary actions. Judging always shows its collaborative save state: saving,
+  saved, offline or conflict, who is editing, draft or submitted.
+- **Scanner truth** (H22-H26): Ready → **Saved on this device** → Confirmed or Needs attention. A scan queued
+  on the phone never looks confirmed by the server, and pending operations stay visible across navigation and
+  restart.
+- **Ticket and badge** (H22, H23, H28) are different objects everywhere.
+- **Mandatory and optional notifications** (H51). A mandatory category is a locked "Always on" row, not a
+  disabled switch.
+- **Delete and anonymize** (H54). Eligibility is checked first; the confirmation names what is kept and what
+  access is revoked.
 
-- **Participant and public experiences are calm, approachable, task-led.**
-- **Staff and live-event experiences are compact, state-led, resilient under
-  time pressure.**
-- **Access is additive and capability-based.** Roles are illustrative only and
-  must never become exclusive workspaces or a role switcher (H8, H55).
-- **Layout, state, and affordance explain the workflow.** Supporting text is
-  reserved for risk, privacy, irreversible consequences, or genuinely
-  unfamiliar domain rules.
-- **Web and mobile share terminology and state models**, even when their
-  interaction patterns are platform-native.
+## Accessibility
 
-## 2. Shared foundations
+- Every interactive element is reachable and operable by keyboard, with visible focus. Dialogs return focus to
+  their trigger.
+- Inputs are labeled independently of placeholders; help and errors are associated with `aria-describedby`.
+- Critical form errors and sync failures are announced. Busy states are exposed and prevent a repeated submit.
+- Every chart has a table or text alternative with its exact values.
+- The system's reduced-motion, contrast, transparency and text-size preferences are honored.
 
-- **Semantic tokens only**, on a 4-pt grid. No hex values or off-grid spacing in
-  components. Web values are in [`design/web.md`](./web.md#web-tokens),
-  mobile ones in [`design/mobile.md`](./mobile.md#tokens-and-layout-rules).
-- **One interactive accent per view**, for CTAs and active states only. Never
-  decorative, never a background wash.
-- **Color meaning comes from semantic tones** (`success`, `warning`, `danger`,
-  `info`, `brand`, `neutral`), so a color means the same thing everywhere. Status
-  colors are reserved for actual state (queue, decision, sync), never to make
-  neutral UI more colorful.
-- **Schedule category colors** identify a category, not a status, and stay the
-  same across surfaces, dates, filters and themes.
-- **Hierarchy is scale, weight and color.** No uppercase or letter-spacing for
-  it; reserve uppercase for real codes (badge IDs, room codes). TV labels are the
-  one exception ([`design/tv.md`](./tv.md)). Numbers in columns are tabular;
-  monospace only for codes, identifiers and countdowns to a date.
+Web landmarks, focus, checks and shortcuts: [`web.md`](./web.md#accessibility-web). Mobile:
+[`mobile.md`](./mobile.md).
 
-## 7. Information architecture
+## Copy and localization
 
-A stable personal area for every account plus additive capability-gated
-workspaces: nothing hides to make room, and there is no role switcher. Concepts
-that aren't available yet don't become empty nav items. Each destination has one
-name, shared by its nav item and page title. Time-critical work sits above
-configuration during the event, and counts and state communicate attention, not
-"Soon" badges. Destinations and capability gates for web and mobile:
-[`navigation.md`](./navigation.md).
+How to write is in `/design-system`: `pnpm design-system writing messages button`. Three rules have no page
+there:
 
-## 8. Domain state models that must stay visually distinct
+- The cookie notice keeps its political joke on purpose. It is translated, never softened.
+- An API message is never shown as the error text. Translate the cause, and offer no Retry for a 4xx (R038).
+- The consequence of a dangerous action is said once, in its `AlertModal`, not also beside the button.
 
-**Summary: these distinctions are business-critical; blurring them is a
-product bug, not a styling choice.**
+**Where text lives.** `packages/shared/locales/{en,es,gl}/`, edited directly: `common.json` for a text both
+apps show with the same words, `web.json`, `mobile.json`, `email.json`, `audit.json` and
+`ios-permissions.json`. When a shared text needs each app's own name for a place, it quotes it with `$t(key)`,
+and every app must have that key.
 
-- **Internal vs communicated admissions decisions** (H14–H15): "accepted
-  internally" must never resemble a communicated acceptance. Review → Outbox →
-  Sent decisions are separate spaces.
-- **Queue physical states** (H29–H40): Called → In room → Presenting →
-  Scored. "Bring in" and "Start presentation" stay separate primary actions.
-  Judging shows persistent collaborative save state (saving/saved/offline/
-  conflict, who's editing, draft vs submitted, attribution of changes).
-- **Scanner truth** (H22–H26): Ready → **Saved on this device** → Confirmed /
-  Needs attention. A locally queued scan must never look like
-  server-confirmed completion; pending device operations stay visible across
-  navigation and restart.
-- **Ticket vs badge** (H22–H23, H28): visibly distinct objects everywhere.
-- **Mandatory vs optional notifications** (H51): mandatory categories render
-  as a locked "Always on" row, not a disabled switch.
-- **Delete vs anonymize** (H54): eligibility is checked first; the
-  confirmation names what is retained and what access is revoked.
+`pnpm check:copy` (in `pnpm lint`) rejects a key missing in one language, a key nothing uses, a text repeated
+in both apps' files, story ids (`H29`) and capability keys (`queue:admin`) in copy, a middot between parts, a
+dash standing in for a missing value, "enterprise" for "company", and a unit glued to its number.
 
-## 9. Accessibility
-
-- Keyboard: every interactive element reachable and operable; visible focus on
-  buttons, rows, tabs, menus, dialogs; dialogs return focus to their trigger.
-- Labels: all inputs labeled independently of placeholders; helper/error text
-  associated via `aria-describedby`.
-- Announcements: critical form errors and sync failures are announced; busy
-  states are programmatically exposed and prevent accidental repeat submits.
-- Never rely on color alone for queue, decision, connection, or scan state.
-- Charts expose exact values outside hover-only tooltips (table or text
-  alternative for every chart).
-- Honor the system's reduced-motion, contrast, transparency and text-size
-  preferences.
-
-Web landmarks, focus management, target sizes and shortcuts:
-[`design/web.md`](./web.md#accessibility-web). Dynamic Type:
-[`design/mobile.md`](./mobile.md#accessibility-mobile).
-
-## 10. Copy and localization
-
-**Summary: every string lives in the i18n dictionary in es/gl/en; copy names
-tasks and objects, never internals. Machine-enforced by `pnpm check:copy`.**
-
-`scripts/check-copy.mjs` (part of `pnpm lint`) also rejects the middot as a
-separator and a dash standing in for a missing value. It checks every i18next resource
-under `packages/shared/locales/{en,es,gl}/{common,web,mobile,email}.json`:
-every key carries **es / gl / en**, and copy never leaks story IDs (`H29`) or
-capability-key syntax (`queue:admin`).
-
-All translation resources under `packages/shared/locales/{en,es,gl}/` are
-canonical runtime JSON and must be edited directly. The four namespaces are
-`common.json`, `web.json`, `mobile.json`, and `email.json`; `check-copy.mjs`
-validates their locale coverage and copy rules. A text both apps show with the same words goes in
-`common.json`, and a key no source names is removed: the check rejects both. When a shared text needs each
-app's own name for a place, it quotes it with `$t(key)`, and every app must have that key.
-
-How to write is in `/design-system`: Writing (voice, words, errors, empty
-places, confirmations, numbers, dates and people), `button#writing` for what a
-button says and Messages for which message to use. Read them with
-`pnpm design-system writing messages button`. Each entry also says what its own
-text needs.
-
-Three rules have no page there:
-
-- The cookie notice keeps its political joke on purpose. It is translated, never
-  softened.
-- An API message is never shown as the error text. Translate the cause, and offer
-  no Retry for a 4xx (R038).
-- The consequence of a dangerous action is said once, in its `AlertModal`, not
-  also beside the button.
+**Names not settled yet.** Three concepts still have several names on screen, and each needs a product
+decision: helpers ("equipo de apoyo", "mentoría", "perfil de apoyo"); the judging pages, whose menu and title
+differ ("Colas" and "Gestión de colas", "Evaluación" and "Mesa de evaluación") inside a group also called
+"Evaluación"; and attendance to meals and activities, shown as "RSVP".
 
 ### Event time
 
-Every date and time a person reads or types, on web and mobile, is the
-**event's** wall clock: the timezone in event settings (H45/H47), delivered to
-any signed-in account as `eventTimezone` on `GET /api/me`. It is never the
-device's or browser's. This covers the schedule roster and its CSV export, the
-schedule forms, every `DateTimeInput` / `DateTimeField`, and clock readings in
-queue, presence and application views. Convert only through
-`@hackos/shared/event-time` (`instantToWallClock`, `wallClockToInstant`,
-`formatInZone`): Intl only, DST-safe (a wall time that repeats when clocks go
-back means its first occurrence; one skipped when they go forward moves ahead by
-the gap). Web reads the zone through `lib/event-time.ts`, mobile through
-`lib/event-time.ts` (`useEventTimeZone`). Show a terse zone name ("CEST") next to
-a time or column header only when the event zone differs from the device's;
-otherwise add no label. Native mobile pickers only speak the phone's zone, so
-`DateTimeField` hands them the event wall clock as device-local fields
-(`toPickerDate`) and converts the answer back (`fromPickerDate`). Public pages
-and the TV already format with the zone in `GET /api/public/event`.
+Every date and time a person reads or types, on web and mobile, is the **event's** wall clock: the timezone in
+event settings (H45, H47), delivered to a signed-in account as `eventTimezone` on `GET /api/me`. It is never
+the device's or browser's. Public pages and the TV read the zone from `GET /api/public/event`.
 
-On web there is one display path: `formatEventDate(value, language, preset)`
-(or `eventDateFormat` for a reusable formatter) in `lib/datetime.ts`. It
-follows the UI language and the event zone, never the browser's. Any stored
-timestamp ("submitted", "created", "opens", "expires", a publish time) uses the
-`dateTime` preset ("05 Jan 2026, 14:30"), so it reads the same on every screen.
-Presets spell out their fields instead of `dateStyle`/`timeStyle`, because
-browsers differ on the glue ("," versus "at"). Add a new named preset for a
-genuinely different shape (compact `dayMonthTime`, chart buckets, `clock`);
-do not call `Intl.DateTimeFormat` or `toLocale*String` for a displayed
-timestamp. Only `datetime-local` input values use `toDatetimeLocal` /
-`fromDatetimeLocal`.
+- Convert only through `@hackos/shared/event-time` (`instantToWallClock`, `wallClockToInstant`,
+  `formatInZone`). It is safe across clock changes: a wall time that repeats means its first occurrence, and
+  one that is skipped moves ahead by the gap. Both apps read the zone through their `lib/event-time.ts`.
+- Show a short zone name ("CEST") next to a time or column header only when the event zone differs from the
+  device's.
+- Native mobile pickers only speak the phone's zone, so `DateTimeField` hands them the event wall clock as
+  device-local fields (`toPickerDate`) and converts the answer back (`fromPickerDate`).
+- On web, display goes through `formatEventDate(value, language, preset)`, or `eventDateFormat` for a reusable
+  formatter (`lib/datetime.ts`). A stored timestamp uses the `dateTime` preset. Presets spell out their fields
+  instead of `dateStyle`/`timeStyle`, because browsers differ on the glue ("," or "at"). Add a named preset
+  for a different shape; do not call `Intl.DateTimeFormat` or `toLocale*String` for a displayed timestamp.
 
-## 13. Definition of done for UI work
+## Definition of done for UI work
 
-Every UI change, web or mobile:
-
-- References its Hxx stories; supports capability *combinations*, not fixed
-  roles.
-- Covers loading, empty, error, success, disabled, and permission-denied
-  states; on web, none of them changes the page height after first paint
-  ([stable page height](./web.md#stable-page-height-and-single-frames-hard-rule)).
-- Provides keyboard, focus, accessible-name, and announcement behavior.
-- Updates Spanish, Galician, and English together.
-- Uses shared tokens and primitives — extends the shared layer rather than
-  forking.
-- Includes responsive verification, and real-device verification where
-  native/offline behavior applies.
-- Adds or updates tests for state transitions and interaction semantics.
-- Keeps cross-surface UI hooks in `@hackos/shared/ui-test-ids` when a flow needs
-  a stable contract across locales; tests prefer accessible roles and names,
-  never styling classes or layout text.
-
-## 15. Don'ts
-
-The system never does these. Treat a diff that introduces one as a bug:
-
-1. No role-based UI. `me.role` is display-only; gating is always by
-   capability or association fact (`queue:status`, `isSponsorRep`).
-2. No hardcoded colors (hex/oklch) or off-token spacing in components.
-3. No hardcoded user-facing strings — everything through the i18n dictionary,
-   all three locales at once.
-4. No story IDs, capability keys, or API/database concepts in user-facing
-   copy.
-5. No shadows on inline surfaces; elevation belongs to overlays only.
-6. No second version of a shared component — extend by props or wrap.
-7. No one-off control geometry: use the shared `size` variants and tokens.
-8. No mouse-only interactions: no clickable rows without keyboard semantics,
-   no hover-only data.
-9. No color-alone state communication, and no toast-only critical failures.
-10. No descriptions that restate the title or enumerate visible content;
-   no "Soon" badges as attention devices; no counts written as sentences
-   (use a figure beside its label) and no instructions in placeholders.
-11. No UI that makes a locally queued scan look server-confirmed, or an
-    internal decision look communicated.
+- References its stories and supports capability combinations.
+- Covers loading, empty, error, success, disabled and permission-denied states; on web, none of them changes
+  the page height after first paint ([stable page
+  height](./web.md#stable-page-height-and-single-frames-hard-rule)).
+- Has keyboard, focus, accessible names and announcements.
+- Updates Spanish, Galician and English together, and the `/design-system` entry it changes.
+- Is checked at narrow and wide sizes, and on a real device where native or offline behavior applies.
+- Has tests for state transitions and interaction. They use accessible roles and names; a flow that needs a
+  stable hook across locales or apps takes it from `@hackos/shared/ui-test-ids`.

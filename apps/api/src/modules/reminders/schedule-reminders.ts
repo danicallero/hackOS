@@ -91,7 +91,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
     // H45, H51
     const automation = await readNotificationAutomationSettings(client);
     if (!automation.scheduleRemindersEnabled) return { reminded: 0, notified: 0 };
-    // Workers ignore a closed edition (multi-edition plan).
+    // Workers ignore a closed edition (docs/features/editions.md).
     if (await isScopedEditionClosed(client)) return { reminded: 0, notified: 0 };
     const { rows } = await client.query(
       `SELECT id, title, title_i18n, audiences, location, location_i18n, starts_at, type FROM schedule

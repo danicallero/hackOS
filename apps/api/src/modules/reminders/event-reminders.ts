@@ -91,7 +91,7 @@ export async function cancelPendingEventReminder(
 /** H52: concurrent ticks cannot enqueue twice. */
 export async function runEventRemindersOnce(): Promise<number> {
   return withTransaction(async (client) => {
-    // Closed editions are ignored (multi-edition plan).
+    // Closed editions are ignored (docs/features/editions.md).
     if (await isScopedEditionClosed(client)) return 0;
     const { rows } = await client.query(
       "SELECT id FROM event_email_reminders WHERE status = 'scheduled' AND scheduled_at <= now() FOR UPDATE SKIP LOCKED",

@@ -1,76 +1,81 @@
-# Relevant data from ERS
+# Rules that never break
 
-This document summarizes ERS rules to keep as development guardrails.
+The hard rules behind the [user stories](./user-stories.md): what must stay true
+whatever else changes. Code cites them by number (`docs/product/rules.md §4`,
+`invariant 7`), so numbers are stable. Older migrations call this file `plan/07`.
 
 ## 1) Hard invariants
 
 1. A project has at most one queue entry per challenge.
-2. At most one `in_room` or `presenting` entry per room; `called` can have several.
-3. Evaluation is 1:1 with its queue entry.
-4. Badge identifier is unique while assigned.
-5. Each queue action generates exactly one history row and one broadcast.
-6. Without a verified email, an application cannot advance past `draft` into `review`.
-7. One ticket per confirmed user; it is neither consumed nor revoked.
-8. Wallet passes follow what they represent. The ticket pass needs only the
-   ticket and current event access, never a badge. The badge pass needs an
-   assigned badge and is voided when that badge is rotated.
-9. No room capacity at the logical system level.
-10. Roles ARE the stored permission truth: a user holds zero or more roles
-     on one global reorderable hierarchy (`position`); each role carries a
-     tri-state (ALLOW/DENY/INHERIT) per capability. For a given capability,
-     resolution walks the user's own assigned roles ordered by position
-     descending, stopping at the first ALLOW/DENY; INHERIT continues to the
-     next-lower-position role the user also holds (never to the next role in
-     the global hierarchy). An all-INHERIT chain, or no roles at all, denies
-     (deny-by-default). The illustrative admin/judge/sponsor/staff/mentor/
-     participant label shown in the UI is still derived from relationships
-     for display, but authorization itself now reads the role hierarchy.
+2. A room has at most one team in `in_room` or `presenting`. Several can be `called`.
+3. A queue entry has one result. Each judge fills in a sheet of their own, or one
+   sheet is shared by the room, and the result is computed from them (H36).
+4. A badge identifier belongs to one person at a time.
+5. A queue action writes exactly one history row and sends one broadcast.
+6. Without a verified email, an application cannot go from `draft` to `review`.
+7. A confirmed person has one ticket. It is never consumed or revoked.
+8. A wallet pass follows what it represents. The ticket pass needs the ticket and
+   current access to the event, never a badge. The badge pass needs an assigned
+   badge and is voided when that badge is replaced.
+9. Rooms have no capacity in the system.
+10. Roles are the only source of permissions (H8). A person holds zero or more
+    roles from one global, ordered hierarchy, and each role sets every capability to
+    allow, deny or inherit. For each capability, the person's own roles are read from
+    the highest position down and the first allow or deny decides. If every role
+    inherits, or there are no roles, the answer is deny. Labels such as judge or
+    mentor are only for display.
 
 ## 2) Critical non-functional rules
 
-- Real concurrency in queue with row locking and a single winner per transition.
-- Idempotency on all state mutations.
-- Transactional auditability: domain history + unified audit.
-- Boundary permissions by capabilities, resolved through the user's assigned role hierarchy (tri-state ALLOW/DENY/INHERIT, see invariant 10) — never a single flat "role" field.
-- i18n minimum en/es/gl in UI and communications, but open to extensions. When staff manually creates activities/challenges/notifications/announcements, multiple content translations must be supported — both manual and via a local translation/AI service.
-- Isolated load: public and participant reads must not degrade operational writes.
-- UI controls that trigger network requests must be disabled while the request is in flight.
-- Scanner flows tolerate degraded network with idempotent retries.
+- **Concurrency.** Every transition locks its rows and has a single winner.
+- **Idempotency.** Repeating a mutation never applies it twice. How each route
+  guarantees it: [idempotency matrix](../api/idempotency-matrix.md).
+- **Audit.** The domain history and the audit row are written in the same
+  transaction as the change (H53).
+- **Permissions.** Access is checked by capability (invariant 10), never by role name.
+- **Languages.** Interface and messages exist in Spanish, Galician and English, and
+  more can be added. Content written by staff (activities, challenges,
+  announcements, notifications) takes several languages, translated by hand or by a
+  translation service (H50).
+- **Load.** Public and participant reads must not slow down operational writes.
+- **Requests in flight.** A control that sends a request is disabled until it answers.
+- **Scanners.** They keep working with a bad network and retry without duplicating (H22-H26).
 
-## 3) Application state machine (reference)
+## 3) Application states
 
-`draft -> review -> accepted|rejected`
+| From | To |
+|---|---|
+| `draft` | `review`, `waitlist` |
+| `review` | `accepted`, `rejected`, `waitlist` |
+| `waitlist` | `accepted`, `rejected`, `declined` |
+| `accepted` | `confirmed`, `declined`, `expired` |
 
-`accepted -> confirmed|declined|expired`
+- A decision is internal until it is sent (H14).
+- A place is confirmed or declined from the email link, from the web with a session,
+  or by staff (H15).
+- The waitlist is switched on by hand for each form and holds no place (H75).
 
-`draft|review -> waitlist -> accepted|rejected|declined`
+## 4) Queue states
 
-- Internal decision until batch send.
-- Confirmation/decline via 3 paths: link, authenticated web, admin override.
-- The waitlist is switched on by hand per form and holds no place (H75).
+`waiting → called → in_room → presenting → completed`, or `disqualified`.
 
-## 4) Queue state machine (reference)
+- A team is never called while one of its members is `called`, `in_room` or
+  `presenting` elsewhere (H30).
+- Staff and judges can call a team by hand whatever its position (H37), within that limit.
+- A no-show is always decided by a person (H34). It leaves a visible mark on the
+  project, with its history, in case it has to be disqualified.
+- Staff can send a team to the end because it asked, without counting a no-show.
+- A team sent back from the room (`in_room` or `presenting`) goes to `called`, last
+  at the door, never straight to `waiting`. Only a no-show in `in_room` returns to
+  the queue directly.
+- Pausing a room returns its `called` teams to the top of the queue, first the one
+  that was called earliest. The team inside finishes (H35).
 
-Key states:
-`waiting | called | in_room | presenting | completed | disqualified`
+## 5) Background work
 
-Operational actions:
-- `call_next`, `notify_enter`, `bring_in`, `start`, `complete`
-- `send_back_to_waiting`, `requeue`, `re_enter`
-- `no_show`, `skip`, `disqualify`
+- **5.1** Call the next team in each active room until its door is full (H29).
+- **5.2** Expire places that were not confirmed in time (H15).
+- **5.3** Publish scheduled content: challenges, schedule and announcements.
+- **5.4** Send notifications from a durable outbox, with retries (H52).
 
-Critical notes:
-- `no_show` is a human decision.
-- Hard guarantee: never call a team with members occupied in another room.
-- Pause room reinjects `called` to top of queue; `in_room` or `presenting` stay.
-- `in_room` and `presenting` can be reinjected to `called` to remove them from the room, but cannot be reinjected to `waiting` without passing through `called`.
-- Arrival order is always maintained on reinjection. Someone coming from `in_room` to `called` goes last at the door, not to the top. Only a pause returns teams to the top of the queue: the one longest in `called` goes to top of `waiting`.
-- When manually requeuing a team because they weren't there when called, it flags a project instance visible for potential disqualification if repeated. This can be done from staff or judge UI, and the team's requeue history must be viewable. Staff can also manually send someone to the end on request without incrementing no-show.
-- It is possible to manually call a team to the room or waiting room (`called`) regardless of their position in the queue.
-
-## 5) Background processes to plan for
-
-1. Auto-call pump per active room and quota.
-2. Spot confirmation expirer.
-3. Scheduled visibility publisher (challenges/schedule/announcements).
-4. Notification dispatcher with durable outbox and retries.
+Every worker is listed in [background workers](../api/background-workers.md).

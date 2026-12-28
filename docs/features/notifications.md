@@ -57,7 +57,7 @@ stays on-screen for the rest of its window.
 ### Targeting
 
 Delivery reaches one of three mutually exclusive targets, resolved by
-`resolveRecipients` in `announcements-service.ts`:
+`fanOutAnnouncements` in `announcements-service.ts` when the notice goes out:
 
 - **Everyone** (default): no `roleIds`, no `intoleranceIds`, and no
   `announcement_recipients` rows.
@@ -338,77 +338,27 @@ that language becomes the canonical fallback and is delivered to recipients
 whose language has no translation. Partial language entries still need both
 title and body before saving.
 
-`/api/announcements/translate` and `/api/schedule/translate`, with their
-`translate-availability` reads, stay for released app versions.
-
 ### Schedule item translation (H50 extension)
 
-Schedule items (`logistics/schedule.ts`) get the same treatment, but with the
-challenges (H44) per-field `_i18n` jsonb-column convention instead of
-announcements' single blob: `schedule.title_i18n` / `schedule.description_i18n`,
-keyed by locale, so a title and description can be filled independently. The
-location follows [translations.md § Places](./translations.md#places) instead.
-`schedule.primary_language` records which language `title`/`description` were
-authored in — the canonical columns are that language's mirror, not a fixed
-English lock. **There's no language picker in either client**: the main
-Title/Description field always resolves into the *viewer's own* account
-language, not a fixed "primary" — editing an item authored in another
-language shows/edits that viewer's translation (blank if none exists yet),
-never a foreign-language value under a mismatched label
-(`scheduleItemToForm`/`scheduleItemToTranslations` on both frontends).
+The writing language, the source of a translation and what a reader sees are the same as
+for any other text: [Translations](./translations.md#the-language-of-a-text). Specific to
+schedule items:
 
-Both forms and every other client screen send `titleLanguage` with a title: the
-language it was written in, which the API stores as it comes
-([translations.md § The language of a text](./translations.md#the-language-of-a-text)).
-`editScheduleTexts` (`apps/api/src/modules/logistics/schedule-language.ts`) makes
-that language the item's `primary_language` when the title is new and keeps the
-previous text as a translation, mirrored onto the linked `activities` row. A title
-that was already stored moves nothing, and neither does a partial patch without
-one (reschedule, recipient toggle, drag to another day). Released apps send no
-language, so their account's is assumed (`getUserLanguage`); for that reason
-schedule texts ask the provider to detect what was really typed (`detectSource`).
-
-Nothing is translated when an item is created: a new entry waits on the
-Translations page, or in its form, until someone approves its translations.
-`PUT /api/schedule/:id/translations` (`saveScheduleTranslations`) persists
-whatever it is given and mirrors the result onto the item's linked
-`activities` row (`name_i18n`/`description_i18n`) — the same mirroring
-`updateScheduleItem` already does for the canonical title/description, so the
-H25/H26 scanner station and activity tracker see translated labels too.
-
-Every schedule read (`listSchedule`, `listScheduleForAudiences`) returns
-`primaryLanguage` + `titleI18n`/`descriptionI18n` so every viewer — not just
-an editor — can resolve their own display text: preferred language, else
-English, else `primaryLanguage`'s canonical text. `resolveScheduleText`
-(`apps/web/src/lib/logistics.ts`, `apps/mobile/lib/schedule.ts`) implements
-that fallback client-side; every viewer-facing schedule read (web
-`/timetable`, the TV display; mobile's Schedule tab and detail
-screen) resolves through it before handing items to their renderers, so those
-renderers keep reading plain `item.title`/`item.description` unchanged.
-Both schedule forms open on the viewer's account language and switch with the
-writing-language menu, whose translate action opens the review dialog. Texts are
-staged in the form. An edit saves every language in one `PATCH`; a new item saves
-its translations right after it is created.
-
-The mobile activity scanner (`components/activity-scanner-screen.tsx`)
-doesn't read `scannableActivities()` — it reads
-`ScannerActivity` from the offline SQLite sync snapshot
-(`scanner-sync.ts`/`scannerSnapshot()`), a separate pipeline built for
-disconnected operation. That snapshot carries the same three fields
-(`primaryLanguage`/`nameI18n`/`descriptionI18n`, mirrored from the linked
-schedule item same as everywhere else) so those screens show translated
-activity names too. On the wire this is JSON like anywhere else; on-device
-the roster lives in encrypted SQLite (`scanner-db.native.ts`), where the two
-jsonb maps are stored as `TEXT` columns (`JSON.stringify`/`JSON.parse` at the
-read/write boundary — SQLite has no native map type) — `addScannerActivityI18nColumns`
-widens a pre-existing `scanner_activities` table with `ALTER TABLE` the first
-time a device that synced before this change reopens its roster db (the table
-is otherwise `CREATE TABLE IF NOT EXISTS`, a no-op against an already-existing
-table, and rows are always replace-all on every sync, but the *schema* itself
-only ever gets created once). Both screens resolve the viewer's display text
-through `resolveActivityText` (`lib/scanner-types.ts`, mirroring
-`resolveScheduleText`'s fallback: preferred language, else English, else
-`primaryLanguage`'s canonical `name`) before rendering.
+- `schedule.title_i18n` and `description_i18n` hold each language on its own, unlike
+  announcements, which save title and body together. The title and description columns
+  repeat the text of `primary_language`.
+- `editScheduleTexts` (`apps/api/src/modules/logistics/schedule-language.ts`) changes
+  `primary_language` only when a new title arrives, and keeps the previous text as a
+  translation. A patch without a title (moving it to another day, a switch) changes no
+  language. Released apps do not say the language of a title, so the provider is asked to
+  detect it (`detectSource`).
+- `PUT /api/schedule/:id/translations` also copies the texts to the linked `activities`
+  row, so that scanners and the activity tracker show them.
+- Clients resolve the text with `resolveScheduleText` and `resolveActivityText`
+  (`@hackos/shared/localized-text`).
+- The mobile activity scanner reads its own offline copy (`scanner-sync.ts`), which carries
+  the same languages. In its encrypted SQLite they are JSON text, and
+  `addScannerActivityI18nColumns` adds the columns to a database that lacks them.
 
 ## Web participant UI
 
@@ -451,11 +401,9 @@ outbox) so a relay failure is visible, and audited without the body.
 
 ## Mobile admin UI
 
-Reached from Others → Notification settings
-(`apps/mobile/app/others/notification-settings/index.tsx`): holding
-`ANNOUNCEMENTS_MANAGE` adds a third "Manage" segment next to
-Messages/Preferences, with a header Add button and
-`ManageAnnouncementsView` (`apps/mobile/components/announcement-manage-view.tsx`) — a
+A screen of its own, `apps/mobile/app/others/announcements.tsx`, opened from the
+notification settings by people with `ANNOUNCEMENTS_MANAGE`. It has an Add button and
+`ManageAnnouncementsView` (`apps/mobile/components/announcement-manage-view.tsx`), a
 swipeable list (`ScheduleSwipeRow`, reused from the Schedule tab) whose
 edit/Add actions open `AnnouncementFormModal`
 (`components/announcement-form-modal.tsx`), which mirrors the web admin
@@ -479,8 +427,7 @@ inline, resolved colors rather than CSS variables.
 - **Light:** cream `#FAFAFA` page, ink `#030846` text, a single left-aligned
   column (520px) with the navy logo on top, a hairline (ink 12%) above the
   footer and soft navy `#484C78` for secondary text.
-- **Dark:** neutral near-black `#0E0F11`, cream text and logo. Not navy: a full
-  navy canvas was heavy to read. The action inverts to a cream button.
+- **Dark:** neutral near-black `#0E0F11`, cream text and logo. The action inverts to a cream button.
 - **Actions:** ink button with cream text (the brand's primary action), 8px
   radius. Red is not used for actions. The decline action in acceptance and
   confirmation-reminder emails uses a secondary outlined button, with a
@@ -517,32 +464,26 @@ without mentioning passwords, list the explicitly assigned roles (singular or
 plural), and name the linked company for sponsors. Context is captured when
 queued, using current active roles; the account claim remains the authority for
 actual grants. The participant label alone does not promise form access.
-Older queued invitations fall back to the localized organizers label and event
-fallback without unresolved placeholders. All three languages share this copy.
 
 ### Message voice and admission decisions (H7, H14, H15, H52)
 
 `eventName` identifies the configured event; `applicationName` identifies the
 application form. The applications service supplies both independently for
 acceptance and rejection. If no event name is configured, it uses the same
-organization-name fallback as Wallet (`APPLE_PASS_ORGANIZATION`). Older queued
-payloads without `eventName` also use that fallback rather than leaking an
-unresolved placeholder.
+organization-name fallback as Wallet (`APPLE_PASS_ORGANIZATION`).
 
 Participant emails use a warm, direct voice. Rejection thanks the applicant,
 acknowledges disappointment and welcomes interest in future editions without
 inventing a reason, waiting list or promise of a place. When the reviewer
 recorded a rejection reason (`application_responses.rejection_reason`, H14),
 the `rejectionDetails` variable inserts it as a "Reason" line; it is empty
-otherwise and for payloads queued before the field existed. Acceptance states
+otherwise. Acceptance states
 the decision and pending confirmation directly, with the recipient, application
 and event names supplied as variables. Its heading names
 confirmation. Confirmation reminders state the pending action and exact expiry,
 without promotional welcomes or “last chance” subjects. Verification and draft
 reminder subjects likewise describe the pending task. The pre-event reminder
-subject identifies the ticket and retains the QR and official Wallet artwork.
-These content changes reduce promotional wording; they do not guarantee a Gmail
-category or replace SPF/DKIM/DMARC and sender reputation checks. Both acceptance
+subject identifies the ticket and retains the QR and official Wallet artwork. Both acceptance
 and confirmation reminders explain how to decline and the automatic release at
 the deadline. Operational queue alerts and security instructions remain precise.
 
@@ -563,21 +504,16 @@ and the same `mergeUrl`); with both accepted and the same DNI,
 
 `application.decision` stays the outbox template name; the renderer selects
 complete `accepted`/`rejected` subject/body variants in es/gl/en from the internal
-decision variable, so raw status keys never appear in participant messages.
-This also applies to existing queued decisions. Confirmation details and the
+decision variable, so raw status keys never appear in participant messages. Confirmation details and the
 exact token expiry are localized when the applications service creates the
 payload. The deadline includes day, month,
 year, time and zone in the configured event timezone (UTC if unset), rather
-than a relative duration that would become stale during delivery. Expiry and
-zone are retained in the payload for traceability; existing queued acceptance
-details retain their stored text.
+than a relative duration that would become stale during delivery. 
 
 Emails put the outcome first, then required actions/deadlines, then security
 notes or a courteous sign-off. Authentication mail omits the repeated spam
 advice. Admission rejection leads with a considerate, unambiguous outcome and
-closes with thanks and an invitation to future editions. Email correspondence
-uses edition red as a brand/action accent in both themes, not as a status color;
-this is deliberately separate from the web's ink/blue primary control pairing.
+closes with thanks and an invitation to future editions.
 
 ### Lifecycle reminders (H1, H12, H52)
 
@@ -628,7 +564,7 @@ keeps its own endpoint; one Save writes the edited ones, and a part that fails
 stays unsaved. Reminders have the
 on/off switch (`schedule_reminders_enabled`, default on) and the lead time
 ("Remind before start", 1–1440 minutes, default 15). Both live in the
-singleton `notification_automation_settings` (migration `0607`), where the lead
+edition's row of `notification_automation_settings`, where the lead
 is a nullable override of the built-in default (R018: a value equal to the
 default is stored as NULL, and "Default (15 min)" resets it).
 `GET`/`PUT /api/notifications/automation` read and save them in one audited
@@ -638,8 +574,8 @@ recorded and turning it back on reminds items that are still upcoming. People's
 own opt-ins and channels (`notification_preferences`) are unchanged. Other
 automatic notifications are already event-configurable elsewhere: the queue
 pre-call ETA (the judging alerts above), the meal-plan lock hours and the
-scheduled entrance reminder (Event settings). Live Activity timings are in
-Event settings → Live Activities ([live-activities.md](./live-activities.md)).
+scheduled entrance reminder (Event settings). Live Activity timings are explained in
+[live-activities.md](./live-activities.md).
 
 ### Device-local activity reminders (H51, H59)
 
@@ -686,7 +622,7 @@ reminder and announcement publisher tick (15 s), and push receipt polling.
 ### Scheduled pre-event entrance reminder
 
 `event.reminder` is an email-only operational template scheduled from Event
-settings (see [event configuration](./event-config-wallet.md#pre-event-email-reminder-h45-h52)).
+settings (see [event settings](./event-settings.md#pre-event-email-reminder-h45-h52)).
 The send adapter resolves event data and live ticket entitlement at dispatch,
 formats the opening date/time in the recipient's language and event timezone,
 and attaches the permanent entrance QR as inline `ticket.png` using
@@ -705,8 +641,8 @@ Schedule and activity content (including the offline scanner) use
 Each field resolves independently; empty or whitespace-only translations are
 absent. When the requested language is the authored language, canonical text
 wins. Announcements retain their existing API order: requested language →
-Spanish → Galician → English. Aligning announcement fallback with schedule
-fallback remains a product question; #1001 does not change it.
+Spanish → Galician → English. Whether both should be the same is an open
+product question.
 
 `@hackos/shared/schedule-form` owns edit hydration, translations and submission
 preparation. Canonical and translated titles are trimmed; if the canonical title

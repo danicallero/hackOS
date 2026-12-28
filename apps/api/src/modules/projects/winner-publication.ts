@@ -101,7 +101,7 @@ export async function visibleWinnerRows(
   /** The edition comes from the challenge's own row, not the viewed one. */
   challengeId?: number,
 ) {
-  // Plan §4, H60: by-id reads answer per the row's own edition.
+  // docs/features/editions.md §4, H60: by-id reads answer per the row's own edition.
   const byId = projectIds !== undefined || challengeId !== undefined;
   if (!accessChecked && !byId && !(await canViewGallery(db, userId))) return [];
   const { rows } = await db.query(

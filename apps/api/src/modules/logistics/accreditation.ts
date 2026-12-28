@@ -40,7 +40,7 @@ export type CheckInMethod = "qr" | "manual" | "nfc";
 export async function resolveByTicket(db: pg.Pool | pg.PoolClient, token: string): Promise<number> {
   await assertTicketNotRevoked(db, token);
   // Ticket editions come from the row: another edition's token is refused clearly, not reported
-  // as unknown (H22, multi-edition plan §9).
+  // as unknown (H22, docs/features/editions.md §6).
   const ticket = await db.query(
     `SELECT user_id, event_key = current_edition() AS in_current_edition
        FROM tickets WHERE token = $1`,

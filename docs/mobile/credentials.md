@@ -1,226 +1,102 @@
-# Mobile: signing, push, and Wallet credentials
+# Mobile: signing, push and Wallet credentials
 
-One-time-per-environment credential setup for `apps/mobile` — not needed for
-ordinary day-to-day development (see
-[`mobile/dev-setup.md`](./dev-setup.md) for that).
+What the app needs from Apple, Google and Firebase. Each item is set up once per environment and
+renewed when it expires or the native capabilities change.
 
-## Contents
+Never commit a `.p8`, a keystore, `credentials.json`, `google-services.json` or a service account
+JSON, and never put one in an `EXPO_PUBLIC_*` variable: those are readable in the installed app.
 
-- [1. Signing credentials and certificates](#1-signing-credentials-and-certificates)
-- [2. Push notification credentials](#2-push-notification-credentials)
-- [3. Apple Wallet certificates are separate](#3-apple-wallet-certificates-are-separate)
+## Signing
 
-## 1. Signing credentials and certificates
-
-The recommended starting point is EAS-managed signing credentials, with
-encrypted backups controlled by the organization. Run:
+EAS holds the signing credentials. Keep an encrypted backup in the organisation's secret store.
 
 ```sh
 cd apps/mobile
-pnpm dlx eas-cli@latest credentials --platform android
 pnpm dlx eas-cli@latest credentials --platform ios
+pnpm dlx eas-cli@latest credentials --platform android
 ```
-
-Expo describes managed and local alternatives in
-[App credentials](https://docs.expo.dev/app-signing/app-credentials/) and
-[Using existing credentials](https://docs.expo.dev/app-signing/existing-credentials/).
 
 ### Android signing
 
-There are two distinct keys:
-
-- **App signing key:** held by Google Play App Signing and used for APKs
-  delivered to users.
-- **Upload key/keystore:** used by EAS/local builds to sign uploaded AABs.
-  Google verifies it, then applies the app-signing key.
-
-For a new app, enable Play App Signing on the first release. Let EAS generate
-an upload keystore or provide the organization's existing `.jks`. Download and
-store a backup of the keystore, alias, store password, and key password in the
-organization's password/secret system. Never commit them. Restrict access and
-document the recovery owner.
-
-If local credentials are required, `credentials.json` may point to the ignored
-keystore. Keep both files out of Git. Prefer individual Play Console accounts
-with 2-Step Verification over shared passwords.
+| Key | Held by | Signs |
+| --- | --- | --- |
+| App signing key | Google Play App Signing | What Play installs |
+| Upload key | EAS, with a backup of the keystore, alias and both passwords | The AAB we upload and our own APK |
 
 ### iOS app signing
 
-Store/device builds require:
+- An Apple Distribution certificate.
+- A provisioning profile for the app and another for the widget extension.
+- The UDID of each device that installs a development or ad hoc build.
+- These capabilities on the App ID: Push Notifications, NFC Tag Reading, Associated Domains, App
+  Groups, Time Sensitive Notifications and Wallet.
 
-- an Apple Distribution certificate;
-- an app-specific provisioning profile matching the bundle ID and enabled
-  capabilities;
-- registered device UDIDs for ad hoc/development device profiles;
-- an APNs authentication key for push notifications.
+Regenerate the profiles after changing a capability. When a certificate or profile expires, published
+apps keep working and the next build needs new ones. Removing a credential from EAS does not revoke
+it: do that in Apple's Certificates, Identifiers & Profiles.
 
-EAS can create/manage these after an authorized Apple Developer login. Apple
-distribution certificates and provisioning profiles expire; shipped apps keep
-working, but the next build may need regenerated credentials. APNs keys do not
-expire but are account-limited and must be guarded carefully. Removing a
-credential only from EAS does not revoke it at Apple—use Certificates,
-Identifiers & Profiles for actual revocation.
+### Submitting
 
-### App Store and Play submission credentials
+- iOS: an App Store Connect API key (`.p8`, key id, issuer id) with the smallest role that can upload.
+  Apple lets you download it once.
+- Android: a Google Cloud service account with the Play Developer API and only the release permissions
+  of this app.
 
-Build signing credentials are different from store API credentials:
+## Push notifications
 
-- Prefer an App Store Connect API key (`.p8`, key ID, issuer ID) with the
-  minimum role required for automated iOS submission. Store the private key in
-  a secret manager; Apple only allows downloading it once.
-- Create a dedicated Google Cloud service account for Play submission, enable
-  the Google Play Android Developer API, invite/grant it only the required Play
-  Console app/release permissions, and protect its JSON key.
-- EAS Submit can manage the service-account/API-key association, or local paths
-  can be configured for CI. Never put `.p8` or service-account JSON in Git.
+The app registers an Expo push token and the API sends through Expo. Live Activities are the
+exception: they need an APNs key on the server (below). The Expo project is
+`expo.extra.eas.projectId` in `app.json`; a token registered with another project cannot be used.
 
-## 2. Push notification credentials
+The notification icon, its colour and background delivery are in the `expo-notifications` entry of
+`app.json`. They are compiled in. The Android channel id is `default` in both
+`lib/notifications-setup.ts` and the API.
 
-The app uses Expo Push Tokens and the Expo Push Service. Signing alone is not
-enough.
+### Android: FCM v1
 
-### EAS project ID
+1. In the organisation's Firebase project, register the package `com.hackudc.os`.
+2. Download `google-services.json`. It is not the Play service account JSON.
+   - On your machine, put it in `apps/mobile/`, where it is ignored by git. Without it a debug build
+     works and gets no push.
+   - For EAS, upload it once per environment, and again when it changes:
 
-Confirm `expo.extra.eas.projectId` is the UUID returned by `eas project:info`.
-Without correct project attribution, token generation/ownership can be wrong.
+     ```sh
+     pnpm dlx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file \
+       --value ./google-services.json --environment production --visibility sensitive
+     ```
 
-### Native notification configuration
+   EAS injects it only in build profiles that declare the matching `environment`.
+3. Create a service account key with the Firebase Messaging role and upload it with
+   `eas credentials`, under Push Notifications.
 
-Add the notifications config plugin and a purpose-built Android status icon
-before the release prebuild. Keep the channel ID aligned with the channel
-created by `lib/notifications-setup.ts` and used by server messages:
+Do not use another Firebase project as a workaround: the build installs over the real app and stops
+receiving push.
 
-```json
-[
-  "expo-notifications",
-  {
-    "icon": "./assets/images/notification-icon.png",
-    "color": "#000000",
-    "defaultChannel": "default"
-  }
-]
-```
+### iOS: APNs
 
-The icon must be an all-white 96×96 PNG with transparency; Android applies the
-configured tint at display time. Configuration is compiled into the native
-binary, so regenerate/rebuild after changing it. Confirm the final channel ID
-and color rather than copying the example blindly. See Expo's SDK 57
-[`expo-notifications` configuration](https://docs.expo.dev/versions/v57.0.0/sdk/notifications/).
+Set a Push Notifications key for the team with `eas credentials --platform ios`. APNs keys do not
+expire, and Apple limits how many a team can have.
 
-### Android / FCM v1
+### iOS Live Activities (#966)
 
-1. Create/select the Firebase project owned by the organization.
-2. Register an Android app whose package exactly matches `android.package`.
-3. Download `google-services.json` into `apps/mobile/google-services.json`
-   when local push notifications are needed. It contains a Google API key and
-   is gitignored; each dev machine that needs FCM must fetch it from the
-   Firebase console separately. `app.config.ts` resolves
-   `android.googleServicesFile` from the `GOOGLE_SERVICES_JSON` env var when
-   set, falling back to the local file otherwise — EAS cloud builds never
-   have the gitignored file, so they read it from an EAS environment file
-   variable instead. Upload it once per environment used by `eas.json`
-   (`development`, `preview`, `production`):
+Prebuild generates a second target, `ExpoWidgetsTarget`, with id `com.hackudc.os.ExpoWidgetsTarget`
+(`com.hackudc.os.debug.ExpoWidgetsTarget` in a debug build).
 
-   ```sh
-   cd apps/mobile
-   pnpm dlx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file \
-     --value ./google-services.json --environment production \
-     --visibility sensitive
-   ```
+1. Create the App Group `group.com.hackudc.os` and enable it on the App ID and on both extension ids.
+2. Let `eas credentials` or the next build create the extension's profile. Without it the build fails
+   when signing.
+3. Give the API an APNs token key (`.p8`, key id, team id). Expo's push service cannot send Live
+   Activity pushes. Variables: [Live Activities](../features/live-activities.md) and
+   [env vars](../operations/env-vars.md).
 
-   Re-run for `preview` and `development`, and again whenever the file is
-   rotated. Each `build` profile in `eas.json` must declare a matching
-   `"environment"` key or EAS never injects the variable.
-4. Create a dedicated service-account key with the required Firebase Messaging
-   role.
-5. Run `eas credentials`, choose Android and the production profile, then
-   upload the FCM v1 service-account key under Push Notifications.
-6. Ensure the Firebase project number/sender matches the app configuration.
+### Check delivery
 
-### Rebuilding without Firebase credentials
+On a physical device with a signed build, sign in and allow notifications, then check that the token
+reaches `POST /api/me/push-tokens`. An Expo receipt of `ok` means that Apple or Google accepted the
+message, not that the phone showed it.
 
-`google-services.json` is required for Android FCM builds and is intentionally
-not stored in Git. Local development builds may omit it when push
-notifications are not being tested; the file is different from the Google
-Play service-account JSON.
+## Wallet passes
 
-Anyone rebuilding the APK needs access to the organization’s Firebase
-configuration and EAS FCM credentials. Without them, the build may fail; if it
-succeeds, the rebuilt app will not receive Android push notifications.
-Existing installations are not affected, but replacing one with that APK will
-lose notification delivery.
-
-Do not use a new Firebase project or package as a workaround. Get the correct
-file or EAS environment access from the release owner, then test the APK on a
-physical Android device before sharing it.
-
-Follow Expo's current
-[FCM v1 credential procedure](https://docs.expo.dev/push-notifications/fcm-credentials/).
-
-### iOS / APNs
-
-Run `eas credentials --platform ios` and configure a Push Notifications key for
-the correct Apple team. Ensure the App ID has Push Notifications enabled and
-regenerate the provisioning profile after capability changes.
-
-### iOS Live Activities widget extension (#966)
-
-`expo-widgets` (configured in `app.json`) generates a second target during
-prebuild, `ExpoWidgetsTarget`, with bundle ID
-`com.hackudc.os.ExpoWidgetsTarget` (`com.hackudc.os.debug.ExpoWidgetsTarget`
-for `APP_VARIANT=development`). It renders the queue and staff Live
-Activities. One-time Apple/EAS setup per team:
-
-1. In Certificates, Identifiers & Profiles, create the App Group
-   `group.com.hackudc.os` and enable **App Groups** (with that group) on the
-   app ID and on both widget extension IDs. The app ID also keeps Push
-   Notifications enabled; Live Activity pushes reuse that capability.
-2. Run `eas credentials --platform ios` (or let the next `eas build` do it):
-   EAS reads the `appExtensions` entry the plugin writes into
-   `extra.eas.build.experimental.ios` and creates a provisioning profile for
-   the extension as well as the app. Regenerate both profiles after any
-   capability change.
-3. The server side needs an APNs **token-auth key** (`.p8`, key ID, team ID)
-   to send ActivityKit pushes directly to APNs (Expo's push service does not
-   send `liveactivity` pushes). Store it in the deployment secret manager;
-   the variables are listed in [`live-activities.md`](../features/live-activities.md)
-   and [`env-vars.md`](../operations/env-vars.md).
-
-A build without the extension profile fails at signing, not at runtime.
-Push-to-start needs iOS 17.2+; older devices still get locally started
-activities while the app is open.
-
-### Test delivery
-
-Use a production-like signed build on a physical device (or supported modern
-simulator), sign in, allow notifications, and confirm the token reaches
-`POST /api/me/push-tokens`. Then test:
-
-- foreground banner/sound;
-- background delivery;
-- terminated-app tap routing;
-- Android notification channel behavior;
-- queue pre-call and call notifications;
-- token reassignment after sign-out/account switch;
-- server cleanup after `DeviceNotRegistered`;
-- delivery receipts, remembering that an Expo receipt `ok` means APNs/FCM
-  accepted the message, not that a human device displayed it.
-
-## 3. Apple Wallet certificates are separate
-
-The app's Apple signing/APNs credentials do not configure Apple Wallet passes.
-H28 also needs the backend Pass Type ID, Pass Type certificate/private key,
-Apple team ID, WWDR certificate, and APNs environment described in
-[`env-vars.md`](../operations/env-vars.md) and [`deploy/README.md`](../../deploy/README.md).
-
-Validate on a real iPhone:
-
-- authenticated `.pkpass` download opens the Wallet add sheet;
-- ticket and badge pass fields/QRs are correct;
-- badge rotation voids the old pass;
-- Wallet receives the pass update through Apple's PassKit web service/APNs
-  path;
-- a replacement badge pass can be issued after rotation.
-
-Treat Wallet private keys and certificates as backend secrets. They must never
-appear in the mobile bundle or EAS `EXPO_PUBLIC_*` values.
+Passes are signed by the API with its own Pass Type ID certificate and key (H28). None of the
+credentials above apply to them: see [env vars](../operations/env-vars.md) and
+[deploy/README.md](../../deploy/README.md).

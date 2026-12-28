@@ -1,57 +1,55 @@
-# Question-owned libraries (H11/H16/H53)
+# Question libraries and shared catalogs (H11, H16, H53)
 
-A `library` field in the dynamic application or project form owns an independent
-catalog. Its opaque `library_id` is assigned transactionally when the form is
-saved. The same question editor manages the catalog; it never appears in the
-general event Libraries settings. Duplicating a question starts an independent,
-empty library. Changing its label or key preserves ownership.
+A question of type `library` in an application or project form has its own list of values,
+such as technologies. People pick from it and add missing values. This document covers those
+lists, and the merging and duplicate suggestions they share with universities, degrees and
+help desk categories.
+
+Code: `apps/api/src/modules/form-libraries/`, `apps/api/src/lib/catalog-merge.ts` and
+`apps/api/src/lib/catalog-duplicates.ts`.
+
+## Ownership
+
+The library belongs to the question. Its `library_id` is assigned when the form is saved, and
+its values are edited in the question editor, not in the general Libraries. Duplicating a
+question starts an empty library. Changing the question's label or key keeps it.
 
 ## Answers and proposals
 
-Answers are arrays of catalog names. Keeping names in saved answers allows
-submitted versions to remain readable after a catalog is retired. There is
-no limit on how many values a participant may propose or select. Each name is
-normalized for whitespace and bounded to 200 characters; equivalent names within
-a catalog share a case-insensitive unique index. Proposal requests lock the
-catalog row, making concurrent duplicate proposals converge on one entry.
+- Answers store the names, so a submitted response can still be read after a value or the
+  whole library is gone.
+- `POST /api/form-libraries/:id/proposals` adds a value of up to 200 characters. Two names
+  that only differ in case or spaces are the same value, and concurrent proposals of one end
+  in a single row. There is no limit on how many a person adds or picks.
+- Submitting a form and saving a project check the picks against the live library. If the
+  library was removed, its question is left out of drafts and of that check, so a required
+  one cannot block a draft.
 
-Authenticated clients read `/api/form-libraries/:id` and propose via
-`POST /api/form-libraries/:id/proposals`. Catalog entries respect the caller's
-fixture boundary. The web uses the shared multi-select with inline creation;
-the native client uses a searchable checklist with an add action. Saving project
-answers and submitting either form validates live catalog selections. Historical
-answers remain readable if their original library has since been removed. Retired
-library questions are omitted from editable application drafts and submit-time
-validation so a deleted required catalog cannot strand an existing draft.
-Stored immutable form versions remain unchanged.
+## Editing the values
 
-## Curation
+`GET` and `POST …/libraries/:id/manage`, under `/api/projects/form` (project editing) or
+`/api/applications/:applicationId` (application management), list the values with their
+`usage` and change them. Renames, deletions and a merge go in one request and one
+transaction, with one audit row.
 
-The expanded question editor shows its values with their usage, editable names,
-search and bulk selection. Save values submits all edited names together. Unsaved
-catalog names are guarded when switching questions or navigating away; save the
-values before saving the form definition. Merging or deleting other values keeps the
-unsaved names. Selected values can be deleted or merged with the shared
-[merge flow](#merging-values). Merge rewrites working answers and removes duplicates;
-deletion removes the value from working answers. Submitted project snapshots,
-submitted application responses and working project answers from closed editions
-retain the original names.
+- Deleting a value removes it from drafts and from the projects of editions that are not
+  closed. Submitted responses, submission snapshots and closed editions keep the name.
+- The web saves the values apart from the form. Save them first; leaving with unsaved names
+  asks for confirmation.
 
-`GET /api/projects/form/libraries/:id/manage` and
-`GET /api/applications/:applicationId/libraries/:id/manage` list the values with
-their `usage`; `POST` on the same paths curates them. The project ones require
-project editing; the application ones require application management and verify
-ownership by that application. Each batch locks the catalog and entries, updates
-answers and writes one audit entry in the same transaction. Mutations use the
-existing idempotency guard. No separate global catalog capability or general event
-library configuration is introduced.
+### Removing a library
+
+Removing the question or changing its type deletes the library and its values. The form save
+must list it in `library_deletions`, or the API answers 409, so a stale client cannot destroy
+it unnoticed. The editor asks for confirmation first. The answers of drafts and of projects
+in editions that are not closed lose that key; stored form versions and submitted answers
+keep it.
 
 ## Merging values
 
-Universities, degrees (H12), help desk categories (H61) and question libraries share
-one flow, `MergeDialog` (`/design-system?view=merge-dialog`): pick two or more rows and
-Merge, or "Merge with…" on one row. The person chooses which value stays; the most used
-comes chosen.
+Universities, degrees (H12), help desk categories (H61) and question libraries share one
+flow, `MergeDialog` (`/design-system?view=merge-dialog`): pick two or more rows and Merge, or
+"Merge with…" on one row. The person chooses which value stays; the most used comes chosen.
 
 `usage` is what a merge moves away from a value, so the number in the dialog is the
 number of answers that change:
@@ -67,25 +65,23 @@ An answer that already has the value that stays keeps it once.
 
 `POST /api/universities/:id/merge`, `/api/degrees/:id/merge` and
 `/api/helpdesk/topics/:id/merge` take `{ sourceIds }` and keep `:id`; the question
-libraries take `merge: { sourceIds, targetId }` in `manage`. All of them run in one
-transaction, lock the values and then the answers by id, write one audit entry and
-accept an idempotency key. `library_merge_target_selected` (400) means that the value
-that stays is among the sources; `library_value_not_found` (404) that one of them was
-deleted or merged meanwhile. Neither changes anything.
+libraries take `merge: { sourceIds, targetId }` in `manage`. Each merge runs in one
+transaction, locks the values and then the answers by id, writes one audit row and accepts
+an idempotency key. `library_merge_target_selected` (400) means that the value that stays is
+among the sources, and `library_value_not_found` (404) that one was deleted or merged
+meanwhile. Neither changes anything.
 
 ## Suggested duplicates
 
-The four libraries that merge also suggest which values look like the same one (#1866).
-A line between the toolbar and the values says how many groups there are; Review opens
-`MergeDialog` with each group. A value can be taken out of the group before merging, and
-"Not duplicates" stops suggesting it. A suggestion never merges by itself.
+The same libraries suggest which values look like the same one (#1866). A line above the
+values says how many groups there are, and Review opens `MergeDialog` with each. A value can
+be taken out of the group before merging, and "Not duplicates" stops suggesting it. Nothing
+merges by itself.
 
 `GET <library>/duplicates` returns `groups` of ids and `POST <library>/duplicates/dismiss`
 takes `{ ids }`, where `<library>` is `/api/universities`, `/api/degrees`,
 `/api/helpdesk/topics` or the `manage` path of a question. Both need the capability that
-merges in that library (`registerDuplicateRoutes`, `apps/api/src/lib/catalog-duplicates.ts`).
-The catalog and its dismissals are read once each and compared in memory
-(`apps/api/src/lib/duplicate-names.ts`).
+merges in that library.
 
 | Two names look the same when | Example |
 | --- | --- |
@@ -95,33 +91,11 @@ The catalog and its dismissals are read once each and compared in memory
 | One is the initials of the other, with or without its joining words | "UDC"; "USC" |
 
 The first letter of a word, its numbers and symbols such as `+` and `#` always count, so
-"Valencia" and "Palencia", or "C" and "C++", are never suggested. Initials that can stand
-for several names are suggested once with each of them.
+"Valencia" and "Palencia", or "C" and "C++", are never suggested. Initials that can stand for
+several names are suggested once with each.
 
-A dismissal is shared by every organiser. It is stored
-as pairs in `library_duplicate_dismissals`: no group contains two values that someone said
-are different, but a new value can still be suggested with either. Values that are deleted
-or merged take their pairs with them (a trigger on each table). Dismissing a value that no
-longer exists answers 404 `library_value_not_found` and changes nothing.
-
-## Destructive lifecycle
-
-Removing a saved library field, or changing its type, opens a destructive
-confirmation explaining that saving will delete the entire catalog and its
-values. The subsequent form save carries the confirmed UUIDs in
-`library_deletions`. The server rejects unacknowledged catalog removal, so a
-stale or alternative client cannot silently destroy it. Canceling the dialog
-leaves the field intact; leaving without saving does not delete database rows.
-
-Form saving locks the owner and synchronizes its libraries in the same transaction
-as the immutable form version and audit. Removing a catalog clears its working
-answer keys in writable editions and deletes its child
-rows through `ON DELETE CASCADE`. Deleting an application also cascades its
-catalogs and values. Historical JSON form versions and submission answers are
-purposeful history, not live catalog rows. Migration `0307_field_libraries.sql`
-adds the two owner/value tables; it does not seed questions or technologies.
-
-The shared catalog read/proposal routes appear under `form-libraries` in
-Swagger. Owner-scoped management routes stay grouped under applications or
-projects. The generated `apps/api/db/schema.dbml` includes both catalog tables
-and their cascading ownership relationships.
+A dismissal counts for every organizer. It is stored as pairs in
+`library_duplicate_dismissals`: no group contains two values that someone said are different,
+but a new value can still be suggested with either. A value that is deleted or merged takes
+its pairs with it. Dismissing one that no longer exists answers 404
+`library_value_not_found`.

@@ -187,7 +187,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   const access = {
     authenticated: { kind: "authenticated" } as const,
     publicContent: { kind: "public", anonymousCategory: "public-content" } as const,
-    // Device protocol: passes of any edition keep refreshing (multi-edition plan).
+    // Device protocol: passes of any edition keep refreshing (docs/features/editions.md).
     applePasskit: {
       kind: "token",
       policy: "apple-passkit-web-service",
