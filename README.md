@@ -162,23 +162,26 @@ message arrive in Mailpit.
 
 ### Create the first administrator
 
-`system:superadmin` holds every capability and can only be managed from the
-command line, never through the HTTP API (H8). Run these with `DATABASE_URL`
-pointing at the target database:
-
 ```sh
 pnpm --filter @hackos/api superadmin:create \
   --email admin@example.com --password 'choose-a-local-password' \
-  --name Local --surname Admin                                      # new account
-pnpm --filter @hackos/api superadmin:grant --email admin@example.com   # existing account
+  --name Local --surname Admin
+```
+
+Sign in at <http://localhost:3001/login> with that email and password. This
+account has every permission, and it can only be managed from the command line
+(H8). The other commands need the address of the database:
+
+```sh
+export DATABASE_URL=postgres://hackos:hackos@localhost:5433/hackos
 pnpm --filter @hackos/api superadmin:list
+pnpm --filter @hackos/api superadmin:grant --email admin@example.com    # an account that already exists
 pnpm --filter @hackos/api superadmin:revoke --email admin@example.com
 ```
 
-Creating or granting refuses to add a second superadmin unless you pass
-`--allow-existing-admin`, and revoking refuses to remove the last one. Every
-change is written to the audit log. On a deployed host use
-`/opt/hackos/services.sh <environment> superadmin`
+Creating or granting a second administrator needs `--allow-existing-admin`, and
+the last one cannot be removed. Every change is written to the audit log. On a
+server, use `/opt/hackos/services.sh <environment> superadmin`
 ([`deploy/README.md`](deploy/README.md)).
 
 ### Demo data
