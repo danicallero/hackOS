@@ -1,6 +1,7 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import type { JudgingWish, JudgingWishState } from "@hackos/shared/judging-wish";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
+import { projectPrizes } from "@hackos/shared/project-prizes";
 import {
   formatEta,
   formatEtaMinutes,
@@ -254,11 +255,22 @@ export function queuePlaceOf(
   };
 }
 
-/** In the order of the project's challenges: the order must not tell the places either (H60). */
-export function winsOf(project: Pick<NativeProject, "winners" | "challenges">) {
-  const order = project.challenges.map((challenge) => challenge.id);
-  const at = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
-  return [...(project.winners ?? [])].sort((a, b) => at(a.challengeId) - at(b.challengeId));
+/** H18, H60: the words for each prize, and for what else a winner entered. */
+export function prizeWords(
+  project: Pick<NativeProject, "winners" | "challenges">,
+  t: (key: MessageKey, vars?: Record<string, string>) => string,
+) {
+  const { won, others } = projectPrizes(project);
+  return {
+    won,
+    prizes: won.map(({ challengeTitle }) =>
+      challengeTitle ? t("projectWinnerOf", { challenge: challengeTitle }) : t("projectWinner"),
+    ),
+    entered:
+      won.length > 0 && others.length > 0
+        ? t("projectAlsoEntered", { challenges: others.map((item) => item.title).join(", ") })
+        : undefined,
+  };
 }
 
 export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {

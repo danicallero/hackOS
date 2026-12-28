@@ -20,7 +20,11 @@ vi.mock("@/lib/api", async (original) => ({
 }));
 vi.mock("@/lib/i18n", async (original) => ({
   ...(await original<typeof import("@/lib/i18n")>()),
-  useLocale: () => ({ language: mocks.language, t: (key: string) => key }),
+  useLocale: () => ({
+    language: mocks.language,
+    t: (key: string, vars?: { challenge?: string }) =>
+      vars?.challenge ? `${key}(${vars.challenge})` : key,
+  }),
 }));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ me: null, status: "unauthenticated" }),
@@ -167,6 +171,7 @@ describe("public landing (H49)", () => {
       id,
       name: `Project ${id}`,
       description: "Summary",
+      challenges: [],
       winners,
     });
     const winner = project(9, [{ challengeId: 1, rank: 1, challengeTitle: "Best AI" }]);
@@ -179,7 +184,9 @@ describe("public landing (H49)", () => {
       expect(headings()).toEqual(["projects"]);
       expect(links()).toContain("/gallery/9");
       expect(links()).not.toContain("/gallery/1");
-      expect(container.querySelector("#projects")?.textContent).toContain("ProjectWinner, Best AI");
+      expect(container.querySelector("#projects")?.textContent).toContain(
+        "projectWinnerOf(Best AI)",
+      );
       expect(container.querySelector('#projects a[href="/gallery"]')).not.toBeNull();
     });
 

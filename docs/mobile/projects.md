@@ -110,10 +110,11 @@ place as a 44pt tile (`QueuePlaceTile`) and join `/api/queue/me` by challenge id
 
 A published winner (H60) is gold everywhere (`StateTone` `gold`), the same gold for every prize, and no
 screen tells the place, not even to a screen reader or by the order: winners keep the order of the
-gallery, and prizes the order of the project's challenges (`winsOf`). There is one badge
-(`components/winner-medal.tsx`), the same in light and dark: `WinnerBadge` with its word, or
-`WinnerMedal`, only the mark, where the word does not fit. A winner's thumb wears a gold frame and the
-medal instead of the capsule, its line names the challenges it won, and its page opens with one plaque
+gallery, and prizes the order of the project's challenges (`projectPrizes`, `@hackos/shared/project-prizes`). The seal is the web's too
+(`@hackos/shared/winner-medal`), the same in light and dark: `WinnerBadge` with its word, `PrizeLine`
+beside a prize, or `WinnerMedal`, only the mark, where the word does not fit. A row has one line for each
+prize, "Winner of" its challenge, and a quiet one with what else the project entered (`prizeWords`); its
+thumb is the same as any other's. Its page opens with one plaque
 per challenge (`WinnerPlaques`). The gallery starts with the `WinnerCard` shelf. Light crosses the gold
 once as it appears, never with Reduce Motion.
 

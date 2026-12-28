@@ -32,13 +32,13 @@ import {
   type NativeProject,
   type ProjectInvite,
   type ProjectQueueEntry,
+  prizeWords,
   projectStateOf,
   queueBriefFor,
   queueEntryOf,
   queuePlaceOf,
   queueStatusOf,
   settleProjectDrafts,
-  winsOf,
 } from "@/lib/projects";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useQueueChanges } from "@/lib/use-queue-changes";
@@ -172,8 +172,8 @@ export function MyProjectsScreen() {
 
   function rowFor(project: NativeProject) {
     const state = projectStateOf(project);
-    const wins = winsOf(project);
-    const won = wins.length > 0;
+    const { prizes, entered } = prizeWords(project, t);
+    const won = prizes.length > 0;
     const company = project.challenges[0] ? companies.get(project.challenges[0].id) : null;
     const leading = (
       <ProjectThumb
@@ -186,7 +186,6 @@ export function MyProjectsScreen() {
             ? undefined
             : { label: t(state.shortKey), tone: state.tone }
         }
-        won={won}
       />
     );
     // H38: until the judging starts there is no place, so the challenge stays with the others.
@@ -210,11 +209,18 @@ export function MyProjectsScreen() {
     const queued = new Set(
       project.challenges.filter((challenge) => queueEntryOf(mine, project.id, challenge)),
     );
-    const titles = won
-      ? wins.map((item) => item.challengeTitle)
-      : project.challenges.filter((item) => !queued.has(item)).map((item) => item.title);
-    const subtitle = titles?.filter(Boolean).join(", ") || undefined;
-    return { subtitle, leading, queues, state: t(state.key), won };
+    const titles = project.challenges
+      .filter((item) => !queued.has(item))
+      .map((item) => item.title)
+      .join(", ");
+    return {
+      subtitle: won ? entered : titles || undefined,
+      leading,
+      queues,
+      // A prize already says it, with its challenge.
+      state: won ? undefined : t(state.key),
+      prizes,
+    };
   }
   return (
     <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -278,7 +284,7 @@ export function MyProjectsScreen() {
                   leading={row.leading}
                   queues={row.queues}
                   label={row.state}
-                  subtitleTone={row.won ? "gold" : undefined}
+                  prizes={row.prizes}
                   subtitle={row.subtitle}
                   onPress={() => router.push(`/projects/${project.id}`)}
                 />

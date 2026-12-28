@@ -1,5 +1,6 @@
+import { WINNER_GOLD as GOLD, WINNER_MEDAL } from "@hackos/shared/winner-medal";
 import { type ReactNode, useEffect, useId } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { type ColorValue, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -11,26 +12,7 @@ import Animated, {
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { useLocale } from "@/lib/i18n";
 import { radius as corner, space, type } from "@/theme";
-import { GOLD } from "@/theme/metals";
-
-const VIEW = 100;
-const CENTRE = VIEW / 2;
-const LOBES = 14;
-const EDGE = Array.from({ length: LOBES * 10 }, (_, step) => {
-  const angle = (step / (LOBES * 10)) * Math.PI * 2;
-  const reach = 45.5 + 2.5 * Math.cos(angle * LOBES);
-  const x = CENTRE + reach * Math.cos(angle);
-  const y = CENTRE + reach * Math.sin(angle);
-  return `${step ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
-}).join("");
-
-const STAR = Array.from({ length: 10 }, (_, step) => {
-  const angle = (step / 10) * Math.PI * 2 - Math.PI / 2;
-  const reach = step % 2 ? 10 : 21;
-  const x = CENTRE + reach * Math.cos(angle);
-  const y = CENTRE + reach * Math.sin(angle);
-  return `${step ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
-}).join("");
+import { zIndex } from "@/theme/tokens";
 
 /** H60: a published winner, where the word does not fit. It never tells the place. */
 export function WinnerMedal({ size }: { size: number }) {
@@ -44,7 +26,7 @@ export function WinnerMedal({ size }: { size: number }) {
       <Svg
         width={size}
         height={size}
-        viewBox={`0 0 ${VIEW} ${VIEW}`}
+        viewBox={`0 0 ${WINNER_MEDAL.view} ${WINNER_MEDAL.view}`}
         style={StyleSheet.absoluteFill}
       >
         <Defs>
@@ -58,19 +40,24 @@ export function WinnerMedal({ size }: { size: number }) {
             <Stop offset="1" stopColor={GOLD.base} />
           </LinearGradient>
         </Defs>
-        <Path d={`${EDGE}Z`} fill={`url(#${id}-rim)`} />
-        <Circle cx={CENTRE} cy={CENTRE} r={34} fill={`url(#${id}-face)`} />
+        <Path d={WINNER_MEDAL.edge} fill={`url(#${id}-rim)`} />
         <Circle
-          cx={CENTRE}
-          cy={CENTRE}
-          r={34}
+          cx={WINNER_MEDAL.centre}
+          cy={WINNER_MEDAL.centre}
+          r={WINNER_MEDAL.face}
+          fill={`url(#${id}-face)`}
+        />
+        <Circle
+          cx={WINNER_MEDAL.centre}
+          cy={WINNER_MEDAL.centre}
+          r={WINNER_MEDAL.face}
           fill="none"
           stroke={GOLD.deep}
           strokeOpacity={0.55}
           strokeWidth={2}
         />
         <Path
-          d={`${STAR}Z`}
+          d={WINNER_MEDAL.star}
           fill={GOLD.ink}
           stroke={GOLD.ink}
           strokeLinejoin="round"
@@ -81,25 +68,40 @@ export function WinnerMedal({ size }: { size: number }) {
   );
 }
 
-/** H60: the same mark with its word. */
+/** As wide as the symbol of the quiet line under it. */
+const LINE_MEDAL = 18;
+
+/** H60: one prize inside a list or a card, where a capsule for each would weigh too much. */
+export function PrizeLine({ color, children }: { color: ColorValue; children: string }) {
+  return (
+    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+      <WinnerMedal size={LINE_MEDAL} />
+      <Text style={[type.subhead, { color, flex: 1, fontWeight: "600" }]}>{children}</Text>
+    </View>
+  );
+}
+
+const SEAL = 36;
+
+/** H60: the same mark with its word. The seal rides over the end of a pale capsule, never gold on gold. */
 export function WinnerBadge() {
   const { t } = useLocale();
   return (
-    <View
-      style={{
-        alignItems: "center",
-        alignSelf: "flex-start",
-        borderRadius: corner.full,
-        experimental_backgroundImage: `linear-gradient(135deg, ${GOLD.light} 0%, ${GOLD.base} 100%)`,
-        flexDirection: "row",
-        gap: space.xs,
-        paddingLeft: space.xs,
-        paddingRight: space.md,
-        paddingVertical: space.xs,
-      }}
-    >
-      <WinnerMedal size={28} />
-      <Text style={[type.headline, { color: GOLD.ink }]}>{t("projectWinner")}</Text>
+    <View style={{ alignItems: "center", alignSelf: "flex-start", flexDirection: "row" }}>
+      <View style={{ marginRight: -SEAL / 2, zIndex: zIndex.raised }}>
+        <WinnerMedal size={SEAL} />
+      </View>
+      <View
+        style={{
+          backgroundColor: GOLD.light,
+          borderRadius: corner.full,
+          paddingLeft: SEAL / 2 + space.xs,
+          paddingRight: space.md,
+          paddingVertical: space.xxs,
+        }}
+      >
+        <Text style={[type.headline, { color: GOLD.ink }]}>{t("projectWinner")}</Text>
+      </View>
     </View>
   );
 }

@@ -13,7 +13,7 @@ import { SideBleed } from "@/components/side-bleed";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
-import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
+import { PrizeLine } from "@/components/winner-medal";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
@@ -305,10 +305,6 @@ export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) 
   );
 }
 
-const WIN_FRAME = 3;
-const WIN_MEDAL = 32;
-const WIN_MEDAL_DROP = 6;
-
 /** Fixed by `pickProjectFace` so every list shows the same face. */
 export function ProjectThumb({
   name,
@@ -317,7 +313,6 @@ export function ProjectThumb({
   sponsor,
   size = PROJECT_TILE,
   badge,
-  won = false,
 }: {
   name: string;
   challengeTitle?: string;
@@ -325,31 +320,9 @@ export function ProjectThumb({
   sponsor?: { logoUrl: string | null; logoNegativeUrl?: string | null } | null;
   size?: number;
   badge?: { label: string; tone: StateTone };
-  /** H60: a winner wears its medal instead of a capsule. */
-  won?: boolean;
 }) {
   const uri = firstPhotoUri(files);
   const face = pickProjectFace(uri, sponsor?.logoUrl);
-  if (won) {
-    const inner = size - WIN_FRAME * 2;
-    return (
-      <View style={{ height: size, marginBottom: WIN_MEDAL_DROP, width: size }}>
-        <GoldFrame width={size} height={size} radius={radius.control} thickness={WIN_FRAME}>
-          {face === "logo" && sponsor ? (
-            <Logo profile={sponsor} size={inner} flat />
-          ) : (
-            <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={inner} />
-          )}
-        </GoldFrame>
-        <View
-          pointerEvents="none"
-          style={{ bottom: -WIN_MEDAL_DROP, position: "absolute", right: -WIN_MEDAL_DROP }}
-        >
-          <WinnerMedal size={WIN_MEDAL} />
-        </View>
-      </View>
-    );
-  }
   return (
     <Badged badge={badge} size={size}>
       {face === "logo" && sponsor ? (
@@ -410,22 +383,21 @@ function MetaSegments({ segments }: { segments: MetaSegment[] }) {
 function QuietLine({
   icon,
   text,
-  tone,
+  lines = 1,
 }: {
   icon: SymbolViewProps["name"];
   text: string;
-  tone?: StateTone;
+  lines?: number;
 }) {
-  const ink = useInk();
-  const color = tone ? toneTextColor(tone) : ink.secondaryLabel;
+  const color = useInk().secondaryLabel;
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
       <SymbolView name={icon} size={18} tintColor={color} accessible={false} />
       <Text
-        numberOfLines={stacked ? undefined : 1}
+        numberOfLines={stacked ? undefined : lines}
         ellipsizeMode="tail"
-        style={[type.subhead, { color, flex: 1, fontWeight: tone ? "600" : "400" }]}
+        style={[type.subhead, { color, flex: 1 }]}
       >
         {text}
       </Text>
@@ -440,7 +412,7 @@ export function ProjectRow({
   titleLines = 1,
   queues = [],
   subtitle,
-  subtitleTone,
+  prizes = [],
   label,
   onPress,
 }: {
@@ -451,14 +423,15 @@ export function ProjectRow({
   queues?: { id: number; title: string; label: string; place: QueuePlace }[];
   /** Said, not drawn: what the picture shows. */
   label?: string;
-  /** Gold for a prize won (H60). */
-  subtitleTone?: StateTone;
+  /** H60: the challenge of each prize, one line for each. */
+  prizes?: string[];
   /** A name written by a person may run to two lines. */
   titleLines?: number;
   onPress: () => void;
 }) {
   const ink = useInk();
-  const projectAnatomy = subtitle !== undefined || (leading !== undefined && meta.length === 0);
+  const projectAnatomy =
+    subtitle !== undefined || prizes.length > 0 || (leading !== undefined && meta.length === 0);
   return (
     <PressableFeedback
       feedback="row"
@@ -467,6 +440,7 @@ export function ProjectRow({
       accessibilityLabel={[
         name,
         label,
+        ...prizes,
         subtitle,
         ...meta.map((segment) => segment.text),
         ...queues.map((queue) => `${queue.title}, ${queue.label}`),
@@ -490,7 +464,14 @@ export function ProjectRow({
         {queues.map((queue) => (
           <QueuePlaceLine key={queue.id} place={queue.place} title={queue.title} />
         ))}
-        {subtitle ? <QuietLine icon="trophy" text={subtitle} tone={subtitleTone} /> : null}
+        {prizes.map((prize) => (
+          <PrizeLine key={prize} color={colors.onGoldSurface}>
+            {prize}
+          </PrizeLine>
+        ))}
+        {subtitle ? (
+          <QuietLine icon="trophy" text={subtitle} lines={prizes.length ? 2 : 1} />
+        ) : null}
         {meta.length ? <MetaSegments segments={meta} /> : null}
       </View>
     </PressableFeedback>

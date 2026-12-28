@@ -225,7 +225,7 @@ it("no new colour hides from the check (H55)", () => {
     "components/presence-management.tsx": 1,
     "components/profile-page.tsx": 6,
     "components/project-cover.tsx": 1,
-    "components/project-ui.tsx": 6,
+    "components/project-ui.tsx": 5,
     "components/queue-place.tsx": 5,
     "components/queue-row.tsx": 2,
     "components/reveal-overlay.tsx": 1,
