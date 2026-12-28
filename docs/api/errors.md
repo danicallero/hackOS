@@ -77,7 +77,8 @@ code when there is no reason.
 | `brand_file_unsupported` | 400 | The bytes are not a PNG or an SVG that can be read (#2138) |
 | `brand_file_reaches_out` | 400 | The SVG loads something from outside it, or has styles that could (#2138) |
 | `brand_file_proportions` / `brand_file_too_small` | 400 | The drawing does not have the proportions of its slot / is a PNG smaller than it. `details.width` and `details.height` are the slot's (#2138) |
-| `brand_colors_unreadable` | 400 | A text would have too little contrast in these colors. `details.pairs` lists each text with the color behind it (#2138) |
+| `brand_colors_unreadable` | 400 | A text would have too little contrast in these colors. `details.pairs` lists each text with the color behind it; `beacon` is the fixed light of the beacon (#2138) |
+| `brand_dark_too_light` | 400 | `dark` is not darker than the colors in `details.colors` (#2138) |
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420) |
 | `campaign_render_not_configured` | 503 | This deployment has no render worker; `details.missing` names the variables (#1420) |
 | `campaign_render_invalid` | 400 | The version cannot be drawn as it is; `details.problems` lists each problem by language and field or image (#1420) |

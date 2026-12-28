@@ -6,6 +6,7 @@ import {
   type BrandColor,
   type BrandColorChanges,
   type BrandColors,
+  brandColorsUnderDark,
   unreadableBrandPairs,
 } from "@hackos/shared/brand-colors";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
@@ -28,27 +29,34 @@ import { useSettingsDraft } from "./use-settings-draft";
 
 const PATH = "/api/brand/colors";
 
-const NAMES: Record<BrandColor, MessageKey> = {
+const NAMES: Record<BrandColor | "beacon", MessageKey> = {
   dark: "brandColorDark",
   light: "brandColorLight",
   sky: "brandColorSky",
   accent: "brandColorAccent",
   highlight: "brandColorHighlight",
+  beacon: "brandColorBeacon",
 };
 
-function changesOf(saved: BrandColors, draft: BrandColors): BrandColorChanges {
-  const changed = BRAND_COLORS.filter((color) => saved[color] !== draft[color]);
-  return Object.fromEntries(changed.map((color) => [color, draft[color] ?? null]));
-}
+/** Of what was edited here, what is not already saved. */
+const changesOf = (saved: BrandColors, edits: BrandColorChanges): BrandColorChanges =>
+  Object.fromEntries(
+    BRAND_COLORS.filter(
+      (color) => edits[color] !== undefined && edits[color] !== (saved[color] ?? null),
+    ).map((color) => [color, edits[color]]),
+  );
 
-const withoutColor = (colors: BrandColors, color: BrandColor): BrandColors =>
-  Object.fromEntries(Object.entries(colors).filter(([name]) => name !== color));
+const withEdits = (saved: BrandColors, edits: BrandColorChanges): BrandColors =>
+  Object.fromEntries(Object.entries({ ...saved, ...edits }).filter(([, value]) => value !== null));
+
+const isRefused = (colors: BrandColors) =>
+  brandColorsUnderDark(colors).length > 0 || unreadableBrandPairs(colors).length > 0;
 
 /** The colors of the edition that a text would not be read with, by the one that causes it. */
-function clashesOf(draft: BrandColors): Map<BrandColor, BrandColor[]> {
-  const clashes = new Map<BrandColor, BrandColor[]>();
-  for (const [text, ground] of unreadableBrandPairs(draft)) {
-    const [color, other] = draft[ground] ? [ground, text] : [text, ground];
+function clashesOf(colors: BrandColors) {
+  const clashes = new Map<string, (BrandColor | "beacon")[]>();
+  for (const [text, ground] of unreadableBrandPairs(colors)) {
+    const [color, other] = colors[ground] ? [ground, text] : [text, ground];
     clashes.set(color, [...(clashes.get(color) ?? []), other]);
   }
   return clashes;
@@ -68,16 +76,24 @@ export function BrandColorsForm({
   const resource = useServerResource(["brand", "colors"], (signal) =>
     api.get<BrandColors>(PATH, { signal }),
   );
-  const { part, draft, error, reload, update } = useSettingsDraft<BrandColors, BrandColors>({
+  const saved = resource.data ?? {};
+  // Only what is edited here: what somebody else saves meanwhile has to stay.
+  const {
+    part,
+    draft: edits,
+    error,
+    reload,
+    update,
+  } = useSettingsDraft<BrandColors, BrandColorChanges>({
     resource,
-    toDraft: (stored) => stored,
-    isSame: (a, b) => Object.keys(changesOf(a, b)).length === 0,
-    isInvalid: (colors) => unreadableBrandPairs(colors).length > 0,
-    write: (colors) => api.patch<BrandColors>(PATH, changesOf(resource.data ?? {}, colors)),
+    toDraft: () => ({}),
+    isSame: (_, changed) => Object.keys(changesOf(saved, changed)).length === 0,
+    isInvalid: (changed) => isRefused(withEdits(saved, changed)),
+    write: (changed) => api.patch<BrandColors>(PATH, changesOf(saved, changed)),
     titleKey: "brandColors",
     saveErrorKey: "couldNotSaveBrandColors",
   });
-  const { saveError, failSave, clearSaveError } = useSaveError(draft);
+  const { saveError, failSave, clearSaveError } = useSaveError(edits);
   const [, setSaveState] = useCategorySaveState(part.dirty, onDirtyChange);
 
   async function submit(event: React.FormEvent) {
@@ -98,49 +114,55 @@ export function BrandColorsForm({
     }
   }
 
-  const clashes = clashesOf(draft ?? {});
+  const colors = withEdits(saved, edits ?? {});
+  const clashes = clashesOf(colors);
+  const underDark = brandColorsUnderDark(colors);
+  const errorOf = (color: BrandColor) => {
+    const [key, others]: [MessageKey, readonly (BrandColor | "beacon")[]] =
+      color === "dark" && underDark.length > 0
+        ? ["brandColorDarkTooLight", underDark]
+        : ["brandColorUnreadable", clashes.get(color) ?? []];
+    return others.length > 0 && t(key, { names: others.map((name) => t(NAMES[name])).join(", ") });
+  };
   return (
     <>
       <form id={id} onSubmit={submit} noValidate className="min-w-0">
         <AnnotatedSection title={t("brandColors")}>
-          {draft ? (
+          {edits ? (
             <RowGroup>
-              {BRAND_COLORS.map((color) => {
-                const others = clashes.get(color)?.map((other) => t(NAMES[other]));
-                return (
-                  <FieldRow
-                    key={color}
+              {BRAND_COLORS.map((color) => (
+                <FieldRow
+                  key={color}
+                  id={`${id}-${color}`}
+                  label={t(NAMES[color])}
+                  error={errorOf(color) || undefined}
+                >
+                  <Input
                     id={`${id}-${color}`}
-                    label={t(NAMES[color])}
-                    error={others && t("brandColorUnreadable", { names: others.join(", ") })}
-                  >
-                    <Input
-                      id={`${id}-${color}`}
-                      type="color"
-                      className="w-20 p-1"
+                    type="color"
+                    className="w-20 p-1"
+                    disabled={pending}
+                    value={colors[color] ?? BRAND_COLOR_DEFAULTS[color]}
+                    onChange={(event) => {
+                      const { value } = event.target;
+                      update((current) => ({ ...current, [color]: value }));
+                    }}
+                  />
+                  {colors[color] && (
+                    <IconButton
+                      variant="ghost"
+                      label={t("brandColorReset", { name: t(NAMES[color]) })}
                       disabled={pending}
-                      value={draft[color] ?? BRAND_COLOR_DEFAULTS[color]}
-                      onChange={(event) => {
-                        const { value } = event.target;
-                        update((colors) => ({ ...colors, [color]: value }));
+                      onClick={() => {
+                        update((current) => ({ ...current, [color]: null }));
+                        document.getElementById(`${id}-${color}`)?.focus();
                       }}
-                    />
-                    {draft[color] && (
-                      <IconButton
-                        variant="ghost"
-                        label={t("brandColorReset", { name: t(NAMES[color]) })}
-                        disabled={pending}
-                        onClick={() => {
-                          update((colors) => withoutColor(colors, color));
-                          document.getElementById(`${id}-${color}`)?.focus();
-                        }}
-                      >
-                        <ArrowCounterClockwiseIcon aria-hidden="true" />
-                      </IconButton>
-                    )}
-                  </FieldRow>
-                );
-              })}
+                    >
+                      <ArrowCounterClockwiseIcon aria-hidden="true" />
+                    </IconButton>
+                  )}
+                </FieldRow>
+              ))}
             </RowGroup>
           ) : (
             <SettingsLoadState error={error} errorKey="couldNotLoadBrandColors" onRetry={reload}>

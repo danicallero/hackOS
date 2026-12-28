@@ -82,7 +82,7 @@ reach the files through `BrandStage`, which copies the ones a composition uses n
 `index.html` and records the SHA-256 of each in the result, as `brand:<slot>` for an edition's.
 
 Colors come from the edition too. A template writes `shade("red")`, never a hex value, for a color
-that follows one of the brand's five; `apps/render/src/brand/shades.ts` lists the shades and how
+that follows one of the brand's five; `packages/shared/src/brand-colors.ts` lists the shades and how
 each is made. The color of a thing, such as the metal of a medal, stays in its template. The
 command line and the lab draw with the defaults.
 

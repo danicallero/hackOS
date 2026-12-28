@@ -2,6 +2,7 @@ import {
   BRAND_COLORS,
   type BrandColorChanges,
   type BrandColors,
+  brandColorsUnderDark,
   unreadableBrandPairs,
 } from "@hackos/shared/brand-colors";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
@@ -58,6 +59,13 @@ export async function changeBrandColors(
     }
     await saveColors(client, changed);
     const after = await readBrandColors(client);
+    const underDark = brandColorsUnderDark(after);
+    if (underDark.length > 0) {
+      throw new BadRequestError("The dark color must be darker than these", {
+        code: ERROR_REASONS.BRAND_DARK_TOO_LIGHT,
+        colors: underDark,
+      });
+    }
     const pairs = unreadableBrandPairs(after);
     if (pairs.length > 0) {
       throw new BadRequestError("Texts would be hard to read in these colors", {
@@ -71,7 +79,8 @@ export async function changeBrandColors(
       entityId: "colors",
       action: "updated",
       before,
-      after,
+      // `null` for what goes back to the default: the history shows only the fields in `after`.
+      after: { ...changed, ...after },
     });
     return after;
   });

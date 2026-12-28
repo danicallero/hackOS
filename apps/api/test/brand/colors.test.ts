@@ -1,4 +1,5 @@
 import "../campaigns/env.js";
+import { type AuditFacts, auditChanges } from "@hackos/shared/audit-about";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
@@ -34,6 +35,16 @@ describe("an edition's brand colors (#2138, H53)", () => {
     const rows = await auditRows("colors", "brand_colors");
     expect(rows).toHaveLength(3);
     expect(rows[2]).toMatchObject({ action: "updated", before: both, after: { sky: "#bfe3d0" } });
+    const shown = rows.map((row) =>
+      auditChanges(row as unknown as AuditFacts).map(({ field, before, after }) => ({
+        ...{ field, before, after },
+      })),
+    );
+    expect(shown).toEqual([
+      [{ field: "accent", before: undefined, after: "#5b2a86" }],
+      [{ field: "sky", before: undefined, after: "#bfe3d0" }],
+      [{ field: "accent", before: "#5b2a86", after: null }],
+    ]);
   });
 
   it("writes nothing when nothing changes, or when the same request comes again", async () => {
@@ -51,9 +62,24 @@ describe("an edition's brand colors (#2138, H53)", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json().error.details).toEqual({
       code: "brand_colors_unreadable",
-      pairs: [["light", "accent"]],
+      pairs: [
+        ["light", "accent"],
+        ["accent", "sky"],
+      ],
     });
     expect((await read(headers)).json()).toEqual({ light: "#e4e4e4" });
+  });
+
+  it("refuses a dark color that is lighter than what is drawn under it", async () => {
+    const headers = await manager();
+    const res = await change(headers, {
+      ...{ dark: "#ffffff", light: "#101010", sky: "#1f3a5f" },
+      ...{ accent: "#ff9a80", highlight: "#6b4400" },
+    });
+    expect([res.statusCode, res.json().error.details]).toEqual([
+      ...[400, { code: "brand_dark_too_light", colors: ["light", "sky", "highlight"] }],
+    ]);
+    expect((await read(headers)).json()).toEqual({});
   });
 
   it("checks two changes at once one after the other", async () => {
