@@ -350,6 +350,9 @@ function RowDivider() {
   );
 }
 
+/** The most of the row a value may take; past it, it ellipsizes instead of squeezing the label. */
+const VALUE_SHARE = 0.6;
+
 /** `menu` wraps the trigger in the menu; `onPress` makes the label side open a page of its own. */
 export function MenuRow({
   label,
@@ -375,6 +378,7 @@ export function MenuRow({
 }) {
   const ink = useInk();
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const [rowWidth, setRowWidth] = useState(0);
   const text = (
     <>
       {rowGlyph({ icon, symbol })}
@@ -392,6 +396,8 @@ export function MenuRow({
         flexDirection: "row",
         gap: space.xxs,
         justifyContent: "flex-end",
+        // A SwiftUI menu sizes its trigger by the content alone, blind to the row's own limit.
+        maxWidth: stacked || !rowWidth ? undefined : (rowWidth - 2 * space.lg) * VALUE_SHARE,
         minHeight: MIN_TARGET,
       }}
     >
@@ -412,6 +418,7 @@ export function MenuRow({
   );
   return (
     <View
+      onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
       style={[
         ROW_STYLE,
         stacked
@@ -436,12 +443,11 @@ export function MenuRow({
         text
       )}
       {onPress && !stacked ? <RowDivider /> : null}
-      {/* The value never squeezes the label below half the row: it ellipsizes instead. */}
       <View
         style={
           stacked
             ? { alignItems: "flex-start" }
-            : { alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }
+            : { alignItems: "flex-end", flexShrink: 1, maxWidth: `${VALUE_SHARE * 100}%` }
         }
       >
         {menu(trigger)}

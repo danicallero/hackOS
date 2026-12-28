@@ -63,7 +63,7 @@ rooms), and at the row's end its channels (`components/channel-menu`) labelled w
 ("Inbox, Email, Push", or Off). Each type is a `MenuRow` (`components/native-ui.tsx`): the
 same leading inset, row height and label/subtitle styles as `ToggleRow` and `InfoRow`, and the
 channels drawn as an iOS pull-down value (body-size secondary text and an up-down chevron at the
-trailing inset, never more than half the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
+trailing inset, never more than three fifths of the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
 switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
 clears them all in one save and closes it. Android's menu closes after each choice. Changes
 apply at once and save one after another (`lib/use-optimistic-writes.ts`, also behind the
