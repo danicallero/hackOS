@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react-native";
 import { StyleSheet, View } from "react-native";
 import { Medallion } from "@/components/company-album";
 import { Logo } from "@/components/company-logo";
@@ -99,4 +100,19 @@ it.each([
   );
   const drawing = view.getByTestId("example", { includeHiddenElements: true });
   expect(StyleSheet.flatten(drawing.parent?.props.style)).toMatchObject({ opacity });
+});
+
+it("keeps the building until the logo loads, and never under it (H44)", async () => {
+  const view = await renderMobile(<Logo size={44} profile={{ logoUrl: "https://logo/a.png" }} />);
+  const standIn = () =>
+    StyleSheet.flatten(
+      view.container.queryAll(
+        (node) =>
+          StyleSheet.flatten(node.props.style)?.alignItems === "center" &&
+          node.props.pointerEvents === "none",
+      )[0].props.style,
+    ).opacity;
+  expect(standIn()).toBe(1);
+  await act(async () => art(view).props.onLoad({ nativeEvent: {} }));
+  expect(standIn()).toBe(0);
 });

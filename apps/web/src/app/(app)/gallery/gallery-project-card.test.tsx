@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NativeProject } from "@/lib/native-projects";
 import { GalleryProjectCard } from "./gallery-project-card";
 
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    t: (key: string, vars?: Record<string, string>) =>
+      vars ? `${key}(${Object.values(vars).join()})` : key,
+    language: "en",
+  }),
+}));
 vi.mock("@/components/common/user-avatar", () => ({ UserAvatar: () => <i data-avatar="" /> }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
 
@@ -102,19 +108,31 @@ describe("the lines of a gallery card (H18, H60, #1882)", () => {
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/gallery/1");
   });
 
-  it("names one challenge and counts the others", async () => {
+  it("names every challenge", async () => {
     await show({ challenges: [challenge(1), challenge(2), challenge(3)] });
-    expect(container.textContent).toContain("Challenge 1+2");
-    expect(container.textContent).not.toContain("Challenge 2");
+    expect(container.textContent).toContain("Challenge 1, Challenge 2, Challenge 3");
+    expect(container.textContent).not.toContain("projectAlsoEntered");
   });
 
-  it("puts a prize in the place of the challenges", async () => {
+  it("gives each prize its label, and tells apart what else the project entered", async () => {
     await show({
-      challenges: [challenge(1), challenge(2)],
-      winners: [{ challengeId: 2, rank: 1, challengeTitle: "Best hack" }],
+      challenges: [challenge(1), challenge(2), challenge(3)],
+      winners: [
+        { challengeId: 3, rank: 1, challengeTitle: "Third" },
+        { challengeId: 1, rank: 2, challengeTitle: "First" },
+      ],
     });
-    expect(container.textContent).toContain("projectWinner, Best hack");
-    expect(container.textContent).not.toContain("Challenge");
+    expect(container.textContent).toContain(
+      "projectWinnerOf(First)projectWinnerOf(Third)projectAlsoEntered(Challenge 2)",
+    );
+  });
+
+  it("says nothing of other challenges when it won them all", async () => {
+    await show({
+      challenges: [challenge(1)],
+      winners: [{ challengeId: 1, rank: 1, challengeTitle: "First" }],
+    });
+    expect(container.textContent).not.toContain("projectAlsoEntered");
   });
 
   it("keeps the room of a photo only when another project has one", async () => {

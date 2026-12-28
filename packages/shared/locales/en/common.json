@@ -345,6 +345,8 @@
   "liveActivityKindDeadline": "Submission deadline",
   "liveActivityKindAccreditation": "Accreditation desk",
   "projectWinner": "Winner",
+  "projectWinnerOf": "Winner of {challenge}",
+  "projectAlsoEntered": "Also entered {challenges}",
   "reportReasonInappropriate": "Inappropriate",
   "reportReasonHarassment": "Harassment",
   "reportReasonSpam": "Spam",
