@@ -51,6 +51,7 @@ import {
   CHEVRON_SIZE,
   CONTROL_INSET,
   colors,
+  type FillToken,
   isAccessibilityTextSize,
   MIN_TARGET,
   ROW_MIN_HEIGHT,
@@ -165,10 +166,10 @@ export const ROW_ICON_INSET = space.lg + ROW_ICON_SIZE + space.md;
 
 export function RowIcon({
   name,
-  color = colors.accent,
+  fill = "accentFill",
 }: {
   name: SymbolViewProps["name"];
-  color?: ColorValue;
+  fill?: FillToken;
 }) {
   return (
     <View
@@ -176,7 +177,7 @@ export function RowIcon({
       importantForAccessibility="no-hide-descendants"
       style={{
         alignItems: "center",
-        backgroundColor: color,
+        backgroundColor: colors[fill],
         borderCurve: "continuous",
         borderRadius: radius.chip - space.hair,
         height: ROW_ICON_SIZE,
@@ -184,7 +185,7 @@ export function RowIcon({
         width: ROW_ICON_SIZE,
       }}
     >
-      <SymbolView accessible={false} name={name} size={17} tintColor={colors.onIconTile} />
+      <SymbolView accessible={false} name={name} size={17} tintColor={colors.onBadge} />
     </View>
   );
 }
@@ -195,9 +196,10 @@ export const ROW_SYMBOL_INSET = space.lg + ROW_SYMBOL_SIZE + space.md;
 interface RowGlyph {
   /** On its tile, in a list of places to go. */
   icon?: SymbolViewProps["name"];
-  iconColor?: ColorValue;
+  iconFill?: FillToken;
   /** Bare, beside what a form or a list of facts holds. */
   symbol?: SymbolViewProps["name"];
+  symbolColor?: ColorValue;
   /** A logo or a brand mark. */
   leading?: ReactNode;
 }
@@ -216,10 +218,10 @@ function RowSymbol({ name, color }: { name: SymbolViewProps["name"]; color?: Col
   );
 }
 
-function rowGlyph({ icon, iconColor, symbol, leading }: RowGlyph) {
+function rowGlyph({ icon, iconFill, symbol, symbolColor, leading }: RowGlyph) {
   if (leading) return leading;
-  if (symbol) return <RowSymbol name={symbol} color={iconColor} />;
-  return icon ? <RowIcon name={icon} color={iconColor} /> : null;
+  if (symbol) return <RowSymbol name={symbol} color={symbolColor} />;
+  return icon ? <RowIcon name={icon} fill={iconFill} /> : null;
 }
 
 /** What iOS 26 leaves on each side of a floating sheet. */
@@ -554,7 +556,10 @@ export function InfoRow({
   const labelColor = destructive ? ink.destructive : disabled ? ink.tertiaryLabel : ink.label;
   const row = (
     <View style={[ROW_STYLE, { paddingVertical: space.row }, flush && { paddingHorizontal: 0 }]}>
-      {rowGlyph({ ...glyph, iconColor: destructive ? ink.destructive : glyph.iconColor })}
+      {rowGlyph({
+        ...glyph,
+        ...(destructive && { iconFill: "destructiveFill", symbolColor: ink.destructive }),
+      })}
       <View style={{ flex: 1, gap: space.hair }}>
         <View
           style={
@@ -607,7 +612,10 @@ export function InfoRow({
       {accessory ? (
         <SymbolView
           name={accessory}
-          tintColor={accessoryColor ?? ink.tertiaryLabel}
+          tintColor={
+            accessoryColor ??
+            (accessory.startsWith("chevron") ? ink.tertiaryLabel : ink.secondaryLabel)
+          }
           size={accessoryColor ? 18 : CHEVRON_SIZE}
           weight="semibold"
           accessibilityLabel={accessoryLabel}

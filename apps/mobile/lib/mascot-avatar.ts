@@ -1,4 +1,8 @@
-import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
+import {
+  MASCOT_AVATARS,
+  type MascotAvatar,
+  mascotAvatarChoice,
+} from "@hackos/shared/mascot-avatars";
 
 const assets = [
   require("@hackos/shared/assets/avatars/emilia-original.png"),
@@ -37,6 +41,9 @@ const assets = [
 export function mascotAvatar(userId?: string | number | null, name = ""): number {
   return assets[mascotAvatarChoice(userId, name).index];
 }
+
+/** One drawing by its name, for what the event itself says (H50). */
+export const mascotPose = (pose: MascotAvatar): number => assets[MASCOT_AVATARS.indexOf(pose)];
 
 /** The no-photo header uses the same color as its avatar (#934, H48). */
 export function mascotBackgroundRgb(

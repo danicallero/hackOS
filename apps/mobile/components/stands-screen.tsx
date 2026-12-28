@@ -212,7 +212,10 @@ function StandRow({
           </Text>
           <Text
             numberOfLines={1}
-            style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
+            style={{
+              color: pressed ? colors.onElevatedSurface : colors.secondaryLabel,
+              fontSize: type.compact.fontSize,
+            }}
           >
             {counts}
             {stand.scannable ? null : `, ${t("standsNotScannable")}`}

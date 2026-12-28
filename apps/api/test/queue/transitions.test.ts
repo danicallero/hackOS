@@ -133,8 +133,8 @@ describe("call_next (H29, H30)", () => {
     );
     expect(inbox.rows).toHaveLength(1);
     // Pre-rendered by notify()'s withInboxRendering so the inbox item is not blank.
-    expect(inbox.rows[0].payload.subject).toBeTruthy();
-    expect(inbox.rows[0].payload.body).toContain((await roomRow(roomId)).name);
+    expect(inbox.rows[0].payload.body).toBeTruthy();
+    expect(inbox.rows[0].payload.subject).toContain((await roomRow(roomId)).name);
 
     const room = await roomRow(roomId);
     expect(inbox.rows[0].payload.roomName).toBe(room.name);

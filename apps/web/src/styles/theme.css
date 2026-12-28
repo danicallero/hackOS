@@ -181,7 +181,7 @@
   --info: color-mix(in srgb, var(--brand-ink) 65%, var(--brand-blue));
   --success: #1d6845;
   --warning: #7a5b16;
-  --gold: #d99a00;
+  --gold: #b38000;
   /* Status text is used on translucent washes, not a solid warning fill. */
   --chart-1: var(--info);
   --chart-2: var(--success);

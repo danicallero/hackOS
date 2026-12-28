@@ -200,7 +200,7 @@
         }
       },
       "message": {
-        "title": "Mensaje sobre {{challengeName}}",
+        "title": "{{senderName}} os escribe sobre {{challengeName}}",
         "body": "{{message}}"
       },
       "called": {
@@ -252,6 +252,12 @@
       "reminder": {
         "title": "Dinos si vienes",
         "body": "Tienes actividades sin responder."
+      }
+    },
+    "project": {
+      "invite": {
+        "title": "{{inviterName}} te invita a {{projectName}}",
+        "body": "Abre Mis proyectos para aceptar o rechazar."
       }
     }
   }

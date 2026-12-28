@@ -1,32 +1,22 @@
-import type * as ColorsModule from "@/theme/colors";
-import { androidPalette, type Palette, type Scheme } from "./android-palette";
+import type { FillToken } from "@/theme";
+import { colors as ios } from "@/theme/colors";
+import { androidPalette, type Palette } from "./android-palette";
 import { ratio, rgb } from "./contrast";
+import { iosColor } from "./ios-palette";
 
 type Token = keyof Palette;
 
-const { colors: ios } = jest.requireActual<typeof ColorsModule>("@/theme/colors");
-
-/** Apple's published values for the system colours these pairs use. */
-const UIKIT: Record<string, Record<Scheme, string>> = {
-  label: { light: "#000000", dark: "#ffffff" },
-  systemGroupedBackground: { light: "#f2f2f7", dark: "#000000" },
-  secondarySystemGroupedBackground: { light: "#ffffff", dark: "#1c1c1e" },
-  tertiarySystemGroupedBackground: { light: "#f2f2f7", dark: "#2c2c2e" },
-};
-
-function iosHex(token: Token, scheme: Scheme): string {
-  const value: unknown = ios[token];
-  if (typeof value === "string") return value;
-  const { dynamic, semantic } = value as {
-    dynamic?: Record<Scheme, string>;
-    semantic?: string[];
-  };
-  const hex = dynamic?.[scheme] ?? UIKIT[semantic?.[0] ?? ""]?.[scheme];
-  if (!hex) throw new Error(`${token} has no published value here: ${JSON.stringify(value)}`);
-  return hex;
-}
-
 const PAGE: Token[] = ["background", "surface", "elevatedSurface"];
+const FILLS: FillToken[] = [
+  "accentFill",
+  "successFill",
+  "warningFill",
+  "destructiveFill",
+  "purpleFill",
+  "neutralFill",
+];
+/** For symbols and lines, never text: 3:1. */
+const MARKS: Token[] = ["accent", "success", "warning", "destructive", "purple", "gold"];
 const PAIRS: [text: Token, grounds: Token[]][] = [
   ["label", PAGE],
   ["interactiveText", PAGE],
@@ -41,7 +31,7 @@ const PAIRS: [text: Token, grounds: Token[]][] = [
   ["onPurpleSurface", ["purpleSurface"]],
   ["onGoldSurface", ["goldSurface"]],
   ["primaryActionText", ["primaryAction"]],
-  ["onBadge", ["destructiveFill"]],
+  ["onBadge", FILLS],
   ["onBackdropInverse", ["onBackdrop", "onBackdropDestructive"]],
   ["onStage", ["stage", "stageLight", "stageMid"]],
 ];
@@ -50,10 +40,15 @@ describe("fixed colours hold 4.5:1 (H55)", () => {
   for (const scheme of ["light", "dark"] as const) {
     const android = androidPalette(scheme);
     const platforms = {
-      ios: (token: Token) => iosHex(token, scheme),
+      ios: (token: Token) => iosColor(token, scheme),
       android: (token: Token) => String(android[token]),
     };
     for (const [platform, hex] of Object.entries(platforms)) {
+      it.each(
+        MARKS.flatMap((mark) => PAGE.map((ground) => [mark, ground] as const)),
+      )(`the mark %s on %s, ${platform} ${scheme}`, (mark, ground) => {
+        expect(ratio(rgb(hex(mark)), rgb(hex(ground)))).toBeGreaterThanOrEqual(3);
+      });
       it.each(
         PAIRS.flatMap(([text, grounds]) => grounds.map((ground) => [text, ground] as const)),
       )(`%s on %s, ${platform} ${scheme}`, (text, ground) => {
@@ -74,9 +69,9 @@ describe("fixed colours hold 4.5:1 (H55)", () => {
     });
   }
 
-  it("covers every tinted surface", () => {
+  it("covers every tinted surface and fill", () => {
     const tested = new Set(PAIRS.flatMap(([, grounds]) => grounds));
-    const surfaces = Object.keys(ios).filter((token) => /^[a-z]+Surface$/.test(token));
+    const surfaces = Object.keys(ios).filter((token) => /^[a-z]+(Surface|Fill)$/.test(token));
     expect(surfaces.filter((token) => !tested.has(token as Token))).toEqual([]);
   });
 });

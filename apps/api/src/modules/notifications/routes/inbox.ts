@@ -23,7 +23,7 @@ export function registerInboxRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List in-app notifications",
         description:
-          "Paginated H50/H51 in-app inbox for the authenticated user, optionally filtered to unread items only. The outbox row itself is the inbox item.",
+          "Paginated H50/H51 in-app inbox for the authenticated user, optionally filtered to unread items only. The outbox row itself is the inbox item. `actor` is the person who sent it, or null when the event is speaking; `about` is the company of its challenge or its activity, or null.",
         querystring: inboxQuerySchema,
       },
     },

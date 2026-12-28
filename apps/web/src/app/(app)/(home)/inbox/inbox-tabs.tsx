@@ -129,7 +129,12 @@ function payloadDetails(payload: unknown): Array<{ key: string; value: string }>
   if (!payload || typeof payload !== "object") return [];
   return Object.entries(payload as Record<string, unknown>)
     .filter(
-      ([key, value]) => !HIDDEN_PAYLOAD_KEYS.has(key) && value !== null && value !== undefined,
+      ([key, value]) =>
+        // An identifier, such as `actorId`, is for the apps to find what the message is about.
+        !HIDDEN_PAYLOAD_KEYS.has(key) &&
+        !key.endsWith("Id") &&
+        value !== null &&
+        value !== undefined,
     )
     .map(([key, value]) => ({
       key: humanizeKey(key),
