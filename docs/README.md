@@ -46,6 +46,7 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 | [Navigation](./navigation.md) | Capability-to-workspace mapping on web and tabs on mobile |
 | [Test coverage and execution](./testing.md) | Suite inventory, coverage map and runtime policy |
 | [UI testing](./ui-testing.md) | Browser and native UI tests, selectors, and screenshots on UI PRs |
+| [CI audit, December 2026](./ci-audit.md) | Where CI time goes, what each kind of change runs, and the plan to shorten the wait |
 
 `/documentation` (Swagger UI) is the route-by-route reference, generated from
 route schemas. Root [`README.md`](../README.md) covers local setup,
