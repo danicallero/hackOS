@@ -16,6 +16,7 @@ import {
   sponsorTemplate,
 } from "../src/templates/sponsor.js";
 import { fontWeights, inside, overlap } from "./layout-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const fields = {
   headline: "Benvido, <patrocinador>!",
@@ -72,7 +73,7 @@ function compose(
   input: Record<string, string> = fields,
   format: CampaignFormat = CAMPAIGN_FORMATS.screen,
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const html = sponsorTemplate.compose({
     formatId: "screen",
     format,
@@ -268,11 +269,11 @@ describe("sponsor template", () => {
       .brand.sources()
       .filter((source) => !source.endsWith(".woff2"));
     expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
-      "brand-dir:characters/crab-laptop.png",
-      "brand-dir:characters/octopus.png",
-      "brand-dir:characters/scallop.png",
-      "brand-dir:illustrations/gallery-1.svg",
-      "brand-dir:logos/hackudc-2027-horizontal-cream.svg",
+      "brand:characters.crabLaptop",
+      "brand:characters.octopus",
+      "brand:characters.scallop",
+      "brand:illustrations.gallery1",
+      "brand:logos.horizontal-cream",
       "input:logo",
     ]);
   });

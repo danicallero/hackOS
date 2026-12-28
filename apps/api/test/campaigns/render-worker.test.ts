@@ -18,6 +18,7 @@ import {
   renewLease,
 } from "../../src/modules/campaigns/render-state.js";
 import { asUser, useTestApp } from "../helpers.js";
+import { brandOf, emptySlot } from "./brand-fixtures.js";
 import { campaignFiles, png, storedKeys } from "./files.js";
 import { auditRows } from "./fixtures.js";
 import {
@@ -84,6 +85,7 @@ describe("rendering in the background (H53, #1420)", () => {
           fields: { headline: "Cambio de aula", level: "info" },
         },
         images: {},
+        brand: brandOf("notice", { format: "square", fields: { level: "info" }, images: [] }),
       },
     ]);
     const { rows } = await pool.query("SELECT made_with, created_by FROM campaign_renders");
@@ -103,6 +105,27 @@ describe("rendering in the background (H53, #1420)", () => {
     expect(await storedKeys(id)).toEqual([
       expect.stringMatching(new RegExp(`^campaigns/${id}/render-${renderId}/`)),
     ]);
+  });
+
+  it("gives up when the brand lost a file while the piece waited (#2138)", async () => {
+    const { headers, path } = await producerWithRender();
+    await emptySlot("characters.emilia");
+    await work();
+    expect(await read(headers, path)).toMatchObject({
+      ...{ status: "failed", error: "campaign_brand_missing" },
+    });
+    expect(server().jobs).toEqual([]);
+  });
+
+  it("waits for a file of the brand that storage does not give (#2138)", async () => {
+    const { renderId } = await producerWithRender();
+    await pool.query(
+      "UPDATE edition_brand_files SET storage_key = 'brand-stand-in/none' WHERE slot = $1",
+      ["characters.emilia"],
+    );
+    await work();
+    expect(await renderState(renderId)).toMatchObject({ status: "queued", attempts: 0 });
+    expect(server().jobs).toEqual([]);
   });
 
   it("stores a video with its duration and the size of its format", async () => {

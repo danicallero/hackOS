@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { readBrandFolder } from "./brand/folder.js";
 import { HACKUDC_2027 } from "./brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "./brand/library.js";
 import { type CliCommand, parseCliArgs, USAGE } from "./cli-args.js";
@@ -24,7 +25,7 @@ try {
     brand: HACKUDC_2027,
     brandRoots: {
       repo: findWorkspaceRoot(process.cwd()),
-      brandDir: process.env.HACKOS_BRAND_DIR || null,
+      files: command.brandFolder ? await readBrandFolder(fromTyped(command.brandFolder)) : {},
     },
     images: Object.fromEntries(
       Object.entries(command.images).map(([name, path]) => [name, fromTyped(path)]),

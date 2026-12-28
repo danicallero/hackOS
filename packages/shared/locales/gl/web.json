@@ -1589,6 +1589,7 @@
   "campaignPiecePreviewFormat": "Formato da vista previa",
   "campaignPiecePreviewOf": "Vista previa da peza en {language}",
   "campaignPiecePreviewIncomplete": "Completa os datos obrigatorios para ver a peza.",
+  "campaignBrandMissing": "A marca desta edición non ten: {names}.",
   "campaignPiecePreviewUnavailable": "O xerador non está dispoñible agora mesmo.",
   "campaignPiecePreviewUpdating": "Actualizando…",
   "couldNotPreviewCampaignPiece": "Non se puido facer a vista previa.",

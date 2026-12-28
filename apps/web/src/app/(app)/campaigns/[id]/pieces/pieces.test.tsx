@@ -1,3 +1,4 @@
+import { BRAND_SLOTS } from "@hackos/shared/brand";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type {
   Campaign,
@@ -741,6 +742,21 @@ describe("files of a piece (#1420)", () => {
     post.mockResolvedValue(listOf(file()));
     await press(/^campaignGenerateAgain/);
     expect(queryByRole(dom.container, "alert")).toBeNull();
+  });
+
+  it("names what the edition's brand lacks, unless it lacks nearly everything (#2138)", async () => {
+    const lacks = (slots: string[]) => refusal("campaign_brand_missing", { slots }, 409);
+    post.mockRejectedValueOnce(lacks(["characters.octopus", "logos.horizontal-cream"]));
+    await open(<CampaignPiecePage />);
+    await generate();
+    expect(getByRole(document.body, "alert").textContent).toContain(
+      "campaignBrandMissing brandOctopus, brandLogoHorizontal brandLogoCream",
+    );
+    post.mockRejectedValueOnce(lacks(BRAND_SLOTS.map(({ key }) => key)));
+    await press(/^campaignGenerateCount/);
+    expect(getByRole(document.body, "alert").textContent).toContain(
+      "apiError_campaign_brand_missing",
+    );
   });
 
   it("says why it cannot generate one again, until it can", async () => {

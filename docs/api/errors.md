@@ -80,6 +80,7 @@ code when there is no reason.
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420) |
 | `campaign_render_not_configured` | 503 | This deployment has no render worker; `details.missing` names the variables (#1420) |
 | `campaign_render_invalid` | 400 | The version cannot be drawn as it is; `details.problems` lists each problem by language and field or image (#1420) |
+| `campaign_brand_missing` | 409 | The edition's brand has no file in some slots the piece uses, `details.slots` (#2138) |
 | `campaign_template_unknown` / `campaign_template_changed` | 400/409 | The piece's template does not exist / it has another version since the piece was saved, `details.currentVersion` (#1420) |
 | `campaign_render_not_found` / `campaign_render_finished` / `campaign_render_limit` | 404/409/409 | No such render in this campaign / it can no longer be canceled / the person has `details.limit` pending (#1420) |
 | `campaign_name_not_public` | 409 | A rendered file shows a name its owner does not share now (H18, #1420) |

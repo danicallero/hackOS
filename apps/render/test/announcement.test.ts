@@ -15,6 +15,7 @@ import {
   posterLayout,
 } from "../src/templates/announcement.js";
 import { inside, overlap } from "./layout-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const fields = {
   edition: "5ª edición",
@@ -32,7 +33,7 @@ const fields = {
 };
 
 function compose(formatId: CampaignFormatId, input: Record<string, string> = fields) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const html = announcementTemplate.compose({
     formatId,
     format: CAMPAIGN_FORMATS[formatId],
@@ -340,14 +341,14 @@ describe("announcement template", () => {
     const { brand } = compose("screen");
     const art = brand.sources().filter((source) => !source.endsWith(".woff2"));
     expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
-      "brand-dir:characters/emilia.png",
-      "brand-dir:characters/shrimp.png",
-      "brand-dir:illustrations/streetlight.svg",
-      "brand-dir:logos/hackudc-2027-horizontal-cream.svg",
-      "brand-dir:partners/amtega.svg",
-      "brand-dir:partners/gpul.svg",
-      "brand-dir:partners/mlh-trust-badge-2027.svg",
-      "brand-dir:partners/udc.svg",
+      "brand:characters.emilia",
+      "brand:characters.shrimp",
+      "brand:illustrations.streetlight",
+      "brand:logos.horizontal-cream",
+      "brand:partners.amtega",
+      "brand:partners.gpul",
+      "brand:partners.mlh",
+      "brand:partners.udc",
     ]);
   });
 

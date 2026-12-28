@@ -1,23 +1,34 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
-import type { BrandAsset } from "../src/brand/library.js";
+import { BRAND_SLOTS, type BrandSlot } from "@hackos/shared/brand";
 
-/** A brand folder with every file the library names, at its size and none of them the real art. */
-export async function writeStandInArt(folder: string) {
-  const { logos, characters, illustrations, sequences, partners } = HACKUDC_2027;
-  const drawings = Object.values(sequences).flat();
-  const assets = [logos, characters, illustrations, partners].flatMap(Object.values);
-  for (const asset of [...assets, ...drawings] as BrandAsset[]) {
-    const { source } = asset;
-    if (source.from !== "brand-dir") continue;
-    await mkdir(dirname(join(folder, source.path)), { recursive: true });
-    await writeFile(join(folder, source.path), blank(source.path, asset));
+const PHOTOGRAPHED = ["illustrations.cloud", "illustrations.compassRose"];
+const typeOf = ({ key, group }: BrandSlot) =>
+  group === "characters" || PHOTOGRAPHED.includes(key) ? "png" : "svg";
+
+/** Where `writeStandInArt` leaves the file of every slot. */
+export const standInFiles = (folder: string): Record<string, string> =>
+  Object.fromEntries(
+    BRAND_SLOTS.map((slot) => [
+      slot.key,
+      join(folder, slot.group, `${slot.fileName}.${typeOf(slot)}`),
+    ]),
+  );
+
+/** A brand with a file in every slot, at its size and none of them the real art. */
+export async function writeStandInArt(folder: string): Promise<Record<string, string>> {
+  const files = standInFiles(folder);
+  for (const slot of BRAND_SLOTS) {
+    const path = files[slot.key] as string;
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, blank(slot));
   }
+  return files;
 }
 
-function blank(path: string, { width, height }: BrandAsset): string | Buffer {
-  if (path.endsWith(".svg")) return `<svg viewBox="0 0 ${width} ${height}"></svg>`;
+export function blank(slot: BrandSlot): string | Buffer {
+  const { width, height } = slot;
+  if (typeOf(slot) === "svg") return `<svg viewBox="0 0 ${width} ${height}"></svg>`;
   const header = Buffer.alloc(24);
   header.write("\x89PNG\r\n\x1a\n", "latin1");
   header.writeUInt32BE(width, 16);

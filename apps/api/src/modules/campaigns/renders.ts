@@ -29,6 +29,7 @@ import {
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
+import { assertBrandComplete } from "./render-brand.js";
 import { assertRenderable, templateOfVersion } from "./render-check.js";
 import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import type {
@@ -134,7 +135,10 @@ async function assertWithinLimit(
   }
 }
 
-/** Pending, or finished with a file nobody has archived or deleted: asking again gives the same. */
+/**
+ * Pending, or finished with a file nobody has archived or deleted and drawn with the brand as it
+ * is now (#2138): asking again gives the same.
+ */
 async function findReusable(
   client: PoolClient,
   campaignId: number,
@@ -144,6 +148,12 @@ async function findReusable(
     `${SELECT_RENDER} AND r.version_id = $2
        AND (r.status IN ('queued', 'running') OR EXISTS (
          SELECT 1 FROM campaign_assets a WHERE a.id = r.asset_id AND a.status = 'active'))
+       AND NOT EXISTS (
+         SELECT 1 FROM jsonb_to_recordset(r.made_with->'assets') AS used(source text, sha256 text)
+          WHERE used.source LIKE 'brand:%' AND NOT EXISTS (
+            SELECT 1 FROM edition_brand_files f
+             WHERE f.event_key = r.event_key AND 'brand:' || f.slot = used.source
+               AND f.sha256 = used.sha256))
       ORDER BY r.id DESC`,
     [campaignId, versionId],
   );
@@ -211,6 +221,14 @@ export async function requestRenders(
     const version = await findVersion(client, pieceId, number);
     const template = templateOfVersion(version.template);
     await assertRenderable(client, { campaignId, template }, version.content, languages);
+    await assertBrandComplete(
+      client,
+      template.id,
+      languages.flatMap((language) => {
+        const { fields = {}, images = {} } = version.content[language] ?? {};
+        return formats.map((format) => ({ format, fields, images: Object.keys(images) }));
+      }),
+    );
     const versionId = await versionIdOf(client, pieceId, number);
     const reusable = await findReusable(client, campaignId, versionId);
     const added = await insertRenders(

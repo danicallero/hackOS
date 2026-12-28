@@ -1,9 +1,12 @@
 import type { CampaignPiecePreview } from "@hackos/shared/campaign-render";
+import { campaignBrandSlots } from "@hackos/shared/campaign-template-brand";
 import { campaignRevealedFacts, campaignTemplate } from "@hackos/shared/campaign-templates";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { pool } from "../../db/pool.js";
 import { BadRequestError, ServiceUnavailableError } from "../../runtime/errors.js";
+import { readBrandFiles } from "../brand/files.js";
 import { findPiece } from "./pieces.js";
+import { assertBrandComplete } from "./render-brand.js";
 import { drawingProblems, refuseProblems } from "./render-check.js";
 import { previewRemotely, RenderFailure } from "./render-client.js";
 import { readImages } from "./render-files.js";
@@ -34,6 +37,8 @@ export async function previewPiece(
   const problems = await drawingProblems(pool, { campaignId, template }, variant);
   refuseProblems(problems.map((problem) => ({ language, ...problem })));
   const { fields } = variant;
+  const drawn = { format, fields, images: Object.keys(variant.images) };
+  await assertBrandComplete(pool, template.id, [drawn]);
   const confirmedPublic = campaignRevealedFacts(template, fields);
   try {
     return await previewRemotely(
@@ -43,6 +48,7 @@ export async function previewPiece(
           ...(confirmedPublic.length > 0 && { confirmedPublic }),
         },
         images: await readImages(variant.images),
+        brand: await readBrandFiles(campaignBrandSlots(template.id, drawn)),
       },
       caller,
     );

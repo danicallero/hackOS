@@ -1,3 +1,4 @@
+import { BRAND_FILE_MAX_MB, BRAND_SLOTS, brandSlot } from "@hackos/shared/brand";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
 
@@ -131,6 +132,9 @@ export const CAMPAIGN_RENDER_IMAGE_MAX_PIXELS = 50_000_000;
 
 const base64Length = (bytes: number) => Math.ceil(bytes / 3) * 4;
 
+/** Cleaning an SVG writes it again, which can make it a little longer than what was uploaded. */
+const BRAND_FILE_MAX_BYTES = 2 * BRAND_FILE_MAX_MB * 1024 * 1024;
+
 /** What the render worker takes (docs/campaign-render.md § Render worker). */
 export const campaignRenderJobSchema = z.strictObject({
   request: campaignRenderRequestSchema,
@@ -146,13 +150,25 @@ export const campaignRenderJobSchema = z.strictObject({
       error: `Up to ${CAMPAIGN_RENDER_MAX_IMAGES} images`,
     })
     .default({}),
+  /** The edition's own files in base64, by their slot: only the ones the piece uses. */
+  brand: z
+    .record(
+      z.string().refine((slot) => brandSlot(slot) !== null, { error: "Unknown slot" }),
+      z.string().max(base64Length(BRAND_FILE_MAX_BYTES)),
+    )
+    .default({}),
 });
 
 export type CampaignRenderJob = z.infer<typeof campaignRenderJobSchema>;
 
-/** The largest body that can hold a valid job, with room for its text. */
+/** Every slot at the size an upload can have, which only the brand sheet comes near. */
+const BRAND_MAX_BYTES = BRAND_SLOTS.length * base64Length(BRAND_FILE_MAX_MB * 1024 * 1024);
+
+/** The largest body the worker reads, with room for its text. */
 export const CAMPAIGN_RENDER_JOB_MAX_BYTES =
-  CAMPAIGN_RENDER_MAX_IMAGES * base64Length(CAMPAIGN_RENDER_IMAGE_MAX_BYTES) + 1024 * 1024;
+  CAMPAIGN_RENDER_MAX_IMAGES * base64Length(CAMPAIGN_RENDER_IMAGE_MAX_BYTES) +
+  BRAND_MAX_BYTES +
+  1024 * 1024;
 
 /**
  * The lines the worker answers an accepted job with. `progress` repeats while nothing
@@ -188,7 +204,7 @@ export interface CampaignRenderRefusal {
   message: string;
   /** Names of what an `invalid_request` is about. */
   parts?: Partial<
-    Record<"fields" | "images" | "confirmedPublic" | "notPublicYet", readonly string[]>
+    Record<"fields" | "images" | "brand" | "confirmedPublic" | "notPublicYet", readonly string[]>
   >;
 }
 

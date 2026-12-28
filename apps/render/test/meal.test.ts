@@ -18,6 +18,7 @@ import {
   unloadedWeights,
   widest,
 } from "./scene-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const DRAWINGS = ["burger", "tortilla", "churros"] as const;
 const drawn = { dish1Drawing: "burger", dish2Drawing: "tortilla", dish3Drawing: "churros" };
@@ -60,7 +61,7 @@ function compose(
   input: Record<string, string> = fields,
   format: CampaignFormat = CAMPAIGN_FORMATS.screen,
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   return mealTemplate.compose({
     formatId: "screen",
     format,

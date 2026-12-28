@@ -27,7 +27,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { apiErrorText } from "@/lib/api-error-text";
+import { campaignRenderErrorText } from "@/lib/campaign-render-error";
 import { formatName } from "@/lib/campaign-template-copy";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -44,7 +44,7 @@ function failureText(error: unknown, t: Translate): string {
     case ERROR_REASONS.CAMPAIGN_RENDER_FAILED:
       return t("couldNotPreviewCampaignPiece");
     default:
-      return apiErrorText(error, t, t("couldNotPreviewCampaignPiece"));
+      return campaignRenderErrorText(error, t, t("couldNotPreviewCampaignPiece"));
   }
 }
 

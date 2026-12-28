@@ -68,7 +68,6 @@ siguiente especifica cada variable individualmente.
 | `EDGE_NETWORK_EXTERNAL` | configuration | no | Set to `true` only when `EDGE_NETWORK_NAME` already exists. `proxy` joins it with the aliases `api` and `web`, and `minio` with its service name; the replicas, PostgreSQL and Valkey remain private. |
 | `HACKOS_DATA_DIR` | configuración | no | Ruta absoluta al volumen persistente; por defecto `/mnt/data`, con `postgres/` y `minio/` debajo. |
 | `COMPOSE_PROFILES` | configuration | no | `render` starts the campaign render worker with the rest. Empty by default: the service does not exist for Compose and its image is not pulled. See [campaign rendering](./campaign-render.md#render-worker). |
-| `HACKOS_BRAND_DIR` | configuration | with `render` | Absolute path on the host of the brand folder, which is not in the repo; `render` mounts it read-only and its user (uid 1000) has to be able to read it. |
 | `RENDER_WORKER_URL` | configuration | with `render` | Where the `worker` service finds the render worker: `http://render:3002` in Compose. Empty by default: asking for a render answers 503 `campaign_render_not_configured`. |
 | `RENDER_SECRET` | secret | with `render` or `RENDER_WORKER_URL` | Shared by the render worker and its caller, at least 32 characters. The render worker does not start without it, and `api` and `worker` count as not configured. |
 | `RENDER_TIMEOUT_SECONDS` | configuration | no | Longest render before it is killed, from 1 to 3600; 300 by default. |

@@ -849,14 +849,14 @@ without it, nothing here changes, not even what is pulled.
 
 To enable it on a host:
 
-1. Copy the brand folder, for example to `/srv/hackos-brand/hackudc-2027`, readable by
-   uid 1000 (`chmod -R a+rX`). It is not in the repo or in the image.
-2. In the environment file set `COMPOSE_PROFILES=render`, `HACKOS_BRAND_DIR` to that
-   folder and `RENDER_WORKER_URL=http://render:3002`, and `RENDER_SECRET`
+1. In the environment file set `COMPOSE_PROFILES=render` and
+   `RENDER_WORKER_URL=http://render:3002`, and `RENDER_SECRET`
    (`openssl rand -base64 32`) where the other secrets are. The API and the worker read
    the last two; without them, asking for a render answers 503.
-3. Leave 2 GiB of RAM free for it, run `check-env.sh`, and deploy an API release published
+2. Leave 2 GiB of RAM free for it, run `check-env.sh`, and deploy an API release published
    after this service existed: older ones have no `hackos-render` image.
+3. Upload the brand of each edition in its event settings, section Brand
+   ([edition brand](../docs/brand.md)): pieces are drawn with it, and it is in no repo or image.
 
 A deployment updates it last, once the release is recorded, and an API release replaces it.
 If it does not get healthy the deployment says so and still succeeds: the rest of hackOS

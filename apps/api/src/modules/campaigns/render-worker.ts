@@ -1,4 +1,5 @@
 import type { CampaignRenderJob } from "@hackos/shared/campaign-render";
+import { type CampaignBrandUse, campaignBrandSlots } from "@hackos/shared/campaign-template-brand";
 import {
   type CampaignTemplateSpec,
   campaignRevealedFacts,
@@ -13,6 +14,7 @@ import { getQueue, registerWorker } from "../../lib/queues.js";
 import { ServiceUnavailableError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
+import { emptyBrandSlots, readBrandFiles } from "../brand/files.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
 import {
@@ -86,6 +88,18 @@ async function assertStillRenderable(
     : giveUp(ERROR_REASONS.CAMPAIGN_RENDER_REFUSED, "The version is not valid any more");
 }
 
+async function brandFor(
+  template: CampaignTemplateSpec,
+  drawn: CampaignBrandUse,
+): Promise<Record<string, string>> {
+  const slots = campaignBrandSlots(template.id, drawn);
+  const empty = await emptyBrandSlots(pool, slots);
+  if (empty.length > 0) {
+    throw giveUp(ERROR_REASONS.CAMPAIGN_BRAND_MISSING, `The brand lacks ${empty.join(", ")}`);
+  }
+  return readBrandFiles(slots);
+}
+
 /** The render keeps with the file whether its result was public when it was made (H60). */
 async function statementsOf(template: CampaignTemplateSpec, { fields }: CampaignPieceVariant) {
   const hidden = await unpublishedFields(pool, template, fields);
@@ -104,12 +118,14 @@ async function jobFor(task: TaskRow): Promise<CampaignRenderJob> {
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);
   const { language: locale, format, output } = task;
+  const { fields, images } = variant;
   return {
     request: {
-      ...{ template: template.id, format, locale, output, fields: variant.fields },
+      ...{ template: template.id, format, locale, output, fields },
       ...(await statementsOf(template, variant)),
     },
-    images: await readImages(variant.images),
+    images: await readImages(images),
+    brand: await brandFor(template, { format, fields, images: Object.keys(images) }),
   };
 }
 

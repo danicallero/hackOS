@@ -14,11 +14,13 @@ export interface StoredJob {
   request: CampaignRenderRequest;
   /** Where each image was written, by name. */
   images: Record<string, string>;
+  /** Where each file of the edition's brand was written, by slot. */
+  brand: Record<string, string>;
 }
 
-/** Checks what the caller sent and leaves its images in `dir`. */
+/** Checks what the caller sent and leaves its files in `dir`. */
 export async function storeJob(body: Buffer, dir: string): Promise<StoredJob> {
-  const { request, images } = parseJob(body);
+  const { request, images, brand } = parseJob(body);
   const paths: Record<string, string> = {};
   for (const [name, base64] of Object.entries(images)) {
     const bytes = Buffer.from(base64, "base64");
@@ -32,7 +34,22 @@ export async function storeJob(body: Buffer, dir: string): Promise<StoredJob> {
     paths[name] = join(dir, `input-${name}`);
     await writeFile(paths[name], bytes);
   }
-  return { request, images: paths };
+  return { request, images: paths, brand: await storeBrand(brand, dir) };
+}
+
+/** The API took each one as a PNG or an SVG, and cleaned it, when it was uploaded. */
+async function storeBrand(
+  brand: CampaignRenderJob["brand"],
+  dir: string,
+): Promise<Record<string, string>> {
+  const paths: Record<string, string> = {};
+  for (const [slot, base64] of Object.entries(brand)) {
+    const bytes = Buffer.from(base64, "base64");
+    const type = imageHeader(bytes)?.type === "png" ? "png" : "svg";
+    paths[slot] = join(dir, `brand-${slot}.${type}`);
+    await writeFile(paths[slot], bytes);
+  }
+  return paths;
 }
 
 function parseJob(body: Buffer): CampaignRenderJob {
@@ -51,5 +68,6 @@ function parseJob(body: Buffer): CampaignRenderJob {
   throw new RenderRequestError(issueLines(parsed.error).join("\n"), {
     fields: namesUnder("fields"),
     images: namesUnder("images"),
+    brand: namesUnder("brand"),
   });
 }

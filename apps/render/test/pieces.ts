@@ -8,6 +8,7 @@ import type { Box } from "../src/blocks/poster.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { type BrandAsset, BrandStage } from "../src/brand/library.js";
 import type { CampaignTemplate } from "../src/templates/template.js";
+import { standInFiles } from "./stand-in-art.js";
 
 /** The six formats and the shape of a link preview, which the layouts never name. */
 export const FORMATS: [string, CampaignFormat][] = [
@@ -32,7 +33,7 @@ export function composeWith(
   format: CampaignFormat = CAMPAIGN_FORMATS.screen,
   images: Record<string, BrandAsset> = {},
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const html = template.compose({
     formatId: "screen",
     format,

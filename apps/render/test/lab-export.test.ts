@@ -51,7 +51,7 @@ beforeEach(async () => {
       },
     },
     brand: HACKUDC_2027,
-    brandRoots: { repo: findWorkspaceRoot(process.cwd()), brandDir: null },
+    brandRoots: { repo: findWorkspaceRoot(process.cwd()), files: {} },
     port: 0,
   });
 });

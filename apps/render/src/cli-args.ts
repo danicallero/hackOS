@@ -5,7 +5,7 @@ const DEFAULT_TIMEOUT_SECONDS = 300;
 export const USAGE = `Usage: pnpm --filter @hackos/render render \\
   --template sample --format story --locale es --output mp4 \\
   --field title="HackUDC 2027" [--field subtitle="..."] [--image name=photo.jpg] \\
-  [--confirm-public winners] \\
+  [--confirm-public winners] [--brand ~/hackos-brand/hackudc-2027] \\
   --out renders/story.mp4 [--timeout 300]`;
 
 export interface CliCommand {
@@ -19,6 +19,8 @@ export interface CliCommand {
   };
   /** Paths as typed, by image name. */
   images: Record<string, string>;
+  /** The folder with the brand's files, as typed; the template may use none. */
+  brandFolder: string | undefined;
   outPath: string;
   timeoutMs: number;
 }
@@ -35,6 +37,7 @@ export function parseCliArgs(argv: string[]): CliCommand {
       field: { type: "string", multiple: true },
       image: { type: "string", multiple: true },
       "confirm-public": { type: "string", multiple: true },
+      brand: { type: "string" },
       out: { type: "string" },
       timeout: { type: "string" },
     },
@@ -55,6 +58,7 @@ export function parseCliArgs(argv: string[]): CliCommand {
       ...(values["confirm-public"] && { confirmedPublic: values["confirm-public"] }),
     },
     images: Object.fromEntries((values.image ?? []).map((entry) => splitPair("image", entry))),
+    brandFolder: values.brand,
     outPath: values.out,
     timeoutMs: timeoutSeconds * 1000,
   };

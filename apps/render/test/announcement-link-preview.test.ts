@@ -11,6 +11,7 @@ import {
   ribbonText,
 } from "../src/templates/announcement-link-preview.js";
 import { inside, overlap } from "./layout-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const format = CAMPAIGN_FORMATS["link-preview"];
 
@@ -35,7 +36,7 @@ const longest: Record<string, string> = {
 };
 
 function compose(input: Record<string, string>, output: "png" | "mp4" = "png") {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const html = announcementTemplate.compose({
     formatId: "link-preview",
     format: campaignOutputFormat(format, output),
@@ -157,14 +158,14 @@ describe("announcement in the link preview format", () => {
     expect(html).toContain('<html lang="en">');
     const art = brand.sources().filter((source) => !source.endsWith(".woff2"));
     expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
-      "brand-dir:characters/crab-laptop.png",
-      "brand-dir:characters/emilia-kick.png",
-      "brand-dir:characters/shrimp.png",
-      "brand-dir:illustrations/gallery-1.svg",
-      "brand-dir:illustrations/seagull-wings-up.svg",
-      "brand-dir:logos/hackudc-2027-horizontal-navy.svg",
-      "brand-dir:partners/gpul-cream.svg",
-      "brand-dir:partners/mlh-trust-badge-2027.svg",
+      "brand:characters.crabLaptop",
+      "brand:characters.emiliaKick",
+      "brand:characters.shrimp",
+      "brand:illustrations.gallery1",
+      "brand:illustrations.seagullWingsUp",
+      "brand:logos.horizontal-navy",
+      "brand:partners.gpulCream",
+      "brand:partners.mlh",
     ]);
   });
 

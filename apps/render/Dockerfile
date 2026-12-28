@@ -2,7 +2,7 @@
 #   docker build -f apps/render/Dockerfile -t hackos-render .
 #
 # Chrome and FFmpeg draw campaign pieces here, apart from the API. It holds no brand art:
-# mount the brand folder on /brand (docs/campaign-render.md § Render worker).
+# the caller sends each edition's (docs/campaign-render.md § Render worker).
 
 # Debian, not Alpine as the API: its Chromium and FFmpeg are the ones the templates are
 # checked with. The digest is the multi-architecture index of node:22-trixie-slim.
@@ -58,7 +58,6 @@ COPY apps/render/art ./repo/apps/render/art
 ENV NODE_ENV=production \
   HOME=/tmp \
   HACKOS_REPO_DIR=/app/repo \
-  HACKOS_BRAND_DIR=/brand \
   HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium-headless-shell \
   HYPERFRAMES_NO_UPDATE_CHECK=1 \
   PRODUCER_RESTRICT_PAGE_NETWORK=true

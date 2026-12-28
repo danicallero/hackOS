@@ -20,8 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { apiErrorText } from "@/lib/api-error-text";
 import { pieceRendersKey, piecesApi, RENDER_PAGE_SIZE, renderReason } from "@/lib/campaign-pieces";
+import { campaignRenderErrorText } from "@/lib/campaign-render-error";
 import { formatName, outputName } from "@/lib/campaign-template-copy";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -97,7 +97,7 @@ export function PieceFiles({
       // The field can be in a language that is not on screen yet.
       flushSync(() => void refused(err));
       if (!focusProblem()) {
-        failureToast.current = toast.error(apiErrorText(err, t, failure), {
+        failureToast.current = toast.error(campaignRenderErrorText(err, t, failure), {
           compactTitle: renderTitle(render, t),
         });
       }

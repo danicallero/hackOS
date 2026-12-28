@@ -91,7 +91,7 @@ describe("input images", () => {
   it("copies the image under its own name and reports no path", async () => {
     const path = join(dir, "IMG private.jpeg");
     await writeFile(path, png(10, 20));
-    const stage = new BrandStage(HACKUDC_2027, { repo: dir, brandDir: null });
+    const stage = new BrandStage(HACKUDC_2027, { repo: dir, files: {} });
     const placed = stage.use(await inputImage("photo", path));
     expect(placed).toEqual({ src: "assets/0-photo.png", width: 10, height: 20 });
     const [used] = await stage.copyTo(join(dir, "composition"));

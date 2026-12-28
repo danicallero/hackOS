@@ -22,6 +22,7 @@ import {
   unloadedWeights,
   widest,
 } from "./scene-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const fields = {
   title: "Contenedores <desde> cero",
@@ -76,7 +77,7 @@ function compose(
   format: CampaignFormat = CAMPAIGN_FORMATS.screen,
   photo = true,
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const images: Record<string, BrandAsset> = photo ? { photo: PHOTO } : {};
   const html = activityTemplate.compose({
     formatId: "screen",

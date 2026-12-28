@@ -213,6 +213,7 @@
   "apiError_campaign_template_changed": "La plantilla ha cambiado desde que se guardó esta versión. Guarda una nueva para generarla.",
   "apiError_campaign_template_unknown": "La plantilla de esta pieza ya no existe.",
   "apiError_campaign_render_invalid": "Faltan datos o hay alguno que no vale para esta plantilla.",
+  "apiError_campaign_brand_missing": "A la marca de esta edición le faltan archivos que usa esta pieza.",
   "apiError_campaign_render_not_found": "Esta generación ya no existe.",
   "apiError_campaign_render_finished": "Ya ha terminado, no se puede cancelar.",
   "apiError_campaign_render_limit": "Tienes demasiados archivos en cola. Espera a que terminen o cancela alguno.",

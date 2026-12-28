@@ -1589,6 +1589,7 @@
   "campaignPiecePreviewFormat": "Preview format",
   "campaignPiecePreviewOf": "Preview of the piece in {language}",
   "campaignPiecePreviewIncomplete": "Fill in the required details to see the piece.",
+  "campaignBrandMissing": "This edition's brand is missing: {names}.",
   "campaignPiecePreviewUnavailable": "The generator isn't available right now.",
   "campaignPiecePreviewUpdating": "Updating…",
   "couldNotPreviewCampaignPiece": "The preview couldn't be made.",

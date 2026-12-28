@@ -21,8 +21,8 @@ import {
   sniffPhoto,
 } from "../../lib/profile-files.js";
 import { recordStagedFile } from "../../lib/staged-files.js";
-import { stageObject } from "../../lib/storage.js";
-import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
+import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
+import { BadRequestError, NotFoundError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { cleanSvg } from "./svg.js";
 
 const MAX_BYTES = BRAND_FILE_MAX_MB * 1024 * 1024;
@@ -55,6 +55,33 @@ export async function listBrandFiles(): Promise<BrandFileList> {
   const { rows } = await pool.query<FileRow>(`${SELECT_FILES} ORDER BY slot`);
   // A slot that a later version of hackOS no longer has.
   return { items: rows.filter(({ slot }) => brandSlot(slot)).map(present) };
+}
+
+/** Which of these slots the edition has no file in. */
+export async function emptyBrandSlots(db: Queryable, slots: readonly string[]): Promise<string[]> {
+  if (slots.length === 0) return [];
+  const { rows } = await db.query<{ slot: string }>(
+    `SELECT wanted.slot FROM unnest($1::text[]) WITH ORDINALITY AS wanted(slot, position)
+      WHERE NOT EXISTS (SELECT 1 FROM edition_brand_files f
+                         WHERE f.event_key = current_edition() AND f.slot = wanted.slot)
+      ORDER BY wanted.position`,
+    [slots],
+  );
+  return rows.map(({ slot }) => slot);
+}
+
+/** The bytes in base64 of the files the edition has in these slots. */
+export async function readBrandFiles(slots: readonly string[]): Promise<Record<string, string>> {
+  if (slots.length === 0) return {};
+  const { rows } = await pool.query<FileRow>(`${SELECT_FILES} AND slot = ANY($1::text[])`, [slots]);
+  const read = rows.map(async ({ slot, storage_key: key }): Promise<[string, string]> => {
+    const object = await getObjectIfPresent(key);
+    const bytes = await object?.Body?.transformToString("base64").catch(() => undefined);
+    // Someone replaced it a moment ago, or storage failed: the next try reads the new one.
+    if (bytes === undefined) throw new ServiceUnavailableError(`Could not read ${slot}`);
+    return [slot, bytes];
+  });
+  return Object.fromEntries(await Promise.all(read));
 }
 
 async function findFile(db: Queryable, slot: string): Promise<FileRow | null> {
