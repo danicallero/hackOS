@@ -4,7 +4,6 @@ import type { I18nText, Question } from "@hackos/shared/questions";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -17,7 +16,6 @@ import { PageRow, RowList } from "@/components/common/page-section";
 import { RecordLayout } from "@/components/common/record-layout";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
 import { TranslateButton } from "@/components/common/translation-review";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import {
@@ -43,6 +41,7 @@ import { apiErrorText, errorText } from "@/lib/api-error-text";
 import { hasI18nText } from "@/lib/application-field-serialize";
 import { asI18n, type Challenge, type Prize, textForDisplay, trimmedI18n } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
+import type { JudgingForm } from "@/lib/judging-form";
 import { loadStaffProjectPage } from "@/lib/native-projects";
 import { toast } from "@/lib/toast";
 import { applyReviewedTexts, type ReviewedText, reviewTextsOf } from "@/lib/translations";
@@ -86,7 +85,10 @@ function useChallengeDrafts(challenge: Challenge) {
         textForDisplay(challenge.criteria),
       ),
       prizes: asPrizes(challenge.prizes),
-      questions: asQuestions(challenge.judging_panel_criteria),
+      form: {
+        questions: asQuestions(challenge.judging_panel_criteria),
+        scoring: challenge.scoring,
+      },
     }),
     [challenge],
   );
@@ -94,7 +96,7 @@ function useChallengeDrafts(challenge: Challenge) {
     description: useDraft<I18nText>(saved.description),
     criteria: useDraft<I18nText>(saved.criteria),
     prizes: useDraft(saved.prizes),
-    questions: useDraft(saved.questions),
+    form: useDraft<JudgingForm>(saved.form),
     observations: useDraft(challenge.observations ?? ""),
   };
 }
@@ -144,7 +146,9 @@ export function EditCard({
   const tab = hiddenTab ? "content" : requestedTab;
   const ownsData = tab === "winners" || tab === "queue" || tab === "reviews";
   const drafts = useChallengeDrafts(challenge);
-  const { description, criteria, prizes, questions, observations } = drafts;
+  const { description, criteria, prizes, form, observations } = drafts;
+  const questionsChanged =
+    JSON.stringify(form.value.questions) !== JSON.stringify(challenge.judging_panel_criteria ?? []);
   const offerTranslations = useOfferTranslations();
   const [saving, setSaving] = useState(false);
   const { saveError, failSave, clearSaveError } = useSaveError(
@@ -174,12 +178,19 @@ export function EditCard({
             : { criteria: null, criteriaI18n: null })),
         ...(prizes.dirty && { prizes: normalizePrizes(prizes.value) }),
         ...(observations.dirty && { observations: observations.value }),
-        // The API rejects any patch that touches the criteria once judging has started (H44, #423).
-        ...(questions.dirty && { judgingPanelCriteria: normalizeQuestions(questions.value) }),
+        // Once judging has started the API only takes other weights (H44, #423).
+        ...(questionsChanged && {
+          judgingPanelCriteria: normalizeQuestions(form.value.questions),
+        }),
+        ...(form.value.scoring !== challenge.scoring && {
+          scoring: form.value.scoring,
+        }),
       });
       await onSaved();
       discard();
-      toast.success(t("challengeUpdated"), { compactTitle: t("toastSaveChallenge") });
+      toast.success(t("challengeUpdated"), {
+        compactTitle: t("toastSaveChallenge"),
+      });
       offerTranslations({
         type: "challenge",
         id: challenge.id,
@@ -187,7 +198,10 @@ export function EditCard({
         content: {
           ...(description.dirty && { description: saved.description_i18n }),
           ...(criteria.dirty && { criteria: saved.criteria_i18n }),
-          ...(questions.dirty && { judging: saved.judging_panel_criteria }),
+          ...(questionsChanged &&
+            !challenge.evaluation_started && {
+              judging: saved.judging_panel_criteria,
+            }),
         },
         onApproved: () => void onSaved(),
       });
@@ -212,7 +226,7 @@ export function EditCard({
   const title = asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title));
   const dirtyTabs = {
     content: description.dirty || criteria.dirty || prizes.dirty || observations.dirty,
-    judging: questions.dirty,
+    judging: form.dirty,
   };
   useUnsavedChangesGuard(dirtyTabs.content || dirtyTabs.judging);
 
@@ -239,8 +253,16 @@ export function EditCard({
     <UnderlineNav
       label={t("challengeSections")}
       items={[
-        { value: "content" as const, label: t("contentTabLabel"), unsaved: dirtyTabs.content },
-        { value: "judging" as const, label: t("judgingTabLabel"), unsaved: dirtyTabs.judging },
+        {
+          value: "content" as const,
+          label: t("contentTabLabel"),
+          unsaved: dirtyTabs.content,
+        },
+        {
+          value: "judging" as const,
+          label: t("judgingTabLabel"),
+          unsaved: dirtyTabs.judging,
+        },
         ...(showJudgingRecord
           ? [
               { value: "queue" as const, label: t("challengeQueueTab") },
@@ -248,7 +270,11 @@ export function EditCard({
             ]
           : []),
         ...(showWinners ? [{ value: "winners" as const, label: t("winnersTabLabel") }] : []),
-      ].map(({ value, ...item }) => ({ ...item, href: hrefFor(value), current: tab === value }))}
+      ].map(({ value, ...item }) => ({
+        ...item,
+        href: hrefFor(value),
+        current: tab === value,
+      }))}
     />
   );
 
@@ -359,8 +385,9 @@ export function EditCard({
           {tab === "judging" && (
             <JudgingPanelSection
               title={title}
-              questions={questions.value}
-              onChange={questions.set}
+              form={form.value}
+              started={challenge.evaluation_started === true}
+              onChange={form.set}
             />
           )}
 
@@ -405,7 +432,9 @@ export function EditCard({
           setDeleting(true);
           try {
             await api.delete(`/api/challenges/${challenge.id}`);
-            toast.success(t("challengeDeleted"), { compactTitle: t("deleteChallenge") });
+            toast.success(t("challengeDeleted"), {
+              compactTitle: t("deleteChallenge"),
+            });
             router.push("/challenges");
           } catch (err) {
             toast.error(apiErrorText(err, t, t("couldNotDeleteChallenge")), t("deleteChallenge"));
@@ -479,8 +508,14 @@ function BulkEnrollment({
       );
       toast.success(
         kind === "add"
-          ? t("bulkAddResult", { added: result.added ?? 0, total: result.total })
-          : t("bulkRemoveResult", { removed: result.removed ?? 0, total: result.total }),
+          ? t("bulkAddResult", {
+              added: result.added ?? 0,
+              total: result.total,
+            })
+          : t("bulkRemoveResult", {
+              removed: result.removed ?? 0,
+              total: result.total,
+            }),
         { compactTitle: t("toastChallengeEntries") },
       );
     } catch (err) {
@@ -500,7 +535,7 @@ function BulkEnrollment({
       open={confirmOpen}
       onOpenChange={(open) => !open && !busy && onClose()}
       title={t(confirmingRemove ? "bulkRemoveQuestion" : "bulkAddQuestion")}
-      description={t(confirmingRemove ? "bulkRemoveConfirm" : "bulkAddConfirm")}
+      description={confirmingRemove ? t("bulkRemoveConfirm") : undefined}
       cancelLabel={t("cancel")}
       confirmLabel={t(confirmingRemove ? "bulkRemoveAllProjects" : "bulkAddAllProjects")}
       pending={busy}
@@ -540,7 +575,9 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     while (occupied.has(rank)) rank += 1;
     setBusy(true);
     try {
-      await api.put(`/api/challenges/${challengeId}/winners/${rank}`, { repoId });
+      await api.put(`/api/challenges/${challengeId}/winners/${rank}`, {
+        repoId,
+      });
       toast.success(t("winnerSaved"), { compactTitle: t("toastAddWinner") });
       void load();
     } catch (err) {
@@ -555,7 +592,9 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     setRemoving(rank);
     try {
       await api.delete(`/api/challenges/${challengeId}/winners/${rank}`);
-      toast.success(t("winnerRemoved"), { compactTitle: t("toastRemoveWinner") });
+      toast.success(t("winnerRemoved"), {
+        compactTitle: t("toastRemoveWinner"),
+      });
       void load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveWinner")), t("toastRemoveWinner"));
@@ -583,11 +622,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
                 <PageRow
                   key={winner.rank}
                   href={null}
-                  leading={
-                    <StatusBadge tone="success" icon={<TrophyIcon aria-hidden="true" />}>
-                      {t("rankLabel", { rank: winner.rank })}
-                    </StatusBadge>
-                  }
+                  leading={<span className="text-sm">{t("rankLabel", { rank: winner.rank })}</span>}
                   title={winner.repoName}
                   actions={
                     <Button

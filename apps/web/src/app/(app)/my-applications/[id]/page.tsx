@@ -217,6 +217,7 @@ export default function MyApplicationDetailPage() {
     setSaveState("unsaved");
     setActionError(null);
     setValues((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors(({ [key]: _, ...rest }) => rest);
   }
 
   const {
@@ -649,7 +650,6 @@ export default function MyApplicationDetailPage() {
         <Celebration
           art="ship"
           title={t("applicationSubmittedTitle")}
-          description={t("applicationSubmittedShore")}
           onDone={() => setJustSubmitted(false)}
         />
       )}

@@ -510,10 +510,12 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read queue settings",
         description:
-          "The singleton judging configuration: window, rest between rooms (`handoff_buffer_minutes`, 0 for none), when teams can start choosing their time (`wish_opens_at`, null for no wait), pre-call ETA and called-too-long threshold.",
+          "The current edition's judging configuration: window, rest between rooms (`handoff_buffer_minutes`, 0 for none), when teams can start choosing their time (`wish_opens_at`, null for no wait), pre-call ETA and called-too-long threshold.",
       },
     },
-    async () => (await pool.query(`SELECT * FROM queue_settings WHERE id = 1`)).rows[0],
+    async () =>
+      (await pool.query(`SELECT * FROM queue_settings WHERE event_key = current_edition()`))
+        .rows[0],
   );
 
   typed.patch(

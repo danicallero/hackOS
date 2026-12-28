@@ -215,8 +215,7 @@ Every UI change, web or mobile:
 The system never does these. Treat a diff that introduces one as a bug:
 
 1. No role-based UI. `me.role` is display-only; gating is always by
-   capability or association fact (`queue:status`, `isEnterpriseJudge`,
-   `isSponsorRep`).
+   capability or association fact (`queue:status`, `isSponsorRep`).
 2. No hardcoded colors (hex/oklch) or off-token spacing in components.
 3. No hardcoded user-facing strings — everything through the i18n dictionary,
    all three locales at once.
@@ -230,6 +229,6 @@ The system never does these. Treat a diff that introduces one as a bug:
 9. No color-alone state communication, and no toast-only critical failures.
 10. No descriptions that restate the title or enumerate visible content;
    no "Soon" badges as attention devices; no counts written as sentences
-   (use a count chip) and no instructions in placeholders.
+   (use a figure beside its label) and no instructions in placeholders.
 11. No UI that makes a locally queued scan look server-confirmed, or an
     internal decision look communicated.

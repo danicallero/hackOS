@@ -6,7 +6,7 @@ import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { useId, useRef } from "react";
 import { BuilderRow, BuilderRowMenu, toggleInPlace } from "@/components/common/builder-row";
 import { Disclosure } from "@/components/common/disclosure-button";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { LibraryManager } from "@/components/common/library-manager";
 import {
   FieldKindIcon,
@@ -16,6 +16,7 @@ import {
 import { FileRestrictionsEditor } from "@/components/forms/field-editor/file-restrictions-editor";
 import { OptionsEditor } from "@/components/forms/field-editor/options-editor";
 import { ValidationEditor } from "@/components/forms/field-editor/validation-editor";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
 import { Hint } from "@/components/ui/hint";
@@ -28,7 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { VALIDATABLE_KINDS } from "@/lib/application-field-serialize";
 import { LOCALES } from "@/lib/application-form";
 import { generatedFieldKey } from "@/lib/application-workflow";
@@ -248,10 +248,10 @@ export function FieldEditor({
           <div className="space-y-(--space-related)">
             <Label htmlFor={`required-${uid}`}>{t("required")}</Label>
             <div className="flex items-center py-2">
-              <Switch
+              <Checkbox
                 id={`required-${uid}`}
                 checked={field.required}
-                onCheckedChange={(required) => onChange({ required })}
+                onCheckedChange={(required) => onChange({ required: required === true })}
               />
             </div>
           </div>
@@ -461,8 +461,7 @@ export function FieldEditor({
                     </div>
                   </>
                 )}
-                <SwitchRow
-                  plain
+                <CheckboxRow
                   className="border-t pt-4"
                   id={`statistics-enabled-${uid}`}
                   label={t("includeInStatistics")}

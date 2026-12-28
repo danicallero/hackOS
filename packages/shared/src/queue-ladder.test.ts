@@ -5,11 +5,14 @@ import gl from "../locales/gl/common.json" with { type: "json" };
 import { formatInZone } from "./event-time.js";
 import { callEstimates } from "./queue-estimate.js";
 import {
+  callClock,
   compareQueueEntries,
+  firstCalled,
   formatEta,
   formatEtaLine,
   formatEtaMinutes,
   hiddenPlacesText,
+  isCallClose,
   nextToCall,
   QUEUE_STATUSES,
   QUEUE_STEP_ORDER,
@@ -148,6 +151,21 @@ describe("the wait of a queue (H29, H38)", () => {
     const full = (minutes: number | null) => formatEta(wait(minutes), at(), t);
     expect([null, 0, 4, 1440].map(full)).toEqual([null, "Very soon", "~4 min", "More than 3 h"]);
     expect(full(5)).toBe("~5 min, around 17:20");
+  });
+
+  it("says the time of the call alone, and when it is too close for one", () => {
+    const waits = [null, 0, 4, 5, 24, 1440].map((minutes) => wait(minutes));
+    const clocks = waits.map((each) => callClock(each, at()));
+    expect(clocks).toEqual([null, null, null, "17:20", "17:40", null]);
+    const close = waits.map((each) => isCallClose(each, at().now));
+    expect(close).toEqual([false, true, true, false, false, false]);
+  });
+
+  it("finds the queue that calls first, not the one with the best place", () => {
+    const [far, near, unknown] = [wait(30), wait(10), wait(null)];
+    expect(firstCalled([unknown, far, near], at().now)).toBe(near);
+    expect(firstCalled([unknown], at().now)).toBe(unknown);
+    expect(firstCalled([], at().now)).toBeNull();
   });
 
   it("tells three waits over three hours apart by their time", () => {

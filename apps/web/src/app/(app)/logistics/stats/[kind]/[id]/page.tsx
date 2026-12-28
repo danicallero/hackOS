@@ -99,15 +99,10 @@ export default function ActivityStatisticsPage() {
         context={<BackLink href={back.href} label={back.label} />}
         title={row?.name ?? t("columnActivity")}
         meta={
-          stats.data && (
-            <StatusBadge tone={stats.error ? "danger" : stats.connected ? "success" : "warning"}>
-              {t(
-                stats.error
-                  ? "dataFreshnessIncomplete"
-                  : stats.connected
-                    ? "dataFreshnessActual"
-                    : "dataFreshnessProvisional",
-              )}
+          stats.data &&
+          (stats.error || !stats.connected) && (
+            <StatusBadge tone={stats.error ? "danger" : "warning"}>
+              {t(stats.error ? "dataFreshnessIncomplete" : "dataFreshnessProvisional")}
             </StatusBadge>
           )
         }

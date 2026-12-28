@@ -19,7 +19,6 @@ jest.mock("@/lib/api", () => ({
 jest.mock("@/lib/api-mutation", () => ({
   apiMutation: (...args: unknown[]) => mockHelpMutation(...args),
 }));
-jest.mock("@/lib/help-desk", () => ({ planDays: () => [] }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -34,14 +33,11 @@ jest.mock("@/components/adaptive-frame", () => ({ AdaptiveFrame: () => null }));
 jest.mock("@/components/app-sheet", () => ({ SheetModal: () => null }));
 jest.mock("@/components/date-time-field", () => ({ DateTimeField: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
-jest.mock("@/components/help-desk/availability-timeline", () => ({
-  AvailabilityTimeline: () => null,
+jest.mock("@/components/help-desk/availability-editor", () => ({
+  AvailabilityEditor: () => null,
 }));
 jest.mock("@/components/help-desk/primitives", () => ({ TopicField: () => null }));
 jest.mock("@/components/app-text", () => ({ AppText: () => null }));
-jest.mock("@/components/project-ui", () => ({
-  NavRow: ({ title }: { title: string }) => <MockPressable accessibilityLabel={title} />,
-}));
 jest.mock("@/components/app-menu", () => ({
   MenuView: ({
     actions,
@@ -67,6 +63,7 @@ jest.mock("@/components/app-menu", () => ({
 }));
 jest.mock("@/components/native-ui", () => ({
   FloatingGlassButton: () => null,
+  InfoRow: ({ label }: { label: string }) => <MockPressable accessibilityLabel={label} />,
   MenuRow: ({
     accessibilityLabel,
     value,
@@ -82,7 +79,9 @@ jest.mock("@/components/native-ui", () => ({
         accessibilityValue={{ text: value }}
       />,
     ),
-  Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
+  Section: ({ title, children }: { title?: string; children: ReactNode }) => (
+    <MockView testID={title}>{children}</MockView>
+  ),
   Separator: () => null,
   ToggleRow: ({
     label,
@@ -268,4 +267,17 @@ it("keeps the switch on and says why when only the mentor profile fails (H61)", 
   await switchMentoring(true);
   expect(screen.getByLabelText("helpMentorAvailable").props.value).toBe(true);
   await waitFor(() => expect(currentError()).not.toBeNull());
+});
+
+it("offers no hours until the event has dates or some are stated (H62)", async () => {
+  await renderMobile(<HelperProfileSection />);
+  expect(await screen.findByTestId("helpDesk")).toBeTruthy();
+  expect(screen.queryByTestId("helpHoursTitle")).toBeNull();
+  const interval = { startsAt: "2026-11-27T19:00:00.000Z", endsAt: "2026-11-28T15:00:00.000Z" };
+  for (const known of [{ suggestedInterval: interval }, { availability: [interval] }]) {
+    mockApiFetch.mockResolvedValue({ ...profile, ...known });
+    const { unmount } = await renderMobile(<HelperProfileSection />);
+    expect(await screen.findByTestId("helpHoursTitle")).toBeTruthy();
+    await unmount();
+  }
 });

@@ -231,7 +231,6 @@ export function ChallengesSheet({
                 await load();
               },
               errorMessage: t("sponsorPageSaveError"),
-              errorTitle: () => t("createChallenge"),
             }
           : undefined
       }

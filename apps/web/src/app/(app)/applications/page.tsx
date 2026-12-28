@@ -73,7 +73,11 @@ export default function ApplicationsPage() {
       header: t("colWindow"),
       cell: (f) => {
         const w = windowState(f, t);
-        return <StatusBadge tone={w.tone}>{w.label}</StatusBadge>;
+        return w.exception ? (
+          <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
+        ) : (
+          <span className="text-sm">{w.label}</span>
+        );
       },
     },
     {
@@ -171,7 +175,11 @@ export default function ApplicationsPage() {
                   className="row-target block min-w-0 space-y-(--space-related) py-3"
                 >
                   <span className="block type-subheading wrap-anywhere">{form.name}</span>
-                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                  {status.exception ? (
+                    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                  ) : (
+                    <span className="block text-sm">{status.label}</span>
+                  )}
                   <p className="text-sm text-muted-foreground wrap-anywhere">
                     {[
                       grantedRoleNameLabel(form.granted_role_name, t),

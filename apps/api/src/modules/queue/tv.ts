@@ -1,8 +1,6 @@
-import { isDeepStrictEqual } from "node:util";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { pool, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
 import {
   type EventSettings,
   lockEventSettings,
@@ -108,22 +106,11 @@ function toTvVenueConfig(event: EventSettings): TvVenueConfig {
  * An operator setting, never the caller's preference: a staff cookie in the kiosk browser
  * must not change a public screen.
  */
-export async function setTvLanguage(
-  language: TvLanguage | null,
-  actorId: number | null,
-): Promise<TvVenueConfig> {
+export async function setTvLanguage(language: TvLanguage | null): Promise<TvVenueConfig> {
   const config = await withTransaction(async (client) => {
     await lockEventSettings(client);
     await saveEventSettings(client, { tv_language: language });
-    const next = toTvVenueConfig(await readEventSettings(client, "current"));
-    await audit(client, {
-      actorId,
-      entityType: "event_config",
-      entityId: 1,
-      action: "update",
-      after: { tvLanguage: next.language },
-    });
-    return next;
+    return toTvVenueConfig(await readEventSettings(client, "current"));
   });
   await broadcast(SSE_TOPICS.TV, EVENTS.TV_CONFIG_CHANGED, {});
   return config;
@@ -135,42 +122,18 @@ export async function resolveTvState(): Promise<TvState> {
   return { ...DEFAULT_MODE, source: "default" };
 }
 
-/** Saved with its entry: neither stays if the other fails. */
-async function saveTvMode(next: TvMode | null, actorId: number | null): Promise<void> {
-  const before = (await getTvMode()) ?? DEFAULT_MODE;
-  const after = next ?? DEFAULT_MODE;
-  await withTransaction(async (client) => {
-    const entry = { actorId, entityType: "event_config", entityId: 1 } as const;
-    if (before.mode !== after.mode)
-      await audit(client, {
-        ...entry,
-        action: "tv_mode_changed",
-        before: { mode: before.mode },
-        after: { mode: after.mode },
-      });
-    else if (!isDeepStrictEqual(before.payload, after.payload))
-      await audit(client, { ...entry, action: "tv_blocks_changed" });
-    if (next) await valkey.set(TV_MODE_KEY, JSON.stringify(next));
-    else await valkey.del(TV_MODE_KEY);
-  });
-}
-
-export async function setTvMode(
-  mode: TvModeName,
-  payload: unknown,
-  actorId: number | null,
-): Promise<TvState> {
+export async function setTvMode(mode: TvModeName, payload: unknown): Promise<TvState> {
   const value: TvMode = {
     mode,
     payload: payload ?? null,
     broadcastAt: new Date().toISOString(),
   };
-  await saveTvMode(value, actorId);
+  await valkey.set(TV_MODE_KEY, JSON.stringify(value));
   return publishTvState();
 }
 
-export async function clearTvMode(actorId: number | null): Promise<TvState> {
-  await saveTvMode(null, actorId);
+export async function clearTvMode(): Promise<TvState> {
+  await valkey.del(TV_MODE_KEY);
   return publishTvState();
 }
 

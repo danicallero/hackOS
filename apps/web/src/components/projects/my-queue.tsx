@@ -12,12 +12,13 @@ import {
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { EmptyArt } from "@/components/common/empty-art";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
-import { useDrawingMotion } from "@/hooks/use-drawing-motion";
+import { ChangingNumber } from "@/components/projects/changing-number";
 import { type QueueTurn, useMyQueue } from "@/hooks/use-my-queue";
+import { useTravel } from "@/hooks/use-travel";
 import { useWaitClock } from "@/hooks/use-wait-clock";
 import { eventMoment } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -53,18 +54,17 @@ function useHiddenText(turns: QueueTurn[]) {
 }
 
 /** H29, H31, H38: what the team does now. Once it is called, the room is the headline. */
-function QueueLead({ turn }: { turn: QueueTurn }) {
+function QueueLead({ turn, replaces }: { turn: QueueTurn; replaces: boolean }) {
   const { t } = useLocale();
   const { step, entry } = turn;
   const room = atRoom(turn) ? entry.room : null;
   const hidden = useHiddenText([turn]);
   const guidance = GUIDANCE[step];
-  const drawing = useDrawingMotion();
   return (
     <div
-      {...drawing}
       role={URGENT_STEPS.includes(step) ? "alert" : undefined}
       data-slot="queue-lead"
+      data-enter={replaces ? "" : undefined}
       className="space-y-2 pt-6 pb-2 text-center"
     >
       <EmptyArt kind={QUEUE_ART[step]} className="mx-auto h-39 w-52" />
@@ -103,14 +103,18 @@ function WaitingRows({
   note?: string | null;
 }) {
   const { t } = useLocale();
+  const list = useRef<HTMLDivElement>(null);
+  useTravel(list, turns.map(({ entry }) => entry.entryId).join());
   if (turns.length === 0) return null;
   return (
     <PageSection prominent title={t("myQueue")}>
-      <RowList>
-        {turns.map((turn) => (
-          <WaitingRow key={turn.entry.entryId} turn={turn} href={href?.(turn)} />
-        ))}
-      </RowList>
+      <div ref={list}>
+        <RowList>
+          {turns.map((turn) => (
+            <WaitingRow key={turn.entry.entryId} turn={turn} href={href?.(turn)} />
+          ))}
+        </RowList>
+      </div>
       {note && <p className="type-meta pt-2 text-pretty">{note}</p>}
     </PageSection>
   );
@@ -139,7 +143,7 @@ function WaitingRow({
           ) : (
             entry.position != null && (
               <p>
-                <span className="type-figure block">{entry.position}</span>{" "}
+                <ChangingNumber value={entry.position} className="type-figure block" />{" "}
                 <span className="type-meta">{t("queuePositionLabel")}</span>
               </p>
             )
@@ -149,8 +153,12 @@ function WaitingRow({
       <div className="min-w-0 flex-1 space-y-1 text-sm">
         <p className="font-medium wrap-anywhere">{entry.challengeTitle}</p>
         {href && <p className="text-muted-foreground wrap-anywhere">{entry.repoName}</p>}
-        {step !== "waiting" && (
-          <StatusBadge tone={TONE[step]}>{t(QUEUE_STEP_NAME[step])}</StatusBadge>
+        {step === "done" ? (
+          <p>{t(QUEUE_STEP_NAME[step])}</p>
+        ) : (
+          step !== "waiting" && (
+            <StatusBadge tone={TONE[step]}>{t(QUEUE_STEP_NAME[step])}</StatusBadge>
+          )
         )}
         {href && step === "getReady" && <p className="text-pretty">{t("queueStepGetReadyHint")}</p>}
         {eta && (
@@ -168,7 +176,7 @@ function WaitingRow({
     </>
   );
   return (
-    <div className={cn("list-row", !href && "px-0")}>
+    <div data-travels={entry.entryId} className={cn("list-row", !href && "px-0")}>
       {href ? (
         <Link href={href} className={cn("row-target", className)}>
           {content}
@@ -189,11 +197,18 @@ export function MyQueue({ projectId, children }: { projectId: number; children?:
   const hidden = useHiddenText(rows);
   // Without a call the lead already says it.
   const note = calls.length > 0 ? hidden : null;
+  const steps = leads.map((turn) => `${turn.entry.entryId}-${turn.step}`).join();
+  const [firstSteps, setFirstSteps] = useState<string | null>(null);
+  if (firstSteps === null && steps) setFirstSteps(steps);
   return (
     <>
       {leads.length === 0 && children}
       {leads.map((turn) => (
-        <QueueLead key={`${turn.entry.entryId}-${turn.step}`} turn={turn} />
+        <QueueLead
+          key={`${turn.entry.entryId}-${turn.step}`}
+          turn={turn}
+          replaces={firstSteps !== null && steps !== firstSteps}
+        />
       ))}
       <WaitingRows turns={rows} note={note} />
     </>

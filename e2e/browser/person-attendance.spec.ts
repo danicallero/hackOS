@@ -235,3 +235,32 @@ test("certificates open in their own view (#1083)", async ({ page }) => {
   await expect(page.getByRole("heading", { name: webEn.ticketAndBadgeQr })).toBeVisible();
   await expect(page.getByRole("heading", { name: webEn.certificateCertifiedHours })).toHaveCount(0);
 });
+
+test("the header's wash fills the window and stays under the sidebar (H55)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await openPerson(page, { ticketToken: TICKET, badgeId: "B-0042" });
+  await page.evaluate(() => window.scrollTo(0, 260));
+  const bar = page.locator("[data-hero-content][data-sticky-top]");
+  await expect(bar).toHaveAttribute("data-stuck", "");
+  const layers = await bar.evaluate((element) => {
+    const wash = getComputedStyle(element, "::before");
+    const sidebar = document.querySelector("[data-slot=sidebar-container]") as HTMLElement;
+    const box = element.getBoundingClientRect();
+    const px = Number.parseFloat;
+    return {
+      position: wash.position,
+      fillsWidth: box.left + px(wash.left) <= 0 && box.right - px(wash.right) >= window.innerWidth,
+      reachesTop: box.top + px(wash.top) <= 0,
+      scrollsSideways: document.documentElement.scrollWidth > window.innerWidth,
+      bar: Number(getComputedStyle(element).zIndex),
+      sidebar: Number(getComputedStyle(sidebar).zIndex),
+    };
+  });
+  expect(layers).toMatchObject({
+    position: "absolute",
+    fillsWidth: true,
+    reachesTop: true,
+    scrollsSideways: false,
+  });
+  expect(layers.sidebar).toBeGreaterThan(layers.bar);
+});

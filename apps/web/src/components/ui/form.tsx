@@ -12,6 +12,7 @@ import {
   type FieldValues,
 } from "react-hook-form"
 
+import { skipsBlurCheck } from "@/lib/form-blur"
 import { cn } from "@/lib/utils"
 import { FieldError } from "@/components/ui/field-error"
 import { Label } from "@/components/ui/label"
@@ -127,7 +128,7 @@ function FormControl({ ...props }: React.ComponentProps<typeof Slot.Root>) {
   const describedBy = [hasDescription && formDescriptionId, error && formMessageId]
     .filter(Boolean)
     .join(" ")
-  const { trigger } = useFormContext()
+  const { trigger, control, getValues, clearErrors } = useFormContext()
 
   return (
     <Slot.Root
@@ -136,7 +137,8 @@ function FormControl({ ...props }: React.ComponentProps<typeof Slot.Root>) {
           if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
           if (event.currentTarget.getAttribute("aria-expanded") === "true") return
         }
-        void trigger(name)
+        if (skipsBlurCheck(control, getValues(name))) clearErrors(name)
+        else void trigger(name)
       }}
       data-slot="form-control"
       id={formItemId}

@@ -8,7 +8,7 @@ import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { DisclosureButton } from "@/components/common/disclosure-button";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { InlineTextCell } from "@/components/common/editable-cells";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { FormActions } from "@/components/common/form-actions";
@@ -47,11 +47,11 @@ import {
 } from "@/components/common/time-grid";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
 import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
+import { HoverHint } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
@@ -170,7 +170,6 @@ function EditableTableDemo() {
         grid={grid}
         fieldLabel={label}
         value={person[id]}
-        errorTitle={label}
         errorMessage={t("designSystemSampleSaveError")}
         onSave={async (next) => {
           update(person.id, { [id]: next });
@@ -693,7 +692,7 @@ function PageRowVariants() {
             href={designSystemHref("record")}
             title="Open Campus"
             subtitle="Ada Lovelace, Grace Hopper"
-            status={<PersonStatus confirmed />}
+            status={<PersonStatus confirmed={false} />}
           />
         </div>
       </MatrixRow>
@@ -754,7 +753,7 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
 function PageRowStatusGuideline({ apart }: { apart: boolean }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(true);
-  const status = <PersonStatus confirmed />;
+  const status = <PersonStatus confirmed={false} />;
   return (
     <div className="min-w-0 flex-1 border-y">
       <PageRow
@@ -823,6 +822,12 @@ export const PAGE_ROW_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPageRowDo2", demo: <PageRowStatusGuideline apart /> },
       dont: { text: "dsDocPageRowDont2", demo: <PageRowStatusGuideline apart={false} /> },
+    },
+    {
+      rule: "dsRuleAppPress",
+      why: "dsRuleAppPressWhy",
+      do: { text: "dsRuleAppPressDo" },
+      dont: { text: "dsRuleAppPressDont" },
     },
   ],
   related: ["page-section", "limited-section", "data-table", "mobile-row", "sortable-item"],
@@ -2043,7 +2048,7 @@ export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
     requiredProp("id", "string", "dsPropTextFormId"),
     prop("label", "string", "dsPropTextFormLabel"),
     requiredProp("value", "string | null", "dsPropTextFormValue"),
-    requiredProp("onSave", "(next: string | null) => Promise<boolean>", "dsPropTextFormSave"),
+    requiredProp("onSave", "(next: string | null) => Promise<unknown>", "dsPropTextFormSave"),
     requiredProp("onClose", "(focusWithin: boolean) => void", "dsPropTextFormClose"),
     booleanProp("multiline", "dsPropTextFormMultiline"),
     booleanProp("required", "dsPropTextFormRequired"),
@@ -2086,10 +2091,9 @@ function DisclosureDemo() {
           </DisclosureButton>
         }
       >
-        {open && (
+        <DisclosureRegion id="ds-disclosure-form" open={open}>
           <form
             noValidate
-            id="ds-disclosure-form"
             className="flex gap-2 py-2"
             onSubmit={(event) => {
               event.preventDefault();
@@ -2109,7 +2113,7 @@ function DisclosureDemo() {
             />
             <Button type="submit">{t("saveChanges")}</Button>
           </form>
-        )}
+        </DisclosureRegion>
         <RowList>
           {people.map((person) => (
             <PageRow key={person.id} href={null} title={person.name} />
@@ -2131,14 +2135,14 @@ function DisclosureSample({
   const [open, setOpen] = useState(initial);
   const region = useId();
   return (
-    <Collapsible open={open} className="w-full max-w-60 space-y-2">
+    <div className="w-full max-w-60 space-y-2">
       <DisclosureButton open={open} controls={region} onOpenChange={setOpen}>
         {t(text)}
       </DisclosureButton>
-      <CollapsibleContent id={region}>
+      <DisclosureRegion id={region} open={open}>
         <Input aria-label={t("name")} />
-      </CollapsibleContent>
-    </Collapsible>
+      </DisclosureRegion>
+    </div>
   );
 }
 
@@ -2336,14 +2340,14 @@ function TimeGridRowsDemo() {
       now={NOW}
       renderResource={(resource) =>
         TALKS.filter((talk) => talk.day === resource.key).map((talk) => (
-          <span
-            key={talk.title}
-            role="img"
-            aria-label={`${t(talk.title)}, ${clock(talk.start)} - ${clock(talk.end)}`}
-            title={t(talk.title)}
-            className="absolute inset-y-1 rounded-control bg-chart-1"
-            style={axis.place(talk.start, talk.end)}
-          />
+          <HoverHint key={talk.title} text={t(talk.title)}>
+            <span
+              role="img"
+              aria-label={`${t(talk.title)}, ${clock(talk.start)} - ${clock(talk.end)}`}
+              className="absolute inset-y-1 rounded-control bg-chart-1"
+              style={axis.place(talk.start, talk.end)}
+            />
+          </HoverHint>
         ))
       }
     />

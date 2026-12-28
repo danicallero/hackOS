@@ -33,7 +33,7 @@ export interface DiaryHandlers {
   /** Every open note keeps its own draft, so opening another loses nothing. */
   editingNotes: ReadonlySet<number>;
   onEditNote: (mark: DiaryMark) => void;
-  onSaveNote: (mark: DiaryMark, note: string) => Promise<boolean>;
+  onSaveNote: (mark: DiaryMark, note: string) => Promise<unknown>;
   onCloseNote: (mark: DiaryMark) => void;
   onRemove: (mark: DiaryMark, title: string) => void;
 }
@@ -199,7 +199,7 @@ export function useDiaryMutations({
   const [removeTarget, setRemoveTarget] = useState<(DiaryMark & { title: string }) | null>(null);
 
   const patch = useCallback(
-    async (id: number, body: { starred?: boolean; note?: string }, title: string) => {
+    async (id: number, body: { starred: boolean }, title: string) => {
       setBusyId(id);
       try {
         onReplace(await api.patch<DiaryEntry>(`/api/me/diary/${id}`, body));
@@ -222,16 +222,16 @@ export function useDiaryMutations({
       editingNotes,
       onEditNote: (mark) => setEditingNotes((current) => new Set(current).add(mark.id)),
       onSaveNote: async (mark, note) => {
-        if (note === (mark.note ?? "")) return true;
-        const saved = await patch(mark.id, { note }, t("diaryNote"));
-        if (saved) toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
-        return saved;
+        if (note === (mark.note ?? "")) return;
+        // A failure is shown under the note.
+        onReplace(await api.patch<DiaryEntry>(`/api/me/diary/${mark.id}`, { note }));
+        toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
       },
       onCloseNote: (mark) =>
         setEditingNotes((current) => new Set([...current].filter((id) => id !== mark.id))),
       onRemove: (mark, title) => setRemoveTarget({ ...mark, title }),
     }),
-    [busyId, editingNotes, patch, t],
+    [busyId, editingNotes, onReplace, patch, t],
   );
 
   async function confirmRemove() {

@@ -32,7 +32,10 @@ describe("shared button availability", () => {
     ));
     render(true);
     const button = getByRole(container, "button", { name: "Save changes" }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    button.focus();
+    expect(document.activeElement).toBe(button);
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.querySelector('[data-slot="button-spinner"]')?.getAttribute("aria-hidden")).toBe("true");
     await act(async () => userEvent.setup().click(button));
@@ -46,6 +49,17 @@ describe("shared button availability", () => {
     await act(async () => userEvent.setup().click(button));
     expect(onClick).toHaveBeenCalledOnce();
     expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the focus on the pressed button while it loads", () => {
+    const render = (loading: boolean) =>
+      act(() => root.render(<Button loading={loading}>Send</Button>));
+    render(false);
+    const button = getByRole(container, "button", { name: "Send" }) as HTMLButtonElement;
+    button.focus();
+    render(true);
+    expect(document.activeElement).toBe(button);
+    expect(button.hasAttribute("disabled")).toBe(false);
   });
 
   it("blocks pointer, auxiliary and keyboard activation of an unavailable composed link", () => {
@@ -101,7 +115,7 @@ describe("shared button availability", () => {
     </>));
     expect(getByRole(container, "button", { name: "Remove item" }).getAttribute("aria-busy")).toBe("true");
     for (const button of container.querySelectorAll("button")) {
-      expect(button.disabled).toBe(true);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
       expect(button.querySelectorAll('[data-slot="button-spinner"]')).toHaveLength(1);
     }
   });

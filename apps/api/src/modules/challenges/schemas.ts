@@ -1,3 +1,4 @@
+import { SCORING_MODES } from "@hackos/shared/judging-scores";
 import { i18nTextSchema, questionnaireSchema } from "@hackos/shared/questions";
 import { z } from "zod";
 import { visibilityEnum } from "../sponsors/schemas.js";
@@ -28,6 +29,7 @@ const challengeFields = {
   prizes: z.array(prizeSchema).nullable().optional(),
   observations: notes.optional(),
   judgingPanelCriteria: questionnaireSchema.optional(),
+  scoring: z.enum(SCORING_MODES).optional(),
   targetSeconds: z.number().int().min(30).max(7200).nullable().optional(),
   maxInWaitingArea: z.number().int().min(0).nullable().optional(),
   mandatory: z.boolean().optional(),
@@ -35,8 +37,8 @@ const challengeFields = {
 };
 
 /**
- * The panel is validated against the shared question catalog and locked after the first submitted
- * evaluation or completed queue entry.
+ * The panel is validated against the shared question catalog. After the first complete evaluation or
+ * completed queue entry only its weights can change.
  */
 export const updateChallengeBody = z
   .object({

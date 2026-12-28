@@ -34,12 +34,14 @@ export async function saveWalletSettings(
     JSON.stringify(value) === JSON.stringify(fallback) ? null : value;
   await withTransaction(async (client) => {
     await ensureWalletSettings(client);
-    const { rows } = await client.query(`SELECT * FROM wallet_settings WHERE id = 1 FOR UPDATE`);
+    const { rows } = await client.query(
+      `SELECT * FROM wallet_settings WHERE event_key = current_edition() FOR UPDATE`,
+    );
     await client.query(
       `UPDATE wallet_settings SET background_color=$1, foreground_color=$2, label_color=$3,
       website_url=$4, show_directions=$5, show_schedule=$6,
       schedule_url=$7,apple_app_store_id=$8,android_package_name=$9,android_store_url=$10,
-      apple_options=$11,google_class_options=$12,google_object_options=$13 WHERE id=1`,
+      apple_options=$11,google_class_options=$12,google_object_options=$13 WHERE event_key = current_edition()`,
       [
         inherit(settings.backgroundColor, defaults.backgroundColor),
         inherit(settings.foregroundColor, defaults.foregroundColor),
@@ -73,13 +75,15 @@ export async function resetWalletSettings(actorId: number): Promise<WalletSettin
   await assertRealOperator(actorId);
   await withTransaction(async (client) => {
     await ensureWalletSettings(client);
-    const { rows } = await client.query(`SELECT * FROM wallet_settings WHERE id=1 FOR UPDATE`);
+    const { rows } = await client.query(
+      `SELECT * FROM wallet_settings WHERE event_key = current_edition() FOR UPDATE`,
+    );
     await client.query(`UPDATE wallet_settings SET
       background_color=NULL, foreground_color=NULL, label_color=NULL,
       website_url=NULL, show_directions=NULL, show_schedule=NULL,
       schedule_url=NULL, apple_app_store_id=NULL, android_package_name=NULL,
       android_store_url=NULL, apple_options=NULL, google_class_options=NULL,
-      google_object_options=NULL WHERE id=1`);
+      google_object_options=NULL WHERE event_key = current_edition()`);
     await audit(client, {
       actorId,
       entityType: "wallet_settings",
@@ -164,10 +168,12 @@ export async function uploadWalletArtwork(
     await putObject(`wallet/${id}/${image.scale}.png`, image.bytes, "image/png");
   await withTransaction(async (client) => {
     await ensureWalletSettings(client);
-    await client.query(`SELECT id FROM wallet_settings WHERE id=1 FOR UPDATE`);
+    await client.query(
+      `SELECT event_key FROM wallet_settings WHERE event_key = current_edition() FOR UPDATE`,
+    );
     await client.query(`INSERT INTO wallet_artwork(id, slot) VALUES ($1,$2)`, [id, slot]);
     await client.query(
-      `UPDATE wallet_settings SET artwork=jsonb_set(artwork, ARRAY[$1]::text[], to_jsonb($2::text)) WHERE id=1`,
+      `UPDATE wallet_settings SET artwork=jsonb_set(artwork, ARRAY[$1]::text[], to_jsonb($2::text)) WHERE event_key = current_edition()`,
       [slot, id],
     );
     await audit(client, {
@@ -188,7 +194,10 @@ export async function resetWalletArtwork(
 ): Promise<WalletSettings> {
   await assertRealOperator(actorId);
   await withTransaction(async (client) => {
-    await client.query(`UPDATE wallet_settings SET artwork=artwork-$1 WHERE id=1`, [slot]);
+    await client.query(
+      `UPDATE wallet_settings SET artwork=artwork-$1 WHERE event_key = current_edition()`,
+      [slot],
+    );
     await audit(client, {
       actorId,
       entityType: "wallet_settings",

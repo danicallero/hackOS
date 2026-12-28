@@ -135,6 +135,8 @@ function EnlargeablePhoto({
         onInteractOutside={(event) => {
           if (trigger.current?.contains(event.target as Node)) event.preventDefault();
         }}
+        // The press would take the focus from the row, which closes the photo before its own click.
+        onMouseDown={(event) => event.preventDefault()}
         // React bubbles this click to the row's link, which would open the record.
         onClick={(event) => {
           event.stopPropagation();

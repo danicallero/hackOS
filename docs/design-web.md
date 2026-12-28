@@ -218,13 +218,10 @@ surface, or `--input` under 3:1.
 Durations and easings are tokens ([`ui-standard.md` §5](./ui-standard.md#5-motion)).
 The system preferences are handled globally, in `globals.css` and `theme.css`:
 
-- `prefers-reduced-motion: reduce` removes every `animate-in`/`animate-out`
-  overlay animation (dialog, sheet, menus, popover, select, tooltip) and the
-  `animate-pulse`/`animate-spin` loops globally, so a primitive needs no
-  `motion-reduce:` variant. A spinner stays visible, only static.
-- Tab panels crossfade on selection: `TabsContent` plays `animate-tab-panel-in`
-  (opacity and a 4 px `translateY`, `--motion-base` with `--ease-out`); the
-  global reduced-motion rule removes it. Animate only opacity/transform/height.
+- `prefers-reduced-motion: reduce` leaves transitions only colour, opacity and
+  shadow, so overlays fade and nothing changes place, and a primitive needs no
+  `motion-reduce:` variant. A spinner stays visible and fades instead of turning.
+- Tab panels and pages do not animate: the content is there when it is asked for.
 - `prefers-contrast: more` darkens `--border` and `--muted-foreground` and
   makes `--ring` the full foreground color, in both themes.
 - `prefers-reduced-transparency: reduce` makes blurred or translucent surfaces
@@ -269,7 +266,7 @@ this contract; `/design-system` shows every variant, state and size
 | `ghost` | Toolbar, overflow, and low-emphasis action | Transparent surface; text/icon remains visible |
 | `warning` | Confirm something that affects others or a live event and can be undone (pause a room, alert every pass) | Brand yellow, ink text, same in both themes |
 | `destructive` | Confirm a destructive operation | Semantic danger fill; keep `AlertModal` for confirmation |
-| `link` | Text action, or navigation through `LinkButton` | Semantic primary text; underline on interaction |
+| `link` | Text action inside text or a form; navigation uses `LinkButton` | Semantic primary text; underline on interaction |
 
 - Hover only applies inside `(hover: hover) and (pointer: fine)` and is never
   required to discover an action. Pressed is darker than hover in both themes.
@@ -698,7 +695,7 @@ scroll because the dialog is short.
   single current value and opens on its first option.
 - An icon-only trigger is an `IconButton` with a menu, not a `Select`.
 - Lists, menus and popovers share one surface and motion (`floatingLayer` in
-  `components/ui/surface.tsx`): a fade with a 4 px slide, no zoom.
+  `components/ui/surface.tsx`): it is there at once and fades out.
 - Options share one row (`components/ui/option-row.tsx`). A single choice marks
   the current option with a check at the end; a multiple choice puts a box
   before every option.
@@ -767,7 +764,7 @@ heavier rule (`TOTALS_ROW`), never in the header.
 ## Forms and saving
 
 - Labels stay visible; placeholders hold examples, never instructions.
-- Validate fields on blur, including telephone numbers and compound pickers. Do not wait for Submit or interrupt the initial typing. Revalidate on blur after correction; submission still validates the full form and focuses the first invalid control.
+- On blur, check only the format of what was typed, including telephone numbers and compound pickers, and do not interrupt the initial typing. Required and empty errors appear on submit, which validates the full form and focuses the first invalid control.
 - Errors appear next to the field and are announced. The browser never validates:
   every `<form>` has `noValidate`.
 - A required field is marked with `required` on its `Label`, `FormLabel` or
@@ -838,13 +835,26 @@ The `EmptyState` and `PageState` contract is in
 - Sticky and opaque bars (live bar, sticky save footer, frozen columns, schedule
   headers) are filled with the shell canvas, never the card fill, so no white
   band shows under them.
+- The page header stays at the top of the app (`useStickyTop`,
+  `components/common/sticky-top.tsx`) and publishes its measured height. Anything
+  else that sticks to the top there starts at `--sticky-top-offset`
+  (`styles/surfaces.css`), which is 0 where the header does not stay; at `top-0` it
+  would end up under it. Over a `HeroBackdrop` the bar is a
+  blurred wash that fills the window, passes under the sidebar and fades out at the bottom (an
+  `absolute` layer wider than the window: never `fixed` inside a sticky bar). A header
+  that also holds the record's own data passes `stays={false}`.
 - An empty state adds an action only when the page has no other way out (#299).
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
   column or panel that holds it, smaller inside sections and overlays. The kinds are those of `EMILIA_ART`
   (`packages/shared/src/mascot-art.ts`), one set for the web and the app: add a drawing there, never a web-only one.
-  `lost` is for a missing page or record only and `unplugged` for what could not load. A kind with several drawings
+  `lost` is for a missing page or record only and `unplugged` for what could not load, which takes turns with `robotConfused` and `rack`;
+  `StateColumn` and `LoadFailure` turn it into `noSignal` on a device without a connection (`useFailureArt`). A kind with several drawings
   takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map.
+  Every mascot drawing plays one short story (get ready, act, settle), not a lone bob or pulse: `turn-*` classes in the markup, its keyframes in `styles/drawings.css`
+  and the same motion in `mascot-motion.ts`; `mascot-motion.test.ts` fails on a still drawing.
+  A wing only swings a little (7° at most) around the shoulder, the beak turns with the eyes, and the
+  lines drawn around her stay while the story plays.
   A deployment without a mascot gets the generic line art of `empty-art.tsx` and `empty-icons.ts`. Each one is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline and is listed live in the design-system page's Illustrations foundation. That page says
   which kind each situation takes; pick one before drawing a new one. Say what is actually the case ("No applicant has
@@ -877,6 +887,10 @@ The `EmptyState` and `PageState` contract is in
 
 ### Status and toasts
 
+- A badge marks what needs attention. The expected state is plain text or
+  nothing. A domain wrapper decides which of its states get a badge
+  (`QueueStatusBadge`, `applicationStatusNeedsAction`).
+- A count chip is for pending or hidden work, never a total of what is on screen.
 - A `StatusBadge` has one marker: the tone's icon, or an `icon` in its place when
   another names the state better. Shape and colour both tell the state. In a page
   header it sits in a small tinted box, drawn by `PageHeader`; nowhere else does it
@@ -1000,6 +1014,8 @@ Rules:
 - Never claim a browser or screen-reader command: ⌘F stays the browser's find,
   and ⌘L/⌘T/⌘W/⌘R/⌘P/⌘D are off limits. Extra modifiers (⌥, ⌘⇧, Ctrl on a
   Mac) never match, and IME composition is ignored.
+- The number keys score on the judging desk (`judging/use-score-keys.ts`, H36). They belong to that
+  form and not to the registry, which holds the ones that work on every page.
 - Single keys never fire while focus is in an input, textarea, select,
   contenteditable or textbox/combobox role; only chorded keys may, and ⌘Z does not.
 - Save goes through the form's own submit (`requestSubmit`), so validation,
@@ -1113,7 +1129,7 @@ A deployment's look comes from these places; change nothing else:
 |---|---|
 | Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--accent`, `--border`, `--input`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
-| Illustration on the auth screens (flyer, landmark, mascot) and on empty states (`emptyArt`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
+| Illustration on the auth screens (flyer, landmark, mascot), on empty states (`emptyArt`) and on example companies (`sampleLogos`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
 | Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour); the mobile journey reads the same-named entry in `apps/mobile/lib/brand-artwork.ts` (`assets/brand`, tinted to the backdrop ink). |
 | Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |

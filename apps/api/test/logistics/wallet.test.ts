@@ -896,6 +896,8 @@ describe("H28 Google Wallet", () => {
         email: "holder@example.test",
         language: "en",
         event: {
+          event_key: "default",
+          google_class_per_edition: false,
           name: "   ",
           settings: {
             ...settings,
@@ -1241,6 +1243,25 @@ describe("H28 Wallet deployment defaults", () => {
     expect(pass.statusCode).toBe(200);
     const entries = readStoredZipEntries(pass.rawPayload);
     expect(entries["strip.png"]).toEqual(await readWalletArtwork(revision!.id, 1));
+
+    const { makeCurrentEdition } = await import("../helpers.js");
+    const { buildApplePass } = await import("../../src/modules/wallet/wallet.js");
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      "SELECT serial_number, authentication_token FROM wallet_passes WHERE user_id = $1",
+      [holder],
+    );
+    await makeCurrentEdition("e2099", "Next edition");
+    // The holder still has event access, so PassKit may re-fetch the older pass.
+    await issueTicket(holder, "ticket-artwork-next");
+    const past = await buildApplePass(null, null, {
+      passTypeIdentifier: "pass.test.hackos",
+      serialNumber: rows[0].serial_number,
+      authorization: `ApplePass ${rows[0].authentication_token}`,
+    });
+    expect(readStoredZipEntries(past.pkpass)["strip.png"]).toEqual(
+      await readWalletArtwork(revision!.id, 1),
+    );
   });
 
   it("queues a trilingual alert once and delivers it to registered Apple and Google passes", async () => {

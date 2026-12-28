@@ -3,12 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
+import { useAppForm } from "@/hooks/use-app-form";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal } from "@/lib/datetime";
@@ -35,9 +35,7 @@ export function CreateEnterpriseModal({
   onCreated: (created: Enterprise) => void | Promise<void>;
 }) {
   const { t } = useLocale();
-  const form = useForm<EnterpriseFormValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<EnterpriseFormValues>({
     resolver: zodResolver(enterpriseFormSchema),
     defaultValues: {
       name: "",

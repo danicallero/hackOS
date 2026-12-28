@@ -531,13 +531,12 @@ export default function DeleteAccountScreen() {
   const credentialLabel = passwordMode
     ? t("accountRemovalPasswordLabel")
     : t("accountDeleteVerificationCodeLabel");
-  const verificationDescription = passwordMode
-    ? t("accountRemovalPasswordDescription")
-    : removalPinChallenge?.staticPin
-      ? t("accountRemovalPinStaticDescription")
-      : removalPinChallenge
-        ? t("accountDeleteVerificationBody")
-        : t("accountDeleteNoVerificationBody");
+  const verificationDescription =
+    passwordMode || !removalPinChallenge
+      ? undefined
+      : removalPinChallenge.staticPin
+        ? t("accountRemovalPinStaticDescription")
+        : t("accountDeleteVerificationBody");
   const canSubmitCredential = passwordMode
     ? credential.trim().length > 0
     : !removalPinChallenge || credential.length === 6;

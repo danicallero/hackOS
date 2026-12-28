@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Text, type TextStyle, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { InlineMarkdown } from "@/components/inline-markdown";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { ActionButton } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
-import { type } from "@/theme";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
+import { space, type } from "@/theme";
 
-const textStyle = { fontSize: type.callout.fontSize, lineHeight: 23 } as const;
+const textStyle = { fontSize: type.callout.fontSize, lineHeight: type.callout.lineHeight } as const;
 
 export function ExpandableText({
   text,
   lines = 4,
   markdown = false,
   centred = false,
+  style,
 }: {
   text: string;
   lines?: number;
@@ -20,6 +22,7 @@ export function ExpandableText({
   markdown?: boolean;
   /** Under a centred header (a profile's), the text and its More are centred too. */
   centred?: boolean;
+  style?: TextStyle;
 }) {
   const { t } = useLocale();
   const ink = useInk();
@@ -29,9 +32,9 @@ export function ExpandableText({
   return (
     <View style={{ gap: 6 }}>
       <Text
-        selectable
+        selectable={expanded || SELECTABLE_WHEN_CUT}
         numberOfLines={expanded ? undefined : lines}
-        style={[textStyle, { color: ink.label }, centred && { textAlign: "center" }]}
+        style={[textStyle, { color: ink.label }, centred && { textAlign: "center" }, style]}
       >
         {content}
       </Text>
@@ -44,27 +47,20 @@ export function ExpandableText({
         style={[
           textStyle,
           centred && { textAlign: "center" },
+          style,
           { opacity: 0, position: "absolute", left: 0, right: 0 },
         ]}
       >
         {content}
       </Text>
       {clamped && !expanded ? (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
+        <ActionButton
+          size="compact"
+          haptic={false}
+          label={t("companyMore")}
           onPress={() => setExpanded(true)}
-          style={{
-            alignSelf: centred ? "center" : "flex-end",
-            minHeight: 44,
-            justifyContent: "center",
-            paddingHorizontal: 8,
-          }}
-        >
-          <Text style={{ color: ink.action, fontSize: type.callout.fontSize, fontWeight: "600" }}>
-            {t("companyMore")}
-          </Text>
-        </PressableFeedback>
+          style={{ alignSelf: centred ? "center" : "flex-end", paddingHorizontal: space.sm }}
+        />
       ) : null}
     </View>
   );

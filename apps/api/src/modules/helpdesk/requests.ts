@@ -839,6 +839,7 @@ export async function claimRequest(
           category: HELPDESK_CATEGORY,
           channels: CHANNELS,
           payload: {
+            actorId: helperId,
             template: input.mode === "meet_at" ? "helpdesk.meetAt" : "helpdesk.onMyWay",
             vars: { helperName: name, meetingLocation, location: req.location },
             kind: "request_claimed",
@@ -993,6 +994,7 @@ export async function resolveRequest(userId: number, id: number): Promise<HelpRe
           category: HELPDESK_CATEGORY,
           channels: CHANNELS,
           payload: {
+            actorId: userId,
             template: "helpdesk.resolved",
             vars: { actorName },
             kind: "request_resolved",

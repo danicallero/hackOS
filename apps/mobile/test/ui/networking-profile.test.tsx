@@ -519,9 +519,19 @@ describe("NetworkingProfileScreen", () => {
 
     it("asks in the field itself, with no label, example or hint around it", async () => {
       mockApiFetch.mockResolvedValueOnce(profile);
-      await renderMobile(<NetworkingProfileScreen />);
+      const view = await renderMobile(<NetworkingProfileScreen />);
       const headline = await screen.findByLabelText("publicProfileHeadlineWork");
       expect(headline.props.placeholder).toBe("publicProfileHeadlineWork");
+      const fields = view.container.queryAll((node) =>
+        ["publicProfileHeadlineWork", "publicProfileLocation", "networkingBio"].includes(
+          node.props.accessibilityLabel,
+        ),
+      );
+      expect(fields.map((field) => field.props.accessibilityLabel)).toEqual([
+        "publicProfileHeadlineWork",
+        "publicProfileLocation",
+        "networkingBio",
+      ]);
       expect(screen.getByLabelText("publicProfileLocation").props.placeholder).toBe(
         "publicProfileLocation",
       );
@@ -703,6 +713,15 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     await fireEvent.press(await screen.findByRole("button", { name: "networkingPreview" }));
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  });
+  test("the share panel stands in the cards' column, in the middle of a wide window (H55)", async () => {
+    mockApiFetch.mockResolvedValue(shared);
+    await renderMobile(<NetworkingProfileRoute />);
+    const column = await screen.findByTestId("networking-share-column");
+    const style = StyleSheet.flatten(column.props.style);
+    expect(style).toMatchObject({ alignSelf: "center", width: "100%" });
+    // `alignSelf` does nothing on a box pinned to both sides.
+    expect(style.position).toBeUndefined();
   });
   test("previewing has an exit that returns to the editor with edits intact", async () => {
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });

@@ -181,7 +181,7 @@
       },
       "released": {
         "subject": "Tu solicitud de ayuda vuelve a estar abierta",
-        "body": "La persona que iba a ayudarte ya no puede ir. Otras personas aún pueden atender tu solicitud."
+        "body": "La persona que iba a ayudarte ya no puede ir. Tu solicitud sigue abierta."
       },
       "cancelled": {
         "subject": "Solicitud de ayuda cancelada",
@@ -216,7 +216,7 @@
         }
       },
       "message": {
-        "title": "Mensaje sobre {{challengeName}}",
+        "title": "{{senderName}} os escribe sobre {{challengeName}}",
         "body": "{{message}}"
       },
       "called": {
@@ -268,6 +268,12 @@
       "reminder": {
         "title": "Dinos si vienes",
         "body": "Tienes actividades sin responder."
+      }
+    },
+    "project": {
+      "invite": {
+        "title": "{{inviterName}} te invita a {{projectName}}",
+        "body": "Abre Mis proyectos para aceptar o rechazar."
       }
     }
   },

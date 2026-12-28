@@ -29,7 +29,7 @@ const css = [
 
 const all = (pattern: RegExp) => [...new Set([...css.matchAll(pattern)].map((match) => match[1]))];
 
-const defined = all(/^\s*(--[a-z0-9-]+):/gm);
+const defined = all(/^ *(--[a-z0-9-]+):/gm);
 const scale =
   /^--(?:space|page|column|inset|editor|modal|control|target|shell|radius|shadow|z|motion|ease|tv)-/;
 
@@ -48,14 +48,12 @@ describe("design-system foundations", () => {
   });
 
   it("shows every text size, on the token it reads", () => {
-    const theme = [
-      ...css.matchAll(/^\s*--(text-[a-z0-9]+):\s*(?:var\((--[a-z-]+)\)|[\d.]+rem);/gm),
-    ];
+    const theme = [...css.matchAll(/^ *--(text-[a-z0-9]+):\s*(?:var\((--[a-z-]+)\)|[\d.]+rem);/gm)];
     const read = theme.map(([, utility, token]) => [utility, token]);
     expect(read).toEqual([...SIZES, ...POSTERS.map((utility) => [utility, undefined])]);
   });
 
   it("shows every type class", () => {
-    expect([...TYPES].sort()).toEqual(all(/(?:@utility |^\s*\.)(type-[a-z-]+)\b/gm).sort());
+    expect([...TYPES].sort()).toEqual(all(/(?:@utility |^ *\.)(type-[a-z-]+)\b/gm).sort());
   });
 });

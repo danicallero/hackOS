@@ -157,7 +157,7 @@ describe("LiveActivitiesTab", () => {
   it("disables a kind from its row switch", async () => {
     const user = userEvent.setup();
     await render();
-    const rowSwitches = [...section.container.querySelectorAll("li button[role='switch']")];
+    const rowSwitches = [...section.container.querySelectorAll("li button[role='checkbox']")];
     expect(rowSwitches).toHaveLength(KINDS.length);
     await act(async () => user.click(rowSwitches[2]));
     await act(async () => user.click(button("saveChanges")));

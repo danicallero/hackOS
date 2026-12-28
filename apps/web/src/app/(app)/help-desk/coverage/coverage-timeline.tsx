@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { PlainButton } from "@/components/common/plain-button";
 import { DAY_MINUTES } from "@/components/help-desk/schedule";
 import { HourAxis, useDayLabel } from "@/components/help-desk/schedule-view";
+import { HoverHint } from "@/components/ui/tooltip";
 import { formatEventClock } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -141,37 +142,37 @@ function DayRow({
           {day.slots.map((slot, index) => {
             const isSelected = slot.startsAt === selected;
             return (
-              <PlainButton
-                key={slot.startsAt}
-                type="button"
-                tabIndex={index === focusIndex ? 0 : -1}
-                aria-pressed={isSelected}
-                aria-label={describe(slot)}
-                title={describe(slot)}
-                onClick={() => onSelect(slot)}
-                onKeyDown={(event) => move(event, index)}
-                className={cn(
-                  "group absolute inset-y-0 flex items-end justify-center rounded-mark outline-none",
-                  "hover:bg-row-hover focus-inset",
-                  isSelected && "bg-accent hover:bg-accent",
-                )}
-                style={{ left: `${(slot.minute / DAY_MINUTES) * 100}%`, width: `${width}%` }}
-              >
-                {slot.scheduled > 0 ? (
-                  <span
-                    aria-hidden="true"
-                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 type-label leading-none text-primary-foreground tabular-nums group-hover:opacity-80"
-                    style={{ height: `${(slot.scheduled / max) * 100}%` }}
-                  >
-                    {labelled && (slot.scheduled / max) * 64 >= 14 ? slot.scheduled : null}
-                  </span>
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="bg-warning h-0.5 w-[calc(100%-2px)] max-w-6 rounded-full"
-                  />
-                )}
-              </PlainButton>
+              <HoverHint key={slot.startsAt} text={describe(slot)}>
+                <PlainButton
+                  type="button"
+                  tabIndex={index === focusIndex ? 0 : -1}
+                  aria-pressed={isSelected}
+                  aria-label={describe(slot)}
+                  onClick={() => onSelect(slot)}
+                  onKeyDown={(event) => move(event, index)}
+                  className={cn(
+                    "group absolute inset-y-0 flex items-end justify-center rounded-mark outline-none",
+                    "hover:bg-row-hover focus-inset",
+                    isSelected && "bg-accent hover:bg-accent",
+                  )}
+                  style={{ left: `${(slot.minute / DAY_MINUTES) * 100}%`, width: `${width}%` }}
+                >
+                  {slot.scheduled > 0 ? (
+                    <span
+                      aria-hidden="true"
+                      className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 type-label leading-none text-primary-foreground tabular-nums group-hover:opacity-80"
+                      style={{ height: `${(slot.scheduled / max) * 100}%` }}
+                    >
+                      {labelled && (slot.scheduled / max) * 64 >= 14 ? slot.scheduled : null}
+                    </span>
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="bg-warning h-0.5 w-[calc(100%-2px)] max-w-6 rounded-full"
+                    />
+                  )}
+                </PlainButton>
+              </HoverHint>
             );
           })}
           {nowLeft !== null ? (

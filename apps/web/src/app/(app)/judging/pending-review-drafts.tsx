@@ -5,7 +5,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
 import {
-  type ReviewConflict,
   type ReviewDraft,
   reviewDraftKey,
   storedReviewDrafts,
@@ -17,7 +16,7 @@ import { saveReviewEdits } from "./save-review-edits";
 
 interface Unsaved {
   draft: ReviewDraft;
-  conflict: ReviewConflict | "failed";
+  problem: "changed" | "failed";
 }
 
 /** Saves what this browser kept of evaluations that are not open, and asks about the rest. */
@@ -34,12 +33,12 @@ export function PendingReviewDrafts({
   const save = useCallback(
     async (draft: ReviewDraft, overwrite: boolean): Promise<Unsaved | null> => {
       try {
-        const conflict = await saveReviewEdits(api, draft.entryId, draft, { overwrite });
-        return conflict && { draft, conflict };
+        const saved = await saveReviewEdits(api, draft.entryId, draft.edits, { overwrite });
+        return saved ? null : { draft, problem: "changed" };
       } catch (err) {
         // Without an answer from the server, the next connection tries again.
         return overwrite || (err instanceof ApiError && err.status < 500 && err.status !== 401)
-          ? { draft, conflict: "failed" }
+          ? { draft, problem: "failed" }
           : null;
       }
     },
@@ -72,11 +71,11 @@ export function PendingReviewDrafts({
 
   return unsaved
     .filter(({ draft }) => draft.entryId !== openEntryId)
-    .map(({ draft, conflict }) => (
+    .map(({ draft, problem }) => (
       <ReviewConflictAlert
         key={draft.entryId}
         team={draft.team}
-        conflict={conflict}
+        problem={problem}
         disabled={busy}
         onDiscard={() => {
           const key = reviewDraftKey(draft.entryId);

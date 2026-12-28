@@ -11,6 +11,7 @@ import {
 import {
   type ComponentType,
   createContext,
+  Fragment,
   forwardRef,
   type ReactNode,
   useCallback,
@@ -176,6 +177,8 @@ export interface RouterTabsProps {
   fallbackTheme?: Partial<RouterTabsTheme>;
   colorScheme?: RouterTabsColorScheme;
   surfaceComponent?: RouterTabsSurfaceComponent;
+  /** Wraps the routes but not the bar, for a surface that samples the page behind it. */
+  contentComponent?: ComponentType<{ children: ReactNode }>;
   testID?: string;
   theme: RouterTabsTheme;
 }
@@ -193,6 +196,7 @@ export function RouterTabs({
   maxTabsWithoutOverflow = MAX_TABS_WITHOUT_OVERFLOW,
   colorScheme = "auto",
   surfaceComponent = DefaultRouterTabsSurface,
+  contentComponent: Content = Fragment,
   testID = "router-tabs",
   theme,
 }: RouterTabsProps) {
@@ -220,9 +224,11 @@ export function RouterTabs({
   return (
     <RouterTabBarInsetsProvider>
       <Tabs style={{ flex: 1 }} testID={testID}>
-        <View style={{ flex: 1, ...slotPadding }}>
-          <TabSlot style={{ flex: 1 }} />
-        </View>
+        <Content>
+          <View style={{ flex: 1, ...slotPadding }}>
+            <TabSlot style={{ flex: 1 }} />
+          </View>
+        </Content>
         {hidden ? null : (
           <RouterTabsContent
             colorScheme={colorScheme}
@@ -276,6 +282,7 @@ function RouterTabsContent({
   const sideRegion = useSideRegion();
   const systemBarEdge = useVerticalBarEdge();
   const {
+    safeAreaBottom,
     tabBarBottomPadding: bottomPadding,
     tabBarHeight,
     tabBarVerticalPadding,
@@ -596,7 +603,7 @@ function RouterTabsContent({
         paddingBottom: bottomPadding,
         paddingHorizontal: NativeTabBar
           ? 0
-          : Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, bottomPadding),
+          : Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, safeAreaBottom - 16),
         paddingTop: tabBarVerticalPadding,
         position: "absolute",
         right: 0,
@@ -935,7 +942,7 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
           flexShrink: 1,
           fontSize: type.caption.fontSize,
           fontWeight: isFocused ? "600" : "500",
-          lineHeight: 15,
+          lineHeight: type.caption.lineHeight,
           maxWidth: "100%",
           textAlign: "center",
         }}

@@ -33,6 +33,7 @@ vi.mock("@/hooks/use-audience-roles", () => ({
   }),
 }));
 vi.mock("@/components/common/rsvp-audience-select", () => ({
+  AudienceRolesStatus: () => null,
   RsvpAudienceRows: ({ id, onChange }: { id: string; onChange: (roleIds: number[]) => void }) => (
     <button type="button" id={id} onClick={() => onChange([5])}>
       pick-role

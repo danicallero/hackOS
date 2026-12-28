@@ -57,7 +57,7 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   await expect(page.getByText("Blair Applicant", { exact: true })).toBeVisible();
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
-  const title = page.locator("[data-slot=page-header] [data-slot=title-line]");
+  const title = page.getByRole("heading", { level: 1 });
   await expect
     .poll(() =>
       title.evaluate((line) => {

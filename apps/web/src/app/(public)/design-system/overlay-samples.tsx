@@ -117,7 +117,7 @@ export function DrawnMenuItem({
 export function DrawnTooltip({ children, target }: { children: ReactNode; target: ReactNode }) {
   return (
     <Drawn className="flex flex-col items-center gap-2">
-      <p className="rounded-control bg-foreground px-3 py-1.5 text-center text-xs text-background">
+      <p className="max-w-72 rounded-mark bg-foreground px-2 py-1 text-center type-label text-background">
         {children}
       </p>
       {target}

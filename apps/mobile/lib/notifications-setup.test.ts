@@ -4,6 +4,7 @@ const mockListeners: { received?: Listener; responded?: Listener } = {};
 const mockLast = jest.fn();
 const mockLivePush = jest.fn();
 const mockRemove = jest.fn();
+const mockClear = jest.fn();
 
 jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
@@ -16,6 +17,7 @@ jest.mock("expo-notifications", () => ({
     return { remove: mockRemove };
   },
   getLastNotificationResponseAsync: () => mockLast(),
+  clearLastNotificationResponse: () => mockClear(),
 }));
 jest.mock("./live-activities/background-task", () => ({
   handleLiveUpdatePayload: async () => undefined,
@@ -36,7 +38,7 @@ const toQueue = jest.fn();
 const toHelp = jest.fn();
 
 beforeEach(() => {
-  for (const mock of [toQueue, toHelp, mockLivePush, mockRemove]) mock.mockReset();
+  for (const mock of [toQueue, toHelp, mockLivePush, mockRemove, mockClear]) mock.mockReset();
   mockLast.mockReset().mockResolvedValue(null);
   resetLaunchDestination();
 });
@@ -62,6 +64,12 @@ describe("tapping a notification (H29, H51, H64)", () => {
     setupNotificationListeners(toQueue, toHelp);
     await Promise.resolve();
     expect(toQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets a tap once followed, so the next launch does not repeat it (H55)", () => {
+    setupNotificationListeners(toQueue, toHelp);
+    mockListeners.responded?.(tapped({ category: "queue" }));
+    expect(mockClear).toHaveBeenCalledTimes(1);
   });
 });
 

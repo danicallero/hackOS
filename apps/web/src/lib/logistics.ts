@@ -486,8 +486,8 @@ export const logisticsApi = {
       "/api/schedule/publish-at",
       { ids, publishAt },
     ),
-  scheduleOwners: (id: number) =>
-    api.get<{ owners: ScheduleOwner[] }>(`/api/schedule/${id}/owners`),
+  scheduleOwners: (id: number, signal?: AbortSignal) =>
+    api.get<{ owners: ScheduleOwner[] }>(`/api/schedule/${id}/owners`, { signal }),
   addScheduleOwner: (id: number, input: { userId: number } | { freeTextName: string }) =>
     api.post<ScheduleOwner>(`/api/schedule/${id}/owners`, input),
   removeScheduleOwner: (id: number, ownerId: number) =>

@@ -6,7 +6,8 @@ import { useChallengeCompanies } from "@/components/challenge-rows";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import type { HeaderFilter } from "@/components/header-actions";
 import { ImageStrip } from "@/components/image-strip";
-import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
+import { ListFooter } from "@/components/list-footer";
+import { EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
 import { PaneNativeStack } from "@/components/pane-native-stack";
@@ -27,10 +28,11 @@ import {
   type GalleryPage,
   mergeProjects,
   type NativeProject,
-  winsOf,
+  prizeWords,
 } from "@/lib/projects";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { toError } from "@/lib/to-error";
+import { useEndReached } from "@/lib/use-infinite-list";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { space } from "@/theme";
@@ -72,11 +74,8 @@ const GalleryRow = memo(function GalleryRow({
 }) {
   useColorScheme();
   const { t } = useLocale();
-  const wins = winsOf(project);
-  const won = wins.length > 0;
-  const titles = won
-    ? wins.map((item) => item.challengeTitle)
-    : project.challenges.map((challenge) => challenge.title);
+  const { prizes, entered } = prizeWords(project, t);
+  const titles = project.challenges.map((challenge) => challenge.title).join(", ");
   return (
     <View>
       {separated ? <Separator inset={72 + space.md} /> : null}
@@ -88,12 +87,10 @@ const GalleryRow = memo(function GalleryRow({
             challengeTitle={project.challenges[0]?.title}
             files={project.files}
             sponsor={sponsor}
-            won={won}
           />
         }
-        label={won ? t("projectWinner") : undefined}
-        subtitle={titles.filter(Boolean).join(", ") || undefined}
-        subtitleTone={won ? "gold" : undefined}
+        prizes={prizes}
+        subtitle={prizes.length ? entered : titles || undefined}
         onPress={() => onOpen(project.id)}
       />
     </View>
@@ -128,11 +125,12 @@ export function ProjectGalleryScreen() {
   const snapshotKeyRef = useRef(snapshotKey);
   const initial = snapshots.get(snapshotKey);
   const [projects, setProjects] = useState<NativeProject[]>(initial?.projects ?? []);
-  const [page, setPage] = useState(initial?.page ?? 1);
   const [total, setTotal] = useState(initial?.total ?? 0);
   const [loaded, setLoaded] = useState(initial?.loaded ?? 0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [moreError, setMoreError] = useState<Error | null>(null);
+  const appending = useRef(false);
   const generation = useRef(0);
   const filter = useMemo<HeaderFilter["filter"]>(
     () => ({
@@ -171,6 +169,8 @@ export function ProjectGalleryScreen() {
       snapshotKeyRef.current = key;
       if (!quiet) setLoading(true);
       setError(null);
+      setMoreError(null);
+      appending.current = nextPage > 1;
       try {
         const fetchPage = async (pageNumber: number) => {
           const query = new URLSearchParams({
@@ -218,22 +218,37 @@ export function ProjectGalleryScreen() {
         });
         setProjects((current) => mergeProjects(current, nextProjects));
         setLoaded(nextLoaded);
-        setPage(lastPage);
         setTotal(latestTotal);
       } catch (cause) {
         if (request !== generation.current) return;
-        setError(toError(cause));
+        (nextPage > 1 ? setMoreError : setError)(toError(cause));
         // A policy change withdraws data; transport failures keep the rendered pages.
         if (cause instanceof ApiError && cause.status === 403) {
           setProjects([]);
           snapshots.delete(key);
         }
       } finally {
-        if (request === generation.current) setLoading(false);
+        if (request === generation.current) {
+          appending.current = false;
+          setLoading(false);
+        }
       }
     },
     [search, challengeIds, snapshotKey],
   );
+  const hasMore = loaded < total;
+  const loadMore = useCallback(() => {
+    // Read from the snapshot: right after a new filter the state still counts the previous one.
+    const known = snapshots.get(snapshotKey);
+    if (known && known.loaded < known.total && !appending.current) void load(known.page + 1);
+  }, [load, snapshotKey]);
+  /** A failed page waits for Retry instead of loading again on the next scroll. */
+  const end = useEndReached(moreError ? undefined : loadMore);
+  // Several challenges are matched here, so a whole page can match nothing and never move the end.
+  useEffect(() => {
+    void loaded;
+    if (challengeIds.length > 1 && !loading && !moreError) loadMore();
+  }, [challengeIds.length, loaded, loading, moreError, loadMore]);
   const readChallenges = useCallback(() => fetchChallengeCatalogue(language), [language]);
   const catalogue = useRead(readChallenges, setChallenges);
   // A new filter swaps in its remembered result at once, or empties until it loads.
@@ -242,7 +257,6 @@ export function ProjectGalleryScreen() {
     snapshotKeyRef.current = snapshotKey;
     const known = snapshots.get(snapshotKey);
     setProjects(known?.projects ?? []);
-    setPage(known?.page ?? 1);
     setTotal(known?.total ?? 0);
     setLoaded(known?.loaded ?? 0);
   }, [snapshotKey]);
@@ -299,7 +313,7 @@ export function ProjectGalleryScreen() {
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
-  const empty = !loading && projects.length === 0;
+  const empty = !loading && !hasMore && projects.length === 0;
   return (
     <TwoPane
       layout={{ ...panes, enabled: showDetailPane }}
@@ -329,6 +343,12 @@ export function ProjectGalleryScreen() {
             <ScrollView
               testID="gallery-list"
               {...scroll}
+              onScroll={(event) => {
+                scroll.onScroll?.(event);
+                end.onScroll(event);
+              }}
+              onContentSizeChange={end.onContentSizeChange}
+              onLayout={end.onLayout}
               style={[scroll.style, showDetailPane ? null : bleed.scroll]}
               contentContainerStyle={{
                 ...contentStyle,
@@ -385,18 +405,12 @@ export function ProjectGalleryScreen() {
                   ))}
                 </View>
               ) : null}
-              {loading && projects.length === 0 && !error ? (
-                <ProjectRowsSkeleton />
-              ) : loading ? (
-                <RequestFeedback loading compact />
-              ) : null}
-              {loaded < total ? (
-                <ActionButton
-                  label={t("projectMore")}
-                  disabled={loading}
-                  onPress={() => void load(page + 1)}
-                />
-              ) : null}
+              {loading && projects.length === 0 && !error ? <ProjectRowsSkeleton /> : null}
+              <ListFooter
+                loading={loading && projects.length > 0}
+                error={moreError}
+                onRetry={loadMore}
+              />
             </ScrollView>
           )}
         </TitledPage>

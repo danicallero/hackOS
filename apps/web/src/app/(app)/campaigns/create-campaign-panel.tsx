@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { BroadcastIcon } from "@phosphor-icons/react/dist/csr/Broadcast";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -21,6 +20,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useMounted } from "@/hooks/use-mounted";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -53,9 +53,7 @@ export function CreateCampaignPanel({
   // Two Enter presses can both arrive before the button renders as disabled.
   const creating = useRef(false);
   const schema = useMemo(() => createSchema(t), [t]);
-  const form = useForm<CreateValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<CreateValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: "", objective: "" },
   });

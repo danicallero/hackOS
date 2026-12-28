@@ -7,7 +7,6 @@ import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-ki
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
-import type { Question } from "@hackos/shared/questions";
 import { restMinutesLeft } from "@hackos/shared/queue-ladder";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -29,11 +28,8 @@ import { SearchField } from "@/components/common/search-field";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { SortableArea } from "@/components/common/sortable-area";
 import { RowStatus } from "@/components/common/status-badge";
-import {
-  JudgingPanelBuilder,
-  normalizeQuestions,
-  TryJudgingForm,
-} from "@/components/forms/questionnaire-builder";
+import { JudgingFormEditor } from "@/components/forms/judging-form-editor";
+import { normalizeQuestions, TryJudgingForm } from "@/components/forms/questionnaire-builder";
 import { QUEUE_PROPERTIES } from "@/components/queue/queue-times";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -41,8 +37,9 @@ import { useLiveReload } from "@/hooks/use-live-reload";
 import { useNow } from "@/hooks/use-now";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
+import { canAccessSponsorWorkspace } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
+import type { JudgingForm } from "@/lib/judging-form";
 import {
   type AssignableRoom,
   getAssignableRooms,
@@ -93,7 +90,7 @@ export default function QueueDetailPage() {
   const [meta, setMeta] = useState<QueueGroup | null>(null);
   const [assignableRooms, setAssignableRooms] = useState<AssignableRoom[]>([]);
   const [roomIds, setRoomIds] = useState<number[]>([]);
-  const [criteria, setCriteria] = useState<Question[]>([]);
+  const [form, setForm] = useState<JudgingForm>({ questions: [], scoring: "each_judge" });
   const [search, setSearch] = useState("");
   const [droppedOrder, setDroppedOrder] = useState<number[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -113,7 +110,10 @@ export default function QueueDetailPage() {
       setQueue(detail);
       const found = groups.find((group) => group.id === queueGroupId) ?? null;
       setMeta(found);
-      setCriteria(found?.criteria ?? []);
+      setForm({
+        questions: found?.criteria ?? [],
+        scoring: found?.scoring ?? "each_judge",
+      });
       if (found) {
         const rooms = await getAssignableRooms(found.enterpriseId);
         setAssignableRooms(rooms);
@@ -203,10 +203,12 @@ export default function QueueDetailPage() {
   const saveCriteria = async () => {
     setCriteriaBusy(true);
     try {
-      const normalized = normalizeQuestions(criteria);
-      const updated = await updateQueueGroup(queueGroupId, { criteria: normalized });
+      const updated = await updateQueueGroup(queueGroupId, {
+        criteria: normalizeQuestions(form.questions),
+        scoring: form.scoring,
+      });
       setMeta(updated);
-      setCriteria(updated.criteria ?? []);
+      setForm({ questions: updated.criteria ?? [], scoring: updated.scoring ?? "each_judge" });
       toast.success(t("queueCriteriaSaved"), { compactTitle: t("toastSaveCriteria") });
     } catch (err) {
       showErrorToast(err, t("couldNotSaveQueueCriteria"), { compactTitle: t("toastSaveCriteria") });
@@ -224,16 +226,23 @@ export default function QueueDetailPage() {
     await load();
   };
 
-  const moveTeam = async (entryId: number, position: number) => {
+  /** Throws, for the position editor, which shows the failure under itself. */
+  const placeTeam = async (entryId: number, position: number) => {
     setBusy(true);
     try {
       await moveQueueEntry(entryId, position);
       await load();
       toast.success(t("queueTeamMoved"), { compactTitle: t("toastQueueAction") });
-    } catch (err) {
-      showErrorToast(err, t("couldNotMoveQueueTeam"), { compactTitle: t("toastQueueAction") });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const moveTeam = async (entryId: number, position: number) => {
+    try {
+      await placeTeam(entryId, position);
+    } catch (err) {
+      showErrorToast(err, t("couldNotMoveQueueTeam"), { compactTitle: t("toastQueueAction") });
     }
   };
 
@@ -276,7 +285,7 @@ export default function QueueDetailPage() {
       />
 
       <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[2fr_1fr]">
-        <PageSection prominent title={t("queueTeams")} count={queue.entries.length}>
+        <PageSection prominent title={t("queueTeams")}>
           {queue.entries.length > 0 && (
             <SearchField
               id="queue-team-search"
@@ -327,7 +336,7 @@ export default function QueueDetailPage() {
                                 minPosition={minMovePosition(entry, queue.firstWaitingPosition)}
                                 movable={movable}
                                 busy={busy}
-                                onMove={(position) => moveTeam(entry.id, position)}
+                                onMove={(position) => placeTeam(entry.id, position)}
                               />
                               <div className="min-w-0 flex-1">
                                 <Link
@@ -427,39 +436,28 @@ export default function QueueDetailPage() {
         <PageSection
           prominent
           title={t("mergedJudgingForm")}
-          action={<TryJudgingForm title={queue.group.display_name} questions={criteria} />}
+          action={
+            form.questions.length > 0 &&
+            form.scoring !== "none" && (
+              <TryJudgingForm title={queue.group.display_name} questions={form.questions} />
+            )
+          }
         >
-          {meta.evaluationStarted ? (
-            <>
-              <p className="pb-2 text-sm text-muted-foreground text-pretty">
-                {t("queueCriteriaLocked")}
-              </p>
-              <ul className="divide-y">
-                {criteria.map((question) => (
-                  <li key={question.key} className="py-2.5 text-sm">
-                    {textForDisplay(question.label, language) || question.key}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <>
-              <JudgingPanelBuilder
-                value={criteria}
-                onChange={setCriteria}
-                disabled={criteriaBusy}
-              />
-              <ActionGroup className="pt-4">
-                <Button
-                  onClick={() => void saveCriteria()}
-                  disabled={criteriaBusy}
-                  loading={criteriaBusy}
-                >
-                  {t("saveQueueCriteria")}
-                </Button>
-              </ActionGroup>
-            </>
-          )}
+          <JudgingFormEditor
+            value={form}
+            onChange={setForm}
+            started={meta.evaluationStarted}
+            disabled={criteriaBusy}
+          />
+          <ActionGroup className="pt-4">
+            <Button
+              onClick={() => void saveCriteria()}
+              disabled={criteriaBusy}
+              loading={criteriaBusy}
+            >
+              {t("saveQueueCriteria")}
+            </Button>
+          </ActionGroup>
         </PageSection>
       )}
       <AuditHistory kind="queue" id={queueGroupId} />

@@ -320,9 +320,9 @@ it("presents legacy automatic exits as System in list and detail without guessin
     auditMany(pool, [
       {
         actorId: null,
-        entityType: "presence",
+        entityType: "application_response",
         entityId: 43,
-        action: "event_end_auto_exit",
+        action: "expired",
         source: "web",
       },
     ]),

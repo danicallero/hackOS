@@ -1,4 +1,4 @@
-export { colors, navigationCanvas } from "./colors";
+export { colors, type FillToken, navigationCanvas } from "./colors";
 export {
   CHROME_MAX_FONT_SIZE_MULTIPLIER,
   CHROME_MIN_FONT_SCALE,
@@ -16,6 +16,7 @@ export {
 } from "./layout";
 export { SCREEN_TITLE, SCREEN_TITLE_CENTER, TWO_PANE_BAND } from "./screen-title";
 export {
+  CHEVRON_SIZE,
   CONTROL_INSET,
   MIN_TARGET,
   motion,

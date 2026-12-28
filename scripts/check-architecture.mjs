@@ -79,7 +79,12 @@ const SCOPES = {
     },
     parentsOfAcyclicFolders: [""],
   },
-  shared: { root: "packages/shared", layersLowestFirst: {}, parentsOfAcyclicFolders: [] },
+  shared: {
+    root: "packages/shared",
+    packageName: "@hackos/shared",
+    layersLowestFirst: {},
+    parentsOfAcyclicFolders: [],
+  },
 };
 
 function sourceFiles(directory) {
@@ -95,6 +100,8 @@ function resolveImport(from, specifier, scope) {
   if (specifier.startsWith(".")) base = resolve(dirname(from), specifier);
   else if (scope.alias !== undefined && specifier.startsWith("@/"))
     base = join(ROOT, scope.root, scope.alias, specifier.slice(2));
+  else if (scope.packageName && specifier.startsWith(`${scope.packageName}/`))
+    base = join(ROOT, scope.root, "src", specifier.slice(scope.packageName.length + 1));
   else return [];
   const stem = base.replace(/\.js$/, "");
   const candidates = [
@@ -126,6 +133,29 @@ function importSpecifiers(file) {
   };
   visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest));
   return specifiers;
+}
+
+/**
+ * Node wants an extension on a relative import, and Turbopack and Metro do not find `.js` for a
+ * `.ts` file. Only the package's own name resolves in all of them; `import type` leaves no import.
+ */
+function relativeValueImports(scope) {
+  const root = join(ROOT, scope.root);
+  return sourceFiles(root).flatMap((file) =>
+    ts
+      .createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest)
+      .statements.filter(
+        (node) =>
+          (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) ||
+          (ts.isExportDeclaration(node) && !node.isTypeOnly),
+      )
+      .map((node) => node.moduleSpecifier?.text ?? "")
+      .filter((specifier) => specifier.startsWith(".") && !specifier.endsWith(".json"))
+      .map((specifier) => {
+        const module = specifier.replace(/^\.\//, "").replace(/\.[jt]s$/, "");
+        return `import by package name: ${relative(root, file)} -> ${specifier}, use ${scope.packageName}/${module}`;
+      }),
+  );
 }
 
 function importGraph(scope) {
@@ -194,6 +224,7 @@ function folderGraph(files, parent) {
 function check(scope) {
   const files = importGraph(scope);
   const problems = cycles(files).map((cycle) => `files import each other: ${cycle.join(", ")}`);
+  if (scope.packageName) problems.push(...relativeValueImports(scope));
   const layers = Object.entries(scope.layersLowestFirst);
   const layerOf = (file) =>
     layers.findIndex(([, folders]) => folders.some((folder) => file.startsWith(`${folder}/`)));
@@ -247,4 +278,4 @@ for (const name of requested.length > 0 ? requested : Object.keys(SCOPES)) {
   for (const problem of problems) console.error(`  ${problem}`);
 }
 if (failed) process.exit(1);
-console.log("Architecture: no import cycles or upward layer imports.");
+console.log("Architecture: no import cycles, upward layer imports or relative shared imports.");

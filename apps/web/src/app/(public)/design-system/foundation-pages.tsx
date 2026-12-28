@@ -1,8 +1,16 @@
 "use client";
 
-import { EmptyArt, type EmptyArtKind, emptyArtVariants } from "@/components/common/empty-art";
+import { SAMPLE_LOGO_SIDE } from "@hackos/shared/mascot-art";
+import type { CSSProperties } from "react";
+import { Part } from "@/components/common/emilia";
+import {
+  EmptyArt,
+  type EmptyArtKind,
+  emptyArtVariants,
+  Sketch,
+} from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
-import { useDrawingMotion } from "@/hooks/use-drawing-motion";
+import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { Code, DocSection, DoDont } from "./doc-kit";
 import { ICON_SECTIONS } from "./icons-page";
@@ -33,7 +41,13 @@ interface ArtGroup {
 export const ART_GROUPS: readonly ArtGroup[] = [
   { id: "lost", title: "dsArtLostTitle", use: "dsArtLost", kinds: ["lost"] },
   { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["locked"] },
-  { id: "not-loaded", title: "dsArtWarningTitle", use: "dsArtWarning", kinds: ["unplugged"] },
+  {
+    id: "not-loaded",
+    title: "dsArtWarningTitle",
+    use: "dsArtWarning",
+    kinds: ["unplugged", "robotConfused", "rack"],
+  },
+  { id: "no-connection", title: "dsArtOfflineTitle", use: "dsArtOffline", kinds: ["noSignal"] },
   { id: "whole-app", title: "dsArtWholeTitle", use: "dsArtWhole", kinds: ["key"] },
   { id: "no-results", title: "dsArtSearchTitle", use: "dsArtSearch", kinds: ["search"] },
   {
@@ -80,7 +94,12 @@ export const ART_GROUPS: readonly ArtGroup[] = [
       "queueDone",
     ],
   },
-  { id: "guide", title: "dsArtGuideTitle", use: "dsArtGuide", kinds: ["hello", "incognito"] },
+  {
+    id: "guide",
+    title: "dsArtGuideTitle",
+    use: "dsArtGuide",
+    kinds: ["hello", "incognito", "robot"],
+  },
 ];
 
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
@@ -112,22 +131,46 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
   ],
   opacity: [{ id: "opacity", title: "designSystemOpacityTitle" }],
   motion: [
-    { id: "duration", title: "designSystemMotionDuration" },
-    { id: "easing", title: "designSystemMotionEasing" },
+    { id: "events", title: "dsMotionEvents" },
+    { id: "still", title: "dsMotionStill" },
+    { id: "adding", title: "dsMotionAdd" },
+    { id: "tokens", title: "dsMotionTokens" },
     { id: "venue-screens", title: "designSystemMotionVenue" },
   ],
   illustrations: [
     ...ART_GROUPS.map(({ id, title }) => ({ id, title })),
+    ...(BRAND_ARTWORK ? [{ id: "sample-logos", title: "dsArtLogosTitle" } as const] : []),
     { id: "guidelines", title: "designSystemSecGuidelines" },
   ],
 };
 
 function ArtSample({ kind, variant }: { kind: EmptyArtKind; variant: number }) {
-  const drawing = useDrawingMotion<HTMLLIElement>();
   return (
-    <li {...drawing} data-art={kind} className="flex flex-col items-center gap-1 text-xs">
+    <li data-art={kind} className="flex flex-col items-center gap-1 text-xs">
       <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
       <Code>{kind}</Code>
+    </li>
+  );
+}
+
+type SampleLogo = NonNullable<typeof BRAND_ARTWORK>["sampleLogos"][number];
+
+/** A logo's tile is white in both appearances, so its ink and fills are too. */
+function LogoSample({ name, shade, markup }: SampleLogo) {
+  return (
+    <li data-sample-logo={name} className="flex flex-col items-center gap-1 text-xs">
+      <span
+        className="rounded-xl border bg-white p-2"
+        style={{ "--background": "white", "--muted": shade } as CSSProperties}
+      >
+        <Sketch
+          viewBox={`0 0 ${SAMPLE_LOGO_SIDE} ${SAMPLE_LOGO_SIDE}`}
+          className="size-16 text-black"
+        >
+          <Part name="logo" markup={markup} />
+        </Sketch>
+      </span>
+      <Code>{name}</Code>
     </li>
   );
 }
@@ -162,6 +205,16 @@ export function IllustrationsPage() {
           </ul>
         </DocSection>
       ))}
+      {BRAND_ARTWORK ? (
+        <DocSection id="sample-logos" title="dsArtLogosTitle">
+          <p className="max-w-prose text-pretty">{t("dsArtLogos")}</p>
+          <ul className="grid grid-cols-2 gap-6 pt-4 sm:grid-cols-3 lg:grid-cols-5">
+            {BRAND_ARTWORK.sampleLogos.map((logo) => (
+              <LogoSample key={logo.name} {...logo} />
+            ))}
+          </ul>
+        </DocSection>
+      ) : null}
       <DocSection id="guidelines" title="designSystemSecGuidelines">
         <DoDont
           items={[

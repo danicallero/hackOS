@@ -4,11 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthEmailField } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
+import { useAppForm } from "@/hooks/use-app-form";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
@@ -28,9 +28,7 @@ function ForgotPasswordForm() {
     if (sent) confirmationHeading.current?.focus();
   }, [sent]);
   const schema = useMemo(() => forgotPasswordSchema(t), [t]);
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { email: params.get("email") ?? "" },
   });

@@ -1,6 +1,5 @@
-import { Image } from "expo-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { AppState, Text, View } from "react-native";
 import { NfcReadCard } from "@/components/nfc-read-card";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
@@ -141,46 +140,13 @@ export function StandLinkResult({
             color: success ? colors.onSuccessSurface : colors.onWarningSurface,
             flex: 1,
             fontSize: type.subhead.fontSize,
-            lineHeight: 20,
+            lineHeight: type.subhead.lineHeight,
           }}
         >
           {outcome.text}
         </Text>
       </View>
       {action}
-    </View>
-  );
-}
-
-/** Logos are drawn for light backgrounds. */
-export function StandLogo({ stand, size }: { stand: StandSummary; size: number }) {
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.qrBackground,
-        borderColor: colors.separator,
-        borderCurve: "continuous",
-        borderRadius: size / 2,
-        borderWidth: StyleSheet.hairlineWidth,
-        height: size,
-        justifyContent: "center",
-        overflow: "hidden",
-        width: size,
-      }}
-    >
-      {stand.logoUrl ? (
-        <Image
-          accessible={false}
-          source={{ uri: stand.logoUrl }}
-          contentFit="contain"
-          style={{ height: size * 0.68, width: size * 0.68 }}
-        />
-      ) : (
-        <Text style={{ color: colors.onLogoPlate, fontSize: size * 0.4, fontWeight: "700" }}>
-          {stand.name.slice(0, 1).toUpperCase()}
-        </Text>
-      )}
     </View>
   );
 }

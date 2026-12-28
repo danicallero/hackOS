@@ -28,7 +28,7 @@ export function FormColumns({
       {(indexed || aside) && (
         <aside
           className={cn(
-            "min-w-0 space-y-(--space-within-section) lg:sticky lg:top-6",
+            "min-w-0 space-y-(--space-within-section) lg:sticky lg:top-[calc(var(--sticky-top-offset)+1.5rem)]",
             aside ? "max-lg:order-first" : "max-lg:hidden",
           )}
         >

@@ -237,7 +237,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Complete the presentation",
         description:
-          "Closes the presentation and frees the room slot, which is refilled right after (H32).",
+          "Closes the presentation, also when its clock was never started, and frees the room, which is refilled right after (H32). Judges can keep filling in their sheets (H36).",
         params: entryIdParam,
       },
     },
@@ -472,7 +472,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Call any team manually",
         description:
-          "Calls any team to `called` or `in_room` regardless of its position (H37). Fails when the room already has an active team or a team member is busy in another room (H30). A waiting team that is resting answers 409 `team_resting`, with who rests and the minutes left, when `restConfirmed` is false; true calls it anyway. Without the field the call goes through.",
+          "Calls any team to `called` or `in_room` regardless of its position (H37). A `completed` team can be called back to `called` only: it keeps its evaluation and its presentation clock starts again (H33). Fails when the room already has an active team or a team member is busy in another room (H30). A waiting or completed team that is resting answers 409 `team_resting`, with who rests and the minutes left, when `restConfirmed` is false; true calls it anyway. Without the field the call goes through.",
         params: entryIdParam,
         body: manualCallBody,
       },

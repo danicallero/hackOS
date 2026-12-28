@@ -3,11 +3,9 @@ import type { MessageKey } from "@/lib/message-key";
 
 export type Answers = Record<string, AnswerValue>;
 
-/** A number stays unanswered until a judge gives one: no score may be assumed (H36). */
+/** Unanswered until a judge answers: neither a score nor a No may be assumed (H36). */
 function defaultValue(question: Question): AnswerValue {
   switch (question.kind) {
-    case "boolean":
-      return false;
     case "multi_choice":
       return [];
     default:
@@ -68,6 +66,43 @@ export function answersTooLong(panel: Question[], answers: Answers): Question[] 
       value.length > question.maxLength
     );
   });
+}
+
+export interface AnswerProblem {
+  /** Null where the field already says it. */
+  message: MessageKey | null;
+  values: Record<string, number>;
+}
+
+function answerProblem(question: Question, value: AnswerValue | undefined): AnswerProblem | null {
+  if (question.kind === "long_text" || question.kind === "short_text") {
+    if (typeof value !== "string" || value.length <= question.maxLength) return null;
+    return { message: null, values: {} };
+  }
+  if (question.kind !== "scale" && question.kind !== "integer" && question.kind !== "float")
+    return null;
+  if (typeof value !== "number") return null;
+  const { min, max } = question;
+  if ((min !== undefined && value < min) || (max !== undefined && value > max)) {
+    if (min !== undefined && max !== undefined)
+      return { message: "numberBetween", values: { min, max } };
+    return min !== undefined
+      ? { message: "numberAtLeast", values: { min } }
+      : { message: "numberAtMost", values: { max: max as number } };
+  }
+  return question.kind !== "float" && !Number.isInteger(value)
+    ? { message: "numberWhole", values: {} }
+    : null;
+}
+
+/** Answers the API would refuse, by question. */
+export function answerProblems(panel: Question[], answers: Answers): Map<string, AnswerProblem> {
+  return new Map(
+    panel.flatMap((question) => {
+      const problem = answerProblem(question, answers[question.key]);
+      return problem ? [[question.key, problem] as const] : [];
+    }),
+  );
 }
 
 /** `QuestionField` marks its frame with the question it asks. */

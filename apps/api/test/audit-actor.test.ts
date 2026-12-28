@@ -50,9 +50,9 @@ it("keeps a scheduled action on the system even when invoked from a request cont
     runWithRequestContext({ getActorId: () => 7 }, () =>
       resolveAuditActor({
         actorId: null,
-        entityType: "presence",
+        entityType: "application_response",
         entityId: 42,
-        action: "event_end_auto_exit",
+        action: "expired",
         source: "web",
       }),
     ),

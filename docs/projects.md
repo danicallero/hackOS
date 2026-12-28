@@ -90,10 +90,12 @@ records retain the shared application shell and navigation when signed in;
 anonymous visitors get the public brand, language/theme controls and sign-in
 entry. Both contexts use the same server projection and audience rules. The
 listing uses the shared list toolbar with search and challenge filters, resetting
-pagination when either changes. Published winners show a gold trophy with
-the word and the challenge (`WinnerBadge`) on both the list and record, never their place. Every card is one link to its project and all cards
-have the same height: one line for the name, two for the summary, one for the first prize
-or challenge with a count of the others, and the team's photos with up to four whole first
+pagination when either changes. Published winners show one gold label for
+each prize, with the challenge it is for (`WinnerBadge`), on both the list and record, never their
+place. Below them a card names the other challenges the project entered; the record has them under its
+title, over both columns, and marks the won ones in its list of challenges (`projectPrizes`, `@hackos/shared/project-prizes`). Every card is one link to its project and all cards
+have the same height: one line for the name, two for the summary, every prize
+and challenge, and the team's photos with up to four whole first
 names and a count for the rest (members without a public profile have no name and go last). When some project
 on the page has a photo, the others keep its place. The project record has the rest. Records include challenges, all authorized
 files for each field, choice labels and the visible team. Gallery navigation,
@@ -395,7 +397,9 @@ The project record's top is the T2 record header (`ProjectRecordHeader` in
 `components/projects/project-overview.tsx`, H18): the way back and the name
 on the title row, over `HeroBackdrop`: the first gallery image blurred,
 else the blue wash. Person and company pages use the same anatomy with the
-photo or logo (`components/common/hero-backdrop.tsx`).
+photo or logo (`components/common/hero-backdrop.tsx`). The header stays on
+screen while the page scrolls, except on company pages, whose header also holds
+the company's data.
 
 Deletion is available from the record to staff with `projects:edit`, or to a sole
 active participant member while the API permits editing or submission withdrawal.

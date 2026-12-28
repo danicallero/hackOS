@@ -340,7 +340,7 @@ describe("diets (H27)", () => {
     await mount({ view: "diets" });
     const order = () =>
       [...container.querySelectorAll("button[aria-pressed]")].map((b) =>
-        b.textContent?.replace(/\d+$/, ""),
+        b.textContent?.replace(/(?<!\d)\d+$/, ""),
       );
     const before = order();
     await choose("colRole", "Sponsor");

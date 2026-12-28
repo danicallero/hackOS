@@ -6,7 +6,8 @@ import { AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
 import { ActionButton } from "@/components/native-ui";
 import { forceLocalSignOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { isTransientError } from "@/lib/offline-error";
+import { isOfflineError, isTransientError } from "@/lib/offline-error";
+import { space } from "@/theme";
 import { colors } from "@/theme/colors";
 
 /** H4 */
@@ -58,7 +59,7 @@ export function SessionState({
           accessibilityLabel={t("sessionRestoringTitle")}
           accessibilityLiveRegion="polite"
           accessibilityRole="progressbar"
-          style={{ alignItems: "center", gap: 18 }}
+          style={{ alignItems: "center", gap: space.lg }}
         >
           <AuthHeader art="key" title={t("sessionRestoringTitle")} />
           <AppActivityIndicator color={colors.interactiveText} />
@@ -71,7 +72,7 @@ export function SessionState({
   return (
     <AuthScreen scrollable={false}>
       <AuthHeader
-        art="unplugged"
+        art={isOfflineError(error) ? "noSignal" : "unplugged"}
         title={t("sessionRecoveryTitle")}
         description={t("sessionRecoveryDescription")}
       />

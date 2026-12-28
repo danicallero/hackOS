@@ -28,7 +28,7 @@ const DEFAULT_MAX_CONCURRENT = 2;
 /** H25, H26, H59. R018: only intentional overrides are stored. */
 export async function readLeadMinutes(db: Queryable = pool): Promise<number> {
   const { rows } = await db.query<{ lead_minutes: number | null }>(
-    `SELECT lead_minutes FROM live_activity_settings WHERE id = 1`,
+    `SELECT lead_minutes FROM live_activity_settings WHERE event_key = current_edition()`,
   );
   return rows[0]?.lead_minutes ?? config.LIVE_ACTIVITY_LEAD_MINUTES;
 }
@@ -60,7 +60,7 @@ async function readTimingRows(
 ): Promise<Record<LiveActivityTimingKey, LiveActivityTiming>> {
   const { rows } = await db.query<Record<string, number | null>>(
     `SELECT ${TIMING_KEYS.map((k) => TIMINGS[k].column).join(", ")}
-       FROM live_activity_settings WHERE id = 1`,
+       FROM live_activity_settings WHERE event_key = current_edition()`,
   );
   const timings = {} as Record<LiveActivityTimingKey, LiveActivityTiming>;
   for (const key of TIMING_KEYS) {
@@ -90,7 +90,9 @@ export async function readLiveActivitySettings(
   const { rows: settingsRows } = await db.query<{
     max_concurrent: number;
     lead_minutes: number | null;
-  }>(`SELECT max_concurrent, lead_minutes FROM live_activity_settings WHERE id = 1`);
+  }>(
+    `SELECT max_concurrent, lead_minutes FROM live_activity_settings WHERE event_key = current_edition()`,
+  );
   const { rows: kindRows } = await db.query<{
     kind: LiveActivityConfigKind;
     enabled: boolean;
@@ -164,18 +166,20 @@ async function writeSettingsScalars(
   client: Queryable,
   input: LiveActivitySettingsInput,
 ): Promise<void> {
-  await client.query(`UPDATE live_activity_settings SET max_concurrent = $1 WHERE id = 1`, [
-    input.maxConcurrent,
-  ]);
+  await client.query(
+    `UPDATE live_activity_settings SET max_concurrent = $1 WHERE event_key = current_edition()`,
+    [input.maxConcurrent],
+  );
   if (input.leadMinutes !== undefined) {
     // R018
     const override =
       input.leadMinutes === null || input.leadMinutes === config.LIVE_ACTIVITY_LEAD_MINUTES
         ? null
         : input.leadMinutes;
-    await client.query(`UPDATE live_activity_settings SET lead_minutes = $1 WHERE id = 1`, [
-      override,
-    ]);
+    await client.query(
+      `UPDATE live_activity_settings SET lead_minutes = $1 WHERE event_key = current_edition()`,
+      [override],
+    );
   }
   for (const key of TIMING_KEYS) {
     const requested = input.timings?.[key];
@@ -183,7 +187,7 @@ async function writeSettingsScalars(
     // R018
     const override = requested === TIMINGS[key].fallback() ? null : requested;
     await client.query(
-      `UPDATE live_activity_settings SET ${TIMINGS[key].column} = $1 WHERE id = 1`,
+      `UPDATE live_activity_settings SET ${TIMINGS[key].column} = $1 WHERE event_key = current_edition()`,
       [override],
     );
   }
@@ -225,9 +229,11 @@ export async function saveLiveActivitySettings(
   return withTransaction(async (client) => {
     // Serialize concurrent saves.
     await client.query(
-      `INSERT INTO live_activity_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO live_activity_settings (event_key) VALUES (current_edition()) ON CONFLICT (event_key) DO NOTHING`,
     );
-    await client.query(`SELECT id FROM live_activity_settings WHERE id = 1 FOR UPDATE`);
+    await client.query(
+      `SELECT event_key FROM live_activity_settings WHERE event_key = current_edition() FOR UPDATE`,
+    );
     const before = await readLiveActivitySettings(client);
 
     await assertKnownRoles(client, input.kinds);

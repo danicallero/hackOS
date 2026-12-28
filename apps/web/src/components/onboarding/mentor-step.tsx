@@ -161,7 +161,6 @@ export function MentorStep({ guide, allowed, status, pending, decide }: GuidedSt
                 id: "who",
                 icon: UsersIcon,
                 title: t(participant ? "mentorWhy2Title" : "mentorWhyNotJudgingTitle"),
-                body: t(participant ? "mentorWhy2Body" : "mentorWhyNotJudgingBody"),
               },
             ]}
           />
@@ -228,7 +227,6 @@ export function MentorStep({ guide, allowed, status, pending, decide }: GuidedSt
             </div>
           </dl>
         </JourneyCard>
-        <p className="max-w-prose text-muted-foreground text-pretty">{t("mentorPreviewMore")}</p>
       </GuidePage>
     );
 

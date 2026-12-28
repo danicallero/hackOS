@@ -33,7 +33,18 @@ on screen until the new result instead of going back to the skeleton.
 
 `invalidateServerState(key)` aborts, and is for local mutations. Readers of the
 same key that were waiting on the aborted request get its replacement, or the
-value the mutation wrote, instead of an `AbortError`.
+value the mutation wrote, instead of an `AbortError`. It also tells every open
+view of that key to read again.
+
+### Actions that end late (#2120)
+
+An Undo, a Retry or a pending reload can run after its view closed or moved to another key.
+
+- A read pins its fetcher to its key (`hooks/use-keyed-fetcher.ts`).
+- `reload`, `refresh` and `refetch` of a key no longer shown only invalidate it, and leave
+  the view on screen alone.
+- An Undo writes the scope it captured and invalidates its key; it never depends on state
+  of the component that offered it.
 
 ### Viewed edition
 

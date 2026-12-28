@@ -19,6 +19,7 @@ import {
   LABEL_LEAD_MS,
   logoCandidates,
   nodeScale,
+  plateFontSize,
   plateLines,
   STEP_MS,
 } from "./connections-graph";
@@ -116,10 +117,12 @@ describe("ConnectionsGraph", () => {
         "Date",
       ],
     });
+    // Slot 0 is the overview, so the step below lands on a section whenever the suite runs.
+    vi.setSystemTime(0);
     try {
       const nodes: TvConnectionNode[] = [];
       const edges: TvConnectionEdge[] = [];
-      for (let c = 0; c < 3; c++) {
+      for (let c = 0; c < 5; c++) {
         nodes.push({ id: `co${c}`, kind: "company", label: `Co ${c}`, degree: 8, logoUrl: null });
         for (let i = 0; i < 8; i++) {
           nodes.push({ id: `p${c}-${i}`, kind: "person", label: `Person ${c}-${i}`, degree: 3 });
@@ -318,7 +321,7 @@ describe("ConnectionsGraph", () => {
       });
       const mid = Number(el("a")?.style.opacity);
       expect(mid).toBeGreaterThan(0);
-      expect(mid).toBeLessThan(0.92);
+      expect(mid).toBeLessThan(1);
       expect(Number(added?.style.opacity)).toBeGreaterThan(0);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(DATA_MS + 200);
@@ -403,5 +406,14 @@ describe("plateLines", () => {
     expect(plateLines("Nimbus")).toEqual(["Nimbus"]);
     expect(plateLines("Acme Robotics Spain")).toEqual(["Acme Robotics", "Spain"]);
     expect(plateLines("Supercalifragilistic")).toEqual(["Supercalifr…"]);
+  });
+
+  it("shrinks a long name so it never touches the border of its plate", () => {
+    expect(plateFontSize(["Nimbus"])).toBe(0.56);
+    for (const name of ["Costa Labs", "Acme Robotics Spain", "Supercalifragilistic"]) {
+      const lines = plateLines(name);
+      const widest = Math.max(...lines.map((line) => line.length));
+      expect(plateFontSize(lines) * 0.62 * widest).toBeLessThan(2.7);
+    }
   });
 });

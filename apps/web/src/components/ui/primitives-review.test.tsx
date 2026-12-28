@@ -103,6 +103,6 @@ describe("primitives (H72, H55)", () => {
 
   it("keeps Retry from firing twice while retrying", () => {
     const view = render(<ContextualError message="x" error={new Error()} onRetry={() => {}} retrying />);
-    expect(view.querySelector("button")?.disabled).toBe(true);
+    expect(view.querySelector("button")?.getAttribute("aria-disabled")).toBe("true");
   });
 });

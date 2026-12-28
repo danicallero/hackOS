@@ -78,7 +78,7 @@ onboarding screen. Onboarding scenarios explicitly override the profile route
 to exercise incomplete, hidden, shared and deferred states.
 
 The judging save and alignment specs share `e2e/browser/judging-helpers.ts`: it
-installs the room/project API fixtures, review saves and note leases, and
+installs the room/project API fixtures and review saves, and
 returns per-test review state and failure controls. Presentation timing, deck
 visibility and challenge memberships remain scenario-specific (#1135).
 

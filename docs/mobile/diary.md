@@ -84,12 +84,13 @@ contacts, favorites and wallet actions retain their existing behavior.
 ## Companies album and scanning
 
 Companies is a sticker album (`components/company-album.tsx`) from
-`GET /api/me/diary/sponsors`: a progress ring with collected / total, then a
-three-column grid in the API's order (sponsor priority, then name, as the public logo grid; collected and uncollected interleaved). Collected companies are full-color logos on a white disc
-and zoom (`Link.AppleZoom` on the disc, `AppleZoomTarget` on the company page's logo card) into
+`GET /api/me/diary/sponsors`: the count over it (`components/album-count.tsx`, a ring with "3 / 8" that closes into a
+check, because the point is to collect them all), then a
+three-column grid in the API's order (sponsor priority, then name, as the public logo grid; collected and uncollected interleaved). Collected companies are full-color logos on a white rounded square with the same corners as the company detail
+and zoom (`Link.AppleZoom` on the square, `AppleZoomTarget` on the company page's logo card) into
 the company page. When the reader has scanned that stand, the page also shows
 a "Collected <date>" line, Favorite / Note (or Edit note), the note and "Remove from collection" (same
-`PATCH`/`DELETE` below, read from `GET /api/me/diary/sponsors`); without a scan they are absent. Companies in the album that are not collected yet are the same disc with the logo desaturated and faded (`Desaturate`, a saturation blend overlay: RN's `filter` has no grayscale on iOS), on the page too with a neutral hero and "Visit their booth to collect it"; they open the page like collected ones, while companies outside the album (not scannable) keep the normal full-color look. The album lists
+`PATCH`/`DELETE` below, read from `GET /api/me/diary/sponsors`); without a scan they are absent. Companies in the album that are not collected yet are the same square with the logo desaturated and faded (`Desaturate`, a saturation blend overlay: RN's `filter` has no grayscale on iOS), on the page too with a neutral hero and "Visit their booth to collect it"; they open the page like collected ones, while companies outside the album (not scannable) keep the normal full-color look. The album lists
 every revealed scannable company, even before its tags are generated. The zoom source is a plain
 untransformed view (the scan celebration animates inside it), so open and dismiss zoom work.
 Stand favorites and notes use the same `PATCH`/`DELETE /api/me/diary/:entryId`.
@@ -104,8 +105,7 @@ that fits badges and stand tags alike. On hardware without NFC the primary
 control becomes "Scan QR code". Canceling any
 input sends nothing. Each scan is `POST /api/me/diary/scan` with a fresh
 `Idempotency-Key`. A saved person is pinned in a Saved section at the top of
-People; a collected stand switches to Companies, where its badge springs in
-with a fading halo and a success haptic. Every error code (`diary_code_unknown`,
+People; a collected stand plays the celebration below. Every error code (`diary_code_unknown`,
 `badge_revoked`, `profile_not_shared`, `stand_unavailable`, `diary_self`, 403
 for an account without event access, 429) maps to its own localized alert
 (`lib/diary.ts`); none names a person. Badges, stand tags and the staff
@@ -127,7 +127,7 @@ ten particles in the accent color burst from the join (about
 The new person joins the list, and their profile (`/people/[id]`) opens, only
 once the overlay covers the screen (about 0.2 s in, or on an earlier skip), so
 the card never shows before the animation and the profile is already open
-underneath when it fades. The photos are the usual `UserAvatar` (initials until
+underneath when it fades. The photos are the usual `PersonAvatar` (the mascot until
 the authenticated photo draws), and every beat is a Reanimated transform driven
 by shared values, so the frames stay on the UI thread.  Haptics through
 `lib/haptics.ts`: light and medium as the photos approach, success at the
@@ -141,8 +141,14 @@ labels the overlay with it. The API reports `created` only as the status code
 loaded diary entries. Not verified on a device.
 
 Scanning a stand (QR, NFC or a `/s/<code>` link) plays `components/company-celebration.tsx` instead:
-the logo springs in over a wash of its own color (`useImageTint`) with pulsing rings and a rising
-haptic beat (about 3 s), and the company page opens underneath as it fades. Tap to skip.
+the company's grey tile, as the album shows it until it is collected, and its logo falling onto it like a
+sticker, with one burst in the company's colour (`useCompanyLogoTint`) and a medium haptic. Then the album's
+count moves by one (`collectionStep`, `lib/diary-sponsors.ts`) with a light one. The last company closes the
+ring into the check, with a second burst and the success haptic, and stays a second longer (3.9 s instead of 2.9).
+A company scanned again leaves the count alone, and one the loaded album does not list says "Added to your
+collection" in its place. The company page opens underneath as it fades. Tap to skip. With Reduce Motion the logo
+and the new count are there from the start and only the overlay fades. Both celebrations burst with
+`components/burst.tsx`.
 
 Menus use `MenuTriggerIcon` (`native-ui.tsx`)
 as their visible trigger: a `Pressable` inside `MenuView` takes the touch

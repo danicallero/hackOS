@@ -1,7 +1,6 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { useForm } from "react-hook-form";
 import { CredentialFields } from "@/components/auth/account-fields";
 import { AuthCard, AuthFooter, OrDivider } from "@/components/auth/auth-card";
 import {
@@ -17,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { useAppForm } from "@/hooks/use-app-form";
 import { handedOverEmail, handOverCard } from "@/lib/card-handover";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -48,7 +48,7 @@ function ForgotPassword() {
 
 function SignInCard({ onSignUp }: { onSignUp: () => void }) {
   const { t } = useLocale();
-  const form = useForm({ defaultValues: { email: handedOverEmail(), password: "" } });
+  const form = useAppForm({ defaultValues: { email: handedOverEmail(), password: "" } });
   return (
     <AuthCard
       headingLevel={2}
@@ -72,7 +72,7 @@ function SignInCard({ onSignUp }: { onSignUp: () => void }) {
 function SignUpCard({ onSignIn }: { onSignIn?: () => void }) {
   const { t } = useLocale();
   const steps = useFormSteps(["credentials", "name"]);
-  const form = useForm({ defaultValues: { ...EMPTY, email: handedOverEmail() } });
+  const form = useAppForm({ defaultValues: { ...EMPTY, email: handedOverEmail() } });
   return (
     <AuthCard
       key={steps.step}
@@ -116,7 +116,7 @@ function CardsDemo() {
 }
 
 function FieldsDemo() {
-  const form = useForm({ defaultValues: EMPTY });
+  const form = useAppForm({ defaultValues: EMPTY });
   return (
     <Form {...form}>
       <div className="w-full max-w-md space-y-4">
@@ -156,13 +156,13 @@ function SampleFields({
 }
 
 function useSampleForm(error?: string) {
-  return useForm({
+  return useAppForm({
     defaultValues: { ...EMPTY, sample: "ada@example.com", blank: "" },
     errors: error ? { blank: { type: "min", message: error } } : undefined,
   });
 }
 
-function SampleEmail(props: { readOnly?: boolean; hint?: ReactNode }) {
+function SampleEmail(props: { readOnly?: boolean }) {
   const { t } = useLocale();
   return (
     <SampleFields>
@@ -280,7 +280,7 @@ function CardWide() {
 
 function PasswordStates() {
   const { t } = useLocale();
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { current: "", next: "", email: "ada@example.com" },
     errors: { next: { type: "min", message: t("atLeastEight") } },
   });
@@ -301,13 +301,7 @@ function PasswordStates() {
             label={t("password")}
             labelAction={<span className="type-meta">{t("atLeastEight")}</span>}
           />
-          <AuthEmailField
-            control={form.control}
-            name="email"
-            label={t("email")}
-            readOnly
-            hint={t("enterpriseInviteEmailNote")}
-          />
+          <AuthEmailField control={form.control} name="email" label={t("email")} readOnly />
         </div>
       </Preview>
     </Form>
@@ -433,12 +427,7 @@ export const AUTH_FIELDS_DOC: ComponentDoc = {
       <FieldsDemo />
     </Preview>
   ),
-  playground: (values) => (
-    <SampleEmail
-      readOnly={values["AuthEmailField readOnly"] === true}
-      hint={String(values["AuthEmailField hint"])}
-    />
-  ),
+  playground: (values) => <SampleEmail readOnly={values["AuthEmailField readOnly"] === true} />,
   variantNotes: [
     {
       label: "AuthPasswordField",
@@ -475,10 +464,6 @@ export const AUTH_FIELDS_DOC: ComponentDoc = {
       '"new-password"',
     ),
     booleanProp("AuthEmailField readOnly", "dsPropAuthFieldReadOnly"),
-    {
-      ...prop("AuthEmailField hint", "ReactNode", "dsPropAuthFieldHint"),
-      sample: "enterpriseInviteEmailNote",
-    },
     { ...booleanProp("CredentialFields emailLocked", "dsPropAuthFieldReadOnly"), fixed: true },
     requiredProp("AuthNameFields nameKey / surnameKey", "FieldPath", "dsPropAuthFieldNames"),
   ],

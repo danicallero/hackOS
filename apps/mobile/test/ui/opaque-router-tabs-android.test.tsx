@@ -239,7 +239,7 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
     expect(screen.queryByTestId("symbol-account_circle")).toBeNull();
     // The signed-in person's own photo is kept on disk to show offline;
     // expo-image sends the Cookie header on Android (React Native's Image dropped it).
-    const photo = await screen.findByTestId("account-tab-avatar-photo", {
+    const photo = await screen.findByTestId("account-tab-avatar-image", {
       includeHiddenElements: true,
     });
     expect(photo.props.source[0]).toMatchObject({
@@ -281,7 +281,7 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
       );
       // The photo fills the circle itself: no selection ring around a tab-sized icon.
       expect(
-        await screen.findByTestId("account-overflow-avatar-photo", { includeHiddenElements: true }),
+        await screen.findByTestId("account-overflow-avatar-image", { includeHiddenElements: true }),
       ).toBeTruthy();
       expect(
         screen.queryByTestId("account-tab-avatar", { includeHiddenElements: true }),

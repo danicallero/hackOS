@@ -3,7 +3,7 @@ import { setupJudging } from "./judging-helpers";
 
 const team = (id: number, minutesAtDoor: number | null) => ({
   id,
-  repo_id: id,
+  repo_id: 91,
   repo_name: "Marea Viva",
   challenge_id: 41,
   position: id,

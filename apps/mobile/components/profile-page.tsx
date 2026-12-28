@@ -88,7 +88,6 @@ import {
   PROFILE_PHOTO_RELEASE_SPRING,
   profileScreenCornerRadius,
 } from "@/lib/profile-photo-expansion";
-import { useBarInSideColumn } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
@@ -96,7 +95,7 @@ import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useOcclusionRegion } from "@/theme/fold-region";
-import { motion, space, zIndex } from "@/theme/tokens";
+import { motion, space, type, zIndex } from "@/theme/tokens";
 
 /** Already read elsewhere, so screen readers skip it. */
 const DRAWN_COPY = {
@@ -553,7 +552,6 @@ export function ProfilePage({
     return Math.min(1, Math.max(0, (scroll - layout.collapsedScroll) / BAR_BLUR_FADE));
   });
   const systemEdge = nativeBar && hasNativeScrollEdge();
-  const barInColumn = useBarInSideColumn();
   const [underBar, setUnderBar] = useState(false);
   useAnimatedReaction(
     () => barBlur.value > 0,
@@ -561,10 +559,7 @@ export function ProfilePage({
       if (systemEdge && next !== previous) runOnJS(setUnderBar)(next);
     },
   );
-  const overScroll = useAnimatedStyle(() => ({
-    opacity: galleryShown.value ? 0 : 1,
-    transform: [{ translateY: pull.value }],
-  }));
+  const overScroll = useAnimatedStyle(() => ({ opacity: galleryShown.value ? 0 : 1 }));
   return (
     <View
       ref={rootRef}
@@ -618,18 +613,20 @@ export function ProfilePage({
           </Animated.ScrollView>
         </GestureDetector>
       </ScrollEdge>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, overScroll]}>
-        {systemEdge && !barInColumn ? null : (
-          <View style={StyleSheet.absoluteFill}>
-            <TopEdgeBlur
-              height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
-              strong
-              painted
-              backdrop={barBackdrop}
-              progress={barBlur}
-            />
-          </View>
-        )}
+      <Animated.View
+        testID={testID ? `${testID}-titles` : undefined}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, overScroll]}
+      >
+        <View style={StyleSheet.absoluteFill}>
+          <TopEdgeBlur
+            height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
+            strong
+            painted
+            backdrop={barBackdrop}
+            progress={barBlur}
+          />
+        </View>
         {/* The band's zIndex reaches past its wrapper on Android. */}
         <View style={[StyleSheet.absoluteFill, { zIndex: zIndex.bandContent }]}>
           <ProfileTitles
@@ -1308,7 +1305,7 @@ function ProfileTitles({
             style={{
               color: colors.washSecondaryLabel,
               fontSize: PROFILE_DOCKED_STATUS_SIZE,
-              lineHeight: 16,
+              lineHeight: type.footnote.lineHeight,
               textAlign: "left",
             }}
           >
@@ -1336,7 +1333,7 @@ function ProfileTitles({
             color: ink,
             fontSize: PROFILE_TITLE_NAME_SIZE,
             fontWeight: "600",
-            lineHeight: 22,
+            lineHeight: type.headline.lineHeight,
             textAlign: "left",
           }}
         >

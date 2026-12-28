@@ -1,10 +1,8 @@
 import { Image } from "expo-image";
-import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import {
   type ColorValue,
   FlatList,
-  Modal,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -14,6 +12,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { DarkPageBars } from "@/components/system-bars";
+import { WindowModal } from "@/components/window-modal";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
 import { colors } from "@/theme/colors";
@@ -84,7 +84,7 @@ export function PhotoCarousel({
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(initialIndex);
   return (
-    <Modal
+    <WindowModal
       visible
       animationType="fade"
       presentationStyle="fullScreen"
@@ -93,7 +93,7 @@ export function PhotoCarousel({
     >
       {/* The full-screen photo viewer intentionally stays black behind every image. */}
       <View testID="photo-carousel" style={{ backgroundColor: "#000", flex: 1 }}>
-        <StatusBar style="light" />
+        <DarkPageBars />
         <FlatList
           data={photos}
           horizontal
@@ -139,6 +139,6 @@ export function PhotoCarousel({
           onPress={onClose}
         />
       </View>
-    </Modal>
+    </WindowModal>
   );
 }

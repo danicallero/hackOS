@@ -184,7 +184,8 @@ function withAuthDocs(openapiObject: Record<string, unknown>): Record<string, un
   addAuthOperation(paths, "/api/auth/sign-up/email", "post", {
     tags: ["auth"],
     summary: "Sign up (email/password)",
-    description: "Create an account and start an auth session.",
+    description:
+      "Create an account. An address that already has one gets the same answer and creates nothing. `promotionalMail` asks for promotional email: it becomes consent when the address is verified, and another sign-up without it before then takes it back (H1, H51).",
     security: [],
     requestBody: {
       required: true,
@@ -199,6 +200,7 @@ function withAuthDocs(openapiObject: Record<string, unknown>): Record<string, un
               name: { type: "string" },
               surname: { type: "string" },
               language: { type: "string", enum: ["en", "es", "gl"] },
+              promotionalMail: { type: "boolean", default: false },
             },
           },
         },

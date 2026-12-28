@@ -9,6 +9,7 @@ import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { editableTableCellProps } from "@/components/common/editable-table-grid";
 import { InfoHint } from "@/components/common/info-hint";
 import { Modal } from "@/components/common/modal";
+import { PageSection } from "@/components/common/page-section";
 import {
   DateProperty,
   DialogProperty,
@@ -17,11 +18,11 @@ import {
   Property,
   PropertyList,
   SelectProperty,
+  SideColumn,
   TextProperty,
 } from "@/components/common/property-list";
 import { PublicationProperties } from "@/components/common/publication-properties";
 import { SortableArea } from "@/components/common/sortable-area";
-import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,7 +90,6 @@ function InlineTextDemo({
                 parse={restoresBlank ? (draft) => draft.trim() || texts[index] : undefined}
                 placeholder={t("notSet")}
                 errorMessage={t("designSystemSampleSaveError")}
-                errorTitle={t(field)}
                 onSave={async (next) => {
                   await savingTime();
                   if (fails) throw new Error();
@@ -180,13 +180,12 @@ function InlineSelectDemo({
                 labelForOption={(role) => t(SAMPLE_ROLE_LABELS[role])}
                 renderValue={
                   badges
-                    ? (role) => <StatusBadge tone="info">{t(SAMPLE_ROLE_LABELS[role])}</StatusBadge>
+                    ? (role) => <span className="type-label">{t(SAMPLE_ROLE_LABELS[role])}</span>
                     : undefined
                 }
                 emptyLabel={clearable || required ? t("notSet") : undefined}
                 required={required}
                 errorMessage={t("designSystemSampleSaveError")}
-                errorTitle={person.name}
                 onSave={async (next) => {
                   await savingTime();
                   setRoles((current) => ({ ...current, [person.id]: next }));
@@ -215,7 +214,6 @@ function PanelSelectDemo() {
         options={ROLES}
         labelForOption={(option) => t(SAMPLE_ROLE_LABELS[option])}
         errorMessage={t("designSystemSampleSaveError")}
-        errorTitle={ADA.name}
         onSave={async (next) => {
           setRole(next ?? role);
           return true;
@@ -243,7 +241,6 @@ function WrappingSelectDemo() {
                 options={[...options]}
                 labelForOption={(option) => t(option as MessageKey)}
                 errorMessage={t("designSystemSampleSaveError")}
-                errorTitle={t("designSystemSampleDescription")}
                 onSave={async (next) => {
                   setValue(next ?? options[0]);
                   return true;
@@ -391,7 +388,6 @@ function HandleNames({ generic = false }: { generic?: boolean }) {
 const inlineCellProps = [
   requiredProp("grid", "string", "dsPropInlineGrid"),
   requiredProp("fieldLabel", "string", "dsPropInlineFieldLabel"),
-  requiredProp("errorTitle", "string", "dsPropInlineErrorTitle"),
   requiredProp("errorMessage", "string", "dsPropInlineErrorMessage"),
 ];
 
@@ -472,6 +468,15 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
         text: "dsDocInlineTextDont1",
         demo: <LongTextDemo grid="ds-inline-dont" multiline={false} />,
       },
+    },
+    {
+      rule: "dsRulePropertyDraft",
+      why: "dsRulePropertyDraftWhy",
+      do: {
+        text: "dsRuleCellDraftDo",
+        demo: <InlineTextDemo grid="ds-inline-draft" field="name" values={NAMES.slice(0, 1)} />,
+      },
+      dont: { text: "dsRulePropertyDraftDont" },
     },
     {
       rule: "dsRuleInlineRequired",
@@ -702,12 +707,10 @@ function PropertyListDemo({
   locked = false,
   stacked = false,
   fold = true,
-  heading = false,
 }: {
   locked?: boolean;
   stacked?: boolean;
   fold?: boolean;
-  heading?: boolean;
 }) {
   const { t } = useLocale();
   const [status, setStatus] = useState<string | null>("confirmed");
@@ -718,7 +721,6 @@ function PropertyListDemo({
       title={t("propertiesTitle")}
       stacked={stacked}
       fold={fold}
-      heading={heading}
       className="w-full max-w-sm"
     >
       <SelectProperty
@@ -905,6 +907,22 @@ function LevelRecords({ level = true }: { level?: boolean }) {
   );
 }
 
+function SideRecord({ titled = true }: { titled?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="grid w-full grid-cols-2 items-start gap-4">
+      <PageSection prominent title={t("descriptionLabel")}>
+        <p className="text-sm">{t("designSystemSampleSentence")}</p>
+      </PageSection>
+      <SideColumn value={titled && "section"}>
+        <PropertyList title={t("propertiesTitle")} fold={false}>
+          <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
+        </PropertyList>
+      </SideColumn>
+    </div>
+  );
+}
+
 /** Without `glyphs`, the same values with nothing that says which ones can be changed. */
 function EditableValues({ glyphs = true }: { glyphs?: boolean }) {
   const { t } = useLocale();
@@ -973,8 +991,8 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
   purpose: "dsDocPropertyListPurpose",
   usage: "dsDocPropertyListUsage",
   accessibility: "dsDocPropertyListA11y",
-  playground: ({ stacked, fold, heading }) => (
-    <PropertyListDemo stacked={stacked === true} fold={fold === true} heading={heading === true} />
+  playground: ({ stacked, fold }) => (
+    <PropertyListDemo stacked={stacked === true} fold={fold === true} />
   ),
   preview: (
     <Preview>
@@ -1003,7 +1021,6 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("title", "string", "dsPropPropertyListTitle"),
-    booleanProp("heading", "dsPropPropertyListHeading"),
     prop("fold", "boolean", "dsPropPropertyListFold", "true"),
     booleanProp("stacked", "dsPropPropertyListStacked"),
     { ...booleanProp("compact", "dsPropPropertyListCompact"), fixed: true },
@@ -1107,6 +1124,11 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       rule: "dsRulePropertyLevel",
       do: { text: "dsRulePropertyLevelDo", demo: <LevelRecords /> },
       dont: { text: "dsRulePropertyLevelDont", demo: <LevelRecords level={false} /> },
+    },
+    {
+      rule: "dsRulePropertySide",
+      do: { text: "dsRulePropertySideDo", demo: <SideRecord /> },
+      dont: { text: "dsRulePropertySideDont", demo: <SideRecord titled={false} /> },
     },
     {
       do: { text: "dsDocPropertyListDo1", demo: <BlankProperty /> },

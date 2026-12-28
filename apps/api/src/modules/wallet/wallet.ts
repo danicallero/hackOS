@@ -72,7 +72,7 @@ async function requirePassBySerial(
     : "u.account_state = 'active'";
   const { rows } = await pool.query(
     `SELECT id, user_id, purpose, platform, serial_number, authentication_token,
-            google_object_id, google_object_type, status, update_tag
+            google_object_id, google_object_type, status, update_tag, event_key
        FROM wallet_passes
       WHERE platform = 'apple' AND serial_number = $1 AND authentication_token = $2
         AND EXISTS (SELECT 1 FROM users u WHERE u.id = wallet_passes.user_id
@@ -174,7 +174,7 @@ export async function buildApplePass(
 }> {
   const pass = await resolveApplePass(userId, purpose, lookup);
   const passJson = JSON.stringify(await passPayload(pass));
-  const settings = await readWalletSettings();
+  const settings = await readWalletSettings(pool, pass.event_key);
   const images = await loadPassImages(settings.artwork);
   const manifestJson = manifestFor([{ name: "pass.json", data: passJson }, ...images]);
   const signature = await signManifest(manifestJson);

@@ -292,7 +292,7 @@ export function profilePhotoPose(
     bottomRadius: radius * (1 - clamped),
     overPhoto: smooth(ramp(growth, 0.72, 0.98)),
     contentShift:
-      (layout.photoWidth + PROFILE_PHOTO_FOOT + CONTENT_BELOW_PHOTO - layout.contentTop) * expand,
+      (layout.photoWidth + PROFILE_PHOTO_FOOT + CONTENT_BELOW_PHOTO - layout.contentTop) * growth,
     shown,
     suctionVisibility: shown ? 1 - smooth(ramp(growth, 0, 0.25)) : 1,
     foot: smooth(ramp(clamped, 0.05, 0.55)),
@@ -380,8 +380,9 @@ export function profileTitlePose(
   );
   const statusY = nameY + statusGap;
   const onPhoto = clamp01(profilePhotoGrowthAt(expand));
-  // The open photo rides a push up with the page until it closes, and its titles ride with it.
-  const photoBottom = layout.photoWidth + PROFILE_PHOTO_FOOT + stretch - Math.max(0, offset);
+  // H55: measured from the page's first row and not from the open photo, whose foot the row only
+  // reaches at the end: titles bound for it crossed the rows on the way.
+  const photoBottom = layout.contentTop + contentShift - offset - CONTENT_BELOW_PHOTO;
   const leading = layout.bandLeft + ON_PHOTO_INSET;
   const photoNameScale = ON_PHOTO_NAME_SCALE / nameGrowth;
   const photoStatusScale = ON_PHOTO_STATUS_SCALE / statusGrowth;

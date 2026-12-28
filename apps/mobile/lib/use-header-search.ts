@@ -1,6 +1,4 @@
-import { useNavigation } from "expo-router";
 import type { NativeStackNavigationOptions } from "expo-router/build/react-navigation/native-stack/types";
-import { useLayoutEffect, useState } from "react";
 
 type SearchBar = NonNullable<NativeStackNavigationOptions["headerSearchBarOptions"]> & {
   /** Read once, when the header's search is created (`patches/expo-router@57.0.21.patch`). */
@@ -55,17 +53,6 @@ export function sheetSearchOptions(
     obscureBackground: false,
     ...textHandlers(setText),
   };
-}
-
-/** The query of the header's search; a null placeholder leaves the header untouched. */
-export function useHeaderSearch(placeholder: string | null): string {
-  const navigation = useNavigation();
-  const [query, setQuery] = useState("");
-  useLayoutEffect(() => {
-    if (placeholder === null) return;
-    navigation.setOptions({ headerSearchBarOptions: headerSearchOptions(placeholder, setQuery) });
-  }, [navigation, placeholder]);
-  return query;
 }
 
 export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {

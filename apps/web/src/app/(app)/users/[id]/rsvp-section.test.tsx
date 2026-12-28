@@ -207,7 +207,8 @@ describe("RsvpSection (#933)", () => {
     mocks.put.mockRejectedValue(new ApiError(409, "conflict", "locked"));
     await render();
     await choose(0, "rsvpWillNotAttend");
-    expect(toast.error).toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(mocks.get).toHaveBeenCalledTimes(2);
     expect(rows()[0]).toContain("rsvpWillAttend");
   });

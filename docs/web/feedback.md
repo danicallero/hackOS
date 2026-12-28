@@ -72,6 +72,10 @@ not be the only error surface.
 attempt until it ends. `onRetry` returns the reload's promise; a caller that cannot return
 one passes `retrying`. The type rejects a Retry with neither.
 
+A Retry sends what the form holds when it is pressed, never the value that failed: pass the
+current handler (`onRetry={save}`), not one kept in the failure state. On mobile, a retry
+that reads form state goes through `useLatestCallback` (`lib/use-latest-callback.ts`).
+
 ## Dialogs that save
 
 `Modal` and `SidePanelEditor` take two props (`components/ui/overlay-guard.tsx`):

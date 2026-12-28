@@ -181,7 +181,7 @@
       },
       "released": {
         "subject": "Your help request is open again",
-        "body": "The person who took it can no longer come. Others can still take it."
+        "body": "The person who took it can no longer come. Your request is still open."
       },
       "cancelled": {
         "subject": "Help request canceled",
@@ -216,7 +216,7 @@
         }
       },
       "message": {
-        "title": "Message about {{challengeName}}",
+        "title": "{{senderName}} wrote about {{challengeName}}",
         "body": "{{message}}"
       },
       "called": {
@@ -268,6 +268,12 @@
       "reminder": {
         "title": "Tell us if you're coming",
         "body": "You have activities you haven't answered yet."
+      }
+    },
+    "project": {
+      "invite": {
+        "title": "{{inviterName}} invites you to {{projectName}}",
+        "body": "Open My projects to accept or decline."
       }
     }
   },

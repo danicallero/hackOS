@@ -2,28 +2,25 @@ import { useLocalSearchParams, usePreventZoomTransitionDismissal, useRouter } fr
 import Stack from "expo-router/stack";
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, useImageHeroForeground } from "@/components/ambient-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
-import { FloatingBackButton } from "@/components/floating-back-button";
+import { FloatingBackButton, useOpenedWithNothingBelow } from "@/components/floating-back-button";
 import { InkContext, useWashInk } from "@/components/form-ink";
+import { GlassBackdrop, GlassBackdropContent } from "@/components/glass-backdrop";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
+import { ActionButton } from "@/components/native-ui";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
-import {
-  PageRow,
-  PageSection,
-  ProminentSectionsProvider,
-  SectionTitle,
-} from "@/components/page-section";
-import { PersonAvatar } from "@/components/person-avatar";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PageSection, ProminentSectionsProvider, SectionTitle } from "@/components/page-section";
 import { ProfileCard } from "@/components/profile-card";
-import { BareAction, QuietAction } from "@/components/profile-facts";
+import { BareAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
+import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill, rolePillWidth } from "@/components/role-pill";
 import { ScreenState } from "@/components/screen-state";
@@ -42,7 +39,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry } from "@/lib/diary";
 import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
-import { type HelperDetail, overviewDays } from "@/lib/help-desk";
+import type { HelperDetail } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
@@ -61,9 +58,9 @@ import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { accountAvatarDrop } from "@/lib/wallet-reveal";
+import { ACCOUNT_WALLET_BUTTON_INSET, accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { bandLead, useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
 const BACK_ROOM = 16 + 44 + 8;
@@ -129,7 +126,7 @@ function PersonProfile({
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = preview ? preview.person.userId : Number(id);
   const router = useRouter();
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const readable = useParticipantLayout("detail");
   const side = useSideInsets();
   const barTop = useBarTop();
@@ -139,7 +136,6 @@ function PersonProfile({
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const window = useWindowDimensions();
-  const { fontScale } = window;
   const previewed = preview?.person;
   const [loaded, setLoaded] = useState<State>({ status: "loading" });
   const state: State = previewed ? { status: "ready", person: previewed, helper: null } : loaded;
@@ -157,7 +153,7 @@ function PersonProfile({
   const usesCustomAndroidHeader = process.env.EXPO_OS === "android";
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
-  const floatingBack = usesCustomAndroidHeader || !router.canGoBack();
+  const floatingBack = useOpenedWithNothingBelow() || usesCustomAndroidHeader;
 
   // What the list that opened this page already knew (memory only, #935): the
   // header draws from it on the first frame while the rest loads.
@@ -316,6 +312,10 @@ function PersonProfile({
     helper?.visibleRoleName ??
     person?.roleName ??
     (person || source !== "helpDesk" ? null : seed?.roleName);
+  // H55: it ends with the rows, as the bar's own buttons do.
+  const roleInset = Math.max(ACCOUNT_WALLET_BUTTON_INSET, bandLead(window.width, side));
+  const roleRoom = window.width - side.left - side.right - BACK_ROOM - roleInset;
+  const roleWidth = roleName ? Math.min(rolePillWidth(roleName, window.fontScale), roleRoom) : 0;
   // H55: the profile page as Account's: the pull that opens the photo is also its refresh.
   const page = useProfilePage({
     avatarSize,
@@ -323,12 +323,18 @@ function PersonProfile({
     drop: accountAvatarDrop({
       contentWidth: window.width - side.left - side.right,
       avatarSize,
-      buttonWidth: Math.max(44, roleName ? rolePillWidth(roleName, fontScale) : 0),
+      buttonWidth: Math.max(MIN_TARGET, roleWidth),
     }),
     barCentreY: barTop + 22,
     hasStatus: Boolean(shown?.headline),
     onExpand: () => void onRefresh(),
   });
+  // H8: it leaves with the header, so the docked name keeps the whole bar, and gives way to the photo.
+  const { expand, offset } = page;
+  const roleMotion = useAnimatedStyle(() => ({
+    opacity: 1 - expand.value,
+    transform: [{ translateY: -Math.max(0, offset.value) }],
+  }));
   // H44/H48
   const noPhotoTint = mascotBackgroundRgb(shown?.userId, shown?.displayName);
   const nameColor = useImageHeroForeground(shown?.photoUrl, dark, noPhotoTint);
@@ -417,37 +423,14 @@ function PersonProfile({
                   >
                     <FavouriteStar on={entry.starred} size={22} />
                   </BareAction>
-                  <PressableFeedback
-                    feedback="opacity"
-                    accessibilityRole="button"
+                  <ActionButton
+                    size="compact"
+                    icon={entry.note ? "note.text" : "square.and.pencil"}
+                    label={t("diaryNote")}
                     accessibilityLabel={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    accessibilityState={{ busy: busy === "note", disabled: busy === "note" }}
-                    disabled={busy === "note"}
+                    busy={busy === "note"}
                     onPress={() => preview || setEditingNote(true)}
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: space.xs,
-                      minHeight: MIN_TARGET,
-                      paddingHorizontal: 11,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name={entry.note ? "note.text" : "square.and.pencil"}
-                      size={20}
-                      tintColor={colors.washSecondaryLabel}
-                    />
-                    <Text
-                      style={{
-                        ...type.subhead,
-                        color: colors.washSecondaryLabel,
-                        fontWeight: "600",
-                      }}
-                    >
-                      {t("diaryNote")}
-                    </Text>
-                  </PressableFeedback>
+                  />
                 </>
               ) : undefined
             }
@@ -455,21 +438,15 @@ function PersonProfile({
               <>
                 {(person?.enterprises ?? []).length > 0 ? (
                   <PageSection title={t("scheduleCompanies")}>
-                    {(person?.enterprises ?? []).map((company) => (
-                      <PageRow
-                        key={company.id}
-                        title={company.name}
-                        href={`/companies/${company.id}`}
-                        leading={
-                          <PersonAvatar
-                            size={MIN_TARGET}
-                            name={company.name}
-                            uri={company.logoUrl}
-                            kind="sponsor"
-                          />
-                        }
-                      />
-                    ))}
+                    <ProfileRows
+                      kind="company"
+                      items={(person?.enterprises ?? []).map((company) => ({
+                        key: String(company.id),
+                        name: company.name,
+                        uri: company.logoUrl,
+                        href: `/companies/${company.id}`,
+                      }))}
+                    />
                   </PageSection>
                 ) : null}
 
@@ -514,11 +491,7 @@ function PersonProfile({
                     {helper.availability.length > 0 ? (
                       <>
                         <View style={{ marginHorizontal: -16 }}>
-                          <AvailabilityOverview
-                            days={overviewDays(helper.availability, language)}
-                            intervals={helper.availability}
-                            language={language}
-                          />
+                          <AvailabilityOverview intervals={helper.availability} />
                         </View>
                         <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
                           {t("helpScheduleNote")}
@@ -539,23 +512,30 @@ function PersonProfile({
             <RevealView>
               <View
                 style={{
-                  columnGap: space.xxl,
                   flexDirection: "row",
                   flexWrap: "wrap",
+                  gap: space.sm,
                   justifyContent: "center",
                 }}
               >
                 {entry ? (
-                  <QuietAction
+                  <ActionButton
+                    destructive
+                    size="compact"
+                    variant="quiet"
                     label={t("diaryRemoveFromDiary")}
                     busy={busy === "remove"}
                     disabled={busy !== null}
                     onPress={() => preview || confirmRemove()}
                   />
                 ) : null}
-                <QuietAction
+                <ActionButton
+                  size="compact"
+                  variant="quiet"
                   label={t("reportContent")}
-                  onPress={() => preview || reportContent({ userId: person.userId }, t)}
+                  onPress={(event) =>
+                    preview || reportContent({ userId: person.userId }, t, event.currentTarget)
+                  }
                 />
               </View>
             </RevealView>
@@ -569,87 +549,91 @@ function PersonProfile({
   const backInBar =
     floatingBack || preview !== undefined || process.env.EXPO_OS !== "ios" || !sideRegion.edge;
   const titleRoom = {
-    left: backInBar ? Math.max(0, BACK_ROOM - side.left) : 0,
-    right: roleName ? rolePillWidth(roleName, fontScale) + 16 + 8 : 0,
+    left: Math.max(bandLead(window.width, side), backInBar ? BACK_ROOM - side.left : 0),
+    right: 0,
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
-      {preview ? null : <PhotoPullDismissal hasPhoto={Boolean(shown?.photoUrl)} />}
-      {preview || !floatingBack ? null : <Stack.Screen options={{ headerShown: false }} />}
-      {cv.viewer}
-      <DiaryNoteEditor
-        visible={!preview && editingNote && entry !== null}
-        initialNote={entry?.note ?? null}
-        photoUrl={shown?.photoUrl}
-        onClose={() => setEditingNote(false)}
-        onSave={(note) => patch({ note }, "note")}
-      />
-      {shown ? (
-        <SideBleed reach="window">
-          <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
-        </SideBleed>
-      ) : null}
-      {shown ? (
-        <ProfilePage
-          controller={page}
-          testID="person-profile"
-          image={shown.photoUrl}
-          name={shown.displayName}
-          status={shown.headline}
-          userId={shown.userId}
-          nameColor={nameColor}
-          titleRoom={titleRoom}
-          barBackdrop={
-            <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
-          }
-          nativeBar={!floatingBack && !preview}
-        >
-          <View
-            style={{
-              paddingBottom: Math.max(40, tabBarBottomInset + 24),
-              paddingLeft: side.left,
-              paddingRight: side.right,
-            }}
+    <GlassBackdrop>
+      <View style={{ flex: 1 }}>
+        {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
+        {preview ? null : <PhotoPullDismissal hasPhoto={Boolean(shown?.photoUrl)} />}
+        {preview || !floatingBack ? null : <Stack.Screen options={{ headerShown: false }} />}
+        {cv.viewer}
+        <DiaryNoteEditor
+          visible={!preview && editingNote && entry !== null}
+          initialNote={entry?.note ?? null}
+          photoUrl={shown?.photoUrl}
+          onClose={() => setEditingNote(false)}
+          onSave={(note) => patch({ note }, "note")}
+        />
+        <GlassBackdropContent>
+          {shown ? (
+            <SideBleed reach="window">
+              <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
+            </SideBleed>
+          ) : null}
+          {shown ? (
+            <ProfilePage
+              controller={page}
+              testID="person-profile"
+              image={shown.photoUrl}
+              name={shown.displayName}
+              status={shown.headline}
+              userId={shown.userId}
+              nameColor={nameColor}
+              titleRoom={titleRoom}
+              barBackdrop={
+                <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
+              }
+              nativeBar={!floatingBack && !preview}
+            >
+              <View
+                style={{
+                  paddingBottom: Math.max(40, tabBarBottomInset + 24),
+                  paddingLeft: side.left,
+                  paddingRight: side.right,
+                }}
+              >
+                <InkContext.Provider value={ink}>
+                  <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+                </InkContext.Provider>
+              </View>
+            </ProfilePage>
+          ) : (
+            <ScrollView
+              testID="person-profile"
+              contentInsetAdjustmentBehavior="never"
+              contentContainerStyle={{
+                paddingBottom: Math.max(40, tabBarBottomInset + 24),
+                paddingLeft: side.left,
+                paddingRight: side.right,
+                paddingTop: insets.top + MIN_TARGET + space.xl,
+              }}
+            >
+              {content}
+            </ScrollView>
+          )}
+        </GlassBackdropContent>
+        {shown && roleName ? (
+          <Animated.View
+            testID="person-profile-role"
+            pointerEvents="none"
+            style={[
+              {
+                maxWidth: roleRoom,
+                position: "absolute",
+                right: side.right + roleInset,
+                top: barTop,
+                zIndex: zIndex.control,
+              },
+              roleMotion,
+            ]}
           >
-            <InkContext.Provider value={ink}>
-              <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
-            </InkContext.Provider>
-          </View>
-        </ProfilePage>
-      ) : (
-        <ScrollView
-          testID="person-profile"
-          contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={{
-            paddingBottom: Math.max(40, tabBarBottomInset + 24),
-            paddingLeft: side.left,
-            paddingRight: side.right,
-            paddingTop: insets.top + 64,
-          }}
-        >
-          {content}
-        </ScrollView>
-      )}
-      {roleName ? (
-        // H61: drawn over the screen on iOS too: an item in the native bar makes the whole bar
-        // take touches, so the floating back circle under it stopped responding.
-        <View
-          pointerEvents="none"
-          style={{
-            alignItems: "center",
-            height: 44,
-            justifyContent: "center",
-            position: "absolute",
-            right: 16 + side.right,
-            top: barTop,
-            zIndex: zIndex.bandContent,
-          }}
-        >
-          <RolePill icon={iconForRole(roleName)} label={roleName} />
-        </View>
-      ) : null}
-    </View>
+            <RolePill icon={iconForRole(roleName)} label={roleName} />
+          </Animated.View>
+        ) : null}
+      </View>
+    </GlassBackdrop>
   );
 }

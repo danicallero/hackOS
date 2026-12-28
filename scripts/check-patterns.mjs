@@ -55,6 +55,8 @@ const tableGrids = [
   docSite,
   "apps/web/src/app/(app)/schedule/",
   "apps/web/src/components/logistics/rsvp-matrix.tsx",
+  // Its columns are the judges of one team, not fields of a record.
+  "apps/web/src/components/common/evaluations-table.tsx",
 ];
 // docs/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
 const editableGrids = [
@@ -712,7 +714,7 @@ function scan(file) {
       /(?:type-meta|text-muted-foreground)/.test(className) &&
       !hintOwners.some((path) => file.startsWith(path))
     )
-      report(node, "hand-made field help (Hint)");
+      report(node, "hand-made field help (HoverHint)");
     if (
       tag === "SidePanelEditor" &&
       !/cancel=\{false\}/.test(attribute("cancel")) &&
@@ -766,6 +768,27 @@ function scan(file) {
       !file.startsWith(docSite)
     )
       report(node, "box around a status (SidePanelEditor state, PageHeader state, Property)");
+    // docs/ui-standard.md §3: the expected state takes no badge.
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText(source) === "StatusBadge" &&
+      !file.startsWith(docSite)
+    ) {
+      const tone = attributeOf(node, "tone")?.initializer;
+      const choice = tone && ts.isJsxExpression(tone) ? tone.expression : undefined;
+      if (
+        choice &&
+        ts.isConditionalExpression(choice) &&
+        [choice.whenTrue, choice.whenFalse]
+          .map((branch) => (ts.isStringLiteral(branch) ? branch.text : ""))
+          .sort((a, b) => a.localeCompare(b))
+          .join() === "neutral,success"
+      )
+        report(
+          node,
+          "badge on both a state and its opposite (badge the exception, text otherwise)",
+        );
+    }
     // docs/ui-standard.md §3: `StatusBadge` is the only status presentation.
     if (
       (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
@@ -815,6 +838,8 @@ function scan(file) {
       report(node, "hand-drawn tone marker (Dot, StatusBadge)");
     if (
       !editable &&
+      // Columns draw their cells; a plain module may hold a record with this field.
+      file.endsWith(".tsx") &&
       ts.isPropertyAssignment(node) &&
       node.name.getText(source) === "editable" &&
       node.initializer.kind === ts.SyntaxKind.TrueKeyword
@@ -1142,6 +1167,23 @@ function scan(file) {
     )
       report(node, "motion utility");
     if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "title" &&
+      /^(?!iframe$|svg$)(?:[a-z]|\w+Primitive\.|PlainButton$|Link$|TableCell$|TableRow$)/.test(
+        node.parent.parent.tagName.getText(source),
+      )
+    )
+      report(node, "browser hint (HoverHint)");
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText(source) === "HoverHint" &&
+      ts.isJsxElement(node.parent) &&
+      node.parent.openingElement.attributes.properties.some(
+        (property) => ts.isJsxAttribute(property) && property.name.getText(source) === "asChild",
+      )
+    )
+      report(node, "HoverHint inside an asChild trigger, which loses its props (put it outside)");
+    if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
       /^_[a-z]/.test(node.name.text)
@@ -1255,6 +1297,7 @@ const colourFiles = new Set([
   "apps/web/src/lib/compress-image.ts",
   "packages/shared/src/mascot-avatars.ts",
   "packages/shared/src/brand-colors.ts",
+  "packages/shared/src/winner-medal.ts",
   "apps/web/src/app/(public)/design-system/sample-images.ts",
 ]);
 const rawColour =

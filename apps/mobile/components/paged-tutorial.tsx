@@ -1,6 +1,5 @@
-import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeInLeft,
@@ -21,7 +20,9 @@ import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { StepNavigationRow } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
+import { DarkPageBars } from "@/components/system-bars";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { WindowModal } from "@/components/window-modal";
 import { BRAND_ARTWORK, type EmptyArtKind } from "@/lib/brand-artwork";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -45,6 +46,8 @@ export interface TutorialStep {
 
 const WASH = "activity";
 const DOT = 6;
+/** The step and the buttons under it share their edges on a wide screen. */
+const COLUMN = 480;
 
 /** H38, #934, #935: steps show the real component, so tutorial and app cannot drift. */
 export function PagedTutorial({
@@ -72,14 +75,14 @@ export function PagedTutorial({
   const last = index === steps.length - 1;
   const dotsTop = Math.max(space.xxl, topInset + space.md);
   return (
-    <Modal
+    <WindowModal
       animationType={reduced ? "fade" : "slide"}
       accessibilityViewIsModal
       onRequestClose={onDismiss}
       visible={visible}
     >
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <StatusBar style="light" />
+        <DarkPageBars />
         <ActivityBackdrop dark type={WASH} vivid />
         <Animated.View
           key={step.key}
@@ -166,12 +169,12 @@ export function PagedTutorial({
                         transform: [{ translateX: forward ? space.md : -space.md }],
                       })
             }
-            style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
+            style={{ alignSelf: "center", gap: space.lg, maxWidth: COLUMN, width: "100%" }}
           >
             <View style={{ alignItems: "center" }}>
               <EmptyArt kind={step.art} onWash />
             </View>
-            <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
+            <View style={{ alignSelf: "center", gap: space.sm, maxWidth: COLUMN, width: "100%" }}>
               <Text
                 accessibilityRole="header"
                 dynamicTypeRamp="title2"
@@ -184,7 +187,7 @@ export function PagedTutorial({
             <View
               style={{
                 alignSelf: "center",
-                maxWidth: 480,
+                maxWidth: COLUMN,
                 pointerEvents: "none",
                 width: "100%",
                 ...(step.grounded
@@ -198,7 +201,11 @@ export function PagedTutorial({
                   : null),
               }}
             >
-              {step.example}
+              {step.grounded ? (
+                step.example
+              ) : (
+                <InkContext.Provider value={BACKDROP_INK}>{step.example}</InkContext.Provider>
+              )}
             </View>
             {step.after}
           </Animated.View>
@@ -243,7 +250,7 @@ export function PagedTutorial({
           onHeight={setDockHeight}
           style={{
             alignSelf: "center",
-            maxWidth: 560,
+            maxWidth: COLUMN + space.xl * 2,
             paddingBottom: Math.max(space.xl, bottomInset),
             gap: space.xs,
             paddingHorizontal: space.xl,
@@ -287,6 +294,6 @@ export function PagedTutorial({
           />
         </FloatingDock>
       </View>
-    </Modal>
+    </WindowModal>
   );
 }

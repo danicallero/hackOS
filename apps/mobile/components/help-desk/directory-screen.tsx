@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AvatarStack } from "@/components/avatar-stack";
 import { ListFooter } from "@/components/list-footer";
 import { EmptyState } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -10,7 +11,6 @@ import { useMeContext } from "@/lib/me-context";
 import { seedPeople } from "@/lib/profile-seed";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
-import { AvatarStack } from "./avatar-stack";
 import { HelpPage } from "./primitives";
 import { HelpRowsSkeleton } from "./row-skeleton";
 import { HelperRow, HelpGroup } from "./rows";
@@ -164,13 +164,16 @@ export function HelpersScreen() {
                 title={group.title}
                 count={group.count ?? group.items.length}
                 trailing={
-                  <AvatarStack
-                    people={group.items.map((helper) => ({
-                      userId: helper.userId,
-                      name: helper.displayName,
-                      photoUrl: helper.photoUrl,
-                    }))}
-                  />
+                  group.items.length > 1 ? (
+                    <AvatarStack
+                      label={group.items.map((helper) => helper.displayName).join(", ")}
+                      people={group.items.map((helper) => ({
+                        userId: helper.userId,
+                        name: helper.displayName,
+                        photoUrl: helper.photoUrl ?? `/api/users/${helper.userId}/photo`,
+                      }))}
+                    />
+                  ) : undefined
                 }
               >
                 {group.items.map((helper) => (

@@ -268,9 +268,6 @@ export function DangerZone() {
             <div className="space-y-3">
               {eligibility.reauthenticationRequired ? (
                 <div className="space-y-2">
-                  <p className="text-muted-foreground text-sm">
-                    {t("accountRemovalPasswordDescription")}
-                  </p>
                   <Label htmlFor="account-removal-current-password" required>
                     {t("accountRemovalPasswordLabel")}
                   </Label>

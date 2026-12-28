@@ -71,5 +71,6 @@ describe.each(Object.entries(surfaces))("%s Retry (R038)", (_name, surface) => {
     act(() => root.render(<ContextualError message="x" error="reason" onRetry={async () => {}} />));
     // @ts-expect-error Retry needs the caught error
     act(() => root.render(<LoadFailure title="x" onRetry={async () => {}} />));
+    expect(container.textContent).toContain("x");
   });
 });

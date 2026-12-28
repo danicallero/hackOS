@@ -6,6 +6,7 @@ import type { Question } from "@hackos/shared/questions";
 import { useMemo, useRef, useState } from "react";
 import {
   keepReviewEdits,
+  type ReviewEdit,
   type ReviewEdits,
   type ReviewVersion,
   readReviewDraft,
@@ -29,9 +30,7 @@ export function useReviewEdits(
   const [dirty, setDirty] = useState(false);
   const [kept, setKept] = useState(false);
   const pendingRef = useRef<ReviewEdits>(new Map());
-  const serverRef = useRef<ReviewVersion>({ status: "draft" });
-  // The status the pending edits were made over, which a later read of the server may change.
-  const statusRef = useRef<string | null>("draft");
+  const serverRef = useRef<ReviewVersion>({});
   const teamRef = useRef(team);
   teamRef.current = team;
 
@@ -47,14 +46,12 @@ export function useReviewEdits(
         const previous = pendingRef.current.get(field);
         const base = previous ? previous.base : reviewValue(serverRef.current, field);
         const edit = { value, base, text };
-        if (pendingRef.current.size === 0) statusRef.current = serverRef.current.status;
         setPending(new Map(pendingRef.current).set(field, edit));
         setKept(
           key !== null &&
             keepReviewEdits(key, {
               entryId,
               team: teamRef.current,
-              status: statusRef.current,
               edits: new Map([[field, edit]]),
             }),
         );
@@ -62,37 +59,44 @@ export function useReviewEdits(
       /** Takes what the server holds and puts the pending edits back over it. */
       restore(review: ReviewVersion, panel: Question[]) {
         const draft = key === null ? null : readReviewDraft(key);
-        const status = draft?.status ?? statusRef.current;
         const result = reconcileReviewEdits(
-          { status, edits: new Map([...(draft?.edits ?? []), ...pendingRef.current]) },
+          new Map([...(draft?.edits ?? []), ...pendingRef.current]),
           review,
           panel,
         );
         serverRef.current = review;
-        statusRef.current = status;
         setPending(result.edits);
         setKept(
           key !== null &&
-            writeReviewDraft(key, { entryId, team: teamRef.current, status, edits: result.edits }),
+            writeReviewDraft(key, { entryId, team: teamRef.current, edits: result.edits }),
         );
         return result;
       },
       settle(saved: ReviewEdits, review: ReviewVersion) {
         serverRef.current = review;
-        statusRef.current = review.status;
         setPending(withoutSavedEdits(pendingRef.current, saved));
-        if (key !== null) settleReviewDraft(key, saved, review.status);
+        if (key !== null) settleReviewDraft(key, saved);
       },
       /** Forgets them here only: the browser's copy stays for whoever saves it later. */
       leave() {
-        const left = { status: statusRef.current, edits: pendingRef.current };
+        const left = pendingRef.current;
         setPending(new Map());
         return left;
       },
+      /** Someone else fills in the evaluation now, so only the private notes stay to be saved. */
+      forgetEvaluation(): ReviewEdit[] {
+        const all: ReviewEdits = new Map([
+          ...((key === null ? null : readReviewDraft(key))?.edits ?? []),
+          ...pendingRef.current,
+        ]);
+        const own = new Map([...all].filter(([field]) => field === "privateNotes"));
+        setPending(own);
+        if (key !== null) writeReviewDraft(key, { entryId, team: teamRef.current, edits: own });
+        return [...all].filter(([field]) => !own.has(field)).map(([, edit]) => edit);
+      },
       discard() {
         setPending(new Map());
-        if (key !== null)
-          writeReviewDraft(key, { entryId, team: "", status: "draft", edits: new Map() });
+        if (key !== null) writeReviewDraft(key, { entryId, team: "", edits: new Map() });
       },
     };
   }, [entryId, stored]);

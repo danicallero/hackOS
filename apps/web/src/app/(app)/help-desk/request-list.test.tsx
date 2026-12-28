@@ -173,7 +173,13 @@ describe("claiming help (H66)", () => {
     );
     const button = await openClaim();
     await act(async () => button.click());
-    expect(button.disabled).toBe(true);
+    expect(api.post).not.toHaveBeenCalled();
+    expect(document.querySelector("[role=dialog] [role=alert]")?.textContent).toBe("fieldRequired");
+    await act(async () =>
+      userEvent.click(getByRole(document.body, "radio", { name: "helpDeskOnWay" })),
+    );
+    await act(async () => button.click());
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(api.post).toHaveBeenCalledWith("/api/helpdesk/requests/9/claim", { mode: "on_my_way" });
     await act(async () => {
       complete({});
@@ -208,6 +214,9 @@ describe("claiming help (H66)", () => {
     const reload = vi.fn();
     await act(async () => root.render(<RequestDetail request={request} reload={reload} />));
     const submit = await openClaim();
+    await act(async () =>
+      userEvent.click(getByRole(document.body, "radio", { name: "helpDeskOnWay" })),
+    );
     await act(async () => submit.click());
     expect(document.body.textContent).toContain("helpDeskClaimConflict");
     expect(reload).toHaveBeenCalledOnce();

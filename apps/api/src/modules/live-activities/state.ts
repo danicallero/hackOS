@@ -53,7 +53,7 @@ export async function readJudgingWindow(db: Queryable = pool): Promise<JudgingWi
     `SELECT schedule_start_at, schedule_end_at,
             COALESCE(schedule_start_at <= now()
                      AND (schedule_end_at IS NULL OR now() < schedule_end_at), false) AS open
-       FROM queue_settings WHERE id = 1`,
+       FROM queue_settings WHERE event_key = current_edition()`,
   );
   const row = rows[0];
   return {

@@ -20,8 +20,8 @@ custom tab bar;
 see `docs/navigation.md` for the
 full model. Every platform uses `components/opaque-router-tabs.tsx` through
 the reusable `components/router-tabs.tsx` shell: iOS 26+ renders Liquid
-Glass surfaces, while earlier iOS and Android use the same geometry with
-solid surfaces. Five total destinations are shown directly on compact
+Glass surfaces, Android 12+ blurs the page behind the same geometry, and
+earlier versions of both use solid surfaces. Five total destinations are shown directly on compact
 layouts; tablet-width layouts can place up to six before using `Others`,
 whose bar surface and circle become 56pt instead of 64pt. With no scan
 capability, Schedule, Diary, and Account are direct; Queue
@@ -72,7 +72,7 @@ selected, and the Account screen header shows it in place of the initials.
 On a compact phone a participant's Account sits behind Others, so the Others
 circle shows the photo filling the whole circle, with no ring, while Account
 is open. The signed-in person's own photo is cached on disk (`persist` on
-`UserAvatar`/`useApiImage`, cleared on sign-out) so it still shows offline;
+`PersonAvatar`/`useApiImage`, cleared on sign-out) so it still shows offline;
 every other person's photo stays memory-only.
 Tapping the Account avatar (or the one at the top of the networking profile
 editor) opens a native menu (#934): Take photo, Choose from library and, when
@@ -88,10 +88,10 @@ localized alert (denied camera access, rejected image, account being removed
 = 409, generic); the API has no other profile lock. `expo-image-picker`
 (config plugin in `app.json`, iOS usage strings; Android needs no extra
 permission) and `expo-image-manipulator` provide the native pieces.
-`components/user-avatar.tsx` loads the private `/api/users/:id/photo` route
+`components/person-avatar.tsx` loads the private `/api/users/:id/photo` route
 with `expo-image` and the session cookie as a request header (`useApiImage`;
 React Native's own `Image` drops that header on Android, `expo-image` sends
-it) and keeps the initials until it has drawn or if it cannot load. The items inside the native `Others` dropdown
+it) and keeps the mascot until it has drawn or if it cannot load. The items inside the native `Others` dropdown
 keep SF Symbols: UIMenu/Android menu items accept symbol names, not an
 authenticated remote image.
 
@@ -140,8 +140,8 @@ Do not re-implement these as plain `push()` calls or stack-style route launches:
 
 The custom tab
 bar is an absolute overlay, so the screen keeps its full-height content and
-the list can pass behind the translucent Liquid Glass surface (opaque on
-Android and earlier iOS). In light mode the hackOS adapter uses the native
+the list can pass behind the translucent Liquid Glass surface (a live
+blur on Android 12+, opaque on earlier versions). In light mode the hackOS adapter uses the native
 interactive `regular` material for the outer tab surface, preserving the
 visible liquid-glass rim used by the app's other floating controls; dark
 mode keeps the clearer material. On iOS 26+ the horizontal bar's direct group is a standalone system `UITabBar`
@@ -246,3 +246,10 @@ changed and the app closed while it opened (#1987). `patches/react-native-screen
 `RNSPageAttachment`: immediate updates wait between a page's `willMoveToWindow:` and `didMoveToWindow`, then run in the
 same frame. Keep it when upgrading until upstream does the same. `test/page-attachment.test.ts` fails if it is lost or
 if a new immediate update skips it.
+
+## A page under another (H55)
+
+A page stays mounted under those opened over it, and every link opens one more, so whatever a page repeats
+goes on for nobody. What repeats stops with the page: `useClock` (`lib/use-clock.ts`) for the time, a
+`setInterval` only inside `useFocusEffect`, and `useDrift` or any other endless animation while `useIsFocused`.
+`test/covered-page-timers.test.ts` fails on a timer outside `useFocusEffect`.

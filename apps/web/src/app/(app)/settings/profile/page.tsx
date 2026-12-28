@@ -165,7 +165,6 @@ function ProfilePart({
   return (
     <section
       aria-labelledby={title ? id : undefined}
-      data-enter=""
       className={
         wide
           ? "min-w-0 space-y-3 border-t pt-(--space-within-section) first:border-t-0 first:pt-0 @3xl/settings:col-span-2"

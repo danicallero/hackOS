@@ -44,9 +44,12 @@ them stable (gaps are retired sections).
 - Global: accounts and sessions, public profiles, notification preferences and
   push tokens, catalogs, `notification_outbox`, `audit_log`,
   `idempotency_keys`.
-- The `id = 1` settings rows (queue, wallet, certificate,
-  notification automation, Live Activity settings, `sponsor_faq`) configure the
-  **current** edition only.
+- `queue_settings`, `wallet_settings`, `certificate_settings`,
+  `live_activity_settings`, `notification_automation_settings` and
+  `sponsor_faq` keep one row per edition, keyed by `event_key` (with `ON UPDATE
+  CASCADE ON DELETE CASCADE`). `id` stays nullable and `UNIQUE` with `id = 1`
+  on the current edition's row only for rolling-deploy compatibility; new code
+  filters by `event_key = current_edition()` (or the pass's own `event_key`).
 - The legacy key `default` can be renamed once, by the first `eventKey` change
   in `PUT /api/event` (cascades everywhere). Any later key change creates or
   activates another edition.
@@ -101,15 +104,21 @@ request, queue entry or submission.
   selected. List reads vary their cache by edition.
 - `GET /api/me/editions`: the current edition, published ones the user took part
   in, and all for a superadmin. The selector shows when there is more than one.
-- Lifecycle (`event:manage`): create (`draft`), activate, close, reopen.
-  Creating copies no companies, stands, challenges or personal data.
+- Lifecycle (`event:manage`): create (`draft`), activate, close, reopen, delete
+  (non-current and unused editions only). Creating copies no companies, stands,
+  challenges or personal data.
 - A new edition copies the rules of the current one: time zone, TV language, pass
   labels and visible fields, presence window, what sponsors and staff must fill
-  in, shirt sizes, meal plan deadline, who may ask for help, and the project
-  rules (team size, GitHub, who sees drafts and the gallery). Dates, venue,
-  Wi-Fi, tagline, texts on the pass and onboarding start empty.
-- Activating another edition only moves `is_current`, so all its settings come
-  with it, and the previous edition finds its own when it comes back. The one
+  in, shirt sizes, meal plan deadline, who may ask for help, project rules
+  (team size, GitHub, who sees drafts and the gallery), queue operational
+  settings (rest buffer, pre-call ETA, requeue prompt, called-too-long
+  threshold), certificate settings, Live Activity settings, and notification
+  automation settings. Dates (including judging dates and `wish_opens_at`),
+  venue, Wi-Fi, tagline, texts on the pass, onboarding, Wallet overrides/artwork
+  and `sponsor_faq` start empty.
+- Activating another edition only moves `is_current` (and the compatibility
+  `id = 1` marker on the six settings tables), so all its settings come with
+  it, and the previous edition finds its own when it comes back. The one
   exception is the Wi-Fi password, a credential: it is erased when the edition
   is left and must be typed again. A closed edition must be reopened before
   activation.

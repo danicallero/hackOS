@@ -324,7 +324,7 @@ export function PointRow({
 }: {
   icon: SymbolViewProps["name"];
   title: string;
-  body: string;
+  body?: string;
 }) {
   return (
     <View style={{ flexDirection: "row", gap: space.lg }}>
@@ -338,12 +338,14 @@ export function PointRow({
         >
           {title}
         </Text>
-        <Text
-          selectable
-          style={{ color: BACKDROP_INK.secondaryLabel, fontSize: type.subhead.fontSize }}
-        >
-          {body}
-        </Text>
+        {body ? (
+          <Text
+            selectable
+            style={{ color: BACKDROP_INK.secondaryLabel, fontSize: type.subhead.fontSize }}
+          >
+            {body}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -369,7 +371,7 @@ export function Points({ children }: { children: ReactNode }) {
 export interface Point {
   icon: SymbolViewProps["name"];
   title: MessageKey;
-  body: MessageKey;
+  body?: MessageKey;
 }
 
 export function PointList({ points }: { points: Point[] }) {
@@ -377,7 +379,12 @@ export function PointList({ points }: { points: Point[] }) {
   return (
     <Points>
       {points.map((point) => (
-        <PointRow key={point.title} icon={point.icon} title={t(point.title)} body={t(point.body)} />
+        <PointRow
+          key={point.title}
+          icon={point.icon}
+          title={t(point.title)}
+          body={point.body && t(point.body)}
+        />
       ))}
     </Points>
   );

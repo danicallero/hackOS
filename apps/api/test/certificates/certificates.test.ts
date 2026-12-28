@@ -138,7 +138,9 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
     }
     let current: Map<string, string> | undefined;
     for (const chunk of streams) {
-      for (const match of stream(chunk).matchAll(/(\/\S+)\s+[\d.]+\s+Tf|<([0-9A-Fa-f]+)>\s*Tj/g)) {
+      for (const match of stream(chunk).matchAll(
+        /(\/[^\s/]+)\s+[\d.]+\s+Tf|<([0-9A-Fa-f]+)>\s*Tj/g,
+      )) {
         if (match[1]) current = maps.get(match[1]);
         else if (current) {
           const hex = (match[2] as string).toUpperCase();

@@ -14,6 +14,7 @@ import { setTopicSelection, useTopicSelection } from "@/lib/help-topic-selection
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
+import { useLatestCallback } from "@/lib/use-latest-callback";
 import { space, type } from "@/theme";
 import { HelpGlassInk } from "./surface";
 
@@ -111,11 +112,12 @@ function HelpTopicPickerScreenBody() {
       setQuery("");
       setRetry((value) => value + 1);
     } catch (cause) {
-      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void add());
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void retryAdd());
     } finally {
       setAdding(false);
     }
   }
+  const retryAdd = useLatestCallback(add);
   return (
     <SearchablePickerSheet
       title={t("helpCategories")}

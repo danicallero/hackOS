@@ -27,7 +27,7 @@ describe("colour page (H72)", () => {
   it("lists every colour the web can use, straight from theme.css", () => {
     const shown = show(read("styles/theme.css"));
     const usable = [
-      ...read("app/globals.css").matchAll(/^\s*--color-[\w-]+: var\((--[\w-]+)\);/gm),
+      ...read("app/globals.css").matchAll(/^ *--color-[\w-]+: var\((--[\w-]+)\);/gm),
     ].map((match) => match[1]);
     expect(usable.length).toBeGreaterThan(20);
     expect(usable.filter((name) => !shown.includes(name))).toEqual([]);

@@ -67,7 +67,10 @@ async function expectOneButtonHigh(bar: Locator, names: string[]) {
 }
 
 for (const [language, copy] of Object.entries(LANGUAGES)) {
-  test(`the judging bar is one button high on a phone (${language})`, async ({ page }) => {
+  // H32
+  test(`the judging bar keeps the next step in sight on a phone (${language})`, async ({
+    page,
+  }) => {
     const judging = await setupJudging(page);
     await page.addInitScript((value) => localStorage.setItem("hackos-language", value), language);
     await page.route("**/api/me", (route) =>
@@ -77,28 +80,22 @@ for (const [language, copy] of Object.entries(LANGUAGES)) {
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/judging");
-    const bar = page.getByRole("complementary", { name: copy.scoring }).locator("footer");
-    const submit = bar.getByRole("button", { name: copy.submitReview, exact: true });
-    await expect(submit).toHaveAccessibleDescription(
-      copy.requiredFieldUnansweredOne.replace("{count}", "1"),
-    );
+    const start = page.getByRole("button", { name: copy.startPresentation });
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 844 });
-      await expectOneButtonHigh(bar, [copy.saveDraft, copy.submitReview]);
+      await expect(start).toBeInViewport({ ratio: 1 });
+      expect(
+        await start.evaluate((node) => node.scrollWidth - node.clientWidth),
+        `at ${width} px`,
+      ).toBeLessThanOrEqual(0);
     }
     await page.screenshot({ path: `artifacts/action-bars/judging-${language}.png` });
 
     await page.getByRole("button", { name: "6", exact: true }).click();
-    await expect(bar.getByRole("status")).toContainText(copy.saved);
-    await expectOneButtonHigh(bar, [copy.saveDraft, copy.submitReview]);
-    await submit.click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: copy.submitReview, exact: true })
-      .click();
+    await expect(page.getByRole("status").filter({ hasText: copy.saved })).toBeVisible();
     await expect.poll(() => judging.review.status).toBe("submitted");
-    await expect(bar.getByText(copy.challengeReviewSubmitted, { exact: true })).toBeVisible();
-    await expectOneButtonHigh(bar, [copy.saveCorrection]);
+    await expect(page.getByText(copy.evaluationComplete, { exact: true })).toBeVisible();
+    await expect(start).toBeInViewport({ ratio: 1 });
   });
 
   test(`the application bar is one button high on a phone (${language})`, async ({ page }) => {

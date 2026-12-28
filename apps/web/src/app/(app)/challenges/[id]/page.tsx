@@ -91,10 +91,12 @@ export default function ChallengeDetailPage() {
             context={<BackLink href={backHref} label={t("challenges")} />}
             title={title}
             state={
-              <VisibilityBadge
-                visibility={challenge.visibility}
-                availableFrom={challenge.available_from}
-              />
+              challenge.visibility === "visible" ? undefined : (
+                <VisibilityBadge
+                  visibility={challenge.visibility}
+                  availableFrom={challenge.available_from}
+                />
+              )
             }
             meta={
               challenge.enterprise ? (

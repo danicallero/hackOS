@@ -1,6 +1,8 @@
 import { EVENTS } from "@hackos/shared/events";
+import type { ScoringMode } from "@hackos/shared/judging-scores";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { Question } from "@hackos/shared/questions";
+import { onlyWeightsDiffer } from "@hackos/shared/questions";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -18,6 +20,7 @@ import { notifyQueueTopologyChanged } from "./notify.js";
 import { compactQueueGroupPositions } from "./ordering.js";
 import { queueTeamStatusesSql } from "./progress.js";
 import { lockRooms, lockRoomsServing } from "./room-lock.js";
+import { recalculateResults } from "./sheets.js";
 import { QUEUE_WAITING_CAPACITY_SQL, setQueueWaitingCapacity } from "./waiting-capacity.js";
 
 /**
@@ -60,6 +63,8 @@ export interface QueueGroupSummary {
   /** H40: the judging desk's figures; the total keeps withdrawn and disqualified teams. */
   evaluatedTeams: number;
   totalTeams: number;
+  /** H44: null when each challenge decides, in a queue that is not shared. */
+  scoring: ScoringMode | null;
   shared: boolean;
   /** Merging, splitting and editing the merged form are refused once true. */
   evaluationStarted: boolean;
@@ -71,7 +76,7 @@ const GROUP_SUMMARY_SQL = `
   SELECT qg.id, qg.enterprise_id, e.name AS enterprise_name,
          e.logo_url AS enterprise_logo_url,
          COALESCE(e.logo_negative_url, e.logo_url) AS enterprise_logo_negative_url,
-         qg.display_name, qg.judging_panel_criteria,
+         qg.display_name, qg.judging_panel_criteria, qg.scoring,
          ${QUEUE_WAITING_CAPACITY_SQL} AS max_in_waiting_area,
          ${TIMING_PRESENTATION_SECONDS} AS presentation_seconds,
          round(timing.preparation_minutes * 60)::int AS preparation_seconds,
@@ -185,6 +190,7 @@ function toSummary(row: {
   enterprise_logo_negative_url: string | null;
   display_name: string;
   judging_panel_criteria: unknown;
+  scoring: ScoringMode | null;
   max_in_waiting_area: number;
   presentation_seconds: number;
   preparation_seconds: number;
@@ -210,6 +216,7 @@ function toSummary(row: {
     criteria: Array.isArray(row.judging_panel_criteria)
       ? (row.judging_panel_criteria as Question[])
       : null,
+    scoring: row.scoring,
     teams: Number(row.teams ?? 0),
     evaluatedTeams: row.evaluated_teams,
     totalTeams: row.total_teams,
@@ -398,10 +405,18 @@ export async function mergeQueueGroups(
     const merged = mergeJudgingPanels(await challengePanels(client, unique));
     await client.query(
       `UPDATE queue_groups
-          SET display_name = $1, judging_panel_criteria = $2::jsonb, max_in_waiting_area = $4
+          SET display_name = $1, judging_panel_criteria = $2::jsonb, max_in_waiting_area = $4,
+              scoring = $5
         WHERE id = $3`,
-      [displayName, JSON.stringify(merged.questions), targetGroupId, capacityRows[0]?.highest],
+      [
+        displayName,
+        JSON.stringify(merged.questions),
+        targetGroupId,
+        capacityRows[0]?.highest,
+        await mergedScoring(client, unique),
+      ],
     );
+    await recalculateResults(client, [primary]);
 
     const afterTopology = await captureQueueTopology(client, [targetGroupId, ...sourceGroupIds]);
 
@@ -512,12 +527,13 @@ export async function splitQueueGroup(input: {
     // The kept group is 1:1 again, so a merged judging form no longer applies.
     await client.query(
       `UPDATE queue_groups qg
-          SET display_name = c.title, judging_panel_criteria = NULL
+          SET display_name = c.title, judging_panel_criteria = NULL, scoring = NULL
          FROM challenges c
         WHERE c.id = $1 AND qg.id = $2`,
       [kept, queueGroupId],
     );
     await compactSplitGroupPositions(client, memberIds);
+    await recalculateResults(client, memberIds);
 
     await audit(client, {
       actorId,
@@ -552,16 +568,20 @@ export async function splitQueueGroup(input: {
 }
 
 function assertGroupFormEditable(
-  before: { challenges: unknown; evaluation_started: boolean },
-  criteria: Question[] | undefined,
+  before: { challenges: unknown; evaluation_started: boolean; judging_panel_criteria: unknown },
+  { criteria, scoring }: Pick<QueueGroupChange, "criteria" | "scoring">,
   queueGroupId: number,
 ): void {
-  if (criteria === undefined) return;
+  if (criteria === undefined && scoring === undefined) return;
   const shared = (before.challenges as unknown[]).length > 1;
   if (!shared) {
     throw new BadRequestError("Only shared queues have their own judging form", { queueGroupId });
   }
-  if (before.evaluation_started) {
+  if (
+    criteria &&
+    before.evaluation_started &&
+    !onlyWeightsDiffer(before.judging_panel_criteria, criteria)
+  ) {
     throw new ConflictError("Judging form is locked: a team has already been evaluated", {
       queueGroupId,
       code: "panel_locked",
@@ -573,6 +593,7 @@ interface QueueGroupChange {
   queueGroupId: number;
   displayName?: string;
   criteria?: Question[];
+  scoring?: ScoringMode;
   maxInWaitingArea?: number;
   actorId: number;
   request?: { ip?: string; userAgent?: string };
@@ -580,7 +601,7 @@ interface QueueGroupChange {
 
 /** The caller announces the topology after its commit. */
 export async function changeQueueGroup(client: PoolClient, input: QueueGroupChange) {
-  const { queueGroupId, displayName, criteria, maxInWaitingArea, actorId } = input;
+  const { queueGroupId, displayName, criteria, scoring, maxInWaitingArea, actorId } = input;
 
   const locked = await client.query(`SELECT id FROM queue_groups WHERE id = $1 FOR UPDATE`, [
     queueGroupId,
@@ -592,16 +613,24 @@ export async function changeQueueGroup(client: PoolClient, input: QueueGroupChan
   const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
     .rows[0];
   if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
-  assertGroupFormEditable(before, criteria, queueGroupId);
+  assertGroupFormEditable(before, input, queueGroupId);
   const beforeTopology = await captureQueueTopology(client, [queueGroupId]);
 
   await client.query(
     `UPDATE queue_groups
           SET display_name = COALESCE($1, display_name),
-              judging_panel_criteria = COALESCE($2::jsonb, judging_panel_criteria)
+              judging_panel_criteria = COALESCE($2::jsonb, judging_panel_criteria),
+              scoring = COALESCE($4, scoring)
         WHERE id = $3`,
-    [displayName ?? null, criteria ? JSON.stringify(criteria) : null, queueGroupId],
+    [
+      displayName ?? null,
+      criteria ? JSON.stringify(criteria) : null,
+      queueGroupId,
+      scoring ?? null,
+    ],
   );
+  const [member] = before.challenges as QueueGroupChallenge[];
+  if (criteria !== undefined && member) await recalculateResults(client, [member.id]);
   if (maxInWaitingArea !== undefined) {
     await setQueueWaitingCapacity(client, queueGroupId, maxInWaitingArea);
   }
@@ -742,6 +771,16 @@ export async function assignableRooms(
 }
 
 /** Writes nothing. */
+/** H44: the first challenge's, unless it only runs the queue and another one has a form. */
+async function mergedScoring(client: Queryable, challengeIds: number[]): Promise<ScoringMode> {
+  const { rows } = await client.query<{ scoring: ScoringMode }>(
+    `SELECT scoring FROM challenges WHERE id = ANY($1::int[])
+      ORDER BY scoring = 'none', id LIMIT 1`,
+    [challengeIds],
+  );
+  return rows[0]?.scoring ?? "each_judge";
+}
+
 export async function previewMergedPanel(enterpriseId: number, challengeIds: number[]) {
   return withTransaction(async (client) => {
     await assertEnterpriseChallenges(client, enterpriseId, challengeIds);
@@ -750,6 +789,7 @@ export async function previewMergedPanel(enterpriseId: number, challengeIds: num
       questions: merged.questions,
       duplicatesDropped: merged.duplicatesDropped,
       renamedKeys: merged.renamedKeys,
+      scoring: await mergedScoring(client, challengeIds),
     };
   });
 }

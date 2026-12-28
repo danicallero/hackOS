@@ -2,6 +2,7 @@
 
 import { MobileFacts } from "@/components/common/mobile-row";
 import { MoreMenu } from "@/components/common/more-menu";
+import { HoverHint } from "@/components/ui/tooltip";
 import type { SortKey } from "@/lib/data-table";
 
 // H13, H14
@@ -566,50 +567,52 @@ export function ResponsesTab({
                         number === activeWave &&
                         waves.length > 1 &&
                         !hasPending(number) && (
+                          <HoverHint text={t("deleteDecisionWave", { wave: number })}>
+                            <PlainButton
+                              type="button"
+                              tabIndex={-1}
+                              aria-label={t("deleteDecisionWave", { wave: number })}
+                              disabled={batchBusy || waveBusy}
+                              className="ml-auto rounded-control p-0.5 text-muted-foreground hover:text-destructive"
+                              onPointerDown={(event) => event.stopPropagation()}
+                              onPointerUp={(event) => event.stopPropagation()}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setWaveMenuOpen(false);
+                                void changeActiveWave(number, true);
+                              }}
+                            >
+                              <TrashIcon aria-hidden="true" />
+                            </PlainButton>
+                          </HoverHint>
+                        )}
+                      {canDecide ? (
+                        <HoverHint text={t("activateDecisionWave", { wave: number })}>
                           <PlainButton
                             type="button"
                             tabIndex={-1}
-                            aria-label={t("deleteDecisionWave", { wave: number })}
-                            title={t("deleteDecisionWave", { wave: number })}
+                            aria-label={t("activateDecisionWave", { wave: number })}
+                            aria-pressed={number === activeWave}
                             disabled={batchBusy || waveBusy}
-                            className="ml-auto rounded-control p-0.5 text-muted-foreground hover:text-destructive"
+                            className={cn(
+                              "rounded-control p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
+                              canRemove ? "ml-1" : "ml-auto",
+                            )}
                             onPointerDown={(event) => event.stopPropagation()}
                             onPointerUp={(event) => event.stopPropagation()}
                             onClick={(event) => {
                               event.stopPropagation();
                               setWaveMenuOpen(false);
-                              void changeActiveWave(number, true);
+                              if (number !== activeWave) void changeActiveWave(number);
                             }}
                           >
-                            <TrashIcon aria-hidden="true" />
+                            {number === activeWave ? (
+                              <RadioButtonIcon aria-hidden="true" weight="fill" />
+                            ) : (
+                              <CircleIcon aria-hidden="true" />
+                            )}
                           </PlainButton>
-                        )}
-                      {canDecide ? (
-                        <PlainButton
-                          type="button"
-                          tabIndex={-1}
-                          aria-label={t("activateDecisionWave", { wave: number })}
-                          aria-pressed={number === activeWave}
-                          title={t("activateDecisionWave", { wave: number })}
-                          disabled={batchBusy || waveBusy}
-                          className={cn(
-                            "rounded-control p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
-                            canRemove ? "ml-1" : "ml-auto",
-                          )}
-                          onPointerDown={(event) => event.stopPropagation()}
-                          onPointerUp={(event) => event.stopPropagation()}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setWaveMenuOpen(false);
-                            if (number !== activeWave) void changeActiveWave(number);
-                          }}
-                        >
-                          {number === activeWave ? (
-                            <RadioButtonIcon aria-hidden="true" weight="fill" />
-                          ) : (
-                            <CircleIcon aria-hidden="true" />
-                          )}
-                        </PlainButton>
+                        </HoverHint>
                       ) : (
                         number === activeWave && (
                           <RadioButtonIcon aria-hidden="true" weight="fill" className="ml-auto" />

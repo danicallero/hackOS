@@ -152,6 +152,6 @@ export function displayUrl(url: string): string {
 export function cvFileName(displayName: string): string {
   const base = foldSearchText(displayName)
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-|-$/g, "");
   return base ? `${base}-cv.pdf` : "cv.pdf";
 }

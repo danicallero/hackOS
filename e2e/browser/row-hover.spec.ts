@@ -99,7 +99,7 @@ const RULE = {
   id: 1,
   roleId: 1,
   roleName: "Coordinator",
-  triggerEvent: "judge.enterprise_assigned",
+  triggerEvent: "sponsor.enterprise_linked",
   sourceRoleId: null,
   sourceRoleName: null,
   action: "grant",
@@ -339,7 +339,7 @@ for (const width of [390, 1280])
         .first();
       await expectFullWash(page, kind.locator("[aria-expanded]"), [
         kind.getByRole("button", { name: /reorder/i }),
-        kind.getByRole("switch"),
+        kind.getByRole("checkbox"),
       ]);
     });
 
