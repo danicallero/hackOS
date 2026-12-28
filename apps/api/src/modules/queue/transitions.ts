@@ -332,6 +332,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
             payload: {
               entryId,
               challengeId: entry.challenge_id,
+              projectId: entry.repo_id,
               type: "notify_enter",
               roomId: entry.assigned_room_id,
               roomName: local.name,

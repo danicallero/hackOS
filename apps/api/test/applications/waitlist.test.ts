@@ -94,6 +94,7 @@ describe("waitlist mode", () => {
       [joined.userId],
     );
     expect(outbox).toHaveLength(1);
+    expect(outbox[0].payload.applicationId).toBe(appId);
     expect(renderEmailTemplate(outbox[0].payload, "es").subject).toContain("lista de reserva");
   });
 

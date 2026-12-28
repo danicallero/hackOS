@@ -268,7 +268,7 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(outbox.rows.map((r) => r.channel).sort()).toEqual(["email", "in_app", "push"]);
     const push = outbox.rows.find((r) => r.channel === "push");
     expect(push.payload.etaMinutes).toBeLessThanOrEqual(10);
-    expect(push.payload.template).toBe("queue.precall");
+    expect(push.payload).toMatchObject({ template: "queue.precall", projectId: repoId });
     const { valkey } = await import("../../src/lib/valkey.js");
     expect(await valkey.get(`sse:seq:user:${member}`)).toBe("1"); // Immediate, not debounced.
 

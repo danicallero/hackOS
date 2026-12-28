@@ -227,6 +227,7 @@ export async function prepareTeamCalled(
         category: "queue",
         payload: {
           ...payload,
+          projectId: params.repoId,
           roomName: room.name,
           roomLocation: room.location,
           template: "queue.called",
@@ -358,6 +359,7 @@ export async function prepareTeamPreCalls(
         category: "queue",
         payload: {
           ...payload,
+          projectId: team.repoId,
           template: "queue.precall",
           vars: {
             name: userName.get(userId) ?? "",
@@ -758,6 +760,7 @@ export async function notifyTeamMessage(
       category: "queue",
       payload: {
         ...payload,
+        projectId: params.repoId,
         actorId: params.senderId,
         template: "queue.message",
         vars: {

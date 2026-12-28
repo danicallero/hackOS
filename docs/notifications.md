@@ -132,8 +132,33 @@ email's without its greeting when the template has none. `GET /api/me/notificati
 adds who and what it is about when it is read (`inbox-context.ts`): `actor` from
 `payload.actorId`, and `about`, the company of `payload.challengeId` or the activity
 of a `schedule:<id>` category. Set `actorId` only when the text already names that
-person. A closed account and a hidden company come back as null. Payload keys
-that end in `Id` are never shown to the person.
+person. A closed account and a hidden company come back as null. The inboxes show
+only the subject and the body of a payload, never its other keys.
+
+### Where a notice leads (H50, H51)
+
+`notificationDestination` (`packages/shared/src/notification-destinations.ts`) is the only
+map from a notice to its page. The web inbox, the mobile inbox and the tap on a push all
+read it, from the category, the template and the ids of the payload:
+
+| Notice | Mobile | Web |
+|---|---|---|
+| Queue: get ready, called, enter, a judge's message | My queue | The project (`projectId`) |
+| Queue staff: a team called or entering (push only) | The team (`entryId`, `roomId`) | |
+| Activity reminder (`schedule:<id>`) | The activity | Timetable |
+| Attendance reminder | The attendance page | Profile, attendance |
+| Challenge alert | The challenge (`challengeId`) | The challenge |
+| Project invitation | Invitations | My projects |
+| Application | Read in the inbox | The application (`applicationId`) |
+| Help desk | The request (`requestId`) | The request |
+| Announcement | Read in the inbox | Read in the inbox |
+
+A sender puts the id beside `vars`. A new template needs a row in the table of
+`notification-destinations.test.ts`, which fails until it says where the notice leads or
+that it is read in the inbox.
+
+### Delivery
+
 Two background workers do the actual work:
 
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
@@ -381,8 +406,10 @@ row. A message opened or marked while the toggle is on stays until the toggle or
 page changes; delete removes it. It renders messages as open rows separated by hairlines. Subjects lead each row,
 timestamps sit beside them on desktop and below on narrow screens, and previews
 stay muted. A dot after the subject and its weight distinguish unread messages.
-Opening a row marks it read and reveals selectable body text, optional payload
-details and a delete action with confirmation. Preferences live on
+Pressing a row marks it read and opens the page it is about, with an arrow to the right and
+its whole text in view; a message that is read here opens in place, with an arrow down. The
+row's menu marks it read or unread and deletes it, with confirmation (`message-row.tsx`).
+Preferences live on
 `/inbox/preferences`, behind the inbox's gear; they use one row per category with
 a checkbox menu for the existing in-app, email and push channels. Queue calls
 remain read-only and always enabled (H51): their row shows "always on" beside

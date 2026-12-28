@@ -719,7 +719,10 @@ describe("review + decide (H13, H14)", () => {
     );
     expect(outbox).toHaveLength(1);
     expect(outbox[0].category).toBe("application");
-    expect(outbox[0].payload.template).toBe("application.decision");
+    expect(outbox[0].payload).toMatchObject({
+      template: "application.decision",
+      applicationId: appId,
+    });
   });
 });
 

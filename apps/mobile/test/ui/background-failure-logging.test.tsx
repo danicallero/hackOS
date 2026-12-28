@@ -94,7 +94,7 @@ jest.mock("@/lib/notification-permission-gate", () => ({
   setNotificationPermissionGate: jest.fn(),
   useNotificationPermissionGate: () => "asks",
 }));
-jest.mock("@/lib/notifications-setup", () => ({ setupNotificationListeners: mockSubscribe }));
+jest.mock("@/components/notification-taps", () => ({ NotificationTaps: () => null }));
 jest.mock("@/components/onboarding-prompts", () => ({ OnboardingPrompts: () => null }));
 jest.mock("@/lib/push", () => ({ registerForPushNotifications: jest.fn() }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarInsets: () => ({}) }));

@@ -124,6 +124,7 @@ export async function notifyWaitlisted(
     channels: ["in_app", "email", "push"],
     payload: {
       template: "application.waitlisted",
+      applicationId: app.id,
       recipient: user.email,
       language: user.language,
       vars: {
@@ -279,7 +280,7 @@ async function decisionNotificationPayload(
   decision: "accepted" | "rejected",
   confirmToken: string | null,
   rejectionReason: string | null = null,
-): Promise<EmailPayload> {
+): Promise<EmailPayload & { applicationId: number }> {
   const language = normalizeLanguage(user.language);
   const eventName = await getEventName(client);
   let decisionDetails = "";
@@ -310,6 +311,7 @@ async function decisionNotificationPayload(
       : "";
   return {
     template: "application.decision",
+    applicationId: app.id,
     recipient: user.email,
     language: user.language,
     vars: {
