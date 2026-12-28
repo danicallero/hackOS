@@ -47,11 +47,11 @@ const TROUGH = 48;
 /** Room left round a stretch, so the hour it covers still shows as day or night. */
 const RIM = 5;
 const BAND = TROUGH - 2 * RIM;
-const GRIP = BAND - 6;
 /** Around the trough and around an edge: a finger never lands exactly on either. */
 const SLOP = 20;
 const EDGE_REACH = 34;
-const GRIP_TINT = 0.12;
+/** The hours between two grips, which are solid: the grips are what a finger looks for. */
+const BAND_OPACITY = 0.5;
 /** How far the two grips of a whole day lean towards each other. */
 const JOINED_SHIFT = MARGIN * 0.45;
 const SETTLE = { duration: 160 };
@@ -104,16 +104,17 @@ function arcPath(face: Face, from: number, to: number): string {
   return `M${a.x} ${a.y}${curve} ${b.x} ${b.y}${curve} ${c.x} ${c.y}`;
 }
 
-function useDialColors() {
+/** A lighter track by day and a darker one by night, whatever colour the page has. */
+export function useDialColors() {
   const ink = useInk();
   const onWash = ink.scheme === "dark";
   return {
     label: ink.label,
     secondary: ink.secondaryLabel,
     dots: ink.tertiaryLabel,
-    trough: onWash ? colors.onBackdropWell : colors.quietAction,
+    day: onWash ? colors.onBackdropCard : colors.quietAction,
+    night: onWash ? colors.onBackdropWell : colors.quietAction,
     stretch: onWash ? colors.onBackdrop : colors.accent,
-    mark: onWash ? colors.onBackdropInverse : colors.accentText,
   };
 }
 
@@ -150,7 +151,7 @@ function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?
   const [open, close] = [day.floor - day.turn, day.ceiling - day.turn];
   const closed = HOURS.filter((hour) => hour * HOUR < open - MARGIN);
   const whole = day.stretches.some((stretch) => isAllDay(day, stretch));
-  const shade = { fill: "none", stroke: ink.trough, strokeWidth: face.band };
+  const shade = { fill: "none", strokeWidth: face.band };
   const step = 1 / DUSK_STEPS.length;
   const night = (by: number) =>
     whole ? (
@@ -158,13 +159,14 @@ function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?
         key={by}
         d={arcPath(face, DUSK + by, LAP + DAWN + by)}
         {...shade}
+        stroke={ink.night}
         strokeOpacity={step}
       />
     ) : (
       <Fragment key={by}>
         <Path
           d={bandPath(face, open, Math.min(close, DAWN + by), { start: true, end: false })}
-          fill={ink.trough}
+          fill={ink.night}
           fillOpacity={step}
         />
         <Path
@@ -172,7 +174,7 @@ function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?
             start: open >= DUSK + by,
             end: true,
           })}
-          fill={ink.trough}
+          fill={ink.night}
           fillOpacity={step}
         />
       </Fragment>
@@ -184,9 +186,9 @@ function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?
         return <Circle key={hour} cx={x} cy={y} r={small ? 0.75 : 2} fill={ink.dots} />;
       })}
       {whole ? (
-        <Circle cx={face.size / 2} cy={face.size / 2} r={face.radius} {...shade} />
+        <Circle cx={face.size / 2} cy={face.size / 2} r={face.radius} {...shade} stroke={ink.day} />
       ) : (
-        <Path d={bandPath(face, open, close, { start: !small, end: !small })} fill={ink.trough} />
+        <Path d={bandPath(face, open, close, { start: !small, end: !small })} fill={ink.day} />
       )}
       {small ? null : DUSK_STEPS.map(night)}
     </>
@@ -250,15 +252,7 @@ function StretchArc({
     const over = MARGIN * joined.value;
     return { d: arcPath(face, start - over, end + over) };
   });
-  // Between the grips, turning with the stretch: what tells the eye that it moves whole.
-  const grooves = useAnimatedProps(() => {
-    const clear = timeOf(face, GRIP / 2 + 6);
-    const start = (live ? live.start.value : stretch.start) - turn;
-    const end = (live ? live.end.value : stretch.end) - turn;
-    const over = JOINED_SHIFT * joined.value;
-    return { d: arcPath(face, start - over + clear, end + over - clear) };
-  });
-  const grip = useAnimatedProps(() => ({ strokeOpacity: GRIP_TINT * joined.value }));
+  const bridge = useAnimatedProps(() => ({ strokeOpacity: joined.value }));
   return (
     <>
       <AnimatedPath
@@ -266,23 +260,15 @@ function StretchArc({
         fill="none"
         stroke={ink.stretch}
         strokeLinecap="round"
+        strokeOpacity={BAND_OPACITY}
         strokeWidth={BAND}
       />
       <AnimatedPath
-        animatedProps={grooves}
-        fill="none"
-        stroke={ink.mark}
-        strokeDasharray={[2, 5]}
-        strokeOpacity={0.13}
-        strokeWidth={12}
-      />
-      <AnimatedPath
-        animatedProps={grip}
+        animatedProps={bridge}
         d={arcPath(face, TURN + JOINED_SHIFT, LAP - JOINED_SHIFT)}
         fill="none"
-        stroke={ink.mark}
-        strokeLinecap="round"
-        strokeWidth={GRIP}
+        stroke={ink.stretch}
+        strokeWidth={BAND}
       />
     </>
   );
@@ -319,15 +305,11 @@ function Handle({
     const after = (live ? live[edge].value : at) - turn + lean;
     const { x, y } = pointAt(face, after);
     return {
-      transform: [
-        { translateX: x - TROUGH / 2 },
-        { translateY: y - TROUGH / 2 },
-        { rotate: `${angleOf(after)}deg` },
-      ],
+      transform: [{ translateX: x - TROUGH / 2 }, { translateY: y - TROUGH / 2 }],
     };
   });
-  const press = useAnimatedStyle(() => ({
-    opacity: withTiming(lifted ? 0.26 : whole ? 0 : GRIP_TINT, SETTLE),
+  const lift = useAnimatedStyle(() => ({
+    transform: [{ scale: withTiming(lifted ? 1.14 : 1, SETTLE) }],
   }));
   return (
     <Animated.View
@@ -358,23 +340,14 @@ function Handle({
       <Animated.View
         style={[
           {
-            backgroundColor: ink.mark,
-            borderRadius: GRIP / 2,
-            height: GRIP,
-            position: "absolute",
-            width: GRIP,
+            backgroundColor: ink.stretch,
+            borderRadius: radius.full,
+            height: BAND,
+            width: BAND,
           },
-          press,
+          lift,
         ]}
       />
-      <View style={{ flexDirection: "row", gap: 4 }}>
-        {(["left", "right"] as const).map((side) => (
-          <View
-            key={side}
-            style={{ backgroundColor: ink.mark, borderRadius: radius.full, height: 12, width: 2 }}
-          />
-        ))}
-      </View>
     </Animated.View>
   );
 }
@@ -669,19 +642,17 @@ function Reading({
   );
 }
 
-/** The day's own landmarks; the hours between them stay back. */
-const LANDMARKS = [0, 8, 12, 20, 24];
-
 function Numbers({ day, face }: { day: DialDay; face: Face }) {
   const { language } = useLocale();
   const ink = useDialColors();
   const inside = face.radius - face.band / 2;
   const opens = day.floor > day.turn ? day.floor - day.turn : null;
-  const marks = HOURS.filter((hour) => hour % 2 === 0)
+  const marks = HOURS.filter((hour) => hour % 4 === 0)
     .map((hour) => ({
       label: String(hour),
       after: hour * HOUR,
-      first: LANDMARKS.includes(hour),
+      // Where a working day begins.
+      first: hour * HOUR === DAWN,
     }))
     .filter(({ after }) => opens === null || Math.abs(after - opens) >= 1.5 * HOUR);
   if (opens !== null)
@@ -714,7 +685,7 @@ function Numbers({ day, face }: { day: DialDay; face: Face }) {
             style={[
               type.caption,
               {
-                color: first ? ink.label : ink.dots,
+                color: first ? ink.label : ink.secondary,
                 fontVariant: ["tabular-nums"],
                 fontWeight: first ? "600" : "400",
                 left: x - 24,

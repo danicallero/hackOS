@@ -158,6 +158,8 @@ ours, not a system control, so it is the same on iOS and Android.
   edge stops there however far the finger goes round, and never reaches another day. Turning back
   picks the edge up where the finger is (`lapped`). A whole day has no ends, so its ring closes and
   its two grips become one.
+- The track is lighter by day and darker from 22:00 to 8:00, over whatever colour the page has. The
+  hours stated are a soft band between two solid grips.
 - Before hacking starts there is no ring, only a dot an hour, and the hour it starts is written on the
   dial. An edge pulled past a stop gives a little and is felt (`rigid` haptic).
 - An edge follows the finger and lands on the quarter hour; the half hours are felt, and 8:00 more. An

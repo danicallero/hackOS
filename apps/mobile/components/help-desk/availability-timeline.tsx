@@ -1,11 +1,10 @@
 import { View, type ViewStyle } from "react-native";
-import { useInk } from "@/components/form-ink";
 import { DAWN, DUSK, dialDays, TURN } from "@/lib/availability-dial";
 import type { AvailabilityInterval } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "../app-text";
-import { readingOf } from "./availability-dial";
+import { readingOf, useDialColors } from "./availability-dial";
 
 const LINE_HEIGHT = 40;
 const RIM = 4;
@@ -49,10 +48,10 @@ export function AvailabilityOverview({
   now?: number;
 }) {
   const { t, language } = useLocale();
-  const onWash = useInk().scheme === "dark";
-  const night = { backgroundColor: onWash ? colors.onBackdropWell : colors.quietAction };
+  const ink = useDialColors();
+  const night = { backgroundColor: ink.night };
   const block: ViewStyle = {
-    backgroundColor: onWash ? colors.onBackdrop : colors.accent,
+    backgroundColor: ink.stretch,
     borderCurve: "continuous",
     borderRadius: radius.chip - RIM,
     bottom: RIM,
@@ -78,7 +77,7 @@ export function AvailabilityOverview({
           <View>
             <View
               style={{
-                ...night,
+                backgroundColor: ink.day,
                 borderCurve: "continuous",
                 borderRadius: radius.chip,
                 height: LINE_HEIGHT,
