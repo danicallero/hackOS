@@ -185,6 +185,8 @@
   "apiError_queue_capacity_shared": "This queue is shared by several challenges: its waiting room capacity is changed on the queue.",
   "apiError_room_without_queue": "This room serves no queue. Give it one first.",
   "apiError_file_too_large": "The file is over the {maxMb} MB limit.",
+  "apiError_brand_colors_unreadable": "The texts would be hard to read in these colors.",
+  "apiError_brand_dark_too_light": "The dark color has to be darker than the light, sky and notices ones.",
   "apiError_brand_file_not_found": "The edition doesn't have this file.",
   "apiError_brand_file_unsupported": "This file can't be used. Upload a PNG or SVG image.",
   "apiError_brand_file_reaches_out": "The SVG uses something from outside the file, or styles that cannot be checked. Export it with everything inside and the styles on each shape.",

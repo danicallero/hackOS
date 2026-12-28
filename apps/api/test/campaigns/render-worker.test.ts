@@ -62,6 +62,7 @@ async function expectNoFiles(campaignId: number) {
 describe("rendering in the background (H53, #1420)", () => {
   it("stores the file as a generated one, with what it was made from", async () => {
     const { producer, headers, id, renderId, path } = await producerWithRender({ name: "Aviso/1" });
+    await pool.query("INSERT INTO edition_brand_colors (color, value) VALUES ('sky', '#bfe3d0')");
     await work();
     const render = await read(headers, path);
     expect(render).toMatchObject({
@@ -85,6 +86,7 @@ describe("rendering in the background (H53, #1420)", () => {
           fields: { headline: "Cambio de aula", level: "info" },
         },
         images: {},
+        colors: { sky: "#bfe3d0" },
         brand: brandOf("notice", { format: "square", fields: { level: "info" }, images: [] }),
       },
     ]);
@@ -94,6 +96,7 @@ describe("rendering in the background (H53, #1420)", () => {
         created_by: producer,
         made_with: {
           brand: "kit",
+          colors: {},
           assets: [{ source: "logo.svg", sha256: "0".repeat(64) }],
           engine: { name: "hyperframes", version: "1.2.3" },
         },

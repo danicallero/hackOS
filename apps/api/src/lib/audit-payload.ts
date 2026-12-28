@@ -1,4 +1,5 @@
 /** H53: retain operational facts, not a second copy of private/free-form content. */
+import { BRAND_COLORS } from "@hackos/shared/brand-colors";
 import { intrinsicAuditExecutor } from "./audit-actor.js";
 
 const PRIVATE_VALUE = "[private]";
@@ -212,6 +213,7 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   discord_settings: [
     ...["discordServer", "discordSponsorRole", "discordOrganizerRole", "discordOrganizerFrom"],
   ],
+  brand_colors: [...BRAND_COLORS],
   brand_file: ["sha256"],
   help_topic: ["name", "names"],
   queue_group: ["display_name", "displayName"],

@@ -3,6 +3,11 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { brandSlot } from "@hackos/shared/brand";
+import {
+  BRAND_COLOR_DEFAULTS,
+  type BrandColor,
+  type BrandColors,
+} from "@hackos/shared/brand-colors";
 import { packageRequire } from "../package-require.js";
 
 /**
@@ -33,7 +38,6 @@ export interface BrandFont {
 
 export interface BrandLibrary {
   id: string;
-  palette: Readonly<Record<string, string>>;
   /** `heavy` holds the poster weights of the text family; a template asks for it by name. */
   fonts: { display: BrandFont; text: BrandFont; heavy: BrandFont };
   /** Keyed `<layout>-<color>`, as in the official logo pack. */
@@ -118,7 +122,13 @@ export class BrandStage {
   constructor(
     readonly library: BrandLibrary,
     private readonly roots: BrandRoots,
+    private readonly ownColors: BrandColors = {},
   ) {}
+
+  /** The colors of the edition, its own or the ones hackOS has. */
+  get colors(): Record<BrandColor, string> {
+    return { ...BRAND_COLOR_DEFAULTS, ...this.ownColors };
+  }
 
   use(asset: BrandAsset): PlacedAsset {
     return { src: this.add(asset.source), width: asset.width, height: asset.height };

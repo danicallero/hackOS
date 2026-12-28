@@ -14,6 +14,7 @@ import { getQueue, registerWorker } from "../../lib/queues.js";
 import { ServiceUnavailableError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
+import { readBrandColors } from "../brand/colors.js";
 import { emptyBrandSlots, readBrandFiles } from "../brand/files.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
@@ -125,6 +126,7 @@ async function jobFor(task: TaskRow): Promise<CampaignRenderJob> {
       ...(await statementsOf(template, variant)),
     },
     images: await readImages(images),
+    colors: await readBrandColors(pool),
     brand: await brandFor(template, { format, fields, images: Object.keys(images) }),
   };
 }

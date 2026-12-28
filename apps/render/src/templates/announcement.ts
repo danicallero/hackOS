@@ -27,6 +27,7 @@ import {
 } from "../blocks/poster.js";
 import { qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
+import { shade } from "../brand/shades.js";
 import { isLinkPreview, linkPreviewPiece, type Piece } from "./announcement-link-preview.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
@@ -841,7 +842,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       /* Inter's kerning widens some pairs, and these end where they were measured. */
       #edition, #cta, #info-label, #stamp, .label { font-kerning: none; }
       #divider { width: 2px; background: ${c.sky}; }
-      #post { background: #b51f24; }
+      #post { background: ${shade("redPost")}; }
       #emilia-wrap { transform-origin: 50% 100%; }
       #light-clip { overflow: hidden; }
       #light-clip img { position: absolute; }

@@ -55,6 +55,7 @@ const PAIRS = [AUDIT_EVENTS, RETIRED_AUDIT_EVENTS].flatMap((events) =>
 /** The actions whose sentence names no person or thing. */
 const NAMELESS = {
   onlyOne: [
+    "brand_colors/updated",
     "brand_file/deleted",
     "brand_file/replaced",
     "brand_file/uploaded",

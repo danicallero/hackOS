@@ -18,6 +18,7 @@ export function resultOf({ request }: CampaignRenderJob, changes: object = {}) {
     request,
     template: { id: request.template, version: campaignTemplate(request.template)?.version },
     brand: "kit",
+    colors: {},
     assets: [{ source: "logo.svg", sha256: "0".repeat(64) }],
     engine: { name: "hyperframes", version: "1.2.3" },
     width: 1080,

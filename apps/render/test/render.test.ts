@@ -72,6 +72,7 @@ describe("renderCampaign", () => {
       request,
       template: { id: "sample", version: 1 },
       brand: "hackudc-2027",
+      colors: {},
       assets: [],
       engine: { name: "recording", version: "1.2.3" },
       width: 1080,

@@ -2,6 +2,7 @@ import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import { EASE_OUT, ENTRANCES, exitAndKeyframes, POP } from "../blocks/motion.js";
 import { at, type Box, img, need, px, TAG_OUTLINE } from "../blocks/poster.js";
 import { fitLines, fitSize, textWidth } from "../blocks/text-fit.js";
+import { shade } from "../brand/shades.js";
 import { escapeHtml, type TemplateInput } from "./template.js";
 
 /**
@@ -204,7 +205,8 @@ function ribbon(layout: LinkPreviewLayout): string {
 
 function styles(input: TemplateInput, layout: LinkPreviewLayout, exitAt: number): string {
   const { brand, format } = input;
-  const { sky, cream, navy, red } = brand.library.palette;
+  const [sky, cream, navy] = [shade("skyPlain"), shade("paper"), shade("navy")];
+  const red = shade("red");
   return `
       ${brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -215,7 +217,7 @@ function styles(input: TemplateInput, layout: LinkPreviewLayout, exitAt: number)
       #stage > * { position: absolute; }
       .art { display: block; }
       #emilia-wrap img, #crab-wrap img { position: absolute; }
-      #ground { left: 0; right: 0; top: 380px; bottom: 0; background: linear-gradient(180deg, ${cream}00, ${cream} 92%); }
+      #ground { left: 0; right: 0; top: 380px; bottom: 0; background: linear-gradient(180deg, ${shade("paperClear")}, ${cream} 92%); }
       #edition { display: flex; align-items: center; justify-content: center; background: ${red}; color: ${cream};
         font-weight: 700; line-height: 1; text-transform: uppercase; letter-spacing: ${TAG.letterSpacing}em;
         white-space: nowrap; clip-path: ${TAG_OUTLINE}; }

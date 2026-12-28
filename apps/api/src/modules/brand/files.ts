@@ -23,6 +23,7 @@ import {
 import { recordStagedFile } from "../../lib/staged-files.js";
 import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from "../../runtime/errors.js";
+import { lockBrand } from "./lock.js";
 import { cleanSvg } from "./svg.js";
 
 const MAX_BYTES = BRAND_FILE_MAX_MB * 1024 * 1024;
@@ -128,13 +129,6 @@ function assertFits(slot: BrandSlot, drawing: Drawing): void {
     width: Math.round(width),
     height: Math.round(height),
   });
-}
-
-/** Two people changing the brand of an edition go one after the other. */
-async function lockBrand(client: PoolClient): Promise<void> {
-  await client.query(
-    "SELECT pg_advisory_xact_lock(hashtext('edition_brand'), hashtext(current_edition()))",
-  );
 }
 
 const auditedFile = ({ slot, sha256, size_bytes: sizeBytes }: FileRow) => ({

@@ -206,6 +206,10 @@ export const ERROR_REASONS = {
   BRAND_FILE_PROPORTIONS: "brand_file_proportions",
   /** 400: a PNG smaller than the slot, whose size is in `details` (#2138). */
   BRAND_FILE_TOO_SMALL: "brand_file_too_small",
+  /** 400: a text in one color over the other would be hard to read; `details.pairs` (#2138). */
+  BRAND_COLORS_UNREADABLE: "brand_colors_unreadable",
+  /** 400: `dark` is not darker than the colors in `details.colors` (#2138). */
+  BRAND_DARK_TOO_LIGHT: "brand_dark_too_light",
   /** 404: no such campaign in the viewed edition (#1420). */
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */

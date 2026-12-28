@@ -67,7 +67,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   "brand-sheet": {
     id: "brand-sheet",
-    version: 3,
+    version: 4,
     requiredFields: [],
     optionalFields: [],
   },

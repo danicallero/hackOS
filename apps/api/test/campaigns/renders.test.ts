@@ -151,6 +151,21 @@ describe("asking for renders (H53, #1420)", () => {
     expect(again?.id).not.toBe(renderId);
   });
 
+  it("makes a file again once the edition changes its colors (#2138)", async () => {
+    const { headers, piece, renderId } = await producerWithRender();
+    await work();
+    await pool.query("INSERT INTO edition_brand_colors (color, value) VALUES ('sky', '#bfe3d0')");
+    server().next((res, job) => {
+      res.write(line({ type: "rendered", result: resultOf(job, { colors: job.colors }) }));
+      res.end(FILE);
+    });
+    const [again] = await asked(headers, piece);
+    expect(again?.id).not.toBe(renderId);
+    await work();
+    const [same] = await asked(headers, piece);
+    expect(same?.id).toBe(again?.id);
+  });
+
   it("queues nothing when the brand lacks a file of any format it is asked in (#2138)", async () => {
     const { headers, piece } = await producerWithPiece();
     await emptySlot("characters.emilia");

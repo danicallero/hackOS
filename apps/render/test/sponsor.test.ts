@@ -215,9 +215,11 @@ describe("sponsor template", () => {
       const { html } = compose({ ...fields, package: value });
       expect(packageName(value)).toBe("root");
       expect(html).toContain("<i>&lt;</i>root<i>&gt;</i>");
-      expect(html).toContain("#tab { fill: #bf2100; }");
+      expect(html).toContain("#tab { fill: var(--brand-red); }");
     }
-    expect(compose({ ...fields, package: "Admin" }).html).toContain("#tab { fill: #141244; }");
+    expect(compose({ ...fields, package: "Admin" }).html).toContain(
+      "#tab { fill: var(--brand-ink); }",
+    );
   });
 
   it.each(FORMATS)("keeps the logo off a tab without a package in %s", (_, format) => {
@@ -232,7 +234,7 @@ describe("sponsor template", () => {
   it("gives a package it does not know the red tab, and no tag without one", () => {
     const { html } = compose({ ...fields, package: "amigo" });
     expect(html).toContain("<i>&lt;</i>amigo<i>&gt;</i>");
-    expect(html).toContain("#tab { fill: #bf2100; }");
+    expect(html).toContain("#tab { fill: var(--brand-red); }");
     const { package: _, ...rest } = fields;
     expect(compose(rest).html).not.toContain('id="package"');
     expect(compose({ ...fields, package: "<>" }).html).not.toContain('id="package"');
