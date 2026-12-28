@@ -7,16 +7,16 @@ import {
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import { intlLocales } from "@hackos/shared/intl";
-import { ApiError, api, apiDownload, apiFileError, apiUpload } from "@/lib/api";
+import { api, apiDownload, apiFileError, apiUpload, type TransferOptions } from "@/lib/api";
 import { campaignImagesKey } from "@/lib/campaign-pieces";
-import { API_URL } from "@/lib/env";
 import {
   expireServerState,
   expireServerStatePrefix,
   type ServerStateKey,
 } from "@/lib/server-state";
 import type { Language } from "@/lib/types";
-import { getViewedEdition } from "@/lib/viewed-edition";
+import { uploadRefusal } from "@/lib/upload-refusal";
+import { viewedFileUrl } from "@/lib/viewed-file-url";
 
 const MB = 1024 * 1024;
 
@@ -32,7 +32,6 @@ export interface CampaignAssetFilters {
   q: string;
 }
 
-type Transfer = Parameters<typeof apiUpload>[2];
 type AssetId = Pick<CampaignAsset, "campaignId" | "id">;
 
 const assetsPath = (campaignId: number) => `/api/campaigns/${campaignId}/assets`;
@@ -73,7 +72,7 @@ export const campaignAssetsApi = {
         offset,
       },
     }),
-  upload: (campaignId: number, file: File, transfer?: Transfer) => {
+  upload: (campaignId: number, file: File, transfer?: TransferOptions) => {
     const body = new FormData();
     body.append("file", file);
     return apiUpload<CampaignAsset>(assetsPath(campaignId), body, transfer);
@@ -81,9 +80,9 @@ export const campaignAssetsApi = {
   setStatus: (asset: AssetId, status: CampaignStatus) =>
     api.post<CampaignAsset>(`${assetPath(asset)}/${status === "archived" ? "archive" : "restore"}`),
   remove: (asset: AssetId) => api.delete<void>(assetPath(asset)),
-  download: (asset: CampaignAsset, transfer?: Transfer) =>
+  download: (asset: CampaignAsset, transfer?: TransferOptions) =>
     apiDownload(filePath(asset), asset.fileName, transfer),
-  downloadZip: (campaignId: number, assets: readonly CampaignAsset[], transfer?: Transfer) =>
+  downloadZip: (campaignId: number, assets: readonly CampaignAsset[], transfer?: TransferOptions) =>
     apiDownload(
       `${assetsPath(campaignId)}/files.zip?ids=${assets.map(({ id }) => id).join(",")}`,
       "campaign.zip",
@@ -92,27 +91,14 @@ export const campaignAssetsApi = {
   previewError: (asset: AssetId) => apiFileError(filePath(asset)),
 };
 
-/** For `<img>` and `<video>`, which cannot send the viewed edition as a header. */
-export function campaignFileUrl(asset: AssetId): string {
-  const edition = getViewedEdition();
-  const query = edition ? `?edition=${encodeURIComponent(edition)}` : "";
-  return `${API_URL}${filePath(asset)}${query}`;
-}
+export const campaignFileUrl = (asset: AssetId) => viewedFileUrl(filePath(asset));
 
-/** What the API would answer, known before sending up to 100 MB. */
-export function uploadRefusal(file: File): ApiError | null {
-  if (!CAMPAIGN_ASSET_ACCEPT.split(",").includes(file.type)) {
-    return new ApiError(400, "bad_request", "Unsupported file", {
-      code: ERROR_REASONS.CAMPAIGN_ASSET_UNSUPPORTED,
-    });
-  }
-  const maxMb = file.type === "video/mp4" ? CAMPAIGN_VIDEO_MAX_MB : UPLOAD_MAX_MB;
-  if (file.size <= maxMb * MB) return null;
-  return new ApiError(413, "payload_too_large", "File too large", {
-    code: ERROR_REASONS.FILE_TOO_LARGE,
-    maxMb,
+export const campaignFileRefusal = (file: File) =>
+  uploadRefusal(file, {
+    types: CAMPAIGN_ASSET_ACCEPT.split(","),
+    unsupported: ERROR_REASONS.CAMPAIGN_ASSET_UNSUPPORTED,
+    maxMb: file.type === "video/mp4" ? CAMPAIGN_VIDEO_MAX_MB : UPLOAD_MAX_MB,
   });
-}
 
 export function formatFileSize(bytes: number, language: Language): string {
   const large = bytes >= MB;

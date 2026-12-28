@@ -22,6 +22,7 @@ import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
 import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package";
+import { PaletteIcon } from "@phosphor-icons/react/dist/ssr/Palette";
 import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
@@ -246,6 +247,9 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   }),
   sub("venueSectionTitle", "/settings/event?tab=venue", MapPinIcon, {
     capability: CAPABILITIES.VENUE_MANAGE,
+  }),
+  sub("brandSettingsTitle", "/settings/event?tab=brand", PaletteIcon, {
+    capability: CAPABILITIES.BRAND_MANAGE,
   }),
   sub("datesSettingsTitle", "/settings/event?tab=dates", CalendarDotsIcon, {
     anyCapability: [
@@ -625,6 +629,7 @@ export const WORKSPACES: Workspace[] = [
         anyCapability: [
           CAPABILITIES.EVENT_MANAGE,
           CAPABILITIES.VENUE_MANAGE,
+          CAPABILITIES.BRAND_MANAGE,
           CAPABILITIES.WALLET_MANAGE,
           CAPABILITIES.PRESENCE_MANAGE,
           CAPABILITIES.INVITES_MANAGE,

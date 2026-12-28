@@ -46,6 +46,8 @@ const SEARCH_WORDS: Record<string, string> = {
   "builder-row": "JudgingPanelBuilder PrizeBuilder form editor",
   "publication-fields": "schedule visibility",
   "file-upload-field": "FileLink ProjectImagesField photo",
+  "upload-button": "several files choose",
+  "transfer-list": "useTransfers uploads downloads queue progress",
   "back-link": "arrow",
   "status-badge":
     "QueueStatusBadge ReviewStatusBadge VisibilityBadge PublicationCell RowStatus lozenge pill dot",
@@ -93,7 +95,7 @@ const COMPONENT_FAMILIES = {
     "checkbox Checkbox",
     "radio-group RadioGroup, scale-buttons ScaleButtons, permission-state-control PermissionStateControl",
     "switch Switch",
-    "file-upload-field FileUploadField",
+    "file-upload-field FileUploadField, upload-button UploadButton, transfer-list TransferList",
     "form Form, label Label, field-error FieldError, hint Hint, form-rows FormRows, form-columns FormColumns, form-steps FormSteps, form-actions FormActions, draft-submit-bar DraftSubmitBar, contextual-save-bar ContextualSaveBar, publication-fields PublicationFormFields",
     "question-field QuestionField, template-field-control TemplateFieldControl, builder-row BuilderRow",
   ],
