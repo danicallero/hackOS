@@ -983,6 +983,7 @@ export function MenuTriggerIcon({
   iconSize?: number;
   weight?: SymbolViewProps["weight"];
 }) {
+  const ink = useInk();
   return (
     <View
       accessible
@@ -1000,7 +1001,7 @@ export function MenuTriggerIcon({
       <SymbolView
         accessible={false}
         name={icon}
-        tintColor={tintColor ?? colors.label}
+        tintColor={tintColor ?? ink.label}
         size={iconSize}
         weight={weight}
       />

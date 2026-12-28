@@ -262,6 +262,8 @@
   "liveActivityKindDeadline": "Peche de entregas",
   "liveActivityKindAccreditation": "Mesa de acreditación",
   "projectWinner": "Gañador",
+  "projectWinnerOf": "Gañador de {challenge}",
+  "projectAlsoEntered": "Tamén se presentou a {challenges}",
   "reportReasonInappropriate": "Inapropiado",
   "reportReasonHarassment": "Acoso",
   "reportReasonSpam": "Spam",

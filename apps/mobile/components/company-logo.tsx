@@ -1,8 +1,7 @@
 import { Image } from "expo-image";
 import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated from "react-native-reanimated";
-import { useApiImage, useFallbackFade } from "@/components/person-avatar";
+import { useApiImage } from "@/components/person-avatar";
 import { SymbolView } from "@/components/symbol";
 import { prefetchImageTint, useImageBleed } from "@/lib/image-tint";
 import { colors, radius } from "@/theme";
@@ -34,7 +33,6 @@ export function Logo({
 }) {
   const shown = profile.logoUrl;
   const photo = useApiImage(shown);
-  const fallbackFade = useFallbackFade(photo.loaded);
   useEffect(() => prefetchImageTint(shown), [shown]);
   // Artwork without its own margin is drawn smaller so it never touches the tile (H44).
   const inset = useImageBleed(shown) ? 0.84 : 1;
@@ -72,13 +70,16 @@ export function Logo({
         {art ? (
           <View style={{ opacity: muted ? 0.5 : 1 }}>{art}</View>
         ) : (
-          // Under the logo, fading out as the logo dissolves in (H44).
-          <Animated.View
+          // Gone at once: a logo is often transparent, so a fade would show both together (H44).
+          <View
             pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
-              { alignItems: "center", justifyContent: "center" },
-              fallbackFade,
+              {
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: photo.loaded ? 0 : 1,
+              },
             ]}
           >
             <SymbolView
@@ -87,7 +88,7 @@ export function Logo({
               tintColor={standIn}
               accessible={false}
             />
-          </Animated.View>
+          </View>
         )}
         {photo.props ? (
           <Image

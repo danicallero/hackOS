@@ -27,6 +27,7 @@ jest.mock("@/lib/onboarding-device", () => ({
   saveGuidePart: async () => undefined,
 }));
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn() }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));

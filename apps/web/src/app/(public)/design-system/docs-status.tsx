@@ -16,7 +16,7 @@ import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { ContainedStatusContext, RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
-import { WinnerBadge } from "@/components/common/winner-badge";
+import { WinnerBadge, WinnerMedal } from "@/components/common/winner-badge";
 import { RoomStatus } from "@/components/queue/room-status";
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,9 @@ function BadgeVariants() {
       </MatrixRow>
       <MatrixRow label="WinnerBadge">
         <WinnerBadge challenge={t("designSystemSampleChallenge")} />
+      </MatrixRow>
+      <MatrixRow label="WinnerMedal">
+        <WinnerMedal className="size-6" />
       </MatrixRow>
       <MatrixRow label="PublicationCell">
         <PublicationCell visibility="hidden" availableFrom={REVEAL_DATE} />
@@ -254,6 +257,27 @@ function WinnerLine({ placed = false }: { placed?: boolean }) {
   );
 }
 
+function WinnerPrizes({ counted = false }: { counted?: boolean }) {
+  const { t } = useLocale();
+  const [first, second, other] = [
+    t("designSystemSampleChallenge"),
+    t("designSystemSampleChallengeSecond"),
+    t("designSystemSampleChallengeThird"),
+  ];
+  return counted ? (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <WinnerBadge challenge={first} />
+      {"+2"}
+    </p>
+  ) : (
+    <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+      <WinnerBadge challenge={first} />
+      <WinnerBadge challenge={second} />
+      <p>{t("projectAlsoEntered", { challenges: other })}</p>
+    </div>
+  );
+}
+
 export const STATUS_BADGE_DOC: ComponentDoc = {
   purpose: "dsDocStatusBadgePurpose",
   usage: "dsDocStatusBadgeUsage",
@@ -296,7 +320,6 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     ),
     prop("ReviewStatusBadge score", "number | null", "dsPropReviewStatusScore"),
     requiredProp("WinnerBadge challenge", "string", "dsPropWinnerBadgeChallenge"),
-    { ...prop("WinnerBadge singleLine", "boolean", "dsPropWinnerBadgeSingleLine"), fixed: true },
     requiredProp(
       "VisibilityBadge visibility",
       '"visible" | "hidden"',
@@ -345,6 +368,12 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       rule: "dsDocStatusBadgeRuleTable",
       do: { text: "dsDocStatusBadgeDoTable", demo: <StatusTable /> },
       dont: { text: "dsDocStatusBadgeDontTable", demo: <StatusTable glued /> },
+    },
+    {
+      rule: "dsRuleWinnerWhich",
+      why: "dsRuleWinnerWhichWhy",
+      do: { text: "dsRuleWinnerWhichDo", demo: <WinnerPrizes /> },
+      dont: { text: "dsRuleWinnerWhichDont", demo: <WinnerPrizes counted /> },
     },
     {
       rule: "dsRuleWinnerPlace",

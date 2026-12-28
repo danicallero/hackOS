@@ -35,6 +35,8 @@
     "./statistics": "./src/statistics.ts",
     "./ui-test-ids": "./src/ui-test-ids.ts",
     "./wallet-pass-labels": "./src/wallet-pass-labels.ts",
+    "./winner-medal": "./src/winner-medal.ts",
+    "./project-prizes": "./src/project-prizes.ts",
     "./realtime-client": "./src/realtime-client.ts",
     "./request-timeout": "./src/request-timeout.ts",
     "./wallet-settings": "./src/wallet-settings.ts",

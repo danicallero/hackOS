@@ -46,6 +46,8 @@ export interface TutorialStep {
 
 const WASH = "activity";
 const DOT = 6;
+/** The step and the buttons under it share their edges on a wide screen. */
+const COLUMN = 480;
 
 /** H38, #934, #935: steps show the real component, so tutorial and app cannot drift. */
 export function PagedTutorial({
@@ -167,12 +169,12 @@ export function PagedTutorial({
                         transform: [{ translateX: forward ? space.md : -space.md }],
                       })
             }
-            style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
+            style={{ alignSelf: "center", gap: space.lg, maxWidth: COLUMN, width: "100%" }}
           >
             <View style={{ alignItems: "center" }}>
               <EmptyArt kind={step.art} onWash />
             </View>
-            <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
+            <View style={{ alignSelf: "center", gap: space.sm, maxWidth: COLUMN, width: "100%" }}>
               <Text
                 accessibilityRole="header"
                 dynamicTypeRamp="title2"
@@ -185,7 +187,7 @@ export function PagedTutorial({
             <View
               style={{
                 alignSelf: "center",
-                maxWidth: 480,
+                maxWidth: COLUMN,
                 pointerEvents: "none",
                 width: "100%",
                 ...(step.grounded
@@ -248,7 +250,7 @@ export function PagedTutorial({
           onHeight={setDockHeight}
           style={{
             alignSelf: "center",
-            maxWidth: 560,
+            maxWidth: COLUMN + space.xl * 2,
             paddingBottom: Math.max(space.xl, bottomInset),
             gap: space.xs,
             paddingHorizontal: space.xl,

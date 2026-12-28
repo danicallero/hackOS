@@ -1,11 +1,12 @@
 "use client";
 
+import { projectPrizes } from "@hackos/shared/project-prizes";
 import Link from "next/link";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
-import { WinnerBadge } from "@/components/common/winner-badge";
+import { WinnerBadge, WinnerMedal } from "@/components/common/winner-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
@@ -91,11 +92,24 @@ export function ProjectRecord({
   const links = projectLinkAnswers(project, language);
   const omitted = links.map((link) => link.key);
   if (gallery) omitted.push(gallery.fieldKey);
+  const { won } = projectPrizes(project);
   return (
     <RecordLayout
       wide
       backdrop={{ ambient }}
-      header={header}
+      header={
+        // Over both columns: in one, they would not start level, and a phone puts the side one first.
+        <>
+          {header}
+          {won.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {won.map((win) => (
+                <WinnerBadge key={win.challengeId} challenge={win.challengeTitle} />
+              ))}
+            </div>
+          )}
+        </>
+      }
       aside={
         // Both columns open with a section heading or a box, so they start at the same height.
         <div data-panel-heading="" className="space-y-(--page-section-gap)">
@@ -115,13 +129,6 @@ export function ProjectRecord({
       }
     >
       {review}
-      {project.winners?.length ? (
-        <div className="flex flex-wrap gap-2">
-          {project.winners.map((winner) => (
-            <WinnerBadge key={winner.challengeId} challenge={winner.challengeTitle} />
-          ))}
-        </div>
-      ) : null}
       {gallery && <ProjectCarousel fit="contain" images={gallery.images} />}
       <ProjectAnswers
         project={project}
@@ -148,6 +155,7 @@ function ProjectFacts({
 }) {
   const { t, language } = useLocale();
   const members = project.members.filter((member) => member.status !== "declined" && member.name);
+  const won = new Set(project.winners?.map((winner) => winner.challengeId));
   const links = [
     ...answered,
     { label: t("demoUrlLabel"), href: project.demoUrl },
@@ -172,12 +180,20 @@ function ProjectFacts({
           <RowList>
             {project.challenges.map((challenge) => (
               <div key={challenge.id} className="list-row space-y-2 px-0 py-3 text-sm">
-                <Link
-                  href={`/challenge/${challenge.id}`}
-                  className="type-row-title block wrap-anywhere hover:underline"
-                >
-                  {textForDisplay(challenge.title, language)}
-                </Link>
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href={`/challenge/${challenge.id}`}
+                    className="type-row-title block wrap-anywhere hover:underline"
+                  >
+                    {textForDisplay(challenge.title, language)}
+                  </Link>
+                  {won.has(challenge.id) && (
+                    <>
+                      <WinnerMedal className="size-6 shrink-0" />
+                      <span className="sr-only">{t("projectWinner")}</span>
+                    </>
+                  )}
+                </div>
                 {showQueue && (
                   <PresentationStatus
                     status={challenge.status ?? null}

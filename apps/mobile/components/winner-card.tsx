@@ -2,9 +2,9 @@ import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
 import { firstPhotoUri } from "@/components/project-ui";
-import { GoldFrame, WinnerBadge, WinnerMedal } from "@/components/winner-medal";
+import { GoldFrame, PrizeLine, WinnerBadge, WinnerMedal } from "@/components/winner-medal";
 import { useLocale } from "@/lib/i18n";
-import { type NativeProject, winsOf } from "@/lib/projects";
+import { type NativeProject, prizeWords } from "@/lib/projects";
 import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -36,15 +36,14 @@ export function WinnerCard({
 }) {
   const { t } = useLocale();
   const width = useWinnerCardWidth();
-  const wins = winsOf(project);
-  const challenges = wins.flatMap((win) => win.challengeTitle ?? []).join(", ");
+  const { won, prizes, entered } = prizeWords(project, t);
   // Large text climbs up the card, and the shade goes with it.
-  const shade = isAccessibilityTextSize(useWindowDimensions().fontScale) ? 22 : 52;
-  if (!wins.length) return null;
+  const shade = isAccessibilityTextSize(useWindowDimensions().fontScale) ? 22 : 40;
+  if (!won.length) return null;
   return (
     <PressableFeedback
       accessibilityRole="button"
-      accessibilityLabel={[project.name, t("projectWinner"), challenges].filter(Boolean).join(", ")}
+      accessibilityLabel={[project.name, ...prizes, entered].filter(Boolean).join(", ")}
       focusRadius={radius.container}
       onPress={() => onOpen(project.id)}
     >
@@ -85,9 +84,16 @@ export function WinnerCard({
             >
               {project.name}
             </Text>
-            {challenges ? (
+            {won.map(({ challengeId, challengeTitle }) =>
+              challengeTitle ? (
+                <PrizeLine key={challengeId} color={colors.onPhoto}>
+                  {challengeTitle}
+                </PrizeLine>
+              ) : null,
+            )}
+            {entered ? (
               <Text numberOfLines={2} style={[type.subhead, { color: colors.onPhoto }]}>
-                {challenges}
+                {entered}
               </Text>
             ) : null}
           </View>
@@ -100,11 +106,12 @@ export function WinnerCard({
 /** H18, H60: one plaque for each challenge the project won, on its own page. */
 export function WinnerPlaques({ project }: { project: NativeProject }) {
   const { t } = useLocale();
-  return winsOf(project).map((win) => (
+  const { won, prizes } = prizeWords(project, t);
+  return won.map((win, index) => (
     <View
       key={`${win.challengeId}:${win.rank}`}
       accessible
-      accessibilityLabel={[t("projectWinner"), win.challengeTitle].filter(Boolean).join(", ")}
+      accessibilityLabel={prizes[index]}
       style={{
         alignItems: "center",
         backgroundColor: colors.goldSurface,
@@ -116,12 +123,14 @@ export function WinnerPlaques({ project }: { project: NativeProject }) {
       }}
     >
       <WinnerMedal size={PLAQUE_MEDAL} />
-      <Text
-        dynamicTypeRamp="title2"
-        style={[type.title2, { color: colors.label, flex: 1, flexShrink: 1 }]}
-      >
-        {win.challengeTitle ?? t("projectWinner")}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[type.headline, { color: colors.onGoldSurface }]}>{t("projectWinner")}</Text>
+        {win.challengeTitle ? (
+          <Text dynamicTypeRamp="title2" style={[type.title2, { color: colors.label }]}>
+            {win.challengeTitle}
+          </Text>
+        ) : null}
+      </View>
     </View>
   ));
 }
