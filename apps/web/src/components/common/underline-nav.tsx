@@ -111,7 +111,7 @@ const sameRoute = (href: string) =>
 const keyOf = (item: UnderlineNavLink | UnderlineNavTab) =>
   "href" in item ? item.href : item.value;
 
-/** The only view switcher (docs/ui-standard.md §1, §3). */
+/** The only view switcher (docs/design/ui-standard.md §1, §3). */
 export function UnderlineNav<V extends string = string>(props: Props<V>) {
   const { label, items, className } = props;
   const frame = useRef<HTMLDivElement>(null);

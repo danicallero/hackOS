@@ -25,7 +25,7 @@ describe("alert rules", () => {
   });
 
   it("give every alert an owner and an existing runbook", () => {
-    const runbooks = read("docs/observability.md").toLowerCase();
+    const runbooks = read("docs/operations/observability.md").toLowerCase();
     const alerts = [...rules.matchAll(/- alert: (\w+)/g)].map((match) => match[1] as string);
 
     expect(rules.match(/owner: hackos-operations/g)).toHaveLength(alerts.length);

@@ -41,7 +41,7 @@ flags instead.
 ## Driving the web GUI
 
 For a flow worth keeping, write a Playwright spec under `e2e/browser` and run
-`pnpm test:ui:browser` (`docs/ui-testing.md`). For a one-off check, drive
+`pnpm test:ui:browser` (`docs/testing/ui-testing.md`). For a one-off check, drive
 system Chrome headless from the scratchpad:
 
 ```sh
@@ -52,7 +52,7 @@ npm init -y && npm install playwright-core
 chromium.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true })
 ```
 
-UI changes also need screenshots on the PR: `docs/ui-testing.md` § Screenshots
+UI changes also need screenshots on the PR: `docs/testing/ui-testing.md` § Screenshots
 on UI PRs.
 
 - Log in at `/login` (`input[type=email]`, `input[type=password]`, submit).

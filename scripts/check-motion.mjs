@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// docs/ui-standard.md §5: every time and curve is a token, and code animates through `lib/motion.ts`.
+// docs/design/ui-standard.md §5: every time and curve is a token, and code animates through `lib/motion.ts`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";

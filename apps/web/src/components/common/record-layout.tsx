@@ -7,7 +7,7 @@ import { InStickyTopContext, useStickyTop } from "@/components/common/sticky-top
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
 
-/** DESIGN §10.7: a figure beside its label, not a sentence. */
+/** docs/design/README.md § Shared rules: a figure beside its label, not a sentence. */
 export function CountFacts({ items }: { items: Array<{ label: string; count: number }> }) {
   return (
     <KeyFacts>
@@ -21,7 +21,7 @@ export function CountFacts({ items }: { items: Array<{ label: string; count: num
   );
 }
 
-/** docs/ui-standard.md §1, T2: never separated by a "·". */
+/** docs/design/ui-standard.md §1, T2: never separated by a "·". */
 export function KeyFacts({ children, className }: { children: ReactNode; className?: string }) {
   const facts = Children.toArray(children).filter((fact) => fact !== "");
   if (facts.length === 0) return null;
@@ -47,7 +47,7 @@ function PlainTop({ children }: { children: ReactNode }) {
   );
 }
 
-/** docs/ui-standard.md §1, T2 */
+/** docs/design/ui-standard.md §1, T2 */
 export function RecordLayout({
   header,
   views,
@@ -94,7 +94,7 @@ export function RecordLayout({
           )}
         >
           {/* Levels the first 32px property row with the main column's first line, a 36px control or
-            heading (docs/design-web.md, side-by-side columns). */}
+            heading (docs/design/web.md, side-by-side columns). */}
           {aside && (
             <aside className="min-w-0 lg:sticky lg:top-[calc(var(--sticky-top-offset)+1.5rem)] lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
               <SideColumn value={beside}>{aside}</SideColumn>

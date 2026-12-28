@@ -1,7 +1,7 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { cn } from "@/lib/utils";
 
-/** docs/design-web.md § Lists that open: the same row in every select, picker and menu. */
+/** docs/design/web.md § Lists that open: the same row in every select, picker and menu. */
 export const optionRow =
   "relative flex min-h-control cursor-pointer items-center gap-2 rounded-mark px-2 py-1.5 text-sm outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 

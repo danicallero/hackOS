@@ -39,7 +39,7 @@ function useMainBounds(active: boolean) {
 }
 
 /**
- * docs/ui-standard.md §1 T4: shown only with unsaved changes, so it never covers the rows it saves.
+ * docs/design/ui-standard.md §1 T4: shown only with unsaved changes, so it never covers the rows it saves.
  * Render inside the `<form>` it submits, or name it in `form` when the page has more below. A failed save keeps the bar and says why in it: `useSaveError`
  * holds the reason until the next edit.
  */

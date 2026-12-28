@@ -20,7 +20,7 @@ export const SECTION_TITLE_ROW = "flex min-h-control items-center";
 /** The settings index only shows which entry is open from `lg`. */
 const NAMED_BY = { view: "sr-only", index: "lg:sr-only" } as const;
 
-/** docs/design-mobile.md, content pages: never a card. */
+/** docs/design/mobile.md, content pages: never a card. */
 export function PageSection({
   title,
   namedBy,

@@ -172,7 +172,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   const hrefOf = (row: R) => recordHref?.(row, table.writable(row)) ?? null;
   const openRow = (row: R) => setOpenId(row.id);
 
-  // docs/ui-standard.md §3: rows are read-only, and the name leads so the company column can hide.
+  // docs/design/ui-standard.md §3: rows are read-only, and the name leads so the company column can hide.
   const readOnly = (column: SheetColumn<R, D>): Column<R> => ({
     id: column.id,
     header: column.label,
@@ -269,7 +269,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       {notice}
       {failure ?? (
         <div className="space-y-4">
-          {/* docs/ui-standard.md §3 */}
+          {/* docs/design/ui-standard.md §3 */}
           {(!header || table.loading || allRows.length > 0) && (
             <ListToolbar
               search={{

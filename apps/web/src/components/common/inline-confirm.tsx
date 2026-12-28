@@ -48,7 +48,7 @@ function useReturnFocus(section: RefObject<HTMLElement | null>, active: boolean)
   }, [active, section]);
 }
 
-/** docs/design-web.md § Is it a dialog at all? */
+/** docs/design/web.md § Is it a dialog at all? */
 export function InlineConfirm({
   title,
   description,

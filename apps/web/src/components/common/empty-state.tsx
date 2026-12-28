@@ -11,7 +11,7 @@ export function InlineEmptyScope({ children }: { children: React.ReactNode }) {
   return <InlineEmpties.Provider value={true}>{children}</InlineEmpties.Provider>;
 }
 
-/** docs/design-web.md § Empty, error and status; docs/ui-standard.md §3. */
+/** docs/design/web.md § Empty, error and status; docs/design/ui-standard.md §3. */
 export function EmptyState({
   title,
   description,

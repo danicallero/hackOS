@@ -5,7 +5,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** docs/ui-standard.md §1, T6 */
+/** docs/design/ui-standard.md §1, T6 */
 export function LiveBar({
   scope,
   connected,

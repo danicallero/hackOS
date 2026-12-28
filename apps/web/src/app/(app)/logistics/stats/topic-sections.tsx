@@ -21,7 +21,7 @@ export const PHASE_TOPICS = {
   ],
 } as const satisfies Record<DataPhase, readonly { value: string; label: MessageKey }[]>;
 
-/** docs/ui-standard.md T5: anchored sections, never a second level of tabs. */
+/** docs/design/ui-standard.md T5: anchored sections, never a second level of tabs. */
 export function TopicSections({
   phase,
   topics,

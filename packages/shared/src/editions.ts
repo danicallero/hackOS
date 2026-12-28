@@ -1,6 +1,6 @@
 /**
  * People and catalogs are global; event data belongs to an edition
- * (docs/multi-edition-plan.md).
+ * (docs/features/editions.md).
  */
 
 export const EDITION_HEADER = "x-edition";

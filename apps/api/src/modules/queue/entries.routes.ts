@@ -393,7 +393,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // plan/07 §4: not a no-show, so `call_count` stays.
+  // docs/product/rules.md §4: not a no-show, so `call_count` stays.
   typed.post(
     "/api/queue/entries/:entryId/skip",
     {
@@ -408,7 +408,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Send a team to the end of the queue",
         description:
-          "Voluntary skip: the team goes to the end of its queue without counting as a no-show (plan/07 section 4).",
+          "Voluntary skip: the team goes to the end of its queue without counting as a no-show.",
         params: entryIdParam,
         body: reasonBody,
       },

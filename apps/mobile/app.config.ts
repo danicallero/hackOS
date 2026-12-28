@@ -51,7 +51,7 @@ function withPreviewPackaging(plugin: PluginEntry): PluginEntry {
 }
 
 /**
- * Automated device runs only (`e2e/mobile`, docs/ui-testing.md): no test can tap past the
+ * Automated device runs only (`e2e/mobile`, docs/testing/ui-testing.md): no test can tap past the
  * dev launcher's server list.
  */
 const devClientDefaultLauncherUrl = process.env.DEV_CLIENT_DEFAULT_LAUNCHER_URL;
@@ -69,7 +69,7 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
       : undefined;
   if (isAndroidStoreBuild && !googleServicesFile) {
     throw new Error(
-      "A store build of Android without google-services.json gets no push notifications. Set GOOGLE_SERVICES_JSON to its absolute path (docs/mobile-release.md).",
+      "A store build of Android without google-services.json gets no push notifications. Set GOOGLE_SERVICES_JSON to its absolute path (docs/mobile/release.md).",
     );
   }
 

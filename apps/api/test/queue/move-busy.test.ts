@@ -140,7 +140,7 @@ describe("real occupancy still blocks moves (#931, H30)", () => {
     expect((await post(`/api/queue/entries/${entryId}/move-top`)).statusCode).toBe(200);
   });
 
-  it("lets exactly one of two concurrent calls of teams sharing a member win (plan/07 §2)", async () => {
+  it("lets exactly one of two concurrent calls of teams sharing a member win (docs/product/rules.md §2)", async () => {
     const venus = await pausedQueue();
     const mars = await pausedQueue("Sala Mars");
     const shared = await createUser();

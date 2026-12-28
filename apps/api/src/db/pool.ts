@@ -235,7 +235,7 @@ const dbPoolWaitSeconds = new client.Histogram({
 /**
  * Run `fn` inside a transaction. Rolls back on throw. Domain invariants that
  * span rows (queue transitions, badge rotation, spot confirmation) must go
- * through this so their history/audit rows commit atomically (plan/07 §2).
+ * through this so their history/audit rows commit atomically (docs/product/rules.md §2).
  */
 export async function withTransaction<T>(
   fn: (client: pg.PoolClient) => Promise<T>,

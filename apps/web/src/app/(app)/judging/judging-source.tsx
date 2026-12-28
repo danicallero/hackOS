@@ -1,7 +1,7 @@
 "use client";
 
 // H29-H39: components here never call `@/lib/queue` directly, so the demo cannot
-// reach the network (docs/judging-demo.md).
+// reach the network (docs/features/judging-demo.md).
 
 import { REALTIME_SCOPES, reviewScope } from "@hackos/shared/events";
 import { createContext, useContext } from "react";

@@ -742,7 +742,7 @@ describe("enqueue a challenge (H29 admin)", () => {
       `SELECT count(*)::int AS n FROM queue_entries WHERE challenge_id = $1`,
       [challengeId],
     );
-    expect(rows[0].n).toBe(2); // plan/07 invariant 1.
+    expect(rows[0].n).toBe(2); // docs/product/rules.md invariant 1.
   });
 
   it("enqueues submitted native challenge intent when no repo list is given (H21)", async () => {

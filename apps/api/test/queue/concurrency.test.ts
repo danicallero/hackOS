@@ -14,7 +14,7 @@ import {
   historyRows,
 } from "./fixtures.js";
 
-/** plan/07 §2: parallel operators produce exactly one winner and explicit 409s. */
+/** docs/product/rules.md §2: parallel operators produce exactly one winner and explicit 409s. */
 
 const getApp = useTestApp();
 let app: App;

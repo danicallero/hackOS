@@ -1,6 +1,6 @@
 /**
  * What a deployment without a mascot draws instead, as SVG markup on the set's
- * 120x90 canvas (docs/design-web.md § Empty, error and status, H55).
+ * 120x90 canvas (docs/design/web.md § Empty, error and status, H55).
  */
 export const EMPTY_ICONS = {
   warning: `<g transform="translate(3 3)"><path d="M57 18c1-3 5-3 6 0l36 59c2 3 0 6-3 6H24c-3 0-5-3-3-6z" fill="var(--muted)" stroke="none" /></g><path d="M57 18c1-3 5-3 6 0l36 59c2 3 0 6-3 6H24c-3 0-5-3-3-6z" fill="none" /><g class="mark"><path d="M60 40v21" fill="none" stroke-width="4" /><path d="M60 72v.5" fill="none" stroke-width="5" /></g><g class="spark"><path d="M98 14l4-5M104 23l7-2M22 14l-4-5" fill="none" /></g>`,

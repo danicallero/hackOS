@@ -11,7 +11,7 @@ import { createContext, useContext } from "react";
 import { TONE_ICON, TONE_WASH, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
-/** docs/ui-standard.md §3: only `PageHeader` provides it, so no caller chooses the look. */
+/** docs/design/ui-standard.md §3: only `PageHeader` provides it, so no caller chooses the look. */
 export const ContainedStatusContext = createContext(false);
 
 const TONE_MARK: Record<Tone, PhosphorIcon> = {
@@ -23,7 +23,7 @@ const TONE_MARK: Record<Tone, PhosphorIcon> = {
   brand: RecordIcon,
 };
 
-/** docs/ui-standard.md §3: a badge marks an exception, so every tone carries a mark. */
+/** docs/design/ui-standard.md §3: a badge marks an exception, so every tone carries a mark. */
 export function StatusBadge({
   tone = "neutral",
   icon,
@@ -70,7 +70,7 @@ export function StatusBadge({
 }
 
 /**
- * docs/ui-standard.md §3: in rows drawn by hand, the status keeps a column of its own whose left
+ * docs/design/ui-standard.md §3: in rows drawn by hand, the status keeps a column of its own whose left
  * edge is the same on every row.
  */
 export function RowStatus({

@@ -29,7 +29,7 @@ import { cancelPendingEventReminder } from "../reminders/event-reminders.js";
 import { propagateEventConfigChange } from "./propagate.js";
 
 /**
- * docs/multi-edition-plan.md §3-§4, H53. each edition keeps its own settings in its row, so
+ * docs/features/editions.md §3-§4, H53. each edition keeps its own settings in its row, so
  * changing edition only moves `is_current`. People's data is never copied, and closing notifies
  * nobody.
  */

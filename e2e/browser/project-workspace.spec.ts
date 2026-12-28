@@ -292,7 +292,7 @@ test("a complete draft offers Submit project beside Edit project in reading mode
   await expect(submit).toBeVisible();
   await expect(edit).toBeVisible();
   const [submitBox, editBox] = [await submit.boundingBox(), await edit.boundingBox()];
-  // docs/ui-standard.md §3
+  // docs/design/ui-standard.md §3
   expect(submitBox?.x).toBeGreaterThan(editBox?.x ?? Number.POSITIVE_INFINITY);
   await mkdir("artifacts/project-workspace", { recursive: true });
   await page.screenshot({

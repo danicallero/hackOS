@@ -2,7 +2,7 @@
 
 // H10-H15, H57: without applications:decide, Outbox and Sent are read-only; each
 // send/resend/revoke is gated in ResponsesTab and ReviewModal. i18n labels carry
-// {en,es,gl} (plan/07 §2).
+// {en,es,gl} (docs/product/rules.md §2).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";

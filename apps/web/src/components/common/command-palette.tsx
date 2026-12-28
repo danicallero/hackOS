@@ -52,7 +52,7 @@ export function rankDestination(_value: string, search: string, keywords: string
   return 0;
 }
 
-/** #1182, docs/design-web.md § Keyboard shortcuts. Mounted once by AppShell. */
+/** #1182, docs/design/web.md § Keyboard shortcuts. Mounted once by AppShell. */
 export function CommandPalette() {
   const open = useCommandPaletteOpen();
   const { t } = useLocale();

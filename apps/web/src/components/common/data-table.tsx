@@ -186,7 +186,7 @@ export interface Column<T> {
   attribute?: (row: T) => unknown;
 }
 
-/** docs/ui-standard.md §3: a value shared by every row says nothing about any one record. */
+/** docs/design/ui-standard.md §3: a value shared by every row says nothing about any one record. */
 export function constantColumnIds<T>(
   columns: readonly Pick<Column<T>, "id" | "attribute">[],
   data: readonly T[],
@@ -202,14 +202,14 @@ export function constantColumnIds<T>(
   return hidden;
 }
 
-/** docs/ui-standard.md §3: blank cells are blank, never a dash. */
+/** docs/design/ui-standard.md §3: blank cells are blank, never a dash. */
 function isBlank(node: React.ReactNode): boolean {
   if (node === null || node === undefined || node === false || node === "") return true;
   return Array.isArray(node) && node.every(isBlank);
 }
 
 /**
- * docs/ui-standard.md §3. A column's `attribute` is its value when it has one, since a cell may
+ * docs/design/ui-standard.md §3. A column's `attribute` is its value when it has one, since a cell may
  * wrap a blank value.
  */
 export function emptyColumnIds<T>(
@@ -251,7 +251,7 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** A null row falls back to `onRowClick`, or stays inert without one. */
   getRowHref?: (row: T) => string | null;
-  /** docs/ui-standard.md §3 */
+  /** docs/design/ui-standard.md §3 */
   hideConstantColumns?: boolean;
   renderMobileRow?: (row: T) => React.ReactNode;
   pageSize?: number;
@@ -347,7 +347,7 @@ const alignClass = {
   center: "text-center",
 } as const;
 
-/** docs/ui-standard.md §2: a cell marks its meta line with `ROW_META` to get the taller row. */
+/** docs/design/ui-standard.md §2: a cell marks its meta line with `ROW_META` to get the taller row. */
 export const DataTableRow = TableRow;
 
 const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
@@ -616,7 +616,7 @@ export function DataTable<T>({
   const sortHost = useToolbarSortHost(frameRef, showMobile && sortableColumns.length > 0);
   const columnName = (col: Column<T>) =>
     col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id);
-  // docs/ui-standard.md T1s: a short list is read whole, so without a toolbar it has no order control.
+  // docs/design/ui-standard.md T1s: a short list is read whole, so without a toolbar it has no order control.
   const mobileControls = sortableColumns.length > 0 && (sortHost || sorted.length > SHORT_LIST) && (
     <SortMenu
       columns={columns}
@@ -691,7 +691,7 @@ export function DataTable<T>({
 
   return (
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
-      {/* docs/ui-standard.md §3 */}
+      {/* docs/design/ui-standard.md §3 */}
       <div ref={frameRef} className="@container flex flex-col overflow-clip">
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
@@ -766,7 +766,7 @@ export function DataTable<T>({
                                 <ArrowDownIcon aria-hidden="true" className="size-3.5" />
                               )
                             ) : (
-                              // docs/ui-standard.md §3: only the active column shows its arrow; others hint on hover.
+                              // docs/design/ui-standard.md §3: only the active column shows its arrow; others hint on hover.
                               <ArrowsDownUpIcon
                                 aria-hidden="true"
                                 className="size-3.5 opacity-0 group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50"
@@ -859,7 +859,7 @@ export function DataTable<T>({
                               }
                             : undefined,
                         };
-                        // docs/ui-standard.md §3: a real link, so keyboard and assistive tech reach
+                        // docs/design/ui-standard.md §3: a real link, so keyboard and assistive tech reach
                         // the record.
                         const opener = (content: React.ReactNode) =>
                           !interactive ? (

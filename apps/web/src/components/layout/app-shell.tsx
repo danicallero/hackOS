@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div data-shell-sidebar-trigger className="absolute top-3 left-4 z-nav md:hidden">
               <NotificationSidebarTrigger className="bg-background/90 backdrop-blur" />
             </div>
-            {/* docs/ui-standard.md §1: content keeps the sidebar's edge at every width. */}
+            {/* docs/design/ui-standard.md §1: content keeps the sidebar's edge at every width. */}
             <div className="flex min-h-0 w-full max-w-7xl flex-1 flex-col has-data-wide:max-w-none">
               <OnboardingSettled>{children}</OnboardingSettled>
             </div>

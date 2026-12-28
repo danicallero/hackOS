@@ -387,7 +387,7 @@ export async function saveEventConfig(
       throw new BadRequestError("The legacy default event key cannot be reused");
     }
     // The first rename adopts the legacy default edition; later keys open another and keep the
-    // previous one (docs/multi-edition-plan.md).
+    // previous one (docs/features/editions.md).
     await changeCurrentEditionKey(client, actorId, current.event_key, input.eventKey);
   }
   const base =
@@ -496,7 +496,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
   r.put(
     "/api/event",
     {
-      // Singleton settings of the current edition (multi-edition plan).
+      // Singleton settings of the current edition (docs/features/editions.md).
       ...routeAccess({ ...eventSettingsRead, edition: "current" }),
       preHandler: [requireAnyCapability(...EVENT_SETTINGS_ANY_CAPABILITY), idempotencyGuard],
       schema: {

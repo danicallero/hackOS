@@ -198,7 +198,7 @@ export async function loadLiveActivityContext(
     accreditationCounts: new Map(),
     inside: null,
   };
-  // Nothing is live once the edition is closed (multi-edition plan), so the worker ends what is
+  // Nothing is live once the edition is closed (docs/features/editions.md), so the worker ends what is
   // open.
   if (users.size > 0 && !(await isScopedEditionClosed(db))) await loadSections(ctx, db);
   return ctx;

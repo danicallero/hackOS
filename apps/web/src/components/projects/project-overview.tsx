@@ -19,7 +19,7 @@ import { ProjectCarousel, projectGallery } from "./project-carousel";
 import { ProjectLinks, projectLinkAnswers } from "./project-links";
 import { ProjectTeam } from "./project-team";
 
-/** docs/ui-standard.md §1; H18, H20, H21 */
+/** docs/design/ui-standard.md §1; H18, H20, H21 */
 export function ProjectRecordHeader({
   name,
   back,

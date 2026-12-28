@@ -1,8 +1,8 @@
 -- The way back from migration 1038: the previous tables again, filled from `rooms` as it is now,
 -- so what was written after the migration stays. Stop every API and worker first; then
 --   psql -X -v ON_ERROR_STOP=1 --single-transaction -f 1038_rooms_one_row.undo.sql
--- and start the previous release. incus-deploy.sh does all of it (deploy/README.md, "Parada
--- planificada"). Lost, because nothing read them: the old `rooms.status`,
+-- and start the previous release. incus-deploy.sh does all of it (deploy/README.md, "Planned
+-- stop"). Lost, because nothing read them: the old `rooms.status`,
 -- `room_queue_state.started_at` and its waiting limit. The dump taken before the migration has them.
 
 SET LOCAL lock_timeout = '10s';

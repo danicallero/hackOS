@@ -25,7 +25,7 @@ export interface RowAction {
   editorId?: string;
 }
 
-/** docs/ui-standard.md §3: one inline action at most, then "⋯". */
+/** docs/design/ui-standard.md §3: one inline action at most, then "⋯". */
 export const MAX_ROW_ACTION_SLOTS = 2;
 
 const mainTask = (action: RowAction) => Boolean(action.inline || action.showLabel);
@@ -45,7 +45,7 @@ export function RowActions({
   actions: RowAction[];
   menuLabel?: string;
   menuOnly?: boolean;
-  /** docs/ui-standard.md §3: "⋯" stays visible on touch, where there is no hover. */
+  /** docs/design/ui-standard.md §3: "⋯" stays visible on touch, where there is no hover. */
   revealOnRowHover?: boolean;
   /** 1 puts every action in the menu. */
   slots?: number;

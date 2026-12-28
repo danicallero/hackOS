@@ -13,7 +13,7 @@ import { visibleNavGroups } from "@/lib/nav";
 import { routeParent } from "@/lib/route-parent";
 import { useSessionContext } from "@/lib/session";
 
-/** docs/ui-standard.md §3 States: `FullPageError` is only for failures outside the shell. */
+/** docs/design/ui-standard.md §3 States: `FullPageError` is only for failures outside the shell. */
 export function PageState<E = unknown>({
   title,
   description,

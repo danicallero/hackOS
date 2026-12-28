@@ -18,11 +18,11 @@ import {
   sampleTemplate,
 } from "./fixtures.js";
 
-/** plan/07 §5.2, H27 */
+/** docs/product/rules.md §5.2, H27 */
 
 const getApp = useTestApp();
 
-describe("confirmation expirer (plan/07 §5.2)", () => {
+describe("confirmation expirer (docs/product/rules.md §5.2)", () => {
   it("expires accepted responses past their window, keeps dietary data, one audit row, idempotent", async () => {
     const { expireDueConfirmations } = await import("../../src/modules/applications/service.js");
     const appId = await createApplication({ confirmation_window_hours: 24 });

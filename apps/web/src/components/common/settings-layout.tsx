@@ -1,6 +1,6 @@
 "use client";
 
-// docs/ui-standard.md §1 T4: both arrangements are CSS, so nothing flashes while hydrating.
+// docs/design/ui-standard.md §1 T4: both arrangements are CSS, so nothing flashes while hydrating.
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";

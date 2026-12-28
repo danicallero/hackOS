@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, createResponse, getResponse } from "./fixtures.js";
 
-/** H14/H15, plan/07 §2 */
+/** H14/H15, docs/product/rules.md §2 */
 
 const getApp = useTestApp();
 

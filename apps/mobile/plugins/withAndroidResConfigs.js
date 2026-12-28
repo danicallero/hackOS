@@ -4,7 +4,7 @@ const { withAppBuildGradle } = require("expo/config-plugins");
 // by invalid IANA language codes (e.g. "cz", "dk", "gr", "jp" instead of
 // "cs", "da", "el", "ja"). Google Play rejects app bundles that target
 // unrecognized languages, so restrict resConfigs to the locales hackOS
-// actually ships (es/gl/en, see docs/mobile.md).
+// actually ships (es/gl/en, see docs/mobile/README.md).
 const MARKER = "// withAndroidResConfigs";
 
 function withAndroidResConfigs(config) {

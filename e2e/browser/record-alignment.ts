@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
-/** docs/ui-standard.md §1: a record's picture is centred on its text and never shorter than it. */
+/** docs/design/ui-standard.md §1: a record's picture is centred on its text and never shorter than it. */
 export async function expectHeaderLevel(page: Page, name: string) {
   await expect(async () => {
     const header = await page.evaluate(() => {

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 const PHONE = "(width < 48rem)";
 
 /**
- * docs/ui-standard.md §2: on a phone, or in a column of any width with `everywhere`, the actions
+ * docs/design/ui-standard.md §2: on a phone, or in a column of any width with `everywhere`, the actions
  * stay on the title's row. Labels become icons, the
  * secondary ones first; if that is not enough the actions take their own row, with their labels.
  */

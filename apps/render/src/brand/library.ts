@@ -66,7 +66,7 @@ export function resolveSource(source: AssetSource, roots: BrandRoots): string {
   if (source.from === "package") return packageRequire.resolve(source.specifier);
   if (!roots.brandDir) {
     throw new Error(
-      `${source.path} is kept out of git: set HACKOS_BRAND_DIR to the brand folder (docs/campaign-render.md)`,
+      `${source.path} is kept out of git: set HACKOS_BRAND_DIR to the brand folder (docs/features/campaign-render.md)`,
     );
   }
   return join(roots.brandDir, source.path);

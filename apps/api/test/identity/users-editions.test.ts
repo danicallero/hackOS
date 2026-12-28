@@ -4,7 +4,7 @@ import { pool } from "../../src/db/pool.js";
 import { scoped, setup } from "../edition-fixtures.js";
 import { createUser, ensureApplicationFormVersion, useTestApp } from "../helpers.js";
 
-/** H7, H22; docs/multi-edition-plan.md */
+/** H7, H22; docs/features/editions.md */
 const getApp = useTestApp();
 
 async function respond(userId: number, eventKey: string, status: string) {
