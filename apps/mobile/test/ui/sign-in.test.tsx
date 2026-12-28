@@ -227,7 +227,7 @@ describe("native sign-in UI contract", () => {
     // Native fields own their text: a controlled value would let a re-render erase AutoFill.
     expect(email.props.value).toBeUndefined();
     expect(password.props.value).toBeUndefined();
-    expect(screen.getByText("Email")).toBeTruthy();
+    expect(email).toHaveProp("placeholder", "Email");
 
     await user.press(screen.getByRole("button", { name: "Show password" }));
 

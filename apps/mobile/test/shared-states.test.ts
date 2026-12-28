@@ -92,7 +92,10 @@ function errorTexts(tree: ts.SourceFile) {
 
 it("a failure is not a line of text in the page", () => {
   // A field's own error sits under that field.
-  expect(countIn(["app", "components"], errorTexts)).toEqual({ "components/native-ui.tsx": 1 });
+  expect(countIn(["app", "components"], errorTexts)).toEqual({
+    "components/auth-ui.tsx": 1,
+    "components/native-ui.tsx": 1,
+  });
 });
 
 /** `items.length === 0 && <Text>` is a state of its own: `NoResultsState` or `EmptyState`. */

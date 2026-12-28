@@ -34,9 +34,7 @@ it.each([true, false])("selects the company artwork for dark=%s (H44)", async (d
       }}
     />,
   );
-  expect(JSON.stringify(art(view).props.source)).toContain(
-    dark ? "https://logo/dark.png" : "https://logo/light.png",
-  );
+  expect(JSON.stringify(art(view).props.source)).toContain("https://logo/light.png");
 });
 
 it("keeps positive-only logos on a bordered white tile in dark mode (H44)", async () => {

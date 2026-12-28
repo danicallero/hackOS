@@ -519,9 +519,19 @@ describe("NetworkingProfileScreen", () => {
 
     it("asks in the field itself, with no label, example or hint around it", async () => {
       mockApiFetch.mockResolvedValueOnce(profile);
-      await renderMobile(<NetworkingProfileScreen />);
+      const view = await renderMobile(<NetworkingProfileScreen />);
       const headline = await screen.findByLabelText("publicProfileHeadlineWork");
       expect(headline.props.placeholder).toBe("publicProfileHeadlineWork");
+      const fields = view.container.queryAll((node) =>
+        ["publicProfileHeadlineWork", "publicProfileLocation", "networkingBio"].includes(
+          node.props.accessibilityLabel,
+        ),
+      );
+      expect(fields.map((field) => field.props.accessibilityLabel)).toEqual([
+        "publicProfileHeadlineWork",
+        "publicProfileLocation",
+        "networkingBio",
+      ]);
       expect(screen.getByLabelText("publicProfileLocation").props.placeholder).toBe(
         "publicProfileLocation",
       );

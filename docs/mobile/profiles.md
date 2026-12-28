@@ -147,10 +147,10 @@ error stays, and 404/403 still shows "Profile not available".
 
 `app/companies/[id].tsx`
 (`components/company-profile-screen.tsx`) reads `GET /api/enterprises/:id/profile`
-and follows Apple Music's artist page: a hero washed in the logo shown (the negative one in dark mode) by `ImageHero` (`components/ambient-hero.tsx`, below); lists and other screens still read a logo's single color (`useCompanyLogoTint`: the negative logo in dark mode, falling back to the positive logo's color when the negative is white or mono and has none), computed on the device by `lib/image-tint.ts` (`expo-image-manipulator` scales the logo to a 24x24 PNG in the cache, `lib/png-pixels.ts` decodes its RGBA with `fflate`, 8- or 16-bit since iOS writes wide-color photos as 16-bit PNGs; an SVG logo, which the platform decoders cannot read, gives the largest raster it embeds, else its fill/stroke colors, via `lib/svg-tint.ts`; `pickDominantColor` ignores transparent and near-white/black pixels and favors saturated buckets; nothing is stored server-side), darkened in dark mode,
+and follows Apple Music's artist page: a hero washed in the positive logo by `ImageHero` (`components/ambient-hero.tsx`, below); lists and other screens still read a logo's single color (`useCompanyLogoTint`: the negative logo in dark mode, falling back to the positive logo's color when the negative is white or mono and has none), computed on the device by `lib/image-tint.ts` (`expo-image-manipulator` scales the logo to a 24x24 PNG in the cache, `lib/png-pixels.ts` decodes its RGBA with `fflate`, 8- or 16-bit since iOS writes wide-color photos as 16-bit PNGs; an SVG logo, which the platform decoders cannot read, gives the largest raster it embeds, else its fill/stroke colors, via `lib/svg-tint.ts`; `pickDominantColor` ignores transparent and near-white/black pixels and favors saturated buckets; nothing is stored server-side), darkened in dark mode,
 neutral gray when null, and picks the white or black foreground for the name by
 luminance), the logo in a rounded
-card with a soft shadow (the negative logo in dark mode when present; artwork
+card with a soft shadow (the positive logo on white in both themes; artwork
 that runs into its own edges is drawn at 84% so it never touches the card,
 `useImageBleed`/`logoTouchesEdge`), the name, the description (in the reader's
 language from `descriptionTranslations`, else `description`) clamped to four lines with "More", the website, then
@@ -161,7 +161,7 @@ hidden or missing company shows "Company not available". iOS uses the
 transparent native header and the name joins the bar after 150 pt of scroll;
 Android and cold links float a glass back button.
 
-Company rows on person profiles also receive the negative logo and use it in dark mode.
+Company logos use the positive artwork on a white plate in both themes.
 Sponsor tiles without a negative variant keep the positive artwork on a white ground.
 `Logo` (`components/company-logo.tsx`) draws every company: it reuses `useImageBleed` to render
 edge-touching logos at 84%, shows a building without artwork and keeps a hairline on its small
@@ -203,8 +203,7 @@ The page's `useImageTint` reads the cache synchronously, so a prefetched hero
 is already tinted; an uncached one shows the neutral hero and fades the tint in.
 Colors are not persisted, so a photo hidden later leaves no trace after a
 restart. The same decode also records whether the artwork reaches its own
-edges (`useImageBleed`); the company album's round medallions shrink such a
-logo from 74% to 62% so the circle does not cut its corners.
+edges (`useImageBleed`); the company album uses the same inset rounded logo tile as the profile.
 
 ## Default person avatars (#934, H55)
 

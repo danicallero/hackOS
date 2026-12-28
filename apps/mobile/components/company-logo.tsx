@@ -4,7 +4,6 @@ import { StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useApiImage, useFallbackFade } from "@/components/person-avatar";
 import { SymbolView } from "@/components/symbol";
-import { useColorScheme } from "@/components/useColorScheme";
 import { prefetchImageTint, useImageBleed } from "@/lib/image-tint";
 import { colors, radius } from "@/theme";
 
@@ -23,9 +22,7 @@ export function Logo({
   /** No shadow: a clipping parent would cut it. */
   flat?: boolean;
 }) {
-  const dark = useColorScheme() === "dark";
-  // The negative artwork is drawn for dark grounds.
-  const shown = dark && profile.logoNegativeUrl ? profile.logoNegativeUrl : profile.logoUrl;
+  const shown = profile.logoUrl;
   const photo = useApiImage(shown);
   const fallbackFade = useFallbackFade(photo.loaded);
   useEffect(() => prefetchImageTint(shown), [shown]);
@@ -34,10 +31,8 @@ export function Logo({
   // A small tile keeps a thin margin so the logo is not shrunk to a speck.
   const large = size >= 64 && !flat;
   const margin = large ? 28 : Math.round(size * 0.16);
-  const [ground, standIn] =
-    dark && profile.logoNegativeUrl
-      ? [colors.elevatedSurface, colors.secondaryLabel]
-      : [colors.accentText, colors.onLogoPlate];
+  const ground = colors.accentText;
+  const standIn = colors.onLogoPlate;
   return (
     <View
       style={{

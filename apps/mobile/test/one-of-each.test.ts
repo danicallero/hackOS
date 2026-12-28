@@ -308,6 +308,8 @@ it("a row that picks from a menu is MenuRow (H55)", () => {
 
 it("a field keeps its name once filled: FieldRow (H55)", () => {
   expect(countIn(["app", "components"], countTags(tagged("InkTextInput")))).toEqual({
+    // Sign-in uses compact placeholder fields.
+    "components/auth-ui.tsx": 1,
     // FieldInput.
     "components/native-ui.tsx": 1,
     "components/search-field.tsx": 1,
@@ -449,7 +451,7 @@ it("a text or icon button is ActionButton or IconButton (H55)", () => {
   expect(countIn(["app", "components"], buttonsByHand)).toEqual({
     // AuthLink, legal links, a dismiss among them and the version that opens developer mode.
     "app/(auth)/sign-in.tsx": 3,
-    "components/auth-ui.tsx": 1,
+    "components/auth-ui.tsx": 2,
     "components/pending-removal-screen.tsx": 1,
     "components/licenses-screen.tsx": 1,
     // The reminder bell inside a row that is itself pressed.

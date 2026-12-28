@@ -85,11 +85,11 @@ contacts, favorites and wallet actions retain their existing behavior.
 
 Companies is a sticker album (`components/company-album.tsx`) from
 `GET /api/me/diary/sponsors`: a progress ring with collected / total, then a
-three-column grid in the API's order (sponsor priority, then name, as the public logo grid; collected and uncollected interleaved). Collected companies are full-color logos on a white disc
-and zoom (`Link.AppleZoom` on the disc, `AppleZoomTarget` on the company page's logo card) into
+three-column grid in the API's order (sponsor priority, then name, as the public logo grid; collected and uncollected interleaved). Collected companies are full-color logos on a white rounded square
+and zoom (`Link.AppleZoom` on the square, `AppleZoomTarget` on the company page's logo card) into
 the company page. When the reader has scanned that stand, the page also shows
 a "Collected <date>" line, Favorite / Note (or Edit note), the note and "Remove from collection" (same
-`PATCH`/`DELETE` below, read from `GET /api/me/diary/sponsors`); without a scan they are absent. Companies in the album that are not collected yet are the same disc with the logo desaturated and faded (`Desaturate`, a saturation blend overlay: RN's `filter` has no grayscale on iOS), on the page too with a neutral hero and "Visit their booth to collect it"; they open the page like collected ones, while companies outside the album (not scannable) keep the normal full-color look. The album lists
+`PATCH`/`DELETE` below, read from `GET /api/me/diary/sponsors`); without a scan they are absent. Companies in the album that are not collected yet are the same square with the logo desaturated and faded (`Desaturate`, a saturation blend overlay: RN's `filter` has no grayscale on iOS), on the page too with a neutral hero and "Visit their booth to collect it"; they open the page like collected ones, while companies outside the album (not scannable) keep the normal full-color look. The album lists
 every revealed scannable company, even before its tags are generated. The zoom source is a plain
 untransformed view (the scan celebration animates inside it), so open and dismiss zoom work.
 Stand favorites and notes use the same `PATCH`/`DELETE /api/me/diary/:entryId`.

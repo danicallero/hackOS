@@ -37,16 +37,15 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { EmptyArt } from "@/components/empty-art";
 import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
-import { IconButton } from "@/components/glass-icon-button";
-import type { InkTextInputRef } from "@/components/ink-text-input";
+import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
-import { FieldInput, FieldRow, ROW_SYMBOL_INSET } from "@/components/native-ui";
+import { ROW_SYMBOL_INSET } from "@/components/native-ui";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { haptic } from "@/lib/haptics";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 /**
  * The gutters and the frame's extra padding sit OUTSIDE the form's 440 pt cap. Put on the capped
@@ -401,42 +400,80 @@ export function AuthField({
 
   return (
     // The whole row takes the tap, and nothing in it moves with focus or typing.
-    <TapSurface accessible={false} onPress={() => nativeRef.current?.focus()}>
-      <FieldRow
-        label={label}
-        error={error}
-        symbol={icon}
-        symbolColor={invalid ? errorColor : undefined}
-      >
-        <View style={{ alignItems: "center", flexDirection: "row" }}>
-          <FieldInput
-            ref={nativeRef}
-            accessibilityLabel={label}
-            accessibilityHint={error ?? undefined}
-            aria-invalid={Boolean(error) || invalid}
-            secureTextEntry={secureTextEntry && !passwordVisible}
-            style={[{ flex: 1, minHeight: MIN_TARGET }, style]}
-            onChangeText={(value) => {
-              typedText.current = value;
-              onChangeText?.(value);
+    <TapSurface
+      accessible={false}
+      onPress={() => nativeRef.current?.focus()}
+      style={{ flexDirection: "row", minHeight: 56, paddingLeft: space.lg }}
+    >
+      <View style={{ justifyContent: "center", height: 56, marginRight: space.md, width: 22 }}>
+        <SymbolView
+          accessible={false}
+          name={icon}
+          size={19}
+          tintColor={error || invalid ? errorColor : ink.secondaryLabel}
+        />
+      </View>
+      <View style={{ flex: 1 }}>
+        <InkTextInput
+          ref={nativeRef}
+          accessibilityLabel={label}
+          accessibilityHint={error ?? undefined}
+          aria-invalid={Boolean(error) || invalid}
+          placeholder={label}
+          secureTextEntry={secureTextEntry && !passwordVisible}
+          style={[
+            {
+              color: ink.label,
+              fontSize: type.body.fontSize,
+              minHeight: 56,
+            },
+            style,
+          ]}
+          onChangeText={(value) => {
+            typedText.current = value;
+            onChangeText?.(value);
+          }}
+          onEndEditing={(event) => {
+            typedText.current = event.nativeEvent.text;
+            onEndEditing?.(event);
+          }}
+          {...props}
+        />
+        {error ? (
+          <Text
+            selectable
+            accessibilityRole="alert"
+            style={{
+              color: errorColor,
+              fontSize: type.footnote.fontSize,
+              paddingBottom: space.md,
             }}
-            onEndEditing={(event) => {
-              typedText.current = event.nativeEvent.text;
-              onEndEditing?.(event);
-            }}
-            {...props}
+          >
+            {error}
+          </Text>
+        ) : null}
+      </View>
+      {canRevealPassword ? (
+        <PressableFeedback
+          accessibilityLabel={passwordVisible ? hidePasswordLabel : showPasswordLabel}
+          accessibilityRole="button"
+          onPress={() => setPasswordVisible((visible) => !visible)}
+          style={{
+            alignItems: "center",
+            alignSelf: "stretch",
+            justifyContent: "center",
+            minWidth: 52,
+          }}
+        >
+          <SymbolView
+            accessible={false}
+            name={passwordVisible ? "eye.slash" : "eye"}
+            size={20}
+            tintColor={ink.secondaryLabel}
+            weight="medium"
           />
-          {canRevealPassword ? (
-            <IconButton
-              icon={passwordVisible ? "eye.slash" : "eye"}
-              accessibilityLabel={(passwordVisible ? hidePasswordLabel : showPasswordLabel) ?? ""}
-              tintColor={ink.secondaryLabel}
-              iconSize={20}
-              onPress={() => setPasswordVisible((visible) => !visible)}
-            />
-          ) : null}
-        </View>
-      </FieldRow>
+        </PressableFeedback>
+      ) : null}
     </TapSurface>
   );
 }

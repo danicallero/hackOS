@@ -1,20 +1,17 @@
-import { Image } from "expo-image";
 import { Link } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { Desaturate } from "@/components/company-logo";
+import { Logo } from "@/components/company-logo";
 import { FavouriteStar } from "@/components/favourite-star";
 import { EmptyState } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   collectionProgress,
-  companyMonogram,
   type SponsorCollection,
   type SponsorCollectionItem,
 } from "@/lib/diary-sponsors";
 import { useLocale } from "@/lib/i18n";
-import { useImageBleed } from "@/lib/image-tint";
 import { seedCompanies } from "@/lib/profile-seed";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -161,53 +158,9 @@ export function Medallion({
   size: number;
   collected: boolean;
 }) {
-  const logo = item.logoUrl;
-  // Artwork that runs into its edges would have its corners cut by the circle (H44).
-  const fill = useImageBleed(logo) ? 0.62 : 0.74;
   return (
     <View style={{ height: size, width: size }}>
-      <View
-        style={{
-          alignItems: "center",
-          // Logos are designed for a light ground, so the sticker stays white
-          // in dark mode too.
-          backgroundColor: colors.accentText,
-          borderColor: colors.separator,
-          borderRadius: size / 2,
-          borderWidth: 1,
-          boxShadow: collected ? "0 3px 10px rgba(0,0,0,0.14)" : undefined,
-          height: size,
-          justifyContent: "center",
-          isolation: "isolate",
-          overflow: "hidden",
-          width: size,
-        }}
-      >
-        {logo ? (
-          <Image
-            accessible={false}
-            source={{ uri: logo }}
-            contentFit="contain"
-            style={{
-              height: size * fill,
-              opacity: collected ? 1 : 0.5,
-              width: size * fill,
-            }}
-          />
-        ) : (
-          <Text
-            style={{
-              color: colors.onBackdropInverse,
-              fontSize: size * 0.3,
-              fontWeight: "700",
-              opacity: collected ? 1 : 0.5,
-            }}
-          >
-            {companyMonogram(item.name)}
-          </Text>
-        )}
-        {collected ? null : <Desaturate />}
-      </View>
+      <Logo profile={item} size={size} flat muted={!collected} />
       {collected && item.entry?.starred ? (
         <View
           style={{

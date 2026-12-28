@@ -33,9 +33,9 @@ describe("what stands in for a missing logo in dark", () => {
     for (const [props] of mockSymbol.mock.calls) expect(props.tintColor).toBe(colors.onLogoPlate);
   });
 
-  it("follows the page on the dark plate of a negative logo", async () => {
+  it("keeps the white plate when a negative logo exists", async () => {
     const profile = { logoUrl: null, logoNegativeUrl: "https://logo/dark.png" };
     await renderMobile(<Logo profile={profile} />);
-    expect(mockSymbol.mock.calls[0][0].tintColor).toBe(colors.secondaryLabel);
+    expect(mockSymbol.mock.calls[0][0].tintColor).toBe(colors.onLogoPlate);
   });
 });
