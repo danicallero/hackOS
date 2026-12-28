@@ -160,6 +160,11 @@ describe("what does not fit in a slot (#2138)", () => {
     expect(await listed(headers)).toEqual([]);
   });
 
+  it("says that an SVG uses something from outside it", async () => {
+    const res = await put(await manager(), LOGO, svg("<style>@import '//example.com';</style>"));
+    expect([res.statusCode, reason(res)]).toEqual([400, "brand_file_reaches_out"]);
+  });
+
   it("refuses a JPEG, which has no transparency", async () => {
     const jpeg = await sharp(await png(559, 1331))
       .jpeg()

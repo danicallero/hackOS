@@ -24,8 +24,10 @@ in `apps/web/src/lib/brand-slot-name.ts`.
 
 A PNG is stored without the metadata of its editor. An SVG is written again by `cleanSvg`
 (`apps/api/src/modules/brand/svg.ts`) with only a list of drawing elements: scripts, events, links,
-animations, other documents and anything loaded from outside the file are left out. An SVG that is
-not well formed, or without a view box or measures, is refused.
+animations and other documents are left out. An SVG is refused when it is not well formed, has no
+view box or measures, or loads something from outside the file. So is one with `@import` or a
+backslash in its styles, which could hide it: leaving its styles out would change the colors without
+anybody knowing.
 
 ## Screen
 

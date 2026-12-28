@@ -198,6 +198,8 @@ export const ERROR_REASONS = {
   BRAND_FILE_NOT_FOUND: "brand_file_not_found",
   /** 400: the bytes are not a PNG or an SVG that can be read (#2138). */
   BRAND_FILE_UNSUPPORTED: "brand_file_unsupported",
+  /** 400: an SVG that loads something from outside it, or whose styles could (#2138). */
+  BRAND_FILE_REACHES_OUT: "brand_file_reaches_out",
   /** 400: not the proportions of the slot, which are in `details` (#2138). */
   BRAND_FILE_PROPORTIONS: "brand_file_proportions",
   /** 400: a PNG smaller than the slot, whose size is in `details` (#2138). */

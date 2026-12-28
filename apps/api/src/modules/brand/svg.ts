@@ -33,11 +33,25 @@ export interface CleanSvg {
 const escaped = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-function isSafe(element: string, { uri, local, value }: SaxesAttributeNS): boolean {
-  if (local === "href" && (uri === "" || uri === XLINK)) {
-    return value.startsWith("#") || (element === "image" && EMBEDDED_IMAGE.test(value));
+/** Leaving it out would change the drawing without anybody knowing, so the file is refused. */
+class ReachesOut extends Error {}
+
+const isLink = ({ uri, local }: SaxesAttributeNS) =>
+  local === "href" && (uri === "" || uri === XLINK);
+/** Neither an event, nor the notes of an editor. */
+const isDrawing = ({ uri, local }: SaxesAttributeNS) => uri === "" && !/^(on|data-)/i.test(local);
+
+/** The attributes that draw the element, once it is known that none of them reaches out. */
+function drawingAttributes(element: string, attributes: SaxesAttributeNS[]): SaxesAttributeNS[] {
+  const kept = attributes.filter((attribute) => isLink(attribute) || isDrawing(attribute));
+  for (const attribute of kept) {
+    const { value } = attribute;
+    const isInside = isLink(attribute)
+      ? value.startsWith("#") || (element === "image" && EMBEDDED_IMAGE.test(value))
+      : staysInside(value);
+    if (!isInside) throw new ReachesOut();
   }
-  return uri === "" && !/^on/i.test(local) && staysInside(value);
+  return kept;
 }
 
 function viewBoxOf(attributes: Record<string, SaxesAttributeNS>): number[] | null {
@@ -50,10 +64,10 @@ function viewBoxOf(attributes: Record<string, SaxesAttributeNS>): number[] | nul
 }
 
 /**
- * #2138: the same drawing written again with only what draws it. Scripts, events, links and
- * anything loaded from outside the file are left out. Null when it is not an SVG that can be read.
+ * #2138: the same drawing written again with only what draws it: scripts, events and links are left
+ * out. One that loads something from outside the file, or could, is not cleaned but refused.
  */
-export function cleanSvg(source: string): CleanSvg | null {
+export function cleanSvg(source: string): CleanSvg | { problem: "unreadable" | "reaches_out" } {
   const written: string[] = [];
   /** The text of the style being read: it is judged whole. */
   let style: string | null = null;
@@ -66,13 +80,14 @@ export function cleanSvg(source: string): CleanSvg | null {
     throw error;
   });
   parser.on("opentag", ({ local, uri, attributes }) => {
-    if (skipped > 0 || uri !== SVG || !ELEMENTS.has(local)) {
+    // A style holds text only: an element in it would split what is judged whole.
+    if (skipped > 0 || style !== null || uri !== SVG || !ELEMENTS.has(local)) {
       skipped += 1;
       return;
     }
-    const kept = Object.values(attributes)
-      .filter((attribute) => isSafe(local, attribute))
-      .map(({ uri: from, local: name, value }) => [from === XLINK ? "xlink:href" : name, value]);
+    const kept = drawingAttributes(local, Object.values(attributes)).map(
+      ({ uri: from, local: name, value }) => [from === XLINK ? "xlink:href" : name, value],
+    );
     if (written.length === 0) {
       const box = local === "svg" ? viewBoxOf(attributes) : null;
       if (!box) throw new Error("The root is not an SVG with a size");
@@ -97,17 +112,19 @@ export function cleanSvg(source: string): CleanSvg | null {
       return;
     }
     if (local === "style") {
-      if (style && staysInside(style)) written.push(escaped(style));
+      if (style && !staysInside(style)) throw new ReachesOut();
+      written.push(escaped(style ?? ""));
       style = null;
     }
     written.push(`</${local}>`);
   });
   try {
     parser.write(source).close();
-  } catch {
-    return null;
+  } catch (error) {
+    return { problem: error instanceof ReachesOut ? "reaches_out" : "unreadable" };
   }
-  return size && { bytes: Buffer.from(written.join("")), ...(size as Omit<CleanSvg, "bytes">) };
+  if (!size) return { problem: "unreadable" };
+  return { bytes: Buffer.from(written.join("")), ...(size as Omit<CleanSvg, "bytes">) };
 }
 
 /** A parser turns a bare line break inside an attribute into a space. */

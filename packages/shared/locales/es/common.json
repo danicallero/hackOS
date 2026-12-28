@@ -186,6 +186,7 @@
   "apiError_file_too_large": "El archivo supera el límite de {maxMb} MB.",
   "apiError_brand_file_not_found": "La edición no tiene este archivo.",
   "apiError_brand_file_unsupported": "Este archivo no se puede usar. Sube una imagen PNG o SVG.",
+  "apiError_brand_file_reaches_out": "El SVG usa algo de fuera del archivo, o estilos que no se pueden comprobar. Expórtalo con todo dentro y los estilos en cada forma.",
   "apiError_brand_file_proportions": "La imagen tiene que tener las proporciones de {width} × {height}.",
   "apiError_brand_file_too_small": "La imagen es demasiado pequeña. Tiene que medir al menos {width} × {height} px.",
   "apiError_campaign_not_found": "Esta campaña ya no existe.",

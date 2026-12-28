@@ -58,7 +58,7 @@ export function registerBrandModule(app: FastifyInstance): void {
       schema: {
         params: slotParams,
         summary: "Upload or replace a brand file",
-        description: `Multipart upload of one \`file\`, a PNG or an SVG up to ${BRAND_FILE_MAX_MB} MB; its type comes from its bytes. It must have the proportions of the slot (400 \`brand_file_proportions\`), and a PNG also its size (400 \`brand_file_too_small\`), both with \`details.width\` and \`details.height\`. A PNG is stored without metadata and an SVG without scripts, links or anything loaded from outside it. Pieces made from now on use it; the ones already made do not change. Uploading the same file again changes nothing. A closed edition answers 409. Audited (H53). Requires brand:manage (#2138).`,
+        description: `Multipart upload of one \`file\`, a PNG or an SVG up to ${BRAND_FILE_MAX_MB} MB; its type comes from its bytes. It must have the proportions of the slot (400 \`brand_file_proportions\`), and a PNG also its size (400 \`brand_file_too_small\`), both with \`details.width\` and \`details.height\`. A PNG is stored without metadata and an SVG without scripts or links; one that loads something from outside it, or whose styles could, is refused (400 \`brand_file_reaches_out\`). Pieces made from now on use it; the ones already made do not change. Uploading the same file again changes nothing. A closed edition answers 409. Audited (H53). Requires brand:manage (#2138).`,
       },
     },
     async (req) => putBrandFile(req, req.userId as number, slotOf(req.params)),
