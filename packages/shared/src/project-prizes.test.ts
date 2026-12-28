@@ -1,5 +1,5 @@
+import { projectPrizes } from "@hackos/shared/project-prizes";
 import { describe, expect, it } from "vitest";
-import { projectPrizes } from "./project-prizes";
 
 const challenges = [{ id: 1 }, { id: 2 }, { id: 3 }];
 

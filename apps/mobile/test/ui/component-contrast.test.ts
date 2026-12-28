@@ -156,6 +156,17 @@ describe("what the check above can see (H55)", () => {
     expect(judge(text("colors.onBadge"))).toEqual([]);
   });
 
+  it("the table a hook of the file gives, even when it is named like the page's ink", () => {
+    const hook = (color: string) => `
+      function useTones() { const ink = useInk(); return { mark: ${color} }; }
+      function Mark() {
+        const ink = useTones();
+        return <View style={{ backgroundColor: colors.warningFill }}><Text style={{ color: ink.mark }} /></View>;
+      }`;
+    expect(judge(hook("colors.warningText"))).toHaveLength(1);
+    expect(judge(hook("colors.onBadge"))).toEqual([]);
+  });
+
   it("a symbol needs less than a text", () => {
     const fill = "<View style={{ backgroundColor: colors.accent }}>";
     expect(judge(`${fill}<Text style={{ color: colors.accentText }} /></View>`)).toHaveLength(1);
@@ -215,6 +226,7 @@ it("no new colour hides from the check (H55)", () => {
     "components/glass-icon-button.tsx": 3,
     "components/glass-view.tsx": 2,
     "components/header-actions.tsx": 3,
+    "components/help-desk/availability-timeline.tsx": 4,
     "components/help-desk/surface.tsx": 2,
     "components/kind-badged.tsx": 1,
     "components/native-ui.tsx": 8,
@@ -236,7 +248,7 @@ it("no new colour hides from the check (H55)", () => {
     "components/schedule-timeline.tsx": 2,
     "components/skeleton.tsx": 1,
     "components/swipe-action-row.tsx": 1,
-    "components/sync-queue-screen.tsx": 3,
+    "components/sync-queue-screen.tsx": 1,
     "components/top-edge-blur.tsx": 2,
     "components/upgrade-required-screen.tsx": 1,
     "components/winner-card.tsx": 1,
