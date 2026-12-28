@@ -365,21 +365,21 @@ function Account() {
                   label={t("accountBadge")}
                   value={me.badgeId ?? t("accountNoBadge")}
                   icon="key.card"
-                  iconColor={colors.warning}
+                  iconFill="warningFill"
                 />
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
                   label={t("accountShirtSize")}
                   value={me.shirtSize || t("accountNotSet")}
                   icon="tshirt"
-                  iconColor={colors.purple}
+                  iconFill="purpleFill"
                 />
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
                   label={t("accountFoodIntolerances")}
                   value={dietaryValue}
                   icon="fork.knife"
-                  iconColor={colors.success}
+                  iconFill="successFill"
                   onPress={canEditDietary ? () => router.push("/others/dietary") : undefined}
                 />
                 {/* #934, #935: always available, not tied to the event window. */}
@@ -421,7 +421,7 @@ function Account() {
                     <InfoRow
                       label={t("onboardingStepRsvp")}
                       icon="calendar.badge.checkmark"
-                      iconColor={colors.success}
+                      iconFill="successFill"
                       onPress={() => router.push("/others/rsvps")}
                     />
                   </>
@@ -435,7 +435,7 @@ function Account() {
                     <InfoRow
                       label={t("notificationsPreferences")}
                       icon="bell"
-                      iconColor={colors.destructive}
+                      iconFill="destructiveFill"
                       onPress={() => router.push("/others/notification-settings")}
                     />
                     <Animated.View
@@ -463,7 +463,7 @@ function Account() {
                     <InfoRow
                       label={t("accountStatistics")}
                       icon="chart.bar.xaxis"
-                      iconColor={colors.purple}
+                      iconFill="purpleFill"
                       onPress={() => router.push("/others/statistics")}
                     />
                   ) : null}
@@ -484,7 +484,7 @@ function Account() {
                 <InfoRow
                   label={t("storageTitle")}
                   icon="internaldrive.fill"
-                  iconColor={colors.iconTile}
+                  iconFill="neutralFill"
                   onPress={() => router.push("/others/storage")}
                 />
               </Section>
@@ -493,14 +493,14 @@ function Account() {
                 <InfoRow
                   label={t("accountLegalTitle")}
                   icon="doc.text"
-                  iconColor={colors.iconTile}
+                  iconFill="neutralFill"
                   onPress={() => router.push("/others/legal")}
                 />
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
                   label={t("accountDeleteSection")}
                   icon="trash"
-                  iconColor={colors.destructive}
+                  iconFill="destructiveFill"
                   onPress={() => router.push("/others/delete-account")}
                 />
               </Section>

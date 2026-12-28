@@ -1145,7 +1145,7 @@ function ScheduleRow({
           >
             <SymbolView
               name={reminderSymbol(reminderOn)}
-              tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
+              tintColor={reminderOn ? colors.accent : colors.secondaryLabel}
               size={19}
             />
           </PressableFeedback>
@@ -1153,7 +1153,7 @@ function ScheduleRow({
         {scannable ? (
           <SymbolView
             name="wave.3.right"
-            tintColor={colors.tertiaryLabel}
+            tintColor={colors.secondaryLabel}
             size={19}
             accessible={false}
           />

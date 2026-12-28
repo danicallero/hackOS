@@ -1,7 +1,6 @@
 import { projectCreationHold } from "@hackos/shared/event-dates";
 import { resolveRoom } from "@hackos/shared/localized-text";
-import { withReadAt } from "@hackos/shared/queue-ladder";
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { type Href, useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { useChallengeCompanies } from "@/components/challenge-rows";
@@ -41,6 +40,8 @@ import {
   winsOf,
 } from "@/lib/projects";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useEventDates } from "@/lib/use-event-dates";
+import { type MyQueue, useMyQueue } from "@/lib/use-my-queue";
 import { useQueueChanges } from "@/lib/use-queue-changes";
 import { useWaitClock } from "@/lib/use-wait-clock";
 import { colors, space } from "@/theme";
@@ -55,11 +56,7 @@ function useCreationHoldText(held: boolean): string | null {
   const { me } = useMeContext();
   // The dates describe the current edition only.
   const enabled = held && me?.edition?.isCurrent !== false;
-  const fetchEvent = useCallback(
-    () => apiFetch<Parameters<typeof projectCreationHold>[0]>("/api/public/event"),
-    [],
-  );
-  const { data, error, load } = useCachedApi("public:event-dates", fetchEvent, { enabled });
+  const { data, error, load } = useEventDates({ enabled });
   useEffect(() => {
     if (enabled) void load();
   }, [enabled, load]);
@@ -72,8 +69,22 @@ function useCreationHoldText(held: boolean): string | null {
   });
 }
 
+/** H38: during the judging, when the tab opens with My queue. */
+export function ProjectsBesideQueue() {
+  return <MyProjects queue={useMyQueue()} back="/(tabs)/queue" />;
+}
+
 /** H19-H21 */
-export function MyProjectsScreen() {
+export function MyProjects({
+  queue: entries,
+  back,
+  onCreating,
+}: {
+  queue: MyQueue;
+  /** Set when My queue is the page below, so nothing here opens it. */
+  back?: Href;
+  onCreating?: (creating: boolean) => void;
+}) {
   const navigation = useNavigation();
   const { t, language } = useLocale();
   const at = useWaitClock();
@@ -89,15 +100,9 @@ export function MyProjectsScreen() {
     () => apiFetch<{ invites: ProjectInvite[] }>("/api/me/projects/invites"),
     [],
   );
-  // Shares My queue's cache entry, so either screen warms the other offline.
-  const fetchQueue = useCallback(async () => {
-    const entries = await apiFetch<ProjectQueueEntry[]>("/api/queue/me");
-    return Array.isArray(entries) ? withReadAt(entries) : [];
-  }, []);
   const options = { enabled: me !== null, backgroundRevalidationMs: 0, cacheFirst: true };
   const mine = useCachedApi(`${cachePrefix}:projects`, fetchProjects, options);
   const invitations = useCachedApi(`${cachePrefix}:project-invites`, fetchInvites, options);
-  const entries = useCachedApi(`${cachePrefix}:queue`, fetchQueue, options);
   const loadMine = mine.load;
   const loadInvites = invitations.load;
   const loadQueue = entries.load;
@@ -131,7 +136,7 @@ export function MyProjectsScreen() {
     name: "projects-queue",
     userId: me?.id,
     // The projects decide whether "+" stands beside the queue button.
-    enabled: !mine.loading && !creating && hasOpenQueueEntry(queue),
+    enabled: !back && !mine.loading && !creating && hasOpenQueueEntry(queue),
     anchor: queueReveal.anchor,
     barItemLabel: t("projectQueue"),
   });
@@ -150,6 +155,7 @@ export function MyProjectsScreen() {
       for (const stop of stops) stop();
     };
   }, [navigation, putAway]);
+  useEffect(() => onCreating?.(creating), [creating, onCreating]);
   const openNew = useCallback(() => {
     putAway();
     setCreating(true);
@@ -181,11 +187,6 @@ export function MyProjectsScreen() {
         challengeTitle={project.challenges[0]?.title}
         files={project.files}
         sponsor={company}
-        badge={
-          project.submissionStatus === "submitted"
-            ? undefined
-            : { label: t(state.shortKey), tone: state.tone }
-        }
         won={won}
       />
     );
@@ -214,12 +215,20 @@ export function MyProjectsScreen() {
       ? wins.map((item) => item.challengeTitle)
       : project.challenges.filter((item) => !queued.has(item)).map((item) => item.title);
     const subtitle = titles?.filter(Boolean).join(", ") || undefined;
-    return { subtitle, leading, queues, state: t(state.key), won };
+    return {
+      subtitle,
+      leading,
+      queues,
+      state: t(state.key),
+      won,
+      draft: state.key === "projectDraft",
+    };
   }
   return (
     <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>
       <TitledPage
         title={t("projects")}
+        back={back}
         gap={space.xxl}
         onRefresh={load}
         actions={[
@@ -228,7 +237,7 @@ export function MyProjectsScreen() {
             label: t("gallery"),
             onPress: openGallery,
           },
-          {
+          !back && {
             icon: "list.number",
             label: t("projectQueue"),
             anchor: queueReveal.anchor,
@@ -278,6 +287,7 @@ export function MyProjectsScreen() {
                   leading={row.leading}
                   queues={row.queues}
                   label={row.state}
+                  draft={row.draft}
                   subtitleTone={row.won ? "gold" : undefined}
                   subtitle={row.subtitle}
                   onPress={() => router.push(`/projects/${project.id}`)}
@@ -290,16 +300,21 @@ export function MyProjectsScreen() {
       {canCreate ? (
         <NewProjectModal visible={creating} onClose={closeNew} onCreated={created} />
       ) : null}
-      <CoachMark
-        frame={queueHint.frame}
-        text={t("coachProjectsQueue")}
-        onDismiss={markSeen}
-        onTargetPress={openQueue}
-      />
-      <QueueReveal
-        reveal={queueReveal}
-        toolbar={glassAvailable ? { edge: "right", trailing: canCreate ? 56 : 0 } : undefined}
-      />
+      {back ? null : (
+        <>
+          <CoachMark
+            frame={queueHint.frame}
+            text={t("coachProjectsQueue")}
+            onDismiss={markSeen}
+            onTargetPress={openQueue}
+          />
+          <QueueReveal
+            queue={entries}
+            reveal={queueReveal}
+            toolbar={glassAvailable ? { edge: "right", trailing: canCreate ? 56 : 0 } : undefined}
+          />
+        </>
+      )}
     </View>
   );
 }

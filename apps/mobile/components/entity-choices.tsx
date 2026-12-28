@@ -229,7 +229,7 @@ export function EntityChoices({
                   {section.rows.length || loading ? <Separator /> : null}
                   <InfoRow
                     symbol="plus.circle"
-                    iconColor={colors.accent}
+                    symbolColor={colors.accent}
                     chevron={false}
                     label={add.title}
                     detail={add.detail}

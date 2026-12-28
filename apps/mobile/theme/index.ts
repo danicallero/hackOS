@@ -1,4 +1,4 @@
-export { colors, navigationCanvas } from "./colors";
+export { colors, type FillToken, navigationCanvas } from "./colors";
 export {
   CHROME_MAX_FONT_SIZE_MULTIPLIER,
   CHROME_MIN_FONT_SCALE,

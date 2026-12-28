@@ -8,8 +8,9 @@ import type { Queryable } from "../../db/pool.js";
 import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { hasEventAccess } from "../access/role.js";
+import { withInboxContext } from "./inbox-context.js";
 import { choosePromotionalMail } from "./promotional-consent.js";
-import { type EmailPayload, normalizeLanguage, renderEmailTemplate } from "./templates.js";
+import { type EmailPayload, normalizeLanguage, renderPushTemplate } from "./templates.js";
 
 /**
  * `notify` only inserts outbox rows after applying H51 preferences; the dispatcher sends them (H52,
@@ -150,16 +151,20 @@ function needsInboxRendering(payload: unknown): payload is EmailPayload & Record
   return typeof p.subject !== "string" && Boolean(p.template);
 }
 
+/** A template without a push text falls back to its email, whose first paragraph is "Hi Marta,". */
+const GREETING = /^(?:Hi|Hola|Ola)\b[^\n]*[,:]\n+/;
+
 /**
- * The inbox UI reads `payload.subject`/`body`, so a template-only payload is rendered up front.
+ * The inbox UI reads `payload.subject`/`body`, so a template-only payload is rendered up front, with
+ * the short text of the push: an email's greeting and links have no place in a list (H50).
  * Explicit text is kept.
  */
 function renderInboxPayload(
   payload: EmailPayload & Record<string, unknown>,
   rawLanguage: string | undefined,
 ): unknown {
-  const rendered = renderEmailTemplate(payload, normalizeLanguage(rawLanguage));
-  return { ...payload, subject: rendered.subject, body: rendered.text };
+  const { title, body } = renderPushTemplate(payload, normalizeLanguage(rawLanguage));
+  return { ...payload, subject: title, body: body.replace(GREETING, "") };
 }
 
 export async function notify(db: Queryable, opts: NotifyOptions): Promise<number[]> {
@@ -424,9 +429,9 @@ export async function listInboxNotifications(
   db: Queryable,
   userId: number,
   opts: { unreadOnly?: boolean; limit: number; offset: number },
-): Promise<{ items: InboxItem[]; total: number }> {
+) {
   const unreadClause = opts.unreadOnly ? "AND read_at IS NULL" : "";
-  const { rows } = await db.query(
+  const { rows } = await db.query<InboxItem>(
     `SELECT id, category, payload, status, sent_at, read_at, created_at
      FROM notification_outbox
      WHERE user_id = $1 AND channel = 'in_app' ${unreadClause}
@@ -439,7 +444,7 @@ export async function listInboxNotifications(
      WHERE user_id = $1 AND channel = 'in_app' ${unreadClause}`,
     [userId],
   );
-  return { items: rows, total: countRows[0].count };
+  return { items: await withInboxContext(db, rows), total: countRows[0].count as number };
 }
 
 export async function markNotificationRead(

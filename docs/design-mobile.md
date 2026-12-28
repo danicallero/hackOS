@@ -43,6 +43,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | A status, a queue stage | `StatusPill` (`native-ui`); `QueueStatus` (`queue-status`) for a queue stage, with its name and colour from `queueStatusName` and `queueStatusTone` (`lib/projects.ts`); `QueueCalledBanner` (`queue-called-banner`) for a called team (`test/queue-status-one-version.test.ts`) |
 | A person's face | `PersonAvatar` (`person-avatar`); overlapping, `AvatarStack` (`avatar-stack`) |
 | A company | `Logo` (`company-logo`), never a face or initials; several in one line, `CompanyStack` (`company-stack`); one that is only an example, `sampleLogo` (`sample-logo`) |
+| A picture with the kind of thing it announces | `KindBadged` (`kind-badged`): a small filled circle over its lower corner, parted by a cut |
 | Overlapping tiles | `OverlapStack` (`overlap-stack`), which cuts the gap out of each tile so whatever is behind shows through; never a ring in the page's colour. A logo stays clear of the part the next tile covers (`coveredBy`, `Logo`'s `clear`) |
 | People and companies in a list | `ProfileRows`, or `ProfileRow` for one (`profile-rows`); a row with controls of its own builds on `PageRowText` and `PERSON_PHOTO` |
 | Roles | `RolePill` |
@@ -84,7 +85,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   semantic colors on iOS and the same palette as fixed light/dark pairs on
   Android (never Material You, never a Material ripple). Use `secondaryLabel` for
   readable supporting text, `placeholder` for the text of an empty field or answer, and
-  `tertiaryLabel` only for marks and disabled content. Semantic labels adapt to Increase Contrast.
+  `tertiaryLabel` only for the disclosure chevron and disabled content: a symbol that says something,
+  such as a reminder that is off, takes `secondaryLabel`. Semantic labels adapt to Increase Contrast.
   iOS keeps Apple's own greys (#1948); on Android, where they are ours, `secondaryLabel` and
   `placeholder` hold 4.5:1 and `tertiaryLabel` 3:1.
 - **Greys on a wash (#2005).** A page with a wash takes `washSecondaryLabel`, `washTertiaryLabel`
@@ -93,6 +95,21 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `test/ui/page-wash-contrast.test.ts` paints every category wash, light and dark, and holds them
   at 4.5:1 (marks 3:1); `test/grey-text.test.ts` fails on a page grey over a wash and on text in
   the lightest grey.
+- **Contrast.** Text needs 4.5:1 with what is behind it; symbols and text from 24 pt (19 pt bold)
+  need 3:1. They are the minimums of [WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum)
+  (1.4.3 and [1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)), and
+  [Apple](https://developer.apple.com/design/human-interface-guidelines/accessibility) and
+  [Android](https://developer.android.com/guide/topics/ui/accessibility/apps) ask for the same.
+  Disabled controls, logos and the disclosure chevron are exempt, and iPhone's grey text is Apple's.
+  `test/ui/component-contrast.test.ts` reads every component, pairs each text and symbol with the
+  fill it is painted on, and measures it on both platforms in light and dark. It cannot follow a colour that
+  arrives from a prop or a function: those are counted by file, so a new one fails until it is
+  looked at. Take a token of `fixed-colors-contrast.test.ts` there, which holds the tokens themselves.
+  `ink` and `page` name the app's ink (`useInk()`) and nothing else: another set of colours under those names counts
+  as one it cannot follow.
+- **A white symbol on a colour.** `RowIcon` and `KindBadged` take a `FillToken` (`accentFill`,
+  `successFill`, `warningFill`, `destructiveFill`, `purpleFill`, `neutralFill`), the same in light
+  and dark. The base tones do not compile there: white on the system green or orange stops at 2.2:1.
 - **State and tint.**
   Text or icons on a tinted `…Surface` use the matching `on…Surface` token. State text on the
   plain page is `successText`, `warningText`, `destructiveText` or `interactiveText`, and a symbol
@@ -103,7 +120,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   A logo's plate stays white in dark: what stands in for the logo takes `onLogoPlate`, never a label
   color (`test/ui/logo-stand-in.test.tsx`).
   `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
-  `…Surface` goes in its list. Android tokens
+  `…Surface` or `…Fill` goes in its list, and the base tones hold 3:1 on the page. Android tokens
   resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in
   a module-scope `StyleSheet.create`, not by spreading an ink there. `useInk()` renders again when
   the scheme changes. A `useMemo` that reads one has the scheme among its dependencies, and a

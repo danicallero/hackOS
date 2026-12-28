@@ -12,12 +12,27 @@ The inbox (`components/alerts-screen.tsx`, presented as a modal sheet from
 the Schedule bell at `schedule/alerts`) pages past the initial 20 notifications on
 demand. The sheet is the activity creator's glass sheet (`glassSheetOptions` in `components/navigation.ts`, also used by
 the help desk pickers; the inbox passes `fullHeight`, one full-height stop so it is open or dismissed): on Liquid Glass the content paints no background, so the system material
-reaches the top of the screen and the rows sit on it; elsewhere the page colour backs it. Rows stay
-opaque so a swipe's actions never show through them. Rows are `SwipeActionRow`
-(`components/swipe-action-row.tsx`, shared with the entity picker's chosen rows): the action's colour grows
-with the drag so nothing is drawn at rest, one row stays open at a time, and both actions are VoiceOver
-custom actions. A row swipes left to delete (after native confirmation) and right to
-mark read/unread (`POST /api/me/notifications/:id/unread`). Under "unread only",
+reaches the top of the screen and the rows sit on it; elsewhere the page colour backs it.
+
+A row (`components/notification-row.tsx`) sits straight on the sheet, with no card and no separators:
+
+- **Who says it**, at the start: the person's face (`actor`), or Emilia when the event itself is speaking, in a pose for
+  each kind. A small badge says the kind (`notificationKind`, `lib/notification-item.ts`), parted by a cut
+  (`components/kind-badged.tsx`).
+- **The sentence**, with the names in it in semibold (`subjectParts`) and the date in grey right after it: the time for
+  today's, the day for the rest. The text below is grey too.
+- **What it is about**, at the end: the company's logo, or the activity's symbol on its colours when no single company
+  runs it. Nothing when there is neither.
+- A dot in the page's margin marks the unread ones, and the row's accessibility label starts by saying so.
+
+A tap opens what the notification is about (`notificationHref`): the help request, the activity, the invites or My
+queue. The sheet is dismissed first. What someone wrote (announcements, messages to a team, challenge alerts) and
+application decisions are read in place: three lines, and the whole text on a tap.
+
+Rows are `SwipeActionRow` (`components/swipe-action-row.tsx`, shared with the entity picker's chosen rows) and reach both
+edges of the sheet: the action's colour grows only where the row leaves, so nothing shows through it, one row stays
+open at a time, and both actions are VoiceOver custom actions. A row swipes left to delete (after native
+confirmation) and right to mark read/unread (`POST /api/me/notifications/:id/unread`). Under "unread only",
 a row that was opened or marked stays until the filter changes (H50). The sheet header
 has an inline centered title ("Notifications") on a transparent bar (`helpSheetOptions`,
 soft scroll edge), with close (X) alone on the left and the unread-only envelope-badge filter next
