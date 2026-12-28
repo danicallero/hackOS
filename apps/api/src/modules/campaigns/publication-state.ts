@@ -1,6 +1,7 @@
 import type {
   CampaignNetwork,
   CampaignPublication,
+  CampaignPublicationCorrection,
   CampaignPublicationStatus,
   CampaignPublishedContent,
 } from "@hackos/shared/campaigns";
@@ -40,12 +41,32 @@ interface PublicationRow extends AuthorRow {
   provider_reason: string | null;
   created_at: Date;
   finished_at: Date | null;
+  correction: CorrectionRow | null;
 }
+
+type CorrectionRow = Pick<
+  CampaignPublicationCorrection,
+  "id" | "text" | "title" | "isConfirmed" | "createdAt"
+> &
+  AuthorRow;
+
+/** Longer than the five calls to the network of one correction, of 15 s each. */
+export const CORRECTION_SECONDS = 90;
+
+const LAST_CORRECTION = `SELECT to_jsonb(last) AS correction FROM (
+    SELECT c.id, c.text, c.title, c.created_at AS "createdAt",
+           CASE WHEN c.is_confirmed IS NULL
+                 AND c.created_at > now() - interval '1 second' * ${CORRECTION_SECONDS}
+                THEN NULL ELSE c.is_confirmed IS TRUE END AS "isConfirmed",
+           ${AUTHOR_COLUMNS}
+      FROM campaign_publication_corrections c ${joinAuthor("c")}
+     WHERE c.publication_id = p.id ORDER BY c.id DESC LIMIT 1) last`;
 
 const SELECT_PUBLICATION = `SELECT p.id, p.delivery_id, p.revision, p.status, p.publish_at, p.time_zone,
     p.content, p.called_at, p.provider_post_id, p.url, p.error, p.provider_reason, p.created_at,
-    p.finished_at, ${AUTHOR_COLUMNS}
+    p.finished_at, ${AUTHOR_COLUMNS}, correction.correction
   FROM campaign_publications p ${joinAuthor("p")}
+  LEFT JOIN LATERAL (${LAST_CORRECTION}) correction ON true
   WHERE p.event_key = current_edition() AND p.delivery_id = $1`;
 
 function riskOf({ status, provider_post_id }: PublicationRow): CampaignPublication["risk"] {
@@ -59,6 +80,13 @@ const scheduleOf = ({ publish_at, time_zone }: Pick<PublicationRow, "publish_at"
 function publicContent({ called_at, content }: PublicationRow): CampaignPublication["content"] {
   if (!content || !called_at) return null;
   return { ...content, files: content.files.map(({ reference: _, ...file }) => file) };
+}
+
+function presentCorrection(row: CorrectionRow | null): CampaignPublicationCorrection | null {
+  if (!row) return null;
+  const { id, text, title, isConfirmed, createdAt } = row;
+  const at = new Date(createdAt).toISOString();
+  return { ...{ id, text, title, isConfirmed }, author: presentAuthor(row), createdAt: at };
 }
 
 function present(row: PublicationRow): CampaignPublication {
@@ -78,6 +106,7 @@ function present(row: PublicationRow): CampaignPublication {
     createdAt: row.created_at.toISOString(),
     sentAt: row.called_at?.toISOString() ?? null,
     finishedAt: row.finished_at?.toISOString() ?? null,
+    correction: presentCorrection(row.correction),
   };
 }
 

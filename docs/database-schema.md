@@ -548,6 +548,7 @@ erDiagram
   campaign_deliveries ||--o| campaign_sends : "is sent in"
   campaign_sends ||--o{ campaign_send_recipients : reaches
   campaign_deliveries ||--o{ campaign_publications : "is published in"
+  campaign_publications ||--o{ campaign_publication_corrections : "is corrected by"
 ```
 
 | Table | One row is | Written by |
@@ -569,6 +570,7 @@ erDiagram
 | `discord_accounts` | The Discord account of a person, proved by signing in there | campaigns |
 | `discord_given_roles` | A role that hackOS gave to a Discord account in an edition, or has to give | campaigns; a worker |
 | `campaign_publications` | One attempt to publish a post, with the exact content sent to the network | campaigns; a worker |
+| `campaign_publication_corrections` | A new text for a post that is already out, and whether the network confirmed it | campaigns |
 
 - **Editing an approved delivery takes the approval away.** `revision` counts the
   edits, and what goes out names the revision that was approved.

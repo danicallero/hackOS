@@ -1,10 +1,11 @@
 "use client";
 
-import type {
-  Campaign,
-  CampaignAuthor,
-  CampaignDeliveryDetail,
-  CampaignSchedule,
+import {
+  type Campaign,
+  type CampaignAuthor,
+  type CampaignDeliveryDetail,
+  type CampaignSchedule,
+  isCorrectable,
 } from "@hackos/shared/campaigns";
 import { approverName, DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
 import { authorName } from "@/lib/campaign-pieces";
@@ -80,7 +81,9 @@ function Canceled(props: NoticeProps) {
 
 function WentOut(props: NoticeProps) {
   const { wentOut } = DELIVERY_COPY[props.delivery.kind];
-  return <Closed {...props} title={wentOut} />;
+  const { publication } = props.delivery;
+  const title = publication && isCorrectable(publication) ? "campaignPostOnlyCorrect" : wentOut;
+  return <Closed {...props} title={title} />;
 }
 
 /** Nothing reopens it, so the way on is another one with its content. */

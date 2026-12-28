@@ -897,6 +897,7 @@ Request and response shapes are in `/documentation`.
 | `POST …/publications/:publicationId/reschedule` | `campaigns:send` | The publication with another `schedule`, or null for now. `author` becomes whoever moved it |
 | `POST …/publications/:publicationId/cancel` | `campaigns:send` | The canceled publication |
 | `POST …/publications/:publicationId/resolve` | `campaigns:send` | The publication in doubt, `published` or `failed` |
+| `POST …/publications/:publicationId/correct` | `campaigns:approve` and `campaigns:send` | The published post with its new `correction`. `text`, `title` in a forum, and `basedOn` |
 | `POST /api/campaigns/channels/webhook` | The provider's signature | 202 |
 
 | Reason (`details.code`) | Status | When |
@@ -950,6 +951,9 @@ Request and response shapes are in `/documentation`.
 | `campaign_publication_not_scheduled` | 409 | Rescheduling or canceling one that started or ended; `status` says how it is |
 | `campaign_publication_not_in_doubt` | 409 | Saying how one ended that is not `unknown`; `status` |
 | `campaign_publication_risk` | 409 | Saying that it was not published without accepting the current `risk` |
+| `campaign_publication_not_correctable` | 409 | Correcting a post that is not out, or of a network that does not allow it, or sending a title out of a forum |
+| `campaign_publication_corrected` | 409 | `basedOn` is not the last correction, or another one is being made |
+| `campaign_publication_gone` | 409 | Correcting a post that somebody deleted on the network |
 | `campaign_publication_missed`, `campaign_publication_unauthorized`, `campaign_publication_declared_failed`, `social_channel_disconnected`, `social_content_rejected`, `social_payment_required`, `social_rate_limited` | In `error` of a publication | It was too late / whoever chose its time cannot publish now / a person said that it was not published / what the provider or the network answered |
 | `social_provider_not_configured` | 503 | `details.variable` is not set |
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
@@ -1049,7 +1053,9 @@ replaces them: the entry of an approval is what says what was approved.
 
 Its publications are audited there too: `publication_requested`, `publication_rescheduled`,
 `publication_canceled` and `publication_resolved` by a person, and `publication_accepted`,
-`publication_published`, `publication_failed` and `publication_unknown` by the system. An entry keeps
+`publication_published`, `publication_failed` and `publication_unknown` by the system. A correction leaves two: `publication_correction_requested`
+before the network is asked, and then `publication_corrected`, `publication_correction_refused` or
+`publication_correction_unknown`. An entry keeps
 the id of the publication, the revision, the schedule and the reason, never the text or the provider's words.
 
 ## Closed editions

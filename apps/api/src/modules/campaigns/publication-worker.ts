@@ -35,8 +35,8 @@ import { type ChannelsNow, channelsNow } from "./social/channels.js";
 import { socialProvider } from "./social/index.js";
 import {
   CONFIGURATION_REASONS,
+  FAILURE_REASONS,
   type SentPost,
-  type SocialFailureCode,
   type SocialMediaType,
   type SocialPost,
   type SocialProvider,
@@ -201,13 +201,6 @@ async function call(
   await settle(claim, learned({ ...claim, calledAt: new Date() }, post));
 }
 
-const FAILURES: Record<SocialFailureCode, ErrorReason> = {
-  channel_disconnected: ERROR_REASONS.SOCIAL_CHANNEL_DISCONNECTED,
-  content_rejected: ERROR_REASONS.SOCIAL_CONTENT_REJECTED,
-  payment_required: ERROR_REASONS.SOCIAL_PAYMENT_REQUIRED,
-  rate_limited: ERROR_REASONS.SOCIAL_RATE_LIMITED,
-};
-
 /** The provider certainly has nothing, so the post waits like any scheduled one. */
 function waiting(claim: PublicationClaim, error: ErrorReason, retryAfter = 0): PublicationResult {
   const wait = Math.max(retryAfter, secondsSince(claim.publishAt) < 2 * MINUTE ? 30 : 2 * MINUTE);
@@ -235,9 +228,9 @@ function afterError(
     default:
       // With an id it is the network that refused it, after the provider had taken it.
       if (code === "rate_limited" && !providerPostId) {
-        return waiting(claim, FAILURES[code], retryAfterSeconds);
+        return waiting(claim, FAILURE_REASONS[code], retryAfterSeconds);
       }
-      return { ...failed(FAILURES[code]), reason, providerPostId };
+      return { ...failed(FAILURE_REASONS[code]), reason, providerPostId };
   }
 }
 
@@ -287,7 +280,7 @@ function learned(
 ): PublicationResult {
   if (failure) {
     const { code, reason } = failure;
-    return { ...failed(FAILURES[code]), reason, providerPostId };
+    return { ...failed(FAILURE_REASONS[code]), reason, providerPostId };
   }
   // A failure without a reason proves nothing, and what is published stays so until it fails.
   const isKnown = claim.status !== "published" && state !== "failed";
