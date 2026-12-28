@@ -1,6 +1,11 @@
 name: Set up Node.js workspace
 description: Install the repository-pinned Node.js, pnpm, and workspace dependencies.
 
+inputs:
+  filter:
+    description: pnpm --filter arguments for the workspaces the job uses. Empty installs them all.
+    default: ""
+
 runs:
   using: composite
   steps:
@@ -13,10 +18,16 @@ runs:
       uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
       with:
         node-version-file: .node-version
-        cache: pnpm
+        # Restoring the pnpm store takes as long as downloading it, and each pull request saves a
+        # copy of its own that pushes the rest out of the repository's cache.
+        package-manager-cache: false
 
+    # pnpm-workspace.yaml also asks for the binaries of developers' machines; a runner uses only its own.
     - name: Install dependencies
       shell: bash
+      env:
+        WORKSPACE_FILTER: ${{ inputs.filter }}
       run: |
+        platform="--os=linux --cpu=$(node -p process.arch) --libc=glibc"
         CI_PROGRESS_LABEL="Install dependencies" CI_PROGRESS_REMAINING="return to calling workflow" \
-          bash scripts/ci-progress.sh <(echo "pnpm install --frozen-lockfile")
+          bash scripts/ci-progress.sh <(echo "pnpm install --frozen-lockfile $platform $WORKSPACE_FILTER")

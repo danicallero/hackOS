@@ -135,6 +135,14 @@ comparisons. Keep real-clock tests where server TTL expiry is the behavior
 under test; replacing Valkey expiry with fake JavaScript time would remove the
 integration guarantee. Keep timeouts and coverage intact when tuning workers.
 
+## CI dependencies
+
+Each job installs the workspaces it uses (the `filter` of
+`.github/actions/setup-node-pnpm`; `lint` and `typecheck` install them all) and the
+binaries of the runner's own platform, although `pnpm-workspace.yaml` also lists
+those of developers' machines. The pnpm store is not cached: restoring it takes as
+long as downloading it, and every pull request would save a copy of almost 1 GB.
+
 ## CI image builds
 
 The pull-request `image build (api|web)` jobs (not required checks) only run when a

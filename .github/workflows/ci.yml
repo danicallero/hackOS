@@ -176,6 +176,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/api...
 
       - name: Wait for S3Mock
         env:
@@ -239,6 +241,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/api...
 
       - name: Check the migration upgrade path from the base branch
         env:
@@ -299,6 +303,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/web...
 
       - name: Run web unit tests
         env:
@@ -348,6 +354,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/web...
 
       - name: Resolve Playwright version
         id: playwright
@@ -482,6 +490,8 @@ jobs:
       - name: Set up workspace
         if: needs.changes.outputs.mobile != 'false'
         uses: ./.github/actions/setup-node-pnpm
+        with:
+          filter: --filter @hackos/mobile...
 
       - name: Run mobile unit tests
         if: needs.changes.outputs.mobile != 'false'
