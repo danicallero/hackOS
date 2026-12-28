@@ -89,7 +89,7 @@ describe("judging rooms per language", () => {
       [galician, "Aula B", "Andar 2"],
       [galician, "Aula B", "Andar 2"],
     ]);
-    expect(rows[0].payload.body).toContain("Sala B");
+    expect(rows[0].payload.subject).toContain("Sala B");
   });
 
   it("lists rooms in the translation review and saves an approval with audit", async () => {

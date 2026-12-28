@@ -82,6 +82,18 @@ describe("Unread inbox (H50)", () => {
     expect(subjects()).toEqual(["Lunch is ready"]);
   });
 
+  it("opens a message without its internal identifiers (H50)", async () => {
+    const user = userEvent.setup();
+    const sent = message(1, "Kickoff moved");
+    inbox.items = [
+      { ...sent, payload: { ...sent.payload, actorId: 57, challengeId: 58, place: "Hall" } },
+    ];
+    await render(true);
+    await act(async () => user.click(button("Kickoff moved")));
+    expect(container.textContent).toContain("Hall");
+    expect(container.textContent).not.toMatch(/57|58/);
+  });
+
   it("removes a deleted message at once", async () => {
     const user = userEvent.setup();
     await render(true);

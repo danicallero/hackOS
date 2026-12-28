@@ -33,11 +33,11 @@ export function SocialTile({ kind }: { kind: SocialKind }) {
     <Svg width={SOCIAL_TILE_SIZE} height={SOCIAL_TILE_SIZE} viewBox="0 0 30 30" accessible={false}>
       <Path
         d="M7,0H23A7,7,0,0,1,30,7V23A7,7,0,0,1,23,30H7A7,7,0,0,1,0,23V7A7,7,0,0,1,7,0Z"
-        fill={colors.iconTile as string}
+        fill={colors.neutralFill as string}
       />
       <Path
         d={PATHS[kind]}
-        fill={colors.onIconTile as string}
+        fill={colors.onBadge as string}
         transform="translate(6 6) scale(0.0703125)"
       />
     </Svg>

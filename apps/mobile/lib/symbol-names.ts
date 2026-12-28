@@ -73,6 +73,7 @@ export const ANDROID_SYMBOL_NAMES = {
   "door.left.hand.closed": "door_front",
   "door.left.hand.open": "meeting_room",
   envelope: "mail",
+  "bubble.left.fill": "chat_bubble",
   "envelope.badge": "mark_email_unread",
   "envelope.badge.fill": "mark_email_unread",
   ellipsis: "more_horiz",

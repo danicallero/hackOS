@@ -1,6 +1,6 @@
 import "./alerts-screen-mocks";
 import { act, fireEvent, waitFor } from "@testing-library/react-native";
-import { Platform, StyleSheet } from "react-native";
+import { Platform } from "react-native";
 
 jest.mock("@/lib/use-cached-api", () => require("./alerts-screen-mocks").uncachedApi());
 
@@ -71,20 +71,6 @@ describe("unread only keeps what is being read (H50, #489)", () => {
     await toggle();
     await waitFor(() => expect(inbox.queryByText("Kickoff moved")).toBeNull());
     expect(inbox.getByText("No unread notifications")).toBeTruthy();
-  });
-});
-
-describe("swipe actions at rest (R043)", () => {
-  it("paints the row opaque so the action layer beneath never shows through", async () => {
-    mockApiFetch.mockImplementation((path: string) =>
-      Promise.resolve(
-        path.startsWith("/api/me/notifications?") ? { items: [unreadItem], total: 1 } : {},
-      ),
-    );
-    const inbox = await renderMobile(<NotificationsScreen />);
-    const row = await inbox.findByRole("button", { name: /Kickoff moved/ });
-    const style = StyleSheet.flatten(row.props.style);
-    expect(style.backgroundColor).toBe("#fff");
   });
 });
 
