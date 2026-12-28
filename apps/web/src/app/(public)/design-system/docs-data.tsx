@@ -596,7 +596,6 @@ function RowActionsDemo({
                   value={person.name}
                   onSave={async (next) => {
                     update(person.id, { name: next ?? person.name });
-                    return true;
                   }}
                   onClose={() => setEditing(null)}
                 />

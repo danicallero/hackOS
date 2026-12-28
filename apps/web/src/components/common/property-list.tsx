@@ -233,13 +233,12 @@ function useImmediateSave<T>(
   const [pending, setPending] = useState(false);
   /** Throws, for an editor that shows the failure under its field. */
   async function commit(next: T) {
-    if (Object.is(next, value)) return true;
+    if (Object.is(next, value)) return;
     const previous = value;
     setPending(true);
     try {
       await onSave(next);
       savedToast(label, canUndo ? () => onSave(previous) : undefined);
-      return true;
     } finally {
       setPending(false);
     }
@@ -247,7 +246,8 @@ function useImmediateSave<T>(
   /** For a list or a switch, which has nowhere of its own to say it. */
   async function save(next: T) {
     try {
-      return await commit(next);
+      await commit(next);
+      return true;
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label);
       return false;
