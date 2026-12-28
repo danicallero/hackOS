@@ -13,7 +13,7 @@ const MAX_NAMED = 9;
 export function campaignRenderErrorText(error: unknown, t: Translate, fallback: string): string {
   if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_BRAND_MISSING) {
     const { slots = [] } = (error as ApiError).details as { slots?: string[] };
-    const known = slots.map(brandSlot).filter((slot) => slot !== null);
+    const known = slots.map((slot) => brandSlot(slot)).filter((slot) => slot !== null);
     if (known.length > 0 && known.length <= MAX_NAMED) {
       const names = known.map((slot) => brandSlotName(slot, t)).join(", ");
       return t("campaignBrandMissing", { names });
