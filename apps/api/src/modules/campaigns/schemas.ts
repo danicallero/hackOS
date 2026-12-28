@@ -18,7 +18,7 @@ import {
   CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
   CAMPAIGN_FORUM_MAX_TAGS,
   CAMPAIGN_MAX_MENTIONS,
-  CAMPAIGN_MENTION_KINDS,
+  CAMPAIGN_MENTIONS_OF_ALL,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
@@ -257,8 +257,13 @@ const thread = z
 
 const discordId = z.string().regex(/^\d{1,20}$/);
 
+const mention = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("all"), id: z.enum(CAMPAIGN_MENTIONS_OF_ALL) }).strict(),
+  z.object({ kind: z.enum(["role", "person"]), id: discordId }).strict(),
+]);
+
 const mentions = z
-  .array(z.object({ kind: z.enum(CAMPAIGN_MENTION_KINDS), id: discordId }).strict())
+  .array(mention)
   .max(CAMPAIGN_MAX_MENTIONS)
   .refine((all) => new Set(all.map(({ kind, id }) => `${kind} ${id}`)).size === all.length, {
     message: "Each one goes once",

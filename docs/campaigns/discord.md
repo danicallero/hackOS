@@ -71,20 +71,29 @@ stops the post with `tag_unavailable`, until a person takes the tag away.
 ## Who gets a notification
 
 `mentions` in the `post` of the delivery (column `mentions`, migration `1064_campaign_post_mentions.sql`): up to
-10 roles or people, each with its `kind`, its `id` and the name it had when it was chosen. They are named in
+10 roles or people, or `@everyone` and `@here`, each with its `kind`, its `id` and the name it had when it was chosen. They are named in
 a last line after the text, because Discord only notifies who is named, and that line counts towards the 2,000 characters.
 
 - **Roles.** Each channel of the list has in `roles` the ones that the bot can notify there: the ones that anybody
   can mention or, if the bot may mention everyone in that channel, all of them. The invitation asks for that permission.
   The role of everyone and the ones of other bots are never listed.
+- **Everyone.** `kind: "all"` with the id `everyone`, who can read the channel, or `here`, who is also online. Only
+  for something very urgent, and the page says so: publishing or scheduling the post asks for a confirmation of its
+  own. The channel has `canNotifyAll` when the bot has the permission "Mention @everyone, @here, and All Roles" there. When it
+  does not, the page says that it is missing.
 - **People.** `GET /api/campaigns/discord/people` finds them by how their username or their name in the server
   starts. Nothing of a search is stored. Only the id and the name of who is chosen are.
 
-A role or a person that cannot be notified answers 400 `campaign_mention_unknown`. If a role is deleted or closed to
-the bot later, `mention_unavailable` stops the post until somebody takes it away. Somebody who leaves the server
+Whoever cannot be notified answers 400 `campaign_mention_unknown`. If a role is deleted or the
+bot loses the permission later, `mention_unavailable` stops the post until somebody takes it away: without the
+permission Discord publishes the post all the same and notifies nobody (tried on 2026-12-27, in a channel and in a forum). Somebody who leaves the server
 does not stop it: nobody gets that notification.
 
-`@everyone` cannot be sent at all: `allowed_mentions` never allows it, and its role, whose id is the one of the server, is refused.
+`allowed_mentions` only allows `@everyone` and `@here` when one of them is chosen, and Discord cannot allow just one. So
+in that post the ones written in the text go out with an invisible character after the `@`, which leaves them without
+effect. It also goes inside a word or an address, because there Discord notifies too. In a link the `@` goes out as `%40` instead, which
+leads to the same page. The role of everyone, whose id is
+the one of the server, is refused.
 
 ## Correcting a message
 

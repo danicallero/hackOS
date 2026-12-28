@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { useFakeDiscord } from "./discord-fixtures.js";
+import { PERMISSIONS } from "./fake-discord.js";
 import { publicationWorld, work } from "./publication-fixtures.js";
 
 const getApp = useTestApp();
@@ -114,6 +115,19 @@ describe("correcting a post that is out (H53, #1420)", () => {
     );
     expect(rows).toMatchObject([{ actor_id: editor }]);
     expect(JSON.stringify(rows)).not.toContain("Doors");
+  });
+
+  it("keeps allowing everyone in a post that notified them", async () => {
+    fake.botPermissions |= PERMISSIONS.mentionEveryone;
+    const { correct } = await published({ mentions: [{ kind: "all", id: "everyone" }] });
+    const res = await correct({ text: "Leave the building, @here" });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(fake.messages).toMatchObject([
+      {
+        content: "Leave the building, @\u200bhere\n\n@everyone",
+        allowedMentions: { parse: ["everyone"], roles: [], users: [] },
+      },
+    ]);
   });
 
   it("changes the title and the text in a forum, also in a thread that was closed", async () => {

@@ -21,6 +21,7 @@ import { useCan } from "@/lib/session";
 import { CorrectPost } from "./correct-post";
 import { DeliveryApproval } from "./delivery-approval";
 import { DeliveryEditor, useReopening } from "./delivery-editor";
+import { OnlyUrgent } from "./only-urgent";
 import { PostContent } from "./post-content";
 import { PostFiles } from "./post-files";
 import { PostForm } from "./post-form";
@@ -122,7 +123,10 @@ export function PostEditor({
           {!readOnly && <PostForm draft={draft} problems={problems} />}
           {readOnly && post && (
             <PageSection prominent title={t("campaignPostContent")}>
-              <PostContent post={post} />
+              <div className="space-y-4">
+                <PostContent post={post} />
+                {delivery.status === "draft" && <OnlyUrgent mentions={post.mentions} />}
+              </div>
             </PageSection>
           )}
           <PostFiles

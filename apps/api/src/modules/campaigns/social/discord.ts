@@ -33,7 +33,8 @@ const visible = (text: string) =>
 function allowedMentions(mentions: PublishInput["mentions"] = []) {
   const idsOf = (wanted: "role" | "person") =>
     mentions.filter(({ kind }) => kind === wanted).map(({ id }) => id);
-  return { parse: [], roles: idsOf("role"), users: idsOf("person") };
+  const parse = mentions.some(({ kind }) => kind === "all") ? ["everyone"] : [];
+  return { parse, roles: idsOf("role"), users: idsOf("person") };
 }
 
 /** The names are neutral: ours may say what is about to be announced. */

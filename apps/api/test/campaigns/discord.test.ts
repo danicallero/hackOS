@@ -126,7 +126,7 @@ describe("who can be notified in Discord (#1420)", () => {
     (await getApp()).inject({ url: `/api/campaigns/discord/people?q=${q}`, headers: asUser(user) });
   const writer = () => createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_WRITE]);
 
-  it("offers the roles the bot can notify in each channel, never everyone", async () => {
+  it("offers the roles the bot can notify in each channel, and says if it can notify everyone", async () => {
     fake.addChannel({ name: "news" });
     const denied = PERMISSIONS.mentionEveryone.toString();
     fake.addChannel({
@@ -144,6 +144,7 @@ describe("who can be notified in Discord (#1420)", () => {
     const [news, quiet] = res.json().items;
     expect(news.roles).toMatchObject([{ name: "Mentor" }, { name: "Hacker" }, { name: "Admin" }]);
     expect(quiet.roles).toEqual([{ id: "701", name: "Hacker" }]);
+    expect([news.canNotifyAll, quiet.canNotifyAll]).toEqual([true, false]);
   });
 
   it("finds people by username or by their name in the server, without the bots", async () => {

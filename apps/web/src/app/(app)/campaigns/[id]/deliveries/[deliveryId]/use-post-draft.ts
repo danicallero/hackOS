@@ -1,11 +1,12 @@
 "use client";
 
-import type {
-  CampaignAsset,
-  CampaignChannel,
-  CampaignDeliveryDetail,
-  CampaignPost,
-  CampaignThread,
+import {
+  type CampaignAsset,
+  type CampaignChannel,
+  type CampaignDeliveryDetail,
+  type CampaignPost,
+  type CampaignThread,
+  canNotify,
 } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import {
@@ -39,7 +40,7 @@ export function usePostDraft(latest: CampaignDeliveryDetail) {
     changes: (onto: CampaignDeliveryDetail) => postChanges(postContentOf(onto), over(onto)),
     /**
      * Keeps the text and the title, which are what takes the longest to write, and who is notified,
-     * except the roles that the channel cannot notify.
+     * except the ones that the channel cannot notify.
      */
     postOn: (
       {
@@ -47,8 +48,8 @@ export function usePostDraft(latest: CampaignDeliveryDetail) {
         network,
         name,
         forum,
-        roles = [],
-      }: CampaignPost["channel"] & Pick<CampaignChannel, "forum" | "roles">,
+        ...reach
+      }: CampaignPost["channel"] & Pick<CampaignChannel, "forum" | "roles" | "canNotifyAll">,
       language: Language,
     ) =>
       change(({ post }) => {
@@ -59,10 +60,7 @@ export function usePostDraft(latest: CampaignDeliveryDetail) {
         const channel = { id, network, name };
         const mentions =
           network === "discord"
-            ? post?.mentions?.filter(
-                (mention) =>
-                  mention.kind === "person" || roles.some((role) => role.id === mention.id),
-              )
+            ? post?.mentions?.filter((mention) => canNotify(reach, mention))
             : undefined;
         return { post: { language, text: "", ...post, channel, placement, thread, mentions } };
       }),

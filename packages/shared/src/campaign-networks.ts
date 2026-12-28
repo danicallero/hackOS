@@ -255,9 +255,23 @@ export function campaignTextLength(network: CampaignNetwork, text: string): numb
 }
 
 const MENTION: Record<CampaignMention["kind"], (id: string) => string> = {
+  all: (id) => `@${id}`,
   role: (id) => `<@&${id}>`,
   person: (id) => `<@${id}>`,
 };
+
+/**
+ * Allowing one of these allows both, wherever they are in the message and even inside a word. The
+ * invisible character after the @ leaves the ones of the text without effect.
+ */
+const WRITTEN_FOR_ALL = /@(?=everyone|here)/g;
+const LINK = /(https?:\/\/[^\s<>/?#]+)([/?#][^\s<>]*)/gi;
+
+/** That character would break a link, where the @ can be written as %40 and lead to the same page. */
+const withoutEffect = (text: string) =>
+  text
+    .replace(LINK, (_link, site, rest) => site + rest.replace(WRITTEN_FOR_ALL, "%40"))
+    .replace(WRITTEN_FOR_ALL, "@\u200b");
 
 /** The text as it goes out: Discord only notifies who is named in it. */
 export function campaignSentText({
@@ -268,7 +282,9 @@ export function campaignSentText({
   mentions?: readonly Pick<CampaignMention, "kind" | "id">[];
 }): string {
   const named = mentions.map(({ kind, id }) => MENTION[kind](id)).join(" ");
-  return [text, named].filter(Boolean).join("\n\n");
+  const notifiesAll = mentions.some(({ kind }) => kind === "all");
+  const written = notifiesAll ? withoutEffect(text) : text;
+  return [written, named].filter(Boolean).join("\n\n");
 }
 
 export interface CampaignPostFile

@@ -336,6 +336,32 @@ describe("writing a social post (#1420)", () => {
     });
   });
 
+  it("offers to notify everybody as something urgent, and says when the bot may not", async () => {
+    const other = { ...connected(DISCORD), id: "302", name: "#team", canNotifyAll: false };
+    stored.channels = {
+      items: [{ ...connected(DISCORD), canNotifyAll: true }, other],
+      unavailable: [],
+    };
+    stored.delivery = social({
+      post: { channel: DISCORD, placement: "feed", language: "en", text: "Doors open" },
+    });
+    await open();
+    hides("campaignPostCannotNotifyAll");
+    await choose("combobox", /campaignPostMentions/);
+    await choose("option", /^@everyone/);
+    await kit.person.user.keyboard("{Escape}");
+    shows("campaignPostOnlyUrgent_everyone");
+    await save();
+    const post = { channelId: "300", placement: "feed", language: "en", text: "Doors open" };
+    expect(patch).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      post: { ...post, mentions: [{ kind: "all", id: "everyone" }] },
+    });
+    await pickChannel("Discord: #team");
+    hides("campaignPostOnlyUrgent_everyone");
+    shows("campaignPostCannotNotifyAll");
+  });
+
   it("forgets the roles that another channel cannot notify, and says when one is gone", async () => {
     const mentions = [
       { kind: "role" as const, id: "701", name: "Hacker" },
@@ -435,6 +461,25 @@ describe("publishing a post (H53, #1420)", () => {
     shows(/^campaignSendStartedBy/);
     noButton("campaignPublishReview");
     noButton("edit");
+  });
+
+  it("asks to confirm that it is urgent before notifying everybody", async () => {
+    const mentions = [{ kind: "all" as const, id: "here", name: "here" }];
+    stored.delivery = approvedPost({
+      post: { channel: DISCORD, placement: "feed", language: "en", text: "Doors open", mentions },
+    });
+    answerPost = () => attempt({ status: "scheduled" });
+    await open();
+    await press("campaignPublishReview");
+    expect(dialog().textContent).toContain("campaignPostOnlyUrgent_here");
+    const publish = () => getByRole(dialog(), "button", { name: "campaignPublishOn Discord" });
+    expect((publish() as HTMLButtonElement).disabled).toBe(true);
+    await choose("checkbox", "campaignPostIsUrgent");
+    await pressInDialog("campaignPublishOn Discord");
+    expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5/publications", {
+      revision: 4,
+      schedule: null,
+    });
   });
 
   it("keeps the review open when the provider is not set up", async () => {

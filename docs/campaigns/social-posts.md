@@ -54,7 +54,7 @@ channel is not checked and the approval goes ahead: the approval is about the co
 | `alt_text_not_supported` | On a video, or in a story, where nobody would get it |
 | `title_missing`, `too_many_tags` | A post in a forum without a title / with more than 5 tags |
 | `tag_missing`, `tag_unavailable` | The forum asks for a tag / no longer has one of the chosen ones. Only the API knows them, from the list of channels |
-| `mention_unavailable` | The channel cannot notify one of the chosen roles any more. Also only the API knows it |
+| `mention_unavailable` | The channel cannot notify one of the chosen roles, or everyone, any more. Also only the API knows it |
 
 X counts in its own way: a link is 23, an emoji 2 and most of the rest 1. `campaignTextLength`
 does the same, and never says less than X. An account with X Premium could write more; the limit
