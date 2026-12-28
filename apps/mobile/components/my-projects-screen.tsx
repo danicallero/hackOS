@@ -181,11 +181,6 @@ export function MyProjectsScreen() {
         challengeTitle={project.challenges[0]?.title}
         files={project.files}
         sponsor={company}
-        badge={
-          project.submissionStatus === "submitted"
-            ? undefined
-            : { label: t(state.shortKey), tone: state.tone }
-        }
         won={won}
       />
     );
@@ -214,7 +209,14 @@ export function MyProjectsScreen() {
       ? wins.map((item) => item.challengeTitle)
       : project.challenges.filter((item) => !queued.has(item)).map((item) => item.title);
     const subtitle = titles?.filter(Boolean).join(", ") || undefined;
-    return { subtitle, leading, queues, state: t(state.key), won };
+    return {
+      subtitle,
+      leading,
+      queues,
+      state: t(state.key),
+      won,
+      draft: state.key === "projectDraft",
+    };
   }
   return (
     <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -278,6 +280,7 @@ export function MyProjectsScreen() {
                   leading={row.leading}
                   queues={row.queues}
                   label={row.state}
+                  draft={row.draft}
                   subtitleTone={row.won ? "gold" : undefined}
                   subtitle={row.subtitle}
                   onPress={() => router.push(`/projects/${project.id}`)}

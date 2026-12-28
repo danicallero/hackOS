@@ -1,8 +1,8 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
-import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import {
   compareQueueEntries,
+  firstCalled,
   QUEUE_CARD_STEPS,
   type QueueEntry,
   type QueueStep,
@@ -13,13 +13,12 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { EmptyArt } from "@/components/empty-art";
 import { GlassIconButton } from "@/components/glass-icon-button";
-import { EmptyState } from "@/components/native-ui";
+import { EmptyState, Separator } from "@/components/native-ui";
 import { RowList } from "@/components/page-section";
 import { QueueNotificationsNotice } from "@/components/queue-notifications-notice";
-import { HiddenPlacesNote } from "@/components/queue-place";
-import { QueueRow, QueueRowsSkeleton } from "@/components/queue-row";
+import { QueueNow } from "@/components/queue-now";
+import { QUEUE_ROW_INSET, QueueRow, QueueRowsSkeleton } from "@/components/queue-row";
 import { QueueTutorial } from "@/components/queue-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { type RevealController, RevealOverlay } from "@/components/reveal-overlay";
@@ -32,6 +31,7 @@ import { subscribeToCategory } from "@/lib/notification-events";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
+import { useWaitClock } from "@/lib/use-wait-clock";
 import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -54,6 +54,12 @@ function without(set: Set<number>, id: number | undefined) {
   return next;
 }
 
+function soonest(items: QueueItem[], now: number) {
+  const waiting = items.filter(({ step }) => step === "waiting").map(({ entry }) => entry);
+  const entry = firstCalled(waiting, now);
+  return items.find((item) => item.entry === entry);
+}
+
 /** H29, H30, H31, H38 */
 export default function QueueScreen({
   contentTopInset,
@@ -71,6 +77,7 @@ export default function QueueScreen({
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const insets = useSafeAreaInsets();
+  const { now } = useWaitClock();
   const [precalled, setPrecalled] = useState<Set<number>>(new Set());
   const [enterNotified, setEnterNotified] = useState<Set<number>>(new Set());
   const [tutorialVisible, setTutorialVisible] = useState(false);
@@ -155,10 +162,17 @@ export default function QueueScreen({
         .sort(compareQueueEntries),
     [data, precalled, enterNotified, language],
   );
-  const cards = items.filter(({ step }) => QUEUE_CARD_STEPS.includes(step));
-  const rows = items.filter(({ step }) => !QUEUE_CARD_STEPS.includes(step));
+  const first = items[0];
+  // At a room the words above say all there is to know of that queue, so it leaves the list.
+  const atRoom = first !== undefined && QUEUE_CARD_STEPS.includes(first.step);
+  const next = first?.step === "waiting" ? soonest(items, now) : first;
+  const rows = atRoom ? items.slice(1) : items;
+  const showProject = new Set(items.map(({ entry }) => entry.repoId)).size > 1;
+  const about =
+    next && items.length > 1 && !next.entry.hidden
+      ? [next.entry.challengeTitle, showProject && next.entry.repoName].filter(Boolean).join(", ")
+      : undefined;
 
-  const hidden = rows.find(({ entry }) => entry.hidden)?.entry.hidden;
   const waiting = items.some(({ step }) => step === "waiting" || step === "getReady");
   const empty = data !== null && data.length === 0;
   return (
@@ -193,25 +207,25 @@ export default function QueueScreen({
           <RequestFeedback error={error} onRetry={() => void load()} />
         ) : null}
         {empty ? <EmptyState icon="list.number" art="queue" title={t("queueEmptyTitle")} /> : null}
-        {items[0] ? (
-          <View style={{ alignItems: "center" }}>
-            <EmptyArt kind={QUEUE_ART[items[0].step]} />
+        {next ? (
+          <View>
+            <QueueNow entry={next.entry} step={next.step} about={about} />
+            {rows.length > 0 ? (
+              <>
+                <Separator inset={0} />
+                <RowList inset={QUEUE_ROW_INSET}>
+                  {rows.map(({ entry, step }) => (
+                    <QueueRow
+                      key={entry.entryId}
+                      item={entry}
+                      step={step}
+                      showProject={showProject}
+                    />
+                  ))}
+                </RowList>
+              </>
+            ) : null}
           </View>
-        ) : null}
-        {hidden ? <HiddenPlacesNote hidden={hidden} /> : null}
-        {cards.length > 0 ? (
-          <View style={{ gap: space.md }}>
-            {cards.map(({ entry, step }) => (
-              <QueueRow key={entry.entryId} item={entry} step={step} />
-            ))}
-          </View>
-        ) : null}
-        {rows.length > 0 ? (
-          <RowList>
-            {rows.map(({ entry, step }) => (
-              <QueueRow key={entry.entryId} item={entry} step={step} />
-            ))}
-          </RowList>
         ) : null}
       </ScrollView>
       <TopEdgeBlur strong painted height={contentTopInset + space.lg} />

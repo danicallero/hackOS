@@ -99,21 +99,23 @@ catalog deletion. See [question-owned libraries](../form-libraries.md).
 ## Project rows, coach mark and detail title
 
 A project row is a 72pt thumb (photo,
-else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh)
-with a `Draft` capsule straddling its bottom edge while unsent (a
-sibling of the clipped picture, with a 3pt page-colour ring), then the name.
+else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh), then the name, with
+`Draft` in the warning colour under it while unsent. A sent project says nothing: it is the expected state.
 Each open queue is one line (`QueuePlaceLine`, `components/queue-place.tsx`, H38): the
-place, the challenge it is for, and the time left at the end. Only the next team and a called one stand in a
-capsule (full ink, or the colour of the step, naming the door or room); any other place is text. The
-challenges without a queue share the last line. The detail screen's challenge rows show the same
-place as a 44pt tile (`QueuePlaceTile`) and join `/api/queue/me` by challenge id.
+place, the challenge it is for, and the time left at the end. A called one has a door instead of the
+place and its room at the end, in the colour of the step. The challenges without a queue share the last
+line, and every challenge of a row starts at the same column. The detail screen's challenge rows show
+the same place as a figure (`QueuePlaceFigure`) and join `/api/queue/me` by challenge id.
+
+The place is an ordinal, `4th` or `4.º` (`@hackos/shared/ordinal`), so no caption has to explain the number;
+its ending is small and grey, and nothing is drawn around it.
 
 A published winner (H60) is gold everywhere (`StateTone` `gold`), the same gold for every prize, and no
 screen tells the place, not even to a screen reader or by the order: winners keep the order of the
 gallery, and prizes the order of the project's challenges (`winsOf`). There is one badge
 (`components/winner-medal.tsx`), the same in light and dark: `WinnerBadge` with its word, or
 `WinnerMedal`, only the mark, where the word does not fit. A winner's thumb wears a gold frame and the
-medal instead of the capsule, its line names the challenges it won, and its page opens with one plaque
+medal, its line names the challenges it won, and its page opens with one plaque
 per challenge (`WinnerPlaques`). The gallery starts with the `WinnerCard` shelf. Light crosses the gold
 once as it appears, never with Reduce Motion.
 
@@ -192,19 +194,23 @@ a row closes the overlay first.
 
 #### Rows and states
 
-`components/my-queue-screen.tsx` draws one `QueueRow` (`components/queue-row.tsx`)
-per project and challenge, sorted by the ladder below, then by position. A step at the room
-(Your turn, Go to the door, Presenting) is one card on the neutral page, first in the list: the
-room in `type.title` with its floor under it, the state at the top right (a capsule for Get ready, Go to the door and Your turn; text otherwise), one short
-instruction line with a symbol ("Wait outside. Do not enter yet.", "Enter now"), then the
-challenge (`headline`, who is calling) and the project (`caption`), each clamped to two lines.
-Only the capsule's symbol breathes on the two door steps (static under Reduce Motion). The rest are hairline rows
-(`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
-figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
-caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
-secondary) with the state at the row's top right, the "Wait ~24 min, around 17:40" line ([how it is written](../queue-groups.md#ordering)) under them in the text column, the
-Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
-"Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
+The page opens with what the team should do now (`QueueNow`, `components/queue-now.tsx`): one sentence in
+`type.title`, the place and the instruction under it, and Emilia beside them. It speaks of the most urgent
+queue by the ladder below or, when all of them wait, of the one that calls first (`firstCalled`), whatever
+its place. While waiting the sentence is when the team will be called ("We’ll call you around 17:40"),
+"very soon" under five minutes, and no time without an estimate; from the call on it is the room ("Go to
+Main Hall"). With several queues a line over it says which one it means. While the places are hidden, the
+sentence is when they will be shown. Nothing is drawn around it, and at the accessibility text sizes she
+goes under the words.
+
+Below, one `QueueRow` (`components/queue-row.tsx`) per project and challenge, sorted by the ladder, then by
+position, with hairlines between them: the place (`QueuePlaceFigure`: `type.title2`, one line, a size fixed per digit
+count that never shrinks to fit) on the line of the challenge (`headline`), the wait at the right
+([how it is written](../queue-groups.md#ordering)), and under the challenge the rooms it could present in
+("You present in 2.4", "Possible rooms: 2.0, 2.1, 2.4"). The project is named only for a person with queues of
+several. The queue the page opens with leaves the list once it is at a room, since the sentence says all there
+is to know; a second one called stays, with a door and its room. A done row recedes behind a tick. The
+row shows no state in words: the screen reader hears it. Loading shows skeleton
 rows with the row's geometry; a successful empty read shows the empty state.
 
 While a team waits and this phone's notifications are off, one line above says so
@@ -216,8 +222,7 @@ have no switch of their own to turn off.
 #### Queue ladder
 
 The ladder lives in `@hackos/shared/queue-ladder` (`queueStepOf`), shared with web, and maps every `queue_status`
-to exactly one step, with the same name, symbol and colour in the list, the accessibility label
-and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
+to exactly one step, with the same name in the accessibility label and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
 `user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
 the room, do not enter), Your turn (`called` after the `user.notification` push of type
 `notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Presented (`completed`,
@@ -236,11 +241,11 @@ possible rooms numbered by `QueueMark` and explained in a note below: the estima
 until the team must go up to the door, not until it presents, since the door can add 5 to 10
 minutes; an average that changes with each room's pace; one room means that room, several mean
 any of them), Get ready (soon, not necessarily next: get together and prepare the demo), Go to the
-door (the real card; wait outside, maybe with other teams; do not knock or enter, keep quiet;
+door (the real sentence; wait outside, maybe with other teams; do not knock or enter, keep quiet;
 several teams can wait at one door, and a team waiting at one is not called into another
 challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
-push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample
-data from `sampleQueueEntry`; a test asserts it renders each ladder step. The tutorial does not
+push or when someone from the room calls). Every mockup is the very same `QueueRow` or `QueueNow` with sample
+data from `sampleQueueEntry`; a test asserts they are drawn for each ladder step. The tutorial does not
 change the queue state machine.
 
 ## The state of a sent project

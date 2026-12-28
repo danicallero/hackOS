@@ -3,6 +3,7 @@ import type { QueueEntry, QueueRoom, QueueStep } from "@hackos/shared/queue-ladd
 import { Text, View } from "react-native";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { PagedTutorial, type TutorialStep } from "@/components/paged-tutorial";
+import { QueueNow } from "@/components/queue-now";
 import { QueueMark, type QueueMarks, QueueRow } from "@/components/queue-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -144,6 +145,21 @@ function StepGuidance({ step }: { step: TourStep }) {
   );
 }
 
+/** What the screen shows in that step, without the drawing that already heads the page. */
+function StepExample({ step }: { step: TourStep }) {
+  if (step === "present") return <PresentMockup />;
+  const entry = sampleQueueEntry(step);
+  if (step === "waiting" || step === "getReady")
+    return (
+      <QueueRow item={entry} step={step} marks={step === "waiting" ? WAITING_MARKS : undefined} />
+    );
+  return (
+    <View style={{ paddingVertical: space.lg }}>
+      <QueueNow entry={entry} step={step} drawing={false} />
+    </View>
+  );
+}
+
 /** H38 */
 export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
   const { t } = useLocale();
@@ -154,18 +170,8 @@ export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDism
       art: step === "present" ? "ship" : QUEUE_ART[step],
       title: t(COPY[step].title),
       body: t(COPY[step].body),
-      grounded: step === "waiting" || step === "getReady",
-      example:
-        step === "present" ? (
-          <PresentMockup />
-        ) : (
-          <QueueRow
-            item={sampleQueueEntry(step)}
-            step={step}
-            hideHint={step === "getReady"}
-            marks={step === "waiting" ? WAITING_MARKS : undefined}
-          />
-        ),
+      grounded: step !== "present",
+      example: <StepExample step={step} />,
       after: <StepGuidance step={step} />,
     }),
   );

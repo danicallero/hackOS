@@ -440,9 +440,10 @@ it("shows several projects as compact rows with the state and what needs action 
     return Promise.resolve([]);
   });
   await renderMobile(<MyProjectsScreen />);
-  expect(await screen.findByText(/queueStatusCalled/)).toBeTruthy();
-  expect(screen.getByText("projectShortDraft")).toBeTruthy();
-  expect(screen.queryByText("projectShortSent")).toBeNull();
+  expect(await screen.findByRole("button", { name: /queueStatusCalled/ })).toBeTruthy();
+  expect(screen.getByText("3rd")).toBeTruthy();
+  expect(screen.getByText("projectDraft")).toBeTruthy();
+  expect(screen.queryByText("projectSubmitted")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: /^Lander/ }));
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
 });
@@ -1669,7 +1670,7 @@ it("lists only the challenges until the judging starts, with one note under them
   expect(screen.queryByText("queueStatusWaiting")).toBeNull();
   await before.unmount();
   await open({ hidden: null, position: 4 });
-  expect(await screen.findAllByText("4")).toHaveLength(2);
+  expect(await screen.findAllByText("4th")).toHaveLength(2);
   expect(screen.queryByTestId("queue-hidden")).toBeNull();
 });
 
@@ -1731,21 +1732,16 @@ it("names the door a called challenge waits at, from the queue entries (H29)", a
   expect(await screen.findByText("queueStatusCalled, 2.4")).toBeTruthy();
 });
 
-it("hangs the state capsule from a wrapper that does not clip, outside the clipped picture (R042)", async () => {
-  const { ProjectThumb } = require("@/components/project-ui");
-  const { StyleSheet } = require("react-native");
-  type TestNode = { parent: TestNode | null; children: TestNode[]; props: { style?: unknown } };
-  const styleOf = (node: TestNode | null) => StyleSheet.flatten(node?.props?.style) ?? {};
-  const view = await renderMobile(
-    <ProjectThumb name="Atlas" badge={{ label: "Sent", tone: "success" }} />,
+it("writes that a project is a draft under its name (H20)", async () => {
+  const { ProjectRow } = require("@/components/project-ui");
+  const row = (draft: boolean) => (
+    <ProjectRow name="Atlas" label="Draft" draft={draft} queues={[]} onPress={() => {}} />
   );
-  let node = view.getByText("Sent").parent as unknown as TestNode | null;
-  while (node && !(styleOf(node).position === "absolute" && styleOf(node).bottom < 0))
-    node = node.parent;
-  const wrapper = node?.parent ?? null;
-  expect(wrapper).toBeTruthy();
-  expect(styleOf(wrapper).overflow).not.toBe("hidden");
-  expect(wrapper?.children.some((child) => styleOf(child).overflow === "hidden")).toBe(true);
+  const view = await renderMobile(row(true));
+  expect(view.getByText("Draft")).toBeTruthy();
+  await view.rerender(row(false));
+  expect(view.queryByText("Draft")).toBeNull();
+  expect(view.getByRole("button").props.accessibilityLabel).toBe("Atlas, Draft");
 });
 
 it("puts each place beside the challenge it is for, with the time left (H38)", async () => {
@@ -1775,8 +1771,9 @@ it("puts each place beside the challenge it is for, with the time left (H38)", a
       onPress={() => {}}
     />,
   );
-  for (const text of ["FOSS", "2.4", "Space", "2", "queueEtaMinutes"])
+  for (const text of ["FOSS", "Space", "2nd", "queueEtaMinutes"])
     expect(view.getByText(text).props.numberOfLines).toBe(1);
+  expect(view.getByText("2.4")).toBeTruthy();
   expect(view.getByRole("button").props.accessibilityLabel).toBe(
     "Atlas, Next, FOSS, Door 2.4, Space, Position 2, ~20 min",
   );

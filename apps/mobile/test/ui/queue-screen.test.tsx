@@ -22,15 +22,25 @@ jest.mock("expo-router/stack", () => ({
   Stack: { Screen: () => null, Toolbar: Object.assign(() => null, { Button: () => null }) },
 }));
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
-const mockRowProps: { step: string; item: unknown }[] = [];
+const mockDrawn: { step: string; item: unknown }[] = [];
 jest.mock("@/components/queue-row", () => {
   const actual = jest.requireActual("@/components/queue-row");
   const { createElement } = jest.requireActual("react");
   return {
     ...actual,
     QueueRow: (props: { step: string; item: unknown }) => {
-      mockRowProps.push(props);
+      mockDrawn.push(props);
       return createElement(actual.QueueRow, props);
+    },
+  };
+});
+jest.mock("@/components/queue-now", () => {
+  const actual = jest.requireActual("@/components/queue-now");
+  const { createElement } = jest.requireActual("react");
+  return {
+    QueueNow: (props: { step: string; entry: unknown }) => {
+      mockDrawn.push({ step: props.step, item: props.entry });
+      return createElement(actual.QueueNow, props);
     },
   };
 });
@@ -104,15 +114,41 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(screen.getByText("Present to the judges")).toBeTruthy();
   });
 
-  it("leads with the position, the project and its challenge, and labels the wait an estimate", async () => {
+  it("says when the team is called, then its place and the wait on the queue's own row", async () => {
     mockData = [entry(3, "waiting")];
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(screen.getByText("3")).toBeTruthy();
-    expect(screen.getByText("Project 3")).toBeTruthy();
+    expect(screen.getByText(/^We’ll call you around \d\d?:\d[05]( [AP]M)?$/)).toBeTruthy();
+    expect(screen.getByText("No need to wait by the door.")).toBeTruthy();
+    expect(screen.getByText("3rd")).toBeTruthy();
     expect(screen.getByText("Challenge 3")).toBeTruthy();
-    expect(screen.getByText(/^Wait ~30 min, around \d\d:\d[05]/)).toBeTruthy();
-    expect(screen.getByText("Waiting")).toBeTruthy();
-    expect(screen.getByText("Position")).toBeTruthy();
+    expect(screen.getByText("~30 min")).toBeTruthy();
+    expect(screen.queryByText(/^(Waiting|Position)$/)).toBeNull();
+  });
+
+  it("speaks of the queue that calls first, whatever its place", async () => {
+    mockData = [entry(1, "waiting", { etaMinutes: 60 }), entry(2, "waiting", { etaMinutes: 2 })];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(
+      screen.getByLabelText(/^We’ll call you very soon.*Challenge 2, Project 2$/),
+    ).toBeTruthy();
+  });
+
+  it("does not promise a time without an estimate", async () => {
+    mockData = [entry(1, "waiting", { etaMinutes: null })];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(screen.getByText("We’ll call you when it’s your turn")).toBeTruthy();
+    expect(screen.queryByText(/~/)).toBeNull();
+  });
+
+  it("names the project only for a person with several", async () => {
+    mockData = [entry(1, "waiting"), entry(2, "waiting", { repoId: 101, repoName: "Project 1" })];
+    const view = await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(screen.queryByText("Project 1")).toBeNull();
+    await view.unmount();
+    mockData = [entry(1, "waiting"), entry(2, "waiting")];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(screen.getByText("Project 1")).toBeTruthy();
+    expect(screen.getByText("Project 2")).toBeTruthy();
   });
 
   it("says once when the places will be shown, with the challenges but no number or room", async () => {
@@ -124,10 +160,10 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(screen.getByText("Challenge 1")).toBeTruthy();
     expect(screen.getByText("Challenge 2")).toBeTruthy();
     expect(screen.queryByTestId("queue-position")).toBeNull();
-    expect(screen.queryByText(/~|2\.4/)).toBeNull();
+    expect(screen.queryByText(/~|2\.4|call you/)).toBeNull();
   });
 
-  it("shows one card per project and challenge, the door first and judged teams last", async () => {
+  it("puts the call first and takes it out of the list, with judged teams last", async () => {
     mockData = [
       entry(1, "waiting"),
       entry(2, "completed"),
@@ -135,25 +171,25 @@ describe("My queue (H29, H30, H31, H38)", () => {
       entry(4, "waiting"),
     ];
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(screen.getByText("Go to the door")).toBeTruthy();
-    expect(screen.getByText("Room 2.4")).toBeTruthy();
+    expect(screen.getByText("Go to Room 2.4")).toBeTruthy();
     expect(screen.getByText("Floor 2")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
-    expect(screen.getByText("Challenge 3")).toBeTruthy();
-    expect(screen.getByText("1")).toBeTruthy();
-    expect(screen.getByText("4")).toBeTruthy();
-    const names = screen.getAllByText(/^Project \d$/).map((node) => node.props.children);
-    expect(names).toEqual(["Project 3", "Project 1", "Project 4", "Project 2"]);
+    expect(screen.getByText("Challenge 3, Project 3")).toBeTruthy();
+    const names = screen.getAllByText(/^Challenge \d$/).map((node) => node.props.children);
+    expect(names).toEqual(["Challenge 1", "Challenge 4", "Challenge 2"]);
   });
 
-  it("makes the room the card's largest text, then the challenge, then the project", async () => {
-    mockData = [entry(1, "called", { room: room(9, "Room 2.4") })];
+  it("keeps a second call in the list, with the room it is in", async () => {
+    mockData = [1, 2].map((id) => entry(id, "called", { room: room(id, `Room ${id}`) }));
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    const size = (text: string) =>
-      (StyleSheet.flatten(screen.getByText(text).props.style) as TextStyle).fontSize ?? 0;
-    expect(size("Room 2.4")).toBeGreaterThan(size("Challenge 1"));
-    expect(size("Challenge 1")).toBeGreaterThan(size("Project 1"));
-    expect(screen.getByLabelText(/Project 1, Challenge 1.*Wait outside/)).toBeTruthy();
+    expect(screen.getByText("Go to Room 1")).toBeTruthy();
+    expect(screen.getByLabelText(/^Challenge 2, .*Room 2$/)).toBeTruthy();
+  });
+
+  it("tells a called team whose room is unknown to go to the door", async () => {
+    mockData = [entry(1, "called")];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    expect(screen.getByText("Go to the door")).toBeTruthy();
   });
 
   it("names a single possible room as where the team will present", async () => {
@@ -172,61 +208,22 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(screen.getAllByText("Possible rooms: 2.0, 2.1, 2.4")).toHaveLength(2);
   });
 
-  it("every entry shows its position in the same fixed column", async () => {
-    mockData = [entry(1, "waiting"), entry(2, "waiting")];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(screen.getByText("1")).toBeTruthy();
-    expect(screen.getByText("2")).toBeTruthy();
-  });
-
-  it("keeps the position column and figure size fixed for one to three digits", async () => {
-    mockData = [1, 2, 10, 20, 100, 1000].map((position, index) =>
+  it("pins the size of the place by its digits, with no shrink-to-fit (R55)", async () => {
+    mockData = [1, 2, 10, 100, 1000].map((position, index) =>
       entry(index + 1, "waiting", { position }),
     );
     await renderMobile(<QueueScreen contentTopInset={0} />);
     const figures = screen.getAllByTestId("queue-position");
-    const flat = (node: { props: Record<string, unknown> }): ViewStyle & TextStyle =>
-      StyleSheet.flatten(node.props.style as StyleProp<ViewStyle & TextStyle>);
-    const sizes = figures.map((figure) => flat(figure).fontSize);
-    expect(new Set(sizes.slice(0, 5)).size).toBe(1);
-    expect(flat(figures[5]).fontSize).toBeLessThan(sizes[0] ?? 0);
-    const widths = screen.getAllByTestId("queue-lead").map((lead) => flat(lead).width);
-    expect(new Set(widths).size).toBe(1);
-    expect(flat(figures[0]).fontVariant).toEqual(["tabular-nums"]);
-    for (const figure of figures) {
-      const style = flat(figure);
-      expect(style.lineHeight).toBeGreaterThanOrEqual((style.fontSize ?? 0) * 1.15);
-      expect(style.height).toBeUndefined();
-    }
-  });
-
-  it("pins the figure and caption sizes by digit count, with no shrink-to-fit", async () => {
-    const positions = [1, 2, 10, 100, 1000];
-    mockData = positions.map((position, index) => entry(index + 1, "waiting", { position }));
-    await renderMobile(<QueueScreen contentTopInset={0} />);
-    const figures = screen.getAllByTestId("queue-position");
-    const captions = screen.getAllByText("Position");
-    expect(figures).toHaveLength(5);
-    expect(captions).toHaveLength(5);
-    for (const node of [...figures, ...captions]) {
+    for (const node of figures) {
       expect(node.props.adjustsFontSizeToFit).toBeUndefined();
       expect(node.props.minimumFontScale).toBeUndefined();
       expect(node.props.numberOfLines).toBe(1);
     }
-    const size = (node: { props: Record<string, unknown> }) =>
-      (StyleSheet.flatten(node.props.style as StyleProp<TextStyle>) as TextStyle).fontSize;
-    expect(figures.map(size)).toEqual([34, 34, 34, 34, 28]);
-    expect(new Set(captions.map(size))).toEqual(new Set([12]));
-  });
-
-  it("keeps the lead column identical for a position and for a state symbol", async () => {
-    mockData = [entry(1, "waiting"), entry(2, "completed")];
-    await renderMobile(<QueueScreen contentTopInset={0} />);
-    const widths = screen
-      .getAllByTestId("queue-lead")
-      .map((lead) => StyleSheet.flatten(lead.props.style as StyleProp<ViewStyle>).width);
-    expect(widths).toHaveLength(2);
-    expect(new Set(widths).size).toBe(1);
+    const sizes = figures.map(
+      (node) =>
+        (StyleSheet.flatten(node.props.style as StyleProp<TextStyle>) as TextStyle).fontSize,
+    );
+    expect(sizes).toEqual([22, 22, 22, 17, 17]);
   });
 
   it("is headed by the drawing of the most urgent turn only (H55)", async () => {
@@ -239,8 +236,8 @@ describe("My queue (H29, H30, H31, H38)", () => {
   it("tells a team being presented where it is", async () => {
     mockData = [entry(1, "presenting", { room: room(1, "2.4") })];
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(screen.getByText("Presenting")).toBeTruthy();
-    expect(screen.getByText("2.4")).toBeTruthy();
+    expect(screen.getByText("You’re presenting")).toBeTruthy();
+    expect(screen.getByText("2.4, Floor 2")).toBeTruthy();
     expect(screen.queryByTestId("queue-position")).toBeNull();
   });
 
@@ -335,27 +332,19 @@ describe("queue tutorial (H38)", () => {
   const next = (user: ReturnType<typeof userEvent.setup>) =>
     user.press(screen.getByRole("button", { name: "Next" }));
 
-  it("draws the real row or card for each ladder state it teaches", async () => {
+  it("draws the screen's own parts for each ladder state it teaches", async () => {
     const user = userEvent.setup();
-    mockRowProps.length = 0;
+    mockDrawn.length = 0;
     await renderMobile(<QueueTutorial visible onDismiss={jest.fn()} />);
-    expect(QUEUE_TUTORIAL_STEPS).toEqual([
-      "present",
-      "waiting",
-      "getReady",
-      "goToDoor",
-      "enterNow",
-    ]);
     const ladder = QUEUE_TUTORIAL_STEPS.filter((step) => step !== "present");
-    for (const step of QUEUE_TUTORIAL_STEPS) {
-      if (step !== "present") {
-        const row = mockRowProps[mockRowProps.length - 1];
-        expect(row?.step).toBe(step);
-        expect(row?.item).toEqual({ ...sampleQueueEntry(step), readAt: expect.any(Number) });
-      }
-      if (step !== QUEUE_TUTORIAL_STEPS[QUEUE_TUTORIAL_STEPS.length - 1]) await next(user);
+    for (const step of ladder) {
+      await next(user);
+      const drawn = mockDrawn[mockDrawn.length - 1];
+      expect(drawn?.step).toBe(step);
+      expect(drawn?.item).toEqual({ ...sampleQueueEntry(step), readAt: expect.any(Number) });
+      expect(QUEUE_STEP_ORDER).toContain(step);
     }
-    for (const step of ladder) expect(QUEUE_STEP_ORDER).toContain(step);
+    expect(ladder).toEqual(["waiting", "getReady", "goToDoor", "enterNow"]);
   });
 
   it("starts with the project's real Submit and Challenges tiles", async () => {
@@ -370,10 +359,10 @@ describe("queue tutorial (H38)", () => {
     const user = userEvent.setup();
     await renderMobile(<QueueTutorial visible onDismiss={jest.fn()} />);
     await next(user);
-    expect(screen.getAllByText("Waiting")).toHaveLength(2);
+    expect(screen.getByText("Waiting")).toBeTruthy();
     expect(screen.getByText(/No need to wait by the door/)).toBeTruthy();
-    expect(screen.getByText("Position")).toBeTruthy();
-    expect(screen.getByText(/^Wait ~20 min, around /)).toBeTruthy();
+    expect(screen.getByText("6th")).toBeTruthy();
+    expect(screen.getByText("~20 min")).toBeTruthy();
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
     for (const n of ["1", "2", "3"])
       expect(screen.getAllByText(n).length).toBeGreaterThanOrEqual(2);
@@ -391,20 +380,19 @@ describe("queue tutorial (H38)", () => {
     await next(user);
     await next(user);
     expect(screen.getByText(/We’ll call you soon/)).toBeTruthy();
-    expect(screen.getAllByText("Coming up soon")).toHaveLength(2);
+    expect(screen.getByText("Coming up soon")).toBeTruthy();
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
 
     await next(user);
     expect(screen.getByText("Wait outside the room")).toBeTruthy();
-    expect(screen.getByText("Go to the door")).toBeTruthy();
+    expect(screen.getByText("Go to Room 2.4")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
     expect(screen.getByText(/Keep your voice down, another team may be presenting/)).toBeTruthy();
     expect(screen.getByText(/you won’t be called to another challenge/)).toBeTruthy();
 
     await next(user);
-    expect(screen.getByText("Enter now")).toBeTruthy();
+    expect(screen.getByText("Go into Room 2.4 now")).toBeTruthy();
     expect(screen.getByText(/or someone inside calls you/)).toBeTruthy();
-    expect(screen.getByText("Room 2.4")).toBeTruthy();
 
     await user.press(screen.getByRole("button", { name: "Done" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
