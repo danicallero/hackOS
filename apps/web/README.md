@@ -13,7 +13,7 @@ react-hook-form with zod, and Phosphor icons. It consumes the API and implements
 pnpm dev                             # from the root: API on :3000 and web on :3001
 pnpm dev:web                         # web only
 pnpm design-system [entry…]          # the interface documentation, with the web running
-pnpm --filter @hackos/web typecheck
+pnpm --filter @hackos/web typecheck   # next typegen, then tsc --noEmit
 pnpm --filter @hackos/web test       # Vitest
 pnpm --filter @hackos/web build
 pnpm test:ui:browser                 # Playwright (docs/testing/ui-testing.md)

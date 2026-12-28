@@ -1,14 +1,17 @@
 import type { Page } from "@playwright/test";
 
-/** The app switches theme without transitions; a class set by hand fades, and an audit mid-fade reads neither theme. */
+/** Switches theme as another tab of the app would, so its state, charts and embedded pages follow. */
 export async function setTheme(page: Page, theme: "light" | "dark") {
-  await page.evaluate(async (dark) => {
-    document.documentElement.classList.toggle("dark", dark);
-    await Promise.allSettled(
-      document
-        .getAnimations()
-        .filter((animation) => animation instanceof CSSTransition)
-        .map((animation) => animation.finished),
-    );
-  }, theme === "dark");
+  await page.evaluate((value) => {
+    localStorage.setItem("theme", value);
+    // The browser tells every other document of the origin, embedded ones too, but not this one.
+    dispatchEvent(new StorageEvent("storage", { key: "theme", newValue: value }));
+  }, theme);
+  const { origin } = new URL(page.url());
+  await Promise.all(
+    page
+      .frames()
+      .filter((frame) => frame.url().startsWith(origin))
+      .map((frame) => frame.locator(`html.${theme}`).waitFor({ state: "attached" })),
+  );
 }

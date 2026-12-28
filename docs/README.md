@@ -132,4 +132,5 @@ files, which hold what a page cannot show.
 | Document | Read it for |
 |---|---|
 | [Tests](./testing/README.md) | What is covered and how to run it |
+| [CI audit, December 2026](./operations/ci-audit.md) | Where CI time goes, and the plan to shorten the wait |
 | [UI testing](./testing/ui-testing.md) | Browser and device tests, and screenshots for a PR |

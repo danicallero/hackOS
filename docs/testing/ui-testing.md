@@ -46,7 +46,9 @@ API_URL=http://127.0.0.1:3100 E2E_GALLERY_API_PORT=3100 E2E_WEB_PORT=3101 \
 large text. It does not replace trying a screen reader.
 
 When it fails in CI, the summary says which tests failed or only passed on the second attempt, and the
-`browser-diagnostics` artifact has their trace, screenshot and video.
+`browser-diagnostics` artifact has the screenshots, and the trace and video of the second attempt: CI does not
+record the first one. It also lists the ten slowest specs, and warns when a part takes longer than
+`BROWSER_BUDGET_MINUTES`.
 
 ## Demo data for local screenshots
 
