@@ -109,8 +109,6 @@ export function useDialColors() {
   const ink = useInk();
   const onWash = ink.scheme === "dark";
   return {
-    label: ink.label,
-    secondary: ink.secondaryLabel,
     dots: ink.tertiaryLabel,
     day: onWash ? colors.onBackdropCard : colors.quietAction,
     night: onWash ? colors.onBackdropWell : colors.quietAction,
@@ -147,7 +145,7 @@ function bandPath(face: Face, from: number, to: number, round: { start: boolean;
  * day has no ends left to show. Where nobody can help there is none, only a dot an hour.
  */
 function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?: boolean }) {
-  const ink = useDialColors();
+  const dial = useDialColors();
   const [open, close] = [day.floor - day.turn, day.ceiling - day.turn];
   const closed = HOURS.filter((hour) => hour * HOUR < open - MARGIN);
   const whole = day.stretches.some((stretch) => isAllDay(day, stretch));
@@ -159,14 +157,14 @@ function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?
         key={by}
         d={arcPath(face, DUSK + by, LAP + DAWN + by)}
         {...shade}
-        stroke={ink.night}
+        stroke={dial.night}
         strokeOpacity={step}
       />
     ) : (
       <Fragment key={by}>
         <Path
           d={bandPath(face, open, Math.min(close, DAWN + by), { start: true, end: false })}
-          fill={ink.night}
+          fill={dial.night}
           fillOpacity={step}
         />
         <Path
@@ -174,7 +172,7 @@ function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?
             start: open >= DUSK + by,
             end: true,
           })}
-          fill={ink.night}
+          fill={dial.night}
           fillOpacity={step}
         />
       </Fragment>
@@ -183,12 +181,18 @@ function Trough({ day, face, small = false }: { day: DialDay; face: Face; small?
     <>
       {closed.map((hour) => {
         const { x, y } = pointAt(face, hour * HOUR);
-        return <Circle key={hour} cx={x} cy={y} r={small ? 0.75 : 2} fill={ink.dots} />;
+        return <Circle key={hour} cx={x} cy={y} r={small ? 0.75 : 2} fill={dial.dots} />;
       })}
       {whole ? (
-        <Circle cx={face.size / 2} cy={face.size / 2} r={face.radius} {...shade} stroke={ink.day} />
+        <Circle
+          cx={face.size / 2}
+          cy={face.size / 2}
+          r={face.radius}
+          {...shade}
+          stroke={dial.day}
+        />
       ) : (
-        <Path d={bandPath(face, open, close, { start: !small, end: !small })} fill={ink.day} />
+        <Path d={bandPath(face, open, close, { start: !small, end: !small })} fill={dial.day} />
       )}
       {small ? null : DUSK_STEPS.map(night)}
     </>
@@ -199,7 +203,7 @@ const SMALL_FACE = faceOf(34, 8);
 
 /** H62: a day at a glance, for choosing it. */
 export function DayRing({ day }: { day: DialDay }) {
-  const ink = useDialColors();
+  const dial = useDialColors();
   const { size } = SMALL_FACE;
   return (
     <View accessible={false} pointerEvents="none">
@@ -214,7 +218,7 @@ export function DayRing({ day }: { day: DialDay }) {
                 : arcPath(SMALL_FACE, start - day.turn, end - day.turn)
             }
             fill="none"
-            stroke={ink.stretch}
+            stroke={dial.stretch}
             strokeLinecap="round"
             strokeWidth={4}
           />
@@ -243,7 +247,7 @@ function StretchArc({
   live: Live | null;
   whole: boolean;
 }) {
-  const ink = useDialColors();
+  const dial = useDialColors();
   // A whole day closes over the opening, and its two grips become one.
   const joined = useDerivedValue(() => withTiming(whole ? 1 : 0, SETTLE));
   const band = useAnimatedProps(() => {
@@ -258,7 +262,7 @@ function StretchArc({
       <AnimatedPath
         animatedProps={band}
         fill="none"
-        stroke={ink.stretch}
+        stroke={dial.stretch}
         strokeLinecap="round"
         strokeOpacity={BAND_OPACITY}
         strokeWidth={BAND}
@@ -267,7 +271,7 @@ function StretchArc({
         animatedProps={bridge}
         d={arcPath(face, TURN + JOINED_SHIFT, LAP - JOINED_SHIFT)}
         fill="none"
-        stroke={ink.stretch}
+        stroke={dial.stretch}
         strokeWidth={BAND}
       />
     </>
@@ -296,7 +300,7 @@ function Handle({
   onNudge: (by: number) => void;
 }) {
   const { t, language } = useLocale();
-  const ink = useDialColors();
+  const dial = useDialColors();
   const at = stretch[edge];
   const { turn } = day;
   const joined = useDerivedValue(() => withTiming(whole ? 1 : 0, SETTLE));
@@ -340,7 +344,7 @@ function Handle({
       <Animated.View
         style={[
           {
-            backgroundColor: ink.stretch,
+            backgroundColor: dial.stretch,
             borderRadius: radius.full,
             height: BAND,
             width: BAND,
@@ -560,7 +564,7 @@ function Reading({
   onRemove: (index: number) => void;
 }) {
   const { t, language } = useLocale();
-  const ink = useDialColors();
+  const ink = useInk();
   const several = day.stretches.length > 1;
   const numerals = [
     several ? type.headline : type.title2,
@@ -570,7 +574,7 @@ function Reading({
   const unread = { accessibilityElementsHidden: true, importantForAccessibility: "no" } as const;
   if (day.stretches.length === 0) {
     return (
-      <Text {...unread} maxFontSizeMultiplier={1} style={[numerals, { color: ink.secondary }]}>
+      <Text {...unread} maxFontSizeMultiplier={1} style={[numerals, { color: ink.secondaryLabel }]}>
         {t("helpDayNone")}
       </Text>
     );
@@ -580,12 +584,8 @@ function Reading({
   return (
     <>
       {day.stretches.map((stretch, index) => {
-        const tone = (edge: Edge) => ({
-          color:
-            !held || (held.index === index && (held.part === edge || held.part === "whole"))
-              ? ink.label
-              : ink.secondary,
-        });
+        const lit = (edge: Edge) =>
+          !held || (held.index === index && (held.part === edge || held.part === "whole"));
         return (
           <View
             // biome-ignore lint/suspicious/noArrayIndexKey: by place in the day, since its hours change while it is held.
@@ -594,9 +594,13 @@ function Reading({
             style={{ alignItems: "center", flexDirection: "row" }}
           >
             <Text {...unread} maxFontSizeMultiplier={1} style={numerals}>
-              <Text style={tone("start")}>{clockOf(stretch.start, language)}</Text>
-              <Text style={{ color: ink.secondary }}> – </Text>
-              <Text style={tone("end")}>{clockOf(lastMinute(day, stretch.end), language)}</Text>
+              <Text style={{ color: lit("start") ? ink.label : ink.secondaryLabel }}>
+                {clockOf(stretch.start, language)}
+              </Text>
+              <Text style={{ color: ink.secondaryLabel }}> – </Text>
+              <Text style={{ color: lit("end") ? ink.label : ink.secondaryLabel }}>
+                {clockOf(lastMinute(day, stretch.end), language)}
+              </Text>
             </Text>
             {several ? (
               <PressableFeedback
@@ -615,7 +619,7 @@ function Reading({
                   width: 36,
                 }}
               >
-                <SymbolView name="minus.circle.fill" size={20} tintColor={ink.secondary} />
+                <SymbolView name="minus.circle.fill" size={20} tintColor={ink.secondaryLabel} />
               </PressableFeedback>
             ) : null}
           </View>
@@ -624,7 +628,7 @@ function Reading({
       <Text
         {...unread}
         maxFontSizeMultiplier={1}
-        style={[type.footnote, { color: ink.secondary, textAlign: "center" }]}
+        style={[type.footnote, { color: ink.secondaryLabel, textAlign: "center" }]}
       >
         {opening && day.stretches[held.index]?.start === day.floor
           ? t("helpHackingStarts")
@@ -644,7 +648,8 @@ function Reading({
 
 function Numbers({ day, face }: { day: DialDay; face: Face }) {
   const { language } = useLocale();
-  const ink = useDialColors();
+  const dial = useDialColors();
+  const ink = useInk();
   const inside = face.radius - face.band / 2;
   const opens = day.floor > day.turn ? day.floor - day.turn : null;
   const marks = HOURS.filter((hour) => hour % 4 === 0)
@@ -674,7 +679,7 @@ function Numbers({ day, face }: { day: DialDay; face: Face }) {
       style={{ height: face.size, left: 0, position: "absolute", top: 0, width: face.size }}
     >
       <Svg width={face.size} height={face.size}>
-        <Path d={ticks} fill="none" stroke={ink.dots} strokeWidth={1} />
+        <Path d={ticks} fill="none" stroke={dial.dots} strokeWidth={1} />
       </Svg>
       {marks.map(({ label, after, first }) => {
         const { x, y } = pointAt(face, after, inside - (label.length > 2 ? 30 : 20));
@@ -685,7 +690,7 @@ function Numbers({ day, face }: { day: DialDay; face: Face }) {
             style={[
               type.caption,
               {
-                color: first ? ink.label : ink.secondary,
+                color: first ? ink.label : ink.secondaryLabel,
                 fontVariant: ["tabular-nums"],
                 fontWeight: first ? "600" : "400",
                 left: x - 24,

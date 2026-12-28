@@ -31,7 +31,7 @@ import {
   TeamStack,
   WashInk,
 } from "@/components/project-ui";
-import { QueuePlaceTile } from "@/components/queue-place";
+import { QueuePlaceFigure } from "@/components/queue-place";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
@@ -348,7 +348,7 @@ function ChallengeStates({
             : null;
         const place = live && !won ? queuePlaceOf(live, at, t) : null;
         const label = won ? t("projectWinner") : live ? queueStatusOf(live, at, t).label : null;
-        // The tile already shows the place.
+        // The figure already shows the place.
         const caption = place?.etaAtTime ?? label;
         return (
           <View key={challenge.id}>
@@ -375,7 +375,7 @@ function ChallengeStates({
               {won ? (
                 <WinnerMedal size={MIN_TARGET} />
               ) : place ? (
-                <QueuePlaceTile place={place} />
+                <QueuePlaceFigure place={place} />
               ) : null}
               <TitleLine
                 gap={space.md}

@@ -173,15 +173,35 @@ export function formatEtaMinutes(wait: QueueWait, { now }: WaitClock, t: EtaTran
   return minutes === null ? null : formatMinutes(minutes, t);
 }
 
-/** The one wait of every queue surface: "~24 min, around 17:40". */
-export function formatEta(wait: QueueWait, { now, clock }: WaitClock, t: EtaTranslate) {
+/** The call is so near that a time of day says less than "very soon". */
+export function isCallClose(wait: QueueWait, now: number) {
   const minutes = minutesLeft(wait, now);
-  if (minutes === null) return null;
-  const eta = formatMinutes(minutes, t);
-  if (minutes < CLOCK_STEP_MINUTES || minutes >= DAY_MINUTES) return eta;
+  return minutes !== null && minutes < CLOCK_STEP_MINUTES;
+}
+
+/** When the team is called, as a time of day: null without an estimate, too near for one or a day away. */
+export function callClock(wait: QueueWait, { now, clock }: WaitClock) {
+  const minutes = minutesLeft(wait, now);
+  if (minutes === null || minutes < CLOCK_STEP_MINUTES || minutes >= DAY_MINUTES) return null;
   const step = CLOCK_STEP_MINUTES * MINUTE_MS;
   const calledAt = (wait.readAt ?? now) + (wait.etaMinutes ?? 0) * MINUTE_MS;
-  return t("queueEtaAtTime", { eta, time: clock(Math.round(calledAt / step) * step) });
+  return clock(Math.round(calledAt / step) * step);
+}
+
+/** The entry called first: the shortest wait, which is not always the best place. */
+export function firstCalled<T extends QueueWait>(entries: readonly T[], now: number): T | null {
+  const wait = (entry: T) => minutesLeft(entry, now) ?? Number.POSITIVE_INFINITY;
+  return entries.reduce<T | null>(
+    (first, entry) => (first && wait(first) <= wait(entry) ? first : entry),
+    null,
+  );
+}
+
+/** The one wait of every queue surface: "~24 min, around 17:40". */
+export function formatEta(wait: QueueWait, at: WaitClock, t: EtaTranslate) {
+  const eta = formatEtaMinutes(wait, at, t);
+  const time = callClock(wait, at);
+  return eta && time ? t("queueEtaAtTime", { eta, time }) : eta;
 }
 
 /**

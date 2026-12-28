@@ -105,6 +105,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   fill it is painted on, and measures it on both platforms in light and dark. It cannot follow a colour that
   arrives from a prop or a function: those are counted by file, so a new one fails until it is
   looked at. Take a token of `fixed-colors-contrast.test.ts` there, which holds the tokens themselves.
+  `ink` and `page` name the app's ink (`useInk()`) and nothing else: another set of colours under those names counts
+  as one it cannot follow.
 - **A white symbol on a colour.** `RowIcon` and `KindBadged` take a `FillToken` (`accentFill`,
   `successFill`, `warningFill`, `destructiveFill`, `purpleFill`, `neutralFill`), the same in light
   and dark. The base tones do not compile there: white on the system green or orange stops at 2.2:1.

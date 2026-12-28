@@ -72,10 +72,21 @@ export function WinnerMedal({ size }: { size: number }) {
 const LINE_MEDAL = 18;
 
 /** H60: one prize inside a list or a card, where a capsule for each would weigh too much. */
-export function PrizeLine({ color, children }: { color: ColorValue; children: string }) {
+export function PrizeLine({
+  color,
+  lead = { width: LINE_MEDAL, gap: space.sm },
+  children,
+}: {
+  color: ColorValue;
+  /** The room before the words, when the lines around it keep another. */
+  lead?: { width: number; gap: number };
+  children: string;
+}) {
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-      <WinnerMedal size={LINE_MEDAL} />
+    <View style={{ alignItems: "center", flexDirection: "row", gap: lead.gap }}>
+      <View style={{ minWidth: lead.width }}>
+        <WinnerMedal size={LINE_MEDAL} />
+      </View>
       <Text style={[type.subhead, { color, flex: 1, fontWeight: "600" }]}>{children}</Text>
     </View>
   );

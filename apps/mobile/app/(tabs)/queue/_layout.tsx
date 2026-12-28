@@ -4,8 +4,8 @@ import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
 
 /**
- * H16-H21: My queue is not a route: it opens out of its button over the whole display, like
- * the wallet (`QueueReveal`).
+ * H16-H21, H38: the first page is My projects or, during the judging, My queue with My projects a
+ * push away (`ProjectTab`).
  */
 /** H55: preserve the owning screen underneath a directly opened child. */
 export const unstable_settings = { anchor: "index" };
@@ -21,6 +21,7 @@ export default function QueueLayout() {
       }}
     >
       <Stack.Screen name="index" />
+      <Stack.Screen name="projects" options={titledPageOptions(t("projects"))} />
       <Stack.Screen name="invites" options={titledPageOptions(t("projectInvitations"))} />
     </Stack>
   );

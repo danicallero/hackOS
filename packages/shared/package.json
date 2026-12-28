@@ -21,6 +21,7 @@
     "./event-time": "./src/event-time.ts",
     "./events": "./src/events.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./ordinal": "./src/ordinal.ts",
     "./tv-connections": "./src/tv-connections.ts",
     "./tv-pulse": "./src/tv-pulse.ts",
     "./live-activities": "./src/live-activities.ts",

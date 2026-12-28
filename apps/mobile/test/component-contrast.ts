@@ -1,6 +1,7 @@
 /** Reads from the source which colour each text and symbol has, and what it is painted on. */
 
 import ts from "typescript";
+import { PAGE_INK } from "@/components/form-ink";
 
 /** The conditions a colour was chosen under, so two sides of the same `?:` are never paired. */
 export type When = Record<string, boolean>;
@@ -75,15 +76,19 @@ function declared(name: ts.Identifier): ts.Expression | null {
   return null;
 }
 
-/** `useDialColors()` for `const ink = useDialColors()`: a table of its own, whatever its name. */
-function ownTable(owner: ts.Expression): ts.CallExpression | null {
-  const value = ts.isIdentifier(owner) ? declared(owner) : null;
-  const own = value && ts.isCallExpression(value) && ts.isIdentifier(value.expression);
-  return own && !/^use(Ink|WashInk|Memo)$/.test(value.expression.getText()) ? value : null;
+const INK_SOURCE = /\b(useInk|useWashInk|washInk|InkContext|\w+_INK)\b/;
+
+/** `ink` may also be the name of another set of colours, whose tokens would be measured as these. */
+function isAppInk({ expression, name }: ts.PropertyAccessExpression) {
+  if (!Object.hasOwn(PAGE_INK, name.text)) return false;
+  const value = ts.isIdentifier(expression) ? declared(expression) : null;
+  return !value || INK_SOURCE.test(value.getText());
 }
 
-/** What a hook of the same file gives under `name`; one from another file cannot be read. */
-function fromHook(call: ts.CallExpression, name: string): ts.Expression | null {
+/** The colour behind `ink.mark` when a hook of the same file gives `ink`: `useDialColors()`. */
+function fromHook({ expression, name }: ts.PropertyAccessExpression): ts.Expression | null {
+  const call = ts.isIdentifier(expression) ? declared(expression) : null;
+  if (!call || !ts.isCallExpression(call)) return null;
   const hook = call
     .getSourceFile()
     .statements.find(
@@ -92,7 +97,7 @@ function fromHook(call: ts.CallExpression, name: string): ts.Expression | null {
     );
   const given = hook?.body?.statements.find(ts.isReturnStatement)?.expression;
   if (!given || !ts.isObjectLiteralExpression(given)) return null;
-  const property = given.properties.find((one) => one.name?.getText() === name);
+  const property = given.properties.find((one) => one.name?.getText() === name.text);
   return property && ts.isPropertyAssignment(property) ? property.initializer : null;
 }
 
@@ -108,15 +113,13 @@ function read(node: ts.Expression, depth = 0): Choice[] | null {
     return yes && no ? [...under(yes, { [key]: value }), ...under(no, { [key]: !value })] : null;
   }
   if (ts.isPropertyAccessExpression(node)) {
-    const table = ownTable(node.expression);
-    if (table) {
-      const value = fromHook(table, node.name.text);
-      return value && read(value, depth + 1);
-    }
+    const given = fromHook(node);
+    if (given) return read(given, depth + 1);
     const owner = node.expression.getText();
     if (!/^(colors|ink|page|useInk\(\)|PAGE_INK|BACKDROP_INK)$/.test(owner)) return null;
-    const source = /^(colors|\w+_INK)$/.test(owner) ? owner : "ink";
-    return [{ color: `${source}.${node.name.text}`, when: {} }];
+    const table = /^(colors|\w+_INK)$/.test(owner) ? owner : "ink";
+    if (table === "ink" && !isAppInk(node)) return null;
+    return [{ color: `${table}.${node.name.text}`, when: {} }];
   }
   if (
     ts.isBinaryExpression(node) &&
