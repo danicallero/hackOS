@@ -16,8 +16,15 @@ pull request. How CI works today is in [Tests](../testing/README.md#in-ci).
 **Status.** Steps 1 to 9 of the plan are implemented, and `lint` runs `actionlint`. Three
 decisions are open: requiring only `ci` in the rulesets (finding 12), the image pipeline
 (findings 13 and 14) and the browser nightly (finding 15). "Today" below means before
-those steps, line numbers are those of d199c6e0d, and the savings stay estimates until
-enough real runs confirm them.
+those steps, and line numbers are those of d199c6e0d.
+
+The first two full runs with the changes, on #2192 and with a short queue, took
+[7.8](https://github.com/danicallero/hackOS/actions/runs/52325151841) and
+[5.2 min](https://github.com/danicallero/hackOS/actions/runs/52327144540), with 50.9 and
+47.4 min of compute. In the first one the Ubuntu mirror was slow and a browser shard spent
+259 s installing Chromium. That took over 90 s in 2% of the 3,210 installs measured, so it now
+stops there and uses the runner's own libraries. The p90 and the busy days stay estimates
+until enough runs confirm them.
 
 ## Summary
 
