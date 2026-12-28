@@ -15,12 +15,18 @@ import {
 import { mail } from "./email-fixtures.js";
 import { agree, auditRows, type Method, reason, whileCampaignIsLocked } from "./fixtures.js";
 import { outbox } from "./mail-fixtures.js";
-import { createSender, sendWorld } from "./send-fixtures.js";
+import {
+  allowPastEditions,
+  createSender,
+  fromPastEdition,
+  pastAttendees,
+  sendWorld,
+} from "./send-fixtures.js";
 
 const getApp = useTestApp();
 const world = sendWorld(getApp);
 const { call, withEmail, withApprovedEmail, withApproved, approve, detail } = world;
-const { reachable, ready, send, started, state, stop } = world;
+const { reachable, ready, readyForPast, send, started, state, stop } = world;
 
 const auditOf = (deliveryId: number) => auditRows(deliveryId, "campaign_delivery");
 const frozen = async () => {
@@ -72,6 +78,37 @@ describe("the audience of a delivery (H51, H53, #1420)", () => {
     );
     const renamed = await call(headers, "PATCH", path, { basedOn: 3, name: "Otro", audience });
     expect(renamed.statusCode).toBe(200);
+  });
+
+  it("needs campaigns:past-editions to choose people of one (H8, #2139)", async () => {
+    const { headers, path, producer } = await withEmail();
+    await pastAttendees(1);
+    const choose = () => call(headers, "PATCH", path, { basedOn: 2, audience: fromPastEdition });
+    const refused = await choose();
+    expect([refused.statusCode, reason(refused)]).toEqual([
+      ...[403, "campaign_audience_editions_forbidden"],
+    ]);
+    await allowPastEditions(producer);
+    expect((await choose()).json()).toMatchObject({ audience: fromPastEdition, problems: [] });
+  });
+
+  it("needs campaigns:past-editions to see them and to send to them (H8, #2139)", async () => {
+    const { path, sender, senderHeaders } = await readyForPast(2);
+    const look = () => call(senderHeaders, "GET", `${path}/recipients`);
+    const start = () => send(senderHeaders, path, 2, 4);
+    // The number is right, and not even that is told.
+    for (const res of [await look(), await start()]) {
+      expect([res.statusCode, reason(res)]).toEqual([403, "campaign_audience_editions_forbidden"]);
+      expect(res.body).not.toContain("Past 0");
+    }
+    await nothingWasSent();
+    await allowPastEditions(sender);
+    expect((await look()).json()).toMatchObject({
+      ...{ total: 2, items: [{ name: "Past 0" }, { name: "Past 1" }] },
+      editions: [{ eventKey: "e2025", name: "E2025" }],
+    });
+    expect((await start()).statusCode).toBe(202);
+    expect(await frozen()).toHaveLength(2);
   });
 
   it("is needed to approve an email and only fits in one", async () => {
@@ -182,6 +219,7 @@ describe("who would receive it (H51, H53, #1420)", () => {
         ...{ review_account: 0, account_closed: 0, no_verified_address: 0, address_bounced: 0 },
         ...{ no_consent: 1, duplicate_address: 0 },
       },
+      editions: [{ eventKey: "default", name: expect.any(String) }],
     });
     const second = await list("?limit=1&offset=1");
     expect(second).toMatchObject({ items: [{ name: "Person 1" }], total: 3 });

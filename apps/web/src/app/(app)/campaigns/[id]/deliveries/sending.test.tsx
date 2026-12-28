@@ -1,5 +1,6 @@
 import type {
   CampaignAudienceCount,
+  CampaignAudienceOptions,
   CampaignAudiencePerson,
 } from "@hackos/shared/campaign-audience";
 import type {
@@ -20,7 +21,15 @@ import { setupEditorPage } from "../editor-test-kit";
 import CampaignDeliveryPage from "./[deliveryId]/page";
 import { PROGRESS_EVERY_MS } from "./[deliveryId]/send-progress";
 import { SCHEDULE_LOOK_MS } from "./[deliveryId]/use-schedule-watch";
-import { approved, audience, campaign, delivery, refusal, text } from "./delivery-test-data";
+import {
+  approved,
+  audience,
+  audienceOptions,
+  campaign,
+  delivery,
+  refusal,
+  text,
+} from "./delivery-test-data";
 
 const view = vi.hoisted(() => ({ caps: new Set<string>(), router: { push: vi.fn() } }));
 
@@ -72,6 +81,7 @@ const recipients = (total: number): CampaignRecipientPage => ({
   items: total > 0 ? [{ name: "Iria", surname: "Castro", language: "gl" }] : [],
   total,
   leftOut: { ...nobodyLeftOut, no_consent: 9 },
+  editions: [{ eventKey: "e2027", name: "E2027" }],
 });
 
 const sendOf = (changes: Partial<CampaignSend> = {}): CampaignSend => ({
@@ -93,7 +103,22 @@ const sendOf = (changes: Partial<CampaignSend> = {}): CampaignSend => ({
 const iria = { id: 31, name: "Iria", surname: "Castro", email: "iria@example.com" };
 const brais = { id: 32, name: "Brais", surname: null, email: "brais@example.com" };
 
+const options: CampaignAudienceOptions = {
+  ...audienceOptions,
+  applications: [{ id: 2, name: "Hackers" }],
+  roles: [{ id: 3, name: "Volunteer" }],
+};
+const withPast: CampaignAudienceOptions = {
+  ...options,
+  pastEditions: [
+    { eventKey: "e2026", name: "E2026" },
+    { eventKey: "e2025", name: "E2025" },
+  ],
+  canUsePastEditions: true,
+};
+
 const stored = {
+  options,
   campaign: campaign(),
   delivery: approved(),
   count: counted(),
@@ -111,7 +136,7 @@ let answerPost: (path: string) => unknown;
 function answer(path: string): unknown {
   if (path.endsWith("/deliveries/5")) return stored.delivery;
   if (path.endsWith("/audience/options")) {
-    return { applications: [{ id: 2, name: "Hackers" }], roles: [{ id: 3, name: "Volunteer" }] };
+    return stored.options;
   }
   if (path.endsWith("/audience/people")) {
     if (stored.people instanceof ApiError) throw stored.people;
@@ -145,6 +170,7 @@ beforeEach(() => {
     recipients: recipients(121),
     send: sendOf(),
     people: [iria],
+    options,
   });
   get.mockImplementation((async (path: string) => answer(path)) as typeof api.get);
   answerPost = () => stored.delivery;
@@ -222,6 +248,62 @@ describe("who an email is for (#1420)", () => {
     shows("campaignAudienceGone");
     await press("removeItemLabel campaignAudience_role");
     hides("campaignDeliveryProblem_audience_unavailable");
+  });
+
+  const ofEditions = (...editions: string[]) => ({
+    audience: { ...audience, include: [{ type: "checked_in" as const, editions }] },
+  });
+
+  it("can be people of past editions, and names none for its own", async () => {
+    stored.options = withPast;
+    stored.delivery = delivery(undefined, { audience: null });
+    await open();
+    await press("campaignAudienceAddInclude");
+    await choose("menuitem", "campaignAudience_checked_in");
+    await choose("combobox", "campaignAudience_checked_in, editions");
+    await choose("option", "E2027");
+    await act(async () => person.user.keyboard("{Escape}"));
+    shows("campaignAudienceGroupEmpty");
+    expect(saveButton().disabled).toBe(true);
+    await choose("combobox", "campaignAudience_checked_in, editions");
+    await choose("option", "E2025");
+    await choose("option", "E2026");
+    await act(async () => person.user.keyboard("{Escape}"));
+    patch.mockResolvedValue(delivery(undefined, { revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({ basedOn: 3, ...ofEditions("e2026", "e2025") });
+  });
+
+  it("goes back to its own edition without naming it", async () => {
+    stored.options = withPast;
+    stored.delivery = delivery(undefined, ofEditions("e2027", "e2025"));
+    await open();
+    await choose("combobox", "campaignAudience_checked_in, editions");
+    await choose("option", "E2025");
+    await act(async () => person.user.keyboard("{Escape}"));
+    patch.mockResolvedValue(delivery(undefined, { revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({
+      basedOn: 3,
+      audience: { ...audience, include: [{ type: "checked_in" }] },
+    });
+  });
+
+  it("offers no past edition without the permission, only what was already chosen", async () => {
+    stored.options = { ...withPast, canUsePastEditions: false };
+    stored.delivery = delivery();
+    await open();
+    expect(queryByRole(document.body, "combobox", { name: /editions/ })).toBeNull();
+    await press("campaignAudienceAddInclude");
+    await choose("menuitem", "campaignAudience_checked_in");
+    expect(queryByRole(document.body, "combobox", { name: /editions/ })).toBeNull();
+  });
+
+  it("names the editions of an approved email, and the ones that are gone", async () => {
+    stored.options = withPast;
+    stored.delivery = approved(undefined, ofEditions("e2025", "e1999"));
+    await open();
+    shows("campaignAudience_checked_in: E2025, campaignAudienceGone");
   });
 
   const byHand = (...userIds: number[]) => ({
@@ -392,6 +474,18 @@ describe("sending an email (#1420)", () => {
     noButton("edit");
   });
 
+  it("says which editions the people come from", async () => {
+    stored.recipients = {
+      ...recipients(121),
+      editions: [
+        { eventKey: "e2026", name: "E2026" },
+        { eventKey: "e2025", name: "E2025" },
+      ],
+    };
+    await openReview();
+    shows("E2026, E2025");
+  });
+
   it("asks to confirm again when the number has changed", async () => {
     await openReview();
     answerPost = () => {
@@ -553,6 +647,7 @@ describe("a send under way (#1420)", () => {
     "campaign_audience_group_unavailable",
     "campaign_audience_application_forbidden",
     "campaign_audience_people_forbidden",
+    "campaign_audience_editions_forbidden",
   ])("keeps the text in the copy when its audience is refused: %s", async (reason) => {
     stored.delivery = underWay();
     await open();

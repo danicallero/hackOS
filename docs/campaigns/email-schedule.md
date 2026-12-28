@@ -44,7 +44,8 @@ that is due it checks everything again and calls `startSend`:
    `campaigns:send`. Otherwise `edition_closed` or `campaign_schedule_unauthorized`.
 2. It is at most 15 minutes late. After that nobody knows whether it still makes sense, so it
    fails with `campaign_schedule_missed` and a person decides.
-3. `startSend` checks what it checks by hand: campaign, approval, revision and problems.
+3. `startSend` checks what it checks by hand: campaign, approval, revision and problems, and, if the
+   audience reads a past edition, that whoever scheduled it still has `campaigns:past-editions`.
 4. The audience is **the one of that moment**, not the one of when it was scheduled: people join and
    leave, and the consent of each one is what counts. The confirmed number is only there to notice
    a surprise. It fails with `campaign_send_recipients_changed` if there is nobody, or if the number

@@ -165,6 +165,10 @@ const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey
     title: "capabilityDescriptionCampaignsSend",
     name: "capabilityNameCampaignsSend",
   },
+  [CAPABILITIES.CAMPAIGNS_PAST_EDITIONS]: {
+    title: "capabilityDescriptionCampaignsPastEditions",
+    name: "capabilityNameCampaignsPastEditions",
+  },
   [CAPABILITIES.EVENT_MANAGE]: {
     title: "capabilityDescriptionEventManage",
     name: "capabilityNameEventManage",
@@ -248,6 +252,7 @@ const CAPABILITY_GROUPS = [
       CAPABILITIES.CAMPAIGNS_RENDER,
       CAPABILITIES.CAMPAIGNS_APPROVE,
       CAPABILITIES.CAMPAIGNS_SEND,
+      CAPABILITIES.CAMPAIGNS_PAST_EDITIONS,
     ],
   },
   {

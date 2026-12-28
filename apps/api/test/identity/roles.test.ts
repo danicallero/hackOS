@@ -1392,8 +1392,10 @@ describe("H8 default seeded role set", () => {
 
   it("seeds the composable default catalog with real, exact capability grants per role", async () => {
     const pool = await seededRoles();
+    // #2139: nobody reaches the people of past editions until somebody gives that permission.
+    const givenApart: string[] = [CAPABILITIES.ADMIN_ALL, CAPABILITIES.CAMPAIGNS_PAST_EDITIONS];
     const eventDirectorCaps = Object.values(CAPABILITIES).filter(
-      (cap) => cap !== CAPABILITIES.ADMIN_ALL,
+      (cap) => !givenApart.includes(cap),
     );
     const expected: Record<string, string[]> = {
       "Event Director": eventDirectorCaps,

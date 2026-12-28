@@ -4,6 +4,7 @@ import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { type AuthorizationContext, createAuthorizationContext } from "../../lib/capabilities.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { notifyMany } from "../notifications/service.js";
 import {
@@ -14,6 +15,7 @@ import {
   listAudienceRecipients,
   readScope,
 } from "./audience.js";
+import { assertCanUseEditions, editionsRead, readEditions } from "./audience-editions.js";
 import { assertSeen, findDelivery, lockDeliveryToSend } from "./deliveries.js";
 import { deliveryAlreadySent, deliveryNotEmail, deliveryNotReady } from "./delivery-errors.js";
 import { assertEditionOpen } from "./renders.js";
@@ -35,6 +37,7 @@ export function assertConfirmed(recipients: number, isExpected: boolean): void {
 
 /** H53: who saw the names, once per page they opened. */
 export async function listRecipients(
+  auth: AuthorizationContext,
   actorId: number,
   params: DeliveryParams,
   { limit, offset }: RecipientListQuery,
@@ -46,6 +49,8 @@ export async function listRecipients(
   // Whoever the filters find today is not who a send that started reached.
   if (send) throw deliveryAlreadySent();
   if (!audience) throw deliveryNotReady([{ assetId: null, reason: "audience_missing" }]);
+  const scope = await readScope(pool, params.id);
+  await assertCanUseEditions(auth, scope, audience);
   const { recipients, leftOut } = await countExactAudience(pool, params.id, audience);
   const items = await listAudienceRecipients(pool, params.id, audience, { limit, offset });
   await audit(pool, {
@@ -55,7 +60,8 @@ export async function listRecipients(
     action: "recipients_viewed",
     after: { campaignId: params.id, offset, shown: items.length, recipients },
   });
-  return { items, total: recipients, leftOut };
+  const editions = await readEditions(pool, editionsRead(audience.include, scope.eventKey));
+  return { items, total: recipients, leftOut, editions };
 }
 
 /** Only people who can still receive it, whose accounts stay as they are until the commit. */
@@ -117,6 +123,8 @@ export async function startSend(
   assertSeen(delivery, revision);
   // `lockDeliveryToSend` refuses an email without one.
   if (!audience) throw deliveryNotEmail();
+  const scope = await readScope(client, campaignId);
+  await assertCanUseEditions(createAuthorizationContext(actorId, client), scope, audience);
   const { leftOut } = await countExactAudience(client, campaignId, audience);
   const { rows } = await client.query<{ id: number }>(
     `INSERT INTO campaign_sends (delivery_id, revision, left_out, created_by)
@@ -124,11 +132,10 @@ export async function startSend(
     [deliveryId, revision, actorId],
   );
   const { id: sendId } = rows[0] as { id: number };
-  const { synthetic } = await readScope(client, campaignId);
   let frozen = 0;
   for await (const batch of campaignAudienceRecipients(client, campaignId, audience)) {
     const userIds = batch.map(({ userId }) => userId);
-    frozen += await freezeBatch(client, sendId, synthetic, userIds, leftOut);
+    frozen += await freezeBatch(client, sendId, scope.synthetic, userIds, leftOut);
   }
   assertConfirmed(frozen, accepts(frozen));
   await client.query("UPDATE campaign_sends SET left_out = $2::jsonb WHERE id = $1", [

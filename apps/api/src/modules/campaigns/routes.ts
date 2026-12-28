@@ -137,7 +137,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         params: campaignParams,
         summary: "List what an email audience can be built from",
         description:
-          "The application forms of the campaign's edition and the publicly visible roles, by id and name, so building an audience needs no access to role management. Choosing by application needs `applications:review`: `canUseApplications` tells whether the caller has it. The other groups have fixed values (H54, #1420).",
+          "The application forms of the campaign's edition, the publicly visible roles and the past editions, by id or key and name, so building an audience needs no access to role management. Reading a past edition needs `campaigns:past-editions`: `canUsePastEditions` tells whether the caller has it (#2139). Choosing by application needs `applications:review`: `canUseApplications` tells whether the caller has it. The other groups have fixed values (H54, #1420).",
       },
     },
     async (req) =>
@@ -180,7 +180,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         body: campaignAudienceSchema,
         summary: "Count an email audience",
         description:
-          "How many people an audience reaches: everyone in at least one `include` group, minus everyone in any `exclude` group, limited to `languages` when given. It stores nothing. Each number is a range of five (`from` and `to`, both included), never names or addresses. A chosen form state, role or kind with fewer than five people is left out of every number and only counted in `smallGroups`. People chosen by hand are never in the numbers. `leftOut` tells why people get no email. People who have not agreed to promotional email are left out as `no_consent`. An application decision that was not sent yet counts as `review`. A form or role that is not available answers 400 `campaign_audience_group_unavailable`. A group by application state, included or excluded, also needs `applications:review`; without it the answer is 403 `campaign_audience_application_forbidden`. Limited to 30 requests per minute and person (H54, #1420).",
+          "How many people an audience reaches: everyone in at least one `include` group, minus everyone in any `exclude` group, limited to `languages` when given. It stores nothing. Each number is a range of five (`from` and `to`, both included), never names or addresses. A chosen form state, role or kind with fewer than five people is left out of every number and only counted in `smallGroups`. People chosen by hand are never in the numbers. `leftOut` tells why people get no email. People who have not agreed to promotional email are left out as `no_consent`. An application decision that was not sent yet counts as `review`. `editions` in `attendance` and `checked_in` lists the editions they read, the campaign's or past ones, and without it only the campaign's; a past one needs `campaigns:past-editions`, or the answer is 403 `campaign_audience_editions_forbidden` (#2139). `applied` is whoever sent an application to the campaign's edition. A form, role or edition that is not available answers 400 `campaign_audience_group_unavailable`. A group `application` or `applied`, included or excluded, also needs `applications:review`; without it the answer is 403 `campaign_audience_application_forbidden`. Limited to 30 requests per minute and person (H54, #1420).",
       },
     },
     async (req) =>

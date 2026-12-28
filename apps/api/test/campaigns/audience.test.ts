@@ -84,10 +84,12 @@ async function createReachable(overrides?: Parameters<typeof createUser>[0]): Pr
   return id;
 }
 
-const people = (n: number) => Promise.all(Array.from({ length: n }, () => createReachable()));
+/** In the order of their ids, which is the one of the recipients. */
+const people = async (n: number) =>
+  (await Promise.all(Array.from({ length: n }, () => createReachable()))).sort((a, b) => a - b);
 
 async function withRole(n: number, roleId: number): Promise<number[]> {
-  const ids = (await people(n)).sort((a, b) => a - b);
+  const ids = await people(n);
   for (const id of ids) await assignRole(id, roleId);
   return ids;
 }
@@ -225,6 +227,9 @@ describe("campaign audience: who is in it (H51, #1420)", () => {
       { version: 1, include: [{ type: "application", applicationIds: [1] }] },
       { version: 1, include: [{ type: "role", roleIds: [] }] },
       { version: 1, include: [{ type: "everyone" }] },
+      { version: 1, include: [{ type: "checked_in", editions: [] }] },
+      { version: 1, include: [{ type: "checked_in", editions: ["e1", "e1"] }] },
+      { version: 1, include: [{ type: "role", roleIds: [1], editions: ["e1"] }] },
       { version: 1, include: [{ type: "people", userIds: [] }] },
       {
         version: 1,
@@ -519,6 +524,7 @@ describe("campaign audience: groups and editions (H8, #1420)", () => {
       code: "campaign_audience_group_unavailable",
       applicationIds: [elsewhere],
       roleIds: [hidden, deleted],
+      editions: [],
     });
     await expect(recipients(campaign, audience)).rejects.toMatchObject({ statusCode: 400 });
   });
@@ -562,6 +568,138 @@ describe("campaign audience: groups and editions (H8, #1420)", () => {
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe("edition_closed");
     expect((await options(old, campaign)).statusCode).toBe(200);
+  });
+});
+
+describe("campaign audience: people of past editions (H8, H51, #2139)", () => {
+  const checkedIn = (...editions: string[]): CampaignAudienceGroup => ({
+    type: "checked_in",
+    editions,
+  });
+  const createHistorian = () =>
+    createUserWithCapabilities([
+      ...[CAPABILITIES.CAMPAIGNS_READ, CAPABILITIES.CAMPAIGNS_PAST_EDITIONS],
+    ]);
+  const checkIn = (edition: string, ...userIds: (number | undefined)[]) =>
+    pool.query("INSERT INTO check_in_logs (user_id, event_key) SELECT unnest($1::int[]), $2", [
+      userIds,
+      edition,
+    ]);
+
+  /** The campaign is of `e2026`; `e2` started before it, `old` is closed, and both had people. */
+  async function past() {
+    const { admin } = await setup();
+    await pool.query("UPDATE editions SET starts_at = '2026-02-01' WHERE event_key = 'e2026'");
+    await pool.query("UPDATE editions SET starts_at = '2025-02-01' WHERE event_key = 'e2'");
+    return { admin, campaign: await campaignOf(admin, "e2026") };
+  }
+
+  it("reaches once whoever was in several, with the consent and the account of today", async () => {
+    const { campaign } = await past();
+    const [here, second, both, first] = await people(4);
+    const silent = await createUser();
+    const closed = await createReachable();
+    await checkIn("e2026", here);
+    await checkIn("e2", second, both, silent, closed);
+    await checkIn("old", both, first);
+    await closeOld();
+    await pool.query("UPDATE users SET account_state = 'removal_pending' WHERE id = $1", [closed]);
+
+    const who = (...editions: string[]) =>
+      recipientIds(campaign, audienceOf([checkedIn(...editions)]));
+    expect(await who("e2", "old")).toEqual([second, both, first]);
+    expect(await who("e2026", "e2")).toEqual([here, second, both]);
+    expect(await recipientIds(campaign, audienceOf([{ type: "checked_in" }]))).toEqual([here]);
+    const minus = audienceOf([checkedIn("e2")], { exclude: [checkedIn("old")] });
+    expect(await recipientIds(campaign, minus)).toEqual([second]);
+  });
+
+  it("reads the kind each person had in that edition", async () => {
+    const { campaign } = await past();
+    const [person] = await people(1);
+    await apply(person as number, await createForm("Hackers", "old"), "confirmed");
+    await apply(person as number, await createForm("Hackers", "e2"), "rejected");
+    await closeOld();
+    const who = (kind: "participant" | "mentor", ...editions: string[]) =>
+      recipientIds(campaign, audienceOf([{ type: "attendance", kinds: [kind], editions }]));
+    expect(await who("participant", "old")).toEqual([person]);
+    expect(await who("mentor", "old")).toEqual([]);
+    expect(await who("participant", "e2", "e2026")).toEqual([]);
+  });
+
+  it("leaves out whoever already applied to this edition, not who only started", async () => {
+    const { campaign } = await past();
+    const here = await createForm("Hackers", "e2026");
+    const [drafting, applied, before] = await people(3);
+    await checkIn("e2", drafting, applied, before);
+    await apply(drafting as number, here, "draft");
+    await apply(applied as number, here, "rejected_internal");
+    await apply(before as number, await createForm("Hackers", "e2"), "confirmed");
+    const audience = audienceOf([checkedIn("e2")], { exclude: [{ type: "applied" }] });
+    expect(await recipientIds(campaign, audience)).toEqual([drafting, before]);
+  });
+
+  it("needs applications:review to tell who applied (H54)", async () => {
+    const [reader, reviewer] = [await createReader(), await createReviewer()];
+    const campaign = await campaignOf(reader);
+    const audience = audienceOf([{ type: "checked_in" }], { exclude: [{ type: "applied" }] });
+    const refused = await count(asUser(reader), campaign, audience);
+    expect([refused.statusCode, reason(refused)]).toEqual([
+      ...[403, "campaign_audience_application_forbidden"],
+    ]);
+    expect((await count(asUser(reviewer), campaign, audience)).statusCode).toBe(200);
+  });
+
+  it("needs its own permission, also to exclude them", async () => {
+    await past();
+    await closeOld();
+    const [reader, historian] = [await createReader(), await createHistorian()];
+    const campaign = await campaignOf(reader, "e2026");
+    for (const audience of [
+      audienceOf([checkedIn("old")]),
+      audienceOf([{ type: "checked_in" }], { exclude: [checkedIn("e2026", "old")] }),
+      audienceOf([{ type: "attendance", kinds: ["mentor"], editions: ["nowhere"] }]),
+    ]) {
+      const res = await count(asUser(reader), campaign, audience);
+      expect([res.statusCode, reason(res)]).toEqual([403, "campaign_audience_editions_forbidden"]);
+    }
+    const own = audienceOf([checkedIn("e2026")]);
+    expect((await count(asUser(reader), campaign, own)).statusCode).toBe(200);
+    const there = await count(asUser(historian), campaign, audienceOf([checkedIn("old")]));
+    expect(there.statusCode).toBe(200);
+    expect((await options(asUser(reader), campaign)).json().canUsePastEditions).toBe(false);
+    expect((await options(asUser(historian), campaign)).json().canUsePastEditions).toBe(true);
+  });
+
+  it("only offers and takes editions that already were", async () => {
+    const { admin, campaign } = await past();
+    await closeOld();
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status, starts_at) VALUES
+         ('e2027', 'E2027', 'active', '2027-02-01'), ('hidden', 'Hidden', 'draft', '2024-02-01')`,
+    );
+    const offered = (await options(scoped(admin), campaign)).json();
+    expect(offered.edition).toEqual({ eventKey: "e2026", name: "E2026" });
+    const keys = offered.pastEditions.map(({ eventKey }: { eventKey: string }) => eventKey);
+    expect(keys).toEqual(["e2", "old"]);
+    const audience = audienceOf([checkedIn("e2", "e2027", "hidden", "nowhere")]);
+    const res = await count(scoped(admin), campaign, audience);
+    expect(res.json().error.details).toEqual({
+      ...{ code: "campaign_audience_group_unavailable", applicationIds: [], roleIds: [] },
+      editions: ["e2027", "hidden", "nowhere"],
+    });
+    await expect(recipients(campaign, audience)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("does not count an edition with fewer than five people", async () => {
+    const { admin, campaign } = await past();
+    await checkIn("e2", ...(await people(6)));
+    await checkIn("old", ...(await people(4)));
+    await closeOld();
+    const body = (
+      await count(scoped(admin), campaign, audienceOf([checkedIn("e2", "old")]))
+    ).json();
+    expect(body).toMatchObject({ recipients: { from: 5, to: 9 }, smallGroups: 1 });
   });
 });
 

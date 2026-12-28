@@ -24,6 +24,13 @@ import {
   promotionalAddressFailedSql,
   promotionalConsentSql,
 } from "../notifications/promotional-consent.js";
+import {
+  assertCanUseEditions,
+  canUsePastEditions,
+  editionsRead,
+  readEditions,
+  readPastEditions,
+} from "./audience-editions.js";
 import { getCampaign } from "./service.js";
 
 export interface CampaignAudienceRecipient {
@@ -41,24 +48,29 @@ export interface AudienceScope {
 
 type GroupType = CampaignAudienceGroup["type"];
 
-/** The smallest thing a person can choose: one kind, one role, or one state of one form. */
+/** The smallest thing a person can choose: one kind of one edition, one role, or one state of one form. */
 interface SingleGroup {
   type: GroupType;
   id?: number;
   kind?: string;
+  /** Absent is the campaign's. */
+  edition?: string;
   statuses?: string[];
   people?: number[];
 }
 
 /** `g` is the chosen group and `$2` the campaign's edition. */
 const MEMBERS_SQL: Record<GroupType, string> = {
-  attendance: `JOIN event_attendance_kinds k ON k.kind = g.kind AND k.event_key = $2`,
+  attendance: `JOIN event_attendance_kinds k ON k.kind = g.kind
+      AND k.event_key = COALESCE(g.edition, $2)`,
   application: `JOIN applications a ON a.id = g.id AND a.event_key = $2
       JOIN application_responses k ON k.application_id = a.id AND k.status::text = ANY(g.statuses)`,
+  applied: `JOIN applications a ON a.event_key = $2
+      JOIN application_responses k ON k.application_id = a.id AND k.status <> 'draft'`,
   role: `JOIN user_roles k ON k.role_id = g.id AND (k.event_key IS NULL OR k.event_key = $2)`,
   sponsor_company: `JOIN enterprises e ON e.event_key = $2
       JOIN sponsors k ON k.enterprise_id = e.id AND k.user_id IS NOT NULL`,
-  checked_in: `JOIN check_in_logs k ON k.event_key = $2 AND k.user_id IS NOT NULL`,
+  checked_in: `JOIN check_in_logs k ON k.event_key = COALESCE(g.edition, $2) AND k.user_id IS NOT NULL`,
   // The edition does not matter here, but Postgres refuses a parameter that no query names.
   people: "JOIN LATERAL unnest(g.people) AS k(user_id) ON $2::text IS NOT NULL",
 };
@@ -81,7 +93,11 @@ const leftOutSql = (synthetic: "$2" | "$3") => `CASE
 function singleGroups(group: CampaignAudienceGroup): SingleGroup[] {
   switch (group.type) {
     case "attendance":
-      return group.kinds.map((kind) => ({ type: group.type, kind }));
+      return (group.editions ?? [undefined]).flatMap((edition) =>
+        group.kinds.map((kind) => ({ type: group.type, kind, edition })),
+      );
+    case "checked_in":
+      return (group.editions ?? [undefined]).map((edition) => ({ type: group.type, edition }));
     case "role":
       return group.roleIds.map((id) => ({ type: group.type, id }));
     case "application":
@@ -111,7 +127,7 @@ function audienceQuery(scope: AudienceScope, audience: CampaignAudience, counted
   );
   const sql = `WITH groups AS (
     SELECT * FROM jsonb_to_recordset($1::jsonb)
-      AS g(n int, excluded boolean, type text, id int, kind text, statuses text[], people int[])
+      AS g(n int, excluded boolean, type text, id int, kind text, edition text, statuses text[], people int[])
   ), members AS MATERIALIZED (${members.join(" UNION ALL ")}
   ), large_groups AS (
     -- H54: never a list chosen by hand. Four people who agreed and a fifth would tell if they did.
@@ -164,36 +180,45 @@ export async function readScope(db: Queryable, campaignId: number): Promise<Audi
 async function readOptions(
   db: Queryable,
   eventKey: string,
-): Promise<Pick<CampaignAudienceOptions, "applications" | "roles">> {
+): Promise<Pick<CampaignAudienceOptions, "applications" | "roles" | "pastEditions">> {
   const { rows: applications } = await db.query<{ id: number; name: string }>(
     "SELECT id, name FROM applications WHERE event_key = $1 ORDER BY name, id",
     [eventKey],
   );
-  return { applications, roles: await listAudienceRoles(db) };
+  return {
+    applications,
+    roles: await listAudienceRoles(db),
+    pastEditions: await readPastEditions(db, eventKey),
+  };
 }
 
-function missing(ids: number[], available: { id: number }[]): number[] {
-  const known = new Set(available.map((item) => item.id));
+function missing<T>(ids: T[], available: T[]): T[] {
+  const known = new Set(available);
   return [...new Set(ids)].filter((id) => !known.has(id));
 }
 
-/** The forms and roles of an audience that cannot be used, or null. */
+/** The forms, roles and editions of an audience that cannot be used, or null. */
 async function unavailableGroups(
   db: Queryable,
   scope: AudienceScope,
   audience: CampaignAudience,
-): Promise<{ applicationIds: number[]; roleIds: number[] } | null> {
+): Promise<{ applicationIds: number[]; roleIds: number[]; editions: string[] } | null> {
   const groups = [...audience.include, ...audience.exclude];
   const options = await readOptions(db, scope.eventKey);
   const applicationIds = missing(
     groups.flatMap((group) => (group.type === "application" ? group.applicationIds : [])),
-    options.applications,
+    options.applications.map(({ id }) => id),
   );
   const roleIds = missing(
     groups.flatMap((group) => (group.type === "role" ? group.roleIds : [])),
-    options.roles,
+    options.roles.map(({ id }) => id),
   );
-  return applicationIds.length + roleIds.length === 0 ? null : { applicationIds, roleIds };
+  const editions = missing(editionsRead(groups, scope.eventKey), [
+    scope.eventKey,
+    ...options.pastEditions.map(({ eventKey }) => eventKey),
+  ]);
+  const isAvailable = applicationIds.length + roleIds.length + editions.length === 0;
+  return isAvailable ? null : { applicationIds, roleIds, editions };
 }
 
 /** An unknown group is refused, never skipped: skipping an excluded one would email those people. */
@@ -204,13 +229,13 @@ export async function assertGroupsAvailable(
 ): Promise<void> {
   const unavailable = await unavailableGroups(db, scope, audience);
   if (!unavailable) return;
-  throw new BadRequestError("The audience uses a form or role that is not available", {
+  throw new BadRequestError("The audience uses a form, role or edition that is not available", {
     code: ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
     ...unavailable,
   });
 }
 
-/** A form or a role can be deleted after the audience was chosen. */
+/** A form or a role can be deleted, or an edition moved, after the audience was chosen. */
 export async function audienceProblem(
   db: Queryable,
   campaignId: number,
@@ -226,14 +251,17 @@ const canUseApplications = (auth: AuthorizationContext) =>
 
 /**
  * H54: two counts of overlapping groups can differ in one person, so choosing by application state
- * tells a decision to whoever compares them, however the numbers are rounded.
+ * tells a decision to whoever compares them, however the numbers are rounded. Having applied is told
+ * the same way.
  */
 export async function assertCanUseAudience(
   auth: AuthorizationContext,
+  scope: AudienceScope,
   audience: CampaignAudience,
 ): Promise<void> {
+  await assertCanUseEditions(auth, scope, audience);
   const groups = [...audience.include, ...audience.exclude];
-  if (!groups.some((group) => group.type === "application")) return;
+  if (!groups.some(({ type }) => type === "application" || type === "applied")) return;
   if (await canUseApplications(auth)) return;
   throw new ForbiddenError("Choosing people by their application needs applications:review", {
     code: ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
@@ -313,8 +341,14 @@ export async function campaignAudienceOptions(
   campaignId: number,
 ): Promise<CampaignAudienceOptions> {
   await getCampaign(actorId, campaignId);
-  const options = await readOptions(pool, (await readScope(pool, campaignId)).eventKey);
-  return { ...options, canUseApplications: await canUseApplications(auth) };
+  const { eventKey } = await readScope(pool, campaignId);
+  const [edition] = await readEditions(pool, [eventKey]);
+  return {
+    ...(await readOptions(pool, eventKey)),
+    edition: edition!,
+    canUsePastEditions: await canUsePastEditions(auth),
+    canUseApplications: await canUseApplications(auth),
+  };
 }
 
 /** Steps of five and ignoring small groups keep a single count from pointing at one person. */
@@ -325,8 +359,8 @@ export async function countCampaignAudience(
   audience: CampaignAudience,
 ): Promise<CampaignAudienceCount> {
   await getCampaign(actorId, campaignId);
-  await assertCanUseAudience(auth, audience);
   const scope = await readScope(pool, campaignId);
+  await assertCanUseAudience(auth, scope, audience);
   await assertGroupsAvailable(pool, scope, audience);
   const { sql, params } = audienceQuery(scope, audience, "large");
   const { rows } = await pool.query<
