@@ -14,6 +14,19 @@ export const canApprove = {
   preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_APPROVE), idempotencyGuard],
 };
 
+/** For what goes out at once, without the approval of another person. */
+export const canApproveAndSend = {
+  ...access({
+    kind: "capability",
+    allOf: [CAPABILITIES.CAMPAIGNS_APPROVE, CAPABILITIES.CAMPAIGNS_SEND],
+  }),
+  preHandler: [
+    requireCapability(CAPABILITIES.CAMPAIGNS_APPROVE),
+    requireCapability(CAPABILITIES.CAMPAIGNS_SEND),
+    idempotencyGuard,
+  ],
+};
+
 export const canRead = {
   ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_READ }),
   preHandler: requireCapability(CAPABILITIES.CAMPAIGNS_READ),

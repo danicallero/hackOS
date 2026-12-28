@@ -84,6 +84,7 @@ const attempt = (changes: Partial<CampaignPublication> = {}): CampaignPublicatio
   createdAt: "2026-12-01T10:00:00.000Z",
   sentAt: null,
   finishedAt: null,
+  correction: null,
   ...changes,
 });
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
@@ -676,6 +677,99 @@ describe("publishing a post (H53, #1420)", () => {
     expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5/publications/9/resolve", {
       outcome: "published",
       url: "https://social.example/1",
+    });
+  });
+
+  describe("correcting one that is out", () => {
+    const words = { placement: "feed", language: "en", text: "Doors open" } as const;
+    const correction = {
+      ...{ id: 3, text: "Doors open at 10", title: "Welcome", isConfirmed: true },
+      ...{ author: { name: "Noa", surname: "Lago" }, createdAt: "2026-12-01T11:00:00.000Z" },
+    };
+    const out = (changes: Partial<CampaignPublication> = {}) => {
+      const content = { ...words, channel: DISCORD, thread: { title: "Hello", tags: [] } };
+      return approvedPost({
+        post: content,
+        publication: attempt({
+          ...{ status: "published", providerPostId: "77", content: { ...content, files: [] } },
+          ...changes,
+        }),
+      });
+    };
+
+    it("sends the whole text and the title, and shows them", async () => {
+      stored.delivery = out();
+      await open();
+      shows("campaignPostOnlyCorrect");
+      await press("campaignPostCorrect");
+      const send = getByRole(dialog(), "button", { name: "campaignPostCorrect" });
+      expect(send).toHaveProperty("disabled", true);
+      await write("campaignPostTitle", "Welcome");
+      await write("campaignEmailBody", "Doors open at 10");
+      answerPost = () => ({ ...stored.delivery.publication, correction });
+      await pressInDialog("campaignPostCorrect");
+      expect(post).toHaveBeenLastCalledWith(
+        "/api/campaigns/7/deliveries/5/publications/9/correct",
+        { text: "Doors open at 10", title: "Welcome", basedOn: null },
+      );
+      expect(queryByRole(document.body, "dialog")).toBeNull();
+      shows("Doors open at 10");
+      shows(/campaignPostCorrectedBy/);
+
+      answerPost = () => social({ id: 8 });
+      await press("campaignEmailCopy");
+      expect(patch.mock.lastCall?.[1]).toMatchObject({
+        post: { text: "Doors open at 10", thread: { title: "Welcome" } },
+      });
+    });
+
+    it("lets the same text go again while nobody knows if it arrived", async () => {
+      stored.delivery = out({ correction: { ...correction, isConfirmed: false } });
+      await open();
+      shows("campaignPostCorrectionInDoubt");
+      await press("campaignPostCorrect");
+      answerPost = () => ({ ...stored.delivery.publication, correction });
+      await pressInDialog("campaignPostCorrect");
+      expect(post.mock.lastCall?.[1]).toEqual({
+        ...{ text: "Doors open at 10", title: "Welcome", basedOn: 3 },
+      });
+      hides("campaignPostCorrectionInDoubt");
+    });
+
+    it("says nothing while somebody else's is on its way, and then how it ended", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      stored.delivery = out({ correction: { ...correction, isConfirmed: null } });
+      await open();
+      hides("campaignPostCorrectionInDoubt");
+      hides(/campaignPostCorrectedBy/);
+      stored.delivery = out({ correction });
+      await act(async () => vi.advanceTimersByTimeAsync(PUBLISHING_LOOK_MS));
+      shows(/campaignPostCorrectedBy/);
+    });
+
+    it("keeps what was written when somebody else corrected it first", async () => {
+      stored.delivery = out();
+      await open();
+      await press("campaignPostCorrect");
+      await write("campaignEmailBody", "Mine");
+      answerPost = () => refusal("campaign_publication_corrected");
+      await pressInDialog("campaignPostCorrect");
+      expect(dialog().textContent).toContain("apiError_campaign_publication_corrected");
+      expect(getByRole(dialog(), "textbox", { name: "campaignEmailBody" })).toHaveProperty(
+        "value",
+        "Mine",
+      );
+    });
+
+    it.each([
+      ["without the permission to approve", CAMPAIGNS_APPROVE, {}],
+      ["without the permission to publish", CAMPAIGNS_SEND, {}],
+      ["when hackOS does not know which post it is", null, { providerPostId: null }],
+    ])("is not offered %s", async (_when, missing, changes) => {
+      if (missing) view.caps.delete(missing);
+      stored.delivery = out(changes);
+      await open();
+      noButton("campaignPostCorrect");
     });
   });
 

@@ -1,6 +1,7 @@
 import { createDiscordApi, type DiscordSettings, discordAnswers } from "./discord-api.js";
 import { readDiscordChannels } from "./discord-channels.js";
 import {
+  type CorrectInput,
   type FindPostResult,
   MEDIA_EXTENSIONS,
   type PublishedPost,
@@ -29,8 +30,15 @@ const nonceOf = (key: string) => Buffer.from(key.replaceAll("-", ""), "hex").toS
 const visible = (text: string) =>
   text.replace(/<a?(:\w+:)\d+>/g, "$1").replace(/[\p{C}\p{M}\p{Z}]+/gu, "");
 
+function allowedMentions(mentions: PublishInput["mentions"] = []) {
+  const idsOf = (wanted: "role" | "person") =>
+    mentions.filter(({ kind }) => kind === wanted).map(({ id }) => id);
+  const parse = mentions.some(({ kind }) => kind === "all") ? ["everyone"] : [];
+  return { parse, roles: idsOf("role"), users: idsOf("person") };
+}
+
 /** The names are neutral: ours may say what is about to be announced. */
-function requestBody({ key, text, thread, mentions = [], media }: PublishInput): FormData {
+function requestBody({ key, text, thread, mentions, media }: PublishInput): FormData {
   const form = new FormData();
   const attachments: { id: number; filename: string; description?: string }[] = [];
   for (const [id, { type, altText, bytes }] of media.entries()) {
@@ -39,11 +47,7 @@ function requestBody({ key, text, thread, mentions = [], media }: PublishInput):
     attachments.push({ id, filename, ...(altText && { description: altText }) });
     form.append(`files[${id}]`, new Blob([new Uint8Array(bytes)], { type }), filename);
   }
-  const idsOf = (wanted: "role" | "person") =>
-    mentions.filter(({ kind }) => kind === wanted).map(({ id }) => id);
-  const parse = mentions.some(({ kind }) => kind === "all") ? ["everyone"] : [];
-  const allowed = { parse, roles: idsOf("role"), users: idsOf("person") };
-  const message = { content: text, attachments, allowed_mentions: allowed };
+  const message = { content: text, attachments, allowed_mentions: allowedMentions(mentions) };
   // A forum ignores the nonce.
   const payload = thread
     ? { name: thread.title, applied_tags: thread.tagIds, message }
@@ -145,8 +149,44 @@ export function createDiscordProvider(
     return { outcome: !first && isWhole ? "not_found" : "inconclusive" };
   }
 
+  /**
+   * The title first: it opens a thread that was closed, where nothing can change. Discord only takes
+   * two new titles every ten minutes, and refuses the third one before anything has changed.
+   */
+  async function correct(input: CorrectInput): Promise<"corrected" | "gone"> {
+    const { providerPostId: id, channelId, text, title, mentions } = input;
+    if (!(await connectedBot(channelId))) throw new SocialProviderError("channel_disconnected");
+    const path = `/channels/${title === undefined ? channelId : id}/messages/${id}`;
+    let hasNewTitle = false;
+    try {
+      if (title !== undefined) {
+        await api.correct(`/channels/${id}`, { archived: false, name: title });
+        hasNewTitle = true;
+      }
+      await api.correct(path, { content: text, allowed_mentions: allowedMentions(mentions) });
+      return "corrected";
+    } catch (error) {
+      if (!(error instanceof SocialProviderError)) throw error;
+      const { code, details } = error;
+      if (code === "channel_disconnected") {
+        const sent = { channelId, title, text, files: 0, at: new Date() };
+        const found = await findById(sent, id).catch((failure) => {
+          if (!hasNewTitle || !(failure instanceof SocialProviderError)) throw failure;
+          throw new SocialProviderError("outcome_unknown");
+        });
+        if (found.outcome !== "found") return "gone";
+      }
+      if (hasNewTitle) throw new SocialProviderError("outcome_unknown");
+      // A moderator locked the thread, for example.
+      throw code === "channel_disconnected"
+        ? new SocialProviderError("content_rejected", { reason: details.reason })
+        : error;
+    }
+  }
+
   return {
     filesTravelWithPost: true,
+    correct,
 
     listChannels: async () => (await readDiscordChannels(api, guildId)).channels,
 

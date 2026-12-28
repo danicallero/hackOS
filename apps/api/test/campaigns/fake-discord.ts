@@ -60,6 +60,8 @@ interface FakeThread {
   owner_id: string;
   applied_tags: string[];
   archivedAt: number | null;
+  /** By a moderator: the bot can no longer change anything inside. */
+  isLocked?: boolean;
 }
 
 interface FakeMessage {
@@ -246,7 +248,13 @@ export class FakeDiscord {
       return fault ? "cut" : answer;
     }
     if (route.startsWith("PATCH ")) {
-      this.interactionsUrl = JSON.parse((await buffer(req)).toString()).interactions_endpoint_url;
+      const sent = JSON.parse(String(await buffer(req)));
+      if (route === "PATCH /applications/@me") {
+        this.interactionsUrl = sent.interactions_endpoint_url;
+        return { status: 200, body: {} };
+      }
+      const answer = this.edit(route, sent);
+      return fault ? "cut" : answer;
     }
     if (route.startsWith("PUT /applications/")) {
       this.commands = JSON.parse((await buffer(req)).toString()).map(
@@ -259,6 +267,27 @@ export class FakeDiscord {
       return fault ? "cut" : answer;
     }
     return this.read(route, query);
+  }
+
+  /** A closed thread takes nothing until it is open again, and the title can come with that. */
+  private edit(route: string, sent: Record<string, unknown>): Answer {
+    const [, , channelId = "", what, messageId] = route.split("/");
+    const thread = this.threads.find(({ id }) => id === channelId);
+    if (thread?.isLocked) return missingAccess;
+    if (!what) {
+      if (!thread) return { status: 404, body: { message: "Unknown Channel", code: 10003 } };
+      Object.assign(thread, { name: sent.name }, sent.archived === false && { archivedAt: null });
+      return { status: 200, body: thread };
+    }
+    if (thread && thread.archivedAt !== null) {
+      return { status: 400, body: { message: "Thread is archived", code: 50083 } };
+    }
+    const message = this.messages.find(
+      ({ id, channelId: where }) => id === messageId && where === channelId,
+    );
+    if (!message) return { status: 404, body: { message: "Unknown Message", code: 10008 } };
+    Object.assign(message, { content: sent.content, allowedMentions: sent.allowed_mentions });
+    return { status: 200, body: message };
   }
 
   private change(route: string): Answer {

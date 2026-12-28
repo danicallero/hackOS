@@ -323,6 +323,12 @@ export const ERROR_REASONS = {
   CAMPAIGN_PUBLICATION_UNAUTHORIZED: "campaign_publication_unauthorized",
   /** In a publication's `error`: a person said that it was not published (#1420). */
   CAMPAIGN_PUBLICATION_DECLARED_FAILED: "campaign_publication_declared_failed",
+  /** 409: it is not published, or its network does not let anybody change it (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_CORRECTABLE: "campaign_publication_not_correctable",
+  /** 409: somebody corrected it since the caller looked, or is doing it now (#1420). */
+  CAMPAIGN_PUBLICATION_CORRECTED: "campaign_publication_corrected",
+  /** 409: somebody deleted the post on the network (#1420). */
+  CAMPAIGN_PUBLICATION_GONE: "campaign_publication_gone",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

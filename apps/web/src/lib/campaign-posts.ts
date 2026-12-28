@@ -20,6 +20,7 @@ import {
   type CampaignPublicationRisk,
   type CampaignSchedule,
   type DiscordPerson,
+  withCorrection,
 } from "@hackos/shared/campaigns";
 import { api } from "@/lib/api";
 import { deliveryPath, type PostChanges } from "@/lib/campaign-deliveries";
@@ -36,9 +37,9 @@ export interface PostDraftContent {
   files: PostFile[];
 }
 
-export const postContentOf = ({ post = undefined, items }: CampaignDeliveryDetail) =>
+export const postContentOf = ({ post, items, publication }: CampaignDeliveryDetail) =>
   ({
-    post: post ?? null,
+    post: post ? withCorrection(post, publication?.correction) : null,
     files: items.map(({ asset, altText = "" }) => ({ asset, altText })),
   }) satisfies PostDraftContent;
 
@@ -194,4 +195,13 @@ export const publicationsApi = {
     publication: CampaignPublication,
     outcome: PublicationOutcome,
   ) => api.post<CampaignPublication>(`${publicationPath(delivery, publication)}/resolve`, outcome),
+  correct: (
+    delivery: CampaignDelivery,
+    publication: CampaignPublication,
+    changed: { text: string; title?: string },
+  ) =>
+    api.post<CampaignPublication>(`${publicationPath(delivery, publication)}/correct`, {
+      ...changed,
+      basedOn: publication.correction?.id ?? null,
+    }),
 };

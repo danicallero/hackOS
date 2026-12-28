@@ -28,10 +28,13 @@ const RULES: DraftRules<PostDraftContent> = {
 
 export function usePostDraft(latest: CampaignDeliveryDetail) {
   const { change, over, ...draft } = useRevisionDraft(latest, RULES);
-  const { content } = draft;
+  // A correction is not another revision, so the draft would keep the text from before.
+  const isCorrected = !draft.dirty && Boolean(latest.publication?.correction);
+  const content = isCorrected ? postContentOf(latest) : draft.content;
 
   return {
     ...draft,
+    content,
     /** Whether the API would store it. */
     fits: postFits(content),
     changes: (onto: CampaignDeliveryDetail) => postChanges(postContentOf(onto), over(onto)),

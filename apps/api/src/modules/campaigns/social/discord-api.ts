@@ -185,6 +185,11 @@ export function createDiscordApi(settings: DiscordSettings) {
       return understood(operation, schema, answer, "provider_unavailable");
     },
 
+    async correct(path: string, body: object): Promise<void> {
+      const correction = { method: "PATCH" as const, path, body: JSON.stringify(body), timeoutMs };
+      await ask("correct post", "outcome_unknown", correction);
+    },
+
     /** For what ends the same when it is asked twice. */
     async change(operation: string, method: "PUT" | "PATCH", path: string, body = {}) {
       const change = { method, path, body: JSON.stringify(body), timeoutMs };
