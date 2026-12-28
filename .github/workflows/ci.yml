@@ -19,8 +19,10 @@ permissions:
 
 # After a merge nothing in progress is cancelled. GitHub keeps one run going and one waiting per
 # branch, so in a burst the last merge is tested with the ones before it.
+# Marking a pull request ready does not cancel its draft run: both test the same commit, and the
+# cancelled `ci` job would leave a red check there that no later run replaces.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.draft && 'draft' || 'full' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:

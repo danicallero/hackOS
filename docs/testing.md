@@ -168,7 +168,7 @@ migration upgrade check, `next build` in the browser shards) and by the post-mer
 
 | Event | What runs |
 |---|---|
-| Draft pull request | `lint` and `typecheck` |
+| Draft pull request | `lint` and `typecheck`. Marking it ready lets this run finish |
 | Ready pull request | The suites its changes can affect. A newer commit cancels the run |
 | Push to `staging` or `main` | Every suite, whatever changed. Nothing in progress is cancelled |
 
