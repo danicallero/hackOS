@@ -47,7 +47,7 @@ Current source assets live in `apps/mobile/assets/images`:
 | `android-icon-foreground.png` | 512×512 | Android adaptive foreground layer |
 | `android-icon-background.png` | 512×512 | Android adaptive background image |
 | `android-icon-monochrome.png` | 432×432 | Android themed monochrome icon |
-| `android-icon-notification.png` | 96×96 | Android notification icon: white on transparent, the hexagon and the tower alone, as the circuit does not read at 24 dp |
+| `android-icon-notification.png` | 96×96 | Android notification icon: `iso.svg` in white on transparent |
 | `splash-icon.png` | 1024×1024 | Splash-screen center image |
 
 Requirements/checks:
