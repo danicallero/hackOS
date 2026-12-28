@@ -401,6 +401,7 @@ export const AUDIT_HISTORIES = {
   settings: [
     "event_config",
     "discord_settings",
+    "brand_colors",
     "brand_file",
     "edition",
     "queue_settings",

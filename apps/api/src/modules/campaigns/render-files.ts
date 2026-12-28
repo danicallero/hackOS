@@ -87,8 +87,8 @@ export async function storeRender(
       ...{ campaignId, facts, storageKey, createdBy },
       origin: "generated",
     });
-    const { brand, assets, engine } = made;
-    await completeRender(client, lease, { assetId, madeWith: { brand, assets, engine } });
+    const { brand, colors, assets, engine } = made;
+    await completeRender(client, lease, { assetId, madeWith: { brand, colors, assets, engine } });
     return { value: undefined, isNew: true };
   });
 }
