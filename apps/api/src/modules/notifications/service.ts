@@ -1,6 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
-  CHALLENGE_CATEGORY,
   EMAIL_OPT_IN_CATEGORIES,
   PROMOTIONAL_CATEGORY,
 } from "@hackos/shared/notification-channels";
@@ -8,8 +7,9 @@ import type { Queryable } from "../../db/pool.js";
 import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { hasEventAccess } from "../access/role.js";
+import { withInboxContext } from "./inbox-context.js";
 import { choosePromotionalMail } from "./promotional-consent.js";
-import { type EmailPayload, normalizeLanguage, renderEmailTemplate } from "./templates.js";
+import { type EmailPayload, normalizeLanguage, renderPushTemplate } from "./templates.js";
 
 /**
  * `notify` only inserts outbox rows after applying H51 preferences; the dispatcher sends them (H52,
@@ -151,15 +151,15 @@ function needsInboxRendering(payload: unknown): payload is EmailPayload & Record
 }
 
 /**
- * The inbox UI reads `payload.subject`/`body`, so a template-only payload is rendered up front.
- * Explicit text is kept.
+ * The inbox UI reads `payload.subject`/`body`, so a template-only payload is rendered up front, with
+ * the short text of the push (H50). Explicit text is kept.
  */
 function renderInboxPayload(
   payload: EmailPayload & Record<string, unknown>,
   rawLanguage: string | undefined,
 ): unknown {
-  const rendered = renderEmailTemplate(payload, normalizeLanguage(rawLanguage));
-  return { ...payload, subject: rendered.subject, body: rendered.text };
+  const { title, body } = renderPushTemplate(payload, normalizeLanguage(rawLanguage));
+  return { ...payload, subject: title, body };
 }
 
 export async function notify(db: Queryable, opts: NotifyOptions): Promise<number[]> {
@@ -294,15 +294,6 @@ interface PreferenceRow {
   enabled: boolean;
 }
 
-/** H51: the per-activity opt-in rows are membership markers, not channel rows, so they stay out. */
-export const STATIC_CATEGORIES = [
-  "announcements",
-  "application",
-  "project",
-  CHALLENGE_CATEGORY,
-  REMINDER_CHANNEL_CATEGORY,
-];
-
 export async function getPreferences(
   db: Queryable,
   userId: number,
@@ -424,9 +415,9 @@ export async function listInboxNotifications(
   db: Queryable,
   userId: number,
   opts: { unreadOnly?: boolean; limit: number; offset: number },
-): Promise<{ items: InboxItem[]; total: number }> {
+) {
   const unreadClause = opts.unreadOnly ? "AND read_at IS NULL" : "";
-  const { rows } = await db.query(
+  const { rows } = await db.query<InboxItem>(
     `SELECT id, category, payload, status, sent_at, read_at, created_at
      FROM notification_outbox
      WHERE user_id = $1 AND channel = 'in_app' ${unreadClause}
@@ -439,7 +430,7 @@ export async function listInboxNotifications(
      WHERE user_id = $1 AND channel = 'in_app' ${unreadClause}`,
     [userId],
   );
-  return { items: rows, total: countRows[0].count };
+  return { items: await withInboxContext(db, rows), total: countRows[0].count as number };
 }
 
 export async function markNotificationRead(

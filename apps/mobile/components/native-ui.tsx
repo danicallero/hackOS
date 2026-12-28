@@ -51,6 +51,7 @@ import {
   CHEVRON_SIZE,
   CONTROL_INSET,
   colors,
+  type FillToken,
   isAccessibilityTextSize,
   MIN_TARGET,
   ROW_MIN_HEIGHT,
@@ -165,10 +166,10 @@ export const ROW_ICON_INSET = space.lg + ROW_ICON_SIZE + space.md;
 
 export function RowIcon({
   name,
-  color = colors.accent,
+  fill = "accentFill",
 }: {
   name: SymbolViewProps["name"];
-  color?: ColorValue;
+  fill?: FillToken;
 }) {
   return (
     <View
@@ -176,7 +177,7 @@ export function RowIcon({
       importantForAccessibility="no-hide-descendants"
       style={{
         alignItems: "center",
-        backgroundColor: color,
+        backgroundColor: colors[fill],
         borderCurve: "continuous",
         borderRadius: radius.chip - space.hair,
         height: ROW_ICON_SIZE,
@@ -184,7 +185,7 @@ export function RowIcon({
         width: ROW_ICON_SIZE,
       }}
     >
-      <SymbolView accessible={false} name={name} size={17} tintColor={colors.onIconTile} />
+      <SymbolView accessible={false} name={name} size={17} tintColor={colors.onBadge} />
     </View>
   );
 }
@@ -195,9 +196,10 @@ export const ROW_SYMBOL_INSET = space.lg + ROW_SYMBOL_SIZE + space.md;
 interface RowGlyph {
   /** On its tile, in a list of places to go. */
   icon?: SymbolViewProps["name"];
-  iconColor?: ColorValue;
+  iconFill?: FillToken;
   /** Bare, beside what a form or a list of facts holds. */
   symbol?: SymbolViewProps["name"];
+  symbolColor?: ColorValue;
   /** A logo or a brand mark. */
   leading?: ReactNode;
 }
@@ -216,10 +218,10 @@ function RowSymbol({ name, color }: { name: SymbolViewProps["name"]; color?: Col
   );
 }
 
-function rowGlyph({ icon, iconColor, symbol, leading }: RowGlyph) {
+function rowGlyph({ icon, iconFill, symbol, symbolColor, leading }: RowGlyph) {
   if (leading) return leading;
-  if (symbol) return <RowSymbol name={symbol} color={iconColor} />;
-  return icon ? <RowIcon name={icon} color={iconColor} /> : null;
+  if (symbol) return <RowSymbol name={symbol} color={symbolColor} />;
+  return icon ? <RowIcon name={icon} fill={iconFill} /> : null;
 }
 
 /** What iOS 26 leaves on each side of a floating sheet. */
@@ -348,6 +350,9 @@ function RowDivider() {
   );
 }
 
+/** The most of the row a value may take; past it, it ellipsizes instead of squeezing the label. */
+const VALUE_SHARE = 0.6;
+
 /** `menu` wraps the trigger in the menu; `onPress` makes the label side open a page of its own. */
 export function MenuRow({
   label,
@@ -373,6 +378,7 @@ export function MenuRow({
 }) {
   const ink = useInk();
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const [rowWidth, setRowWidth] = useState(0);
   const text = (
     <>
       {rowGlyph({ icon, symbol })}
@@ -390,6 +396,8 @@ export function MenuRow({
         flexDirection: "row",
         gap: space.xxs,
         justifyContent: "flex-end",
+        // A SwiftUI menu sizes its trigger by the content alone, blind to the row's own limit.
+        maxWidth: stacked || !rowWidth ? undefined : (rowWidth - 2 * space.lg) * VALUE_SHARE,
         minHeight: MIN_TARGET,
       }}
     >
@@ -410,6 +418,7 @@ export function MenuRow({
   );
   return (
     <View
+      onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
       style={[
         ROW_STYLE,
         stacked
@@ -434,12 +443,11 @@ export function MenuRow({
         text
       )}
       {onPress && !stacked ? <RowDivider /> : null}
-      {/* The value never squeezes the label below half the row: it ellipsizes instead. */}
       <View
         style={
           stacked
             ? { alignItems: "flex-start" }
-            : { alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }
+            : { alignItems: "flex-end", flexShrink: 1, maxWidth: `${VALUE_SHARE * 100}%` }
         }
       >
         {menu(trigger)}
@@ -554,7 +562,10 @@ export function InfoRow({
   const labelColor = destructive ? ink.destructive : disabled ? ink.tertiaryLabel : ink.label;
   const row = (
     <View style={[ROW_STYLE, { paddingVertical: space.row }, flush && { paddingHorizontal: 0 }]}>
-      {rowGlyph({ ...glyph, iconColor: destructive ? ink.destructive : glyph.iconColor })}
+      {rowGlyph({
+        ...glyph,
+        ...(destructive && { iconFill: "destructiveFill", symbolColor: ink.destructive }),
+      })}
       <View style={{ flex: 1, gap: space.hair }}>
         <View
           style={
@@ -607,7 +618,10 @@ export function InfoRow({
       {accessory ? (
         <SymbolView
           name={accessory}
-          tintColor={accessoryColor ?? ink.tertiaryLabel}
+          tintColor={
+            accessoryColor ??
+            (accessory.startsWith("chevron") ? ink.tertiaryLabel : ink.secondaryLabel)
+          }
           size={accessoryColor ? 18 : CHEVRON_SIZE}
           weight="semibold"
           accessibilityLabel={accessoryLabel}
@@ -975,6 +989,7 @@ export function MenuTriggerIcon({
   iconSize?: number;
   weight?: SymbolViewProps["weight"];
 }) {
+  const ink = useInk();
   return (
     <View
       accessible
@@ -992,7 +1007,7 @@ export function MenuTriggerIcon({
       <SymbolView
         accessible={false}
         name={icon}
-        tintColor={tintColor ?? colors.label}
+        tintColor={tintColor ?? ink.label}
         size={iconSize}
         weight={weight}
       />

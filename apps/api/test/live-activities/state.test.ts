@@ -56,6 +56,7 @@ function status(overrides: Partial<Status>): Status {
     queueTotal: 5,
     calledAhead: null,
     calledAt: null,
+    letIn: false,
     room: null,
     rooms: [],
     ...overrides,
@@ -97,7 +98,12 @@ describe("selectQueueLiveProps (H38)", () => {
       url: "hackos://queue",
       updatedAt: "2026-10-11T10:00:00.000Z",
     });
-    expect(selected?.props.labels.moreQueues).toBe("+1 more queues");
+    expect(selected?.props.labels).toMatchObject({
+      ahead: "1 team ahead of you",
+      place: "2nd",
+      moreQueues: "and 1 more queue",
+      door: null,
+    });
   });
 
   it("prefers a called entry over any waiting one and shows its room only then", async () => {
@@ -138,8 +144,12 @@ describe("selectQueueLiveProps (H38)", () => {
       calledAhead: 2,
       otherQueues: 1,
     });
-    expect(selected?.props.labels.goTo).toBe("Ve a");
-    expect(selected?.props.labels.stageCalled).toBe("Llamados");
+    expect(selected?.props.labels).toMatchObject({
+      goTo: "Id a",
+      door: "Esperad en la puerta",
+      ahead: null,
+      stageCalled: "Llamados",
+    });
   });
 
   it("orders simultaneous calls by instant, as pg returns them (Date), not by weekday name", async () => {
@@ -228,6 +238,30 @@ describe("myLiveActivities", () => {
       queueTotal: null,
       calledAhead: 0,
     });
+  });
+
+  it("sends a called team in once the judges ask for it, until it is told to wait again (H31)", async () => {
+    await openJudgingWindow();
+    const { userId, entryId, roomId } = await participantInQueue();
+    const judge = await createUser();
+    const { notifyEnter, remindWaitingRoom } = await import(
+      "../../src/modules/queue/transitions.js"
+    );
+    const { myQueueStatus } = await import("../../src/modules/queue/reads.js");
+    const labels = async () => (await mine(userId, "en")).queue?.labels;
+
+    await callEntry(entryId, roomId);
+    expect(await labels()).toMatchObject({ goTo: "Go to", door: "Wait at the door" });
+
+    await notifyEnter(entryId, judge);
+    expect(await labels()).toMatchObject({ goTo: "Go into", door: null });
+    expect((await mine(userId, "en")).queue?.phase).toBe("called");
+    // The queue screen and the card never give a team opposite instructions.
+    expect(await myQueueStatus(userId)).toMatchObject([{ status: "called", letIn: true }]);
+
+    await remindWaitingRoom(entryId, judge);
+    expect(await labels()).toMatchObject({ goTo: "Go to", door: "Wait at the door" });
+    expect(await myQueueStatus(userId)).toMatchObject([{ status: "called", letIn: false }]);
   });
 
   it("counts every team in the queue, judged ones included, as the progress total", async () => {
@@ -333,9 +367,17 @@ describe("myLiveActivities", () => {
 
     const result = await myLiveActivities(staffId, "en");
     const byId = new Map(result.activities.map((x) => [x.activityId, x]));
-    expect(byId.get(lunch)).toMatchObject({ scanned: 1, accredited: 3 });
+    expect(byId.get(lunch)).toMatchObject({
+      scanned: 1,
+      accredited: 3,
+      labels: { ofPeople: "of 3 people" },
+    });
     expect(byId.get(workshop)).toMatchObject({ scanned: 1, accredited: 3 });
-    expect(byId.get(dinner)).toMatchObject({ phase: "upcoming", accredited: null });
+    expect(byId.get(dinner)).toMatchObject({
+      phase: "upcoming",
+      accredited: null,
+      labels: { ofPeople: null },
+    });
 
     // H54
     await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [staffId]);

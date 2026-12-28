@@ -138,11 +138,12 @@ describe("POST /api/me/projects/:id/invites (H19/H20)", () => {
     );
     expect(submission.rows[0]).toMatchObject({ status: "invited", invited_by: owner });
 
-    const outbox = await pool.query(`SELECT category FROM notification_outbox WHERE user_id = $1`, [
-      invitee,
-    ]);
-    expect(outbox.rows.length).toBeGreaterThan(0);
-    expect(outbox.rows.every((r: { category: string }) => r.category === "project")).toBe(true);
+    const outbox = await pool.query(
+      `SELECT DISTINCT category, payload->'projectId' AS project
+         FROM notification_outbox WHERE user_id = $1`,
+      [invitee],
+    );
+    expect(outbox.rows).toEqual([{ category: "project", project: repoId }]);
 
     const mine = await server.inject({
       method: "GET",

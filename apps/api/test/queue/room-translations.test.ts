@@ -63,6 +63,10 @@ describe("judging rooms per language", () => {
     const roomId = await createRoom();
     await send("PATCH", `/api/queue/rooms/${roomId}`, { nameI18n: NAME, locationI18n: PLACE });
     const challengeId = await createChallenge();
+    await pool.query(`UPDATE challenges SET title_i18n = $2 WHERE id = $1`, [
+      challengeId,
+      { es: "Mejor uso de Rust", gl: "Mellor uso de Rust" },
+    ]);
     await assignChallengeToRoom(roomId, challengeId);
     const [spanish, galician] = [await createUser(), await createUser()];
     await pool.query(
@@ -89,7 +93,18 @@ describe("judging rooms per language", () => {
       [galician, "Aula B", "Andar 2"],
       [galician, "Aula B", "Andar 2"],
     ]);
-    expect(rows[0].payload.body).toContain("Sala B");
+    expect(rows.map((row) => [row.payload.subject, row.payload.body])).toEqual([
+      [
+        "Id a la puerta de Sala B",
+        "Planta 2. Es para Mejor uso de Rust. Esperad fuera hasta que os avisemos.",
+      ],
+      ["Entrad ahora en Sala B", "Es el turno de vuestro equipo para Mejor uso de Rust."],
+      [
+        "Ide á porta de Aula B",
+        "Andar 2. É para Mellor uso de Rust. Agardade fóra ata que vos avisemos.",
+      ],
+      ["Entrade agora en Aula B", "É a quenda do voso equipo para Mellor uso de Rust."],
+    ]);
   });
 
   it("lists rooms in the translation review and saves an approval with audit", async () => {

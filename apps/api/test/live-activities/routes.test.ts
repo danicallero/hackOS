@@ -251,7 +251,7 @@ describe("GET /api/me/live-activities", () => {
     const body = participant.json();
     expect(body).toMatchObject({
       judgingWindowOpen: true,
-      queue: { kind: "queue", phase: "waiting", position: 1, labels: { goTo: "Vai a" } },
+      queue: { kind: "queue", phase: "waiting", position: 1, labels: { goTo: "Ide a" } },
       activities: [],
       attendeeActivities: [],
       deadline: null,
@@ -259,7 +259,12 @@ describe("GET /api/me/live-activities", () => {
       maxConcurrent: 5,
     });
     expect(body.queue).toMatchObject({ calledAt: null, queueTotal: 1, calledAhead: null, rank: 0 });
-    expect(body.queue.labels.stageInLine).toBe("Na cola");
+    expect(body.queue.labels).toMatchObject({
+      stageInLine: "Na cola",
+      ahead: "Sodes os seguintes",
+      place: "1.º",
+      door: null,
+    });
 
     const staffId = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
     await allowLiveActivities();
@@ -272,7 +277,13 @@ describe("GET /api/me/live-activities", () => {
     expect(staff.json()).toMatchObject({
       judgingWindowOpen: true,
       queue: null,
-      activities: [{ kind: "activity", phase: "upcoming", labels: { scan: "Scan" } }],
+      activities: [
+        {
+          kind: "activity",
+          phase: "upcoming",
+          labels: { scan: "Scan", timeLeft: "{time} left" },
+        },
+      ],
     });
     // #966: without these the app never sees a width boundary.
     expect(staff.json().activities[0]).toMatchObject({

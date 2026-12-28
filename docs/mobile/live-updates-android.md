@@ -18,33 +18,28 @@ key as ordering notifications of the same app and may ignore it when their
 priorities differ (an alerting post uses the alert channel), so on Android
 the order is a hint, not a guarantee.
 
-| State | Chip (≤ 7 chars) | Promoted: title / text · header | Card: lead · trail, track |
+| State | Chip (≤ 7 chars) | Promoted: title / text / header | Card: header / headline / detail |
 | --- | --- | --- | --- |
-| Queue waiting | `#4·12m`; `#4` when the ETA is unknown or both overflow | **~12 min** · #4 (0: **Very soon**, unknown: **Estimating…**) / +N more queues · challenge | Wait ~12 min (blue) · Position #4; stage track |
-| Queue called | room (truncated) | Go to **Room B** / location · "Called" + count-up from `calledAt`; heads-up only on the transition | Go to Room B (green; past 16 characters 20 sp on up to three lines, 15 sp collapsed, #1885) · Called + count-up; location; stage track |
-| Queue in room | room | In room · **Room B** / location · challenge | In room · Room B (gray); stage track at the end |
-| Staff upcoming | countdown to `startsAt` | name / `hh:mm–hh:mm · location` · "Starts in" + countdown | Starts in + countdown (blue); time · location |
-| Staff live (H24/H25) | `142/180`; `scanned` when that overflows or without `accredited` | **142**/180 scanned / name · location | Scanned `142/180` (blue); location; scanned-share track (elapsed time without `accredited`) + **Scan**; "Ends in" countdown |
-| Attendee upcoming (H59) | countdown to `startsAt` in one unit (`2h`, `38m`) on the camera's leading side, category glyph opposite | "Starts in" + countdown (leading) · category glyph / name / `hh:mm–hh:mm · location` | Starts in + countdown (blue, leading) · glyph; name; time · location |
-| Attendee live | **Now** leading, glyph opposite | "Ends in" + countdown (leading) · **Now** · glyph / name / time · location; elapsed-time track | Ends in + countdown (leading) · Now · glyph; name; time · location; elapsed-time track |
-| Deadline open (H19) | countdown to `endsAt` in one unit on the camera's leading side, status symbol opposite | "Closes in" + countdown (leading) · status · symbol / title; hacking-window track (none without `startsAt`) | Closes in + countdown (blue, leading) · status (amber "Not submitted", green "Submitted", none when unknown) · symbol; title; window track |
-| Deadline closing | countdown | the same in red (`exclamationmark` glyph); heads-up only on the transition into `closing` | the same in red |
-| Deadline submitted | countdown (time left) | Submitted · "Closes in" + countdown; check, green; no track | Submitted (green) · Closes in + a small countdown |
-| Accreditation (H22) | accredited count | **412**/600 accredited / +23 last 10 min · 380 inside · title; accredited-share track; **Scan** | Accredited `412/600` (blue) · Last 10 min · Inside; share track + **Scan** |
+| Queue waiting | the wait (`12 min`, `2 h 34`, `>3 h`); the place without one | **3 teams ahead of you** / About 12 min / challenge and more queues; bar | challenge, more queues / 3 teams ahead of you / About 12 min; bar |
+| Queue called | room (truncated) | Go to **A2.1** / location and what to do at the door / challenge, count-up from `calledAt`; heads-up only on the transition | challenge, how long ago / Go to A2.1 (green; past 16 characters 20 sp on up to three lines, 15 sp collapsed, #1885) / location and door |
+| Queue in the room | room | You're presenting / room / challenge | the same |
+| Activity before it starts, for attendees and for whoever can scan it (H25, H59) | the system's time to the start | name / place and start time / "Starts in" | place and start time / name / Starts in 17:00 |
+| Attendee activity, live | the system's time left | name / place and start time / "Ends in"; time elapsed | place and start time / name / Ends in 40:00; bar |
+| Activity from its start, for whoever can scan it | `142/180`; the count alone past seven characters | **142** of 180 people / name / place, the system's time left; bar; **Scan** | name / 142 of 180 people / 52:00 left; bar and **Scan** |
+| The same, before the first count | the system's time left | name / place; **Scan** | place / name / time left; **Scan** |
+| Deadline open or closing (H19) | the system's time left | Project submission / "Still a draft" when known / "Closes in"; hacking period; red and a heads-up on the transition into `closing` | Project submission / 2:40:00 left (red when closing) / Still a draft (amber); bar |
+| Deadline submitted | the system's time left | Submitted / Project submission / "Closes in" | Project submission / Submitted (green) / Closes in 2:40:00 |
+| Accreditation (H22) | accredited count | **1412** of 1600 people / Accreditation; bar; **Scan** | Accreditation / 1412 of 1600 people / time left; bar and **Scan** |
 
-Like the iOS bars: each stage fills in its color up to the
-current value and the rest of it stays gray, stages separated by the segment
-gaps, with a round tracker (white disc, glyph in the phase color) at the
-current value (`trackSegments`). The queue has two stages,
-In line and Called, the first two thirds of the width as on iOS, filled in
-the phase color (blue waiting, green called, gray in the room); the tracker sits at `queueStageFill` of the current stage, the iOS
-formulas: `(queueTotal − position + 1) / (queueTotal + 1)` of the first
-stage while waiting, `2 / (calledAhead + 3)` of the second once called (at
-the stage start without the counts), and at the end in the room, with the door as the end icon. Live staff activities track
-the scanned share `scanned / accredited` (the elapsed time when an older
-server sends no `accredited`); live attendee items the time elapsed between start and end,
-the deadline the hacking window's elapsed time (in its phase color), and the
-desk the accredited share `accredited / eligible`, all as of the post.
+Android says the same as iOS with what its notifications have: the ring is a headline and a bar. Only
+the time takes the accent, and the words around it keep their color. A card's ticking time is a
+`Chronometer`, which only draws colon notation (`52:13`), and the time of a promoted notification
+(`when`) is written by the system in its own words, so neither can read "52 min".
+
+The bar is one segment that fills up to the current value, with a round tracker (white disc, glyph in
+the phase color) on it (`trackSegments`), all as of the post: the queue's place in line
+(`queueShare`, as on iOS), the time elapsed of an attendee activity or of the hacking period, and
+the share of people scanned or accredited.
 
 ## The poster module
 
@@ -63,11 +58,11 @@ custom views, so the poster picks one of two renderings per post
 | Device | Rendering |
 | --- | --- |
 | Android 16+ (API 36), `canPostPromotedNotifications()` and `hasPromotableCharacteristics()` | **Promoted Live Update** (default): hero datum as title with the number in bold, round badge as large icon (white glyph on the phase color), segmented `ProgressStyle` track, chip text, single Scan action |
-| Android 16+ with promotion revoked (user/OEM) or a build the system would not promote; Android 8–15 (API 26–35) | **Custom card**: `DecoratedCustomViewStyle` with collapsed and expanded layouts (`res/layout/hackos_live_update_card_*.xml`): header, 34 sp metrics (one in the phase color), meal stats row, the same track drawn as day and night bitmaps (resources pick one) with stage labels, a capsule Scan button inside the card, chronometers for countdowns/count-ups |
+| Android 16+ with promotion revoked (user/OEM) or a build the system would not promote; Android 8–15 (API 26–35) | **Custom card**: `DecoratedCustomViewStyle` with collapsed and expanded layouts (`res/layout/hackos_live_update_card_*.xml`): a small line, the headline (26 sp, 20 sp collapsed), a line of detail, the same bar drawn as day and night bitmaps (resources pick one), a capsule Scan button inside the card, chronometers for countdowns/count-ups with their words around them |
 | < 8 (API 24–25) | `isSupported()` is false; `show` posts nothing |
 
 A `Chronometer` counts past zero into negative time, so the card path sets an alarm at each
-countdown's instant (`LiveUpdateCountdowns`): metrics stop at `00:00` and the footer goes, on the
+countdown's instant (`LiveUpdateCountdowns`): the time stops at `00:00` on the
 posted notification. The alarm is inexact and asks for no permission (`SCHEDULE_EXACT_ALARM`), so
 the card can count negative until Android delivers it, up to ten minutes after zero.
 
@@ -75,7 +70,7 @@ the card can count negative until Android delivers it, up to ten minutes after z
 always shows as a full card on the lock screen (title, text, track, action),
 even after the person has seen it in the shade. A non-promoted notification
 is shown with its collapsed layout (`hackos_live_update_card_small`: header,
-hero value, trailing value; the chevron expands it). With Android 16's
+headline, one more line; the chevron expands it). With Android 16's
 compact lock-screen notifications (`lock_screen_notification_minimalism`, on
 by default when unset), a non-promoted notification the person has already
 seen (opened the shade, or its heads-up such as "called") moves into the
@@ -103,14 +98,14 @@ an id's first post).
   `setShortCriticalText`, `setRequestPromotedOngoing`). `MetricStyle` is
   Android 17-era and absent from compileSdk 36, so it is not used.
 - Colors: blue (waiting, upcoming, live, deadline open), green (called,
-  submitted), gray (in room), red (deadline closing), amber (a draft's "Not
-  submitted" on the card), a lighter gray for the unfilled rest of a track. Text colors are resources with
+  submitted), gray (in room), red (deadline closing), amber ("Still a draft"
+  on the card), a lighter gray for the unfilled rest of a track. Text colors are resources with
   `values-night` variants, resolved by SystemUI (`RemoteViews.setColor` on
   API 31+), so the card follows the shade's light/dark mode; bitmaps (badge,
   tracker, card track) use the mode at post time.
 - Small icon: the kind's monochrome glyph (`people`, `door`, `meal`, `mic`,
-  `star`, `calendar`, `flag`, `sparkles` for schedule categories, `hourglass`
-  / `alert` / `check` for the deadline, `badge` for the desk; `scan` for the
+  `star`, `calendar`, `flag`, `sparkles` for schedule categories, `submit`
+  / `check` for the deadline, `badge` for the desk; `scan` for the
   action). Android 16 shows the app icon in the
   notification header regardless; the glyph appears in the chip and the
   status bar.
@@ -119,8 +114,8 @@ an id's first post).
   header while the chip keeps the room. `countdownTo` (future) is shown as
   the system's own short time delta (`5min`; `LiveUpdatePoster.whenStyle`),
   not a chronometer, so the chip never shows `H:MM:SS`; the system shows it
-  from 2 minutes ahead. `countUpFrom` counts up as a chronometer, anything
-  else hides `when` (live staff updates), so a count is never displaced.
+  from 2 minutes ahead. A count keeps the chip while the header shows the time
+  left. `countUpFrom` counts up as a chronometer, anything else hides `when`.
   The custom card (the pre-Android 16 fallback) keeps its chronometers. Tapping the chip opens the notification as a
   popup and the popup opens the deep link (`hackos://queue`, the scan link).
   The chip is hidden while hackOS is in the foreground, and it shows the

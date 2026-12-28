@@ -2,7 +2,7 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
-import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -227,11 +227,13 @@ export function ActivityScannerScreen() {
       .finally(() => setActivityLoaded(true));
   }, [activityId]);
 
-  useEffect(() => {
-    void loadStats();
-    const interval = setInterval(() => void loadStats(), 10_000);
-    return () => clearInterval(interval);
-  }, [loadStats]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadStats();
+      const interval = setInterval(() => void loadStats(), 10_000);
+      return () => clearInterval(interval);
+    }, [loadStats]),
+  );
   useEffect(() => {
     if (lastSync) void loadStats();
   }, [lastSync, loadStats]);

@@ -56,29 +56,20 @@
     "queue": {
       "called": {
         "subject": "Your team was called",
-        "body": "Hi {{name}},\n\nYour team {{teamName}} was called for {{challengeName}}. Go to the door of room {{roomName}} and wait outside. Do not enter yet."
+        "body": "Hi {{name}},\n\nYour team {{teamName}} was called for {{challengeName}}. Go to the door of {{roomName}} and wait outside. Do not enter yet."
       },
       "precall": {
         "subject": "Get ready: we'll call you soon",
-        "body": "Hi {{name}},\n\nWe'll call your team {{teamName}} for {{challengeName}} in about {{etaMinutes}} minutes. Don't go to the room yet."
+        "body_one": "Hi {{name}},\n\nWe'll call your team {{teamName}} for {{challengeName}} in about a minute. Don't go to the room yet.",
+        "body_other": "Hi {{name}},\n\nWe'll call your team {{teamName}} for {{challengeName}} in about {{etaMinutes}} minutes. Don't go to the room yet."
       },
       "enter": {
         "subject": "Come on in",
-        "body": "Hi {{name}},\n\nEnter room {{roomName}} now. It is your team's turn for {{challengeName}}."
+        "body": "Hi {{name}},\n\nEnter {{roomName}} now. It is your team's turn for {{challengeName}}."
       },
       "message": {
         "subject": "Message about {{challengeName}}",
         "body": "Hi {{name}},\n\n{{senderName}} sent your team {{teamName}} a message about {{challengeName}}:\n\n{{message}}"
-      },
-      "staff": {
-        "enter": {
-          "subject": "Team entering {{roomName}}",
-          "body": "{{teamName}} has been told to enter room {{roomName}} for {{challengeName}}."
-        },
-        "called": {
-          "subject": "Team called for {{roomName}}",
-          "body": "{{teamName}} has been told to wait at the door of room {{roomName}} for {{challengeName}}."
-        }
       }
     },
     "application": {
@@ -142,44 +133,14 @@
     "schedule": {
       "reminder": {
         "subject": "Reminder: {{title}}",
-        "body": "Hi,\n\n{{title}} starts at {{startsAtLabel}}.{{locationLine}}\n\nSee you there!",
+        "body": "Hi,\n\n{{title}} starts on {{day}} at {{time}}.{{locationLine}}\n\nSee you there!",
         "location": "Location: {{location}}"
-      }
-    },
-    "helpdesk": {
-      "request": {
-        "subject": "Help requested: {{topics}}",
-        "body": "Someone needs help with {{topics}} at {{location}}. Open the help desk to take it."
-      },
-      "requestOther": {
-        "subject": "Help requested",
-        "body": "Someone needs help at {{location}}. Open the help desk to take it."
-      },
-      "onMyWay": {
-        "subject": "{{helperName}} is on the way",
-        "body": "{{helperName}} took your help request and is heading to {{location}}."
-      },
-      "meetAt": {
-        "subject": "Meet {{helperName}} at {{meetingLocation}}",
-        "body": "{{helperName}} took your help request and will meet you at {{meetingLocation}}."
-      },
-      "released": {
-        "subject": "Your help request is open again",
-        "body": "The person who took it can no longer come. Your request is still open."
-      },
-      "cancelled": {
-        "subject": "Help request canceled",
-        "body": "The person or team who asked for help no longer needs it."
-      },
-      "resolved": {
-        "subject": "Help request resolved",
-        "body": "{{actorName}} marked this help request as resolved."
       }
     },
     "rsvp": {
       "reminder": {
         "subject": "Tell us if you're coming",
-        "body": "Tell us if you are coming to these activities. The deadline to answer each one is in parentheses.\n\n{{items}}\n\nRespond: {{url}}"
+        "body": "Tell us if you are coming to these activities. The deadline to answer each one is in parentheses.\n\n{{items}}\n\n[Answer]({{url}})"
       }
     }
   },
@@ -187,7 +148,8 @@
     "queue": {
       "precall": {
         "title": "Get ready: we’ll call you soon",
-        "body": "Do not go to the room yet. We’ll call {{teamName}} for {{challengeName}} in about {{etaMinutes}} minutes."
+        "body_one": "Don't go to the room yet. We'll call {{teamName}} for {{challengeName}} in about a minute.",
+        "body_other": "Don't go to the room yet. We'll call {{teamName}} for {{challengeName}} in about {{etaMinutes}} minutes."
       },
       "staff": {
         "enter": {
@@ -195,17 +157,17 @@
           "body": "Called in for {{challengeName}}."
         },
         "called": {
-          "title": "{{teamName}} called to {{roomName}}",
-          "body": "Waiting at the door for {{challengeName}}."
+          "title": "{{teamName}} is on the way to {{roomName}}",
+          "body": "For {{challengeName}}. They'll wait at the door."
         }
       },
       "message": {
-        "title": "Message about {{challengeName}}",
+        "title": "{{senderName}} wrote about {{challengeName}}",
         "body": "{{message}}"
       },
       "called": {
         "title": "Go to the door of {{roomName}}",
-        "body": "It's for {{challengeName}}. Wait outside until we tell you."
+        "body": "{{locationPrefix}}It's for {{challengeName}}. Wait outside until we tell you."
       },
       "enter": {
         "title": "Enter {{roomName}} now",
@@ -215,17 +177,17 @@
     "schedule": {
       "reminder": {
         "title": "{{title}}",
-        "body": "Starts at {{startsAtLabel}}{{locationSuffix}}"
+        "body": "Starts {{day}} at {{time}}{{locationSuffix}}"
       }
     },
     "helpdesk": {
       "request": {
         "title": "Help needed: {{topics}}",
-        "body": "At {{location}}. Open the help desk to take it."
+        "body": "At {{location}}: {{description}}"
       },
       "requestOther": {
         "title": "Help needed",
-        "body": "At {{location}}. Open the help desk to take it."
+        "body": "At {{location}}: {{description}}"
       },
       "onMyWay": {
         "title": "{{helperName}} is on the way",
@@ -236,12 +198,12 @@
         "body": "They took your help request."
       },
       "released": {
-        "title": "Help request open again",
-        "body": "The person who took it can no longer come."
+        "title": "{{helperName}} can't come",
+        "body": "Your request is still open for someone else to take."
       },
       "cancelled": {
         "title": "Help request canceled",
-        "body": "They no longer need help."
+        "body": "The one at {{place}}. You don't need to go."
       },
       "resolved": {
         "title": "Help request resolved",
@@ -251,7 +213,25 @@
     "rsvp": {
       "reminder": {
         "title": "Tell us if you're coming",
-        "body": "You have activities you haven't answered yet."
+        "body": "{{names}}. Answer before {{deadline}}."
+      }
+    },
+    "project": {
+      "invite": {
+        "title": "{{inviterName}} invited you to {{projectName}}",
+        "body": "Accept or decline in My projects."
+      }
+    },
+    "application": {
+      "waitlisted": {
+        "title": "You're on the reserve list for {{applicationName}}",
+        "body": "All the places at {{eventName}} are taken. If one frees up, we may get in touch."
+      },
+      "decision": {
+        "accepted": {
+          "title": "Your application to {{eventName}} has been accepted",
+          "body": "Confirm your spot before {{deadline}}."
+        }
       }
     }
   }

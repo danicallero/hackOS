@@ -1,6 +1,7 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import type { JudgingWish, JudgingWishState } from "@hackos/shared/judging-wish";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
+import { projectPrizes } from "@hackos/shared/project-prizes";
 import {
   formatEta,
   formatEtaMinutes,
@@ -194,18 +195,21 @@ export interface QueuePlace {
   tone: StateTone;
   /** Only while waiting. */
   position: number | null;
-  /** The next team to enter. */
-  next: boolean;
-  /** The turn is near or has been called: the only place drawn as a capsule. */
-  urgent: boolean;
-  /** What fits a capsule: the place, or the door or room to go to. */
-  short: string;
+  /** Where a called or presenting team has to be. */
+  room: string | null;
   eta: string | null;
   /** The same with the time of the call, for a line of its own. */
   etaAtTime: string | null;
 }
 
-/** One queue of a project as its list row and its own page draw it (H38). */
+const QUEUE_PLACE_ICON: Record<string, QueuePlace["icon"]> = {
+  waiting: "list.number",
+  called: "door.left.hand.closed",
+  in_room: "door.left.hand.open",
+  presenting: "door.left.hand.open",
+};
+
+/** One queue of a project as every list draws it (H38). */
 export function queuePlaceOf(
   entry: QueueWait & {
     status: string;
@@ -215,65 +219,47 @@ export function queuePlaceOf(
   at: WaitClock,
   t: (key: MessageKey, vars?: Record<string, string>) => string,
 ): QueuePlace {
-  const tone = queueStatusTone(entry.status);
-  const status = queueStatusOf({ ...entry, room: null }, at, t).label;
-  if (entry.status === "waiting") {
-    const position = entry.position ?? null;
-    return {
-      icon: "list.number",
-      tone,
-      position,
-      next: position === 1,
-      urgent: position === 1,
-      short: position === null ? queueStatusName("waiting", t) : String(position),
-      eta: position === null ? null : formatEtaMinutes(entry, at, t),
-      etaAtTime: position === null ? null : formatEta(entry, at, t),
-    };
-  }
-  const key =
-    entry.status === "called"
-      ? "queueListDoor"
-      : entry.status === "in_room"
-        ? "queueListEnter"
-        : entry.status === "presenting"
-          ? "queueListPresenting"
-          : null;
+  const position = entry.status === "waiting" ? (entry.position ?? null) : null;
   return {
-    icon: !key
-      ? "checkmark.circle"
-      : entry.status === "called"
-        ? "door.left.hand.closed"
-        : "door.left.hand.open",
-    tone,
-    position: null,
-    next: false,
-    urgent: entry.status === "called" || entry.status === "in_room",
-    short: key && entry.room ? t(key, { room: entry.room.name }) : status,
-    eta: null,
-    etaAtTime: null,
+    icon: QUEUE_PLACE_ICON[entry.status] ?? "checkmark.circle",
+    tone: queueStatusTone(entry.status),
+    position,
+    room: ["called", "in_room", "presenting"].includes(entry.status)
+      ? (entry.room?.name ?? null)
+      : null,
+    eta: position === null ? null : formatEtaMinutes(entry, at, t),
+    etaAtTime: position === null ? null : formatEta(entry, at, t),
   };
 }
 
-/** In the order of the project's challenges: the order must not tell the places either (H60). */
-export function winsOf(project: Pick<NativeProject, "winners" | "challenges">) {
-  const order = project.challenges.map((challenge) => challenge.id);
-  const at = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
-  return [...(project.winners ?? [])].sort((a, b) => at(a.challengeId) - at(b.challengeId));
+/** H18, H60: the words for each prize, and for what else a winner entered. */
+export function prizeWords(
+  project: Pick<NativeProject, "winners" | "challenges">,
+  t: (key: MessageKey, vars?: Record<string, string>) => string,
+) {
+  const { won, others } = projectPrizes(project);
+  return {
+    won,
+    prizes: won.map(({ challengeTitle }) =>
+      challengeTitle ? t("projectWinnerOf", { challenge: challengeTitle }) : t("projectWinner"),
+    ),
+    entered:
+      won.length > 0 && others.length > 0
+        ? t("projectAlsoEntered", { challenges: others.map((item) => item.title).join(", ") })
+        : undefined,
+  };
 }
 
 export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {
   key: MessageKey;
-  /** A word short enough for the capsule on a picture. */
-  shortKey: MessageKey;
   tone: StateTone;
   /** Only for what there is to celebrate: a draft is a form to fill in. */
   art?: EmptyArtKind;
 } {
-  if (project.winners?.length)
-    return { key: "projectWinner", shortKey: "projectShortWon", tone: "gold", art: "trophy" };
+  if (project.winners?.length) return { key: "projectWinner", tone: "gold", art: "trophy" };
   return project.submissionStatus === "submitted"
-    ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success", art: "ship" }
-    : { key: "projectDraft", shortKey: "projectShortDraft", tone: "warning" };
+    ? { key: "projectSubmitted", tone: "success", art: "ship" }
+    : { key: "projectDraft", tone: "warning" };
 }
 
 export interface GalleryPage {

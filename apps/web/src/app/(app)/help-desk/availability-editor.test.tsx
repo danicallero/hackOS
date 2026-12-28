@@ -172,6 +172,16 @@ describe("availability replacement (H62)", () => {
     expect(container.querySelectorAll("[data-track]")).toHaveLength(3);
   });
 
+  it("leaves hours stated before the event moved out of the next save", async () => {
+    vi.mocked(api.put).mockResolvedValue(withWindow([first]));
+    const stale = { startsAt: iso(20, 10), endsAt: iso(20, 12) };
+    await act(async () => root.render(<Editor initial={withWindow([stale, first])} />));
+    await dragSegment(1195, 1300);
+    expect(api.put).toHaveBeenCalledWith(
+      ...saving([{ startsAt: iso(27, 10), endsAt: iso(27, 13) }]),
+    );
+  });
+
   it("clamps creation and resizing to 24 actual hours before saving", async () => {
     vi.mocked(api.put).mockResolvedValue(withWindow([]));
     await act(async () => root.render(<Editor initial={withWindow([])} />));

@@ -191,7 +191,7 @@ jest.mock("@/lib/i18n", () => {
         "Your account is ready to be deleted. Confirm below to continue.",
       accountDeleteVerificationCodeLabel: "Security code",
       accountDeleteResendCode: "Resend code",
-      accountDeleteResendIn: `Resend code in ${values?.seconds ?? ""}s`,
+      accountDeleteResendIn: `Resend code in ${values?.seconds ?? ""} s`,
       accountDeleteWarning: "This can't be undone.",
       accountRetainedAge: "Age",
       accountRetainedGender: "Gender",

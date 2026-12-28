@@ -1,5 +1,6 @@
 "use client";
 
+import { projectPrizes } from "@hackos/shared/project-prizes";
 import { RowList } from "@/components/common/page-section";
 import { LinkButton } from "@/components/ui/link-button";
 import { apiAssetUrl } from "@/lib/directory";
@@ -7,7 +8,6 @@ import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 import type { FeaturedProjects } from "@/lib/public-content";
-import { metaLine } from "@/lib/utils";
 import { LandingRow } from "./landing-section";
 
 const coverOf = (project: NativeProject) =>
@@ -44,10 +44,11 @@ export function LandingProjects({ items, total }: FeaturedProjects) {
               title={project.name}
               detail={
                 project.winners?.length
-                  ? metaLine([
-                      t("projectWinner"),
-                      ...project.winners.map((winner) => winner.challengeTitle),
-                    ])
+                  ? t("projectWinnerOf", {
+                      challenge: projectPrizes(project)
+                        .won.map((win) => win.challengeTitle)
+                        .join(", "),
+                    })
                   : projectSummary(project.description, project.name)
               }
             />

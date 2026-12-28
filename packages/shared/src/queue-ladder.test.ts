@@ -5,11 +5,14 @@ import gl from "../locales/gl/common.json" with { type: "json" };
 import { formatInZone } from "./event-time.js";
 import { callEstimates } from "./queue-estimate.js";
 import {
+  callClock,
   compareQueueEntries,
+  firstCalled,
   formatEta,
   formatEtaLine,
   formatEtaMinutes,
   hiddenPlacesText,
+  isCallClose,
   nextToCall,
   QUEUE_STATUSES,
   QUEUE_STEP_ORDER,
@@ -34,8 +37,6 @@ describe("hiddenPlacesText (H38)", () => {
   });
 });
 
-const none = { precalled: false, enterNotified: false };
-
 const entry = (id: number, position: number | null = null): QueueEntry => ({
   entryId: id,
   repoId: id,
@@ -52,8 +53,8 @@ describe("queue ladder (H29, H30, H31, H38)", () => {
   it("maps every queue_status to exactly one step", () => {
     for (const status of QUEUE_STATUSES) {
       for (const precalled of [false, true]) {
-        for (const enterNotified of [false, true]) {
-          const step = queueStepOf(status, { precalled, enterNotified });
+        for (const letIn of [false, true]) {
+          const step = queueStepOf({ status, precalled, letIn });
           expect(QUEUE_STEP_ORDER.filter((candidate) => candidate === step)).toHaveLength(1);
         }
       }
@@ -64,8 +65,8 @@ describe("queue ladder (H29, H30, H31, H38)", () => {
     const reached = new Set<QueueStep>();
     for (const status of QUEUE_STATUSES) {
       for (const precalled of [false, true]) {
-        for (const enterNotified of [false, true]) {
-          reached.add(queueStepOf(status, { precalled, enterNotified }));
+        for (const letIn of [false, true]) {
+          reached.add(queueStepOf({ status, precalled, letIn }));
         }
       }
     }
@@ -73,18 +74,18 @@ describe("queue ladder (H29, H30, H31, H38)", () => {
   });
 
   it("walks waiting, get ready, door, enter, presenting and done", () => {
-    expect(queueStepOf("waiting", none)).toBe("waiting");
-    expect(queueStepOf("waiting", { ...none, precalled: true })).toBe("getReady");
-    expect(queueStepOf("called", none)).toBe("goToDoor");
-    expect(queueStepOf("called", { ...none, enterNotified: true })).toBe("enterNow");
-    expect(queueStepOf("in_room", none)).toBe("presenting");
-    expect(queueStepOf("presenting", none)).toBe("presenting");
-    expect(queueStepOf("completed", none)).toBe("done");
+    expect(queueStepOf({ status: "waiting" })).toBe("waiting");
+    expect(queueStepOf({ status: "waiting", precalled: true })).toBe("getReady");
+    expect(queueStepOf({ status: "called" })).toBe("goToDoor");
+    expect(queueStepOf({ status: "called", letIn: true })).toBe("enterNow");
+    expect(queueStepOf({ status: "in_room" })).toBe("presenting");
+    expect(queueStepOf({ status: "presenting" })).toBe("presenting");
+    expect(queueStepOf({ status: "completed" })).toBe("done");
   });
 
   it("ignores stale pushes once the status has moved on", () => {
-    expect(queueStepOf("presenting", { precalled: true, enterNotified: true })).toBe("presenting");
-    expect(queueStepOf("completed", { precalled: true, enterNotified: true })).toBe("done");
+    expect(queueStepOf({ status: "presenting", precalled: true, letIn: true })).toBe("presenting");
+    expect(queueStepOf({ status: "completed", precalled: true, letIn: true })).toBe("done");
   });
 
   it("sorts the door first, then by position, judged teams last", () => {
@@ -148,6 +149,21 @@ describe("the wait of a queue (H29, H38)", () => {
     const full = (minutes: number | null) => formatEta(wait(minutes), at(), t);
     expect([null, 0, 4, 1440].map(full)).toEqual([null, "Very soon", "~4 min", "More than 3 h"]);
     expect(full(5)).toBe("~5 min, around 17:20");
+  });
+
+  it("says the time of the call alone, and when it is too close for one", () => {
+    const waits = [null, 0, 4, 5, 24, 1440].map((minutes) => wait(minutes));
+    const clocks = waits.map((each) => callClock(each, at()));
+    expect(clocks).toEqual([null, null, null, "17:20", "17:40", null]);
+    const close = waits.map((each) => isCallClose(each, at().now));
+    expect(close).toEqual([false, true, true, false, false, false]);
+  });
+
+  it("finds the queue that calls first, not the one with the best place", () => {
+    const [far, near, unknown] = [wait(30), wait(10), wait(null)];
+    expect(firstCalled([unknown, far, near], at().now)).toBe(near);
+    expect(firstCalled([unknown], at().now)).toBe(unknown);
+    expect(firstCalled([], at().now)).toBeNull();
   });
 
   it("tells three waits over three hours apart by their time", () => {

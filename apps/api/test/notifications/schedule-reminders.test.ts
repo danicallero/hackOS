@@ -281,7 +281,7 @@ describe("schedule reminders (H51, issue #80)", () => {
     expect(outboxRows).toHaveLength(1);
     expect(outboxRows[0].channel).toBe("in_app");
     const payload = outboxRows[0].payload as { subject: string; body: string };
-    expect(payload.subject).toBe("Reminder: Desayuno Sábado");
+    expect(payload.subject).toBe("Desayuno Sábado");
     expect(payload.body).toContain("Planta 1");
     expect(payload.body).not.toMatch(/\d{4}-\d{2}-\d{2}T/); // human time, not the raw ISO instant
   });
@@ -390,13 +390,14 @@ describe("schedule reminder audience and language (H51, H59)", () => {
           WHERE user_id = $1 AND channel = 'email'`,
         [users[language]],
       );
-      const weekday = new Intl.DateTimeFormat(`${language}-ES`, {
-        weekday: "short",
-        timeZone,
-      }).format(startsAt);
+      const format = (options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat(`${language}-ES`, { ...options, timeZone }).format(startsAt);
       expect(rows[0].vars.title).toBe(title);
       expect(rows[0].vars.locationLine).toBe("\n\nLugar: Aula 1");
-      expect(rows[0].vars.startsAtLabel).toContain(weekday);
+      expect(rows[0].vars.day).toBe(format({ weekday: "long" }));
+      expect(rows[0].vars.time).toBe(
+        format({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+      );
     }
   });
 });

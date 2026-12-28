@@ -56,29 +56,20 @@
     "queue": {
       "called": {
         "subject": "Han llamado a vuestro equipo",
-        "body": "Hola {{name}},\n\nHan llamado a vuestro equipo {{teamName}} para {{challengeName}}. Id a la puerta de la sala {{roomName}} y esperad fuera. No entréis todavía."
+        "body": "Hola {{name}},\n\nHan llamado a vuestro equipo {{teamName}} para {{challengeName}}. Id a la puerta de {{roomName}} y esperad fuera. No entréis todavía."
       },
       "precall": {
         "subject": "Preparaos: os llamaremos pronto",
-        "body": "Hola {{name}},\n\nLlamaremos a vuestro equipo {{teamName}} para {{challengeName}} en unos {{etaMinutes}} minutos. Aún no vayáis a la sala."
+        "body_one": "Hola {{name}},\n\nLlamaremos a vuestro equipo {{teamName}} para {{challengeName}} en un minuto, más o menos. Aún no vayáis a la sala.",
+        "body_other": "Hola {{name}},\n\nLlamaremos a vuestro equipo {{teamName}} para {{challengeName}} en unos {{etaMinutes}} minutos. Aún no vayáis a la sala."
       },
       "enter": {
         "subject": "Ya podéis entrar",
-        "body": "Hola {{name}},\n\nEntrad ahora en la sala {{roomName}}. Es el turno de vuestro equipo para {{challengeName}}."
+        "body": "Hola {{name}},\n\nEntrad ahora en {{roomName}}. Es el turno de vuestro equipo para {{challengeName}}."
       },
       "message": {
         "subject": "Mensaje sobre {{challengeName}}",
         "body": "Hola {{name}},\n\n{{senderName}} ha enviado un mensaje a vuestro equipo {{teamName}} sobre {{challengeName}}:\n\n{{message}}"
-      },
-      "staff": {
-        "enter": {
-          "subject": "Equipo entrando en {{roomName}}",
-          "body": "Hemos avisado a {{teamName}} para que entre en la sala {{roomName}}. Reto: {{challengeName}}."
-        },
-        "called": {
-          "subject": "Equipo llamado para {{roomName}}",
-          "body": "Hemos avisado a {{teamName}} para que espere en la puerta de la sala {{roomName}}. Reto: {{challengeName}}."
-        }
       }
     },
     "application": {
@@ -142,44 +133,14 @@
     "schedule": {
       "reminder": {
         "subject": "Recordatorio: {{title}}",
-        "body": "Hola,\n\n{{title}} empieza a las {{startsAtLabel}}.{{locationLine}}\n\n¡Nos vemos allí!",
+        "body": "Hola,\n\n{{title}} empieza el {{day}} a las {{time}}.{{locationLine}}\n\n¡Nos vemos allí!",
         "location": "Lugar: {{location}}"
-      }
-    },
-    "helpdesk": {
-      "request": {
-        "subject": "Piden ayuda: {{topics}}",
-        "body": "Alguien necesita ayuda con {{topics}} en {{location}}. Abre el punto de ayuda para atender la solicitud."
-      },
-      "requestOther": {
-        "subject": "Piden ayuda",
-        "body": "Alguien necesita ayuda en {{location}}. Abre el punto de ayuda para atender la solicitud."
-      },
-      "onMyWay": {
-        "subject": "{{helperName}} va de camino",
-        "body": "{{helperName}} se encarga de tu solicitud de ayuda y va hacia {{location}}."
-      },
-      "meetAt": {
-        "subject": "Reúnete con {{helperName}} en {{meetingLocation}}",
-        "body": "{{helperName}} se encarga de tu solicitud de ayuda y te espera en {{meetingLocation}}."
-      },
-      "released": {
-        "subject": "Tu solicitud de ayuda vuelve a estar abierta",
-        "body": "La persona que iba a ayudarte ya no puede ir. Tu solicitud sigue abierta."
-      },
-      "cancelled": {
-        "subject": "Solicitud de ayuda cancelada",
-        "body": "Quien pidió ayuda ya no la necesita."
-      },
-      "resolved": {
-        "subject": "Solicitud de ayuda resuelta",
-        "body": "{{actorName}} ha marcado esta solicitud como resuelta."
       }
     },
     "rsvp": {
       "reminder": {
         "subject": "Dinos si vienes",
-        "body": "Dinos si vienes a estas actividades. El plazo para responder va entre paréntesis.\n\n{{items}}\n\nResponder: {{url}}"
+        "body": "Dinos si vienes a estas actividades. El plazo para responder va entre paréntesis.\n\n{{items}}\n\n[Responder]({{url}})"
       }
     }
   },
@@ -187,7 +148,8 @@
     "queue": {
       "precall": {
         "title": "Preparaos: os llamaremos pronto",
-        "body": "Aún no vayáis a la sala. Llamaremos a {{teamName}} para {{challengeName}} en unos {{etaMinutes}} minutos."
+        "body_one": "Aún no vayáis a la sala. Llamaremos a {{teamName}} para {{challengeName}} en un minuto, más o menos.",
+        "body_other": "Aún no vayáis a la sala. Llamaremos a {{teamName}} para {{challengeName}} en unos {{etaMinutes}} minutos."
       },
       "staff": {
         "enter": {
@@ -195,17 +157,17 @@
           "body": "Llamado para {{challengeName}}."
         },
         "called": {
-          "title": "{{teamName}} llamado a {{roomName}}",
-          "body": "Esperando en la puerta para {{challengeName}}."
+          "title": "{{teamName}} va de camino a {{roomName}}",
+          "body": "Para {{challengeName}}. Esperará en la puerta."
         }
       },
       "message": {
-        "title": "Mensaje sobre {{challengeName}}",
+        "title": "{{senderName}} os escribe sobre {{challengeName}}",
         "body": "{{message}}"
       },
       "called": {
         "title": "Id a la puerta de {{roomName}}",
-        "body": "Es para {{challengeName}}. Esperad fuera hasta que os avisemos."
+        "body": "{{locationPrefix}}Es para {{challengeName}}. Esperad fuera hasta que os avisemos."
       },
       "enter": {
         "title": "Entrad ahora en {{roomName}}",
@@ -215,17 +177,17 @@
     "schedule": {
       "reminder": {
         "title": "{{title}}",
-        "body": "Empieza a las {{startsAtLabel}}{{locationSuffix}}"
+        "body": "Empieza el {{day}} a las {{time}}{{locationSuffix}}"
       }
     },
     "helpdesk": {
       "request": {
         "title": "Piden ayuda: {{topics}}",
-        "body": "En {{location}}. Abre el punto de ayuda para atender la solicitud."
+        "body": "En {{location}}: {{description}}"
       },
       "requestOther": {
         "title": "Piden ayuda",
-        "body": "En {{location}}. Abre el punto de ayuda para atender la solicitud."
+        "body": "En {{location}}: {{description}}"
       },
       "onMyWay": {
         "title": "{{helperName}} va de camino",
@@ -236,12 +198,12 @@
         "body": "Se encarga de tu solicitud de ayuda."
       },
       "released": {
-        "title": "Solicitud de ayuda abierta de nuevo",
-        "body": "La persona que iba a ayudarte ya no puede ir."
+        "title": "{{helperName}} ya no puede ir",
+        "body": "Tu solicitud sigue abierta para que la atienda otra persona."
       },
       "cancelled": {
         "title": "Solicitud de ayuda cancelada",
-        "body": "Ya no necesitan ayuda."
+        "body": "La de {{place}}. Ya no hace falta que vayas."
       },
       "resolved": {
         "title": "Solicitud de ayuda resuelta",
@@ -251,7 +213,25 @@
     "rsvp": {
       "reminder": {
         "title": "Dinos si vienes",
-        "body": "Tienes actividades sin responder."
+        "body": "{{names}}. Responde antes del {{deadline}}."
+      }
+    },
+    "project": {
+      "invite": {
+        "title": "{{inviterName}} te ha invitado a {{projectName}}",
+        "body": "Acepta o rechaza la invitación en Mis proyectos."
+      }
+    },
+    "application": {
+      "waitlisted": {
+        "title": "Estás en la lista de reserva de {{applicationName}}",
+        "body": "Las plazas de {{eventName}} están todas ocupadas. Si se libera alguna, puede que te avisemos."
+      },
+      "decision": {
+        "accepted": {
+          "title": "Tu solicitud para {{eventName}} ha sido aceptada",
+          "body": "Confirma tu plaza antes del {{deadline}}."
+        }
       }
     }
   }

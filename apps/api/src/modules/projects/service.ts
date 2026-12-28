@@ -831,6 +831,8 @@ export async function inviteProjectMember(
       category: "project",
       actorId,
       payload: {
+        actorId,
+        projectId: id,
         template: "project.invite",
         vars: {
           projectName: (await db.query("SELECT name FROM repos WHERE id=$1", [id])).rows[0].name,

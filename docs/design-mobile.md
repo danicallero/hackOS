@@ -43,6 +43,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | A status, a queue stage | `StatusPill` (`native-ui`); `QueueStatus` (`queue-status`) for a queue stage, with its name and colour from `queueStatusName` and `queueStatusTone` (`lib/projects.ts`); `QueueCalledBanner` (`queue-called-banner`) for a called team (`test/queue-status-one-version.test.ts`) |
 | A person's face | `PersonAvatar` (`person-avatar`); overlapping, `AvatarStack` (`avatar-stack`) |
 | A company | `Logo` (`company-logo`), never a face or initials; several in one line, `CompanyStack` (`company-stack`); one that is only an example, `sampleLogo` (`sample-logo`) |
+| A picture with the kind of thing it announces | `KindBadged` (`kind-badged`): a small filled circle over its lower corner, parted by a cut |
 | Overlapping tiles | `OverlapStack` (`overlap-stack`), which cuts the gap out of each tile so whatever is behind shows through; never a ring in the page's colour. A logo stays clear of the part the next tile covers (`coveredBy`, `Logo`'s `clear`) |
 | People and companies in a list | `ProfileRows`, or `ProfileRow` for one (`profile-rows`); a row with controls of its own builds on `PageRowText` and `PERSON_PHOTO` |
 | Roles | `RolePill` |
@@ -84,7 +85,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   semantic colors on iOS and the same palette as fixed light/dark pairs on
   Android (never Material You, never a Material ripple). Use `secondaryLabel` for
   readable supporting text, `placeholder` for the text of an empty field or answer, and
-  `tertiaryLabel` only for marks and disabled content. Semantic labels adapt to Increase Contrast.
+  `tertiaryLabel` only for the disclosure chevron and disabled content: a symbol that says something,
+  such as a reminder that is off, takes `secondaryLabel`. Semantic labels adapt to Increase Contrast.
   iOS keeps Apple's own greys (#1948); on Android, where they are ours, `secondaryLabel` and
   `placeholder` hold 4.5:1 and `tertiaryLabel` 3:1.
 - **Greys on a wash (#2005).** A page with a wash takes `washSecondaryLabel`, `washTertiaryLabel`
@@ -93,6 +95,21 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `test/ui/page-wash-contrast.test.ts` paints every category wash, light and dark, and holds them
   at 4.5:1 (marks 3:1); `test/grey-text.test.ts` fails on a page grey over a wash and on text in
   the lightest grey.
+- **Contrast.** Text needs 4.5:1 with what is behind it; symbols and text from 24 pt (19 pt bold)
+  need 3:1. They are the minimums of [WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum)
+  (1.4.3 and [1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)), and
+  [Apple](https://developer.apple.com/design/human-interface-guidelines/accessibility) and
+  [Android](https://developer.android.com/guide/topics/ui/accessibility/apps) ask for the same.
+  Disabled controls, logos and the disclosure chevron are exempt, and iPhone's grey text is Apple's.
+  `test/ui/component-contrast.test.ts` reads every component, pairs each text and symbol with the
+  fill it is painted on, and measures it on both platforms in light and dark. It cannot follow a colour that
+  arrives from a prop or a function: those are counted by file, so a new one fails until it is
+  looked at. Take a token of `fixed-colors-contrast.test.ts` there, which holds the tokens themselves.
+  `ink` and `page` name the app's ink (`useInk()`) and nothing else: another set of colours under those names counts
+  as one it cannot follow.
+- **A white symbol on a colour.** `RowIcon` and `KindBadged` take a `FillToken` (`accentFill`,
+  `successFill`, `warningFill`, `destructiveFill`, `purpleFill`, `neutralFill`), the same in light
+  and dark. The base tones do not compile there: white on the system green or orange stops at 2.2:1.
 - **State and tint.**
   Text or icons on a tinted `…Surface` use the matching `on…Surface` token. State text on the
   plain page is `successText`, `warningText`, `destructiveText` or `interactiveText`, and a symbol
@@ -103,7 +120,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   A logo's plate stays white in dark: what stands in for the logo takes `onLogoPlate`, never a label
   color (`test/ui/logo-stand-in.test.tsx`).
   `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
-  `…Surface` goes in its list. Android tokens
+  `…Surface` or `…Fill` goes in its list, and the base tones hold 3:1 on the page. Android tokens
   resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in
   a module-scope `StyleSheet.create`, not by spreading an ink there. `useInk()` renders again when
   the scheme changes. A `useMemo` that reads one has the scheme among its dependencies, and a
@@ -723,53 +740,31 @@ form can be reviewed without opening anything.
 
 ## Live Activities on iOS (#966)
 
-All five kinds share one visual grammar, following [Apple's Live Activities
-HIG](https://developer.apple.com/design/human-interface-guidelines/live-activities):
+The states, line by line, are in
+[mobile/live-activities.md](./mobile/live-activities.md#ios-surfaces). The rules, following [Apple's Live
+Activities HIG](https://developer.apple.com/design/human-interface-guidelines/live-activities):
 
-- Lock Screen: 14 pt system margins, 10 pt between rows; icon + title and
-  optional state on the first row, secondary context leading and the primary
-  metric trailing on the second, then full-width progress. Scan sits beside
-  secondary context in the second row.
-- Expanded island: leading identity (or queue position, matching compact),
-  trailing primary metric; the bottom region contains title, context and
-  finally progress. Staff/desk put the circular Scan action in the leading
-  top slot to stay inside the expanded height budget (4 pt row gaps and bottom
-  inset); other
-  kinds use 8 pt row gaps and bottom inset. Keep controls clear of the curved
-  corners. Leading and trailing sit beside the TrueDepth camera: their
-  content must shrink to the region the system gives it (never `fixedSize`),
-  or it grows into the sensor housing; a ratio too wide for it shows only the
-  count. A room or a name never goes there, because shrinking still cuts it: it
-  takes the full width of the bottom region, on a second line if needed (#1885),
-  with the 4 pt bottom inset. Preserve the relative placement of changing values
-  across compact, expanded and Lock Screen presentations.
-- System typography: 17 pt semibold Lock Screen titles, 15 pt semibold
-  expanded titles, 28 pt primary metrics, 17 pt secondary values, 12 pt medium
-  captions and 13 pt medium context. Timer width fitting may reduce the hero
-  size; names truncate before primary values. Submitted deadlines demote the
-  remaining timer and promote the completed state.
-- Minimal island: a recognizable 20 pt category or phase symbol; live activity
-  adds a dot, and operational progress keeps its ring. Multi-unit countdowns
-  belong in compact trailing, expanded and Lock Screen presentations.
-- Icons are bare SF Symbols: 17 pt in Lock Screen headers, 24 pt in expanded
-  identity slots, 15 pt compact. No nested icon containers or decorative badges.
-- Scan is the only explicit action on staff/desk surfaces: a 44 pt circle
-  with a 20 pt NFC symbol and a localized accessibility label. Place it leading
-  beside secondary context on the Lock Screen and in the expanded leading slot;
-  progress always occupies its own full-width row. The opaque blue fill is
-  `#0066CC`, reduced to neutral `#3A3A3C` in Always-On.
-- Countdowns use `2h 34m` / `34m` normally; only the last five minutes show
-  seconds (`4m 59s`, then `48s` below a minute) on every countdown surface, including small.
-  Always-On removes the seconds field and its spacing, leaving `4m` or `<1m` below a minute;
-  waking restores seconds. Never render a seconds placeholder.
-- The submission window's elapsed bar remains visible after submission.
-- Keep semantic color, dynamic light/dark Lock Screen accents and reduced
-  luminance handling. Color never replaces a state label or symbol. Continuous
-  progress bars share a treatment; the queue retains its meaningful stage track.
-- Watch (`.small` family, `bannerSmall`): glyph + title in secondary, one 26 pt
-  hero, at most one 13 pt status line; the accent tints the glyph only and
-  disappears in Always-On. Red is for urgency, once per surface and never on a
-  countdown or progress bar (closing deadline: the "Not submitted" status).
+- **One thing in large.** A small line, a big one, a line of detail and at most one bar. Nothing
+  restates the big line: no "Position" or "Wait" captions and no stage track.
+- **A count is a ring**, with the figure inside, what it counts beside it and Scan on the right. Only
+  whoever can scan sees it, and only from the start: before, everyone sees the same card.
+- **The compact island says what it is on the left and the figure on the right**, for every kind.
+- **Times** read "2 h 40 min" and "52 min", in blue, at one size and weight, with a thin space before the
+  unit. In the compact island minutes alone go over their unit. The last five minutes use `4:05`, then
+  `48 s`; Always-On shows minutes only.
+- **Color is for state**, never the only sign of it: blue for time, green for called and submitted, amber
+  for a draft, red for the closing window. A called team's whole card is green. Always-On drops every accent.
+- **Never an instruction that may be false by the time it is read.** What to do at the door goes away once
+  the team is told to enter or the state is stale.
+- **A room is never cut** (#1885). It never goes beside the camera, whose content must shrink to the
+  region the system gives it (never `fixedSize`); it takes the bottom region's full width, on two lines
+  if needed. On the watch its size and the location give way first.
+- Sizes: 26 pt bold for the big line, 15 pt for the detail, 13 pt medium for the small one; 14 pt margins on
+  the Lock Screen. Icons are bare SF Symbols, with no tile behind them.
+- Scan is the only action: a 52 pt circle with a localized accessibility label, `#0066CC`, neutral `#3A3A3C`
+  in Always-On.
+- **The watch** has its own cards: three lines and a 52 pt ring around the symbol, or the teams ahead beside
+  the wait. No button. The name is cut before the time is.
 - Height follows content: upcoming sessions do not reserve space for absent
   progress or actions. Do not make every kind equally tall or add filler copy.
 

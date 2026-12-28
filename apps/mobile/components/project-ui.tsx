@@ -8,19 +8,18 @@ import { EmptyArt } from "@/components/empty-art";
 import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
-import { QueuePlaceLine } from "@/components/queue-place";
+import { QUEUE_LINE_LEAD, QueuePlaceLine } from "@/components/queue-place";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
-import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
+import { PrizeLine } from "@/components/winner-medal";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 export function WashInk({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
@@ -234,81 +233,6 @@ export function ProjectStatus({
 
 export const PROJECT_TILE = 72;
 
-export function Badged({
-  badge,
-  size,
-  children,
-}: {
-  badge?: { label: string; tone: StateTone };
-  size: number;
-  children: ReactNode;
-}) {
-  return (
-    // The capsule straddles the picture's bottom edge, about 40% over it; the margin keeps the row's hairline clear.
-    <View style={{ height: size, marginBottom: badge ? THUMB_BADGE_DROP : 0, width: size }}>
-      {children}
-      {badge ? (
-        <View
-          pointerEvents="none"
-          style={{
-            alignItems: "center",
-            bottom: -THUMB_BADGE_DROP,
-            left: -space.xxxl,
-            position: "absolute",
-            right: -space.xxxl,
-          }}
-        >
-          <ThumbBadge label={badge.label} tone={badge.tone} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-const THUMB_BADGE_DROP = 16;
-const BADGE_RING = 3;
-
-/** Labels are one short word. */
-export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) {
-  const surface = toneSurface(tone);
-  return (
-    <View
-      style={{
-        backgroundColor: colors.background,
-        borderRadius: radius.full,
-        padding: BADGE_RING,
-      }}
-    >
-      <View
-        style={{
-          backgroundColor: colors.background,
-          borderRadius: radius.full,
-          overflow: "hidden",
-        }}
-      >
-        <View
-          style={{
-            backgroundColor: surface.background,
-            paddingHorizontal: space.sm,
-            paddingVertical: space.xxs,
-          }}
-        >
-          <Text
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-            style={[type.caption, { color: surface.ink, fontWeight: "600" }]}
-          >
-            {label}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-const WIN_FRAME = 3;
-const WIN_MEDAL = 32;
-const WIN_MEDAL_DROP = 6;
-
 /** Fixed by `pickProjectFace` so every list shows the same face. */
 export function ProjectThumb({
   name,
@@ -316,48 +240,19 @@ export function ProjectThumb({
   files,
   sponsor,
   size = PROJECT_TILE,
-  badge,
-  won = false,
 }: {
   name: string;
   challengeTitle?: string;
   files?: ProjectFile[];
   sponsor?: { logoUrl: string | null; logoNegativeUrl?: string | null } | null;
   size?: number;
-  badge?: { label: string; tone: StateTone };
-  /** H60: a winner wears its medal instead of a capsule. */
-  won?: boolean;
 }) {
   const uri = firstPhotoUri(files);
   const face = pickProjectFace(uri, sponsor?.logoUrl);
-  if (won) {
-    const inner = size - WIN_FRAME * 2;
-    return (
-      <View style={{ height: size, marginBottom: WIN_MEDAL_DROP, width: size }}>
-        <GoldFrame width={size} height={size} radius={radius.control} thickness={WIN_FRAME}>
-          {face === "logo" && sponsor ? (
-            <Logo profile={sponsor} size={inner} flat />
-          ) : (
-            <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={inner} />
-          )}
-        </GoldFrame>
-        <View
-          pointerEvents="none"
-          style={{ bottom: -WIN_MEDAL_DROP, position: "absolute", right: -WIN_MEDAL_DROP }}
-        >
-          <WinnerMedal size={WIN_MEDAL} />
-        </View>
-      </View>
-    );
-  }
-  return (
-    <Badged badge={badge} size={size}>
-      {face === "logo" && sponsor ? (
-        <Logo profile={sponsor} size={size} flat />
-      ) : (
-        <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={size} />
-      )}
-    </Badged>
+  return face === "logo" && sponsor ? (
+    <Logo profile={sponsor} size={size} flat />
+  ) : (
+    <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={size} />
   );
 }
 
@@ -410,22 +305,32 @@ function MetaSegments({ segments }: { segments: MetaSegment[] }) {
 function QuietLine({
   icon,
   text,
-  tone,
+  lines = 1,
+  besideQueues,
 }: {
   icon: SymbolViewProps["name"];
   text: string;
-  tone?: StateTone;
+  lines?: number;
+  /** Its words start where those of the queues above and below it do. */
+  besideQueues: boolean;
 }) {
-  const ink = useInk();
-  const color = tone ? toneTextColor(tone) : ink.secondaryLabel;
+  const color = useInk().secondaryLabel;
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-      <SymbolView name={icon} size={18} tintColor={color} accessible={false} />
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: besideQueues ? space.xs : space.sm,
+      }}
+    >
+      <View style={besideQueues ? { minWidth: QUEUE_LINE_LEAD } : null}>
+        <SymbolView name={icon} size={18} tintColor={color} accessible={false} />
+      </View>
       <Text
-        numberOfLines={stacked ? undefined : 1}
+        numberOfLines={stacked ? undefined : lines}
         ellipsizeMode="tail"
-        style={[type.subhead, { color, flex: 1, fontWeight: tone ? "600" : "400" }]}
+        style={[type.subhead, { color, flex: 1 }]}
       >
         {text}
       </Text>
@@ -438,10 +343,11 @@ export function ProjectRow({
   leading,
   meta = [],
   titleLines = 1,
-  queues = [],
+  queues,
   subtitle,
-  subtitleTone,
+  prizes = [],
   label,
+  draft = false,
   onPress,
 }: {
   name: string;
@@ -451,14 +357,17 @@ export function ProjectRow({
   queues?: { id: number; title: string; label: string; place: QueuePlace }[];
   /** Said, not drawn: what the picture shows. */
   label?: string;
-  /** Gold for a prize won (H60). */
-  subtitleTone?: StateTone;
+  /** H60: the challenge of each prize, one line for each. */
+  prizes?: string[];
+  /** H20: still to be submitted, written under the name. */
+  draft?: boolean;
   /** A name written by a person may run to two lines. */
   titleLines?: number;
   onPress: () => void;
 }) {
   const ink = useInk();
-  const projectAnatomy = subtitle !== undefined || (leading !== undefined && meta.length === 0);
+  const projectAnatomy =
+    subtitle !== undefined || prizes.length > 0 || (leading !== undefined && meta.length === 0);
   return (
     <PressableFeedback
       feedback="row"
@@ -467,9 +376,10 @@ export function ProjectRow({
       accessibilityLabel={[
         name,
         label,
+        ...prizes,
         subtitle,
         ...meta.map((segment) => segment.text),
-        ...queues.map((queue) => `${queue.title}, ${queue.label}`),
+        ...(queues ?? []).map((queue) => `${queue.title}, ${queue.label}`),
       ]
         .filter(Boolean)
         .join(", ")}
@@ -487,10 +397,31 @@ export function ProjectRow({
         <Text numberOfLines={titleLines} style={[type.headline, { color: ink.label }]}>
           {name}
         </Text>
-        {queues.map((queue) => (
+        {draft ? (
+          <Text style={[type.subhead, { color: toneTextColor("warning"), fontWeight: "600" }]}>
+            {label}
+          </Text>
+        ) : null}
+        {queues?.map((queue) => (
           <QueuePlaceLine key={queue.id} place={queue.place} title={queue.title} />
         ))}
-        {subtitle ? <QuietLine icon="trophy" text={subtitle} tone={subtitleTone} /> : null}
+        {prizes.map((prize) => (
+          <PrizeLine
+            key={prize}
+            color={colors.onGoldSurface}
+            lead={queues && { width: QUEUE_LINE_LEAD, gap: space.xs }}
+          >
+            {prize}
+          </PrizeLine>
+        ))}
+        {subtitle ? (
+          <QuietLine
+            icon="trophy"
+            text={subtitle}
+            lines={prizes.length ? 2 : 1}
+            besideQueues={queues !== undefined}
+          />
+        ) : null}
         {meta.length ? <MetaSegments segments={meta} /> : null}
       </View>
     </PressableFeedback>

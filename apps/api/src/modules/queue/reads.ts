@@ -938,6 +938,13 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
                  AND orp.is_test_account = v.is_test_account
                  AND oc.is_test_account = v.is_test_account
             ) END::int AS called_ahead,
+            -- H31: letting a team in changes no status. A reminder or a move to another
+            -- room after it sends the team to a door again.
+            COALESCE(qe.status = 'called' AND (
+              SELECT h.action FROM queue_history h
+               WHERE h.queue_entry_id = qe.id AND h.new_status = 'called'
+               ORDER BY h.id DESC LIMIT 1
+            ) = 'notify_enter', false) AS let_in,
             mine.queue_key AS queue_group_id,
             COALESCE(
               (SELECT jsonb_agg(
@@ -988,6 +995,8 @@ type QueueStatusSqlRow = {
   call_rank: number | null;
   rest_ends_at: Date | null;
   called_at: string | null;
+  precalled_at: string | null;
+  let_in: boolean;
   called_room_id: number | null;
   called_room_name: string | null;
   called_room_name_i18n: I18nText | null;
@@ -1022,6 +1031,8 @@ function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefine
     // #966
     calledAhead: e.status === "called" ? e.called_ahead : null,
     calledAt: e.called_at,
+    precalled: e.precalled_at !== null,
+    letIn: e.let_in,
     room: e.called_room_id
       ? {
           id: e.called_room_id,

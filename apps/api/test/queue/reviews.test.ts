@@ -523,6 +523,7 @@ describe("POST /api/queue/reviews/:entryId/message", () => {
     ]);
     const inApp = outbox.rows.find((r: { channel: string }) => r.channel === "in_app");
     expect(inApp.payload.body).toContain("Come back to room 2");
+    expect(inApp.payload.projectId).toBe(repoRows[0].repo_id);
 
     const auditRows = await pool.query(
       `SELECT action FROM audit_log WHERE entity_type = 'queue_entry' AND entity_id = $1`,

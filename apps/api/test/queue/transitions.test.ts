@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
+  addChallengeJudge,
   assignChallengeToRoom,
   broadcastCount,
   createChallenge,
@@ -133,8 +134,8 @@ describe("call_next (H29, H30)", () => {
     );
     expect(inbox.rows).toHaveLength(1);
     // Pre-rendered by notify()'s withInboxRendering so the inbox item is not blank.
-    expect(inbox.rows[0].payload.subject).toBeTruthy();
-    expect(inbox.rows[0].payload.body).toContain((await roomRow(roomId)).name);
+    expect(inbox.rows[0].payload.body).toBeTruthy();
+    expect(inbox.rows[0].payload.subject).toContain((await roomRow(roomId)).name);
 
     const room = await roomRow(roomId);
     expect(inbox.rows[0].payload.roomName).toBe(room.name);
@@ -466,19 +467,29 @@ describe("notify_enter (H31)", () => {
     expect(after.rows[0].count).toBe(2);
   });
 
-  it("pushes the room-entry alert only to staff who explicitly opted in", async () => {
-    const { challengeId, roomId } = await setup();
-    const subscribedStaff = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
-    const unsubscribedStaff = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
-    const member = await createUser();
-    const { repoId } = await createRepoWithTeam([member], "Equipo Colaborador");
-    const entryId = await enqueueRepo(challengeId, repoId, 1);
+  async function optInToStaffAlerts(userIds: number[]): Promise<void> {
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
       `INSERT INTO notification_preferences (user_id, category, channel, enabled)
-       VALUES ($1, 'queue.staff', 'push', true)`,
-      [subscribedStaff],
+       SELECT unnest($1::int[]), 'queue.staff', 'push', true`,
+      [userIds],
     );
+  }
+
+  /** Two operators, one of them opted in to the staff alerts, and a team in the queue. */
+  async function staffAlertScene(teamName: string) {
+    const { challengeId, roomId } = await setup();
+    const subscribedStaff = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
+    await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
+    const { repoId } = await createRepoWithTeam([await createUser()], teamName);
+    const entryId = await enqueueRepo(challengeId, repoId, 1);
+    await optInToStaffAlerts([subscribedStaff]);
+    return { challengeId, roomId, entryId, subscribedStaff };
+  }
+
+  it("pushes the room-entry alert only to staff who explicitly opted in", async () => {
+    const { roomId, entryId, subscribedStaff } = await staffAlertScene("Equipo Colaborador");
+    const { pool } = await import("../../src/db/pool.js");
 
     await app.inject({
       method: "POST",
@@ -502,26 +513,17 @@ describe("notify_enter (H31)", () => {
     );
     expect(alerts.rows).toHaveLength(1);
     expect(alerts.rows[0].user_id).toBe(subscribedStaff);
-    expect(alerts.rows[0].payload.template).toBe("queue.staff.enter");
+    expect(alerts.rows[0].payload).toMatchObject({
+      entryId,
+      roomId,
+      template: "queue.staff.enter",
+    });
     expect(alerts.rows[0].payload.vars.teamName).toBe("Equipo Colaborador");
-    expect(alerts.rows.some((row: { user_id: number }) => row.user_id === unsubscribedStaff)).toBe(
-      false,
-    );
   });
 
   it("pushes an opt-in staff alert when a team is called (H29)", async () => {
-    const { challengeId, roomId } = await setup();
-    const subscribedStaff = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
-    const unsubscribedStaff = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
-    const member = await createUser();
-    const { repoId } = await createRepoWithTeam([member], "Equipo Llamado");
-    await enqueueRepo(challengeId, repoId, 1);
+    const { roomId, entryId, subscribedStaff } = await staffAlertScene("Equipo Llamado");
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `INSERT INTO notification_preferences (user_id, category, channel, enabled)
-       VALUES ($1, 'queue.staff', 'push', true)`,
-      [subscribedStaff],
-    );
 
     const response = await app.inject({
       method: "POST",
@@ -539,10 +541,109 @@ describe("notify_enter (H31)", () => {
     );
     expect(alerts.rows).toHaveLength(1);
     expect(alerts.rows[0].user_id).toBe(subscribedStaff);
+    expect(alerts.rows[0].payload).toMatchObject({ entryId, roomId });
     expect(alerts.rows[0].payload.vars.teamName).toBe("Equipo Llamado");
-    expect(alerts.rows.some((row: { user_id: number }) => row.user_id === unsubscribedStaff)).toBe(
-      false,
+  });
+
+  it("alerts only whoever still works that room (H29, H46)", async () => {
+    const { challengeId, roomId, entryId, subscribedStaff } =
+      await staffAlertScene("Equipo Cuatro");
+    const superadmin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const judge = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
+    await addChallengeJudge(challengeId, judge);
+    const otherJudge = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
+    await addChallengeJudge(await createChallenge(), otherJudge);
+    const formerJudge = await createUser();
+    await addChallengeJudge(challengeId, formerJudge);
+    const formerStaff = await createUser();
+    await optInToStaffAlerts([superadmin, judge, otherJudge, formerJudge, formerStaff]);
+
+    for (const url of [
+      `/api/queue/rooms/${roomId}/call-next`,
+      `/api/queue/entries/${entryId}/notify-enter`,
+    ]) {
+      const res = await app.inject({
+        method: "POST",
+        url,
+        headers: asUser(operatorId),
+        payload: {},
+      });
+      expect(res.statusCode).toBe(200);
+    }
+
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      `SELECT payload->>'template' AS template, array_agg(user_id ORDER BY user_id) AS people
+         FROM notification_outbox WHERE category = 'queue.staff' GROUP BY 1 ORDER BY 1`,
     );
+    const people = [subscribedStaff, superadmin, judge].sort((a, b) => a - b);
+    expect(rows).toEqual([
+      { template: "queue.staff.called", people },
+      { template: "queue.staff.enter", people },
+    ]);
+  });
+
+  it("leads the team to its project with the call and with the turn to enter (H50)", async () => {
+    const { challengeId, roomId } = await setup();
+    const member = await createUser();
+    const { repoId } = await createRepoWithTeam([member]);
+    const entryId = await enqueueRepo(challengeId, repoId, 1);
+    await app.inject({
+      method: "POST",
+      url: `/api/queue/rooms/${roomId}/call-next`,
+      headers: asUser(operatorId),
+      payload: {},
+    });
+    await app.inject({
+      method: "POST",
+      url: `/api/queue/entries/${entryId}/notify-enter`,
+      headers: asUser(judgeId),
+      payload: {},
+    });
+    const { pool } = await import("../../src/db/pool.js");
+    const sent = await pool.query(
+      `SELECT payload->>'template' AS template, payload->'projectId' AS project
+         FROM notification_outbox WHERE user_id = $1 AND channel = 'in_app' ORDER BY id`,
+      [member],
+    );
+    expect(sent.rows).toEqual([
+      { template: "queue.called", project: repoId },
+      { template: "queue.enter", project: repoId },
+    ]);
+  });
+
+  it("answers who was told to get ready and to enter, also after a reload (H31, H38)", async () => {
+    const { challengeId, roomId } = await setup();
+    const member = await createUser();
+    const { repoId } = await createRepoWithTeam([member]);
+    const entryId = await enqueueRepo(challengeId, repoId, 1);
+    const mine = async () => {
+      const res = await app.inject({ url: "/api/queue/me", headers: asUser(member) });
+      const [entry] = res.json();
+      return [entry.status, entry.precalled, entry.letIn];
+    };
+    const act = async (url: string, as = operatorId) => {
+      const res = await app.inject({
+        method: "POST",
+        url,
+        headers: asUser(as),
+        payload: {},
+      });
+      expect(res.statusCode).toBe(200);
+      return mine();
+    };
+    expect(await mine()).toEqual(["waiting", false, false]);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE queue_entries SET precalled_at = now() WHERE id = $1`, [entryId]);
+    expect(await mine()).toEqual(["waiting", true, false]);
+
+    const entry = `/api/queue/entries/${entryId}`;
+    expect(await act(`/api/queue/rooms/${roomId}/call-next`)).toEqual(["called", false, false]);
+    expect(await act(`${entry}/notify-enter`)).toEqual(["called", false, true]);
+    // A reminder sends the team to the door again.
+    expect(await act(`${entry}/remind-waiting`)).toEqual(["called", false, false]);
+    expect(await act(`${entry}/notify-enter`)).toEqual(["called", false, true]);
+    expect(await act(`${entry}/bring-in`, judgeId)).toEqual(["in_room", false, false]);
   });
 
   it("409 from waiting", async () => {

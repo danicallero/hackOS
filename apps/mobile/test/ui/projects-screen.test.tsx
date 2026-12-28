@@ -187,7 +187,15 @@ jest.mock("expo-file-system", () => ({
     }
   },
 }));
-jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
+jest.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    language: "en",
+    t: (key: string, vars?: Record<string, string>) =>
+      key === "projectWinnerOf" || key === "projectAlsoEntered"
+        ? `${key}(${Object.values(vars ?? {}).join()})`
+        : key,
+  }),
+}));
 jest.mock("@/lib/env", () => ({
   API_URL: "https://api.test",
   EVENT_WEBSITE_URL: "https://event.test",
@@ -198,7 +206,7 @@ import * as ImagePicker from "expo-image-picker";
 import { ChallengeDetailScreen } from "@/components/challenge-detail";
 import { DynamicForm } from "@/components/dynamic-form";
 import { InviteTeammatesScreen } from "@/components/invite-teammates-screen";
-import { MyProjectsScreen } from "@/components/my-projects-screen";
+import { MyProjects, ProjectsBesideQueue } from "@/components/my-projects-screen";
 import { NewProjectModal } from "@/components/new-project-screen";
 import { ProjectChallengesScreen } from "@/components/project-challenges-screen";
 import {
@@ -212,11 +220,13 @@ import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
 import type { NativeProject } from "@/lib/projects";
+import { useMyQueue } from "@/lib/use-my-queue";
 import { drawnButtons } from "./header-options";
 import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
 import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
+const MyProjectsScreen = () => <MyProjects queue={useMyQueue()} />;
 const mockApi = apiFetch as jest.Mock;
 const project: NativeProject = {
   id: 5,
@@ -440,11 +450,27 @@ it("shows several projects as compact rows with the state and what needs action 
     return Promise.resolve([]);
   });
   await renderMobile(<MyProjectsScreen />);
-  expect(await screen.findByText(/queueStatusCalled/)).toBeTruthy();
-  expect(screen.getByText("projectShortDraft")).toBeTruthy();
-  expect(screen.queryByText("projectShortSent")).toBeNull();
+  expect(await screen.findByRole("button", { name: /queueStatusCalled/ })).toBeTruthy();
+  expect(screen.getByText("3rd")).toBeTruthy();
+  expect(screen.getByText("projectDraft")).toBeTruthy();
+  expect(screen.queryByText("projectSubmitted")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: /^Lander/ }));
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
+});
+
+it("offers the way back and no second My queue when that is the page below (H38)", async () => {
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === "/api/me/projects") return { projects: [project], canCreate: false };
+    if (path === "/api/queue/me")
+      return [{ entryId: 1, repoId: 5, challengeTitle: "Space", status: "waiting", position: 3 }];
+    return { invites: [] };
+  });
+  await renderMobile(<ProjectsBesideQueue />);
+  expect(await screen.findByText("Rover")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "back" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "gallery" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "projectQueue" })).toBeNull();
+  expect(screen.queryByTestId("coach-mark")).toBeNull();
 });
 
 it("points at My queue only once the projects say whether + is there (H38, #1893)", async () => {
@@ -508,6 +534,17 @@ it("shows winners only from the approved projection and infers no member photos 
   );
   expect(screen.getAllByText("projectWinner").length).toBeGreaterThan(0);
   expect(screen.getByText("Space")).toBeTruthy();
+});
+it("asks for the GitHub link only for the team, and shows the repository to the rest (H18)", async () => {
+  const githubUrl = "https://github.com/example/rover";
+  settle({ "/api/me/projects/5": project });
+  const asked = () =>
+    jest.mocked(apiFetch).mock.calls.filter(([path]) => path === "/api/me/projects/5/github");
+  await renderMobile(
+    <ProjectEditor project={{ ...project, githubUrl, isMember: false }} reload={jest.fn()} />,
+  );
+  expect(asked()).toHaveLength(0);
+  expect(screen.getByText("github.com/example/rover")).toBeTruthy();
 });
 it("washes the project hero in its first image, a toned mesh without one (H48)", async () => {
   const image = {
@@ -746,6 +783,19 @@ it("saves the name on Done, never on leaving the field (H20)", async () => {
   expect(patched()).toBe(false);
   await fireEvent(name, "submitEditing");
   await waitFor(() => expect(patched()).toBe(true));
+});
+
+it("saves the name once when a link takes the page away without `beforeRemove` (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  const page = await renderMobile(
+    <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: true }} />,
+  );
+  await fireEvent.changeText(await screen.findByLabelText("projectName"), "Kelp forest");
+  const patches = () => mockApi.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  expect(patches()).toHaveLength(0);
+  await page.unmount();
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  expect(JSON.stringify(patches()[0])).toContain("Kelp forest");
 });
 
 it("locks participant edits and offers no submission when the server closes editing (H17/H20)", async () => {
@@ -1015,7 +1065,18 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [
-        { ...project, winners: [{ challengeId: 9, rank: 2, challengeTitle: "Space" }] },
+        {
+          ...project,
+          challenges: [
+            { id: 8, title: "Mars" },
+            { id: 9, title: "Space" },
+            { id: 10, title: "Moon" },
+          ],
+          winners: [
+            { challengeId: 10, rank: 1, challengeTitle: "Moon" },
+            { challengeId: 9, rank: 2, challengeTitle: "Space" },
+          ],
+        },
         { ...project, id: 6, name: "Lander" },
         { ...project, id: 7, name: "Pathfinder", winners: [{ challengeId: 8, rank: 1 }] },
       ],
@@ -1030,10 +1091,13 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
     (node) => node.props.accessibilityLabel,
   );
   expect(names).toHaveLength(4);
-  expect(names[0]).toBe("Rover, projectWinner, Space");
+  // One phrase for each prize, in the order of the challenges, and apart what else it entered.
+  const rover = "Rover, projectWinnerOf(Space), projectWinnerOf(Moon), projectAlsoEntered(Mars)";
+  expect(names[0]).toBe(rover);
+  expect(names[2]).toBe(rover);
   expect(names[1]).toBe("Pathfinder, projectWinner");
   expect(screen.queryByText(/^[12]$/)).toBeNull();
-  expect(screen.getAllByTestId("winner-medal", { includeHiddenElements: true })).toHaveLength(4);
+  expect(screen.getAllByTestId("winner-medal", { includeHiddenElements: true })).toHaveLength(7);
   expect(screen.getByRole("button", { name: /^Lander/ }).props.accessibilityLabel).not.toMatch(
     /projectWinner/,
   );
@@ -1669,7 +1733,7 @@ it("lists only the challenges until the judging starts, with one note under them
   expect(screen.queryByText("queueStatusWaiting")).toBeNull();
   await before.unmount();
   await open({ hidden: null, position: 4 });
-  expect(await screen.findAllByText("4")).toHaveLength(2);
+  expect(await screen.findAllByText("4th")).toHaveLength(2);
   expect(screen.queryByTestId("queue-hidden")).toBeNull();
 });
 
@@ -1731,21 +1795,16 @@ it("names the door a called challenge waits at, from the queue entries (H29)", a
   expect(await screen.findByText("queueStatusCalled, 2.4")).toBeTruthy();
 });
 
-it("hangs the state capsule from a wrapper that does not clip, outside the clipped picture (R042)", async () => {
-  const { ProjectThumb } = require("@/components/project-ui");
-  const { StyleSheet } = require("react-native");
-  type TestNode = { parent: TestNode | null; children: TestNode[]; props: { style?: unknown } };
-  const styleOf = (node: TestNode | null) => StyleSheet.flatten(node?.props?.style) ?? {};
-  const view = await renderMobile(
-    <ProjectThumb name="Atlas" badge={{ label: "Sent", tone: "success" }} />,
+it("writes that a project is a draft under its name (H20)", async () => {
+  const { ProjectRow } = require("@/components/project-ui");
+  const row = (draft: boolean) => (
+    <ProjectRow name="Atlas" label="Draft" draft={draft} queues={[]} onPress={() => {}} />
   );
-  let node = view.getByText("Sent").parent as unknown as TestNode | null;
-  while (node && !(styleOf(node).position === "absolute" && styleOf(node).bottom < 0))
-    node = node.parent;
-  const wrapper = node?.parent ?? null;
-  expect(wrapper).toBeTruthy();
-  expect(styleOf(wrapper).overflow).not.toBe("hidden");
-  expect(wrapper?.children.some((child) => styleOf(child).overflow === "hidden")).toBe(true);
+  const view = await renderMobile(row(true));
+  expect(view.getByText("Draft")).toBeTruthy();
+  await view.rerender(row(false));
+  expect(view.queryByText("Draft")).toBeNull();
+  expect(view.getByRole("button").props.accessibilityLabel).toBe("Atlas, Draft");
 });
 
 it("puts each place beside the challenge it is for, with the time left (H38)", async () => {
@@ -1775,8 +1834,9 @@ it("puts each place beside the challenge it is for, with the time left (H38)", a
       onPress={() => {}}
     />,
   );
-  for (const text of ["FOSS", "2.4", "Space", "2", "queueEtaMinutes"])
+  for (const text of ["FOSS", "Space", "2nd", "queueEtaMinutes"])
     expect(view.getByText(text).props.numberOfLines).toBe(1);
+  expect(view.getByText("2.4")).toBeTruthy();
   expect(view.getByRole("button").props.accessibilityLabel).toBe(
     "Atlas, Next, FOSS, Door 2.4, Space, Position 2, ~20 min",
   );

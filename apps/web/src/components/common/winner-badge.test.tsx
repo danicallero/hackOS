@@ -1,26 +1,36 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { WINNER_MEDAL } from "@hackos/shared/winner-medal";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { setupReactRoot } from "@/test/react-root";
 import { WinnerBadge } from "./winner-badge";
 
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    t: (key: string, vars: { challenge: string }) => `${key}(${vars.challenge})`,
+  }),
+}));
 
 const dom = setupReactRoot();
 
 it("says who won and what, in one gold for every prize (H60)", () => {
   act(() => dom.root.render(<WinnerBadge challenge="Best hack" />));
-  expect(dom.container.textContent).toBe("projectWinner, Best hack");
-  expect(dom.container.querySelector("svg")?.getAttribute("class")).toContain("text-gold");
+  expect(dom.container.textContent).toBe("projectWinnerOf(Best hack)");
+  expect(dom.container.querySelector("svg path")?.getAttribute("d")).toBe(WINNER_MEDAL.edge);
 });
 
 it("wears the gold of the mobile app, by theme (H60)", () => {
   const web = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
   const mobile = readFileSync(resolve(process.cwd(), "../mobile/theme/colors.ts"), "utf8");
-  const [, light, dark] =
-    /\bgold: \{\s*ios: \(\) => iosDynamic\("(#\w+)", "(#\w+)"\)/.exec(mobile) ?? [];
-  expect([...web.matchAll(/--gold: (#\w+);/g)].map((match) => match[1])).toEqual([light, dark]);
+  const pair = (name: string) =>
+    new RegExp(`\\b${name}: \\{\\s*ios: \\(\\) => iosDynamic\\("(#\\w+)", "(#\\w+)"\\)`)
+      .exec(mobile)
+      ?.slice(1);
+  const token = (name: string) =>
+    [...web.matchAll(new RegExp(` --${name}: (#\\w+);`, "g"))].map((match) => match[1]);
+  expect(token("gold-surface")).toEqual(pair("goldSurface"));
+  expect(token("on-gold-surface")).toEqual(pair("onGoldSurface"));
 });
 
 it("shows a place only to the people who choose the winners (H46, H60)", () => {

@@ -78,9 +78,10 @@ export function reminderBody(
   language: Language,
   t: (key: "localReminderBody", vars: Record<string, string>) => string,
 ): string {
+  const day = formatEventTime(startsAtMs, language, { weekday: "long" });
   const time = formatEventTime(startsAtMs, language, { hour: "2-digit", minute: "2-digit" });
   const location = resolveLocation(item, language);
-  return t("localReminderBody", { time: location ? `${time}, ${location}` : time });
+  return t("localReminderBody", { day, time: location ? `${time}, ${location}` : time });
 }
 
 async function cancelAllLocalReminders(): Promise<void> {

@@ -25,7 +25,10 @@ jest.mock("expo-sqlite/kv-store", () => ({
     removeItem: async (key: string) => void mockStorage.delete(key),
   },
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
+  useRouter: () => ({ push: mockPush }),
+}));
 let mockMe: Record<string, unknown> = {};
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: mockMe, refetch: jest.fn() }),
@@ -528,7 +531,7 @@ describe("offering help as a mentor, step by step (H61)", () => {
     await choose("Yes, I want to help");
     await title("What can you help with?");
     await press("Skip");
-    await title("When will you be around?");
+    await title("When can you help?");
     await press("Skip");
     await title(last);
   };
@@ -574,11 +577,11 @@ describe("offering help as a mentor, step by step (H61)", () => {
     const view = await open("mentor_profile");
     await choose("Yes, I want to help");
     await press("Continue");
-    await title("When will you be around?");
+    await title("When can you help?");
     await view.unmount();
     expect(helper.published).toBe(false);
     await open("mentor_profile");
-    await title("When will you be around?");
+    await title("When can you help?");
   });
 
   it("gives an accepted mentor only the one answer", async () => {

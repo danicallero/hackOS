@@ -4,6 +4,7 @@ const mockListeners: { received?: Listener; responded?: Listener } = {};
 const mockLast = jest.fn();
 const mockLivePush = jest.fn();
 const mockRemove = jest.fn();
+const mockClear = jest.fn();
 
 jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
@@ -16,6 +17,7 @@ jest.mock("expo-notifications", () => ({
     return { remove: mockRemove };
   },
   getLastNotificationResponseAsync: () => mockLast(),
+  clearLastNotificationResponse: () => mockClear(),
 }));
 jest.mock("./live-activities/background-task", () => ({
   handleLiveUpdatePayload: async () => undefined,
@@ -32,48 +34,52 @@ import { setupNotificationListeners } from "./notifications-setup";
 const handler = jest.mocked(Notifications.setNotificationHandler).mock.calls[0]?.[0];
 const event = (data?: Data) => ({ request: { content: { data } } });
 const tapped = (data?: Data) => ({ notification: event(data) });
-const toQueue = jest.fn();
-const toHelp = jest.fn();
+const onTap = jest.fn();
 
 beforeEach(() => {
-  for (const mock of [toQueue, toHelp, mockLivePush, mockRemove]) mock.mockReset();
+  for (const mock of [onTap, mockLivePush, mockRemove, mockClear]) mock.mockReset();
   mockLast.mockReset().mockResolvedValue(null);
   resetLaunchDestination();
 });
 
 describe("tapping a notification (H29, H51, H64)", () => {
-  it.each<[string, Data | undefined, number, number[]]>([
-    ["a queue call opens the queue", { category: "queue" }, 1, []],
-    ["a staff queue notice opens the queue", { category: "queue.staff" }, 1, []],
-    ["a help notice opens its request", { category: "helpdesk", requestId: "12" }, 0, [12]],
-    ["a help notice without a request opens nothing", { category: "helpdesk" }, 0, []],
-    ["another kind with a request opens nothing", { category: "news", requestId: 12 }, 0, []],
-    ["one without data opens nothing", undefined, 0, []],
-  ])("%s", async (_name, data, queue, help) => {
-    setupNotificationListeners(toQueue, toHelp);
+  it("hands over its category and data", () => {
+    setupNotificationListeners(onTap);
+    const data = { category: "helpdesk", template: "helpdesk.request", requestId: 12 };
     mockListeners.responded?.(tapped(data));
-    expect(toQueue).toHaveBeenCalledTimes(queue);
-    expect(toHelp.mock.calls.flat()).toEqual(help);
+    expect(onTap.mock.calls).toEqual([[{ category: "helpdesk", payload: data }]]);
     expect(openedAtDestination()).toBe(true);
+  });
+
+  it("leads nowhere without data", () => {
+    setupNotificationListeners(onTap);
+    mockListeners.responded?.(tapped(undefined));
+    expect(onTap).not.toHaveBeenCalled();
   });
 
   it("follows the tap that opened the app", async () => {
     mockLast.mockResolvedValueOnce(tapped({ category: "queue" }));
-    setupNotificationListeners(toQueue, toHelp);
+    setupNotificationListeners(onTap);
     await Promise.resolve();
-    expect(toQueue).toHaveBeenCalledTimes(1);
+    expect(onTap).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets a tap once followed, so the next launch does not repeat it (H55)", () => {
+    setupNotificationListeners(onTap);
+    mockListeners.responded?.(tapped({ category: "queue" }));
+    expect(mockClear).toHaveBeenCalledTimes(1);
   });
 });
 
 it("a notification that arrives refreshes its screen and moves nobody (H51)", () => {
   const refresh = jest.fn();
   const stop = subscribeToCategory("queue", refresh);
-  setupNotificationListeners(toQueue, toHelp);
+  setupNotificationListeners(onTap);
   mockListeners.received?.(event({ category: "queue" }));
   stop();
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(mockLivePush).toHaveBeenCalledWith({ category: "queue" });
-  expect(toQueue).not.toHaveBeenCalled();
+  expect(onTap).not.toHaveBeenCalled();
   expect(openedAtDestination()).toBe(false);
 });
 
@@ -87,6 +93,6 @@ it("shows and sounds a notification while the app is open (H29)", async () => {
 });
 
 it("stops listening when asked to", () => {
-  setupNotificationListeners(toQueue)();
+  setupNotificationListeners(onTap)();
   expect(mockRemove).toHaveBeenCalledTimes(2);
 });

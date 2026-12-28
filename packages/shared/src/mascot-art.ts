@@ -5,7 +5,7 @@
  * mascot and are NOT covered by the AGPL (BRANDING.md): apps reach them only
  * through their `brand-artwork.ts`.
  */
-import { SAMPLE_LOGO_SHADES } from "./mascot-avatars";
+import { SAMPLE_LOGO_SHADES } from "@hackos/shared/mascot-avatars";
 import type { QueueStep } from "./queue-ladder";
 
 const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--muted)" stroke="none"/>

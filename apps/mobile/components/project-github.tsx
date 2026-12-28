@@ -112,7 +112,7 @@ export function ProjectGithubLink({
           ) : null}
           <InfoRow
             symbol="plus.circle.fill"
-            iconColor={colors.accent}
+            symbolColor={colors.accent}
             label={t("githubLinkRepo")}
             onPress={() =>
               router.push({ pathname: "/projects/github", params: { id: String(projectId) } })

@@ -42,8 +42,29 @@ const quietAdd = (tree: ts.SourceFile) =>
     tree,
     (button) => value(button, "icon") === '"plus"' && value(button, "prominent") !== "true",
   );
+const OUTLINED = /\.circle(\.fill)?"/;
 const outlined = (tree: ts.SourceFile) =>
-  count(tree, (button) => /\.circle(\.fill)?"/.test(value(button, "icon") ?? ""));
+  count(tree, (button) => OUTLINED.test(value(button, "icon") ?? ""));
+
+function outlinedCircles(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
+      node.tagName.getText() === "GlassIconButton" &&
+      node.attributes.properties.some(
+        (attribute) =>
+          ts.isJsxAttribute(attribute) &&
+          attribute.name.getText() === "icon" &&
+          OUTLINED.test(attribute.initializer?.getText() ?? ""),
+      )
+    )
+      total += 1;
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
 
 const found = (breaks: (tree: ts.SourceFile) => number) => countIn(["app", "components"], breaks);
 
@@ -59,4 +80,10 @@ it("a symbol in a bar has no outline inside the capsule's own (H55)", () => {
   expect(outlined(parse('const a: HeaderAction[] = glass ? [{ icon: "info.circle" }] : [];'))).toBe(
     1,
   );
+});
+
+it("a symbol in a glass circle has no outline of its own (H55)", () => {
+  expect(found(outlinedCircles)).toEqual({});
+  expect(outlinedCircles(parse('<GlassIconButton icon="questionmark.circle" />'))).toBe(1);
+  expect(outlinedCircles(parse('<GlassIconButton icon="questionmark" />'))).toBe(0);
 });

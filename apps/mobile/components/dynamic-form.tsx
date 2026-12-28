@@ -223,7 +223,7 @@ export function DynamicForm({
               </Text>
               <SymbolView
                 name="arrow.up.right"
-                tintColor={colors.washTertiaryLabel}
+                tintColor={colors.washSecondaryLabel}
                 size={14}
                 weight="semibold"
                 accessible={false}

@@ -32,6 +32,7 @@ export const MASCOT_AVATARS = [
   "shell-top",
   "shell-peek",
 ] as const;
+export type MascotAvatar = (typeof MASCOT_AVATARS)[number];
 
 export const MASCOT_BACKGROUNDS = [
   "#a8d8ff",

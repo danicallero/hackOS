@@ -12,8 +12,7 @@ import android.util.Log
  *   adb shell am broadcast -a expo.modules.liveupdates.DEBUG_SHOW -p com.hackudc.os \
  *     --es id queue:judging --es title "Judging queue" --es chip "#4" --es icon queue
  *
- * The full states (segmented queue track, meal breakdown) are easier through
- * the JS mapping: `hackos://dev/live-activity?sample=<name>` (dev-samples.ts).
+ * The full states are easier through the JS mapping: `hackos://dev/live-activity?sample=<name>` (dev-samples.ts).
  */
 class LiveUpdatesDebugReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
@@ -24,7 +23,7 @@ class LiveUpdatesDebugReceiver : BroadcastReceiver() {
     }
     val countdownSeconds = intent.getIntExtra("countdownSeconds", 0)
     val countUpSeconds = intent.getIntExtra("countUpSeconds", 0)
-    val progressMax = intent.getIntExtra("progressMax", 0)
+    val progress = intent.getIntExtra("progress", -1)
     val tone = intent.getStringExtra("tone") ?: "accent"
     val posted = LiveUpdatePoster.show(
       context,
@@ -36,16 +35,7 @@ class LiveUpdatesDebugReceiver : BroadcastReceiver() {
         shortCriticalText = intent.getStringExtra("chip"),
         countdownTo = if (countdownSeconds > 0) System.currentTimeMillis() + countdownSeconds * 1000L else null,
         countUpFrom = if (countUpSeconds > 0) System.currentTimeMillis() - countUpSeconds * 1000L else null,
-        progress = if (progressMax > 0) {
-          LiveUpdateProgress(
-            value = intent.getIntExtra("progress", 0),
-            segments = listOf(LiveUpdateSegment(progressMax, tone)),
-            tracker = intent.getStringExtra("tracker"),
-            trackerTone = tone,
-          )
-        } else {
-          null
-        },
+        progress = if (progress >= 0) LiveUpdateProgress(progress, tone) else null,
         url = intent.getStringExtra("url") ?: "hackos://",
         actionLabel = intent.getStringExtra("actionLabel"),
         actionUrl = intent.getStringExtra("actionUrl"),

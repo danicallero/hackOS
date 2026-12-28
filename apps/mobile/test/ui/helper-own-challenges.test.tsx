@@ -19,7 +19,6 @@ jest.mock("@/lib/api", () => ({
 jest.mock("@/lib/api-mutation", () => ({
   apiMutation: (...args: unknown[]) => mockHelpMutation(...args),
 }));
-jest.mock("@/lib/help-desk", () => ({ planDays: () => [] }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -34,8 +33,8 @@ jest.mock("@/components/adaptive-frame", () => ({ AdaptiveFrame: () => null }));
 jest.mock("@/components/app-sheet", () => ({ SheetModal: () => null }));
 jest.mock("@/components/date-time-field", () => ({ DateTimeField: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
-jest.mock("@/components/help-desk/availability-timeline", () => ({
-  AvailabilityTimeline: () => null,
+jest.mock("@/components/help-desk/availability-editor", () => ({
+  AvailabilityEditor: () => null,
 }));
 jest.mock("@/components/help-desk/primitives", () => ({ TopicField: () => null }));
 jest.mock("@/components/app-text", () => ({ AppText: () => null }));

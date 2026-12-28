@@ -8,6 +8,10 @@ const mockAlert = jest.fn();
 const mockSaveTranslations = jest.fn();
 const mockDelete = jest.fn();
 
+jest.mock("expo-router", () => ({
+  ...jest.requireActual("expo-router"),
+  useIsFocused: () => true,
+}));
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {

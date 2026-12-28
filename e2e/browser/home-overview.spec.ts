@@ -59,7 +59,7 @@ for (const width of [1440, 390]) {
     await page.goto("/event");
 
     const countdown = page.getByRole("region", { name: "Hacking starts in" }).locator("time");
-    await expect(countdown).toHaveText(/^66d 00:\d\d:\d\d$/);
+    await expect(countdown).toHaveText(/^66\sd 00:\d\d:\d\d$/);
 
     const logos = page.getByRole("link", { name: /^(sponsor|collaborator) \d$/ });
     await expect(logos).toHaveCount(SIZES.length * 2);

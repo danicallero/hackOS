@@ -5,10 +5,8 @@ import {
 } from "@hackos/shared/activity-kinds";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { DriftingSymbol } from "@/components/drifting-symbol";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { SymbolView } from "@/components/symbol";
-import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { colors } from "@/theme";
 
@@ -49,6 +47,8 @@ function mix(rgb: string, base: number, amount: number) {
  * the result and not on the strength.
  */
 const WHITE_TEXT_LUMINANCE = 0.062;
+/** The brightest a solid tile under a white symbol may be: 3:1. */
+const WHITE_SYMBOL_LUMINANCE = 0.3;
 
 function luminance(channels: number[]) {
   const [r, g, b] = channels.map((value) => {
@@ -58,10 +58,10 @@ function luminance(channels: number[]) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function holdWhiteText(rgb: string) {
+function holdWhiteText(rgb: string, brightest = WHITE_TEXT_LUMINANCE) {
   const channels = rgb.split(",").map(Number);
   let strength = 1;
-  while (luminance(channels.map((channel) => channel * strength)) > WHITE_TEXT_LUMINANCE) {
+  while (luminance(channels.map((channel) => channel * strength)) > brightest) {
     strength -= 0.01;
   }
   return channels.map((channel) => Math.floor(channel * strength)).join(", ");
@@ -133,6 +133,15 @@ export function activityTint(type: string | null) {
   return sheetTint(mix(a, 0, 0.3).slice(4, -1));
 }
 
+/** A small tile with the activity's white symbol. */
+export function activityTile(type: string | null): [string, string] {
+  const [a, b] = meshFor(type);
+  return [
+    `rgb(${holdWhiteText(a, WHITE_SYMBOL_LUMINANCE)})`,
+    `rgb(${holdWhiteText(b, WHITE_SYMBOL_LUMINANCE)})`,
+  ];
+}
+
 export function activityColors(type: string | null): [string, string] {
   const [a, b] = meshFor(type);
   return [`rgb(${a})`, `rgb(${b})`];
@@ -172,15 +181,6 @@ export function ActivityHero({
   showSymbol?: boolean;
 }) {
   const { alpha, blobs, sheet } = heroPaint(type, dark);
-  const drift = useDrift();
-  const sway = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: drift.value * 14 },
-      { translateY: drift.value * 18 },
-      { rotate: `${drift.value * 4 - 14}deg` },
-      { scale: 1 + drift.value * 0.03 },
-    ],
-  }));
   return (
     <View
       pointerEvents="none"
@@ -213,14 +213,13 @@ export function ActivityHero({
           ]}
         />
         {showSymbol ? (
-          <Animated.View style={[{ position: "absolute", right: -8, top: 360 }, sway]}>
-            <SymbolView
-              accessible={false}
-              name={activityKindSymbol(type)}
-              size={300}
-              tintColor={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.45)"}
-            />
-          </Animated.View>
+          <DriftingSymbol
+            name={activityKindSymbol(type)}
+            right={-8}
+            size={300}
+            tint={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.45)"}
+            top={360}
+          />
         ) : null}
       </MaskedView>
     </View>

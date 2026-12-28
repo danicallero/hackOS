@@ -60,6 +60,9 @@ the other. Availability starts no earlier than hacking and may continue through
 midnight after the final hacking day in the event timezone. The event window
 is the fallback when hacking dates are absent; no dates means no date bounds.
 Personal intervals remain limited to 24 actual hours, including clock changes.
+The event's dates can move after somebody states their hours: both editors leave
+out or cut what falls outside (`availabilityWithin` in `packages/shared`), since
+the API refuses the whole replacement for one such interval.
 A helper's own availability and topic edits are not audit events; publishing
 or unpublishing is. Successive staff availability edits coalesce in the audit
 trail under the same bounded edit policy as draft autosaves (see
@@ -231,10 +234,12 @@ requests that no available helper covers.
   help desk capability. Helper-profile writes also wake `domain:directory`,
   since they change the shared bio and `helpTopics`.
 - `helpdesk.request.changed` on `user:<id>`.
-- Notification templates `mail.helpdesk.*` / `push.helpdesk.*` in
+- Notification templates `push.helpdesk.*` in
   `packages/shared/locales/*/email.json` (`request`, `requestOther`,
-  `onMyWay`, `meetAt`, `released`, `cancelled`). Payloads carry `kind` and
-  `requestId` for deep links.
+  `onMyWay`, `meetAt`, `released`, `cancelled`, `resolved`); the help desk sends no
+  email. A request's notice has its place and the first 140 characters of its
+  description, a released one who can't come, and a cancelled one where the helper was
+  going. Payloads carry `kind` and `requestId` for deep links.
 
 ## Account removal and export (H54)
 

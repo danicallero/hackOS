@@ -12,7 +12,7 @@ import { reconcileTicketAccess } from "../wallet/tickets.js";
 import { batchSkipCode } from "./batch-skip.js";
 import {
   enqueueDecisionEmailRow,
-  enqueueDecisionNotificationRows,
+  enqueueReacceptanceNotice,
   issueConfirmationToken,
   loadUserComms,
   sendOne,
@@ -498,7 +498,7 @@ export async function reAccept(
       [resp.id],
     );
 
-    await enqueueDecisionNotificationRows(client, resp.user_id, user, app, "accepted", token);
+    await enqueueReacceptanceNotice(client, resp.user_id, user, app, token);
 
     await audit(client, {
       actorId,

@@ -28,7 +28,7 @@ import {
   type GalleryPage,
   mergeProjects,
   type NativeProject,
-  winsOf,
+  prizeWords,
 } from "@/lib/projects";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { toError } from "@/lib/to-error";
@@ -74,11 +74,8 @@ const GalleryRow = memo(function GalleryRow({
 }) {
   useColorScheme();
   const { t } = useLocale();
-  const wins = winsOf(project);
-  const won = wins.length > 0;
-  const titles = won
-    ? wins.map((item) => item.challengeTitle)
-    : project.challenges.map((challenge) => challenge.title);
+  const { prizes, entered } = prizeWords(project, t);
+  const titles = project.challenges.map((challenge) => challenge.title).join(", ");
   return (
     <View>
       {separated ? <Separator inset={72 + space.md} /> : null}
@@ -90,12 +87,10 @@ const GalleryRow = memo(function GalleryRow({
             challengeTitle={project.challenges[0]?.title}
             files={project.files}
             sponsor={sponsor}
-            won={won}
           />
         }
-        label={won ? t("projectWinner") : undefined}
-        subtitle={titles.filter(Boolean).join(", ") || undefined}
-        subtitleTone={won ? "gold" : undefined}
+        prizes={prizes}
+        subtitle={prizes.length ? entered : titles || undefined}
         onPress={() => onOpen(project.id)}
       />
     </View>

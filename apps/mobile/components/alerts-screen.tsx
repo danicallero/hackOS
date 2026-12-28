@@ -2,30 +2,22 @@ import { EVENTS } from "@hackos/shared/events";
 import { useRouter, useScrollToTop } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AppState, Platform, ScrollView, Text, useColorScheme, View } from "react-native";
-import { type NativeGesture, useNativeGesture } from "react-native-gesture-handler";
+import { AppState, Platform, ScrollView, useColorScheme, View } from "react-native";
+import { useNativeGesture } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
 import { ListFooter } from "@/components/list-footer";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { EmptyState } from "@/components/native-ui";
+import { NotificationRow } from "@/components/notification-row";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScrollGestureBoundary } from "@/components/scroll-gesture-boundary";
+import { SkeletonGroup, SkeletonRows } from "@/components/skeleton";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import {
-  runSwipeAction,
-  type SwipeAction,
-  SwipeActionRow,
-  swipeActions,
-} from "@/components/swipe-action-row";
-import { SymbolView } from "@/components/symbol";
-import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
-import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -34,24 +26,15 @@ import {
   subscribeToCategory,
   subscribeToNotificationChanges,
 } from "@/lib/notification-events";
-import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
+import { type InboxItem, notificationHref } from "@/lib/notification-item";
+import { openNotification } from "@/lib/open-notification";
 import { subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useHeldList } from "@/lib/use-held-list";
 import { useEndReached, useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
-import { CHEVRON_SIZE, colors, radius, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-interface InboxItem {
-  id: number;
-  category: string;
-  payload: unknown;
-  status: string;
-  sent_at: string | null;
-  read_at: string | null;
-  created_at: string;
-}
 
 interface InboxResponse {
   items: InboxItem[];
@@ -133,7 +116,7 @@ const MessagesView = memo(function MessagesView({
   headerInset: number;
 }) {
   useColorScheme();
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const readable = useParticipantLayout("list");
   const router = useRouter();
   const { me } = useMeContext();
@@ -298,18 +281,14 @@ const MessagesView = memo(function MessagesView({
     else void markRead(item);
   }
 
-  // H64-H66: a help desk notification opens its request instead of expanding.
-  function openHelpRequest(item: InboxItem) {
-    const requestId = Number((item.payload as Record<string, unknown> | null)?.requestId);
-    if (!Number.isSafeInteger(requestId) || requestId <= 0) return false;
+  /** Dismissed first: the sheet would stay over the page it opens. */
+  function open(item: InboxItem, href: Parameters<typeof openNotification>[0]) {
     if (!item.read_at) void markRead(item);
     router.dismiss();
-    router.navigate({ pathname: "/help-desk/request/[id]", params: { id: requestId } });
-    return true;
+    openNotification(href);
   }
 
   function toggleExpanded(item: InboxItem) {
-    if (item.category === "helpdesk" && openHelpRequest(item)) return;
     setExpanded((current) => {
       const next = new Set(current);
       if (next.has(item.id)) next.delete(item.id);
@@ -368,20 +347,26 @@ const MessagesView = memo(function MessagesView({
         testID="notification-list"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          gap: 16,
           ...readable.content,
+          // The rows carry the margin, so a swipe uncovers its action up to the edge.
+          paddingHorizontal: 0,
           paddingBottom: Math.max(32, bottomInset + 16),
           // Liquid Glass insets under its bar itself; older iOS's transparent bar covers the content.
-          paddingTop: headerInset + 16,
+          paddingTop: headerInset + space.xs,
         }}
         keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
         {...end}
       >
-        <StaleDataBanner updatedAt={staleSince} />
-
-        {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        {loading && !data ? <RequestFeedback loading /> : null}
+        <View style={{ gap: space.lg, paddingHorizontal: readable.gutter }}>
+          <StaleDataBanner updatedAt={staleSince} />
+          {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+          {loading && !data ? (
+            <SkeletonGroup>
+              <SkeletonRows />
+            </SkeletonGroup>
+          ) : null}
+        </View>
 
         {!loading && !error && items.length === 0 ? (
           <EmptyState
@@ -391,28 +376,22 @@ const MessagesView = memo(function MessagesView({
           />
         ) : null}
 
-        {items.length ? (
-          <Section>
-            {items.map((item, index) => (
-              <View key={item.id}>
-                {index > 0 ? <Separator inset={50} /> : null}
-                <NotificationRow
-                  item={item}
-                  expanded={expanded.has(item.id)}
-                  language={language}
-                  onPress={() => toggleExpanded(item)}
-                  busy={readingId === item.id}
-                  deleting={deletingId === item.id}
-                  onDelete={() => confirmDelete(item)}
-                  onToggleRead={() => toggleRead(item)}
-                  scrollGesture={
-                    notificationScrollGuardEnabled ? notificationScrollGesture : undefined
-                  }
-                />
-              </View>
-            ))}
-          </Section>
-        ) : null}
+        {items.map((item) => {
+          const href = notificationHref(item, me?.capabilities ?? []);
+          return (
+            <NotificationRow
+              key={item.id}
+              item={item}
+              expanded={href ? undefined : expanded.has(item.id)}
+              gutter={readable.gutter}
+              onPress={() => (href ? open(item, href) : toggleExpanded(item))}
+              busy={readingId === item.id || deletingId === item.id}
+              onDelete={() => confirmDelete(item)}
+              onToggleRead={() => toggleRead(item)}
+              scrollGesture={notificationScrollGuardEnabled ? notificationScrollGesture : undefined}
+            />
+          );
+        })}
 
         <ListFooter
           loading={list.loadingMore}
@@ -423,256 +402,3 @@ const MessagesView = memo(function MessagesView({
     </ScrollGestureBoundary>
   );
 });
-
-function NotificationRow({
-  item,
-  expanded,
-  language,
-  onPress,
-  busy,
-  deleting,
-  onDelete,
-  onToggleRead,
-  scrollGesture,
-}: {
-  item: InboxItem;
-  expanded: boolean;
-  language: string;
-  onPress: () => void;
-  busy: boolean;
-  deleting: boolean;
-  onDelete: () => void;
-  onToggleRead: () => void;
-  scrollGesture?: NativeGesture;
-}) {
-  const { t } = useLocale();
-  const eventZone = useEventTimeZone();
-  const subject = payloadField(item.payload, "subject") ?? categoryLabel(item.category, t);
-  const body = payloadField(item.payload, "body");
-  const details = item.category === "helpdesk" ? [] : payloadDetails(item.payload, t);
-  const unread = !item.read_at;
-  // The swipe gesture and the row's own tap-to-expand Pressable both listen
-  // on the same touch: without this guard, releasing a swipe (even one that
-  // snaps back without opening) can also register as a tap and toggle the
-  // row's expanded state. Suppress presses for the duration of any drag.
-  const swiping = useRef(false);
-  const stopSwiping = useCallback(() => {
-    setTimeout(() => {
-      swiping.current = false;
-    }, 50);
-  }, []);
-
-  const leading: SwipeAction = {
-    icon: unread ? "envelope" : "envelope.badge.fill",
-    label: unread ? t("alertsMarkRead") : t("alertsMarkUnread"),
-    color: colors.accent,
-    onPress: onToggleRead,
-    closeOnPress: true,
-  };
-  const trailing: SwipeAction = {
-    icon: "trash.fill",
-    label: t("notificationsDelete"),
-    color: colors.destructive,
-    onPress: onDelete,
-  };
-
-  return (
-    <SwipeActionRow
-      interactive
-      enabled={!deleting && !busy}
-      scrollGesture={scrollGesture}
-      onDragStart={() => {
-        swiping.current = true;
-      }}
-      onSettle={stopSwiping}
-      leading={leading}
-      trailing={trailing}
-    >
-      <PressableFeedback
-        accessibilityRole="button"
-        accessibilityState={{ busy: busy || deleting, expanded }}
-        accessibilityActions={swipeActions([leading, trailing])}
-        onAccessibilityAction={runSwipeAction([leading, trailing])}
-        feedback="row"
-        onPress={() => {
-          if (swiping.current || busy || deleting) return;
-          void haptic("light");
-          onPress();
-        }}
-        style={{
-          backgroundColor: colors.surface,
-          gap: space.sm,
-          paddingHorizontal: 16,
-          paddingVertical: space.md,
-        }}
-      >
-        <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 10 }}>
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            testID={unread ? "notification-unread-dot" : undefined}
-            style={{
-              backgroundColor: unread ? colors.accent : colors.transparent,
-              borderRadius: radius.full,
-              height: 8,
-              marginTop: 6,
-              width: 8,
-            }}
-          />
-          <View style={{ flex: 1, gap: space.xxs }}>
-            <TitleLine
-              align="baseline"
-              trailing={
-                <Text
-                  selectable
-                  style={{
-                    color: colors.secondaryLabel,
-                    fontSize: type.caption.fontSize,
-                    fontVariant: ["tabular-nums"],
-                  }}
-                >
-                  {formatEventTime(
-                    item.created_at,
-                    language,
-                    { month: "short", day: "numeric" },
-                    eventZone,
-                  )}
-                </Text>
-              }
-            >
-              <Text
-                selectable
-                style={{
-                  color: colors.label,
-                  fontSize: type.callout.fontSize,
-                  fontWeight: unread ? "700" : "500",
-                }}
-              >
-                {subject}
-              </Text>
-            </TitleLine>
-            {body ? (
-              <Text
-                selectable={expanded || SELECTABLE_WHEN_CUT}
-                numberOfLines={expanded ? undefined : 2}
-                style={{
-                  color: colors.secondaryLabel,
-                  fontSize: type.compact.fontSize,
-                  lineHeight: type.compact.lineHeight,
-                }}
-              >
-                {body}
-              </Text>
-            ) : null}
-            {expanded && details.length ? (
-              <View
-                style={{
-                  backgroundColor: colors.background,
-                  borderCurve: "continuous",
-                  borderRadius: radius.chip,
-                  gap: space.sm,
-                  padding: 10,
-                }}
-              >
-                {details.map((detail) => (
-                  <View key={detail.key} style={{ flexDirection: "row", gap: 8 }}>
-                    <Text
-                      selectable
-                      style={{
-                        color: colors.secondaryLabel,
-                        flexBasis: 90,
-                        flexShrink: 1,
-                        fontSize: type.caption.fontSize,
-                      }}
-                    >
-                      {detail.key}
-                    </Text>
-                    <Text
-                      selectable
-                      style={{ color: colors.label, flex: 1, fontSize: type.caption.fontSize }}
-                    >
-                      {detail.value}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
-          <SymbolView
-            name={expanded ? "chevron.up" : "chevron.down"}
-            tintColor={colors.tertiaryLabel}
-            size={CHEVRON_SIZE}
-            accessible={false}
-          />
-        </View>
-      </PressableFeedback>
-    </SwipeActionRow>
-  );
-}
-
-function payloadField(payload: unknown, key: "subject" | "body") {
-  if (!payload || typeof payload !== "object") return null;
-  const value = (payload as Record<string, unknown>)[key];
-  return typeof value === "string" && value.trim() ? value : null;
-}
-
-const HIDDEN_PAYLOAD_KEYS = new Set([
-  "subject",
-  "body",
-  "template",
-  "vars",
-  "recipient",
-  "language",
-]);
-
-// Raw technical IDs mean nothing to participants.
-const TECHNICAL_ID_KEY = /(^id$|Id$)/;
-
-function payloadDetails(payload: unknown, t: ReturnType<typeof useLocale>["t"]) {
-  if (!payload || typeof payload !== "object") return [];
-  return Object.entries(payload as Record<string, unknown>)
-    .filter(
-      ([key, value]) =>
-        !HIDDEN_PAYLOAD_KEYS.has(key) &&
-        !TECHNICAL_ID_KEY.test(key) &&
-        value !== null &&
-        value !== undefined &&
-        typeof value !== "object",
-    )
-    .map(([key, value]) => ({
-      key: payloadDetailLabel(key, t),
-      value: String(value),
-    }));
-}
-
-function payloadDetailLabel(key: string, t: ReturnType<typeof useLocale>["t"]): string {
-  const labels: Record<string, string> = {
-    activityTitle: t("notificationsDetailActivity"),
-    applicationName: t("notificationsDetailApplication"),
-    challengeName: t("notificationsDetailChallenge"),
-    challengeTitle: t("notificationsDetailChallenge"),
-    decision: t("notificationsDetailDecision"),
-    decisionDetails: t("notificationsDetailDecision"),
-    etaMinutes: t("notificationsDetailWait"),
-    locationLine: t("notificationsDetailLocation"),
-    locationSuffix: t("notificationsDetailLocation"),
-    message: t("notificationsDetailMessage"),
-    name: t("notificationsDetailName"),
-    roomName: t("notificationsDetailRoom"),
-    senderName: t("notificationsDetailSender"),
-    startsAtLabel: t("notificationsDetailStarts"),
-    teamName: t("notificationsDetailTeam"),
-    title: t("notificationsDetailActivity"),
-  };
-  return (
-    labels[key] ??
-    key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase())
-  );
-}
-
-function categoryLabel(category: string, t: ReturnType<typeof useLocale>["t"]) {
-  if (category === "announcements") return t("notificationsAnnouncements");
-  if (category === "schedule") return t("notificationsActivityReminders");
-  if (category === "helpdesk") return t("helpDesk");
-  return t("notificationsApplications");
-}

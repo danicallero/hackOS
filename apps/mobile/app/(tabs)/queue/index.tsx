@@ -1,1 +1,1 @@
-export { MyProjectsScreen as default } from "@/components/my-projects-screen";
+export { ProjectTab as default } from "@/components/project-tab";

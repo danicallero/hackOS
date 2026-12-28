@@ -103,7 +103,8 @@ own height, takes off the bar, the title and the tab bar, and `surfaceFit`/`read
 a row of icon-over-label actions, then shrink and hide the reader symbol, instead. At accessibility
 text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
 so the actions can always be reached (#1906). `useNativeBarClearance` gives `topInset`: beside a side
-column the top inset is 0 but the native bar still stands lower, so there its own height counts (#1921). On
+column the top inset is 0 but the native bar still stands lower, so there its own height counts (#1921).
+`WashPage` starts there too, or its open search covered the title on a folded Duo (#2018). On
 tablet-width windows without NFC, the availability message and alternative
 actions stay together below the stats.
 Actions side by side go through `ScannerActionRow`, never through one `ScannerActionButton` per
@@ -255,7 +256,7 @@ under `NSTextStorage processEditing` on the JS thread.
 
 ### Full-bleed backdrops and sheets
 
-A backdrop reaches the display's edges on every device and only the content keeps its reading width (#1894). Three things cut it short, so a new one goes through the shared piece for each: a page padded for the side column (draw the base wash in `SideBleed`), a scroll view on that page, which clips a hero drawn inside it (`useScrollBleed` gives the scroll view the column and hands the padding back to its content), and a width cap above it (never put a hero inside `readable.content`; the ticket's stage is painted by `RevealOverlay`, behind the capped frame). `test/ui/painted-span.ts` measures the stretch a view really paints; assert it for a new hero. When the content container is itself the reading column (`WashPage`, onboarding, the gallery), `useScrollBleed().column(readable.content)` keeps the column's width and place. A horizontal strip (`ImageStrip`) runs under the column too, so its page's scroll view has to bleed (#1916).
+A backdrop reaches the display's edges on every device and only the content keeps its reading width (#1894). Three things cut it short, so a new one goes through the shared piece for each: a page padded for the side column (draw the base wash in `SideBleed`), a scroll view on that page, which clips a hero drawn inside it (`useScrollBleed` gives the scroll view the column and hands the padding back to its content), and a width cap above it (never put a hero inside `readable.content`; the ticket's stage is painted by `RevealOverlay`, behind the capped frame). `test/ui/painted-span.ts` measures the stretch a view really paints; assert it for a new hero. When the content container is itself the reading column (`WashPage`, onboarding, the gallery), `useScrollBleed().column(readable.content)` keeps the column's width and place. It hands back the padding the route gave, so a `WashPage` route keeps the Stack's padded `contentStyle`: without it the rows ran under the clock and Back (`test/wash-page-routes.test.ts`, #2018). A horizontal strip (`ImageStrip`) runs under the column too, so its page's scroll view has to bleed (#1916).
 
 `SheetBar` adds no side inset: every sheet's frame already stands beside the column, and a second offset put the action over the title on a folded Duo (#1917).
 

@@ -9,6 +9,9 @@
  * user-visible string travels pre-localized inside the props (`labels`).
  * Keep payloads small: ActivityKit caps a push at 4 KB.
  */
+import { formatMinutes } from "@hackos/shared/duration";
+import { formatInZone } from "@hackos/shared/event-time";
+import { ordinal } from "@hackos/shared/ordinal";
 import type { Language } from "./locale.js";
 
 export const LIVE_ACTIVITY_KINDS = {
@@ -147,16 +150,22 @@ export const LIVE_ACTIVITY_PROPS_VERSION = 1;
 
 export type QueueLivePhase = "waiting" | "called" | "in_room";
 
+/** Where a sentence leaves room for a live timer or an estimate: "{time} left", "Quedan {time}". */
+export const LIVE_TIME_SLOT = "{time}";
+
+/**
+ * `position`, `wait`, `called` and the `stage*` names are read by app builds older than the
+ * sentence layout, and by newer ones only when an older server sends no sentence.
+ */
 export interface QueueLiveLabels {
   position: string;
   wait: string;
-  /** "Go to" — prefixes the room once called. */
+  /** Prefixes the room once called: "Go to", or "Go into" once the judges let the team in (H31). */
   goTo: string;
   inRoom: string;
-  /** "+{count} more queues" with `{count}` already substituted, or null. */
+  /** "and 2 more queues", or null. */
   moreQueues: string | null;
   minutes: string;
-  /** "Called" — labels the time elapsed since the call. Optional: added after v1 shipped. */
   called?: string;
   /** "Estimating…" — active placeholder while the ETA is unknown, never an empty value. */
   estimating?: string;
@@ -166,7 +175,29 @@ export interface QueueLiveLabels {
   stageInLine?: string;
   stageCalled?: string;
   stageInRoom?: string;
+  /** "3 teams ahead of you", "You're next"; null once called. Optional (post-v1), as all below. */
+  ahead?: string | null;
+  /** "4th"; null once called. */
+  place?: string | null;
+  /**
+   * "About {time}", filled by the renderer: `etaMinutes` falls every minute, and a sentence with
+   * the number in it would send a push each time.
+   */
+  about?: string;
+  /** The same from an hour up, where Spanish and Galician change gender ("Unas 2 h"). */
+  aboutHours?: string;
+  /** "More than 3 h", past `LIVE_ETA_MAX_MINUTES`. */
+  longWait?: string;
+  /** "{time} ago", since the call. */
+  calledAgo?: string;
+  /** "Wait at the door"; null when it would be wrong: not called, or already let in (H31). */
+  door?: string | null;
+  /** "You're presenting", once in the room. */
+  presenting?: string;
 }
+
+/** Past this a wait is only "More than 3 h", as in the app (`queue-ladder.ts`). */
+export const LIVE_ETA_MAX_MINUTES = 180;
 
 export interface QueueLiveProps {
   v: typeof LIVE_ACTIVITY_PROPS_VERSION;
@@ -189,14 +220,13 @@ export interface QueueLiveProps {
   calledAt?: string | null;
   /**
    * Teams in this queue (shared group included), judged or still to go;
-   * null unless waiting. The track fills the "In line" segment to
+   * null unless waiting. The bar fills to
    * `(queueTotal - position + 1) / (queueTotal + 1)`. Optional (post-v1).
    */
   queueTotal?: number | null;
   /**
-   * Teams called earlier to the same room and not yet in it; null unless
-   * called. The track fills the "Called" segment to `2 / (calledAhead + 3)`.
-   * Optional (post-v1).
+   * Teams called earlier to the same room and not yet in it; null unless called. Only app builds
+   * older than the sentence layout draw it. Optional (post-v1).
    */
   calledAhead?: number | null;
   /** Other queues this participant is still waiting in. */
@@ -208,6 +238,21 @@ export interface QueueLiveProps {
   rank?: number;
   /** ISO timestamp the server computed this state. */
   updatedAt: string;
+}
+
+/** The wait in words (H38); null when an older server says nothing about an unknown one. */
+export function queueWaitText({
+  etaMinutes,
+  labels,
+}: Pick<QueueLiveProps, "etaMinutes" | "labels">): string | null {
+  if (etaMinutes === null || !Number.isFinite(etaMinutes)) return labels.estimating ?? null;
+  if (etaMinutes <= 0 && labels.soon) return labels.soon;
+  const minutes = Math.max(1, Math.round(etaMinutes));
+  if (minutes > LIVE_ETA_MAX_MINUTES && labels.longWait) {
+    return labels.longWait.replace(LIVE_TIME_SLOT, formatMinutes(LIVE_ETA_MAX_MINUTES));
+  }
+  const about = minutes < 60 ? labels.about : (labels.aboutHours ?? labels.about);
+  return (about ?? `~${LIVE_TIME_SLOT}`).replace(LIVE_TIME_SLOT, formatMinutes(minutes));
 }
 
 export type ActivityLivePhase = "upcoming" | "live";
@@ -225,7 +270,7 @@ function countdownMsLeft(target: string | Date, now: Date | number): number {
 
 /**
  * Whether the countdown to `target` is under an hour (#966). The iOS widget
- * shows `2h 34m` from an hour and `34m` below it, and picks the form only
+ * shows `2 h 34 min` from an hour and `34 min` below it, and picks the form only
  * when it renders, so the props carry this flag: it flips once, at the hour,
  * which changes the state hash and sends the one update that re-renders the
  * widget in the shorter form.
@@ -241,7 +286,7 @@ export function countdownLastFiveMinutes(target: string | Date, now: Date | numb
   return countdownMsLeft(target, now) <= 300_000;
 }
 
-/** #966: re-render below a minute; active shows `48s`, Always-On shows `<1m`. */
+/** #966: re-render below a minute; active shows `48 s`, Always-On shows `<1 min`. */
 export function countdownLastMinute(target: string | Date, now: Date | number): boolean {
   return countdownMsLeft(target, now) < 60_000;
 }
@@ -251,19 +296,19 @@ export function countdownLastHalfMinute(target: string | Date, now: Date | numbe
   return countdownMsLeft(target, now) <= 30_000;
 }
 
-/** #966: re-render under ten minutes, when the minutes field shrinks to one digit (`9m`). */
+/** #966: re-render under ten minutes, when the minutes field shrinks to one digit (`9 min`). */
 export function countdownUnderTenMinutes(target: string | Date, now: Date | number): boolean {
   return countdownMsLeft(target, now) < LIVE_COUNTDOWN_TEN_MINUTES_MS;
 }
 
-/** #966: re-render under ten seconds, when the seconds field shrinks to one digit (`9s`). */
+/** #966: re-render under ten seconds, when the seconds field shrinks to one digit (`9 s`). */
 export function countdownLastTenSeconds(target: string | Date, now: Date | number): boolean {
   return countdownMsLeft(target, now) < 10_000;
 }
 
 /**
- * #966: from an hour up, the minutes-of-hour are a single digit (`1h 5m`, not
- * `1h 05m`). It flips off at each full hour (`2h 0m` to `1h 59m`) and on ten
+ * #966: from an hour up, the minutes-of-hour are a single digit (`1 h 5 min`, not
+ * `1 h 05 min`). It flips off at each full hour (`2 h 0 min` to `1 h 59 min`) and on ten
  * minutes later, so the widget re-renders with the field width that fits.
  */
 export function countdownShortMinutes(target: string | Date, now: Date | number): boolean {
@@ -351,6 +396,16 @@ export interface ActivityLiveLabels {
    * an upcoming state iOS marks stale at `startsAt`). Optional (post-v1).
    */
   live?: string;
+  /** "18:00", when it starts on the event's clock (H45, H47). Optional (post-v1), as all below. */
+  startTime?: string;
+  /** "{time} left": the words around the countdown to the end. */
+  timeLeft?: string;
+  /** "In {time}": the words around the countdown to the start on the watch. */
+  startsInShort?: string;
+  /** "of 180 people"; null without the denominator. */
+  ofPeople?: string | null;
+  /** "of 180", for the watch. */
+  ofTotal?: string | null;
 }
 
 export interface ActivityLiveProps {
@@ -380,16 +435,16 @@ export interface ActivityLiveProps {
   labels: ActivityLiveLabels;
   /** The countdown shown is under an hour (`countdownUnderHour`). Optional (post-v1). */
   countdownUnderHour?: boolean;
-  /** From an hour up, minutes-of-hour are one digit (`1h 5m`); see `countdownShortMinutes`. */
+  /** From an hour up, minutes-of-hour are one digit (`1 h 5 min`); see `countdownShortMinutes`. */
   countdownShortMinutes?: boolean;
-  /** Under ten minutes the minutes field is one digit (`9m`). */
+  /** Under ten minutes the minutes field is one digit (`9 min`). */
   countdownUnderTenMinutes?: boolean;
   /** Re-render at five minutes remaining (`4:05`); minutes only in Always-On. */
   countdownLastFiveMinutes?: boolean;
-  /** Re-render below a minute, with seconds alone or `<1m` in Always-On. */
+  /** Re-render below a minute, with seconds alone or `<1 min` in Always-On. */
   countdownLastMinute?: boolean;
   countdownLastHalfMinute?: boolean;
-  /** Under ten seconds the seconds field is one digit (`9s`). */
+  /** Under ten seconds the seconds field is one digit (`9 s`). */
   countdownLastTenSeconds?: boolean;
   /** Device rank among the Live Activities it shows (0 = most important). Optional (post-v1). */
   rank?: number;
@@ -416,6 +471,10 @@ export interface AttendeeActivityLiveLabels {
    * `startsAt`). Optional (post-v1); renderers fall back to `now`.
    */
   live?: string;
+  /** "18:00", when it starts on the event's clock (H45, H47). Optional (post-v1), as the next. */
+  startTime?: string;
+  /** "In {time}": the words around the countdown to the start on the watch. */
+  startsInShort?: string;
 }
 
 /**
@@ -442,16 +501,16 @@ export interface AttendeeActivityLiveProps {
   labels: AttendeeActivityLiveLabels;
   /** The countdown shown is under an hour (`countdownUnderHour`). Optional (post-v1). */
   countdownUnderHour?: boolean;
-  /** From an hour up, minutes-of-hour are one digit (`1h 5m`); see `countdownShortMinutes`. */
+  /** From an hour up, minutes-of-hour are one digit (`1 h 5 min`); see `countdownShortMinutes`. */
   countdownShortMinutes?: boolean;
-  /** Under ten minutes the minutes field is one digit (`9m`). */
+  /** Under ten minutes the minutes field is one digit (`9 min`). */
   countdownUnderTenMinutes?: boolean;
   /** Re-render at five minutes remaining (`4:05`); minutes only in Always-On. */
   countdownLastFiveMinutes?: boolean;
-  /** Re-render below a minute, with seconds alone or `<1m` in Always-On. */
+  /** Re-render below a minute, with seconds alone or `<1 min` in Always-On. */
   countdownLastMinute?: boolean;
   countdownLastHalfMinute?: boolean;
-  /** Under ten seconds the seconds field is one digit (`9s`). */
+  /** Under ten seconds the seconds field is one digit (`9 s`). */
   countdownLastTenSeconds?: boolean;
   /** Device rank among the Live Activities it shows (0 = most important). */
   rank?: number;
@@ -474,8 +533,14 @@ export interface DeadlineLiveLabels {
   /** "Closes in" — labels the countdown. */
   closesIn: string;
   submitted: string;
-  /** "Not submitted" — shown in `closing`. */
+  /** "Still a draft". */
   notSubmitted: string;
+  /** "{time} left". Optional (post-v1), as the short forms of the watch below. */
+  timeLeft?: string;
+  /** "Submission". */
+  titleShort?: string;
+  /** "Draft". */
+  draft?: string;
 }
 
 export interface DeadlineLiveProps {
@@ -499,16 +564,16 @@ export interface DeadlineLiveProps {
   labels: DeadlineLiveLabels;
   /** The countdown shown is under an hour (`countdownUnderHour`). Optional (post-v1). */
   countdownUnderHour?: boolean;
-  /** From an hour up, minutes-of-hour are one digit (`1h 5m`); see `countdownShortMinutes`. */
+  /** From an hour up, minutes-of-hour are one digit (`1 h 5 min`); see `countdownShortMinutes`. */
   countdownShortMinutes?: boolean;
-  /** Under ten minutes the minutes field is one digit (`9m`). */
+  /** Under ten minutes the minutes field is one digit (`9 min`). */
   countdownUnderTenMinutes?: boolean;
   /** Re-render at five minutes remaining (`4:05`); minutes only in Always-On. */
   countdownLastFiveMinutes?: boolean;
-  /** Re-render below a minute, with seconds alone or `<1m` in Always-On. */
+  /** Re-render below a minute, with seconds alone or `<1 min` in Always-On. */
   countdownLastMinute?: boolean;
   countdownLastHalfMinute?: boolean;
-  /** Under ten seconds the seconds field is one digit (`9s`). */
+  /** Under ten seconds the seconds field is one digit (`9 s`). */
   countdownLastTenSeconds?: boolean;
   rank?: number;
   updatedAt: string;
@@ -527,9 +592,16 @@ export interface AccreditationLiveLabels {
   /** "Last 10 min" — labels `recentArrivals`. */
   lastTenMinutes: string;
   scan: string;
+  /** "of 600 people"; null without anyone eligible. Optional (post-v1), as `timeLeft`. */
+  ofPeople?: string | null;
+  /** "{time} left": the words around the countdown to `endsAt`. */
+  timeLeft?: string;
+  /** "of 600", for the watch. */
+  ofTotal?: string | null;
 }
 
-export interface AccreditationLiveProps {
+/** The countdown flags are optional (post-v1): the desk had no countdown on its card. */
+export interface AccreditationLiveProps extends Partial<CountdownFlags> {
   v: typeof LIVE_ACTIVITY_PROPS_VERSION;
   kind: "accreditation";
   /** Single phase: the desk window is open. */
@@ -589,6 +661,13 @@ export const LIVE_ACTIVITY_OPEN_ENDED_STALE_MS = 30 * 60 * 1000;
 export const LIVE_ACTIVITY_STALE_LEEWAY_MS = 60_000;
 
 /**
+ * iOS accepts an activity that starts with a `staleDate` already past, but never shows it, so one
+ * opened in the last minute before its start asks for this much ahead (H25, H59). It covers the way
+ * of a push to the phone.
+ */
+export const LIVE_ACTIVITY_STALE_MIN_AHEAD_MS = 10_000;
+
+/**
  * ActivityKit `staleDate` of a state, sent as APNs `stale-date` and passed on
  * every local start and update (#966). An upcoming staff or attendee activity
  * goes stale at its start (H25, H26, H59; requested a leeway earlier, see
@@ -598,16 +677,18 @@ export const LIVE_ACTIVITY_STALE_LEEWAY_MS = 60_000;
  * ahead.
  */
 export function liveActivityStaleDate(props: LiveActivityProps, now: Date | number): Date {
-  if (props.kind === "queue") {
-    return new Date(
-      (typeof now === "number" ? now : now.getTime()) + LIVE_ACTIVITY_OPEN_ENDED_STALE_MS,
-    );
-  }
+  const at = typeof now === "number" ? now : now.getTime();
+  if (props.kind === "queue") return new Date(at + LIVE_ACTIVITY_OPEN_ENDED_STALE_MS);
   if (
     (props.kind === "activity" || props.kind === "attendee_activity") &&
     props.phase === "upcoming"
   ) {
-    return new Date(Date.parse(props.startsAt) - LIVE_ACTIVITY_STALE_LEEWAY_MS);
+    return new Date(
+      Math.max(
+        Date.parse(props.startsAt) - LIVE_ACTIVITY_STALE_LEEWAY_MS,
+        at + LIVE_ACTIVITY_STALE_MIN_AHEAD_MS,
+      ),
+    );
   }
   return new Date(props.endsAt);
 }
@@ -645,149 +726,176 @@ export interface AndroidLiveUpdateMessage {
   };
 }
 
-const QUEUE_LABELS: Record<
-  Language,
-  Required<Omit<QueueLiveLabels, "moreQueues">> & { moreQueues: string }
-> = {
-  en: {
-    position: "Position",
-    wait: "Wait",
-    goTo: "Go to",
-    inRoom: "In room",
-    moreQueues: "+{count} more queues",
-    minutes: "min",
-    called: "Called",
-    estimating: "Estimating…",
-    soon: "Very soon",
-    stageInLine: "In line",
-    stageCalled: "Called",
-    stageInRoom: "In room",
-  },
-  es: {
-    position: "Posición",
-    wait: "Espera",
-    goTo: "Ve a",
-    inRoom: "En sala",
-    moreQueues: "+{count} colas más",
-    minutes: "min",
-    called: "Llamados",
-    estimating: "Calculando…",
-    soon: "Muy pronto",
-    stageInLine: "En cola",
-    stageCalled: "Llamados",
-    stageInRoom: "En sala",
-  },
-  gl: {
-    position: "Posición",
-    wait: "Espera",
-    goTo: "Vai a",
-    inRoom: "Na sala",
-    moreQueues: "+{count} colas máis",
-    minutes: "min",
-    called: "Chamados",
-    estimating: "Calculando…",
-    soon: "Moi pronto",
-    stageInLine: "Na cola",
-    stageCalled: "Chamados",
-    stageInRoom: "Na sala",
-  },
-};
+type Text = readonly [en: string, es: string, gl: string];
 
-const ACTIVITY_LABELS: Record<Language, Required<ActivityLiveLabels>> = {
-  en: {
-    startsIn: "Starts in",
-    scanned: "Scanned",
-    scan: "Scan",
-    endsIn: "Ends in",
-    live: "Live",
-  },
-  es: {
-    startsIn: "Empieza en",
-    scanned: "Escaneados",
-    scan: "Escanear",
-    endsIn: "Acaba en",
-    live: "En curso",
-  },
-  gl: {
-    startsIn: "Comeza en",
-    scanned: "Escaneados",
-    scan: "Escanear",
-    endsIn: "Remata en",
-    live: "En curso",
-  },
-};
+const COLUMN: Record<Language, 0 | 1 | 2> = { en: 0, es: 1, gl: 2 };
 
-export function queueLiveLabels(lang: Language, otherQueues: number): QueueLiveLabels {
-  const base = QUEUE_LABELS[lang];
+function inLanguage<K extends string>(texts: Record<K, Text>, lang: Language): Record<K, string> {
+  const entries = Object.entries<Text>(texts).map(([key, text]) => [key, text[COLUMN[lang]]]);
+  return Object.fromEntries(entries) as Record<K, string>;
+}
+
+const withCount = (text: string, count: number) => text.replace("{count}", String(count));
+
+const QUEUE_TEXTS = {
+  position: ["Position", "Posición", "Posición"],
+  wait: ["Wait", "Espera", "Espera"],
+  goTo: ["Go to", "Id a", "Ide a"],
+  goInto: ["Go into", "Entrad en", "Entrade en"],
+  inRoom: ["In room", "En sala", "Na sala"],
+  minutes: ["min", "min", "min"],
+  called: ["Called", "Llamados", "Chamados"],
+  estimating: ["Estimating…", "Calculando…", "Calculando…"],
+  soon: ["Very soon", "Muy pronto", "Moi pronto"],
+  stageInLine: ["In line", "En cola", "Na cola"],
+  stageCalled: ["Called", "Llamados", "Chamados"],
+  stageInRoom: ["In room", "En sala", "Na sala"],
+  next: ["You're next", "Sois los siguientes", "Sodes os seguintes"],
+  oneAhead: [
+    "{count} team ahead of you",
+    "{count} equipo por delante",
+    "{count} equipo por diante",
+  ],
+  someAhead: [
+    "{count} teams ahead of you",
+    "{count} equipos por delante",
+    "{count} equipos por diante",
+  ],
+  oneMore: ["and {count} more queue", "y {count} cola más", "e {count} cola máis"],
+  someMore: ["and {count} more queues", "y {count} colas más", "e {count} colas máis"],
+  about: ["About {time}", "Unos {time}", "Uns {time}"],
+  aboutHours: ["About {time}", "Unas {time}", "Unhas {time}"],
+  longWait: ["More than {time}", "Más de {time}", "Máis de {time}"],
+  calledAgo: ["{time} ago", "hace {time}", "hai {time}"],
+  door: ["Wait at the door", "Esperad en la puerta", "Agardade na porta"],
+  presenting: ["You're presenting", "Estáis presentando", "Estades presentando"],
+} satisfies Record<string, Text>;
+
+const TIME_LEFT: Text = ["{time} left", "Quedan {time}", "Quedan {time}"];
+const SCAN: Text = ["Scan", "Escanear", "Escanear"];
+
+/** H25, H59 */
+const EVENT_TEXTS = {
+  startsIn: ["Starts in", "Empieza en", "Comeza en"],
+  startsInShort: ["In {time}", "En {time}", "En {time}"],
+  endsIn: ["Ends in", "Acaba en", "Remata en"],
+  live: ["Live", "En curso", "En curso"],
+} satisfies Record<string, Text>;
+
+const ACTIVITY_TEXTS = {
+  ...EVENT_TEXTS,
+  scanned: ["Scanned", "Escaneados", "Escaneados"],
+  scan: SCAN,
+  timeLeft: TIME_LEFT,
+} satisfies Record<string, Text>;
+
+const ATTENDEE_ACTIVITY_TEXTS = {
+  ...EVENT_TEXTS,
+  now: ["Now", "Ahora", "Agora"],
+} satisfies Record<string, Text>;
+
+const DEADLINE_TEXTS = {
+  title: ["Project submission", "Entrega del proyecto", "Entrega do proxecto"],
+  titleShort: ["Submission", "Entrega", "Entrega"],
+  closesIn: ["Closes in", "Cierra en", "Pecha en"],
+  submitted: ["Submitted", "Entregado", "Entregado"],
+  notSubmitted: ["Still a draft", "Sigue siendo un borrador", "Segue sendo un borrador"],
+  draft: ["Draft", "En borrador", "En borrador"],
+  timeLeft: TIME_LEFT,
+} satisfies Record<string, Text>;
+
+const ACCREDITATION_TEXTS = {
+  title: ["Accreditation", "Acreditación", "Acreditación"],
+  accredited: ["Accredited", "Acreditados", "Acreditados"],
+  inside: ["Inside", "Dentro", "Dentro"],
+  lastTenMinutes: ["Last 10 min", "Últimos 10 min", "Últimos 10 min"],
+  scan: SCAN,
+  timeLeft: TIME_LEFT,
+} satisfies Record<string, Text>;
+
+const OF_HOW_MANY = {
+  onePerson: ["of {count} person", "de {count} persona", "de {count} persoa"],
+  somePeople: ["of {count} people", "de {count} personas", "de {count} persoas"],
+  total: ["of {count}", "de {count}", "de {count}"],
+} satisfies Record<string, Text>;
+
+/** H24, H25: null when there is nobody to count out of. */
+function ofHowMany(lang: Language, total: number | null) {
+  if (!total) return { ofPeople: null, ofTotal: null };
+  const texts = inLanguage(OF_HOW_MANY, lang);
   return {
-    ...base,
-    moreQueues: otherQueues > 0 ? base.moreQueues.replace("{count}", String(otherQueues)) : null,
+    ofPeople: withCount(total === 1 ? texts.onePerson : texts.somePeople, total),
+    ofTotal: withCount(texts.total, total),
   };
 }
 
-export function activityLiveLabels(lang: Language): ActivityLiveLabels {
-  return ACTIVITY_LABELS[lang];
+/** H45, H47: the 24-hour clock of the event, whatever the device's. */
+export const eventClock = (instant: string, timeZone: string) =>
+  formatInZone(instant, timeZone, "en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+
+export interface QueueLiveCopyState {
+  phase: QueueLivePhase;
+  position: number | null;
+  otherQueues: number;
+  /** H31: the judges asked the called team in. */
+  letIn: boolean;
 }
 
-const ATTENDEE_ACTIVITY_LABELS: Record<Language, Required<AttendeeActivityLiveLabels>> = {
-  en: { startsIn: "Starts in", now: "Now", endsIn: "Ends in", live: "Live" },
-  es: { startsIn: "Empieza en", now: "Ahora", endsIn: "Acaba en", live: "En curso" },
-  gl: { startsIn: "Comeza en", now: "Agora", endsIn: "Remata en", live: "En curso" },
-};
+export function queueLiveLabels(lang: Language, state: QueueLiveCopyState): QueueLiveLabels {
+  const { next, oneAhead, someAhead, oneMore, someMore, goTo, goInto, door, ...fixed } = inLanguage(
+    QUEUE_TEXTS,
+    lang,
+  );
+  const called = state.phase === "called";
+  const place = state.phase === "waiting" ? state.position : null;
+  const ahead = place === null ? null : place - 1;
+  const more = state.otherQueues;
+  return {
+    ...fixed,
+    goTo: called && state.letIn ? goInto : goTo,
+    moreQueues: more > 0 ? withCount(more === 1 ? oneMore : someMore, more) : null,
+    ahead:
+      ahead === null
+        ? null
+        : ahead <= 0
+          ? next
+          : withCount(ahead === 1 ? oneAhead : someAhead, ahead),
+    place: place === null ? null : ordinal(place, lang),
+    door: called && !state.letIn ? door : null,
+  };
+}
 
-const DEADLINE_LABELS: Record<Language, DeadlineLiveLabels> = {
-  en: {
-    title: "Submissions close",
-    closesIn: "Closes in",
-    submitted: "Submitted",
-    notSubmitted: "Not submitted",
-  },
-  es: {
-    title: "Cierre de entregas",
-    closesIn: "Cierra en",
-    submitted: "Entregado",
-    notSubmitted: "Sin entregar",
-  },
-  gl: {
-    title: "Peche de entregas",
-    closesIn: "Pecha en",
-    submitted: "Entregado",
-    notSubmitted: "Sen entregar",
-  },
-};
+export function activityLiveLabels(
+  lang: Language,
+  state: { startsAt: string; accredited: number | null },
+  timeZone: string,
+): ActivityLiveLabels {
+  return {
+    ...inLanguage(ACTIVITY_TEXTS, lang),
+    startTime: eventClock(state.startsAt, timeZone),
+    ...ofHowMany(lang, state.accredited),
+  };
+}
 
-const ACCREDITATION_LABELS: Record<Language, AccreditationLiveLabels> = {
-  en: {
-    title: "Accreditation",
-    accredited: "Accredited",
-    inside: "Inside",
-    lastTenMinutes: "Last 10 min",
-    scan: "Scan",
-  },
-  es: {
-    title: "Acreditación",
-    accredited: "Acreditados",
-    inside: "Dentro",
-    lastTenMinutes: "Últimos 10 min",
-    scan: "Escanear",
-  },
-  gl: {
-    title: "Acreditación",
-    accredited: "Acreditados",
-    inside: "Dentro",
-    lastTenMinutes: "Últimos 10 min",
-    scan: "Escanear",
-  },
-};
-
-export function attendeeActivityLiveLabels(lang: Language): AttendeeActivityLiveLabels {
-  return ATTENDEE_ACTIVITY_LABELS[lang];
+export function attendeeActivityLiveLabels(
+  lang: Language,
+  startsAt: string,
+  timeZone: string,
+): AttendeeActivityLiveLabels {
+  return {
+    ...inLanguage(ATTENDEE_ACTIVITY_TEXTS, lang),
+    startTime: eventClock(startsAt, timeZone),
+  };
 }
 
 export function deadlineLiveLabels(lang: Language): DeadlineLiveLabels {
-  return DEADLINE_LABELS[lang];
+  return inLanguage(DEADLINE_TEXTS, lang);
 }
 
-export function accreditationLiveLabels(lang: Language): AccreditationLiveLabels {
-  return ACCREDITATION_LABELS[lang];
+export function accreditationLiveLabels(lang: Language, eligible: number): AccreditationLiveLabels {
+  return { ...inLanguage(ACCREDITATION_TEXTS, lang), ...ofHowMany(lang, eligible) };
 }
