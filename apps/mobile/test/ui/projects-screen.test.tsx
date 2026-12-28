@@ -517,6 +517,17 @@ it("washes the project hero in its first image, a toned mesh without one (H48)",
     mimeType: "image/png",
   };
   await renderMobile(<ProjectReadView project={{ ...project, files: [image] }} />);
+  it("asks for the GitHub link only for the team, and shows the repository to the rest (H18)", async () => {
+    const githubUrl = "https://github.com/example/rover";
+    settle({ "/api/me/projects/5": project });
+    const asked = () =>
+      jest.mocked(apiFetch).mock.calls.filter(([path]) => path === "/api/me/projects/5/github");
+    await renderMobile(
+      <ProjectEditor project={{ ...project, githubUrl, isMember: false }} reload={jest.fn()} />,
+    );
+    expect(asked()).toHaveLength(0);
+    expect(screen.getByText("github.com/example/rover")).toBeTruthy();
+  });
   expect(JSON.stringify(screen.getByTestId("project-hero-image").props.source)).toContain(
     "/api/files/k1",
   );
@@ -756,6 +767,18 @@ it("locks participant edits and offers no submission when the server closes edit
   expect(await screen.findByText("projectEditingClosed")).toBeTruthy();
   expect(screen.getByLabelText("projectName").props.editable).toBe(false);
   expect(screen.queryByRole("button", { name: "projectSubmit" })).toBeNull();
+  it("saves the name once when a link takes the page away without `beforeRemove` (H20)", async () => {
+    mockApi.mockResolvedValue([]);
+    const page = await renderMobile(
+      <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: true }} />,
+    );
+    await fireEvent.changeText(await screen.findByLabelText("projectName"), "Kelp forest");
+    const patches = () => mockApi.mock.calls.filter(([, init]) => init?.method === "PATCH");
+    expect(patches()).toHaveLength(0);
+    await page.unmount();
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(JSON.stringify(patches()[0])).toContain("Kelp forest");
+  });
 });
 
 it("states once that a closed project was sent, under its drawing, with the day (H20)", async () => {

@@ -20,7 +20,7 @@ import { PageSection } from "@/components/page-section";
 import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { PERSON_TEXT_INSET, ProfileRow } from "@/components/profile-rows";
-import { ProjectGithubLink } from "@/components/project-github";
+import { ProjectGithubLink, ProjectRepoRow } from "@/components/project-github";
 import { ProjectJudgingWish } from "@/components/project-judging-wish";
 import {
   LockedMark,
@@ -560,17 +560,22 @@ export function ProjectEditor({
   // background and the next open of this project waits for them.
   const latest = useRef({ draft, name, saveName });
   latest.current = { draft, name, saveName };
-  useEffect(
-    () =>
-      navigation.addListener("beforeRemove", () => {
-        const current = latest.current;
-        void trackProjectTask(
-          project.id,
-          Promise.allSettled([current.draft.flush(), current.saveName(current.name)]),
-        );
-      }),
-    [navigation, project.id],
-  );
+  const left = useRef(false);
+  const leave = useCallback(() => {
+    if (left.current) return;
+    left.current = true;
+    const current = latest.current;
+    void trackProjectTask(
+      project.id,
+      Promise.allSettled([current.draft.flush(), current.saveName(current.name)]),
+    );
+  }, [project.id]);
+  useEffect(() => navigation.addListener("beforeRemove", leave), [navigation, leave]);
+  // A link that arrives takes the page away without `beforeRemove`.
+  useEffect(() => {
+    left.current = false;
+    return leave;
+  }, [leave]);
   const [chosen, setChosen] = useState(project.challenges);
   const [members, setMembers] = useState(project.members);
   const canEdit = project.canEdit === true;
@@ -848,11 +853,15 @@ export function ProjectEditor({
           onChange={draft.change}
           onUpload={(field) => void upload(field)}
         />
-        <ProjectGithubLink
-          projectId={project.id}
-          repoUrl={project.githubUrl}
-          locked={submitted || !canEdit}
-        />
+        {project.isMember ? (
+          <ProjectGithubLink
+            projectId={project.id}
+            repoUrl={project.githubUrl}
+            locked={submitted || !canEdit}
+          />
+        ) : project.githubUrl ? (
+          <ProjectRepoRow url={project.githubUrl} />
+        ) : null}
         {teamError ? <RequestFeedback error={teamError} onRetry={refreshTeam} /> : null}
         <ChallengeStates wish project={project} chosen={chosen} />
         <PageSection flush title={t("projectTeam")}>
