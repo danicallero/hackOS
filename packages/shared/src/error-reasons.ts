@@ -296,6 +296,14 @@ export const ERROR_REASONS = {
   DISCORD_SERVER_NOT_CHOSEN: "discord_server_not_chosen",
   /** 400: the bot is not in that server (#1420). */
   DISCORD_SERVER_UNKNOWN: "discord_server_unknown",
+  /** 400: the bot cannot give those roles, or something is still missing (H43, #1420). */
+  DISCORD_ROLES_REFUSED: "discord_roles_refused",
+  /** 400: Discord called this hackOS at its public address and got no good answer (H43, #1420). */
+  DISCORD_CANNOT_REACH: "discord_cannot_reach",
+  /** 400: Discord did not confirm the account, or it took too long (H43, #1420). */
+  DISCORD_LINK_FAILED: "discord_link_failed",
+  /** 409: the edition gives no roles in Discord (H43, #1420). */
+  DISCORD_ROLES_CLOSED: "discord_roles_closed",
   /** Why a post was not published, only in a publication's `error` (#1420). */
   SOCIAL_CHANNEL_DISCONNECTED: "social_channel_disconnected",
   SOCIAL_CONTENT_REJECTED: "social_content_rejected",

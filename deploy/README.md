@@ -237,7 +237,8 @@ perfil: con los valores de otro entorno, hackOS se niega a publicar. Ver
 
 Discord (#1420) es opcional: `DISCORD_BOT_TOKEN` es secreto (en staging va en
 `hackos.secrets`) y lo reciben `api` y `worker`. Cada entorno usa su propio bot,
-que solo está en su servidor. Ver [Discord](../docs/campaigns/discord.md).
+que solo está en su servidor. `DISCORD_CLIENT_SECRET`, secreto y de la misma
+aplicación, solo hace falta para dar roles a sponsors y organizadores. Ver [Discord](../docs/campaigns/discord.md).
 
 Las Live Activities (#966) son opcionales: `APNS_KEY_ID` y `APNS_AUTH_KEY_P8`
 (base64 del fichero `.p8`, secreto; en staging va en `hackos.secrets`) se

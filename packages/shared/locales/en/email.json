@@ -270,5 +270,11 @@
         "body": "You have activities you haven't answered yet."
       }
     }
+  },
+  "discord": {
+    "roleCommand": "Get your sponsor or organizer role",
+    "roleAnswer": "Sign in to hackOS and link your Discord account to get your role.",
+    "openHackos": "Open hackOS",
+    "rolesClosed": "This event isn't giving roles right now."
   }
 }

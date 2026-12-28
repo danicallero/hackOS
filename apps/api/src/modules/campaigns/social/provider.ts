@@ -142,6 +142,7 @@ export type ConfigurationProblem =
   | {
       variable:
         | "DISCORD_BOT_TOKEN"
+        | "DISCORD_CLIENT_SECRET"
         | "ZERNIO_API_KEY"
         | "ZERNIO_PROFILE_ID"
         | "ZERNIO_WEBHOOK_SECRET";

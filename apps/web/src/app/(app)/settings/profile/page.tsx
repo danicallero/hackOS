@@ -18,6 +18,7 @@ import { useSessionContext } from "@/lib/session";
 import type { Me } from "@/lib/types";
 import { ActiveDevices } from "./active-devices";
 import { DangerZone } from "./danger-zone";
+import { DiscordRow } from "./discord-row";
 import { EmailRow } from "./email-card";
 import { GithubRow } from "./github-row";
 import { MentoringSection } from "./mentoring-section";
@@ -80,6 +81,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
             <EmailRow />
             <PasswordRow />
             <GithubRow />
+            <DiscordRow />
           </ul>
         );
       case "devices":

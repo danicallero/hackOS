@@ -57,6 +57,7 @@ vi.mock("./danger-zone", () => ({ DangerZone: () => <p>danger-body</p> }));
 vi.mock("./email-card", () => ({ EmailRow: () => null }));
 vi.mock("./password-card", () => ({ PasswordRow: () => null }));
 vi.mock("./github-row", () => ({ GithubRow: () => null }));
+vi.mock("./discord-row", () => ({ DiscordRow: () => null }));
 vi.mock("./profile-roles", () => ({ ProfileRoles: () => <p>roles-body</p> }));
 const guard = vi.hoisted(() => ({ calls: [] as boolean[] }));
 vi.mock("@/hooks/use-unsaved-changes-guard", () => ({

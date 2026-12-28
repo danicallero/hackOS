@@ -566,7 +566,9 @@ erDiagram
 | `campaign_sends` | The only send a delivery can have, and why it stopped | campaigns; a worker |
 | `campaign_send_recipients` | One person of that send and what happened with their message, without name or address | campaigns; a worker |
 | `campaign_scheduled_sends` | A time chosen to send an email, with the number of people confirmed | campaigns; a worker |
-| `discord_settings` | The Discord server where an edition publishes | campaigns |
+| `discord_settings` | The Discord server where an edition publishes, and which roles sponsors and organizers get there | campaigns |
+| `discord_accounts` | The Discord account of a person, proved by signing in there | campaigns |
+| `discord_given_roles` | A role that hackOS gave to a Discord account in an edition, or has to give | campaigns; a worker |
 | `campaign_publications` | One attempt to publish a post, with the exact content sent to the network | campaigns; a worker |
 | `campaign_publication_corrections` | A new text for a post that is already out, and whether the network confirmed it | campaigns |
 

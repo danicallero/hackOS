@@ -121,6 +121,7 @@ x-github-env: &github-env
 # worker publishes, so both need the same values.
 x-social-env: &social-env
   DISCORD_BOT_TOKEN: "${DISCORD_BOT_TOKEN:-}"
+  DISCORD_CLIENT_SECRET: "${DISCORD_CLIENT_SECRET:-}"
   ZERNIO_API_KEY: "${ZERNIO_API_KEY:-}"
   ZERNIO_PROFILE_ID: "${ZERNIO_PROFILE_ID:-}"
   ZERNIO_WEBHOOK_SECRET: "${ZERNIO_WEBHOOK_SECRET:-}"

@@ -8,7 +8,7 @@ import {
 import { SocialProviderError } from "./provider.js";
 
 /** https://docs.discord.com/developers/topics/permissions */
-const ADMINISTRATOR = 1n << 3n;
+export const ADMINISTRATOR = 1n << 3n;
 const VIEW_CHANNEL = 1n << 10n;
 const SEND_MESSAGES = 1n << 11n;
 /** Without it Discord shows a link without its preview. */
@@ -18,6 +18,7 @@ const ATTACH_FILES = 1n << 15n;
 const READ_MESSAGE_HISTORY = 1n << 16n;
 /** With it the bot can notify everyone and the roles that are not open to mentions. */
 const MENTION_EVERYONE = 1n << 17n;
+export const MANAGE_ROLES = 1n << 28n;
 const MANAGE_THREADS = 1n << 34n;
 
 const TO_PUBLISH = SEND_MESSAGES | ATTACH_FILES | READ_MESSAGE_HISTORY;
@@ -25,6 +26,10 @@ const TO_PUBLISH = SEND_MESSAGES | ATTACH_FILES | READ_MESSAGE_HISTORY;
 export const BOT_PERMISSIONS = VIEW_CHANNEL | TO_PUBLISH | EMBED_LINKS | MENTION_EVERYONE;
 
 const has = (permissions: bigint, wanted: bigint) => (permissions & wanted) === wanted;
+
+/** Of the whole server: an administrator can do everything. */
+export const canInServer = (permissions: bigint, wanted: bigint): boolean =>
+  has(permissions, ADMINISTRATOR) || has(permissions, wanted);
 
 /** https://docs.discord.com/developers/resources/channel#channel-object-channel-types */
 const TEXT = 0;
@@ -58,7 +63,7 @@ function permissionsIn({ permission_overwrites: overwrites }: DiscordChannel, bo
   }, bot.permissions);
 }
 
-async function readBot(api: DiscordApi, guildId: string): Promise<Bot> {
+export async function readBot(api: DiscordApi, guildId: string): Promise<Bot> {
   const { id } = await api.read("read bot", discordAnswers.me, "/users/@me");
   const [member, roles] = await Promise.all([
     api.read("read member", discordAnswers.member, `/guilds/${guildId}/members/${id}`),

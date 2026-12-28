@@ -416,6 +416,19 @@ export async function scrubRelationships(
       WHERE user_id = $1`,
     [userId],
   );
+  await client.query("DELETE FROM discord_accounts WHERE user_id = $1", [userId]);
+  // What was given stays without its owner until the worker has taken the role away in Discord. A
+  // finished edition gives and takes nothing any more.
+  await client.query(
+    `DELETE FROM discord_given_roles d USING editions e
+      WHERE d.user_id = $1 AND e.event_key = d.event_key
+        AND (d.role_id IS NULL OR NOT e.is_current OR e.status = 'closed')`,
+    [userId],
+  );
+  await client.query(
+    "UPDATE discord_given_roles SET user_id = NULL, next_try_at = now() WHERE user_id = $1",
+    [userId],
+  );
   await client.query(`UPDATE campaign_publications SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);

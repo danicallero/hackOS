@@ -209,7 +209,9 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   food_intolerance: ["label"],
   role: ["name"],
   edition: ["name"],
-  discord_settings: ["discordServer"],
+  discord_settings: [
+    ...["discordServer", "discordSponsorRole", "discordOrganizerRole", "discordOrganizerFrom"],
+  ],
   help_topic: ["name", "names"],
   queue_group: ["display_name", "displayName"],
   sponsor_activity: ["title", "title_i18n"],
