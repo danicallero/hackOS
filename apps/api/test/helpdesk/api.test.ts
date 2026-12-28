@@ -92,7 +92,9 @@ async function outbox(userId: number) {
       AND channel = 'in_app' ORDER BY id`,
     [userId],
   );
-  return rows.map((r) => r.payload as { kind: string; requestId: number; subject?: string });
+  return rows.map(
+    (r) => r.payload as { kind: string; requestId: number; subject?: string; body?: string },
+  );
 }
 
 async function team(members: number[]) {
@@ -581,6 +583,7 @@ describe("H64-H65 requests and routing", () => {
     const [notice] = await outbox(match);
     expect(notice).toMatchObject({ kind: "request_created", requestId: res.json().id });
     expect(notice?.subject).toContain("Frontend");
+    expect(notice?.body).toBe("At Table 12: Vite build fails");
   });
 
   it("falls back to every available helper for Other or when nobody matches", async () => {
@@ -764,7 +767,9 @@ describe("H66 claiming", () => {
     expect((await call("POST", `/api/helpdesk/requests/${id}/release`, h2)).statusCode).toBe(409);
     const released = await call("POST", `/api/helpdesk/requests/${id}/release`, h1);
     expect(released.json()).toMatchObject({ status: "open", claim: null });
-    expect((await outbox(p)).some((n) => n.kind === "request_released")).toBe(true);
+    expect((await outbox(p)).find((n) => n.kind === "request_released")?.subject).toMatch(
+      /^\S.* can't come$/,
+    );
     await call("POST", `/api/helpdesk/requests/${id}/claim`, h2, { mode: "on_my_way" });
     const resolved = await call("POST", `/api/helpdesk/requests/${id}/resolve`, p);
     expect(resolved.json()).toMatchObject({ status: "resolved" });
@@ -816,7 +821,9 @@ describe("H66 claiming", () => {
     await call("POST", `/api/helpdesk/requests/${id}/claim`, h, { mode: "on_my_way" });
     const cancelled = await call("POST", `/api/helpdesk/requests/${id}/cancel`, p);
     expect(cancelled.json()).toMatchObject({ status: "cancelled" });
-    expect((await outbox(h)).some((n) => n.kind === "request_cancelled")).toBe(true);
+    expect((await outbox(h)).find((n) => n.kind === "request_cancelled")?.body).toMatch(
+      /^The one at \S.*\. You don't need to go\.$/,
+    );
   });
 });
 

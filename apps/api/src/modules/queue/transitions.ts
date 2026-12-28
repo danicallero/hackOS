@@ -34,7 +34,14 @@ import {
   signalChallengeQueueChanged,
   transitionEntry,
 } from "./internal.js";
-import { type NotifiedPerson, prepareTeamCalled, repoMemberIds, roomFor } from "./notify.js";
+import {
+  type ChallengeTitle,
+  challengeNameFor,
+  type NotifiedPerson,
+  prepareTeamCalled,
+  repoMemberIds,
+  roomFor,
+} from "./notify.js";
 import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./ordering.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
@@ -295,13 +302,13 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
 
       const memberIds = await repoMemberIds(client, entry.repo_id, fixtureMarker);
       const { rows: ctxRows } = await client.query(
-        `SELECT c.title AS challenge_name, r.name, r.name_i18n, r.location, r.location_i18n,
+        `SELECT c.title, c.title_i18n, r.name, r.name_i18n, r.location, r.location_i18n,
               (SELECT name FROM repos WHERE id = $3) AS team_name
          FROM challenges c, rooms r
         WHERE c.id = $1 AND r.id = $2`,
         [entry.challenge_id, entry.assigned_room_id, entry.repo_id],
       );
-      const challengeName: string = ctxRows[0]?.challenge_name ?? "";
+      const challenge: ChallengeTitle | undefined = ctxRows[0];
       const room: LocalizedRoom = {
         name: ctxRows[0]?.name ?? "",
         name_i18n: ctxRows[0]?.name_i18n ?? null,
@@ -338,7 +345,11 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
               roomName: local.name,
               roomLocation: local.location,
               template: "queue.enter",
-              vars: { name: person?.name ?? "", challengeName, roomName: local.name },
+              vars: {
+                name: person?.name ?? "",
+                challengeName: challengeNameFor(challenge, person),
+                roomName: local.name,
+              },
             },
             fixtureMarker,
           };
@@ -363,7 +374,11 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
             entryId,
             roomId: entry.assigned_room_id,
             template: "queue.staff.enter",
-            vars: { teamName, challengeName, roomName: roomFor(room, row).name },
+            vars: {
+              teamName,
+              challengeName: challengeNameFor(challenge, row),
+              roomName: roomFor(room, row).name,
+            },
           },
           fixtureMarker,
         })),
@@ -375,7 +390,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
         eventPayload: {
           ...entry,
           team_name: teamName,
-          challenge_name: challengeName,
+          challenge_name: challenge?.title ?? "",
           room_name: room.name,
           room_name_i18n: room.name_i18n,
           room_location: room.location,

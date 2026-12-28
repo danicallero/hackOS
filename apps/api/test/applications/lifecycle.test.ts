@@ -1482,6 +1482,9 @@ describe("re-accept (admin)", () => {
     expect(inbox.json().items[0].payload.subject).toBe(
       "Your application to hackOS has been accepted",
     );
+    expect(inbox.json().items[0].payload.body).toMatch(
+      /^Confirm your spot before \w+ \d+, \d{4} at \d\d:\d\d .+\.$/,
+    );
 
     const token = await latestConfirmationToken(userId);
     const confirm = await a.inject({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pool } from "../src/db/pool.js";
-import { renderEmailTemplate } from "../src/modules/notifications/templates.js";
+import { renderEmailTemplate, renderPushTemplate } from "../src/modules/notifications/templates.js";
 import { runRsvpRemindersOnce } from "../src/modules/reminders/rsvp-reminders.js";
 import { assignRole, createRole, createUser, useTestApp } from "./helpers.js";
 
@@ -66,7 +66,11 @@ describe("RSVP self reminders", () => {
     expect(rows[0].payload.vars.items).toContain("Due");
     expect(rows[0].payload.vars.items).toContain("Also due");
     expect(rows[0].payload.vars.items).not.toMatch(/Unsure|Answered|Closed|Later|Not offered/);
-    expect(rows[0].payload.vars.items).toContain("Europe/Madrid");
+    expect(rows[0].payload.vars.items).toMatch(/• Due: .+ \(.+ CES?T\)/);
+    // The names, and the deadline of the first one to close.
+    expect(renderPushTemplate(rows[0].payload, "en").body).toMatch(
+      /^Due and Also due\. Answer before \d+ \w+ at \d\d:\d\d\.$/,
+    );
     expect(rows[0].payload.vars.url).toContain("/settings/profile?tab=attendance");
     expect(
       (
@@ -108,6 +112,7 @@ describe("RSVP self reminders", () => {
       expect(rendered.text).toContain("Workshop — 27 Feb (26 Feb Europe/Madrid)");
       expect(rendered.text).toContain(payload.vars.url);
       expect(rendered.text).not.toContain("{{");
+      expect(rendered.html).toContain(`href="${payload.vars.url}"`);
     }
   });
 

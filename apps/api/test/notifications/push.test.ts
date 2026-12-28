@@ -78,7 +78,12 @@ describe("push channel", () => {
     await addPushToken(userId, "ExponentPushToken[bbb]");
     const id = await enqueueOutbox(userId, "push", {
       template: "queue.called",
-      vars: { roomName: "Sala 1", teamName: "Rocket", challengeName: "General" },
+      vars: {
+        roomName: "Sala 1",
+        teamName: "Rocket",
+        challengeName: "General",
+        locationPrefix: "Floor 2. ",
+      },
     });
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
 
@@ -107,7 +112,7 @@ describe("push channel", () => {
       "ExponentPushToken[bbb]",
     ]);
     expect(messages[0]!.title).toBe("Go to the door of Sala 1");
-    expect(messages[0]!.body).toBe("It's for General. Wait outside until we tell you.");
+    expect(messages[0]!.body).toBe("Floor 2. It's for General. Wait outside until we tell you.");
     expect(messages[0]!.channelId).toBe("default");
     expect((await getOutboxRow(id)).status).toBe("sent");
     expect(info).not.toHaveBeenCalled();
@@ -154,7 +159,7 @@ describe("push channel", () => {
     });
     expect(message).toMatchObject({
       title: "Get ready: we’ll call you soon",
-      body: "Do not go to the room yet. We’ll call Rocket for Sustainability in about 8 minutes.",
+      body: "Don't go to the room yet. We'll call Rocket for Sustainability in about 8 minutes.",
     });
   });
 

@@ -1,4 +1,3 @@
-import { LANGS } from "@hackos/shared/locale";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { notify } from "../../src/modules/notifications/service.js";
@@ -105,42 +104,5 @@ describe("who and what an inbox notification is about (H50)", () => {
     await send(reader, "schedule:type:meal", text);
     for (const item of await inbox(reader))
       expect(item).toMatchObject({ actor: null, about: null });
-  });
-
-  const vars = {
-    name: "Marta",
-    applicationName: "Participants",
-    eventName: "HackUDC",
-    projectName: "Kelp",
-    inviterName: "Ada",
-  };
-
-  it.each(
-    LANGS,
-  )("has the short text of the push, without an email's greeting, in %s", async (language) => {
-    const userId = await createUser();
-    await pool.query(`UPDATE users SET language = $2 WHERE id = $1`, [userId, language]);
-    for (const template of [
-      "project.invite",
-      "application.waitlisted",
-      "application.returned",
-      "application.confirmationReminder",
-    ])
-      await notify(pool, {
-        userId,
-        category: "application",
-        channels: ["in_app"],
-        payload: { template, vars },
-      });
-    const { rows } = await pool.query(
-      `SELECT payload FROM notification_outbox WHERE user_id = $1 ORDER BY id`,
-      [userId],
-    );
-    expect(rows).toHaveLength(4);
-    expect(rows[0].payload.subject).toMatch(/^Ada .*Kelp$/);
-    for (const { payload } of rows) {
-      expect(payload.body).toBeTruthy();
-      expect(payload.body).not.toMatch(/^(Hi|Hola|Ola)\b/);
-    }
   });
 });

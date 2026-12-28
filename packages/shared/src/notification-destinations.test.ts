@@ -66,9 +66,8 @@ const SENT: Sent[] = [
 const EMAIL_ONLY =
   /^(?:auth|event)\.|^application\.(?:returned|draftReminder|confirmation|duplicate)/;
 
-/** `application.decision.accepted` is a text of `application.decision`, not another notice. */
 function templatesOf(node: object, path: string[] = []): string[] {
-  if ("subject" in node) return [path.join(".")];
+  if ("subject" in node || "title" in node) return [path.join(".")];
   return Object.entries(node).flatMap(([key, child]) =>
     child && typeof child === "object" ? templatesOf(child, [...path, key]) : [],
   );
@@ -88,8 +87,11 @@ describe("where each notice leads (H50, H51)", () => {
   });
 
   it("has an answer for every template there is", () => {
-    const reachable = templatesOf(email.mail).filter((template) => !EMAIL_ONLY.test(template));
-    expect(reachable.sort()).toEqual(SENT.map(([template]) => template).sort());
+    const short = templatesOf(email.push).map((text) => text.replace(/\.accepted$/, ""));
+    const long = templatesOf(email.mail).filter((template) => !EMAIL_ONLY.test(template));
+    expect([...new Set([...short, ...long])].sort()).toEqual(
+      SENT.map(([template]) => template).sort(),
+    );
   });
 
   it("leads a challenge's alert to the challenge", () => {

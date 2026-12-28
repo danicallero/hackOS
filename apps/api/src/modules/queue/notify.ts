@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { type LocalizedRoom, resolveRoom } from "@hackos/shared/localized-text";
+import {
+  type LocalizedRoom,
+  resolveMirroredText,
+  resolveRoom,
+} from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import type { Job } from "bullmq";
 import type { Queryable } from "../../db/pool.js";
 import { pool } from "../../db/pool.js";
@@ -39,17 +44,39 @@ export interface NotifiedPerson {
 export const roomFor = (room: LocalizedRoom, person: { language: string | null } | undefined) =>
   resolveRoom(room, normalizeLanguage(person?.language));
 
+export interface ChallengeTitle {
+  title: string;
+  title_i18n: I18nText | null;
+}
+
+/** H50: and the challenge too. */
+export const challengeNameFor = (
+  challenge: ChallengeTitle | undefined,
+  person: { language: string | null } | undefined,
+) =>
+  challenge
+    ? resolveMirroredText(
+        challenge.title,
+        challenge.title_i18n,
+        normalizeLanguage(person?.language),
+      )
+    : "";
+
 async function loadNotifyContext(
   client: Queryable,
   params: { challengeId: number; repoId: number; memberIds: number[] },
-): Promise<{ challengeName: string; teamName: string; people: Map<number, NotifiedPerson> }> {
-  const { rows: ctxRows } = await client.query(
-    `SELECT c.title AS challenge_name, r.name AS team_name FROM challenges c, repos r
+): Promise<{
+  challenge: ChallengeTitle | undefined;
+  teamName: string;
+  people: Map<number, NotifiedPerson>;
+}> {
+  const { rows: ctxRows } = await client.query<ChallengeTitle & { team_name: string }>(
+    `SELECT c.title, c.title_i18n, r.name AS team_name FROM challenges c, repos r
       WHERE c.id = $1 AND r.id = $2`,
     [params.challengeId, params.repoId],
   );
-  const challengeName: string = ctxRows[0]?.challenge_name ?? "";
-  const teamName: string = ctxRows[0]?.team_name ?? "";
+  const challenge = ctxRows[0];
+  const teamName = challenge?.team_name ?? "";
 
   const { rows: userRows } = await client.query(
     `SELECT id, name, language FROM users
@@ -61,7 +88,7 @@ async function loadNotifyContext(
     userRows.map((u: NotifiedPerson & { id: number }) => [u.id, u]),
   );
 
-  return { challengeName, teamName, people };
+  return { challenge, teamName, people };
 }
 
 type QueueNotificationEntry = {
@@ -197,7 +224,7 @@ export async function prepareTeamCalled(
   const memberIds = await repoMemberIds(client, params.repoId, fixtureMarker);
   if (memberIds.length === 0) return nothing;
 
-  const { challengeName, teamName, people } = await loadNotifyContext(client, {
+  const { challenge, teamName, people } = await loadNotifyContext(client, {
     challengeId: params.challengeId,
     repoId: params.repoId,
     memberIds,
@@ -231,7 +258,13 @@ export async function prepareTeamCalled(
           roomName: room.name,
           roomLocation: room.location,
           template: "queue.called",
-          vars: { name: person?.name ?? "", teamName, challengeName, roomName: room.name },
+          vars: {
+            name: person?.name ?? "",
+            teamName,
+            challengeName: challengeNameFor(challenge, person),
+            roomName: room.name,
+            locationPrefix: room.location ? `${room.location}. ` : "",
+          },
         },
         fixtureMarker,
       };
@@ -244,7 +277,11 @@ export async function prepareTeamCalled(
         entryId: params.entryId,
         roomId: params.roomId,
         template: "queue.staff.called",
-        vars: { teamName, challengeName, roomName: roomFor(params.room, row).name },
+        vars: {
+          teamName,
+          challengeName: challengeNameFor(challenge, row),
+          roomName: roomFor(params.room, row).name,
+        },
       },
       fixtureMarker,
     })),
@@ -328,22 +365,22 @@ export async function prepareTeamPreCalls(
     membersByRepo.set(Number(row.repo_id), list);
   }
 
-  const { rows: challengeRows } = await client.query<{ id: number; title: string }>(
-    `SELECT id, title FROM challenges WHERE id = ANY($1::int[])`,
+  const { rows: challengeRows } = await client.query<ChallengeTitle & { id: number }>(
+    `SELECT id, title, title_i18n FROM challenges WHERE id = ANY($1::int[])`,
     [[...new Set(teams.map((team) => team.challengeId))]],
   );
   const { rows: repoRows } = await client.query<{ id: number; name: string }>(
     `SELECT id, name FROM repos WHERE id = ANY($1::int[])`,
     [repoIds],
   );
-  const { rows: userRows } = await client.query<{ id: number; name: string | null }>(
-    `SELECT id, name FROM users
+  const { rows: userRows } = await client.query<NotifiedPerson & { id: number }>(
+    `SELECT id, name, language FROM users
       WHERE id = ANY($1::int[]) AND account_state = 'active'`,
     [[...new Set(memberRows.map((row) => Number(row.user_id)))]],
   );
-  const challengeName = new Map(challengeRows.map((row) => [Number(row.id), row.title]));
+  const challenges = new Map(challengeRows.map((row) => [Number(row.id), row]));
   const teamName = new Map(repoRows.map((row) => [Number(row.id), row.name]));
-  const userName = new Map(userRows.map((row) => [Number(row.id), row.name]));
+  const people = new Map(userRows.map((row) => [Number(row.id), row]));
 
   const pushes: { userId: number; payload: Record<string, unknown> }[] = [];
   const items = teams.flatMap((team) =>
@@ -362,9 +399,9 @@ export async function prepareTeamPreCalls(
           projectId: team.repoId,
           template: "queue.precall",
           vars: {
-            name: userName.get(userId) ?? "",
+            name: people.get(userId)?.name ?? "",
             teamName: teamName.get(team.repoId) ?? "",
-            challengeName: challengeName.get(team.challengeId) ?? "",
+            challengeName: challengeNameFor(challenges.get(team.challengeId), people.get(userId)),
             etaMinutes: String(team.etaMinutes),
           },
         },
@@ -741,7 +778,7 @@ export async function notifyTeamMessage(
   const memberIds = await repoMemberIds(client, params.repoId, fixtureMarker);
   if (memberIds.length === 0) return 0;
 
-  const { challengeName, teamName, people } = await loadNotifyContext(client, {
+  const { challenge, teamName, people } = await loadNotifyContext(client, {
     challengeId: params.challengeId,
     repoId: params.repoId,
     memberIds,
@@ -766,7 +803,7 @@ export async function notifyTeamMessage(
         vars: {
           name: people.get(userId)?.name ?? "",
           teamName,
-          challengeName,
+          challengeName: challengeNameFor(challenge, people.get(userId)),
           senderName: params.senderName,
           message: params.message,
         },

@@ -6,6 +6,7 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
+import { excerpt } from "../../lib/excerpt.js";
 import { type OptionalPage, pageClause, UNPAGED } from "../../lib/pagination.js";
 import { broadcast } from "../../lib/sse.js";
 import {
@@ -576,30 +577,7 @@ export async function createRequest(
       );
     }
     if (userIds.length > 0) {
-      await client.query(
-        `INSERT INTO help_request_recipients (request_id, user_id)
-         SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING`,
-        [id, userIds],
-      );
-      const { rows: names } = await client.query<{ name: string }>(
-        `SELECT t.name FROM help_topics t WHERE t.id = ANY($1::int[]) ORDER BY lower(t.name)`,
-        [topicIds],
-      );
-      const topicNames = names.map((n) => n.name);
-      await notifyMany(
-        client,
-        userIds.map((helperId) => ({
-          userId: helperId,
-          category: HELPDESK_CATEGORY,
-          channels: CHANNELS,
-          payload: {
-            template: topicNames.length === 0 ? "helpdesk.requestOther" : "helpdesk.request",
-            vars: { topics: topicNames.join(", "), location: input.location },
-            kind: "request_created",
-            requestId: id,
-          },
-        })),
-      );
+      await notifyNewRecipients(client, id, userIds, topicIds, input);
     }
     return { id, side, userIds };
   });
@@ -642,7 +620,7 @@ async function notifyNewRecipients(
   id: number,
   fresh: number[],
   topicIds: number[],
-  location: string,
+  request: Pick<CreateRequestInput, "location" | "description">,
 ): Promise<void> {
   await client.query(
     `INSERT INTO help_request_recipients (request_id, user_id)
@@ -662,7 +640,11 @@ async function notifyNewRecipients(
       channels: CHANNELS,
       payload: {
         template: topicNames.length === 0 ? "helpdesk.requestOther" : "helpdesk.request",
-        vars: { topics: topicNames.join(", "), location },
+        vars: {
+          topics: topicNames.join(", "),
+          location: request.location,
+          description: excerpt(request.description),
+        },
         kind: "request_created",
         requestId: id,
       },
@@ -722,7 +704,7 @@ export async function editRequest(
       );
     }
     if (fresh.length > 0) {
-      await notifyNewRecipients(client, id, fresh, topicIds, input.location);
+      await notifyNewRecipients(client, id, fresh, topicIds, input);
     }
     return { side, everyone: [...existing, ...fresh] };
   });
@@ -883,6 +865,7 @@ export async function releaseRequest(helperId: number, id: number): Promise<Help
     );
     const side = await requestingSide(client, req.requester_id);
     if (side.length > 0) {
+      const name = await helperName(client, helperId);
       await notifyMany(
         client,
         side.map((userId) => ({
@@ -890,8 +873,9 @@ export async function releaseRequest(helperId: number, id: number): Promise<Help
           category: HELPDESK_CATEGORY,
           channels: CHANNELS,
           payload: {
+            actorId: helperId,
             template: "helpdesk.released",
-            vars: {},
+            vars: { helperName: name },
             kind: "request_released",
             requestId: id,
           },
@@ -935,7 +919,7 @@ export async function cancelRequest(userId: number, id: number): Promise<HelpReq
           channels: CHANNELS,
           payload: {
             template: "helpdesk.cancelled",
-            vars: {},
+            vars: { place: req.meeting_location ?? req.location },
             kind: "request_cancelled",
             requestId: id,
           },

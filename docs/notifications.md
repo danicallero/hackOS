@@ -127,8 +127,14 @@ every step (user `FOR SHARE` lock, fixture/actor scope, channel resolution,
 inbox rendering, outbox insert) is one set-based query for the whole batch, so
 cost no longer grows per recipient. `notify()` is `notifyMany` with one item.
 
-An inbox row stores the short text of its push template (`push.<template>`), or the
-email's without its greeting when the template has none. `GET /api/me/notifications`
+Every notice that reaches an inbox or a phone has its own short text,
+`push.<template>` in `packages/shared/locales/*/email.json`: `renderPushTemplate`
+never falls back to the email, whose greeting and links have no place in a list, and
+throws for a template without one. An inbox row stores that text when it is queued. An
+acceptance uses `push.application.decision.accepted`, and a text with minutes has a
+`_one` and an `_other` form. Rooms and challenges are named in each recipient's
+language. `test/notifications/texts.test.ts` renders every short text in the three
+languages with what its sender passes; a new template needs its row there. `GET /api/me/notifications`
 adds who and what it is about when it is read (`inbox-context.ts`): `actor` from
 `payload.actorId`, and `about`, the company of `payload.challengeId` or the activity
 of a `schedule:<id>` category. Set `actorId` only when the text already names that
@@ -656,7 +662,8 @@ stays as the fallback.
 - **Server reminders** (`schedule-reminders.ts`) go out only once the item is
   published (`publish_at`), only to people the schedule feed would show it to
   (shared audience, or `schedule:read` / `schedule:manage`), with title, weekday
-  and labels in each recipient's language.
+  and labels in each recipient's language. Both say "Starts Saturday at 21:00, Hall":
+  `push.schedule.reminder` and the app's `localReminderBody` keep the same words.
 - **Server fallback** (`schedule-reminders.ts`): the job drops only the `push`
   channel for a user whose every registered device has a report younger than
   48 h with the current lead that contains the item at the same start. A
@@ -729,4 +736,4 @@ edition's announcements notify (`fanOutIfVisibleNow` and the publisher).
 
 ## RSVP self-reminders (H7, H52)
 
-Every ten minutes `rsvp-reminders` collects each eligible non-participant’s own unanswered, offered RSVPs closing within 24 hours into one digest. It skips closed editions, test accounts, closed items, and any item with an answer (including unsure). A per-person, per-activity, per-edition record prevents repeat reminders; the user row is claimed with `FOR UPDATE SKIP LOCKED` and the record and outbox writes share a transaction. The digest uses the `schedule` channel preferences, gives each activity date and deadline in the event timezone, and links to My profile › RSVP. The worker has its own cadence because these reminders are independent of activity reminder opt-ins and the schedule reminder switch.
+Every ten minutes `rsvp-reminders` collects each eligible non-participant’s own unanswered, offered RSVPs closing within 24 hours into one digest. It skips closed editions, test accounts, closed items, and any item with an answer (including unsure). A per-person, per-activity, per-edition record prevents repeat reminders; the user row is claimed with `FOR UPDATE SKIP LOCKED` and the record and outbox writes share a transaction. The digest uses the `schedule` channel preferences, gives each activity date and deadline in the event timezone, and links to My profile › RSVP. On the phone and in the inbox it names the activities and the deadline of the first one to close. The worker has its own cadence because these reminders are independent of activity reminder opt-ins and the schedule reminder switch.
