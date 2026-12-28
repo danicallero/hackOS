@@ -196,4 +196,21 @@ describe("audit coverage (H53)", () => {
     // Audited or gone: take it out of the list.
     expect(exempt.filter((route) => !silent.includes(route))).toEqual([]);
   }, 60_000);
+
+  it("does not document an entry for a route that never leaves one", async () => {
+    app ??= await buildTestApp();
+    await app.ready();
+    const { paths } = app.swagger() as {
+      paths: Record<string, Record<string, { description?: string }>>;
+    };
+    const claims = Object.values(NOT_AUDITED)
+      .flat()
+      .filter((route) => {
+        const [method, url] = route.split(" ") as [string, string];
+        const path = url.replace(/:(\w+)/g, "{$1}");
+        const description = paths[path]?.[method.toLowerCase()]?.description ?? "";
+        return /(?<!\bnot )\baudit(?:ed|s)\b/i.test(description);
+      });
+    expect(claims).toEqual([]);
+  });
 });
