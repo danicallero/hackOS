@@ -253,11 +253,11 @@
     "campaign": {
       "scheduleFailed": {
         "title": "No se ha enviado el correo programado «{{deliveryName}}»",
-        "body": "{{reason}} Vuelve a programarlo o envíalo ahora."
+        "body": "{{reason}}"
       },
       "postNotPublished": {
         "title": "No ha salido la publicación «{{deliveryName}}»",
-        "body": "{{reason}} Publícala o vuelve a programarla."
+        "body": "{{reason}}"
       },
       "postInDoubt": {
         "title": "No sabemos si «{{deliveryName}}» se ha publicado",

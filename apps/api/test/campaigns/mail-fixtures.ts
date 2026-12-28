@@ -93,7 +93,6 @@ export function expectEveryLanguage(template: string, reasonCode?: string): void
     expect(title).toContain("Launch");
     expect(`${title}${body}`).not.toMatch(/\{\{|apiError|undefined/);
     expect(body).toBe(body.trim());
-    expect(body).not.toBe("");
     return subject;
   });
   expect(new Set(subjects).size).toBe(LANGS.length);

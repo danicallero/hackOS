@@ -253,11 +253,11 @@
     "campaign": {
       "scheduleFailed": {
         "title": "Your scheduled email \"{{deliveryName}}\" wasn't sent",
-        "body": "{{reason}} Schedule it again or send it now."
+        "body": "{{reason}}"
       },
       "postNotPublished": {
         "title": "\"{{deliveryName}}\" wasn't published",
-        "body": "{{reason}} Publish it or schedule it again."
+        "body": "{{reason}}"
       },
       "postInDoubt": {
         "title": "We don't know if \"{{deliveryName}}\" was published",
