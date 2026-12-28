@@ -2,7 +2,7 @@
  * Help desk client model (H61-H67), shared by web and mobile so both read the
  * same API shapes and apply the same pre-submit checks the API enforces.
  */
-import { endOfEventDay } from "./event-time";
+import { endOfEventDay } from "./event-time.js";
 
 export interface HelpTopic {
   id: number;
