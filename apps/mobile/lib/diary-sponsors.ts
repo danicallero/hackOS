@@ -30,6 +30,23 @@ export interface SponsorCollection {
   items: SponsorCollectionItem[];
 }
 
+export interface CollectionStep {
+  before: number;
+  collected: number;
+  total: number;
+}
+
+/** The count a scanned stand moves, or null for a company the loaded album does not list. */
+export function collectionStep(
+  collection: SponsorCollection | null,
+  enterpriseId: number,
+): CollectionStep | null {
+  const item = collection?.items.find((one) => one.enterpriseId === enterpriseId);
+  if (!collection || !item) return null;
+  const { collected, total } = collection;
+  return { before: collected, collected: item.entry ? collected : collected + 1, total };
+}
+
 export function filterCompanies(
   items: SponsorCollectionItem[],
   { query, favouritesOnly }: { query: string; favouritesOnly: boolean },
@@ -40,18 +57,4 @@ export function filterCompanies(
       (!favouritesOnly || item.entry?.starred) &&
       (!needle || foldSearchText(`${item.name} ${item.entry?.note ?? ""}`).includes(needle)),
   );
-}
-
-export function collectionProgress(collection: Pick<SponsorCollection, "total" | "collected">) {
-  if (collection.total <= 0) return 0;
-  return Math.min(1, Math.max(0, collection.collected / collection.total));
-}
-
-export function companyMonogram(name: string): string {
-  const words = name.split(/\s+/).filter(Boolean);
-  const letters =
-    words.length > 1
-      ? [words[0], words[1]].map((word) => Array.from(word)[0])
-      : Array.from(name).slice(0, 2);
-  return letters.join("").toUpperCase();
 }

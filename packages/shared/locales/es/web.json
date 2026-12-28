@@ -5887,6 +5887,8 @@
   "dsArtQueue": "Cada dibujo es un momento del turno, desde esperar hasta terminar.",
   "dsArtGuideTitle": "Al explicar algo",
   "dsArtGuide": "hello para dar la bienvenida, incognito para lo que no ven los demás y robot para lo que publica el bot. No van en el onboarding del móvil.",
+  "dsArtLogosTitle": "Empresas de ejemplo",
+  "dsArtLogos": "Los amigos de la mascota como logos de empresas inventadas, para un tutorial o un ejemplo que las necesite. Una empresa real sin logo se queda con el edificio.",
   "dsArtOne": "Un dibujo por zona",
   "dsArtOneWhy": "Usa un dibujo solo cuando no hay más contenido. En filas y listas le quita sitio.",
   "dsArtOneDo": "Un dibujo para la lista vacía.",

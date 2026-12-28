@@ -45,6 +45,29 @@ describe("ActionTile (H55)", () => {
   });
 
   it.each([
+    [1, 164],
+    [1.3, 201.2],
+  ])("keeps four in one row while their labels fit, else two and two, at text scale %s", async (fontScale, pair) => {
+    const window = Dimensions.get("window");
+    Dimensions.set({ window: { ...window, fontScale } });
+    try {
+      await render(
+        <ActionTiles>
+          {["Editar", "Escáner", "Con aviso", "Info staff"].map((label) => (
+            <ActionTile key={label} icon="flag" label={label} onPress={jest.fn()} />
+          ))}
+        </ActionTiles>,
+      );
+      expect(StyleSheet.flatten(screen.root?.props.style).flexWrap).toBe("wrap");
+      const pairs = screen.getAllByTestId("tile-pair");
+      expect(pairs.map((half) => within(half).getAllByRole("button").length)).toEqual([2, 2]);
+      expect(StyleSheet.flatten(pairs[0]?.props.style).flexBasis).toBeCloseTo(pair);
+    } finally {
+      Dimensions.set({ window });
+    }
+  });
+
+  it.each([
     [1, "row", "column", 1, { flexGrow: 1, width: 0 }],
     [2.4, "column", "row", undefined, undefined],
   ])("at text scale %s lays the tiles in a %s", async (fontScale, tiles, content, lines, share) => {

@@ -17,7 +17,7 @@ anonymous event feed supplies the configured event name, while the task
 heading remains the localized "Sign in" label for visual and screen-reader
 orientation. Missing credentials are reported inline and focus moves to the
 first field that needs attention instead of hiding validation behind a disabled
-submit button. The password field has a 52-point, screen-reader-labeled reveal
+submit button. The email and password rows use compact placeholder labels beside their icons. The password field has a 52-point, screen-reader-labeled reveal
 action, and password recovery keeps a 44-point hit target. At standard text
 sizes, the screen is fixed (no scrolling) and the form is anchored to the top,
 so showing or hiding the keyboard (including the Passwords/Face ID sheet) never
