@@ -134,6 +134,12 @@ comparisons. Keep real-clock tests where server TTL expiry is the behavior
 under test; replacing Valkey expiry with fake JavaScript time would remove the
 integration guarantee. Keep timeouts and coverage intact when tuning workers.
 
+## CI workflow files
+
+`lint` checks every workflow with [`actionlint`](https://github.com/rhysd/actionlint),
+pinned by version and checksum. To run it before pushing, install it
+(`brew install actionlint`) and run `actionlint` from the root.
+
 ## CI dependencies
 
 Each job installs the workspaces it uses (the `filter` of

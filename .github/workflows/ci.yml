@@ -42,8 +42,22 @@ jobs:
       - name: Run lint
         env:
           CI_PROGRESS_LABEL: "Run lint"
-          CI_PROGRESS_REMAINING: "Run shared contract tests -> Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Check the workflow files -> Run shared contract tests -> Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: pnpm lint
+
+      # Without shellcheck: the runner image updates it by itself, so it could start to fail alone.
+      - name: Check the workflow files
+        env:
+          CI_PROGRESS_LABEL: "Check the workflow files"
+          CI_PROGRESS_REMAINING: "Run shared contract tests -> Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
 
       - name: Run shared contract tests
         env:

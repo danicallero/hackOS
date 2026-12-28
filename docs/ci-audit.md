@@ -13,6 +13,12 @@ pull request. How CI works today is in [`testing.md`](./testing.md).
   tell apart differences under 0.2 min in p50 or 1 min in p90.
 - Compute is in raw job minutes. Where it says billed, each job is rounded up.
 
+**Status.** Steps 1 to 9 of the plan are implemented, and `lint` runs `actionlint`. Three
+decisions are open: requiring only `ci` in the rulesets (finding 12), the image pipeline
+(findings 13 and 14) and the browser nightly (finding 15). "Today" below means before
+those steps, line numbers are those of d199c6e0d, and the savings stay estimates until
+enough real runs confirm them.
+
 ## Summary
 
 A pull request marked ready waits **8.4 min (p50) and 20.1 min (p90)** for CI. The
@@ -158,7 +164,8 @@ run [52286575857](https://github.com/danicallero/hackOS/actions/runs/52286575857
 Measured locally on 17 entries: checking both themes on one load, with the existing
 `setTheme` helper, takes 24% less. Proposal: one test per entry with both themes and
 soft assertions, so a failure in one theme does not hide the other. Same entries,
-themes and rule. Together with 1: −1.6 min.
+themes and rule: on the 32,086 elements of the 153 entries, axe measures the same
+colours, sizes and ratios as on a page loaded in each theme. Together with 1: −1.6 min.
 
 **3. Type check in the shards.** `ci.yml:364` runs `next build` in the five shards, and
 the build checks types: 34 s in p50, 43 in p90 (70 builds of 14 runs). `typecheck`
