@@ -265,6 +265,13 @@ const MENTION: Record<CampaignMention["kind"], (id: string) => string> = {
  * invisible character after the @ leaves the ones of the text without effect.
  */
 const WRITTEN_FOR_ALL = /@(?=everyone|here)/g;
+const LINK = /(https?:\/\/[^\s<>/?#]+)([/?#][^\s<>]*)/gi;
+
+/** That character would break a link, where the @ can be written as %40 and lead to the same page. */
+const withoutEffect = (text: string) =>
+  text
+    .replace(LINK, (_link, site, rest) => site + rest.replace(WRITTEN_FOR_ALL, "%40"))
+    .replace(WRITTEN_FOR_ALL, "@\u200b");
 
 /** The text as it goes out: Discord only notifies who is named in it. */
 export function campaignSentText({
@@ -276,7 +283,7 @@ export function campaignSentText({
 }): string {
   const named = mentions.map(({ kind, id }) => MENTION[kind](id)).join(" ");
   const notifiesAll = mentions.some(({ kind }) => kind === "all");
-  const written = notifiesAll ? text.replace(WRITTEN_FOR_ALL, "@\u200b") : text;
+  const written = notifiesAll ? withoutEffect(text) : text;
   return [written, named].filter(Boolean).join("\n\n");
 }
 

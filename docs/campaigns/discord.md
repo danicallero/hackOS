@@ -91,7 +91,8 @@ does not stop it: nobody gets that notification.
 
 `allowed_mentions` only allows `@everyone` and `@here` when one of them is chosen, and Discord cannot allow just one. So
 in that post the ones written in the text go out with an invisible character after the `@`, which leaves them without
-effect. It also goes inside a word or an address, because there Discord notifies too. The role of everyone, whose id is
+effect. It also goes inside a word or an address, because there Discord notifies too. In a link the `@` goes out as `%40` instead, which
+leads to the same page. The role of everyone, whose id is
 the one of the server, is refused.
 
 ## Against duplicates
