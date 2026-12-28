@@ -48,10 +48,10 @@ export function AvailabilityOverview({
   now?: number;
 }) {
   const { t, language } = useLocale();
-  const ink = useDialColors();
-  const night = { backgroundColor: ink.night };
+  const dial = useDialColors();
+  const night = { backgroundColor: dial.night };
   const block: ViewStyle = {
-    backgroundColor: ink.stretch,
+    backgroundColor: dial.stretch,
     borderCurve: "continuous",
     borderRadius: radius.chip - RIM,
     bottom: RIM,
@@ -77,7 +77,7 @@ export function AvailabilityOverview({
           <View>
             <View
               style={{
-                backgroundColor: ink.day,
+                backgroundColor: dial.day,
                 borderCurve: "continuous",
                 borderRadius: radius.chip,
                 height: LINE_HEIGHT,
