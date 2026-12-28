@@ -5,6 +5,7 @@ import { CAMPAIGN_VIDEO_MAX_MB, type CampaignAsset } from "@hackos/shared/campai
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { contentDisposition } from "../../lib/http-headers.js";
+import { withoutMetadata } from "../../lib/image-metadata.js";
 import { isMp4, Mp4Reader } from "../../lib/mp4.js";
 import {
   campaignFilesPrefix,
@@ -25,7 +26,6 @@ import {
   NotFoundError,
   ServiceUnavailableError,
 } from "../../runtime/errors.js";
-import { withoutMetadata } from "./image-metadata.js";
 
 const VIDEO_MAX_BYTES = CAMPAIGN_VIDEO_MAX_MB * 1024 * 1024;
 /** Enough for the whole `ftyp` box of an MP4. */

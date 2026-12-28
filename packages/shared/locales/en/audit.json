@@ -471,6 +471,11 @@
       "tv_mode_changed": "{actor} changed what the screens show",
       "tv_blocks_changed": "{actor} changed the blocks of the live view on the screens"
     },
+    "brand_file": {
+      "uploaded": "{actor} uploaded an image to the edition's brand",
+      "replaced": "{actor} changed an image of the edition's brand",
+      "deleted": "{actor} deleted an image of the edition's brand"
+    },
     "discord_settings": {
       "updated": "{actor} changed the Discord settings"
     },

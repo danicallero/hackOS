@@ -21,7 +21,7 @@ may use each other, never in a circle.
 |---|---|---|
 | Administration | `editions`, `event`, `translation-review` | Configuring, resetting or reviewing everything else |
 | Journeys | `account`, `campaigns`, `certificates`, `diary`, `exports`, `live-activities`, `onboarding`, `reminders`, `reports`, `statistics` | One screen, job or file built from several domains |
-| Domains | `account-removal`, `applications`, `challenges`, `directory`, `helpdesk`, `logistics`, `projects`, `queue`, `realtime`, `rsvps`, `sponsors` | The hackathon's rules |
+| Domains | `account-removal`, `applications`, `brand`, `challenges`, `directory`, `helpdesk`, `logistics`, `projects`, `queue`, `realtime`, `rsvps`, `sponsors` | The hackathon's rules |
 | Services | `identity`, `notifications`, `translations`, `wallet` | Sign-in, messages, automatic translation and passes |
 | Foundations | `access`, `form-libraries`, `github`, `sponsor-access`, `telemetry` | Permissions and self-contained building blocks |
 | Platform | `src/db`, `src/lib` | No domain rules, no module imports |
@@ -187,7 +187,8 @@ starting its new replica before draining the old one.
   H12, served only through the API's owner-or-staff proxied-download route), and
   so are **`profiles/`** (account photos and directory CVs, #934/#935, streamed
   only through the API's access-checked photo and CV routes) and
-  **`campaigns/`** (campaign images, videos and rendered pieces, #1420).
+  **`campaigns/`** (campaign images, videos and rendered pieces, #1420),
+  **`brand/`** (the brand files of each edition, #2138).
 - **Network:** private Compose network plus the published host S3 API port
   (`S3_PUBLISH_PORT` → `minio:9000`). When the optional shared ingress network
   is enabled for a host-level tunnel, MinIO joins that network as well; the

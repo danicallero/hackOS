@@ -381,6 +381,7 @@ export const AUDIT_EVENTS = {
     actions: ["activated", "adopted", "closed", "created", "reopened", "updated"],
   },
   discord_settings: { area: "event", actions: ["updated"] },
+  brand_file: { area: "event", actions: ["uploaded", "replaced", "deleted"] },
   event_config: {
     area: "event",
     actions: [

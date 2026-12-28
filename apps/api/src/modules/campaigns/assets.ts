@@ -11,13 +11,13 @@ import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { likeContains } from "../../lib/like.js";
+import { type FileRecord, recordStagedFile, type StagedFile } from "../../lib/staged-files.js";
 import { deleteObject } from "../../lib/storage.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { type FileFacts, type ReceivedFile, receiveCampaignFile } from "./asset-files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import type { AssetListQuery, AssetParams } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
-import { recordStagedFile } from "./staged-files.js";
 
 interface AssetRow extends AuthorRow {
   id: number;
@@ -199,6 +199,25 @@ export async function insertAsset(
   return id;
 }
 
+/** `record` must lock the campaign first. */
+export function recordCampaignFile<T>(
+  campaignId: number,
+  file: StagedFile,
+  record: FileRecord<T>["record"],
+): Promise<T> {
+  return recordStagedFile(file, {
+    record,
+    isRecorded: async (client) => {
+      await client.query("SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE", [campaignId]);
+      const { rowCount } = await client.query(
+        "SELECT 1 FROM campaign_assets WHERE storage_key = $1",
+        [file.storageKey],
+      );
+      return rowCount !== 0;
+    },
+  });
+}
+
 /** The campaign is locked only at the end: a slow upload must not stop everyone else's edits. */
 export async function uploadAsset(
   req: FastifyRequest,
@@ -207,7 +226,7 @@ export async function uploadAsset(
 ): Promise<CampaignAsset> {
   await withTransaction((client) => lockActiveCampaign(client, actorId, campaignId));
   const file = await receiveCampaignFile(req, campaignId);
-  return recordStagedFile(campaignId, file, async (client) => {
+  return recordCampaignFile(campaignId, file, async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
     const same = await findSameUpload(client, campaignId, file);
     if (same) return { value: same, isNew: false };

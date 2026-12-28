@@ -112,7 +112,7 @@ export async function deleteReplacedObject(req: FastifyRequest, key: string | nu
   try {
     await deleteObject(key);
   } catch (err) {
-    req.log.warn({ err }, "Could not delete a replaced profile object");
+    req.log.warn({ err }, "Could not delete a replaced object");
   }
 }
 

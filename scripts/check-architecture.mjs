@@ -29,6 +29,7 @@ const SCOPES = {
       domains: modules(
         "account-removal",
         "applications",
+        "brand",
         "challenges",
         "directory",
         "helpdesk",

@@ -12,10 +12,9 @@ import { renderFilesPrefix, safeFileStem } from "../../lib/profile-files.js";
 import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
 import { ServiceUnavailableError } from "../../runtime/errors.js";
 import type { FileFacts } from "./asset-files.js";
-import { insertAsset } from "./assets.js";
+import { insertAsset, recordCampaignFile } from "./assets.js";
 import { type MadeFile, RenderFailure } from "./render-client.js";
 import { completeRender, type RenderLease } from "./render-state.js";
-import { recordStagedFile } from "./staged-files.js";
 
 export interface RenderTask extends Pick<CampaignRender, "id" | "campaignId" | "output"> {
   format: CampaignFormatId;
@@ -82,7 +81,7 @@ export async function storeRender(
   const facts = factsOf(task, made);
   const storageKey = `${renderFilesPrefix(campaignId, task.id)}${randomUUID()}`;
   const staged = await stageObject(storageKey, facts.mimeType, bytes);
-  await recordStagedFile(campaignId, { storageKey, staged }, async (client) => {
+  await recordCampaignFile(campaignId, { storageKey, staged }, async (client) => {
     const { created_by: createdBy } = await lockOwnRender(client, campaignId, lease);
     const assetId = await insertAsset(client, {
       ...{ campaignId, facts, storageKey, createdBy },
