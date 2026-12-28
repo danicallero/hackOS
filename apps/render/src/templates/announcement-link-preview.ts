@@ -217,7 +217,7 @@ function styles(input: TemplateInput, layout: LinkPreviewLayout, exitAt: number)
       #stage > * { position: absolute; }
       .art { display: block; }
       #emilia-wrap img, #crab-wrap img { position: absolute; }
-      #ground { left: 0; right: 0; top: 380px; bottom: 0; background: linear-gradient(180deg, rgb(from ${cream} r g b / 0), ${cream} 92%); }
+      #ground { left: 0; right: 0; top: 380px; bottom: 0; background: linear-gradient(180deg, ${shade("paperClear")}, ${cream} 92%); }
       #edition { display: flex; align-items: center; justify-content: center; background: ${red}; color: ${cream};
         font-weight: 700; line-height: 1; text-transform: uppercase; letter-spacing: ${TAG.letterSpacing}em;
         white-space: nowrap; clip-path: ${TAG_OUTLINE}; }

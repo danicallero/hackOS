@@ -23,6 +23,7 @@ import { brandSlotName } from "@/lib/brand-slot-name";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { BrandColorsForm } from "./brand-colors-form";
 import { BrandSlotTile, brandSlotButtonId } from "./brand-slot-tile";
 import { SettingsLoadState } from "./settings-load-state";
 import { type BrandUpload, useBrandUploads } from "./use-brand-uploads";
@@ -46,8 +47,21 @@ function matchByName(files: readonly File[]) {
   return { uploads, unmatched: files.filter((file) => !taken.has(file)).map(({ name }) => name) };
 }
 
-/** #2138: the files campaign pieces of this edition are drawn with. */
+/** #2138: what campaign pieces of this edition are drawn with. */
 export function BrandTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+  const [colorsDirty, setColorsDirty] = useState(false);
+  const [filesBusy, setFilesBusy] = useState(false);
+  const isDirty = colorsDirty || filesBusy;
+  useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
+  return (
+    <SettingsSections>
+      <BrandColorsForm onDirtyChange={setColorsDirty} />
+      <BrandFiles onBusyChange={setFilesBusy} />
+    </SettingsSections>
+  );
+}
+
+function BrandFiles({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
   const { t } = useLocale();
   const { data, error, reload, refresh } = useServerResource(brandFilesKey, brandFilesApi.list);
   const { transfers, start } = useBrandUploads(refresh);
@@ -58,7 +72,7 @@ export function BrandTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
   const picked = useRef<BrandSlot | null>(null);
 
   const { busy } = transfers;
-  useEffect(() => onDirtyChange(busy), [busy, onDirtyChange]);
+  useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
   if (!data) {
     return (
@@ -82,7 +96,7 @@ export function BrandTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
   }
 
   return (
-    <SettingsSections>
+    <>
       <div
         className={cn(
           "space-y-3",
@@ -175,7 +189,7 @@ export function BrandTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
           document.getElementById(brandSlotButtonId(slot))?.focus();
         }}
       />
-    </SettingsSections>
+    </>
   );
 }
 

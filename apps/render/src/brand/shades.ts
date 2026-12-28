@@ -33,6 +33,7 @@ const SHADES = {
   seaFront: ["dark", "#2d3389", lighter(0.18)],
   cream: ["light", BRAND_COLOR_DEFAULTS.light],
   paper: ["light", "#fafafa"],
+  paperClear: ["light", "#fafafa00", (color: string) => `${color}00`],
   sky: ["sky", BRAND_COLOR_DEFAULTS.sky],
   skyPlain: ["sky", "#a3d5ff"],
   skyTop: ["sky", "#d9edfb", lighter(0.56)],

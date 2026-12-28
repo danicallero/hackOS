@@ -68,9 +68,8 @@ beforeEach(() => {
   );
   resetServerStateForTests();
   files = new Map();
-  vi.mocked(api.get).mockImplementation((async () => ({
-    items: [...files.values()],
-  })) as typeof api.get);
+  vi.mocked(api.get).mockImplementation((async (path: string) =>
+    path.endsWith("/colors") ? {} : { items: [...files.values()] }) as typeof api.get);
   upload.mockImplementation((async (path: string) => {
     const slot = path.split("/").at(-1) as string;
     files.set(slot, stored(slot, "b".repeat(64)));
@@ -189,9 +188,14 @@ describe("the brand of an edition (#2138)", () => {
   });
 
   it("offers to try again when the list does not load", async () => {
-    vi.mocked(api.get).mockRejectedValueOnce(new ApiError(500, "internal", "raw"));
+    const answer = vi.mocked(api.get).getMockImplementation() as typeof api.get;
+    vi.mocked(api.get).mockImplementation(async (path) => {
+      if (path.endsWith("/files")) throw new ApiError(500, "internal", "raw");
+      return answer(path);
+    });
     await open();
     expect(getByText(dom.container, "couldNotLoadBrand")).toBeTruthy();
+    vi.mocked(api.get).mockImplementation(answer);
     await click("retry");
     expect(button("brandUploadNamed brandCrab")).toBeTruthy();
   });
