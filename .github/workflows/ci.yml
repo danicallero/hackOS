@@ -175,7 +175,7 @@ jobs:
       - name: Start S3Mock
         env:
           CI_PROGRESS_LABEL: "Start S3Mock"
-          CI_PROGRESS_REMAINING: "Set up workspace -> Wait for S3Mock -> Run API integration tests -> Stop S3Mock"
+          CI_PROGRESS_REMAINING: "Set up workspace -> Wait for S3Mock -> Check the migration upgrade path from the base branch -> Run API integration tests -> Stop S3Mock"
         run: |
           docker run --detach --name hackos-ci-s3mock \
             --publish 9000:9090 \
@@ -189,7 +189,7 @@ jobs:
       - name: Wait for S3Mock
         env:
           CI_PROGRESS_LABEL: "Wait for S3Mock"
-          CI_PROGRESS_REMAINING: "Run API integration tests -> Stop S3Mock"
+          CI_PROGRESS_REMAINING: "Check the migration upgrade path from the base branch -> Run API integration tests -> Stop S3Mock"
         run: |
           set -euo pipefail
           for attempt in {1..60}; do
@@ -201,60 +201,15 @@ jobs:
           docker logs hackos-ci-s3mock
           exit 1
 
-      - name: Run API integration tests
-        env:
-          CI_PROGRESS_LABEL: "Run API integration tests"
-          CI_PROGRESS_REMAINING: "Stop S3Mock"
-        run: pnpm --filter @hackos/api test
-
-      - name: Stop S3Mock
-        env:
-          CI_PROGRESS_LABEL: "Stop S3Mock"
-          CI_PROGRESS_REMAINING: "job cleanup"
-        if: always()
-        run: docker rm --force hackos-ci-s3mock || true
-
-  # #1276: a database already at the base branch's migrations must upgrade to
-  # this commit's set with the built `node dist/migrate.js` (the command the
-  # deploy runs). Fresh-database tests cannot see ordering conflicts such as
-  # a lower-numbered migration landing after a higher one was applied.
-  # Its own job so it runs beside the shards instead of lengthening one.
-  migration-upgrade:
-    name: API migration upgrade path
-    needs: changes
-    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CI: true
-      NODE_ENV: test
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: hackos
-          POSTGRES_PASSWORD: hackos
-          POSTGRES_DB: hackos_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U hackos -d hackos_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up workspace
-        uses: ./.github/actions/setup-node-pnpm
-        with:
-          filter: --filter @hackos/api...
-
+      # #1276: a database already at the base branch's migrations must upgrade to
+      # this commit's set with the built `node dist/migrate.js` (the command the
+      # deploy runs). Fresh-database tests cannot see ordering conflicts such as
+      # a lower-numbered migration landing after a higher one was applied.
       - name: Check the migration upgrade path from the base branch
+        if: matrix.shard == 1
         env:
           CI_PROGRESS_LABEL: "Check the migration upgrade path from the base branch"
-          CI_PROGRESS_REMAINING: "job cleanup"
+          CI_PROGRESS_REMAINING: "Run API integration tests -> Stop S3Mock"
           # After a merge, `staging` upgrades from what production runs and `main` from what it had.
           BASE_REF: ${{ github.base_ref || (github.ref_name == 'main' && github.event.before) || 'main' }}
           PGPASSWORD: hackos
@@ -273,25 +228,39 @@ jobs:
           applied="$(psql -h localhost -U hackos -d hackos_upgrade -Atc 'SELECT count(*) FROM _migrations')"
           test "$applied" -ge "$expected" || { echo "ledger has $applied of $expected migrations"; exit 1; }
 
+      - name: Run API integration tests
+        env:
+          CI_PROGRESS_LABEL: "Run API integration tests"
+          CI_PROGRESS_REMAINING: "Stop S3Mock"
+        run: pnpm --filter @hackos/api test
+
+      - name: Stop S3Mock
+        env:
+          CI_PROGRESS_LABEL: "Stop S3Mock"
+          CI_PROGRESS_REMAINING: "job cleanup"
+        if: always()
+        run: docker rm --force hackos-ci-s3mock || true
+
+  # The three summaries repeat the result of their shards under the names the rulesets still
+  # require. They can go when the rulesets require only `ci` (docs/ci-audit.md, finding 12).
   api-test-summary:
     name: API integration tests
-    needs: [changes, api-test, migration-upgrade]
+    needs: [changes, api-test]
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require every API shard and the migration upgrade check to pass
+      - name: Require every API shard to pass
         shell: bash
         env:
           SHARD_RESULT: ${{ needs.api-test.result }}
-          UPGRADE_RESULT: ${{ needs.migration-upgrade.result }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           SUITE_RELEVANT: ${{ needs.changes.outputs.api }}
         run: |
-          echo "All API shards finished: $SHARD_RESULT; migration upgrade: $UPGRADE_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
-          if [ "$SHARD_RESULT" = success ] && [ "$UPGRADE_RESULT" = success ]; then exit 0; fi
-          # No API-relevant path changed: both were skipped on purpose.
-          test "$SHARD_RESULT" = skipped && test "$UPGRADE_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
+          echo "All API shards finished: $SHARD_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
+          test "$SHARD_RESULT" = success && exit 0
+          # No API-relevant path changed: the shards were skipped on purpose.
+          test "$SHARD_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
 
   web-test:
     name: web unit shard ${{ matrix.shard }}/2
@@ -476,18 +445,16 @@ jobs:
   mobile-test:
     name: mobile unit tests
     needs: changes
-    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.mobile != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       CI: true
     steps:
       - name: Check out repository
-        if: needs.changes.outputs.mobile != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up workspace
-        if: needs.changes.outputs.mobile != 'false'
         uses: ./.github/actions/setup-node-pnpm
         with:
           filter: --filter @hackos/mobile...
@@ -496,7 +463,7 @@ jobs:
       # everything and saves it; pull requests read the newest copy and save none, because nothing
       # but the same pull request could read theirs.
       - name: Restore the compiled modules
-        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile != 'false'
+        if: github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jest
@@ -504,7 +471,6 @@ jobs:
           restore-keys: jest-${{ runner.os }}-
 
       - name: Run mobile unit tests
-        if: needs.changes.outputs.mobile != 'false'
         env:
           CI_PROGRESS_LABEL: "Run mobile unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
@@ -581,7 +547,8 @@ jobs:
 
   container-test:
     name: memory collector container runtime
-    if: github.event.pull_request.draft != true
+    needs: changes
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.collector != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -593,3 +560,27 @@ jobs:
           CI_PROGRESS_LABEL: "Verify real cgroup limits and collector privileges"
           CI_PROGRESS_REMAINING: "job cleanup"
         run: bash deploy/metrics/test-runtime.sh
+
+  # The one check a ruleset needs: it fails if any other job failed, was cancelled or was skipped
+  # without a reason (scripts/ci-gate.mjs).
+  ci:
+    # A draft reports another name, so the required check stays missing until the pull request is
+    # ready and tested; a skipped one would count as passed.
+    name: ${{ github.event.pull_request.draft && 'ci (draft)' || 'ci' }}
+    needs: [lint, typecheck, changes, api-test, web-test, browser-smoke, mobile-test, build, container-test]
+    # `always()` would hold back the run that replaces a cancelled one. A cancelled check does not pass.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: scripts
+
+      - name: Require every job to pass or to have a reason to be skipped
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
+        run: node scripts/ci-gate.mjs

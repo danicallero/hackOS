@@ -113,9 +113,8 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   base URL, alongside its own Postgres database and S3 bucket.
 - CI runs the eight API shards in four matrix jobs, two per runner, each job with its
   own services. `API_TEST_JOB=1` through `4` selects one pair; omitting it runs all
-  eight locally. The
-  migration upgrade check runs as its own job beside the shards; the `API integration tests` gate
-  requires every shard and that job to pass.
+  eight locally. The migration upgrade check runs in the first of those jobs, before
+  its tests.
 - Every API shard uses its own S3 bucket locally as well as in CI. Storage is
   checked/provisioned before suites launch with bounded requests; it is not
   silently skipped when unavailable. Failed runs wait for every shard before
@@ -178,10 +177,10 @@ The migration upgrade check starts from the target branch in a pull request, fro
 
 In a pull request, the `detect build-relevant changes` job in `ci.yml` passes the
 changed paths to `scripts/ci-changes.mjs`. Its table says what each path needs: the
-API shards, the web unit tests, the browser smoke, the mobile unit tests and each
-image. The first rule that matches decides, a path without a rule needs all of them,
-and a moved file counts at both ends. `lint`, `typecheck` and the container test
-always run.
+API shards, the web unit tests, the browser smoke, the mobile unit tests, each image
+and the memory collector's container test. The first rule that matches decides, a path
+without a rule needs all of them, and a moved file counts at both ends. `lint` and
+`typecheck` always run.
 
 A rule follows what a suite reads, not only its folder: API tests read `deploy/`, a
 mobile test reads the API's source, and each translation file belongs to the apps
@@ -189,11 +188,20 @@ that load it. `pnpm check:ci`, part of `pnpm lint`, checks one path of each kind
 also looks for the files of other workspaces that a suite names, and fails when the
 rule of one leaves that suite out: add it to the rule.
 
-The required status contexts always report: `API integration tests`, `web unit tests` and
-`browser critical-flow smoke` are aggregate jobs that accept skipped shards only when
-the classification succeeded and said the suite is irrelevant, and
-`mobile unit tests` starts every time but skips its steps. If the classification
-job itself fails, every suite runs.
+If the detection itself fails, every suite runs.
+
+## CI result
+
+The last job, `ci`, passes when every other job passed or was skipped for a reason
+that `scripts/ci-gate.mjs` knows: the detection said the change does not need it, the
+pull request is a draft, or the run follows a merge, where there is nothing to detect
+and `Build images` builds the images. GitHub counts a skipped check as passed, so this
+job is what notices one that should have run. In a draft it reports as `ci (draft)`,
+so a ruleset that requires `ci` waits for the complete run.
+
+The rulesets still require `lint`, `typecheck`, `API integration tests`, `web unit
+tests`, `mobile unit tests` and `browser critical-flow smoke`. Three jobs exist only to
+report those names for their shards; remove them when both rulesets require `ci` alone.
 
 ## CI progress logs
 
@@ -209,7 +217,7 @@ includes runner load and available memory on Linux so a quiet
 compiler or integration test is distinguishable from a finished command.
 Dependency installation uses the same heartbeat. Checkout and other action
 steps expose their own progress in the Actions timeline.
-The aggregate browser gate prints the completed shards' result directly.
+The jobs that only add up results print them directly.
 
 Keep each command's `CI_PROGRESS_LABEL` and `CI_PROGRESS_REMAINING` metadata
 aligned with the job's step order when changing the workflow. Remaining phases
