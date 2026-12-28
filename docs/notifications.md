@@ -180,11 +180,10 @@ Two background workers do the actual work:
   yet, and fans them out — the counterpart to the immediate fan-out that
   happens at create/update time when a row is already visible.
 
-`STATIC_CATEGORIES` (`service.ts`) lists the categories every user sees in
-their preferences matrix even with zero override rows; `queue` is the one
-mandatory (non-optional) category (H51). `helpdesk` (H64-H66 request,
-claim, release and cancel notices; in-app and push only) is operational like
-`queue.staff` and is not listed there, so it follows the defaults. Turning
+`OPTIONAL_CATEGORIES` (`packages/shared/src/notification-channels.ts`) is the one list
+of what a person can switch off, with the channels each is sent through: both clients
+draw their settings from it, and a shared test fails for a notice whose category is not
+in it. `helpdesk` is in-app and push only. `queue` is the one mandatory category (H51). Turning
 `queue.staff` on (preferences or onboarding) needs `queue:operate`,
 `queue:admin` or `judge:panel`. Each push checks it again, so a choice made with a
 role that is gone sends nothing: `queue:operate` and `queue:admin` hear about every

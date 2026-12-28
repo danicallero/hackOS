@@ -12,6 +12,8 @@ import { resolveScheduleText } from "@hackos/shared/localized-text";
 import {
   channelEnabled,
   emailLocked,
+  OPTIONAL_CATEGORIES,
+  OPTIONAL_CATEGORY_LIST,
   PROMOTIONAL_CATEGORY,
 } from "@hackos/shared/notification-channels";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -50,7 +52,6 @@ import {
   notificationsApi,
   type PreferenceOverride,
   type PreferencesResponse,
-  STATIC_CATEGORIES,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
@@ -69,6 +70,7 @@ function categoryLabelMap(t: Translate): Record<string, string> {
     announcements: t("announcements"),
     announcement: t("announcements"),
     application: t("categoryApplicationUpdates"),
+    project: t("notificationsProjectInvites"),
     schedule: t("categoryReminderChannels"),
   };
 }
@@ -443,15 +445,22 @@ export function PreferencesTab() {
     return prefs ? channelEnabled(prefs, category, channel) : true;
   }
 
-  const rows: { category: string; label: string; mandatory?: boolean }[] = [
+  const rows: {
+    category: string;
+    label: string;
+    channels: readonly NotificationChannel[];
+    mandatory?: boolean;
+  }[] = [
     ...prefs.mandatoryCategories.map((category) => ({
       category,
       label: categoryLabel(category, scheduleItems, t, language),
+      channels: prefs.channels,
       mandatory: true,
     })),
-    ...STATIC_CATEGORIES.map((category) => ({
+    ...OPTIONAL_CATEGORY_LIST.map((category) => ({
       category,
       label: categoryLabel(category, scheduleItems, t, language),
+      channels: OPTIONAL_CATEGORIES[category],
     })),
   ];
 
@@ -460,7 +469,7 @@ export function PreferencesTab() {
       <PageSection prominent title={t("notificationChannels")}>
         <div className="divide-y divide-border">
           {rows.map((row) => {
-            const enabledChannels = prefs.channels.filter((channel) =>
+            const enabledChannels = row.channels.filter((channel) =>
               enabledFor(row.category, channel),
             );
             const channelSummary =
@@ -469,8 +478,8 @@ export function PreferencesTab() {
                 : t("notificationsOff");
             // Queue notices keep in-app and push; only their email can change.
             const choosableChannels = row.mandatory
-              ? prefs.channels.filter((channel) => channel === "email")
-              : prefs.channels;
+              ? row.channels.filter((channel) => channel === "email")
+              : row.channels;
             return (
               <div
                 key={row.category}

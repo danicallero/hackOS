@@ -1,6 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
-  CHALLENGE_CATEGORY,
   EMAIL_OPT_IN_CATEGORIES,
   PROMOTIONAL_CATEGORY,
 } from "@hackos/shared/notification-channels";
@@ -294,15 +293,6 @@ interface PreferenceRow {
   channel: NotificationChannel;
   enabled: boolean;
 }
-
-/** H51: the per-activity opt-in rows are membership markers, not channel rows, so they stay out. */
-export const STATIC_CATEGORIES = [
-  "announcements",
-  "application",
-  "project",
-  CHALLENGE_CATEGORY,
-  REMINDER_CHANNEL_CATEGORY,
-];
 
 export async function getPreferences(
   db: Queryable,

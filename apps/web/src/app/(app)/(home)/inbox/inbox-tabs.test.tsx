@@ -26,7 +26,6 @@ vi.mock("@/hooks/use-live-query", () => ({
   }),
 }));
 vi.mock("@/lib/notifications", () => ({
-  STATIC_CATEGORIES: [],
   notificationsApi: {
     markInboxRead: inbox.markRead,
     markInboxUnread: inbox.markUnread,

@@ -1,5 +1,6 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { OPTIONAL_CATEGORIES } from "@hackos/shared/notification-channels";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -47,7 +48,7 @@ export type MeetingMode = "on_my_way" | "meet_at";
 export type RoutingOutcome = "matched" | "fallback" | "sponsor" | "none";
 
 export const HELPDESK_CATEGORY = "helpdesk";
-const CHANNELS: NotifyOptions["channels"] = ["in_app", "push"];
+const CHANNELS: NotifyOptions["channels"] = [...OPTIONAL_CATEGORIES.helpdesk];
 
 export interface HelpRequestView {
   id: number;

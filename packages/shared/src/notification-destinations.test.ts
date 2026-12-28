@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import email from "../locales/en/email.json";
+import { OPTIONAL_CATEGORIES, QUEUE_CATEGORY } from "./notification-channels";
 import { notificationDestination, notificationIds } from "./notification-destinations";
 
 describe("notificationIds (H50, H51)", () => {
@@ -92,6 +93,14 @@ describe("where each notice leads (H50, H51)", () => {
     expect([...new Set([...short, ...long])].sort()).toEqual(
       SENT.map(([template]) => template).sort(),
     );
+  });
+
+  it("sends nothing that the settings do not list (H51)", () => {
+    const ruled = [QUEUE_CATEGORY, "queue.staff"];
+    for (const [, category] of SENT) {
+      const [kind = category] = category.split(":");
+      expect([...Object.keys(OPTIONAL_CATEGORIES), ...ruled]).toContain(kind);
+    }
   });
 
   it("leads a challenge's alert to the challenge", () => {

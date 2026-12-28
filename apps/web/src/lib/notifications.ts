@@ -65,15 +65,6 @@ export interface PreferencesResponse {
   overrides: PreferenceOverride[];
 }
 
-/** Listed even with no override rows; mirrors STATIC_CATEGORIES in the API service (H51). */
-export const STATIC_CATEGORIES = [
-  "announcements",
-  "application",
-  "challenge",
-  "schedule",
-  "helpdesk",
-];
-
 export interface AuditRow extends AuditEntryFacts {
   id: number;
   actor_id: number | null;

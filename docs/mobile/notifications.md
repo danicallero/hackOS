@@ -56,8 +56,8 @@ bell, its large title on the page and only Back in a transparent bar, with no ba
 it at rest (iOS 26's own scroll edge, hidden until the page scrolls under Back, then soft) (its subpages too:
 activity reminders, one kind's reminders on that kind's own wash and symbol, and Live Activities).
 
-It lists each notification type, without icons, in two groups (The event: announcements,
-activity reminders, challenges; Judging: queue calls, teams entering rooms): its name, a one-line note of
+It lists each notification type, without icons, in two groups (The event: every category of
+`OPTIONAL_CATEGORIES`, the same as the web, with the channels it is sent through; Judging: queue calls, teams entering rooms): its name, a one-line note of
 what it sends only where the name leaves it unclear (queue calls, challenges, teams entering
 rooms), and at the row's end its channels (`components/channel-menu`) labelled with those on
 ("Inbox, Email, Push", or Off). Each type is a `MenuRow` (`components/native-ui.tsx`): the

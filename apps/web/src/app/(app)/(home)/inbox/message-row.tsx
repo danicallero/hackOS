@@ -47,10 +47,14 @@ export function MessageRow({
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
           <h2
-            className={cn("min-w-0 wrap-break-word", unread ? "type-subheading" : "type-row-title")}
+            className={cn(
+              "min-w-0 wrap-break-word",
+              unread ? "type-subheading pe-4" : "type-row-title",
+            )}
           >
             {subject}
-            {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
+            {/* It takes no width of its own, so it never wraps away from the last word. */}
+            {unread && <Dot className="ms-2 -me-4 inline-block size-2 align-middle" />}
           </h2>
           <time dateTime={item.created_at} className="shrink-0 type-meta tabular-nums">
             {formatEventDate(item.created_at, language, "dateTime")}
