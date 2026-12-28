@@ -48,9 +48,9 @@ object LiveUpdatePoster {
 
     val tag = TAG_PREFIX + content.id
     manager.notify(tag, notificationId(content.id), notification)
-    val endings =
-      if (path == Path.CARD) LiveUpdateCountdowns.endings(content, System.currentTimeMillis()) else emptyList()
-    LiveUpdateCountdowns.schedule(context, tag, notificationId(content.id), endings)
+    val ending =
+      if (path == Path.CARD) LiveUpdateCountdowns.ending(content, System.currentTimeMillis()) else null
+    LiveUpdateCountdowns.schedule(context, tag, notificationId(content.id), ending)
     if (Build.VERSION.SDK_INT >= BAKLAVA) {
       // The system sets FLAG_PROMOTED_ONGOING on the posted record.
       val posted = manager.activeNotifications.firstOrNull { it.tag == tag }?.notification
@@ -178,25 +178,15 @@ object LiveUpdatePoster {
     }
   }
 
-  /** The JS mapping already splits each stage into filled and gray parts, so colors must not be faded by progress. */
-  private fun progressStyle(context: Context, progress: LiveUpdateProgress): NotificationCompat.ProgressStyle {
-    val style = NotificationCompat.ProgressStyle()
-      .setStyledByProgress(false)
+  private fun progressStyle(context: Context, progress: LiveUpdateProgress): NotificationCompat.ProgressStyle =
+    NotificationCompat.ProgressStyle()
       .setProgressSegments(
-        progress.segments.filter { it.length > 0 }.map {
-          NotificationCompat.ProgressStyle.Segment(it.length).setColor(LiveUpdateArt.tone(context, it.tone))
-        },
+        listOf(NotificationCompat.ProgressStyle.Segment(100).setColor(LiveUpdateArt.tone(context, progress.tone))),
       )
-      .setProgress(progress.value)
-    progress.tracker?.let {
-      style.setProgressTrackerIcon(IconCompat.createWithBitmap(LiveUpdateArt.tracker(context, it, progress.trackerTone, 24f)))
-    }
-    progress.endGlyph?.let { style.setProgressEndIcon(IconCompat.createWithBitmap(LiveUpdateArt.glyph(context, it, 20f))) }
-    return style
-  }
+      .setProgress(progress.value.coerceIn(0, 100))
 
   fun dismiss(context: Context, id: String) {
-    LiveUpdateCountdowns.schedule(context, TAG_PREFIX + id, notificationId(id), emptyList())
+    LiveUpdateCountdowns.schedule(context, TAG_PREFIX + id, notificationId(id), null)
     manager(context).cancel(TAG_PREFIX + id, notificationId(id))
   }
 

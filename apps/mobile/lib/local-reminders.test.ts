@@ -33,7 +33,10 @@ jest.mock("./push", () => ({
   registerForPushNotifications: async () => undefined,
   getRegisteredPushToken: () => mockToken,
 }));
-jest.mock("./event-time", () => ({ formatEventTime: () => "10:00" }));
+jest.mock("./event-time", () => ({
+  formatEventTime: (_at: number, _locale: string, options: { weekday?: string }) =>
+    options.weekday ? "Saturday" : "10:00",
+}));
 
 import {
   clearLocalReminders,
@@ -126,7 +129,7 @@ describe("planLocalReminders (H51, H59)", () => {
 });
 
 describe("syncLocalReminders", () => {
-  const t = () => "Starts at 10:00";
+  const t = (_key: string, { day, time }: Record<string, string>) => `Starts ${day} at ${time}`;
   const userId = 7;
   beforeEach(() => {
     jest.spyOn(Date, "now").mockReturnValue(NOW);
@@ -151,7 +154,11 @@ describe("syncLocalReminders", () => {
     expect(mockCalls.schedule).toHaveLength(1);
     expect(mockCalls.schedule[0]).toMatchObject({
       identifier: `${LOCAL_REMINDER_PREFIX}1`,
-      content: { title: "Activity 1", data: { category: "schedule:1", localReminder: true } },
+      content: {
+        title: "Activity 1",
+        body: "Starts Saturday at 10:00",
+        data: { category: "schedule:1", localReminder: true },
+      },
     });
     expect(mockCalls.put).toEqual([
       {

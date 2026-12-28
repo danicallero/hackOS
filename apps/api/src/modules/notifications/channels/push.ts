@@ -1,6 +1,8 @@
 import { isLiveActivityPushCategory } from "@hackos/shared/live-activities";
+import { notificationIds } from "@hackos/shared/notification-destinations";
 import { config } from "../../../config.js";
 import { pool, type Queryable } from "../../../db/pool.js";
+import { excerpt } from "../../../lib/excerpt.js";
 import { QUEUE_CATEGORY, QUEUE_STAFF_CATEGORY } from "../service.js";
 import type { EmailPayload } from "../templates.js";
 import { normalizeLanguage, renderPushTemplate } from "../templates.js";
@@ -108,14 +110,25 @@ export async function postExpoPushMessages(
   return json.data ?? [];
 }
 
+/**
+ * H50: Expo refuses a push over 4 KB, and an announcement has no limit of its own. These leave room
+ * for the data with every letter an emoji; the inbox keeps the whole text.
+ */
+const PUSH_TITLE_CHARACTERS = 120;
+const PUSH_BODY_CHARACTERS = 400;
+
+const fitted = (text: string, characters: number) =>
+  [...text].length > characters ? excerpt(text, characters) : text;
+
 function buildMessages(
   rows: PushTokenRow[],
   rendered: { title: string; body: string },
   payload: EmailPayload,
   category: string | undefined,
 ): ExpoPushMessage[] {
-  // The mobile app routes a tap and refetches from these without guessing from the vars shape.
-  const data = { ...(payload.vars ?? {}), category, template: payload.template };
+  // H51: push data goes through Expo, Apple and Google, and an acceptance's vars hold the links that
+  // confirm or give up a spot.
+  const data = { ...notificationIds(payload), category, template: payload.template };
   const timeSensitive =
     category === QUEUE_CATEGORY || category === QUEUE_STAFF_CATEGORY
       ? {
@@ -126,8 +139,8 @@ function buildMessages(
       : {};
   return rows.map(({ token }) => ({
     to: token,
-    title: rendered.title,
-    body: rendered.body,
+    title: fitted(rendered.title, PUSH_TITLE_CHARACTERS),
+    body: fitted(rendered.body, PUSH_BODY_CHARACTERS),
     data,
     channelId: "default",
     ...timeSensitive,

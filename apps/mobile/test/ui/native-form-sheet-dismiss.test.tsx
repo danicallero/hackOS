@@ -98,6 +98,32 @@ describe("creator route dismissal", () => {
   });
 });
 
+describe("a route taken away without `beforeRemove`, as a link does (H55)", () => {
+  it.each([false, true])("tells the opener once that it closed, with dirty=%s", async (dirty) => {
+    mockPush.mockClear();
+    const onClose = jest.fn();
+    await render(<NativeFormSheet content={null} dirty={dirty} onClose={onClose} />);
+    const [target] = mockPush.mock.calls[0] as [{ params: { id: string } }];
+    mockParams.id = target.params.id;
+    const route = await render(<NativeFormSheetScreen />);
+    expect(onClose).not.toHaveBeenCalled();
+    await route.unmount();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing to an opener that is gone", async () => {
+    mockPush.mockClear();
+    const onClose = jest.fn();
+    const opener = await render(<NativeFormSheet content={null} onClose={onClose} />);
+    const [target] = mockPush.mock.calls[0] as [{ params: { id: string } }];
+    mockParams.id = target.params.id;
+    const route = await render(<NativeFormSheetScreen />);
+    await opener.unmount();
+    await route.unmount();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 function DismissControl() {
   const dismiss = useSheetDismiss();
   return (

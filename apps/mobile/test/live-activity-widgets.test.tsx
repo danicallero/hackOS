@@ -18,14 +18,15 @@ import {
   deadlineLiveLabels,
   type QueueLiveProps,
   queueLiveLabels,
+  queueWaitText,
 } from "@hackos/shared/live-activities";
 import type { LiveActivityEnvironment } from "expo-widgets";
 import * as AccreditationWidget from "@/widgets/accreditation-activity";
 import * as AttendeeWidget from "@/widgets/attendee-activity";
 import * as DeadlineWidget from "@/widgets/deadline-activity";
-import { liveActivityKit } from "@/widgets/live-activity-kit";
 import * as QueueWidget from "@/widgets/queue-activity";
 import * as StaffWidget from "@/widgets/staff-activity";
+import { queueProps as queue } from "./live-activity-samples";
 
 type Layout<P> = (props: P, environment: LiveActivityEnvironment) => Record<string, unknown>;
 
@@ -90,24 +91,8 @@ const SLOTS = [
   "expandedBottom",
 ];
 
-function queue(overrides: Partial<QueueLiveProps> = {}): QueueLiveProps {
-  return {
-    v: 1,
-    kind: "queue",
-    phase: "waiting",
-    entryId: 3,
-    challengeTitle: "Open data",
-    position: 4,
-    etaMinutes: 12,
-    roomName: null,
-    roomLocation: null,
-    otherQueues: 0,
-    url: "hackos://queue",
-    labels: queueLiveLabels("en", 0),
-    updatedAt: "2026-02-20T10:00:00.000Z",
-    ...overrides,
-  };
-}
+const TIME_ZONE = "Europe/Madrid";
+const LUNCH = { startsAt: "2026-02-20T12:00:00.000Z", endsAt: "2026-02-20T13:30:00.000Z" };
 
 function activity(overrides: Partial<ActivityLiveProps> = {}): ActivityLiveProps {
   return {
@@ -118,12 +103,15 @@ function activity(overrides: Partial<ActivityLiveProps> = {}): ActivityLiveProps
     name: "Lunch",
     category: "meal",
     location: null,
-    startsAt: "2026-02-20T12:00:00.000Z",
-    endsAt: "2026-02-20T13:30:00.000Z",
+    ...LUNCH,
     scanned: 0,
     scanUrl: "hackos://scan?activity=12",
     url: "hackos://scan?activity=12",
-    labels: activityLiveLabels("en"),
+    labels: activityLiveLabels(
+      "en",
+      { startsAt: LUNCH.startsAt, accredited: overrides.accredited ?? null },
+      TIME_ZONE,
+    ),
     updatedAt: "2026-02-20T11:40:00.000Z",
     ...overrides,
   };
@@ -131,7 +119,9 @@ function activity(overrides: Partial<ActivityLiveProps> = {}): ActivityLiveProps
 
 function texts(node: unknown): string[] {
   if (node === null || node === undefined || typeof node === "boolean") return [];
-  if (typeof node === "string" || typeof node === "number") return [String(node)];
+  // The thin space before a unit is the shared `duration.test.ts`'s.
+  if (typeof node === "string" || typeof node === "number")
+    return [String(node).replaceAll("\u2006", " ")];
   if (Array.isArray(node)) return node.flatMap(texts);
   const props = (node as { props?: { children?: unknown } }).props;
   return props ? texts(props.children) : [];
@@ -153,265 +143,6 @@ function timerBounds(node: Node | undefined): { lower: string; upper: string } {
   return { lower: interval.lower.toISOString(), upper: interval.upper.toISOString() };
 }
 
-// H38: the stage track is three units, split 2:1.
-function trackFill(layout: Record<string, unknown>): number[] {
-  return nodes(layout.banner, "ProgressView").map((bar) => bar.props?.value as number);
-}
-
-describe("Live Activity layouts (#966)", () => {
-  it.each([
-    queue(),
-    queue({ position: null, etaMinutes: null }),
-    queue({ phase: "called", position: null, etaMinutes: null, roomName: "Room B" }),
-    queue({ phase: "called", position: null, etaMinutes: null, roomName: null }),
-    queue({ phase: "in_room", position: null, etaMinutes: null, roomName: "Room B" }),
-    queue({ position: 4, queueTotal: 9, calledAt: null }),
-    queue({
-      phase: "called",
-      position: null,
-      etaMinutes: null,
-      roomName: "A very long room name that must truncate",
-      calledAt: "not a date",
-    }),
-    queue({ position: Number.NaN, etaMinutes: Number.POSITIVE_INFINITY }),
-  ])("builds every queue presentation (%#)", (props) => {
-    const layout = QueueActivityLayout(props, environment);
-    expect(Object.keys(layout).sort()).toEqual([...SLOTS].sort());
-  });
-
-  it("never shows an empty compact presentation when the room is unknown", () => {
-    const layout = QueueActivityLayout(
-      queue({
-        phase: "called",
-        position: null,
-        etaMinutes: null,
-        roomName: null,
-        calledAt: "2026-02-20T10:00:00.000Z",
-      }),
-      environment,
-    );
-    expect(timerBounds(nodes(layout.compactTrailing, "Text")[0]).lower).toBe(
-      "2026-02-20T10:00:00.000Z",
-    );
-    expect(nodes(layout.minimal, "Image")).toHaveLength(1);
-  });
-
-  it.each([
-    // Waiting: (total - position + 1) / (total + 1) of the first segment,
-    // split over its two units.
-    [{ position: 1, queueTotal: 10 }, [1, 9 / 11, 0]],
-    [{ position: 5, queueTotal: 10 }, [1, 1 / 11, 0]],
-    [{ position: 10, queueTotal: 10 }, [2 / 11, 0, 0]],
-    // Older server, or a position outside the total: the stage only.
-    [{ position: 4, queueTotal: null }, [0, 0, 0]],
-    [{ position: 4 }, [0, 0, 0]],
-    [{ position: 12, queueTotal: 9 }, [0, 0, 0]],
-    [{ position: 4, queueTotal: 0 }, [0, 0, 0]],
-  ] as const)("fills the queue track from the queue size (%o)", (overrides, expected) => {
-    const fill = trackFill(QueueActivityLayout(queue(overrides), environment));
-    expect(fill).toHaveLength(3);
-    for (const [index, value] of fill.entries()) expect(value).toBeCloseTo(expected[index]!, 5);
-  });
-
-  const called = { phase: "called", position: null, etaMinutes: null, roomName: "Room B" } as const;
-
-  it.each([
-    // Called: 2 / (calledAhead + 3) of the second segment.
-    [0, 2 / 3],
-    [1, 1 / 2],
-    [3, 1 / 3],
-    [undefined, 0],
-  ])("fills the called segment from the teams called ahead (%p)", (calledAhead, expected) => {
-    const fill = trackFill(QueueActivityLayout(queue({ ...called, calledAhead }), environment));
-    expect(fill.slice(0, 2)).toEqual([1, 1]);
-    expect(fill[2]).toBeCloseTo(expected, 5);
-  });
-
-  it("completes the track once in the room", () => {
-    const inRoom = queue({ ...called, phase: "in_room", calledAhead: 2 });
-    expect(trackFill(QueueActivityLayout(inRoom, environment))).toEqual([1, 1, 1]);
-  });
-
-  it("labels each track node only when the stage names arrive", () => {
-    const withNames = texts(QueueActivityLayout(queue(), environment).banner);
-    expect(withNames).toEqual(expect.arrayContaining(["In line", "Called", "In room"]));
-  });
-
-  it("shows the server's placeholder for an unknown ETA, never a dash", () => {
-    const layout = QueueActivityLayout(queue({ etaMinutes: null }), environment);
-    expect(texts(layout.banner)).toContain("Estimating…");
-    expect(texts(layout.expandedTrailing)).toContain("Estimating…");
-    expect(texts(layout.banner)).not.toContain("–");
-  });
-
-  it("says that a team is next in words, and in minutes with an older server", () => {
-    const next = QueueActivityLayout(queue({ position: 1, etaMinutes: 0 }), environment);
-    for (const slot of ["banner", "expandedTrailing"]) {
-      expect(texts(next[slot])).toContain("Very soon");
-      expect(texts(next[slot])).not.toContain("~1 min");
-    }
-    const { soon: _soon, ...older } = queueLiveLabels("en", 0);
-    const before = QueueActivityLayout(queue({ etaMinutes: 0, labels: older }), environment);
-    expect(texts(before.banner)).toContain("~1 min");
-  });
-
-  it("omits post-v1 elements instead of inventing copy when an older server sends v1 labels", () => {
-    const {
-      called: _called,
-      estimating: _estimating,
-      soon: _soon,
-      stageInLine: _inLine,
-      stageCalled: _stageCalled,
-      stageInRoom: _inRoom,
-      ...v1Labels
-    } = queueLiveLabels("es", 0);
-    const waiting = QueueActivityLayout(queue({ etaMinutes: null, labels: v1Labels }), environment);
-    const shown = SLOTS.flatMap((slot) => texts(waiting[slot]));
-    expect(shown.join(" ")).not.toMatch(/Estimating|Calculando|In line|Called|En cola/);
-    expect(shown).toContain("#4");
-
-    const called = QueueActivityLayout(
-      queue({
-        phase: "called",
-        position: null,
-        etaMinutes: null,
-        roomName: "Sala B",
-        calledAt: "2026-02-20T10:00:00.000Z",
-        labels: v1Labels,
-      }),
-      environment,
-    );
-    expect(SLOTS.flatMap((slot) => texts(called[slot])).join(" ")).not.toMatch(/Called|Llamados/);
-  });
-
-  it.each([
-    activity(),
-    activity({ phase: "live", scanned: 37, location: "Cafeteria" }),
-    activity({ updatedAt: "not a date" }),
-    activity({ phase: "live", scanned: 142, accredited: 180, location: "Cafeteria" }),
-    activity({ phase: "live", scanned: 3, accredited: 0 }),
-    activity({ phase: "live", scanned: 5, endsAt: "not a date" }),
-    activity({
-      phase: "live",
-      scanned: 5,
-      labels: { startsIn: "Empieza en", scanned: "Escaneados", scan: "Escanear" },
-    }),
-  ])("builds every staff presentation (%#)", (props) => {
-    const layout = StaffActivityLayout(props, environment);
-    expect(Object.keys(layout).sort()).toEqual([...SLOTS].sort());
-  });
-
-  it("shows scanned out of accredited, with the share as the ring and the bar", () => {
-    const layout = StaffActivityLayout(
-      activity({ phase: "live", scanned: 42, accredited: 180 }),
-      environment,
-    );
-    expect(texts(layout.compactTrailing)).toEqual(["42", "/180"]);
-    expect(nodes(layout.minimal, "Gauge")[0]?.props?.value).toBeCloseTo(42 / 180, 5);
-    expect(texts(layout.expandedTrailing)).toEqual(["Scanned", "42", "/180"]);
-    expect(texts(layout.banner)).toEqual(expect.arrayContaining(["Scanned", "42", "/180"]));
-    expect(nodes(layout.banner, "ProgressView")[0]?.props?.value).toBeCloseTo(42 / 180, 5);
-    expect(texts(layout.bannerSmall)).toEqual(expect.arrayContaining(["42", "/180"]));
-
-    // More scans than accredited people (a badge removed later) fills the ring.
-    const over = StaffActivityLayout(
-      activity({ phase: "live", scanned: 200, accredited: 180 }),
-      environment,
-    );
-    expect(nodes(over.minimal, "Gauge")[0]?.props?.value).toBe(1);
-
-    // #1171: four digits fit neither the compact slot nor the region beside the camera.
-    const large = StaffActivityLayout(
-      activity({ phase: "live", scanned: 1142, accredited: 1380 }),
-      environment,
-    );
-    expect(texts(large.compactTrailing)).toEqual(["1142"]);
-    expect(texts(large.expandedTrailing)).toEqual(["Scanned", "1142"]);
-    expect(texts(large.banner)).toEqual(expect.arrayContaining(["1142", "/1380"]));
-  });
-
-  it("shows Live in the island without a denominator, the count in the stats", () => {
-    for (const accredited of [undefined, null, 0]) {
-      const layout = StaffActivityLayout(
-        activity({ phase: "live", scanned: 37, accredited }),
-        environment,
-      );
-      expect(texts(layout.compactTrailing)).toEqual(["Live"]);
-      expect(nodes(layout.minimal, "Gauge")).toHaveLength(0);
-      expect(nodes(layout.minimal, "Image").map((image) => image.props?.systemName)).toEqual([
-        "fork.knife",
-        "circle.fill",
-      ]);
-      expect(texts(layout.expandedTrailing)).toEqual(["Scanned", "37"]);
-    }
-    // Compatibility with a server that sends no `live` label.
-    const { live: _live, ...older } = activityLiveLabels("en");
-    const bare = StaffActivityLayout(
-      activity({ phase: "live", scanned: 37, labels: older }),
-      environment,
-    );
-    expect(texts(bare.compactTrailing)).toEqual(["37"]);
-    expect(texts(bare.minimal)).toEqual(["37"]);
-  });
-
-  it("turns live at the start without a push: stale upcoming reads as live (H25)", () => {
-    const stale = { ...environment, isStale: true } as LiveActivityEnvironment;
-    const layout = StaffActivityLayout(activity({ scanned: 0, accredited: null }), stale);
-    expect(texts(layout.compactTrailing)).toEqual(["Live"]);
-    expect(nodes(layout.compactTrailing, "Text")[0]?.props?.timerInterval).toBeUndefined();
-    expect(texts(layout.banner)).toEqual(expect.arrayContaining(["Live", "Ends in", "Scanned"]));
-    expect(allTexts(layout)).not.toContain("Starts in");
-    expect(nodes(layout.banner, "Link")).toHaveLength(1);
-    const [ends] = nodes(layout.banner, "Text").filter((text) => text.props?.timerInterval);
-    expect((ends?.props?.timerInterval as { upper: Date }).upper).toEqual(
-      new Date("2026-02-20T13:30:00.000Z"),
-    );
-    expect(ends?.props?.compactCountdown).toBe("full");
-    const counted = StaffActivityLayout(
-      activity({ phase: "live", scanned: 42, accredited: 180 }),
-      stale,
-    );
-    expect(texts(counted.compactTrailing)).toEqual(["42", "/180"]);
-    expect(texts(counted.banner)).toEqual(expect.arrayContaining(["Live", "Ends in"]));
-  });
-
-  it("keeps the countdown while upcoming, whatever the counts", () => {
-    const layout = StaffActivityLayout(activity({ scanned: 0, accredited: 180 }), environment);
-    expect(timerBounds(nodes(layout.compactTrailing, "Text")[0]).upper).toBe(
-      "2026-02-20T12:00:00.000Z",
-    );
-    expect(nodes(layout.minimal, "Gauge")).toHaveLength(0);
-  });
-
-  it("offers the single Scan action only while live", () => {
-    const upcoming = StaffActivityLayout(activity(), environment);
-    expect(SLOTS.flatMap((slot) => nodes(upcoming[slot], "Link"))).toHaveLength(0);
-    const live = StaffActivityLayout(activity({ phase: "live", scanned: 3 }), environment);
-    expect(nodes(live.banner, "Link")).toHaveLength(1);
-    expect(nodes(live.bannerSmall, "Link")).toHaveLength(0);
-    expect(timerBounds(nodes(live.banner, "ProgressView")[0])).toEqual({
-      lower: "2026-02-20T12:00:00.000Z",
-      upper: "2026-02-20T13:30:00.000Z",
-    });
-  });
-
-  it("degrades a future props version to its title instead of reading unknown fields", () => {
-    const future = {
-      v: 2,
-      kind: "queue",
-      challengeTitle: "Open data",
-    } as unknown as QueueLiveProps;
-    const queueLayout = QueueActivityLayout(future, environment);
-    expect(texts(queueLayout.banner)).toEqual(["Open data"]);
-
-    const futureStaff = { v: 2, kind: "activity", name: "Lunch" } as unknown as ActivityLiveProps;
-    const staffLayout = StaffActivityLayout(futureStaff, environment);
-    expect(texts(staffLayout.banner)).toEqual(["Lunch"]);
-  });
-});
-
-// ── H59, H19, H22 ──
-
 const NOW = Date.parse("2026-02-20T12:00:00.000Z");
 
 function attendee(overrides: Partial<AttendeeActivityLiveProps> = {}): AttendeeActivityLiveProps {
@@ -422,11 +153,11 @@ function attendee(overrides: Partial<AttendeeActivityLiveProps> = {}): AttendeeA
     scheduleId: 21,
     name: "Rust workshop",
     category: "workshop",
-    location: "Room A2",
+    location: "A2.1",
     startsAt: "2026-02-20T12:10:00.000Z",
     endsAt: "2026-02-20T13:10:00.000Z",
     url: "hackos://schedule/21",
-    labels: attendeeActivityLiveLabels("en"),
+    labels: attendeeActivityLiveLabels("en", "2026-02-20T12:10:00.000Z", TIME_ZONE),
     updatedAt: "2026-02-20T12:00:00.000Z",
     ...overrides,
   };
@@ -460,7 +191,7 @@ function accreditation(overrides: Partial<AccreditationLiveProps> = {}): Accredi
     endsAt: "2026-02-20T13:00:00.000Z",
     scanUrl: "hackos://scan",
     url: "hackos://scan",
-    labels: accreditationLiveLabels("en"),
+    labels: accreditationLiveLabels("en", overrides.eligible ?? 600),
     updatedAt: "2026-02-20T12:00:00.000Z",
     ...overrides,
   };
@@ -484,689 +215,612 @@ function colors(node: unknown): string[] {
   return [...own, ...image, ...colors(current.props?.children)];
 }
 
-describe("New Live Activity kinds (#966)", () => {
-  beforeEach(() => {
-    jest.useFakeTimers({ now: NOW });
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-  });
+type Modifier = { modifier: string; args: unknown[] };
+const modifiersOf = (node: unknown) =>
+  ((node as Node | undefined)?.props?.modifiers as Modifier[] | undefined) ?? [];
+const modifier = (node: unknown, name: string) =>
+  modifiersOf(node).find((m) => m.modifier === name)?.args[0];
+const symbols = (node: unknown) => nodes(node, "Image").map((image) => image.props?.systemName);
+const timers = (node: unknown) =>
+  nodes(node, "Text").filter((text) => text.props?.timerInterval) as Node[];
+const reduced = { colorScheme: "dark", isLuminanceReduced: true } as LiveActivityEnvironment;
+const stale = { ...environment, isStale: true } as LiveActivityEnvironment;
 
-  it.each([
-    ["attendee", AttendeeActivityLayout, attendee()],
-    [
-      "attendee live",
-      AttendeeActivityLayout,
-      attendee({ phase: "live", startsAt: "2026-02-20T11:40:00.000Z" }),
-    ],
-    ["attendee no place", AttendeeActivityLayout, attendee({ location: null, updatedAt: "bad" })],
-    ["attendee bad dates", AttendeeActivityLayout, attendee({ phase: "live", endsAt: "bad" })],
-    ["deadline open", DeadlineActivityLayout, deadline()],
-    ["deadline unknown", DeadlineActivityLayout, deadline({ submission: null, projectName: null })],
-    ["deadline no start", DeadlineActivityLayout, deadline({ startsAt: null })],
-    ["deadline closing", DeadlineActivityLayout, deadline({ phase: "closing" })],
-    [
-      "deadline submitted",
-      DeadlineActivityLayout,
-      deadline({ phase: "submitted", submission: "submitted" }),
-    ],
-    ["accreditation", AccreditationActivityLayout, accreditation()],
-    [
-      "accreditation no estimate",
-      AccreditationActivityLayout,
-      accreditation({ inside: null, eligible: 0 }),
-    ],
-  ] as [
-    string,
-    Layout<never>,
-    unknown,
-  ][])("builds every presentation: %s", (_name, layout, props) => {
-    const built = layout(props as never, environment);
-    expect(Object.keys(built).sort()).toEqual([...SLOTS].sort());
-  });
+const CALLED = {
+  phase: "called",
+  position: null,
+  etaMinutes: null,
+  roomName: "Room B",
+  roomLocation: "Floor 1",
+  calledAt: "2026-02-20T11:58:00.000Z",
+} as const;
+const IN_ROOM = { ...CALLED, phase: "in_room", calledAt: null } as const;
 
-  describe("attendee activity (H59)", () => {
-    it("counts down to the start, then shows Live with an elapsed-time bar", () => {
-      const upcoming = AttendeeActivityLayout(attendee(), environment);
-      expect(texts(upcoming.banner)).toEqual(
-        expect.arrayContaining(["Starts in", "Rust workshop"]),
-      );
-      expect(nodes(upcoming.banner, "ProgressView")).toHaveLength(0);
-      const [countdown] = nodes(upcoming.compactLeading, "Text");
-      expect((countdown?.props?.timerInterval as { upper: Date }).upper).toEqual(
-        new Date("2026-02-20T12:10:00.000Z"),
-      );
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
 
-      const live = AttendeeActivityLayout(
-        attendee({ phase: "live", startsAt: "2026-02-20T11:40:00.000Z" }),
-        environment,
-      );
-      expect(texts(live.banner)).toEqual(expect.arrayContaining(["Live", "Ends in"]));
-      expect(timerBounds(nodes(live.banner, "ProgressView")[0])).toEqual({
-        lower: "2026-02-20T11:40:00.000Z",
-        upper: "2026-02-20T13:10:00.000Z",
-      });
-      expect(texts(live.compactLeading)).toEqual(["Live"]);
-      expect(nodes(live.minimal, "Image").map((image) => image.props?.systemName)).toEqual([
-        "wrench.and.screwdriver",
-        "circle.fill",
+describe("queue (H38)", () => {
+  it("says how many teams are ahead, about how long, and draws one bar", () => {
+    const layout = QueueActivityLayout(queue({ queueTotal: 9, otherQueues: 2 }), environment);
+    for (const slot of ["banner", "expandedBottom"]) {
+      expect(texts(layout[slot])).toEqual([
+        "Open data",
+        "and 2 more queues",
+        "3 teams ahead of you",
+        "About",
+        "12 min",
       ]);
-    });
-
-    it.each([
-      ["live", attendee({ phase: "live", startsAt: "2026-02-20T11:40:00.000Z" }), environment],
-      // At the start iOS re-renders the upcoming state as stale: live without a push.
-      ["stale upcoming", attendee(), { ...environment, isStale: true } as LiveActivityEnvironment],
-    ] as const)("%s: Live in the island, Ends in on the expanded and Lock Screen", (_name, props, env) => {
-      const layout = AttendeeActivityLayout(props, env);
-      expect(texts(layout.compactLeading)).toEqual(["Live"]);
-      expect(allTexts(layout)).not.toContain("Starts in");
-      for (const slot of ["expandedLeading", "banner"]) {
-        expect(texts(layout[slot])).toContain("Ends in");
-        const [timer] = nodes(layout[slot], "Text").filter((text) => text.props?.timerInterval);
-        expect((timer?.props?.timerInterval as { upper: Date }).upper).toEqual(
-          new Date("2026-02-20T13:10:00.000Z"),
-        );
-        expect(timer?.props?.compactCountdown).toBe("full");
-      }
-      expect(texts(layout.banner)).toContain("Live");
-      expect(texts(layout.expandedBottom)).toContain("Live");
-      expect(timerBounds(nodes(layout.banner, "ProgressView")[0])).toEqual({
-        lower: props.startsAt,
-        upper: "2026-02-20T13:10:00.000Z",
-      });
-    });
-
-    it("keeps the countdown to the start while upcoming and not stale", () => {
-      const layout = AttendeeActivityLayout(attendee(), { ...environment, isStale: false });
-      expect(allTexts(layout)).not.toContain("Live");
-      expect(texts(layout.expandedLeading)).toContain("Starts in");
-      expect(nodes(layout.minimal, "Text")).toHaveLength(0);
-      expect(nodes(layout.minimal, "Image")).toHaveLength(1);
-    });
-
-    it("falls back to Now from a server without the live label", () => {
-      const { live: _live, ...older } = attendeeActivityLiveLabels("en");
-      const layout = AttendeeActivityLayout(
-        attendee({ phase: "live", labels: older as AttendeeActivityLiveProps["labels"] }),
-        environment,
-      );
-      expect(texts(layout.compactLeading)).toEqual(["Now"]);
-    });
-
-    it("has no buttons on any presentation", () => {
-      const live = AttendeeActivityLayout(attendee({ phase: "live" }), environment);
-      expect(SLOTS.flatMap((slot) => nodes(live[slot], "Link"))).toHaveLength(0);
-    });
-
-    it("omits the labels a payload lacks instead of inventing copy", () => {
-      const live = AttendeeActivityLayout(
-        attendee({
-          phase: "live",
-          labels: { startsIn: "", now: "", endsIn: "" } as AttendeeActivityLiveProps["labels"],
-        }),
-        environment,
-      );
-      expect(allTexts(live).join(" ")).not.toMatch(/Now|Ends in|Starts in/);
-      expect(allTexts(live)).toContain("Rust workshop");
-    });
-  });
-
-  describe("submission deadline (H19)", () => {
-    it("shows a known draft as not submitted and an unknown status not at all", () => {
-      const draft = DeadlineActivityLayout(deadline(), environment);
-      expect(texts(draft.banner)).toEqual(
-        expect.arrayContaining(["Submissions close", "Closes in", "Not submitted"]),
-      );
-      for (const slot of ["banner", "expandedBottom", "bannerSmall"]) {
-        expect(texts(draft[slot])).not.toContain("Tidewatch");
-      }
-      expect(timerBounds(nodes(draft.banner, "ProgressView")[0])).toEqual({
-        lower: "2026-02-19T00:00:00.000Z",
-        upper: "2026-02-20T14:00:00.000Z",
-      });
-
-      const unknown = DeadlineActivityLayout(
-        deadline({ submission: null, projectName: null }),
-        environment,
-      );
-      expect(allTexts(unknown).join(" ")).not.toMatch(/Not submitted|Submitted/);
-    });
-
-    it("turns red while closing and calm green once submitted", () => {
-      const closing = DeadlineActivityLayout(deadline({ phase: "closing" }), environment);
-      expect(colors(closing.compactTrailing)).toContain("#FF453A");
-      expect(texts(closing.bannerSmall)).toContain("Not submitted");
-
-      const submitted = DeadlineActivityLayout(
-        deadline({ phase: "submitted", submission: "submitted" }),
-        environment,
-      );
-      expect(colors(submitted.compactTrailing)).toContain("#30D158");
-      expect(texts(submitted.banner)).toEqual(expect.arrayContaining(["Submitted", "Closes in"]));
-      expect(texts(submitted.bannerSmall)).toContain("Submitted");
-      expect(nodes(submitted.banner, "ProgressView")).toHaveLength(1);
-      expect(nodes(submitted.expandedBottom, "ProgressView")).toHaveLength(1);
-    });
-
-    it("works without a window start (no bar, minimal still identifies the phase)", () => {
-      const layout = DeadlineActivityLayout(deadline({ startsAt: null }), environment);
-      expect(nodes(layout.banner, "ProgressView")).toHaveLength(0);
-      expect(nodes(layout.minimal, "Text")).toHaveLength(0);
-      expect(nodes(layout.minimal, "Image")[0]?.props?.systemName).toBe("hourglass");
-
-      const submitted = DeadlineActivityLayout(
-        deadline({ phase: "submitted", submission: "submitted" }),
-        environment,
-      );
-      expect(nodes(submitted.minimal, "Text")).toHaveLength(0);
-      expect(nodes(submitted.minimal, "Image")).toHaveLength(1);
-    });
-  });
-
-  describe("accreditation desk (H22)", () => {
-    it("leads with accredited of eligible, a bar of that share and recent arrivals", () => {
-      const layout = AccreditationActivityLayout(accreditation(), environment);
-      expect(texts(layout.banner)).toEqual(
-        expect.arrayContaining([
-          "Accredited",
-          "412",
-          "/600",
-          "Last 10 min",
-          "+23",
-          "Inside",
-          "380",
-        ]),
-      );
-      expect(nodes(layout.banner, "ProgressView")[0]?.props?.value).toBeCloseTo(412 / 600, 5);
-      expect(nodes(layout.minimal, "Gauge")[0]?.props?.value).toBeCloseTo(412 / 600, 5);
-      expect(texts(layout.compactTrailing)).toEqual(["412"]);
-    });
-
-    it("offers the single Scan action, never on the watch", () => {
-      const layout = AccreditationActivityLayout(accreditation(), environment);
-      expect(nodes(layout.banner, "Link")).toHaveLength(1);
-      expect(nodes(layout.expandedLeading, "Link")).toHaveLength(1);
-      expect(nodes(layout.bannerSmall, "Link")).toHaveLength(0);
-      expect(nodes(layout.banner, "Link")[0]?.props?.destination).toBe("hackos://scan");
-    });
-
-    it("drops the inside estimate and the ring when they are unknown", () => {
-      const layout = AccreditationActivityLayout(
-        accreditation({ inside: null, eligible: 0 }),
-        environment,
-      );
-      expect(texts(layout.banner)).not.toContain("Inside");
-      expect(nodes(layout.minimal, "Gauge")).toHaveLength(0);
-      expect(nodes(layout.banner, "ProgressView")).toHaveLength(0);
-    });
-  });
-
-  describe("countdowns that fit the Dynamic Island", () => {
-    const states: [string, Record<string, unknown>][] = [
-      ["staff upcoming", StaffActivityLayout(activity(), environment)],
-      [
-        "staff live",
-        StaffActivityLayout(activity({ phase: "live", accredited: 180 }), environment),
-      ],
-      ["attendee upcoming", AttendeeActivityLayout(attendee(), environment)],
-      [
-        "attendee live",
-        AttendeeActivityLayout(
-          attendee({ phase: "live", startsAt: "2026-02-20T11:40:00.000Z" }),
-          environment,
-        ),
-      ],
-      ["deadline open", DeadlineActivityLayout(deadline(), environment)],
-      [
-        "deadline submitted",
-        DeadlineActivityLayout(
-          deadline({ phase: "submitted", submission: "submitted" }),
-          environment,
-        ),
-      ],
-    ];
-
-    function countdowns(layout: Record<string, unknown>): [string, Node][] {
-      return SLOTS.flatMap((slot) =>
-        nodes(layout[slot], "Text")
-          .filter((text) => text.props?.timerInterval && text.props?.countsDown !== false)
-          .map((text): [string, Node] => [slot, text]),
-      );
+      expect(nodes(layout[slot], "ProgressView")).toHaveLength(1);
     }
-
-    it.each(states)("%s: every countdown uses the native unit renderer", (name, layout) => {
-      expect(
-        nodes(layout.minimal, "Text").filter((text) => text.props?.timerInterval),
-      ).toHaveLength(0);
-      const found = countdowns(layout);
-      expect(found.length).toBeGreaterThan(0);
-      for (const [slot, text] of found) {
-        // Every form name follows the same native precision policy.
-        const compact =
-          name.startsWith("attendee") || name.startsWith("deadline")
-            ? "compactLeading"
-            : "compactTrailing";
-        const expected = slot === compact ? ["short"] : ["full", "long"];
-        expect(expected).toContain(text.props?.compactCountdown);
-        expect(typeof text.props?.compactCountdownSize).toBe("number");
-        const modifiers = (text.props?.modifiers as { modifier: string }[]).map((m) => m.modifier);
-        expect(modifiers).toEqual(expect.arrayContaining(["lineLimit", "minimumScaleFactor"]));
-      }
-    });
-
-    it("routes expanded and Lock Screen heroes through the native timer", () => {
-      const layout = DeadlineActivityLayout(deadline(), environment);
-      for (const slot of ["expandedLeading", "banner"]) {
-        const forms = nodes(layout[slot], "Text").map((text) => text.props?.compactCountdown);
-        expect(forms).toContain("long");
-      }
-    });
-
-    it("keeps compact timers at 12 pt and minimal symbols legible", () => {
-      const layout = DeadlineActivityLayout(deadline(), environment);
-      const size = (slot: string) => nodes(layout[slot], "Text")[0]?.props?.compactCountdownSize;
-      expect(size("compactLeading")).toBe(12);
-      expect(nodes(layout.minimal, "Text")).toHaveLength(0);
-      expect(nodes(layout.minimal, "Image")[0]?.props?.size).toBe(20);
-    });
-
-    it.each([
-      ["queue", QueueActivityLayout(queue(), environment)],
-      [
-        "queue called",
-        QueueActivityLayout(
-          queue({
-            phase: "called",
-            position: null,
-            etaMinutes: null,
-            roomName: "A very long room name that must not widen the island",
-          }),
-          environment,
-        ),
-      ],
-      ...states,
-      ["accreditation", AccreditationActivityLayout(accreditation(), environment)],
-      [
-        "future props version",
-        DeadlineActivityLayout({ v: 2, kind: "deadline" } as never, environment),
-      ],
-    ] as [
-      string,
-      Record<string, unknown>,
-    ][])("%s: hard island caps, whatever the value", (name, layout) => {
-      // The queue's leading slot is wider so a three-digit position fits; the
-      // attendee and deadline ones so `2h 40m` and "En curso" fit (#1171).
-      const leading =
-        name.startsWith("attendee") ||
-        name.startsWith("deadline") ||
-        name.startsWith("future props");
-      const caps = {
-        compactLeading: name.startsWith("queue") ? 40 : leading ? 56 : 32,
-        compactTrailing: leading ? 24 : 56,
-        minimal: 36,
-      } as const;
-      for (const [slot, width] of Object.entries(caps)) {
-        const root = layout[slot] as Node;
-        const modifiers = root.props?.modifiers as { modifier: string; args: unknown[] }[];
-        const frame = modifiers.find((m) => m.modifier === "frame");
-        const box = frame?.args[0] as { maxWidth?: number; idealWidth?: number };
-        // Slots only cap: no ideal width, no `fixedSize`, so each hugs its
-        // content and text scales at the cap instead of spilling (#1171).
-        if (name.startsWith("queue") && slot !== "minimal") {
-          expect(box.maxWidth).toBeLessThanOrEqual(width);
-        } else {
-          expect(box.maxWidth).toBe(width);
-        }
-        expect(box.idealWidth).toBeUndefined();
-        expect(modifiers.map((m) => m.modifier)).not.toContain("fixedSize");
-        expect(modifiers.map((m) => m.modifier)).toEqual(
-          expect.arrayContaining(["minimumScaleFactor", "dynamicTypeSize"]),
-        );
-      }
-    });
-
-    it("keeps the count-up since the call a plain timer", () => {
-      const called = QueueActivityLayout(
-        queue({
-          phase: "called",
-          position: null,
-          etaMinutes: null,
-          calledAt: "2026-02-20T09:58:00.000Z",
-        }),
-        environment,
-      );
-      const timers = SLOTS.flatMap((slot) => nodes(called[slot], "Text")).filter(
-        (text) => text.props?.timerInterval,
-      );
-      expect(timers.length).toBeGreaterThan(0);
-      for (const text of timers) expect(text.props?.compactCountdown).toBeUndefined();
-    });
+    expect(texts(layout.compactLeading)).toEqual(["4th"]);
+    expect(texts(layout.compactTrailing)).toEqual(["12", "min"]);
   });
 
   it.each([
-    "es",
-    "gl",
-    "en",
-  ] as const)("%s: preserves localized state and direct actions after reorganizing the layouts", (language) => {
-    const queueLabels = queueLiveLabels(language, 2);
-    const called = QueueActivityLayout(
-      queue({
-        phase: "called",
-        roomName: "Room B",
-        roomLocation: "Floor 1",
-        calledAt: "2026-02-20T09:58:00.000Z",
-        labels: queueLabels,
-      }),
-      environment,
-    );
-    const staffLabels = activityLiveLabels(language);
-    const staff = StaffActivityLayout(
-      activity({
-        phase: "live",
-        scanned: 1142,
-        accredited: 1380,
-        labels: staffLabels,
-      }),
-      environment,
-    );
-    const deskLabels = accreditationLiveLabels(language);
-    const desk = AccreditationActivityLayout(
-      accreditation({
-        accredited: 1412,
-        eligible: 1600,
-        inside: 1380,
-        recentArrivals: 123,
-        labels: deskLabels,
-      }),
-      environment,
-    );
-    const attendeeLabels = attendeeActivityLiveLabels(language);
-    const attendeeLive = AttendeeActivityLayout(
-      attendee({ phase: "live", labels: attendeeLabels }),
-      environment,
-    );
-    const deadlineLabels = deadlineLiveLabels(language);
-    const submitted = DeadlineActivityLayout(
-      deadline({
-        phase: "submitted",
-        submission: "submitted",
-        labels: deadlineLabels,
-      }),
-      environment,
-    );
-    for (const slot of ["banner", "expandedBottom"] as const) {
-      expect(texts(called[slot])).toContain("Open data");
-      expect(texts(staff[slot])).toContain(staffLabels.live);
-      expect(texts(desk[slot])).toContain(deskLabels.title);
-      expect(texts(attendeeLive[slot])).toContain(attendeeLabels.live);
-      expect(texts(submitted[slot])).toContain(deadlineLabels.submitted);
-      for (const layout of [staff, desk]) {
-        expect(
-          nodes(layout[slot === "expandedBottom" ? "expandedLeading" : slot], "Link"),
-        ).toHaveLength(1);
-        const link = nodes(layout.banner, "Link")[0]!;
-        expect(link.props?.modifiers).toEqual(
-          expect.arrayContaining([
-            {
-              modifier: "accessibilityLabel",
-              args: [layout === staff ? staffLabels.scan : deskLabels.scan],
-            },
-          ]),
-        );
-        expect(texts(link)).toHaveLength(0);
-      }
-      for (const layout of [called, attendeeLive, submitted]) {
-        expect(nodes(layout[slot], "Link")).toHaveLength(0);
-      }
+    [{ position: 1, queueTotal: 10 }, 10 / 11],
+    [{ position: 5, queueTotal: 10 }, 6 / 11],
+    [{ position: 10, queueTotal: 10 }, 1 / 11],
+    // Older server, or a position outside the total: no bar rather than an invented one.
+    [{ position: 4 }, null],
+    [{ position: 4, queueTotal: null }, null],
+    [{ position: 12, queueTotal: 10 }, null],
+    [{ position: 4, queueTotal: 0 }, null],
+  ])("fills the bar from the place in the queue (%o)", (overrides, expected) => {
+    const layout = QueueActivityLayout(queue(overrides), environment);
+    const bars = nodes(layout.banner, "ProgressView").map((bar) => bar.props?.value as number);
+    const gauges = nodes(layout.minimal, "Gauge").map((gauge) => gauge.props?.value as number);
+    for (const values of [bars, gauges]) {
+      if (expected === null) expect(values).toEqual([]);
+      else expect(values).toEqual([expect.closeTo(expected, 5)]);
     }
-    expect(texts(desk.banner)).toContain("1412");
-    expect(texts(staff.banner)).toContain("1142");
   });
 
-  it("drops accent colors on the Always-On Lock Screen", () => {
-    const reduced = { colorScheme: "dark", isLuminanceReduced: true } as LiveActivityEnvironment;
-    const layout = DeadlineActivityLayout(deadline({ phase: "closing" }), reduced);
-    expect(colors(layout.banner).filter((color) => color.includes("dynamic"))).toEqual([]);
+  it.each([
+    [1, "About 1 min", ["1", "min"], ["1", "min"]],
+    [59, "About 59 min", ["59", "min"], ["59", "min"]],
+    [60, "About 1 h", ["1", "h"], ["1", "h"]],
+    [154, "About 2 h 34 min", ["2 h 34 min"], ["2", "h", "34", "min"]],
+    [180, "About 3 h", ["3", "h"], ["3", "h"]],
+    [181, "More than 3 h", [">3", "h"], [">3", "h"]],
+  ])("writes a wait of %s min, the time in blue", (etaMinutes, sentence, compact, watch) => {
+    const layout = QueueActivityLayout(queue({ etaMinutes }), environment);
+    expect(texts(layout.banner).slice(2).join(" ")).toBe(sentence);
+    expect(queueWaitText(queue({ etaMinutes }))?.replaceAll("\u2009", " ")).toBe(sentence);
+    expect(texts(layout.compactTrailing)).toEqual(compact);
+    expect(new Set(colors(layout.compactTrailing))).toEqual(new Set(["#0A84FF"]));
+    expect(texts(layout.bannerSmall)).toEqual(["3 teams ahead of you", "Open data", ...watch]);
   });
 
-  describe("watch Smart Stack presentation (.small family)", () => {
-    const reduced = { colorScheme: "dark", isLuminanceReduced: true } as LiveActivityEnvironment;
-    const cases: [string, (env: LiveActivityEnvironment) => Record<string, unknown>][] = [
-      ["queue waiting", (env) => QueueActivityLayout(queue(), env)],
-      [
-        "queue called",
-        (env) =>
-          QueueActivityLayout(
-            queue({ phase: "called", position: null, etaMinutes: null, roomName: "Room B" }),
-            env,
-          ),
-      ],
-      ["staff upcoming", (env) => StaffActivityLayout(activity(), env)],
-      ["staff live", (env) => StaffActivityLayout(activity({ phase: "live", scanned: 42 }), env)],
-      ["attendee upcoming", (env) => AttendeeActivityLayout(attendee(), env)],
-      ["attendee live", (env) => AttendeeActivityLayout(attendee({ phase: "live" }), env)],
-      ["deadline open", (env) => DeadlineActivityLayout(deadline(), env)],
-      ["deadline closing", (env) => DeadlineActivityLayout(deadline({ phase: "closing" }), env)],
-      [
-        "deadline submitted",
-        (env) =>
-          DeadlineActivityLayout(deadline({ phase: "submitted", submission: "submitted" }), env),
-      ],
-      ["accreditation", (env) => AccreditationActivityLayout(accreditation(), env)],
-    ];
-    // Semantic hues only: the neutral fallback and hierarchical styles are not accents.
-    const hues = (node: unknown) =>
-      new Set(
-        colors(node).filter((color) => color !== "#8E8E93" && !color.includes("hierarchical")),
-      );
-
-    it.each(cases)("%s: at most one accent hue, none in Always-On", (_name, build) => {
-      expect(hues(build(environment).bannerSmall).size).toBeLessThanOrEqual(1);
-      expect(hues(build(reduced).bannerSmall).size).toBe(0);
-    });
-
-    it.each(cases)("%s: every line fits on one line", (_name, build) => {
-      const small = build(environment).bannerSmall;
-      expect(nodes(small, "Text").length).toBeGreaterThan(0);
-      for (const text of nodes(small, "Text")) {
-        const modifiers = (text.props?.modifiers as { modifier: string }[]).map((m) => m.modifier);
-        expect(modifiers).toContain("lineLimit");
-      }
-    });
-
-    it("tints only the status line red in the last minutes, never the countdown", () => {
-      const closing = DeadlineActivityLayout(deadline({ phase: "closing" }), environment);
-      expect([...hues(closing.bannerSmall)]).toEqual(["#FF6961"]);
-      const countdown = nodes(closing.bannerSmall, "Text").find(
-        (text) => text.props?.compactCountdown,
-      );
-      expect(colors(countdown)).toEqual([]);
-      expect(texts(closing.bannerSmall)).toContain("Not submitted");
-    });
-
-    it("colors every iPhone countdown with the phase hue in each state", () => {
-      const expected = { open: /0A84FF/, closing: /FF453A/, submitted: /30D158/ };
-      for (const [phase, hue] of Object.entries(expected)) {
-        const layout = DeadlineActivityLayout(
-          deadline({
-            phase: phase as "open",
-            submission: phase === "submitted" ? "submitted" : "draft",
-          }),
-          environment,
-        );
-        for (const slot of ["compactLeading", "expandedLeading"]) {
-          const timers = nodes(layout[slot], "Text").filter((t) => t.props?.compactCountdown);
-          expect(timers.length).toBeGreaterThan(0);
-          for (const text of timers) expect(JSON.stringify(colors(text))).toMatch(hue);
-        }
-      }
-    });
+  it("leads the watch with the teams ahead and the wait, without a bar", () => {
+    const small = (overrides: Partial<QueueLiveProps>) =>
+      QueueActivityLayout(queue({ queueTotal: 9, ...overrides }), environment).bannerSmall;
+    expect(nodes(small({}), "ProgressView")).toHaveLength(0);
+    // Without a figure the words take a line, and the headline keeps to one.
+    for (const [overrides, words] of [
+      [{ etaMinutes: null }, ["3 teams ahead of you", "Estimating…", "Open data"]],
+      [{ position: 1, etaMinutes: 0 }, ["You're next", "Very soon", "Open data"]],
+    ] as const) {
+      expect(texts(small(overrides))).toEqual(words);
+      expect(modifier(nodes(small(overrides), "Text")[0], "lineLimit")).toBe(1);
+    }
+    expect(modifier(nodes(small({}), "Text")[0], "lineLimit")).toBe(2);
   });
 
-  it("degrades a future props version to its title", () => {
-    const future = (kind: string, extra: object) => ({ v: 2, kind, ...extra }) as never;
-    expect(
-      texts(
-        AttendeeActivityLayout(future("attendee_activity", { name: "Talk" }), environment).banner,
-      ),
-    ).toEqual(["Talk"]);
-    expect(Object.keys(DeadlineActivityLayout(future("deadline", {}), environment)).sort()).toEqual(
-      [...SLOTS].sort(),
+  it("keeps the figure on the right of the island when the wait is unknown", () => {
+    const layout = QueueActivityLayout(queue({ etaMinutes: null }), environment);
+    expect(texts(layout.banner)).toContain("Estimating…");
+    expect(symbols(layout.compactLeading)).toHaveLength(1);
+    expect(texts(layout.compactTrailing)).toEqual(["4th"]);
+
+    const next = QueueActivityLayout(queue({ position: 1, etaMinutes: 0 }), environment);
+    expect(texts(next.banner)).toEqual(["Open data", "You're next", "Very soon"]);
+    expect(texts(next.compactTrailing)).toEqual(["1st"]);
+  });
+
+  it("turns the whole card green once called, with the room, where it is and what to do", () => {
+    const layout = QueueActivityLayout(queue(CALLED), environment);
+    expect(texts(layout.banner)).toEqual([
+      "Open data",
+      "ago",
+      "Go to Room B",
+      "Floor 1. Wait at the door.",
+    ]);
+    expect(timerBounds(timers(layout.banner)[0]).lower).toBe(CALLED.calledAt);
+    expect(modifier(layout.banner, "activityBackgroundTint")).toBe("#157A34");
+    expect(modifier(layout.bannerSmall, "activityBackgroundTint")).toBe("#157A34");
+    expect(nodes(layout.banner, "ProgressView")).toHaveLength(0);
+    expect(texts(layout.bannerSmall)).toEqual(["Go to", "Room B", "Floor 1"]);
+    expect(symbols(layout.bannerSmall)).toEqual(["door.left.hand.open"]);
+    expect(new Set(colors(layout.bannerSmall))).toEqual(new Set(["#FFFFFF"]));
+    expect(symbols(layout.compactLeading)).toEqual(["door.left.hand.open"]);
+    expect(texts(layout.compactTrailing)).toEqual(["Room B"]);
+    expect(colors(layout.compactTrailing)).toEqual(["#30D158"]);
+
+    const waiting = QueueActivityLayout(queue(), environment);
+    expect(modifier(waiting.banner, "activityBackgroundTint")).toBeNull();
+  });
+
+  it("sends the team in once the judges ask for it, with no word about the door (H31)", () => {
+    const layout = QueueActivityLayout(queue({ ...CALLED, letIn: true }), environment);
+    expect(texts(layout.banner)).toEqual(["Open data", "ago", "Go into Room B", "Floor 1"]);
+    expect(texts(layout.bannerSmall)).toEqual(["Go into", "Room B", "Floor 1"]);
+  });
+
+  it("drops the door instruction from a state that stopped being updated (H31)", () => {
+    const layout = QueueActivityLayout(queue(CALLED), stale);
+    expect(texts(layout.banner)).toContain("Floor 1");
+    expect(allTexts(layout).join(" ")).not.toContain("door");
+  });
+
+  it("says the team is presenting, and where", () => {
+    const layout = QueueActivityLayout(queue(IN_ROOM), environment);
+    expect(texts(layout.banner)).toEqual(["Open data", "You're presenting", "Room B"]);
+    expect(texts(layout.bannerSmall)).toEqual(["You're presenting", "Room B", "Floor 1"]);
+    expect(texts(layout.compactTrailing)).toEqual(["Room B"]);
+  });
+
+  it("never shows a dangling 'Go to' or an empty island without a room", () => {
+    const layout = QueueActivityLayout(
+      queue({ ...CALLED, roomName: null, roomLocation: null }),
+      environment,
     );
-    expect(
-      Object.keys(AccreditationActivityLayout(future("accreditation", {}), environment)).sort(),
-    ).toEqual([...SLOTS].sort());
+    expect(texts(layout.banner)).toEqual(["Open data", "ago", "Called", "Wait at the door"]);
+    expect(texts(layout.bannerSmall)).toEqual(["Called"]);
+    expect(symbols(layout.compactLeading)).toHaveLength(1);
+    expect(symbols(layout.minimal)).toHaveLength(1);
+  });
+
+  it("gives the time since the call the width of its digits after a word", () => {
+    const width = (language: "en" | "es", calledAt: string) => {
+      const labels = queueLiveLabels(language, {
+        phase: "called",
+        position: null,
+        otherQueues: 0,
+        letIn: false,
+      });
+      const layout = QueueActivityLayout(queue({ ...CALLED, calledAt, labels }), environment);
+      return (modifier(timers(layout.banner)[0], "frame") as { maxWidth: number }).maxWidth;
+    };
+    const widths = ["11:58", "11:45", "10:48"].map((at) => width("es", `2026-02-20T${at}:00.000Z`));
+    expect(widths).toEqual([...new Set(widths)].sort((a, b) => a - b));
+    // "2:17 ago" ends at the edge whatever the width.
+    expect(width("en", "2026-02-20T11:58:00.000Z")).toBe(widths[2]);
+  });
+
+  describe("a called room is never cut (#1885)", () => {
+    const LONG = "Aula Magna del edificio central de la Facultad de Informática, ala este";
+    const lines = (slot: unknown, name: string) =>
+      modifier(
+        nodes(slot, "Text").find((text) => texts(text).join("").includes(name)),
+        "lineLimit",
+      );
+
+    it.each([
+      "expandedBottom",
+      "banner",
+      "bannerSmall",
+    ])("%s: a long name gets a second line", (slot) => {
+      expect(lines(QueueActivityLayout(queue(CALLED), environment)[slot], "Room B")).toBe(1);
+      const long = QueueActivityLayout(queue({ ...CALLED, roomName: LONG }), environment);
+      expect(lines(long[slot], LONG)).toBe(2);
+    });
+
+    it("on the watch gives up size and then the place", () => {
+      const small = (roomName: string) => {
+        const layout = QueueActivityLayout(queue({ ...CALLED, roomName }), environment);
+        const [, room] = nodes(layout.bannerSmall, "Text");
+        return {
+          words: texts(layout.bannerSmall),
+          size: (modifier(room, "font") as { size: number }).size,
+        };
+      };
+      expect(small("A2.1")).toEqual({ words: ["Go to", "A2.1", "Floor 1"], size: 36 });
+      const hall = small("Aula Magna");
+      expect(hall.words).toEqual(["Go to", "Aula Magna", "Floor 1"]);
+      const long = small(LONG);
+      expect(long.words).toEqual(["Go to", LONG]);
+      expect(long.size).toBeLessThan(hall.size);
+      expect(hall.size).toBeLessThan(36);
+    });
+
+    it("on the watch leaves the whole width to the sentence once in the room", () => {
+      const small = (state: Partial<QueueLiveProps>) =>
+        QueueActivityLayout(queue(state), environment).bannerSmall;
+      expect(symbols(small(CALLED))).toEqual(["door.left.hand.open"]);
+      expect(symbols(small(IN_ROOM))).toEqual([]);
+      expect(texts(small(IN_ROOM))[0]).toBe("You're presenting");
+    });
+
+    it.each([
+      ["Room B", "Room B"],
+      ["Aula Magna 3.0", "AM3.0"],
+      ["Auditorium Ramón Piñeiro", "ARP"],
+      ["Auditorium", "Auditorium"],
+    ])("shortens %s in the island to a code that matches the door", (roomName, code) => {
+      const layout = QueueActivityLayout(queue({ ...CALLED, roomName }), environment);
+      expect(texts(layout.compactTrailing)).toEqual([code]);
+    });
   });
 });
 
-describe("Dynamic Island safe areas (#1171)", () => {
-  beforeEach(() => {
-    jest.useFakeTimers({ now: NOW });
-  });
-  afterEach(() => {
-    jest.useRealTimers();
+describe("staff activity (H24, H25, H26)", () => {
+  const card = (props: ActivityLiveProps, env = environment) =>
+    JSON.stringify(StaffActivityLayout(props, env));
+
+  it("is the attendees' card until it starts, on every surface, without Scan (H59)", () => {
+    const props = activity({ location: "Cafeteria", startsAt: "2026-02-20T12:20:00.000Z" });
+    const item = {
+      name: props.name,
+      category: props.category,
+      location: props.location,
+      startsAt: props.startsAt,
+      endsAt: props.endsAt,
+      labels: attendeeActivityLiveLabels("en", LUNCH.startsAt, TIME_ZONE),
+    };
+    expect(card(props)).toBe(JSON.stringify(AttendeeActivityLayout(attendee(item), environment)));
+    expect(texts(StaffActivityLayout(props, environment).banner)).toEqual([
+      "Cafeteria, 13:00",
+      "Lunch",
+      "Starts in",
+    ]);
+    expect(card(props)).not.toContain("Link");
   });
 
-  const kit = evaluateLayout<never>(liveActivityKit) as unknown as () => {
-    ratioParts: (
-      count: number,
-      total: number | null,
-      maxChars?: number,
-    ) => { count: string; total: string | null };
-    counter: (
-      value: string,
-      size: number,
-      color: string | null,
-      weight?: string,
-      fixed?: boolean,
-    ) => Node;
-    ratioView: (
-      parts: { count: string; total: string | null },
-      options: {
-        size: number;
-        denominatorSize: number;
-        spacing: number;
-        color: string | null;
-        fixed?: boolean;
-        animateTotal?: boolean;
-      },
-    ) => Node;
-  };
+  it("is a scoreboard live: the count in its ring, of how many, the time left, and Scan", () => {
+    const layout = StaffActivityLayout(
+      activity({ phase: "live", scanned: 142, accredited: 180, location: "Cafeteria" }),
+      environment,
+    );
+    expect(texts(layout.banner)).toEqual(["142", "Lunch", "of 180 people", "left"]);
+    expect(timerBounds(timers(layout.banner)[0]).upper).toBe(LUNCH.endsAt);
+    expect(nodes(layout.banner, "Gauge")[0]?.props?.value).toBeCloseTo(142 / 180, 5);
+    expect(nodes(layout.banner, "Link")).toHaveLength(1);
+    expect(texts(layout.expandedLeading)).toEqual(["142"]);
+    expect(nodes(layout.expandedTrailing, "Link")).toHaveLength(1);
+    expect(texts(layout.expandedBottom)).toEqual(["Lunch", "of 180 people", "left"]);
+    expect(symbols(layout.compactLeading)).toEqual(["fork.knife"]);
+    expect(texts(layout.compactTrailing)).toEqual(["142/180"]);
+    expect(nodes(layout.minimal, "Gauge")[0]?.props?.value).toBeCloseTo(142 / 180, 5);
+    // The watch counts in words, its ring is the people, and nobody scans from it.
+    expect(texts(layout.bannerSmall)).toEqual(["Lunch", "142 of 180"]);
+    expect(nodes(layout.bannerSmall, "ProgressView")[0]?.props?.value).toBeCloseTo(142 / 180, 5);
+    expect(nodes(layout.bannerSmall, "Link")).toHaveLength(0);
+  });
+
+  it("fills the ring, never past it, when a badge is removed after its scan", () => {
+    const layout = StaffActivityLayout(
+      activity({ phase: "live", scanned: 200, accredited: 180 }),
+      environment,
+    );
+    expect(nodes(layout.minimal, "Gauge")[0]?.props?.value).toBe(1);
+  });
+
+  it("shows the count alone where the ratio does not fit, or without a denominator", () => {
+    const compact = (scanned: number, accredited: number | null) =>
+      StaffActivityLayout(activity({ phase: "live", scanned, accredited }), environment);
+    expect(texts(compact(1142, 1380).compactTrailing)).toEqual(["1142"]);
+    const alone = compact(37, null);
+    expect(texts(alone.compactTrailing)).toEqual(["37"]);
+    expect(texts(alone.banner)).toEqual(["37", "Lunch", "Scanned", "left"]);
+    expect(nodes(alone.banner, "Gauge").map((gauge) => gauge.props?.value)).toEqual([0]);
+    expect(texts(alone.bannerSmall)).toEqual(["Lunch", "37 scanned"]);
+    expect(symbols(alone.minimal)).toEqual(["fork.knife"]);
+  });
+
+  it("offers Scan from the start without a push, its symbol in the ring until it counts", () => {
+    const layout = StaffActivityLayout(activity({ location: "Cafeteria" }), stale);
+    expect(texts(layout.banner)).toEqual(["Lunch", "Cafeteria", "left"]);
+    expect(symbols(layout.banner)).toContain("fork.knife");
+    expect(nodes(layout.banner, "Gauge").map((gauge) => gauge.props?.value)).toEqual([0]);
+    expect(nodes(layout.banner, "Link")).toHaveLength(1);
+    expect(timerBounds(timers(layout.compactTrailing)[0]).upper).toBe(LUNCH.endsAt);
+    expect(texts(layout.bannerSmall)).toEqual(["Lunch", "Cafeteria"]);
+  });
+});
+
+describe("attendee activity (H59)", () => {
+  it("leads with the name, under its place and time, and counts down to the start", () => {
+    const layout = AttendeeActivityLayout(attendee(), environment);
+    for (const slot of ["banner", "expandedBottom"]) {
+      expect(texts(layout[slot])).toEqual(["A2.1, 13:10", "Rust workshop", "Starts in"]);
+      expect(timerBounds(timers(layout[slot])[0]).upper).toBe("2026-02-20T12:10:00.000Z");
+      expect(nodes(layout[slot], "ProgressView")).toHaveLength(0);
+    }
+    expect(texts(layout.bannerSmall)).toEqual(["Rust workshop", "A2.1", "In"]);
+    expect(nodes(layout.bannerSmall, "ProgressView")[0]?.props?.value).toBe(0);
+    expect(symbols(layout.compactLeading)).toEqual(["wrench.and.screwdriver"]);
+    expect(timers(layout.compactTrailing)).toHaveLength(1);
+  });
 
   it.each([
-    [42, 180, { count: "42", total: "/180" }],
-    [412, 600, { count: "412", total: "/600" }],
-    [1142, 1380, { count: "1142", total: null }],
-    [1412, null, { count: "1412", total: null }],
-  ] as const)("keeps a ratio only while it fits: %s/%s", (count, total, expected) => {
-    expect(kit().ratioParts(count, total)).toEqual(expected);
+    ["live", attendee({ phase: "live", startsAt: "2026-02-20T11:40:00.000Z" }), environment],
+    // At the start iOS re-renders the upcoming state as stale: live without a push.
+    ["stale upcoming", attendee(), stale],
+  ] as const)("%s: counts down to the end, with the bar", (_name, props, env) => {
+    const layout = AttendeeActivityLayout(props, env);
+    expect(texts(layout.banner)).toContain("Ends in");
+    expect(allTexts(layout)).not.toContain("Starts in");
+    for (const slot of ["banner", "bannerSmall"]) {
+      expect(timerBounds(nodes(layout[slot], "ProgressView")[0])).toEqual({
+        lower: props.startsAt,
+        upper: props.endsAt,
+      });
+    }
+    expect(timerBounds(timers(layout.compactTrailing)[0]).upper).toBe(props.endsAt);
   });
 
-  it("counter fixes its width on the Lock Screen and shrinks inside the island", () => {
-    const names = (fixed: boolean) =>
-      modifiersOf(kit().counter("42", 28, null, "bold", fixed)).map((m) => m.modifier);
-    expect(names(true)).toContain("fixedSize");
-    expect(names(true)).not.toContain("layoutPriority");
-    expect(names(false)).toContain("layoutPriority");
-    expect(names(false)).not.toContain("fixedSize");
+  it("leaves the watch's time whole from an hour up, without a word before it", () => {
+    const startsAt = "2026-02-20T14:40:00.000Z";
+    const layout = AttendeeActivityLayout(attendee({ startsAt }), environment);
+    expect(texts(layout.bannerSmall)).toEqual(["Rust workshop", "A2.1"]);
+    expect(timers(layout.bannerSmall)).toHaveLength(1);
   });
 
-  it("ratioView drops the denominator when absent and animates it on request", () => {
-    const base = { size: 28, denominatorSize: 15, spacing: 1, color: null };
-    const none = kit().ratioView({ count: "42", total: null }, base);
-    expect(none.props?.children).toHaveLength(2);
-    expect((none.props?.children as unknown[])[1]).toBeNull();
-    const total = (animateTotal: boolean) => {
-      const view = kit().ratioView({ count: "42", total: "/180" }, { ...base, animateTotal });
-      return modifiersOf((view.props?.children as Node[])[1]).map((m) => m.modifier);
-    };
-    expect(total(true)).toContain("contentTransition");
-    expect(total(false)).not.toContain("contentTransition");
+  it("gives a long name a second line", () => {
+    const name = "How we moved a whole city's data into the open";
+    const layout = AttendeeActivityLayout(attendee({ name }), environment);
+    const title = nodes(layout.banner, "Text").find((text) => texts(text).includes(name));
+    expect(modifier(title, "lineLimit")).toBe(2);
+  });
+});
+
+describe("submission deadline (H19, H20)", () => {
+  it("leads with the time left, then the draft in amber and the bar", () => {
+    const layout = DeadlineActivityLayout(deadline(), environment);
+    expect(texts(layout.banner)).toEqual(["Project submission", "left", "Still a draft"]);
+    expect(timerBounds(timers(layout.banner)[0]).upper).toBe("2026-02-20T14:00:00.000Z");
+    expect(colors(layout.banner).join()).toContain("#C93400");
+    expect(timerBounds(nodes(layout.banner, "ProgressView")[0])).toEqual({
+      lower: "2026-02-19T00:00:00.000Z",
+      upper: "2026-02-20T14:00:00.000Z",
+    });
+    expect(texts(layout.bannerSmall)).toEqual(["Submission", "Draft"]);
+    expect(timerBounds(nodes(layout.bannerSmall, "ProgressView")[0]).upper).toBe(
+      "2026-02-20T14:00:00.000Z",
+    );
+    expect(symbols(layout.compactLeading)).toEqual(["tray.and.arrow.up.fill"]);
+    expect(timers(layout.compactTrailing)).toHaveLength(1);
   });
 
-  type Modifier = { modifier: string; args: unknown[] };
-  const modifiersOf = (node: Node) => (node.props?.modifiers as Modifier[] | undefined) ?? [];
-  function withModifier(root: unknown, name: string): Node[] {
-    const below = (node: unknown): Node[] => {
-      if (node === null || node === undefined || typeof node !== "object") return [];
-      if (Array.isArray(node)) return node.flatMap(below);
-      const current = node as Node;
-      const own = modifiersOf(current).some((m) => m.modifier === name) ? [current] : [];
-      return [...own, ...below(current.props?.children)];
-    };
-    return below((root as Node).props?.children);
-  }
+  it.each([
+    ["en", ["Project submission", "timer", "left", "Still a draft"]],
+    ["es", ["Entrega del proyecto", "Quedan", "timer", "Sigue siendo un borrador"]],
+    ["gl", ["Entrega do proxecto", "Quedan", "timer", "Segue sendo un borrador"]],
+  ] as const)("%s: puts the words on their side of the timer", (language, expected) => {
+    const layout = DeadlineActivityLayout(
+      deadline({ labels: deadlineLiveLabels(language) }),
+      environment,
+    );
+    const order = nodes(layout.banner, "Text").map((text) =>
+      text.props?.timerInterval ? "timer" : texts(text).join(""),
+    );
+    expect(order).toEqual(expected);
+  });
 
-  const states: [string, Record<string, unknown>][] = [
-    ["queue waiting", QueueActivityLayout(queue({ position: 123, etaMinutes: 120 }), environment)],
-    ["queue estimating", QueueActivityLayout(queue({ etaMinutes: null }), environment)],
-    [
-      "queue called",
-      QueueActivityLayout(
-        queue({
-          phase: "called",
-          position: null,
-          etaMinutes: null,
-          roomName: "Aula Magna del edificio central",
-          roomLocation: "Planta 2",
-          calledAt: "2026-02-20T11:58:00.000Z",
-          labels: queueLiveLabels("gl", 3),
-        }),
-        environment,
-      ),
-    ],
-    [
-      "queue in room",
-      QueueActivityLayout(
-        queue({ phase: "in_room", position: null, etaMinutes: null, roomName: "Room B" }),
-        environment,
-      ),
-    ],
-    ["staff upcoming", StaffActivityLayout(activity(), environment)],
-    [
-      "staff live",
-      StaffActivityLayout(
-        activity({
-          phase: "live",
-          scanned: 1142,
-          accredited: 1380,
-          labels: activityLiveLabels("es"),
-        }),
-        environment,
-      ),
-    ],
-    ["attendee upcoming", AttendeeActivityLayout(attendee(), environment)],
-    [
-      "attendee live",
-      AttendeeActivityLayout(
-        attendee({ phase: "live", labels: attendeeActivityLiveLabels("es") }),
-        environment,
-      ),
-    ],
-    ["deadline open", DeadlineActivityLayout(deadline(), environment)],
-    ["deadline closing", DeadlineActivityLayout(deadline({ phase: "closing" }), environment)],
-    [
-      "deadline submitted",
-      DeadlineActivityLayout(
-        deadline({ phase: "submitted", submission: "submitted" }),
-        environment,
-      ),
-    ],
-    [
-      "accreditation",
-      AccreditationActivityLayout(
-        accreditation({ accredited: 1412, eligible: 1600, inside: 1380 }),
-        environment,
-      ),
-    ],
-    [
-      "accreditation no eligible",
-      AccreditationActivityLayout(accreditation({ eligible: 0 }), environment),
-    ],
+  it("colors the time, not the words around it", () => {
+    const layout = DeadlineActivityLayout(deadline(), environment);
+    const [timer] = timers(layout.expandedBottom);
+    expect(colors(timer)).toEqual(["#0A84FF"]);
+    const words = nodes(layout.expandedBottom, "Text").find((text) => texts(text).includes("left"));
+    expect(colors(words)).toEqual([]);
+  });
+
+  it("turns the time left and the bar red in the last minutes", () => {
+    const layout = DeadlineActivityLayout(deadline({ phase: "closing" }), environment);
+    const [timer] = timers(layout.expandedBottom);
+    expect(colors(timer)).toEqual(["#FF453A"]);
+    expect(modifier(nodes(layout.expandedBottom, "ProgressView")[0], "tint")).toBe("#FF453A");
+    expect(colors(layout.compactLeading)).toEqual(["#FF453A"]);
+    expect(colors(layout.compactTrailing)).toEqual(["#FF453A"]);
+  });
+
+  it("leads with the good news once submitted", () => {
+    const layout = DeadlineActivityLayout(
+      deadline({ phase: "submitted", submission: "submitted" }),
+      environment,
+    );
+    expect(texts(layout.banner)).toEqual(["Project submission", "Submitted", "Closes in"]);
+    expect(texts(layout.bannerSmall)).toEqual(["Submission", "Submitted"]);
+    expect(symbols(layout.bannerSmall)).toEqual(["checkmark.circle.fill"]);
+    expect(nodes(layout.banner, "ProgressView")).toHaveLength(0);
+    expect(symbols(layout.compactLeading)).toEqual(["checkmark.circle.fill"]);
+  });
+
+  it("shows no status for an unknown submission and no bar without the window's start", () => {
+    const layout = DeadlineActivityLayout(
+      deadline({ submission: null, startsAt: null }),
+      environment,
+    );
+    expect(texts(layout.banner)).toEqual(["Project submission", "left"]);
+    expect(nodes(layout.banner, "ProgressView")).toHaveLength(0);
+  });
+});
+
+describe("accreditation desk (H22, H24)", () => {
+  it("is a scoreboard: accredited in its ring, of how many, the time left, and Scan", () => {
+    const layout = AccreditationActivityLayout(accreditation(), environment);
+    expect(texts(layout.banner)).toEqual(["412", "Accreditation", "of 600 people", "left"]);
+    expect(texts(layout.bannerSmall)).toEqual(["Accreditation", "412 of 600"]);
+    expect(nodes(layout.banner, "Gauge")[0]?.props?.value).toBeCloseTo(412 / 600, 5);
+    expect(nodes(layout.banner, "Link")[0]?.props?.destination).toBe("hackos://scan");
+    expect(nodes(layout.expandedTrailing, "Link")).toHaveLength(1);
+    expect(nodes(layout.bannerSmall, "Link")).toHaveLength(0);
+    expect(texts(layout.compactTrailing)).toEqual(["412/600"]);
+  });
+
+  it("leaves the ring empty with nobody eligible", () => {
+    const layout = AccreditationActivityLayout(accreditation({ eligible: 0 }), environment);
+    expect(nodes(layout.banner, "Gauge").map((gauge) => gauge.props?.value)).toEqual([0]);
+    expect(texts(layout.banner)).toContain("Accredited");
+  });
+});
+
+describe("payloads of another age (#966)", () => {
+  const QUEUE_SINCE = [
+    "ahead",
+    "place",
+    "about",
+    "aboutHours",
+    "longWait",
+    "calledAgo",
+    "door",
+    "presenting",
   ];
+  const ACTIVITY_SINCE = ["startTime", "startsInShort", "timeLeft", "ofPeople", "ofTotal"];
+  const older = <P extends { labels: object }>(props: P, since: string[]): P => ({
+    ...props,
+    labels: Object.fromEntries(
+      Object.entries(props.labels).filter(([label]) => !since.includes(label)),
+    ),
+  });
 
-  it.each(states)("%s: nothing in the island refuses to shrink", (_name, layout) => {
+  it("still says something correct from a server older than the sentences", () => {
+    const banner = (props: QueueLiveProps) =>
+      texts(QueueActivityLayout(older(props, QUEUE_SINCE), environment).banner);
+    expect(banner(queue())).toEqual(["Open data", "Position #4", "~", "12 min"]);
+    expect(banner(queue({ etaMinutes: null }))).toEqual([
+      "Open data",
+      "Position #4",
+      "Estimating…",
+    ]);
+    expect(banner(queue(CALLED))).toEqual(["Open data", "Called", "Go to Room B", "Floor 1"]);
+    expect(banner(queue(IN_ROOM))).toEqual(["Open data", "In room", "Room B"]);
+
+    const staff = StaffActivityLayout(
+      older(activity({ phase: "live", scanned: 142, accredited: 180 }), ACTIVITY_SINCE),
+      environment,
+    );
+    expect(texts(staff.banner)).toEqual(["142", "Lunch", "Scanned", "Ends in"]);
+    expect(texts(staff.bannerSmall)).toEqual(["Lunch", "142 scanned"]);
+    const soon = StaffActivityLayout(older(activity(), ACTIVITY_SINCE), environment);
+    expect(texts(soon.banner)).toEqual(["Lunch", "Starts in"]);
+    const talk = AttendeeActivityLayout(
+      older(attendee(), ["startTime", "startsInShort"]),
+      environment,
+    );
+    expect(texts(talk.banner)).toEqual(["A2.1", "Rust workshop", "Starts in"]);
+    const closing = DeadlineActivityLayout(
+      older(deadline(), ["timeLeft", "titleShort", "draft"]),
+      environment,
+    );
+    expect(texts(closing.banner)).toEqual(["Project submission", "Closes in", "Still a draft"]);
+    expect(texts(closing.bannerSmall)).toEqual(["Project submission", "Still a draft"]);
+    const desk = AccreditationActivityLayout(
+      older(accreditation(), ["ofPeople", "ofTotal", "timeLeft"]),
+      environment,
+    );
+    expect(texts(desk.banner)).toEqual(["412", "Accreditation", "Accredited"]);
+  });
+
+  it("degrades a future props version to its title instead of reading unknown fields", () => {
+    const future = (kind: string, extra: object = {}) => ({ v: 2, kind, ...extra }) as never;
+    const title = (layout: Record<string, unknown>) => {
+      expect(Object.keys(layout).sort()).toEqual([...SLOTS].sort());
+      return texts(layout.banner).filter(Boolean);
+    };
+    const { banner: _banner, ...rest } = QueueActivityLayout(queue(), environment);
+    expect(Object.keys(rest)).toHaveLength(SLOTS.length - 1);
+    expect(
+      title(QueueActivityLayout(future("queue", { challengeTitle: "Open data" }), environment)),
+    ).toEqual(["Open data"]);
+    expect(title(StaffActivityLayout(future("activity", { name: "Lunch" }), environment))).toEqual([
+      "Lunch",
+    ]);
+    expect(
+      title(AttendeeActivityLayout(future("attendee_activity", { name: "Talk" }), environment)),
+    ).toEqual(["Talk"]);
+    expect(title(DeadlineActivityLayout(future("deadline"), environment))).toEqual([]);
+    expect(title(AccreditationActivityLayout(future("accreditation"), environment))).toEqual([]);
+  });
+});
+
+const LONG_NAME = "A very long name that must not widen the island past its edge";
+type Case = [string, (env: LiveActivityEnvironment) => Record<string, unknown>];
+const STATES: Case[] = [
+  ["queue waiting", (env) => QueueActivityLayout(queue({ position: 123, queueTotal: 200 }), env)],
+  ["queue bad numbers", (env) => QueueActivityLayout(queue({ position: Number.NaN }), env)],
+  ["queue called", (env) => QueueActivityLayout(queue(CALLED), env)],
+  [
+    "queue called long",
+    (env) => QueueActivityLayout(queue({ ...CALLED, roomName: LONG_NAME }), env),
+  ],
+  ["queue bad call", (env) => QueueActivityLayout(queue({ ...CALLED, calledAt: "bad" }), env)],
+  ["queue in room", (env) => QueueActivityLayout(queue(IN_ROOM), env)],
+  ["staff upcoming", (env) => StaffActivityLayout(activity({ name: LONG_NAME }), env)],
+  [
+    "staff live",
+    (env) => StaffActivityLayout(activity({ phase: "live", scanned: 1142, accredited: 1380 }), env),
+  ],
+  ["staff no count", (env) => StaffActivityLayout(activity({ phase: "live" }), env)],
+  ["attendee upcoming", (env) => AttendeeActivityLayout(attendee(), env)],
+  ["attendee live", (env) => AttendeeActivityLayout(attendee({ phase: "live" }), env)],
+  ["attendee no place", (env) => AttendeeActivityLayout(attendee({ location: null }), env)],
+  ["attendee bad dates", (env) => AttendeeActivityLayout(attendee({ startsAt: "bad" }), env)],
+  ["deadline open", (env) => DeadlineActivityLayout(deadline(), env)],
+  ["deadline closing", (env) => DeadlineActivityLayout(deadline({ phase: "closing" }), env)],
+  [
+    "deadline submitted",
+    (env) => DeadlineActivityLayout(deadline({ phase: "submitted", submission: "submitted" }), env),
+  ],
+  ["accreditation", (env) => AccreditationActivityLayout(accreditation(), env)],
+  [
+    "accreditation nobody",
+    (env) => AccreditationActivityLayout(accreditation({ eligible: 0, accredited: 0 }), env),
+  ],
+];
+
+describe.each(STATES)("%s: every presentation", (name, build) => {
+  it("is built", () => {
+    expect(Object.keys(build(environment)).sort()).toEqual([...SLOTS].sort());
+  });
+
+  it("drops the accents on the Always-On Lock Screen", () => {
+    const layout = build(reduced);
+    for (const slot of ["banner", "bannerSmall"]) {
+      // White is the text on a tile or a button, which keeps its own dark fill.
+      const hues = colors(layout[slot]).filter(
+        (color) => !["#FFFFFF", "#8E8E93"].includes(color) && !color.includes("hierarchical"),
+      );
+      expect(hues).toEqual([]);
+      expect(modifier(layout[slot], "activityBackgroundTint") ?? null).toBeNull();
+    }
+  });
+
+  it("limits every text of the watch to its lines", () => {
+    const small = nodes(build(environment).bannerSmall, "Text");
+    expect(small.length).toBeGreaterThan(0);
+    for (const text of small) {
+      expect(modifiersOf(text).map((m) => m.modifier)).toContain("lineLimit");
+    }
+  });
+
+  it("caps the compact and minimal slots, whatever the value (#1171)", () => {
+    const caps = { compactLeading: 40, compactTrailing: 68, minimal: 36 };
+    const layout = build(environment);
+    for (const [slot, width] of Object.entries(caps)) {
+      const frame = modifier(layout[slot], "frame") as { maxWidth: number; idealWidth?: number };
+      expect(frame.maxWidth).toBe(width);
+      expect(frame.idealWidth).toBeUndefined();
+      expect(modifiersOf(layout[slot]).map((m) => m.modifier)).toEqual(
+        expect.arrayContaining(["minimumScaleFactor", "dynamicTypeSize"]),
+      );
+    }
+  });
+
+  it("puts nothing in the island that refuses to shrink beside the camera (#1171)", () => {
+    const fixed = (node: unknown): boolean => {
+      if (node === null || node === undefined || typeof node !== "object") return false;
+      if (Array.isArray(node)) return node.some(fixed);
+      return (
+        modifiersOf(node).some((m) => m.modifier === "fixedSize") ||
+        fixed((node as Node).props?.children)
+      );
+    };
+    const layout = build(environment);
     for (const slot of [
       "compactLeading",
       "compactTrailing",
@@ -1174,129 +828,38 @@ describe("Dynamic Island safe areas (#1171)", () => {
       "expandedLeading",
       "expandedTrailing",
     ]) {
-      // A fixed-size view ignores the space it is offered: beside the camera it
-      // grows into the sensor housing, in a compact slot past the island's edge.
-      expect([slot, withModifier(layout[slot], "fixedSize")]).toEqual([slot, []]);
+      expect([slot, fixed(layout[slot])]).toEqual([slot, false]);
     }
   });
 
-  it.each(states)("%s: expanded side regions shrink text at a fixed type size", (_name, layout) => {
-    for (const slot of ["expandedLeading", "expandedTrailing"]) {
-      const names = modifiersOf(layout[slot] as Node).map((m) => m.modifier);
-      expect(names).toEqual(
-        expect.arrayContaining(["padding", "minimumScaleFactor", "dynamicTypeSize"]),
-      );
+  it("counts down with the native unit renderer, and never in the minimal slot (#966)", () => {
+    const layout = build(environment);
+    expect(timers(layout.minimal)).toHaveLength(0);
+    for (const slot of SLOTS) {
+      for (const text of timers(layout[slot])) {
+        if (text.props?.countsDown === false) {
+          expect([name, text.props?.compactCountdown]).toEqual([name, undefined]);
+          continue;
+        }
+        expect(["short", "full"]).toContain(text.props?.compactCountdown);
+        expect(typeof text.props?.compactCountdownSize).toBe("number");
+        expect(modifiersOf(text).map((m) => m.modifier)).toEqual(
+          expect.arrayContaining(["lineLimit", "minimumScaleFactor"]),
+        );
+      }
     }
-  });
-
-  it("gives the attendee leading slot room for Live and 2h 40m", () => {
-    const cap = (layout: Record<string, unknown>) =>
-      (
-        modifiersOf(layout.compactLeading as Node).find((m) => m.modifier === "frame")?.args[0] as {
-          maxWidth: number;
-        }
-      )?.maxWidth;
-    const labels = attendeeActivityLiveLabels("es");
-    expect(cap(AttendeeActivityLayout(attendee({ labels }), environment))).toBe(56);
-    const live = AttendeeActivityLayout(attendee({ phase: "live", labels }), environment);
-    expect(texts(live.compactLeading)).toEqual([labels.live]);
-    expect(cap(live)).toBe(56);
-    // Leading + trailing stays the staff activity's 80 pt.
-    expect(
-      (
-        modifiersOf(live.compactTrailing as Node).find((m) => m.modifier === "frame")?.args[0] as {
-          maxWidth: number;
-        }
-      )?.maxWidth,
-    ).toBe(24);
-  });
-
-  describe("a called room is never cut (#1885)", () => {
-    const LONG = "Aula Magna del edificio central de la Facultad de Informática, ala este";
-    const layoutFor = (phase: "called" | "in_room", roomName: string) =>
-      QueueActivityLayout(
-        queue({
-          phase,
-          position: null,
-          etaMinutes: null,
-          roomName,
-          roomLocation: "Planta baja",
-          calledAt: "2026-02-20T11:58:00.000Z",
-        }),
-        environment,
-      );
-    const roomNode = (slot: unknown, name: string) =>
-      nodes(slot, "Text").find((text) => texts(text).join("").includes(name));
-    const lines = (node: Node | undefined) =>
-      modifiersOf(node as Node).find((m) => m.modifier === "lineLimit")?.args[0];
-
-    it.each([
-      "called",
-      "in_room",
-    ] as const)("%s: the name has the island's full width, not the region beside the camera", (phase) => {
-      const layout = layoutFor(phase, "Salón de actos");
-      expect(texts(layout.expandedBottom)).toContain("Salón de actos");
-      expect(texts(layout.expandedLeading)).not.toContain("Salón de actos");
-      expect(texts(layout.expandedTrailing)).not.toContain("Salón de actos");
-      expect(texts(layout.expandedTrailing)).toContain("Planta baja");
-    });
-
-    it.each([
-      "expandedBottom",
-      "banner",
-      "bannerSmall",
-    ])("%s: a long name gets a second line and still shrinks", (slot) => {
-      expect(lines(roomNode(layoutFor("called", "Room B")[slot], "Room B"))).toBe(1);
-      const long = roomNode(layoutFor("called", LONG)[slot], LONG);
-      expect(lines(long)).toBe(2);
-      const names = modifiersOf(long as Node).map((m) => m.modifier);
-      expect(names).toContain("minimumScaleFactor");
-      expect(names).not.toContain("fixedSize");
-    });
-
-    it("keeps the location on the watch only while the room fits one line", () => {
-      expect(texts(layoutFor("called", "Room B").bannerSmall)).toContain("Planta baja");
-      expect(texts(layoutFor("called", LONG).bannerSmall)).not.toContain("Planta baja");
-    });
-  });
-
-  it("shows only the room in the called Lock Screen, with the count-up under Called", () => {
-    const layout = QueueActivityLayout(
-      queue({
-        phase: "called",
-        position: null,
-        etaMinutes: null,
-        roomName: "Room B",
-        roomLocation: "Floor 1",
-        calledAt: "2026-02-20T11:58:00.000Z",
-      }),
-      environment,
-    );
-    expect(texts(layout.banner)).not.toContain("Floor 1");
-    expect(texts(layout.banner)).toContain("Room B");
-    const children = (layout.banner as Node).props?.children as unknown[];
-    expect(children.filter(Boolean)).toHaveLength(3);
-  });
-
-  it("puts the submitted deadline's time left in the hero row", () => {
-    const layout = DeadlineActivityLayout(
-      deadline({ phase: "submitted", submission: "submitted" }),
-      environment,
-    );
-    const [hero, ...rest] = ((layout.banner as Node).props?.children as unknown[]).filter(Boolean);
-    expect(texts(hero)).toEqual(expect.arrayContaining(["Submitted", "Closes in"]));
-    expect(nodes(hero, "Text").some((text) => text.props?.compactCountdown === "full")).toBe(true);
-    expect(rest).toHaveLength(2);
   });
 });
 
 describe("activity kind symbols (H26)", () => {
-  const symbols = (layout: Record<string, unknown>) =>
-    nodes(layout.minimal, "Image").map((image) => image.props?.systemName);
-
   it.each(ACTIVITY_KINDS)("draws the shared symbol of %s on both widgets", (category) => {
     const expected = [activityKind(category).symbol];
-    expect(symbols(AttendeeActivityLayout(attendee({ category }), environment))).toEqual(expected);
-    expect(symbols(StaffActivityLayout(activity({ category }), environment))).toEqual(expected);
+    for (const layout of [
+      AttendeeActivityLayout(attendee({ category }), environment),
+      StaffActivityLayout(activity({ category }), environment),
+    ]) {
+      expect(symbols(layout.minimal)).toEqual(expected);
+      expect(symbols(layout.compactLeading)).toEqual(expected);
+    }
   });
 });

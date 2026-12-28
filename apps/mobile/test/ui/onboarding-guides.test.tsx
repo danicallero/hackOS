@@ -25,7 +25,10 @@ jest.mock("expo-sqlite/kv-store", () => ({
     removeItem: async (key: string) => void mockStorage.delete(key),
   },
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
+  useRouter: () => ({ push: mockPush }),
+}));
 let mockMe: Record<string, unknown> = {};
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: mockMe, refetch: jest.fn() }),

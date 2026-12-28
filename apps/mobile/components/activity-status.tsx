@@ -1,6 +1,8 @@
+import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { Text, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -55,10 +57,14 @@ export function ActivityStatus({
 
 function PulsingDot() {
   const reduceMotion = useReducedMotion();
+  const inView = useIsFocused();
   const glow = useSharedValue(1);
   useEffect(() => {
-    if (!reduceMotion) glow.value = withRepeat(withTiming(0.25, { duration: 900 }), -1, true);
-  }, [glow, reduceMotion]);
+    if (reduceMotion || !inView) return;
+    glow.value = 1;
+    glow.value = withRepeat(withTiming(0.25, { duration: 900 }), -1, true);
+    return () => cancelAnimation(glow);
+  }, [glow, inView, reduceMotion]);
   const style = useAnimatedStyle(() => ({ opacity: glow.value }));
   return (
     <Animated.View

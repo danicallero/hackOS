@@ -1,5 +1,5 @@
 import { EVENTS } from "@hackos/shared/events";
-import { type Href, useRouter, useScrollToTop } from "expo-router";
+import { useRouter, useScrollToTop } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, Platform, ScrollView, useColorScheme, View } from "react-native";
@@ -27,6 +27,7 @@ import {
   subscribeToNotificationChanges,
 } from "@/lib/notification-events";
 import { type InboxItem, notificationHref } from "@/lib/notification-item";
+import { openNotification } from "@/lib/open-notification";
 import { subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -281,10 +282,10 @@ const MessagesView = memo(function MessagesView({
   }
 
   /** Dismissed first: the sheet would stay over the page it opens. */
-  function open(item: InboxItem, href: Href) {
+  function open(item: InboxItem, href: Parameters<typeof openNotification>[0]) {
     if (!item.read_at) void markRead(item);
     router.dismiss();
-    router.navigate(href);
+    openNotification(href);
   }
 
   function toggleExpanded(item: InboxItem) {

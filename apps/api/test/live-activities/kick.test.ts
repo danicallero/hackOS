@@ -3,7 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { allowLiveActivities, participantInQueue } from "./fixtures.js";
+import { allowLiveActivities, callEntry, participantInQueue } from "./fixtures.js";
 
 /** #966 */
 
@@ -49,6 +49,14 @@ describe("early Live Activity tick", () => {
     await notifyDeletedQueueEntries([
       { id: entryId, challengeId, repoId: 0, fixtureMarker: false },
     ]);
+    expect(await kickJobs()).toHaveLength(1);
+  });
+
+  it("is requested when the judges let a called team in (H31)", async () => {
+    const { entryId, roomId } = await participantInQueue();
+    await callEntry(entryId, roomId);
+    const { notifyEnter } = await import("../../src/modules/queue/transitions.js");
+    await notifyEnter(entryId, await createUserWithCapabilities([]));
     expect(await kickJobs()).toHaveLength(1);
   });
 

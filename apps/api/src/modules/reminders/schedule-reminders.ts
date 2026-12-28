@@ -41,14 +41,13 @@ interface DueScheduleRow {
 
 const DATE_LOCALES: Record<Language, string> = { en: "en-GB", es: "es-ES", gl: "gl-ES" };
 
-function formatStartsAt(startsAt: Date, timezone: string, language: Language): string {
-  return new Intl.DateTimeFormat(DATE_LOCALES[language], {
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: timezone,
-  }).format(startsAt);
+function startOf(startsAt: Date, timeZone: string, language: Language) {
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone }).format(startsAt);
+  return {
+    day: format({ weekday: "long" }),
+    time: format({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+  };
 }
 
 interface ReminderAudience {
@@ -194,7 +193,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
                 ? `\n\n${translateEmail("mail.schedule.reminder.location", language, { location })}`
                 : "",
               locationSuffix: location ? `, ${location}` : "",
-              startsAtLabel: formatStartsAt(row.starts_at, timezone, language),
+              ...startOf(row.starts_at, timezone, language),
             },
           },
         });

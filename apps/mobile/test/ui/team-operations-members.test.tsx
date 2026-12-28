@@ -28,6 +28,7 @@ const mockT = (key: string, params?: Record<string, string>) =>
 
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useLocalSearchParams: () => ({ entryId: "900", roomId: "4" }),
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ back: mockBack }),

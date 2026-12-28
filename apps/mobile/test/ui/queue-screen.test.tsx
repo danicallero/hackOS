@@ -190,6 +190,16 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(names).toEqual(["Challenge 1", "Challenge 4", "Challenge 2"]);
   });
 
+  it("still says to enter, or to get ready, when it opens after the notice (H31)", async () => {
+    mockData = [entry(3, "called", { room: room(9, "Room 2.4"), letIn: true })];
+    const view = await renderMobile(<Queue />);
+    expect(screen.getByText("Go into Room 2.4 now")).toBeTruthy();
+    await view.unmount();
+    mockData = [entry(3, "waiting", { precalled: true })];
+    await renderMobile(<Queue />);
+    expect(screen.queryByText("No need to wait by the door.")).toBeNull();
+  });
+
   it("keeps a second call in the list, with the room it is in", async () => {
     mockData = [1, 2].map((id) => entry(id, "called", { room: room(id, `Room ${id}`) }));
     await renderMobile(<Queue />);

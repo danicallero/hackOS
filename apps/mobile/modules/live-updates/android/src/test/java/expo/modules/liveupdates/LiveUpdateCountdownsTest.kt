@@ -1,57 +1,56 @@
 package expo.modules.liveupdates
 
 import expo.modules.liveupdates.LiveUpdateCountdowns.Ending
-import expo.modules.liveupdates.LiveUpdateCountdowns.Slot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** #1997 */
 class LiveUpdateCountdownsTest {
   private val now = 1_000_000_000L
   private val later = now + 60_000L
-  private val countDown = LiveUpdateMetric(timer = "countDown", hero = true)
 
-  private fun content(card: LiveUpdateCard?, countdownTo: Long? = later) =
-    LiveUpdateContent(id = "a", title = "t", url = "u", countdownTo = countdownTo, card = card)
+  private fun ending(card: LiveUpdateCard?, countdownTo: Long? = later) =
+    LiveUpdateCountdowns.ending(
+      LiveUpdateContent(id = "a", title = "t", url = "u", countdownTo = countdownTo, card = card),
+      now,
+    )
 
   @Test
-  fun stopsTheLeadTimerInBothLayoutsAtTheInstant() {
-    val card = LiveUpdateCard(header = "h", lead = countDown)
-    val timer = listOf(R.id.lu_lead_timer)
+  fun stopsTheHeadlineAtZero() {
     assertEquals(
-      listOf(Ending(Slot.METRICS, later, timer, timer)),
-      LiveUpdateCountdowns.endings(content(card), now),
+      Ending(later, R.id.lu_headline_timer),
+      ending(LiveUpdateCard(header = "h", headline = "Quedan {time}", detail = "Sigue siendo un borrador")),
     )
   }
 
   @Test
-  fun leavesACountUpRunning() {
-    val card = LiveUpdateCard(
-      header = "h",
-      lead = LiveUpdateMetric(timer = "countUp", hero = true),
-      trail = LiveUpdateMetric(timer = "countDown"),
-    )
-    val timer = listOf(R.id.lu_trail_timer)
+  fun stopsTheDetailAtZero() {
     assertEquals(
-      listOf(Ending(Slot.METRICS, later, timer, timer)),
-      LiveUpdateCountdowns.endings(content(card), now),
-    )
-  }
-
-  @Test
-  fun stopsTheFooterAtItsOwnInstant() {
-    val card = LiveUpdateCard(header = "h", lead = LiveUpdateMetric(), footerCountdownTo = later + 1L)
-    assertEquals(
-      listOf(Ending(Slot.FOOTER, later + 1L, emptyList(), listOf(R.id.lu_footer_timer))),
-      LiveUpdateCountdowns.endings(content(card), now),
+      Ending(later, R.id.lu_detail_timer),
+      ending(LiveUpdateCard(header = "h", headline = "Opening ceremony", detail = "Starts in {time}")),
     )
   }
 
   @Test
   fun asksForNoAlarmWithoutARunningCountdown() {
-    val card = LiveUpdateCard(header = "h", lead = countDown, footerCountdownTo = now)
-    assertEquals(emptyList<Ending>(), LiveUpdateCountdowns.endings(content(card, countdownTo = now), now))
-    assertEquals(emptyList<Ending>(), LiveUpdateCountdowns.endings(content(card, countdownTo = null), now))
-    assertEquals(emptyList<Ending>(), LiveUpdateCountdowns.endings(content(null), now))
+    val card = LiveUpdateCard(header = "h", headline = "{time} left")
+    assertNull(ending(card, countdownTo = now))
+    assertNull(ending(card, countdownTo = null))
+    assertNull(ending(null))
+    // The time since the call counts up and never ends.
+    assertNull(ending(LiveUpdateCard(header = "h", headerTrailing = "{time} ago", headline = "Go to Room B")))
+  }
+
+  @Test
+  fun keepsTheWordsOutOfTheTimeAndItsColor() {
+    assertEquals(Pair("Quedan\u00A0", ""), LiveUpdateCardViews.words("Quedan {time}"))
+    assertEquals(Pair("", "\u00A0left"), LiveUpdateCardViews.words("{time} left"))
+    assertEquals(Pair("Starts in\u00A0", ""), LiveUpdateCardViews.words("Starts in {time}"))
+  }
+
+  @Test
+  fun keepsAPercentSignOfTheCopyOutOfTheChronometerFormat() {
+    assertEquals("%s left, 100%% ready", LiveUpdateCardViews.chronometerFormat("{time} left, 100% ready"))
   }
 }

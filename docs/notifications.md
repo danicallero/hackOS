@@ -127,13 +127,44 @@ every step (user `FOR SHARE` lock, fixture/actor scope, channel resolution,
 inbox rendering, outbox insert) is one set-based query for the whole batch, so
 cost no longer grows per recipient. `notify()` is `notifyMany` with one item.
 
-An inbox row stores the short text of its push template (`push.<template>`), or the
-email's without its greeting when the template has none. `GET /api/me/notifications`
+Every notice that reaches an inbox or a phone has its own short text,
+`push.<template>` in `packages/shared/locales/*/email.json`: `renderPushTemplate`
+never falls back to the email, whose greeting and links have no place in a list, and
+throws for a template without one. An inbox row stores that text when it is queued. An
+acceptance uses `push.application.decision.accepted`, and a text with minutes has a
+`_one` and an `_other` form. Rooms and challenges are named in each recipient's
+language. `test/notifications/texts.test.ts` renders every short text in the three
+languages with what its sender passes; a new template needs its row there. `GET /api/me/notifications`
 adds who and what it is about when it is read (`inbox-context.ts`): `actor` from
 `payload.actorId`, and `about`, the company of `payload.challengeId` or the activity
 of a `schedule:<id>` category. Set `actorId` only when the text already names that
-person. A closed account and a hidden company come back as null. Payload keys
-that end in `Id` are never shown to the person.
+person. A closed account and a hidden company come back as null. The inboxes show
+only the subject and the body of a payload, never its other keys.
+
+### Where a notice leads (H50, H51)
+
+`notificationDestination` (`packages/shared/src/notification-destinations.ts`) is the only
+map from a notice to its page. The web inbox, the mobile inbox and the tap on a push all
+read it, from the category, the template and the ids of the payload:
+
+| Notice | Mobile | Web |
+|---|---|---|
+| Queue: get ready, called, enter, a judge's message | My queue | The project (`projectId`) |
+| Queue staff: a team called or entering (push only) | The team (`entryId`, `roomId`) | |
+| Activity reminder (`schedule:<id>`) | The activity | Timetable |
+| Attendance reminder | The attendance page | Profile, attendance |
+| Challenge alert | The challenge (`challengeId`) | The challenge |
+| Project invitation | Invitations | My projects |
+| Application | Read in the inbox | The application (`applicationId`) |
+| Help desk | The request (`requestId`) | The request |
+| Announcement | Read in the inbox | Read in the inbox |
+
+A sender puts the id beside `vars`. A new template needs a row in the table of
+`notification-destinations.test.ts`, which fails until it says where the notice leads or
+that it is read in the inbox.
+
+### Delivery
+
 Two background workers do the actual work:
 
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
@@ -149,13 +180,15 @@ Two background workers do the actual work:
   yet, and fans them out — the counterpart to the immediate fan-out that
   happens at create/update time when a row is already visible.
 
-`STATIC_CATEGORIES` (`service.ts`) lists the categories every user sees in
-their preferences matrix even with zero override rows; `queue` is the one
-mandatory (non-optional) category (H51). `helpdesk` (H64-H66 request,
-claim, release and cancel notices; in-app and push only) is operational like
-`queue.staff` and is not listed there, so it follows the defaults. Turning
+`OPTIONAL_CATEGORIES` (`packages/shared/src/notification-channels.ts`) is the one list
+of what a person can switch off, with the channels each is sent through: both clients
+draw their settings from it, and a shared test fails for a notice whose category is not
+in it. `helpdesk` is in-app and push only. `queue` is the one mandatory category (H51). Turning
 `queue.staff` on (preferences or onboarding) needs `queue:operate`,
-`queue:admin` or `judge:panel`.
+`queue:admin` or `judge:panel`. Each push checks it again, so a choice made with a
+role that is gone sends nothing: `queue:operate` and `queue:admin` hear about every
+room, and `judge:panel` only about the rooms of the person's own company, the ones in
+their queues (`staffNotices` in `queue/notify.ts`).
 
 ### Email is opt-in for queue, reminders and challenges (H51, H52)
 
@@ -252,6 +285,15 @@ acceptance email contains the fresh confirm/decline links for the new token.
 The route accepts `Idempotency-Key`, so a client retry replays the state change
 without creating another set of notification rows. Batch re-accept uses the
 same contract for the whole request.
+
+A push's `data` holds its category, its template and the ids that `notificationIds`
+(`packages/shared/src/notification-destinations.ts`) reads from the payload, never its
+`vars`: the data goes through Expo, Apple and Google, and an acceptance's vars hold the
+links that confirm or give up a spot. A new destination adds its id to that list.
+
+A push shows at most 120 characters of the title and 400 of the text, cut at a word
+(`channels/push.ts`): Expo refuses one over 4 KB, and an announcement can be longer. The
+inbox and the email keep all of it.
 
 Push batches are sent to every current token for the user. A batch is marked
 `sent` when at least one Expo ticket succeeds; that only means Expo accepted
@@ -376,8 +418,10 @@ row. A message opened or marked while the toggle is on stays until the toggle or
 page changes; delete removes it. It renders messages as open rows separated by hairlines. Subjects lead each row,
 timestamps sit beside them on desktop and below on narrow screens, and previews
 stay muted. A dot after the subject and its weight distinguish unread messages.
-Opening a row marks it read and reveals selectable body text, optional payload
-details and a delete action with confirmation. Preferences live on
+Pressing a row marks it read and opens the page it is about, with an arrow to the right and
+its whole text in view; a message that is read here opens in place, with an arrow down. The
+row's menu marks it read or unread and deletes it, with confirmation (`message-row.tsx`).
+Preferences live on
 `/inbox/preferences`, behind the inbox's gear; they use one row per category with
 a checkbox menu for the existing in-app, email and push channels. Queue calls
 remain read-only and always enabled (H51): their row shows "always on" beside
@@ -624,7 +668,8 @@ stays as the fallback.
 - **Server reminders** (`schedule-reminders.ts`) go out only once the item is
   published (`publish_at`), only to people the schedule feed would show it to
   (shared audience, or `schedule:read` / `schedule:manage`), with title, weekday
-  and labels in each recipient's language.
+  and labels in each recipient's language. Both say "Starts Saturday at 21:00, Hall":
+  `push.schedule.reminder` and the app's `localReminderBody` keep the same words.
 - **Server fallback** (`schedule-reminders.ts`): the job drops only the `push`
   channel for a user whose every registered device has a report younger than
   48 h with the current lead that contains the item at the same start. A
@@ -697,4 +742,4 @@ edition's announcements notify (`fanOutIfVisibleNow` and the publisher).
 
 ## RSVP self-reminders (H7, H52)
 
-Every ten minutes `rsvp-reminders` collects each eligible non-participant’s own unanswered, offered RSVPs closing within 24 hours into one digest. It skips closed editions, test accounts, closed items, and any item with an answer (including unsure). A per-person, per-activity, per-edition record prevents repeat reminders; the user row is claimed with `FOR UPDATE SKIP LOCKED` and the record and outbox writes share a transaction. The digest uses the `schedule` channel preferences, gives each activity date and deadline in the event timezone, and links to My profile › RSVP. The worker has its own cadence because these reminders are independent of activity reminder opt-ins and the schedule reminder switch.
+Every ten minutes `rsvp-reminders` collects each eligible non-participant’s own unanswered, offered RSVPs closing within 24 hours into one digest. It skips closed editions, test accounts, closed items, and any item with an answer (including unsure). A per-person, per-activity, per-edition record prevents repeat reminders; the user row is claimed with `FOR UPDATE SKIP LOCKED` and the record and outbox writes share a transaction. The digest uses the `schedule` channel preferences, gives each activity date and deadline in the event timezone, and links to My profile › RSVP. On the phone and in the inbox it names the activities and the deadline of the first one to close. The worker has its own cadence because these reminders are independent of activity reminder opt-ins and the schedule reminder switch.

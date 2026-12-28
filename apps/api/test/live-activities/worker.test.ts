@@ -115,7 +115,7 @@ describe("queue Live Activity (H38)", () => {
     const state = aps["content-state"] as { name: string; props: string };
     expect(state.name).toBe("QueueActivity");
     expect(JSON.parse(state.props)).toMatchObject({ kind: "queue", phase: "waiting", position: 2 });
-    expect((aps.alert as { body: string }).body).toContain("Posición #2");
+    expect((aps.alert as { body: string }).body).toMatch(/^1 equipo por delante\. /);
 
     expect(await tick()).toMatchObject({ started: 0, updated: 0 });
     expect(apns.sent).toHaveLength(1);
@@ -131,7 +131,10 @@ describe("queue Live Activity (H38)", () => {
     expect(update.priority).toBe(10);
     const updateAps = update.payload.aps as Record<string, unknown>;
     expect(updateAps.event).toBe("update");
-    expect(updateAps.alert).toEqual({ title: "Robotics", body: "Ve a Room B — Floor 2" });
+    expect(updateAps.alert).toEqual({
+      title: "Robotics",
+      body: "Id a Room B. Floor 2. Esperad en la puerta",
+    });
     expect(updateAps["attributes-type"]).toBeUndefined();
     expect(JSON.parse((updateAps["content-state"] as { props: string }).props)).toMatchObject({
       phase: "called",
@@ -573,6 +576,25 @@ describe("staff activity Live Activity (H25, H26)", () => {
     expect(await sessionsOf(device.id)).toHaveLength(0);
   });
 
+  it("swaps the scanner's card for the attendees' one when the person can no longer scan (H8, H59)", async () => {
+    const staffId = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
+    await registerDevice(staffId, { platform: "android" });
+    await createScannableActivity({ startsInMinutes: -5, forAttendees: true });
+    expect(await tick()).toMatchObject({ started: 1 });
+
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`DELETE FROM role_capabilities WHERE capability = $1`, [
+      CAPABILITIES.ACTIVITY_SCAN,
+    ]);
+    expect(await tick()).toMatchObject({ started: 1, ended: 1 });
+    const sent = android.sent.map(({ message }) => {
+      const { event, kind } = message.hackosLiveUpdate;
+      return `${event} ${kind}`;
+    });
+    expect(sent.sort()).toEqual(["end activity", "start activity", "start attendee_activity"]);
+    expect(await tick()).toMatchObject({ started: 0, ended: 0 });
+  });
+
   it("pushes a rescheduled activity at once on both platforms, past the counter throttle", async () => {
     const staffId = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
     const phone = await registerDevice(staffId, { platform: "ios" });
@@ -703,7 +725,7 @@ describe("configurable kinds in the worker (#966)", () => {
     expect(apsOf(0)).toMatchObject({
       event: "start",
       attributes: { url: "hackos://project" },
-      alert: { title: "Submissions close" },
+      alert: { title: "Rocket", body: "1\u2009h left. Still a draft" },
     });
     expect((apsOf(0)["content-state"] as { name: string }).name).toBe("DeadlineActivity");
     expect(propsOf(0)).toMatchObject({ kind: "deadline", phase: "open", submission: "draft" });
@@ -726,8 +748,7 @@ describe("configurable kinds in the worker (#966)", () => {
     );
     expect(await tick()).toMatchObject({ updated: 1 });
     expect(apns.sent[1]!.priority).toBe(10);
-    expect(apsOf(1).alert).toMatchObject({ title: "Submissions close" });
-    expect((apsOf(1).alert as { body: string }).body).toContain("Not submitted, Rocket");
+    expect(apsOf(1).alert).toEqual({ title: "Rocket", body: "10\u2009min left. Still a draft" });
     expect(propsOf(1).phase).toBe("closing");
 
     await db.query(

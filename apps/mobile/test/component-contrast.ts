@@ -49,6 +49,10 @@ function condition(node: ts.Expression): [string, boolean] {
     const [key, value] = condition(node.operand as ts.Expression);
     return [key, !value];
   }
+  if (ts.isIdentifier(node)) {
+    const value = declared(node);
+    if (value && ts.isBinaryExpression(value)) return [value.getText().replace(/\s+/g, " "), true];
+  }
   return [node.getText().replace(/\s+/g, " "), true];
 }
 
@@ -81,6 +85,22 @@ function isAppInk({ expression, name }: ts.PropertyAccessExpression) {
   return !value || INK_SOURCE.test(value.getText());
 }
 
+/** The colour behind `ink.mark` when a hook of the same file gives `ink`: `useDialColors()`. */
+function fromHook({ expression, name }: ts.PropertyAccessExpression): ts.Expression | null {
+  const call = ts.isIdentifier(expression) ? declared(expression) : null;
+  if (!call || !ts.isCallExpression(call)) return null;
+  const hook = call
+    .getSourceFile()
+    .statements.find(
+      (one): one is ts.FunctionDeclaration =>
+        ts.isFunctionDeclaration(one) && one.name?.text === call.expression.getText(),
+    );
+  const given = hook?.body?.statements.find(ts.isReturnStatement)?.expression;
+  if (!given || !ts.isObjectLiteralExpression(given)) return null;
+  const property = given.properties.find((one) => one.name?.getText() === name.text);
+  return property && ts.isPropertyAssignment(property) ? property.initializer : null;
+}
+
 function read(node: ts.Expression, depth = 0): Choice[] | null {
   if (depth > 6) return null;
   if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node))
@@ -93,6 +113,8 @@ function read(node: ts.Expression, depth = 0): Choice[] | null {
     return yes && no ? [...under(yes, { [key]: value }), ...under(no, { [key]: !value })] : null;
   }
   if (ts.isPropertyAccessExpression(node)) {
+    const given = fromHook(node);
+    if (given) return read(given, depth + 1);
     const owner = node.expression.getText();
     if (!/^(colors|ink|page|useInk\(\)|PAGE_INK|BACKDROP_INK)$/.test(owner)) return null;
     const table = /^(colors|\w+_INK)$/.test(owner) ? owner : "ink";

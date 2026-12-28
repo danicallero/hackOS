@@ -125,10 +125,11 @@ its ending is small and grey, and nothing is drawn around it.
 
 A published winner (H60) is gold everywhere (`StateTone` `gold`), the same gold for every prize, and no
 screen tells the place, not even to a screen reader or by the order: winners keep the order of the
-gallery, and prizes the order of the project's challenges (`winsOf`). There is one badge
-(`components/winner-medal.tsx`), the same in light and dark: `WinnerBadge` with its word, or
-`WinnerMedal`, only the mark, where the word does not fit. A winner's thumb wears a gold frame and the
-medal, its line names the challenges it won, and its page opens with one plaque
+gallery, and prizes the order of the project's challenges (`projectPrizes`, `@hackos/shared/project-prizes`). The seal is the web's too
+(`@hackos/shared/winner-medal`), the same in light and dark: `WinnerBadge` with its word, `PrizeLine`
+beside a prize, or `WinnerMedal`, only the mark, where the word does not fit. A row has one line for each
+prize, "Winner of" its challenge, and a quiet one with what else the project entered (`prizeWords`); its
+thumb is the same as any other's. Its page opens with one plaque
 per challenge (`WinnerPlaques`). The gallery starts with the `WinnerCard` shelf. Light crosses the gold
 once as it appears, never with Reduce Motion.
 
@@ -235,14 +236,14 @@ have no switch of their own to turn off.
 #### Queue ladder
 
 The ladder lives in `@hackos/shared/queue-ladder` (`queueStepOf`), shared with web, and maps every `queue_status`
-to exactly one step, with the same name in the accessibility label and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
-`user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
-the room, do not enter), Your turn (`called` after the `user.notification` push of type
-`notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Presented (`completed`,
+to exactly one step, with the same name in the accessibility label and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` with
+`precalled`, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
+the room, do not enter), Your turn (`called` with `letIn`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Presented (`completed`,
 `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
-The
-pre-call and enter signals are session pushes: the read model carries neither, so a row
-reopened after the app was closed shows the door step until the status changes.
+`GET /api/queue/me`
+carries both marks, so the step is the same after closing the app; the live events only read it
+again. `letIn` is true while the team's last call-room action is `notify_enter`: a reminder or a
+move to another room sends it to a door again.
 
 #### Queue tutorial
 

@@ -87,6 +87,7 @@ import { canManageSchedule, canScanActivities } from "@/lib/tabs";
 import { timeColumnWidth } from "@/lib/time-column";
 import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useClock } from "@/lib/use-clock";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
@@ -144,7 +145,7 @@ export default function ScheduleScreen() {
   const scheme = useColorScheme();
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const [now, setNow] = useState(() => Date.now());
+  const now = useClock(60_000);
   const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
   const nativeHeaderMeasured = useContext(NativeHeaderHeightMeasuredContext);
   const listRef = useRef<SectionList<SectionRow, ScheduleSection>>(null);
@@ -244,11 +245,6 @@ export default function ScheduleScreen() {
   useEffect(() => {
     void notifications.load();
   }, [notifications.load]);
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
 
   const kinds = useMemo(
     () =>

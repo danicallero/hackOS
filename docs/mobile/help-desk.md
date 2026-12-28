@@ -142,7 +142,7 @@ mentor step is done only with that one. Then one
 option: every challenge (`ownChallengesOnly` off, `challengeIds` cleared), only the
 company's challenges (representatives only: `ownChallengesOnly` on, the stored list
 kept) or only some challenges (with challenges in the event). The row's value is short
-(the company's name, "Some challenges") since it has half the row; the menu keeps the full labels. "Only some" opens the same
+(the company's name, "Some challenges") since it has three fifths of the row; the menu keeps the full labels. "Only some" opens the same
 searchable multi-select sheet used by the request creator, and while it is the choice a
 "Challenge alerts" row lists the chosen names and reopens it (`challengeIds`; none
 selected = every request; the checkmark saves the draft, Close discards it); the

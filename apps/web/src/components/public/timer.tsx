@@ -1,5 +1,6 @@
 "use client";
 
+import { withUnit } from "@hackos/shared/duration";
 import { FixedDigits } from "@/components/common/fixed-digits";
 import { useNow } from "@/hooks/use-now";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -21,7 +22,7 @@ function formatted(ms: number | null) {
   const clock = [totalHours - days * 24, minutes, seconds % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
-  return days ? `${days}d ${clock}` : clock;
+  return days ? `${withUnit(days, "d")} ${clock}` : clock;
 }
 
 function CountdownTime({

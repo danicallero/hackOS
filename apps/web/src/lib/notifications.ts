@@ -65,15 +65,6 @@ export interface PreferencesResponse {
   overrides: PreferenceOverride[];
 }
 
-/** Listed even with no override rows; mirrors STATIC_CATEGORIES in the API service (H51). */
-export const STATIC_CATEGORIES = [
-  "announcements",
-  "application",
-  "challenge",
-  "schedule",
-  "helpdesk",
-];
-
 export interface AuditRow extends AuditEntryFacts {
   id: number;
   actor_id: number | null;
@@ -156,6 +147,8 @@ export const notificationsApi = {
     }),
   markInboxRead: (id: number) =>
     api.post<{ id: number; read_at: string }>(`/api/me/notifications/${id}/read`),
+  markInboxUnread: (id: number) =>
+    api.post<{ id: number; read_at: null }>(`/api/me/notifications/${id}/unread`),
   deleteInbox: (id: number) => api.delete<{ id: number }>(`/api/me/notifications/${id}`),
 
   getPreferences: () => api.get<PreferencesResponse>("/api/me/notification-preferences"),

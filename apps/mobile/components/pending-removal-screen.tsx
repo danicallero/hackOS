@@ -1,3 +1,4 @@
+import { formatCountdown } from "@hackos/shared/duration";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Text, View } from "react-native";
@@ -228,13 +229,4 @@ export function PendingRemovalScreen({
       </View>
     </AuthScreen>
   );
-}
-
-function formatCountdown(totalSeconds: number): string {
-  const hours = Math.floor(totalSeconds / 3_600);
-  const minutes = Math.floor((totalSeconds % 3_600) / 60);
-  const seconds = totalSeconds % 60;
-  return hours > 0
-    ? `${hours}h ${minutes.toString().padStart(2, "0")}m`
-    : `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
 }
