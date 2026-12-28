@@ -410,7 +410,7 @@ in `approveDelivery`, without changing the tables.
 | `image_not_attached` | The body shows an image that is not one of the files of the delivery |
 | `image_without_alt` | The body has an image without a description: somebody who does not load images could not know what it says |
 | `audience_missing` | An email that does not say who it is for |
-| `audience_unavailable` | Its audience names a form or role that is gone |
+| `audience_unavailable` | Its audience names a form, role or edition that is gone |
 
 A post has [more reasons](./campaigns/social-posts.md#what-a-network-refuses).
 

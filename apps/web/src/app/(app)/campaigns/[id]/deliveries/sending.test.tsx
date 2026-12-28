@@ -260,12 +260,12 @@ describe("who an email is for (#1420)", () => {
     await open();
     await press("campaignAudienceAddInclude");
     await choose("menuitem", "campaignAudience_checked_in");
-    await choose("combobox", /editions/);
+    await choose("combobox", "campaignAudience_checked_in, editions");
     await choose("option", "E2027");
     await act(async () => person.user.keyboard("{Escape}"));
     shows("campaignAudienceGroupEmpty");
     expect(saveButton().disabled).toBe(true);
-    await choose("combobox", /editions/);
+    await choose("combobox", "campaignAudience_checked_in, editions");
     await choose("option", "E2025");
     await choose("option", "E2026");
     await act(async () => person.user.keyboard("{Escape}"));
@@ -278,7 +278,7 @@ describe("who an email is for (#1420)", () => {
     stored.options = withPast;
     stored.delivery = delivery(undefined, ofEditions("e2027", "e2025"));
     await open();
-    await choose("combobox", /editions/);
+    await choose("combobox", "campaignAudience_checked_in, editions");
     await choose("option", "E2025");
     await act(async () => person.user.keyboard("{Escape}"));
     patch.mockResolvedValue(delivery(undefined, { revision: 4 }));

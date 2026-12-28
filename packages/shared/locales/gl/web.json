@@ -1971,7 +1971,7 @@
   "campaignLeftOut_duplicate_address": "Enderezo repetido noutra conta",
   "campaignLeftOut_stopped": "Envío detido antes da súa quenda",
   "campaignDeliveryProblem_audience_missing": "Elixe quen recibe este correo para aprobalo.",
-  "campaignDeliveryProblem_audience_unavailable": "Os destinatarios usan un formulario ou un rol que xa non está dispoñible. Quítao ou elixe outro.",
+  "campaignDeliveryProblem_audience_unavailable": "Os destinatarios usan un formulario, un rol ou unha edición que xa non está dispoñible. Quítao ou elixe outro.",
   "campaignDeliveryProblem_may_carry_location": "Pode levar dentro o lugar onde se fixo. Súbeo de novo a Ficheiros ou quítao.",
   "campaignDeliveryProblem_channel_not_chosen": "Elixe onde se publica.",
   "campaignDeliveryProblem_channel_missing": "Esta conta ou canle xa non está dispoñible. Elixe outra.",

@@ -1971,7 +1971,7 @@
   "campaignLeftOut_duplicate_address": "Same address as another account",
   "campaignLeftOut_stopped": "Send stopped before their turn",
   "campaignDeliveryProblem_audience_missing": "Choose who gets this email to approve it.",
-  "campaignDeliveryProblem_audience_unavailable": "The recipients use a form or role that is no longer available. Remove it or choose another.",
+  "campaignDeliveryProblem_audience_unavailable": "The recipients use a form, role or edition that is no longer available. Remove it or choose another.",
   "campaignDeliveryProblem_may_carry_location": "It may carry the place where it was taken. Upload it again in Files, or remove it.",
   "campaignDeliveryProblem_channel_not_chosen": "Choose where it is published.",
   "campaignDeliveryProblem_channel_missing": "This account or channel is no longer available. Choose another one.",

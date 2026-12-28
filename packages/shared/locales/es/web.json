@@ -1971,7 +1971,7 @@
   "campaignLeftOut_duplicate_address": "Dirección repetida en otra cuenta",
   "campaignLeftOut_stopped": "Envío detenido antes de su turno",
   "campaignDeliveryProblem_audience_missing": "Elige quién recibe este correo para aprobarlo.",
-  "campaignDeliveryProblem_audience_unavailable": "Los destinatarios usan un formulario o un rol que ya no está disponible. Quítalo o elige otro.",
+  "campaignDeliveryProblem_audience_unavailable": "Los destinatarios usan un formulario, un rol o una edición que ya no está disponible. Quítalo o elige otro.",
   "campaignDeliveryProblem_may_carry_location": "Puede llevar dentro el lugar donde se hizo. Súbelo de nuevo a Archivos o quítalo.",
   "campaignDeliveryProblem_channel_not_chosen": "Elige dónde se publica.",
   "campaignDeliveryProblem_channel_missing": "Esta cuenta o canal ya no está disponible. Elige otro.",

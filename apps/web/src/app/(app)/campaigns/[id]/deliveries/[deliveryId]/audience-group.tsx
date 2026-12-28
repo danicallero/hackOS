@@ -102,6 +102,7 @@ function GroupChoices({
           />
           <EditionSelect
             {...field}
+            groupName={name}
             options={options}
             value={group.editions}
             onChange={(editions) =>
@@ -114,6 +115,7 @@ function GroupChoices({
       return (
         <EditionSelect
           {...field}
+          groupName={name}
           options={options}
           value={group.editions}
           onChange={(editions) => onChange(withEditions(group, editions, options.edition.eventKey))}
@@ -176,11 +178,13 @@ function GroupChoices({
 
 /** Without the permission only what somebody else chose is there, to be taken away (#2139). */
 function EditionSelect({
+  groupName,
   options,
   value,
   onChange,
   ...field
 }: {
+  groupName: string;
   options: CampaignAudienceOptions;
   value?: string[];
   onChange: (editions: string[]) => void;
@@ -195,7 +199,7 @@ function EditionSelect({
   return (
     <MultiSelect
       {...field}
-      aria-label={t("editions")}
+      aria-label={`${groupName}, ${t("editions")}`}
       placeholder={t("editions")}
       options={shown.map((key) => ({ value: key, label: editionName(options, key, t) }))}
       value={chosen}
