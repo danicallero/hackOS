@@ -3,6 +3,7 @@ import { type IncomingMessage, request as overHttp } from "node:http";
 import { request as overHttps } from "node:https";
 import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
+import { brandColorsSchema } from "@hackos/shared/brand-colors";
 import type {
   CampaignPiecePreview,
   CampaignRenderEvent,
@@ -52,6 +53,7 @@ const refused = (message: string) =>
 const madeFile = z.object({
   template: z.object({ id: z.string(), version: z.number().int() }),
   brand: z.string(),
+  colors: brandColorsSchema.default({}),
   assets: z.array(z.object({ source: z.string(), sha256: z.string() })),
   engine: z.object({ name: z.string(), version: z.string() }),
   durationSeconds: z.number().positive().nullable(),

@@ -22,6 +22,7 @@ import {
 } from "../blocks/poster.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 import type { BrandAsset } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
@@ -55,7 +56,7 @@ export const sponsorTemplate: CampaignTemplate = {
 };
 
 /** The folder keeps the gold of the 2026 posts, from the palette's yellow and a darker back. */
-const FOLDER = { front: "#f7d06a", back: "#dba53a" } as const;
+const FOLDER = { front: POSTER.yellow, back: shade("yellowEdge") } as const;
 
 interface Accent {
   fill: string;

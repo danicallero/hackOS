@@ -471,6 +471,9 @@
       "tv_mode_changed": "{actor} cambiou o que sae nas pantallas",
       "tv_blocks_changed": "{actor} cambiou os bloques da vista en directo das pantallas"
     },
+    "brand_colors": {
+      "updated": "{actor} cambiou as cores da marca da edición"
+    },
     "brand_file": {
       "uploaded": "{actor} subiu unha imaxe á marca da edición",
       "replaced": "{actor} cambiou unha imaxe da marca da edición",
@@ -1053,6 +1056,11 @@
     "projectGalleryAudience": "Quen ve a galería",
     "projectMaxTeamSize": "Persoas por equipo",
     "projectGithubRequired": "GitHub obrigatorio",
+    "dark": "Cor escura",
+    "light": "Cor clara",
+    "sky": "Cor do ceo",
+    "accent": "Cor de acento",
+    "highlight": "Cor de aviso",
     "discordServer": "Servidor de Discord",
     "presenceAutoEntryAt": "Entrada automática",
     "presenceCertaintyWindowMinutes": "Tempo que se dá por presente",

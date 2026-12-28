@@ -143,9 +143,9 @@ export async function startRenderWorker({
     try {
       const job = await storeJob(await readJob(request, response), dir);
       signal.throwIfAborted();
-      const { request: asked, images, brand: files } = job;
+      const { request: asked, images, brand: files, colors } = job;
       const piece = await composePiece(asked, {
-        ...{ brand: drawing.brand, brandRoots: { repo, files }, images },
+        ...{ brand: drawing.brand, brandRoots: { repo, files }, colors, images },
       });
       signal.throwIfAborted();
       await writeJson(response, await previewOf(piece));
@@ -165,7 +165,12 @@ export async function startRenderWorker({
       const outPath = join(dir, `piece.${job.request.output}`);
       const prepared = await prepareRender(job.request, {
         ...drawing,
-        ...{ brandRoots: { repo, files: job.brand }, images: job.images, outPath },
+        ...{
+          brandRoots: { repo, files: job.brand },
+          colors: job.colors,
+          images: job.images,
+          outPath,
+        },
       });
       await play(prepared, new RenderReply(response, heartbeatMs), signal);
     } finally {

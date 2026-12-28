@@ -43,8 +43,6 @@ interface Level {
   character: { name: string; ratio: number; head: number; feet: number };
 }
 
-const YELLOW = "#f7d06a";
-
 export const NOTICE_LEVELS = CAMPAIGN_TEMPLATES.notice.fieldValues.level;
 export type NoticeLevel = (typeof NOTICE_LEVELS)[number];
 
@@ -56,9 +54,9 @@ const LEVELS = {
     character: { name: "emilia", ratio: 559 / 1331, head: 0.3, feet: 0.5 },
   },
   change: {
-    fill: YELLOW,
+    fill: POSTER.yellow,
     text: POSTER.ink,
-    sign: `<rect x="17" y="17" width="66" height="66" rx="9" transform="rotate(45 50 50)" fill="${POSTER.ink}"/><path d="M29 41h40M58 29l12 12-12 12M71 61H31M42 49 30 61l12 12" fill="none" stroke="${YELLOW}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
+    sign: `<rect x="17" y="17" width="66" height="66" rx="9" transform="rotate(45 50 50)" fill="${POSTER.ink}"/><path d="M29 41h40M58 29l12 12-12 12M71 61H31M42 49 30 61l12 12" fill="none" stroke="${POSTER.yellow}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
     character: { name: "emiliaWave", ratio: 700 / 821, head: 0.1, feet: 0.26 },
   },
   urgent: {
@@ -360,7 +358,7 @@ function styles(level: Level): string {
       .card, #panel, .fact { border: 3px solid ${c.ink}; border-radius: 40px; background: ${c.cream}; }
       #panel { background: ${level.fill}; overflow: hidden; }
       #tape { position: absolute; left: 0; right: 0; top: 0; height: 30px; border-bottom: 3px solid ${c.ink};
-        background: repeating-linear-gradient(-45deg, ${c.ink} 0 28px, ${YELLOW} 28px 56px); }
+        background: repeating-linear-gradient(-45deg, ${c.ink} 0 28px, ${POSTER.yellow} 28px 56px); }
       #tail { overflow: visible; fill: ${level.fill}; stroke: ${c.ink}; stroke-width: 3; }
       #qr-code svg { display: block; width: 100%; height: 100%; }
       ${ADDRESS_CSS}

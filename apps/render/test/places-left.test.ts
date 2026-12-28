@@ -1,3 +1,4 @@
+import { BRAND_COLOR_DEFAULTS } from "@hackos/shared/brand-colors";
 import {
   CAMPAIGN_FORMAT_IDS,
   CAMPAIGN_FORMATS,
@@ -146,14 +147,14 @@ describe("places left template", () => {
 
   it.each(CASES)("reads over a white photo: %s", (_, format, input) => {
     const layout = placesLeftLayout(format, input, true);
-    const { cream, sky } = HACKUDC_2027.palette;
+    const { light: cream, sky } = BRAND_COLOR_DEFAULTS;
     const colors: [TextBlock | null, string, number][] = [
       [layout.status, BEACON.light, 4.5],
-      [layout.before, cream!, 4.5],
+      [layout.before, cream, 4.5],
       [layout.count, BEACON.light, 3],
-      [layout.after, cream!, 4.5],
-      [layout.dates, cream!, 4.5],
-      [layout.place, sky!, 4.5],
+      [layout.after, cream, 4.5],
+      [layout.dates, cream, 4.5],
+      [layout.place, sky, 4.5],
     ];
     for (const [box, color, minimum] of colors) {
       for (const x of [box!.left, box!.left + box!.width]) {

@@ -14,6 +14,7 @@
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
     "./brand": "./src/brand.ts",
+    "./brand-colors": "./src/brand-colors.ts",
     "./campaign-audience": "./src/campaign-audience.ts",
     "./campaigns": "./src/campaigns.ts",
     "./campaign-networks": "./src/campaign-networks.ts",

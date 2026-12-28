@@ -4,6 +4,7 @@ import { campaignRevealedFacts, campaignTemplate } from "@hackos/shared/campaign
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { pool } from "../../db/pool.js";
 import { BadRequestError, ServiceUnavailableError } from "../../runtime/errors.js";
+import { readBrandColors } from "../brand/colors.js";
 import { readBrandFiles } from "../brand/files.js";
 import { findPiece } from "./pieces.js";
 import { assertBrandComplete } from "./render-brand.js";
@@ -48,6 +49,7 @@ export async function previewPiece(
           ...(confirmedPublic.length > 0 && { confirmedPublic }),
         },
         images: await readImages(variant.images),
+        colors: await readBrandColors(pool),
         brand: await readBrandFiles(campaignBrandSlots(template.id, drawn)),
       },
       caller,

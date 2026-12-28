@@ -30,6 +30,7 @@ import {
 } from "../blocks/stage.js";
 import { fitSize, textWidth } from "../blocks/text-fit.js";
 import type { BrandStage } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
@@ -369,7 +370,7 @@ function ribbon({ ribbon: box, project }: WinnersLayout, name: string): string {
       <div id="project" style="${at(project)};font-size:${px(project.size)}"><span>${escapeHtml(name)}</span></div>`;
 }
 
-const CONFETTI = [POSTER.red, "#f7d06a", POSTER.cream, POSTER.ink, "#f27b7b", "#733b84"];
+const CONFETTI = [POSTER.red, POSTER.yellow, POSTER.cream, POSTER.ink, "#f27b7b", "#733b84"];
 
 /**
  * Confetti behind the blocks. Every piece falls the whole canvas once in the video, from its
@@ -437,7 +438,7 @@ function styles(layout: WinnersLayout): string {
       #ribbon svg, #medal svg { display: block; width: 100%; height: 100%; overflow: visible; }
       #ribbon rect { fill: ${c.ink}; }
       #ribbon .end { fill: ${c.red}; }
-      #ribbon .fold { fill: #7d1600; }
+      #ribbon .fold { fill: ${shade("redFold")}; }
       #project { display: flex; align-items: center; justify-content: center; text-align: center; text-wrap: balance; color: ${c.cream};
         font-family: Arvo, serif; font-weight: 700; line-height: ${PROJECT.lineHeight}; }
       #credits { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 32px; }

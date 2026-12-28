@@ -26,6 +26,7 @@ import {
   NotFoundError,
   ServiceUnavailableError,
 } from "../../runtime/errors.js";
+import { readBrandColors } from "../brand/colors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
@@ -154,8 +155,9 @@ async function findReusable(
             SELECT 1 FROM edition_brand_files f
              WHERE f.event_key = r.event_key AND 'brand:' || f.slot = used.source
                AND f.sha256 = used.sha256))
+       AND COALESCE(r.made_with->'colors', $3::jsonb) = $3::jsonb
       ORDER BY r.id DESC`,
-    [campaignId, versionId],
+    [campaignId, versionId, JSON.stringify(await readBrandColors(client))],
   );
   return rows.map(present);
 }

@@ -471,6 +471,9 @@
       "tv_mode_changed": "{actor} changed what the screens show",
       "tv_blocks_changed": "{actor} changed the blocks of the live view on the screens"
     },
+    "brand_colors": {
+      "updated": "{actor} changed the colors of the edition's brand"
+    },
     "brand_file": {
       "uploaded": "{actor} uploaded an image to the edition's brand",
       "replaced": "{actor} changed an image of the edition's brand",
@@ -1053,6 +1056,11 @@
     "projectGalleryAudience": "Who sees the gallery",
     "projectMaxTeamSize": "People per team",
     "projectGithubRequired": "GitHub required",
+    "dark": "Dark color",
+    "light": "Light color",
+    "sky": "Sky color",
+    "accent": "Accent color",
+    "highlight": "Notice color",
     "discordServer": "Discord server",
     "presenceAutoEntryAt": "Automatic sign-in",
     "presenceCertaintyWindowMinutes": "Time someone counts as present",

@@ -1,4 +1,5 @@
 import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
 import { escapeHtml } from "../templates/template.js";
 import { qrSvg } from "./qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "./text-fit.js";
@@ -10,13 +11,14 @@ import { fitLines, fitSize, textWidth, wrappedLines } from "./text-fit.js";
  * canvas, which the template scales to the format.
  */
 
-/** The poster's own colors, read from the published SVG. */
+/** The poster's own colors, which follow the ones of the edition (#2138). */
 export const POSTER = {
-  ink: "#141244",
-  cream: "#fafbfb",
-  sky: "#a8d3f1",
-  skyTop: "#d9edfb",
-  red: "#bf2100",
+  ink: shade("ink"),
+  cream: shade("cream"),
+  sky: shade("sky"),
+  skyTop: shade("skyTop"),
+  red: shade("red"),
+  yellow: shade("yellow"),
 } as const;
 
 export interface Box {

@@ -42,20 +42,11 @@ const inter = (weight: number) => ({
 });
 
 /**
- * #1420: the HackUDC 2027 library for campaign pieces. Palette and type follow
- * `apps/web/src/styles/theme.css` and hackudc.com/brand (Arvo for titles only, Inter for
- * the rest). The drawings are slots each edition fills, plus the ones the repo ships.
+ * #1420: the HackUDC 2027 library for campaign pieces. The type follows
+ * hackudc.com/brand (Arvo for titles only, Inter for the rest). The drawings are slots each edition fills, plus the ones the repo ships.
  */
 export const HACKUDC_2027: BrandLibrary = {
   id: "hackudc-2027",
-  palette: {
-    navy: "#030846",
-    cream: "#fafafa",
-    sky: "#a3d5ff",
-    red: "#bf2100",
-    yellow: "#f5dc8f",
-    black: "#000000",
-  },
   fonts: {
     display: {
       family: "Arvo",

@@ -38,6 +38,7 @@ describe("previewing a piece (H53, #1420)", () => {
           fields: { headline: "Sin guardar", level: "info" },
         },
         images: {},
+        colors: {},
         brand: brandOf("notice", { format: "story", fields: { level: "info" }, images: [] }),
       },
     ]);

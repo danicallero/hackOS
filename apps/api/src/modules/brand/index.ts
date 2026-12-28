@@ -1,11 +1,14 @@
 import { BRAND_FILE_MAX_MB, BRAND_SLOTS, type BrandSlot, brandSlot } from "@hackos/shared/brand";
+import { brandColorChangesSchema } from "@hackos/shared/brand-colors";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { pool } from "../../db/pool.js";
 import { requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
+import { changeBrandColors, readBrandColors } from "./colors.js";
 import { deleteBrandFile, listBrandFiles, putBrandFile, sendBrandFile } from "./files.js";
 
 const manage = access({ kind: "capability", capability: CAPABILITIES.BRAND_MANAGE });
@@ -21,6 +24,33 @@ const slotOf = ({ slot }: z.infer<typeof slotParams>) => brandSlot(slot) as Bran
 /** #2138 */
 export function registerBrandModule(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/api/brand/colors",
+    {
+      ...canRead,
+      schema: {
+        summary: "Read an edition's brand colors",
+        description:
+          "The colors the viewed edition has chosen for its campaign pieces, by name (`dark`, `light`, `sky`, `accent`, `highlight`) as `#rrggbb`. One it has not chosen is left out: pieces use the one hackOS has. Requires brand:manage (#2138).",
+      },
+    },
+    async () => readBrandColors(pool),
+  );
+
+  r.patch(
+    "/api/brand/colors",
+    {
+      ...canWrite,
+      schema: {
+        body: brandColorChangesSchema,
+        summary: "Change an edition's brand colors",
+        description:
+          "Takes only the colors that change, as `#rrggbb` in lower case, and `null` to go back to the one hackOS has. Answers what the edition has chosen then. 400 `brand_colors_unreadable` with `details.pairs` when a text would have less contrast than 4.5 to 1, 400 `brand_dark_too_light` with `details.colors` when `dark` is not darker than `light`, `sky` and `highlight`, 409 in a closed edition. Pieces already made do not change. Audited (H53). Requires brand:manage (#2138).",
+      },
+    },
+    async (req) => changeBrandColors(req, req.userId as number, req.body),
+  );
 
   r.get(
     "/api/brand/files",
