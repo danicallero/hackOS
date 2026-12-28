@@ -2,6 +2,7 @@ import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { at, type Box, img, need, px } from "../blocks/poster.js";
 import { qrSvg } from "../blocks/qr.js";
 import type { BrandAsset } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
 import {
   COUNT_LINE,
   DATES_LINE,
@@ -147,7 +148,7 @@ function qr(input: TemplateInput, layout: PlacesLeftLayout): string {
   if (!target || !layout.qr) return "";
   // The card is light, so its margin adds to the two modules of quiet zone.
   const code = qrSvg(target, {
-    color: input.brand.library.palette.navy ?? "",
+    color: shade("navy"),
     quietZone: 2,
     shape: "rounded",
   });
@@ -157,11 +158,12 @@ function qr(input: TemplateInput, layout: PlacesLeftLayout): string {
 function styles(input: TemplateInput, layout: PlacesLeftLayout): string {
   const { format, brand, images } = input;
   const { width, height } = format;
-  const { cream, sky, red, navy } = brand.library.palette;
+  const [cream, sky, navy] = [shade("paper"), shade("skyPlain"), shade("navy")];
+  const red = shade("red");
   const { unit, textUnit } = layout;
   const u = (value: number) => px(value * unit);
   const t = (value: number) => px(value * textUnit);
-  const plain = `radial-gradient(ellipse 70% 40% at 72% 62%, rgba(209, 104, 24, 0.35), transparent 70%), radial-gradient(ellipse 90% 60% at 50% 0%, #0b1466, ${navy} 70%)`;
+  const plain = `radial-gradient(ellipse 70% 40% at 72% 62%, rgba(209, 104, 24, 0.35), transparent 70%), radial-gradient(ellipse 90% 60% at 50% 0%, ${shade("navyGlow")}, ${navy} 70%)`;
   return `
       ${brand.fontFaces(["display", "text", "heavy"])}
       * { margin: 0; padding: 0; box-sizing: border-box; }

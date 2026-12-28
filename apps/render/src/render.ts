@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
+import type { BrandColors } from "@hackos/shared/brand-colors";
 import {
   CAMPAIGN_FORMATS,
   type CampaignPublicFact,
@@ -22,6 +23,7 @@ import {
   type BrandRoots,
   BrandStage,
 } from "./brand/library.js";
+import { shadesCss } from "./brand/shades.js";
 import { type EngineJob, EngineStoppedError, type RenderEngine } from "./engine.js";
 import { inputImage } from "./input-image.js";
 import { TEMPLATES } from "./templates/index.js";
@@ -59,6 +61,8 @@ export interface RenderOptions {
   engine: RenderEngine;
   brand: BrandLibrary;
   brandRoots: BrandRoots;
+  /** The colors the edition has chosen. */
+  colors?: BrandColors;
   /** Absolute paths of the images the template takes, by name. */
   images?: Readonly<Record<string, string>>;
   outPath: string;
@@ -103,7 +107,12 @@ export interface ComposedPiece {
 /** Checks a request and writes its HTML: what a render plays and the lab shows. */
 export async function composePiece(
   input: unknown,
-  { brand, brandRoots, images: imagePaths }: Pick<RenderOptions, "brand" | "brandRoots" | "images">,
+  {
+    brand,
+    brandRoots,
+    colors = {},
+    images: imagePaths,
+  }: Pick<RenderOptions, "brand" | "brandRoots" | "colors" | "images">,
 ): Promise<ComposedPiece> {
   const parsed = campaignRenderRequestSchema.safeParse(input);
   if (!parsed.success) {
@@ -121,8 +130,8 @@ export async function composePiece(
   const images = await readImages(template, imagePaths ?? {});
 
   const format = campaignOutputFormat(CAMPAIGN_FORMATS[request.format], request.output);
-  const stage = new BrandStage(brand, brandRoots);
-  const html = template.compose({
+  const stage = new BrandStage(brand, brandRoots, colors);
+  const composed = template.compose({
     formatId: request.format,
     format,
     locale: request.locale,
@@ -130,6 +139,7 @@ export async function composePiece(
     images,
     brand: stage,
   });
+  const html = composed.replace("<style>", () => `<style>\n      ${shadesCss(colors)}`);
   const missing = stage.missingSlots();
   if (missing.length > 0) {
     throw new RenderRequestError(`The brand has no file for ${missing.join(", ")}`, {
@@ -187,6 +197,7 @@ export async function prepareRender(
         request,
         template: identity,
         brand: options.brand.id,
+        colors: options.colors ?? {},
         assets,
         engine: { name: engine.name, version: engine.version },
         width: format.width,

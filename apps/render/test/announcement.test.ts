@@ -325,7 +325,7 @@ describe("announcement template", () => {
   it("generates the QR code from the web address, or from its own field", () => {
     const { html } = compose("screen");
     expect(html).toMatch(/<div id="qr-code"[^>]*><svg [^>]*aria-label="QR"/);
-    expect(html).toContain('fill="#141244" fill-rule="evenodd"');
+    expect(html).toContain('fill="var(--brand-ink)" fill-rule="evenodd"');
     const own = compose("screen", { ...fields, qr: "https://hackudc.com/registro" }).html;
     expect(own).not.toBe(html);
   });

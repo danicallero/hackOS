@@ -31,6 +31,7 @@ import {
   textBlock,
 } from "../blocks/scene.js";
 import { fitSize } from "../blocks/text-fit.js";
+import { shade } from "../brand/shades.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 const DURATION = 10;
@@ -70,7 +71,11 @@ const TOWER_RIGHT = 0.46;
 const HOLE = { inset: 64, size: 28 };
 /** The gull's beak in its box, where the string hangs from. */
 const BEAK = { x: 0.1, y: 0.46 };
-const SEA = { back: "#8fc7ec", middle: "#6aaedd", front: "#2d3389" } as const;
+const SEA = {
+  back: shade("seaBack"),
+  middle: shade("seaMiddle"),
+  front: shade("seaFront"),
+} as const;
 
 export interface Pad {
   box: Box;
@@ -407,7 +412,7 @@ function composeCountdown(input: TemplateInput): string {
       ${addressCard(fields, layout.pill, { labelSize: legible(INFO_LABEL, layout.scale) })}`;
   return sceneDocument(input, layout, {
     seconds: DURATION,
-    sky: "linear-gradient(180deg, #a3d5ff 0%, #a3d5ff 35%, #fafbfb 92%)",
+    sky: `linear-gradient(180deg, ${shade("skyPlain")} 0%, ${shade("skyPlain")} 35%, ${POSTER.cream} 92%)`,
     css: styles(layout),
     stage,
   });

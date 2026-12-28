@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { BrandColors } from "@hackos/shared/brand-colors";
 import {
   type CampaignRenderJob,
   type CampaignRenderRequest,
@@ -16,11 +17,12 @@ export interface StoredJob {
   images: Record<string, string>;
   /** Where each file of the edition's brand was written, by slot. */
   brand: Record<string, string>;
+  colors: BrandColors;
 }
 
 /** Checks what the caller sent and leaves its files in `dir`. */
 export async function storeJob(body: Buffer, dir: string): Promise<StoredJob> {
-  const { request, images, brand } = parseJob(body);
+  const { request, images, brand, colors } = parseJob(body);
   const paths: Record<string, string> = {};
   for (const [name, base64] of Object.entries(images)) {
     const bytes = Buffer.from(base64, "base64");
@@ -34,7 +36,7 @@ export async function storeJob(body: Buffer, dir: string): Promise<StoredJob> {
     paths[name] = join(dir, `input-${name}`);
     await writeFile(paths[name], bytes);
   }
-  return { request, images: paths, brand: await storeBrand(brand, dir) };
+  return { request, images: paths, brand: await storeBrand(brand, dir), colors };
 }
 
 /** The API took each one as a PNG or an SVG, and cleaned it, when it was uploaded. */

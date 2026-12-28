@@ -1,4 +1,5 @@
 import { BRAND_FILE_MAX_MB, BRAND_SLOTS, brandSlot } from "@hackos/shared/brand";
+import { type BrandColors, brandColorsSchema } from "@hackos/shared/brand-colors";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
 
@@ -113,6 +114,8 @@ export interface CampaignRenderResult {
   request: CampaignRenderRequest;
   template: { id: string; version: number };
   brand: string;
+  /** The ones the edition had chosen; the rest are the template's. */
+  colors: BrandColors;
   assets: { source: string; sha256: string }[];
   engine: { name: string; version: string };
   width: number;
@@ -157,6 +160,7 @@ export const campaignRenderJobSchema = z.strictObject({
       z.string().max(base64Length(BRAND_FILE_MAX_BYTES)),
     )
     .default({}),
+  colors: brandColorsSchema.default({}),
 });
 
 export type CampaignRenderJob = z.infer<typeof campaignRenderJobSchema>;
