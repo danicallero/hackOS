@@ -163,9 +163,12 @@ for (const editable of [true, false]) {
       .fill("Created for Alex");
     await panel.getByRole("combobox", { name: "Team" }).click();
     await page.keyboard.press("Escape");
-    await expect(
-      panel.getByText("Choose at least one team member.", { exact: true }),
-    ).toBeVisible();
+    // A missing required value is reported on submit, not on leaving the field.
+    const teamRequired = panel.getByText("Choose at least one team member.", { exact: true });
+    await expect(teamRequired).toHaveCount(0);
+    await expect(panel.getByRole("textbox", { name: "What did you build?" })).toBeVisible();
+    await panel.getByRole("button", { name: "Create project", exact: true }).click();
+    await expect(teamRequired).toBeVisible();
     await panel.getByRole("combobox", { name: "Team" }).click();
     await panel.getByPlaceholder(/Search.*name.*email/i).fill("Alex");
     await panel.getByRole("option", { name: /Alex.*Rivera/ }).click();

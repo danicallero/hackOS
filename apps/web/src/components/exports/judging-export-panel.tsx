@@ -22,14 +22,11 @@ function errorMessage(error: unknown, t: Translate, fallback: string): string {
   return apiErrorText(error, t, fallback);
 }
 
-function ExportRow({ name, hint, href }: { name: string; hint?: string; href: string }) {
+function ExportRow({ name, href }: { name: string; href: string }) {
   const { t } = useLocale();
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <span className="type-label">{name}</span>
-        {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
-      </div>
+      <span className="type-label min-w-0">{name}</span>
       <LinkButton variant="outline" aria-label={t("exportNamed", { name })} href={href}>
         <DownloadSimpleIcon aria-hidden="true" />
         {t("export")}
@@ -86,7 +83,6 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
           <div className="border-b border-border pb-4">
             <ExportRow
               name={t("allJudgingQueues")}
-              hint={t("allJudgingQueuesHint")}
               href={`${API_URL}/api/queue/export/queues.csv`}
             />
           </div>

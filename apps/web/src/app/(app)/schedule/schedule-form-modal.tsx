@@ -42,7 +42,7 @@ import {
   SummaryRow,
 } from "@/components/common/form-rows";
 import { MarkdownField } from "@/components/common/markdown-field";
-import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
+import { AudienceRolesStatus, RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import {
@@ -924,6 +924,7 @@ export function ScheduleFormModal({
         <RowGroup>
           <fieldset className="contents">
             <legend className="sr-only">{t("audienceLabel")}</legend>
+            <AudienceRolesStatus audienceRoles={audienceRoles} />
             {audienceRoles.roles.map((role) => (
               <ChoiceRow
                 key={role.id}

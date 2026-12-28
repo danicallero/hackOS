@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { CheckRow } from "@/components/check-row";
-import { ActionButton, Separator } from "@/components/native-ui";
+import { ActionButton, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
+import { PickerSheet } from "@/components/picker-sheet";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SearchField } from "@/components/search-field";
-import { ModalSheet } from "@/components/sheet-scaffold";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
 import { jsonBody } from "@/lib/json-body";
-import { isTransientError } from "@/lib/offline-error";
+import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { colors } from "@/theme/colors";
-import { radius, type } from "@/theme/tokens";
+import { CHEVRON_SIZE, type } from "@/theme/tokens";
 import { useInk } from "./form-ink";
 import { SymbolView } from "./symbol";
 
@@ -35,11 +35,8 @@ export function FieldLibraryPicker({
   const ink = useInk();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<{ id: number; name: string }[]>([]);
-  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<Error | null>(null);
-  const [proposeError, setProposeError] = useState<Error | null>(null);
-  const error = proposeError ?? loadError;
   const [loading, setLoading] = useState(Boolean(libraryId));
   const [retry, setRetry] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry explicitly repeats the catalog request.
@@ -63,26 +60,25 @@ export function FieldLibraryPicker({
       });
     return () => controller.abort();
   }, [libraryId, retry]);
-  const names = [...new Set([...items.map((item) => item.name), ...value])].filter((name) =>
-    name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-  );
-  async function propose() {
-    if (!libraryId || !query.trim() || busy) return;
+  const allNames = [...new Set([...items.map((item) => item.name), ...value])];
+  async function propose(name: string, clearQuery: () => void) {
+    if (!libraryId || !name || busy) return;
     setBusy(true);
-    setProposeError(null);
     try {
       const item = await apiFetch<{ id: number; name: string }>(
         `/api/form-libraries/${libraryId}/proposals`,
         {
           method: "POST",
-          ...jsonBody({ name: query.trim() }),
+          ...jsonBody({ name }),
         },
       );
       setItems((items) => [...items.filter((entry) => entry.id !== item.id), item]);
       onChange([...new Set([...value, item.name])]);
-      setQuery("");
+      clearQuery();
     } catch (cause) {
-      setProposeError(toError(cause));
+      showFailure(cause, apiErrorText(cause, t, t("requestError")), () => {
+        void propose(name, clearQuery);
+      });
     } finally {
       setBusy(false);
     }
@@ -111,73 +107,71 @@ export function FieldLibraryPicker({
           <SymbolView
             name="chevron.right"
             tintColor={ink.tertiaryLabel}
-            size={12}
+            size={CHEVRON_SIZE}
             weight="semibold"
             accessible={false}
           />
         </PressableFeedback>
       )}
-      <ModalSheet visible={open} title={heading} done onClose={() => setOpen(false)}>
-        <SearchField
-          disabled={disabled || busy}
-          onChange={setQuery}
-          placeholder={t("fieldLibrarySearch")}
-          value={query}
-        />
-        {loading ? <RequestFeedback loading compact /> : null}
-        {!loading && !error && names.length === 0 ? <NoResultsState inline /> : null}
-        {error ? <RequestFeedback error={error} message={t("requestError")} /> : null}
-        {names.length > 0 ? (
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderCurve: "continuous",
-              borderRadius: radius.container,
-              overflow: "hidden",
-            }}
-          >
-            {names.map((name, index) => (
-              <View key={name}>
-                {index > 0 ? <Separator /> : null}
-                <CheckRow
-                  role="checkbox"
-                  label={name}
-                  selected={value.includes(name)}
-                  disabled={disabled || busy}
-                  onPress={() =>
-                    onChange(
-                      value.includes(name)
-                        ? value.filter((entry) => entry !== name)
-                        : [...value, name],
-                    )
-                  }
-                />
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {query.trim() &&
-          !items.some(
-            (item) => item.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
-          ) && (
-            <ActionButton
-              style={{ alignSelf: "flex-start" }}
-              label={t("fieldLibraryAdd", { name: query.trim() })}
-              disabled={disabled || busy}
-              onPress={() => void propose()}
-            />
-          )}
-        {loadError && isTransientError(loadError) && (
-          <ActionButton
-            style={{ alignSelf: "flex-start" }}
-            label={t("fieldLibraryRetry")}
-            onPress={() => {
-              setLoadError(null);
-              setRetry((value) => value + 1);
-            }}
-          />
-        )}
-      </ModalSheet>
+      {open ? (
+        <PickerSheet
+          title={heading}
+          searchPlaceholder={t("fieldLibrarySearch")}
+          onClose={() => setOpen(false)}
+        >
+          {(query, clearQuery) => {
+            const typed = query.trim();
+            const needle = typed.toLocaleLowerCase();
+            const names = allNames.filter((name) => name.toLocaleLowerCase().includes(needle));
+            return (
+              <>
+                {loading ? <RequestFeedback loading compact /> : null}
+                {!loading && !loadError && names.length === 0 ? <NoResultsState inline /> : null}
+                {loadError ? (
+                  <RequestFeedback
+                    error={loadError}
+                    message={t("requestError")}
+                    onRetry={() => {
+                      setLoadError(null);
+                      setRetry((value) => value + 1);
+                    }}
+                  />
+                ) : null}
+                {names.length > 0 ? (
+                  <Section>
+                    {names.map((name, index) => (
+                      <View key={name}>
+                        {index > 0 ? <Separator /> : null}
+                        <CheckRow
+                          role="checkbox"
+                          label={name}
+                          selected={value.includes(name)}
+                          disabled={disabled || busy}
+                          onPress={() =>
+                            onChange(
+                              value.includes(name)
+                                ? value.filter((entry) => entry !== name)
+                                : [...value, name],
+                            )
+                          }
+                        />
+                      </View>
+                    ))}
+                  </Section>
+                ) : null}
+                {typed && !items.some((item) => item.name.toLocaleLowerCase() === needle) ? (
+                  <ActionButton
+                    style={{ alignSelf: "flex-start" }}
+                    label={t("fieldLibraryAdd", { name: typed })}
+                    disabled={disabled || busy}
+                    onPress={() => void propose(typed, clearQuery)}
+                  />
+                ) : null}
+              </>
+            );
+          }}
+        </PickerSheet>
+      ) : null}
     </>
   );
 }

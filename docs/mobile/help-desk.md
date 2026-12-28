@@ -152,7 +152,7 @@ a phone: one 24-hour line per hacking day (`planDays` from `suggestedInterval`:
 hacking window, else event window, always including its last day), the stated
 stretches marked on it and listed beside the day, the time before hacking
 dimmed, the hours under the last line. A stretch crossing midnight continues on
-the next day's line (`dayPieces`). Touching a free spot starts a two-hour
+the next day's line (`dayPieces`). Without event dates or stated hours the section is not shown. Touching a free spot starts a two-hour
 stretch at that half hour (`slotInterval`), the day's plus adds one at the usual
 hour, and touching a stretch opens it; the sheet sets one stretch by clock
 (`DateTimeField timeOnly`; an end at or before the start means the next day,
@@ -174,13 +174,12 @@ Support rows keep the name and highest visible public role together; a sponsor's
 company stays on its own line, followed by technologies. A green dot on the avatar
 marks someone inside the venue; outside has no indicator. The accessible row label
 still describes presence. The schedule appears in the expanded profile. Its highest
-visible role uses the scanner's native toolbar label at the top right. A Company
+visible role is a line of text under the header. A Company
 section with name and logo precedes categories through `ProfileCard`'s `beforeCategories` slot, preserving CV, bio, projects, links and avatar collapse.
-The owner preview uses `identityAccessory` for its role label.
 
 The layout follows Apple's [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables)
 and [Color](https://developer.apple.com/design/human-interface-guidelines/color)
-guidance: scan-friendly text hierarchy and an accessible presence description. Role capsules are neutral, using system label color.
+guidance: scan-friendly text hierarchy and an accessible presence description. Roles are text, not capsules.
 
 ## Coverage (H67)
 
@@ -206,7 +205,7 @@ transparent *sheet* bar, `HelpPage` pads sheets by `HeaderHeightContext`.
 
 **Building blocks (`components/help-desk/primitives.tsx`, `rows.tsx`,
 `components/searchable-picker.tsx`).** Inset-grouped `Section`s, `NavRow` /
-`InfoRow`, `PersonAvatar` rows and `EmptyState`. Request and helper rows are
+`InfoRow`, `ProfileRow` for one person and `EmptyState`. Request and helper rows are
 Contacts-style rows (avatar or status symbol, title, secondary line, chevron);
 status is a symbol plus label, not a pill. Catalog selection (`TopicField`)
 is one row that opens `app/help-topics.tsx`, built on the same

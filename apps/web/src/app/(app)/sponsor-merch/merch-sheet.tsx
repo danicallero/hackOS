@@ -222,7 +222,6 @@ export function MerchSheet({
         dirty: (draft) => Boolean(draft.item || draft.observations),
         create,
         errorMessage: t("merchSaveError"),
-        errorTitle: (draft) => draft.item.trim(),
       }}
     >
       <AlertModal

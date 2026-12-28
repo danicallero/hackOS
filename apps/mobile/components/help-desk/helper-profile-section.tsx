@@ -1,8 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { MenuView } from "@/components/app-menu";
-import { MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
-import { NavRow } from "@/components/project-ui";
+import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -189,8 +188,8 @@ export function HelperProfileSection({
         {scope === "some" ? (
           <>
             <Separator inset={16} />
-            <NavRow
-              title={t("helpChallengeAlerts")}
+            <InfoRow
+              label={t("helpChallengeAlerts")}
               value={profile.challenges.map((challenge) => challenge.name).join(", ")}
               onPress={() => router.push("/help-helper-challenges")}
             />
@@ -200,13 +199,16 @@ export function HelperProfileSection({
       <Section>
         <TopicField selected={profile.topics} onChange={changeTopics} maximum={20} allowAdd />
       </Section>
-      <Section title={t("helpHoursTitle")}>
-        <AvailabilityEditor
-          intervals={profile.availability}
-          window={profile.suggestedInterval}
-          onSave={saveAvailability}
-        />
-      </Section>
+      {/* H62: hours belong to the event's days, so there are none to state before it has dates. */}
+      {profile.suggestedInterval || profile.availability.length > 0 ? (
+        <Section title={t("helpHoursTitle")}>
+          <AvailabilityEditor
+            intervals={profile.availability}
+            window={profile.suggestedInterval}
+            onSave={saveAvailability}
+          />
+        </Section>
+      ) : null}
       {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
     </>
   );

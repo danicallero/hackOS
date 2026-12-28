@@ -14,19 +14,19 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { useCopyLinkTile } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
 import { DynamicForm } from "@/components/dynamic-form";
-import { EmptyArt } from "@/components/empty-art";
 import { GlassBackdrop } from "@/components/glass-backdrop";
 import { ActionButton, InfoRow, Section, SectionFooter, Separator } from "@/components/native-ui";
+import { PageSection } from "@/components/page-section";
 import { PANE_NAME_DROP, usePageTop } from "@/components/page-title";
-import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { PERSON_TEXT_INSET, ProfileRow } from "@/components/profile-rows";
 import { ProjectGithubLink } from "@/components/project-github";
 import { ProjectJudgingWish } from "@/components/project-judging-wish";
 import {
   LockedMark,
-  OpenSection,
   ProjectBackdrop,
   ProjectMeshHero,
+  ProjectStatus,
   StateMark,
   TeamStack,
   WashInk,
@@ -73,7 +73,7 @@ import { useQueueChanges } from "@/lib/use-queue-changes";
 import { useRead } from "@/lib/use-read";
 import { useWaitClock } from "@/lib/use-wait-clock";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, isAccessibilityTextSize, MIN_TARGET, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, isAccessibilityTextSize, MIN_TARGET, space, type } from "@/theme";
 
 /** `embedded` (two-pane Gallery) takes the project from props and leaves the header alone. */
 export function ProjectDetailScreen({
@@ -265,15 +265,15 @@ export function ProjectReadView({
             <ActionTile
               icon="flag"
               label={t("reportContent")}
-              onPress={() => reportContent({ projectId: project.id }, t)}
+              onPress={(event) => reportContent({ projectId: project.id }, t, event?.currentTarget)}
             />
           )}
           {copyLink}
         </ActionTiles>
         {showEdition && project.edition ? (
-          <OpenSection>
+          <PageSection flush>
             <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
-          </OpenSection>
+          </PageSection>
         ) : null}
         <WinnerPlaques project={project} />
         <DynamicForm
@@ -284,9 +284,9 @@ export function ProjectReadView({
           files={project.files}
         />
         {named.length > 0 ? (
-          <OpenSection title={t("projectTeam")}>
+          <PageSection flush title={t("projectTeam")}>
             <ProjectMembers project={{ ...project, members: named }} />
-          </OpenSection>
+          </PageSection>
         ) : null}
         <ChallengeStates project={project} chosen={project.challenges} />
       </DetailPage>
@@ -320,12 +320,12 @@ function ChallengeStates({
   const anyMandatory = chosen.some((challenge) => challenge.mandatory);
   if (!chosen.length)
     return wish ? (
-      <OpenSection>
+      <PageSection flush>
         <ProjectJudgingWish first project={project} />
-      </OpenSection>
+      </PageSection>
     ) : null;
   return (
-    <OpenSection title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
+    <PageSection flush title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
       {queueRead.error ? (
         <RequestFeedback error={queueRead.error} onRetry={queueRead.retry} />
       ) : null}
@@ -411,7 +411,7 @@ function ChallengeStates({
               <SymbolView
                 accessible={false}
                 name="chevron.right"
-                size={12}
+                size={CHEVRON_SIZE}
                 tintColor={colors.washTertiaryLabel}
               />
             </PressableFeedback>
@@ -424,7 +424,7 @@ function ChallengeStates({
           {hiddenPlacesText(hidden, t, eventMoment(language))}
         </SectionFooter>
       ) : null}
-    </OpenSection>
+    </PageSection>
   );
 }
 
@@ -456,57 +456,28 @@ function ProjectMembers({ project }: { project: NativeProject }) {
     <>
       {project.members.map((member, index) => (
         <View key={member.userId}>
-          {index > 0 ? <Separator inset={72} trailingInset={space.lg} /> : null}
-          <PressableFeedback
-            feedback="opacity"
-            // Not disabled: a member outside the contacts is still readable, only not a link.
-            accessibilityRole={contacts.has(member.userId) ? "button" : undefined}
+          {index > 0 ? <Separator inset={PERSON_TEXT_INSET} trailingInset={space.lg} /> : null}
+          <ProfileRow
+            inset
+            item={{
+              userId: member.userId,
+              name: member.name ?? "",
+              uri: member.photoUrl ?? null,
+            }}
+            // A member outside the contacts is still readable, only not a link.
             onPress={
               contacts.has(member.userId)
                 ? () => router.push(`/people/${member.userId}`)
                 : undefined
             }
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 12,
-              minHeight: 60,
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-            }}
-          >
-            <PersonAvatar
-              userId={member.userId}
-              size={40}
-              name={member.name ?? "?"}
-              uri={member.photoUrl ?? null}
-            />
-            <TitleLine
-              gap={12}
-              style={{ flex: 1 }}
-              trailing={
-                member.status && member.status !== "active" ? (
-                  <Text
-                    style={{ color: colors.washSecondaryLabel, fontSize: type.subhead.fontSize }}
-                  >
-                    {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
-                  </Text>
-                ) : null
-              }
-            >
-              <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>
-                {member.name}
-              </Text>
-            </TitleLine>
-            {contacts.has(member.userId) ? (
-              <SymbolView
-                accessible={false}
-                name="chevron.right"
-                size={14}
-                tintColor={colors.washTertiaryLabel}
-              />
-            ) : null}
-          </PressableFeedback>
+            trailing={
+              member.status && member.status !== "active" ? (
+                <Text style={{ color: colors.washSecondaryLabel, fontSize: type.subhead.fontSize }}>
+                  {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
+                </Text>
+              ) : null
+            }
+          />
         </View>
       ))}
       {error ? <RequestFeedback error={error} onRetry={reload} /> : null}
@@ -630,6 +601,7 @@ export function ProjectEditor({
     try {
       // Retry runs this again: it must save the name on screen, not the one that failed (#2120).
       const current = latest.current;
+      setNameMissing(!current.name.trim());
       await current.draft.flush();
       await current.saveName(current.name);
       await action();
@@ -703,12 +675,12 @@ export function ProjectEditor({
     : null;
   const state = projectStateOf(project);
   const saveCaption = !canEdit
-    ? { label: t("projectEditingClosed"), tone: "neutral" as const }
+    ? t("projectEditingClosed")
     : draft.state === "saved"
-      ? { label: t("projectSaved"), tone: "success" as const }
+      ? t("projectSaved")
       : draft.state === "saving"
-        ? { label: t("projectSaving"), tone: "neutral" as const }
-        : { label: t("projectUnsaved"), tone: "warning" as const };
+        ? t("projectSaving")
+        : t("projectUnsaved");
   return (
     <WashInk>
       <DetailPage
@@ -723,28 +695,46 @@ export function ProjectEditor({
       >
         {notice}
         {state.art ? (
-          <View style={{ alignItems: "center" }}>
-            <EmptyArt kind={state.art} />
-          </View>
+          <ProjectStatus
+            art={state.art}
+            label={t(state.key)}
+            detail={
+              project.submittedAt
+                ? formatEventTime(project.submittedAt, language, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })
+                : undefined
+            }
+            locked={canEdit ? undefined : saveCaption}
+          />
         ) : null}
         <DetailHeading
           kicker={
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: space.md,
-                justifyContent: "space-between",
-              }}
-            >
-              <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
-              {canEdit ? (
-                <LockedMark label={saveCaption.label} showLock={false} />
-              ) : (
-                <LockedMark label={saveCaption.label} />
-              )}
-            </View>
+            state.art && !canEdit ? null : (
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: space.md,
+                  justifyContent: "space-between",
+                }}
+              >
+                {state.art ? (
+                  <View />
+                ) : (
+                  <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
+                )}
+                {canEdit ? (
+                  <Text style={[type.footnote, { color: colors.washSecondaryLabel }]}>
+                    {saveCaption}
+                  </Text>
+                ) : (
+                  <LockedMark label={saveCaption} />
+                )}
+              </View>
+            )
           }
           field={
             <>
@@ -755,10 +745,11 @@ export function ProjectEditor({
                   setName(next);
                   setNameMissing(false);
                 }}
-                onEndEditing={() => {
+                onSubmitEditing={() => {
                   setNameMissing(!name.trim());
                   void saveName(name).catch(failed);
                 }}
+                submitBehavior="blurAndSubmit"
                 editable={!blocked}
                 multiline
                 placeholder={t("projectName")}
@@ -778,9 +769,9 @@ export function ProjectEditor({
           }
         >
           {deadline ? (
-            <OpenSection>
+            <PageSection flush>
               <InfoRow icon="clock" label={t("projectDeadline")} value={deadline} />
-            </OpenSection>
+            </PageSection>
           ) : null}
         </DetailHeading>
         <ActionTiles>
@@ -864,9 +855,9 @@ export function ProjectEditor({
         />
         {teamError ? <RequestFeedback error={teamError} onRetry={refreshTeam} /> : null}
         <ChallengeStates wish project={project} chosen={chosen} />
-        <OpenSection title={t("projectTeam")}>
+        <PageSection flush title={t("projectTeam")}>
           <ProjectMembers project={{ ...project, members }} />
-        </OpenSection>
+        </PageSection>
         {draft.state === "conflict" ? (
           <Section footer={t("projectConflict")}>
             <ActionButton label={t("projectReload")} onPress={() => void reload()} />
@@ -875,7 +866,7 @@ export function ProjectEditor({
           <RequestFeedback error={draft.error} onRetry={() => void draft.flush().catch(() => {})} />
         ) : null}
         {error ? <RequestFeedback error={error} onRetry={() => void pullRefresh()} /> : null}
-        <OpenSection>
+        <PageSection flush>
           <ActionButton
             label={t("projectLeave")}
             destructive
@@ -899,7 +890,7 @@ export function ProjectEditor({
               ])
             }
           />
-        </OpenSection>
+        </PageSection>
       </DetailPage>
     </WashInk>
   );

@@ -3,7 +3,6 @@
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useId, useState } from "react";
 import { AvatarStack } from "@/components/common/avatar-stack";
-import { CountChip } from "@/components/common/count-chip";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { FieldError } from "@/components/ui/field-error";
@@ -109,7 +108,7 @@ export function AddFromRoleDialog({
                 <SelectItem key={r.id} value={String(r.id)}>
                   <span className="flex items-center gap-2">
                     {r.name}
-                    <CountChip>{r.memberIds.length}</CountChip>
+                    <span className="text-muted-foreground tabular-nums">{r.memberIds.length}</span>
                   </span>
                 </SelectItem>
               ))}

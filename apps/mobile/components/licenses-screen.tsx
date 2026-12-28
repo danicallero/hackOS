@@ -9,7 +9,7 @@ import { findLicense, LICENSES, type LicenseEntry } from "@/lib/licenses";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { toError } from "@/lib/to-error";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 function useLegalScroll() {
@@ -67,7 +67,11 @@ function NoticeText({ entry, preview }: { entry: LicenseEntry; preview: boolean 
     <Text
       selectable={!preview}
       numberOfLines={preview ? 4 : undefined}
-      style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize, lineHeight: 22 }}
+      style={{
+        color: colors.secondaryLabel,
+        fontSize: type.callout.fontSize,
+        lineHeight: type.callout.lineHeight,
+      }}
     >
       {entry.text ?? entry.license}
     </Text>
@@ -92,7 +96,7 @@ export function LicensesScreen() {
                 params: { name: entry.name },
               })
             }
-            style={{ gap: 10, paddingHorizontal: 16, paddingVertical: 18 }}
+            style={{ gap: 10, paddingHorizontal: 16, paddingVertical: space.lg }}
           >
             <Text
               dynamicTypeRamp="title3"
@@ -116,7 +120,7 @@ export function LicenseScreen({ name }: { name: string }) {
     <ScrollView {...scroll}>
       <Stack.Screen options={{ title: name }} />
       {entry ? (
-        <View style={{ gap: 12, paddingHorizontal: 16, paddingVertical: 18 }}>
+        <View style={{ gap: 12, paddingHorizontal: 16, paddingVertical: space.lg }}>
           <View style={{ gap: 4 }}>
             <Text
               selectable

@@ -49,7 +49,6 @@ import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { PersonProfileShell } from "@/components/person-profile-shell";
 import { apiFetch } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
-import { roleDisplayName } from "@/lib/role-filters";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import { renderMobile, testMetrics } from "./render";
@@ -580,12 +579,13 @@ it("keeps presence actions available after local storage while sync is stalled (
 it.each([
   ["ios", 44],
   ["android", 56],
-] as const)("centres the role on Back's line on %s (H55, #1935)", async (os, height) => {
+] as const)("centres the no-access pill on Back's line on %s (H22, #1935)", async (os, height) => {
   Platform.OS = os;
-  mockSyncState.serverSnapshot = { people: [{ ...mockPerson, hasCapabilities: true }] };
+  mockSyncState.serverSnapshot = {
+    people: [{ ...mockPerson, eventAccess: false, hasCapabilities: true }],
+  };
   await renderMobile(<PersonOperationsScreen />);
-  let row = (await screen.findByText(roleDisplayName(mockPerson.role, mockTranslate as never)))
-    .parent;
+  let row = (await screen.findByText("scannerNoEventAccess")).parent;
   while (row && StyleSheet.flatten(row.props.style)?.position !== "absolute") row = row.parent;
   expect(row).toHaveStyle({ top: testMetrics.insets.top, height, justifyContent: "center" });
 });

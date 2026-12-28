@@ -29,7 +29,6 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
-import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { subscribeViewedEdition } from "@/lib/viewed-edition";
 import type { SheetAdd, SheetColumn, SheetCompany, SheetDraft, SheetRow } from "./types";
@@ -108,6 +107,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   const [draft, setDraft] = useState<D | null>(null);
   const [saving, setSaving] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   useUnsavedChangesGuard(Boolean(draft && add?.dirty(draft)));
 
@@ -165,6 +165,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   function insert(enterpriseId = add?.companies[0]?.id) {
     if (!add || enterpriseId === undefined || draft) return;
     setAttempted(false);
+    setCreateError(null);
     setDraft(add.empty(enterpriseId));
   }
 
@@ -204,6 +205,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       return;
     }
     setSaving(true);
+    setCreateError(null);
     try {
       await add.create(draft);
       // The new row must not vanish behind filters it does not match.
@@ -211,15 +213,16 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         clearFilters();
       setDraft(null);
     } catch (error) {
-      toast.error(apiErrorText(error, t, add.errorMessage), add.errorTitle(draft));
+      setCreateError(apiErrorText(error, t, add.errorMessage));
     } finally {
       setSaving(false);
     }
   }
 
   const nameMissing = Boolean(attempted && draft && add && !add.ready(draft));
-  const missingName = nameMissing && (
-    <FieldError id={`${id}-draft-error`}>{t("fieldRequired")}</FieldError>
+  const draftProblem = nameMissing ? t("fieldRequired") : createError;
+  const missingName = draft && draftProblem && (
+    <FieldError id={`${id}-draft-error`}>{draftProblem}</FieldError>
   );
   const nameProps = {
     "aria-required": true as const,
@@ -390,7 +393,6 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                   <InlineSelectCell
                     grid={`${id}-detail`}
                     errorMessage={table.moveErrorMessage ?? ""}
-                    errorTitle={table.rowName(detailRow)}
                     framed
                     fieldLabel={table.companyLabel}
                     value={String(detailRow.enterpriseId)}

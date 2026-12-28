@@ -304,6 +304,43 @@ ${FEET}
 <g class="turn-spy">${OPEN_EYES}</g><g class="turn-glasses"><g transform="rotate(16 55 9)"><path d="M38 5h34" stroke-width="2.600"/><path d="M40.500 5h11.500q.5 7.500-5.700 7.500T40.500 5zM59 5h11.500q.5 7.500-5.700 7.500T59 5z" fill="currentColor" stroke-width="1.600"/><path d="M44 7l2.500 2.500M62.500 7l2.500 2.500" stroke="var(--background)" stroke-width="1.600"/></g></g>
 <g class="turn-hat"><g transform="translate(1.500 -6) rotate(14 57 6)">${solid("M43 3L45.500-11q1-5 6-3.500 5.500 2.500 11 0 5-1.500 6 3.500L71 3z")}<path d="M43.500-1.500h27" stroke-width="4.500"/>${solid("M34 3h46q2.500 0 2.500 2.500T80 8H34q-2.500 0-2.500-2.500T34 3z")}</g></g></g>`;
 
+/** Dressed as a robot, for the bot (#1420). The screen is a hole, so her own face shows through it. */
+const ROBOT_SCREEN = "M42-3H68q5 0 5 5V20q0 5-5 5H42q-5 0-5-5V2q0-5 5-5z";
+const ROBOT_BOX = "M35-10H75q4 0 4 4V28q0 4-4 4H35q-4 0-4-4V-6q0-4 4-4z";
+const ROBOT_SPRING = `<path d="M55-10V-12l-3-1.800 6-2.400-6-2.400 3-1.800" stroke-width="2.600"/><circle cx="55" cy="-24.500" r="4.500" fill="var(--muted)"/>`;
+const ROBOT_BENT_SPRING = `<path d="M55-10v-6l5-1.500-1-5 6 .5 1-3" stroke-width="2.600"/><circle cx="69" cy="-22" r="4.500" fill="var(--muted)"/>`;
+const robot = (tilt: number, face: string, spring: string, wing: string) =>
+  `<g transform="translate(10 17) scale(.82)" stroke-width="3.400">${FEET}
+<g transform="rotate(${tilt} 55 13)"><path d="${ROBOT_SCREEN}" fill="var(--muted)" stroke="none"/></g>
+${BODY_MASK}${BODY}
+${face}
+${solid("M36 45L79 43Q82 43 82 46L84 71Q84 74 81 74L36 76Q33 76 33 73V48Q33 45 36 45z")}
+<path d="M39 60a8 8 0 0 1 16 0z" fill="var(--background)" stroke-width="2.400"/><g class="turn-robot-needle"><path d="M47 60l3.500-5" stroke-width="2.400"/></g>
+<path d="M39 68h16" stroke-width="2.400"/><circle cx="63" cy="67" r="2.600" fill="currentColor" stroke="none"/>
+${wing}
+<g transform="rotate(${tilt} 55 13)"><g class="turn-robot-antenna">${spring}</g>
+<path d="M31 5h-3q-2 0-2 2v8q0 2 2 2h3zM79 5h3q2 0 2 2v8q0 2-2 2h-3z" fill="var(--muted)"/>
+<path d="${ROBOT_BOX}${ROBOT_SCREEN}" fill="var(--background)" fill-rule="evenodd"/>
+<path d="M35.500-5.500v.1M74.500-5.500v.1M35.500 27.500v.1M74.500 27.500v.1" stroke-width="3"/></g>`;
+const ROBOT = `${robot(
+  12,
+  `<g class="eyes">${OPEN_EYES}</g>${BEAK}`,
+  ROBOT_SPRING,
+  `<g transform="translate(6 -2)"><g class="turn-greet">${HELD_WING}</g></g>`,
+)}</g>`;
+const QUESTION = `<g class="turn-lost-mark"><path d="M81 12c0-9 15-9 15-1 0 6-8 6-8 13"/><path d="M88 32v.5" stroke-width="4"/></g>`;
+const PUFF = "M-5 4a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10-1 4.500 4.500 0 0 1 0 9z";
+const puff = (x: number, y: number, size: number) =>
+  `<g transform="translate(${x} ${y}) scale(${size})" stroke-width="${(2.6 / size).toFixed(3)}"><path d="${PUFF}" fill="var(--muted)"/></g>`;
+const SMOKE = `<g class="turn-robot-smoke">${puff(37, -13.5, 0.45)}${puff(28, -19.5, 0.7)}${puff(36, -30, 1)}</g>`;
+/** Smoking helmet askew, antenna bent, one eye wide and one narrowed: she cannot tell a person from a bot. */
+const ROBOT_CONFUSED = `${robot(
+  -9,
+  `<g class="turn-lost-look"><circle cx="47.500" cy="9" r="5.200" fill="var(--background)" stroke-width="2.200"/><circle cx="48.500" cy="9.500" r="2" fill="currentColor" stroke="none"/><path d="M60.500 14.500l6.500 1.500" stroke-width="3"/><g transform="translate(0 2)">${BEAK}</g></g>`,
+  ROBOT_BENT_SPRING,
+  `<g transform="translate(6 -2) rotate(-22 59 58)"><g class="turn-wave">${HELD_WING}</g></g>`,
+)}${SMOKE}<g transform="translate(26 -14)">${QUESTION}</g><g transform="translate(-63 0) rotate(-16 88 20) scale(.8)">${QUESTION}</g><g transform="translate(63 29) rotate(14 88 20) scale(.6)" stroke-width="4">${QUESTION}</g></g>`;
+
 /** Plug out, for what could not load. */
 const UNPLUGGED = `${BODY}
 <g class="eyes"><g class="turn-plug-eyes">${OPEN_EYES}</g></g><g class="turn-plug-eyes">${BEAK}</g>
@@ -319,13 +356,54 @@ ${FEET}
 <g class="turn-key"><g transform="rotate(16 95 40)">${solid("M91.500-8h7v38h-7z")}${solid("M98.500-6h12v6h-5v4h5v6h-12z")}${solid("M82 38a13 13 0 1 0 26 0a13 13 0 1 0-26 0zM90 38a5 5 0 1 1 10 0a5 5 0 1 1-10 0z")}</g></g>
 ${HELD_WING}${SPARK}`;
 
+const SERVER_LIGHTS = `<path d="M108 6.500v.1M114 6.500v.1" stroke-width="3.600"/>`;
+const server = (y: number) =>
+  `<g transform="translate(0 ${y})"><path d="M81 0h40v13H81z" fill="var(--muted)" stroke-width="2.200"/><path d="M86 6.500h12" stroke-width="2.200"/>${SERVER_LIGHTS}</g>`;
+/** Sliding a server into a data centre rack. */
+const RACK = `${solid("M76-10h50q4 0 4 4v88q0 4-4 4H76q-4 0-4-4V-6q0-4 4-4z")}<path d="M79-3h44v82H79z" stroke-width="2"/><path d="M80 91v-4M122 91v-4" stroke-width="4"/>
+${server(0)}${server(47)}${server(63)}
+<g transform="translate(-27 6) scale(.92)" stroke-width="3.050">${BODY}
+<g class="turn-lost-look">${OPEN_EYES}${BEAK}</g>
+${FEET}</g>
+<g class="turn-rack-server"><path d="M62 24h42v14H62z" fill="var(--background)"/><path d="M68 31h13" stroke-width="2.200"/><g class="turn-rack-lights"><path d="M91 31v.1M97 31v.1" stroke-width="3.600"/></g></g>
+<g transform="translate(-27 6) scale(.92)" stroke-width="3.050"><g class="turn-rack-push">${HELD_WING}</g></g>`;
+
+/** Phone held up to a mast, for a device without a connection. */
+const NO_SIGNAL = `<path d="M101 88L111 14h4L125 88" stroke-width="3"/><path d="M109 30l8 13-12 14 16 15-18 16M117 30l-8 13 12 14-16 15 18 16" stroke-width="2"/><path d="M96 88h34" stroke-width="3.200"/>${solid("M109 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0z")}
+<g class="turn-signal-waves"><path d="M103 1q-6 8 0 16M96-5q-10 14 0 28M123 1q6 8 0 16M130-5q10 14 0 28" stroke-width="2.600"/></g>
+<g transform="translate(-34 6) scale(.92)" stroke-width="3.050">${BODY}
+<g class="turn-lost-look">${OPEN_EYES}${BEAK}</g>
+${FEET}
+<g transform="rotate(-10 59 58)"><g class="turn-signal-reach"><g transform="rotate(16 96 20)">${solid("M88 2h16q4 0 4 4v28q0 4-4 4H88q-4 0-4-4V6q0-4 4-4z")}<path d="M91.500 14l9 9M100.500 14l-9 9" stroke-width="2.600"/></g>
+${HELD_WING}</g></g></g>`;
+
+/** Arcs on both sides of an antenna's tip. */
+const waves = (x: number, y: number) =>
+  `<g transform="translate(${x} ${y})"><path d="M-7-6q-4 6 0 12M-13-9q-6 9 0 18M7-6q4 6 0 12M13-9q6 9 0 18" stroke-width="2.200"/></g>`;
+/** Screwdriver into a router that has lost a spring. */
+const ROUTER = `<g class="turn-signal-waves">${waves(80, 23)}${waves(119, 23)}</g><path d="M72 74h60M80 75l-3 14M124 75l3 14" stroke-width="3.200"/>
+<g class="turn-router-wobble"><path d="M85 56L80 24M115 56l4-32" stroke-width="3.600"/>${solid("M80 55h44q4 0 4 4v10q0 4-4 4H80q-4 0-4-4V59q0-4 4-4z")}<path d="M84 64h10" stroke-width="2.200"/><path d="M108 64v.1M114 64v.1M120 64v.1" stroke-width="3.400"/><path d="M105 55l-4-4 8-3-8-4 7-3-3-4" stroke-width="2.200"/></g>
+<g transform="translate(-34 6) scale(.92)" stroke-width="3.050">${BODY}
+<g class="turn-lost-look">${OPEN_EYES}${BEAK}</g>
+${FEET}
+<g class="turn-tinker"><g transform="rotate(33 93 33)"><path d="M108 33h29" stroke-width="3"/>${solid("M90 28h16q3 0 3 3v4q0 3-3 3H90q-3 0-3-3v-4q0-3 3-3z")}</g>
+${HELD_WING}</g></g><g transform="translate(-14 32)"><g class="turn-plug-spark" opacity="0"><path d="M111 12l7-7M116 26h11M112 39l8 5" stroke-width="3"/></g></g>`;
+const shivering = (creature: string, x: number, size: number) =>
+  `<g transform="translate(${x} 91) scale(${size})" stroke-width="${(2.4 / size).toFixed(3)}"><g class="turn-shiver">${opaque(creature)}</g></g>`;
+/** A huge angry router over her friends, who shake. */
+const EVIL_ROUTER = `<g class="turn-loom"><g class="turn-signal-waves">${waves(12, -5)}${waves(108, -5)}</g><path d="M26 10L12-5M94 10l14-15" stroke-width="4.500"/><path d="M12-5v.1M108-5v.1" stroke-width="9"/>
+${solid("M20 8h80q7 0 7 7v36q0 7-7 7H20q-7 0-7-7V15q0-7 7-7z")}
+<path d="M30 17l22 8q-1 9-10 8-10-1-12-16zM90 17l-22 8q1 9 10 8 10-1 12-16z" fill="currentColor" stroke-width="2"/>
+<path d="M34 41h52q-3 11-12 11H46q-9 0-12-11z" fill="var(--background)" stroke-width="2.600"/><path d="M39 42l5 5 5-5 5.500 5 5.500-5 5.500 5 5.500-5 5 5 5-5" stroke-width="2.200"/></g>
+${shivering(SCALLOP, 26, 0.62)}${shivering(SHRIMP, 60, 0.62)}${shivering(CRAB, 95, 0.55)}`;
+
 /** What the app cuts a drawing to: hats, trains and friends overhang the 120x90 canvas. */
 export const EMILIA_BOX = { x: -16, y: -20, width: 154, height: 118 } as const;
 
 /** One set for the web and the app: a situation is drawn the same in both. */
 export const EMILIA_ART = {
   lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
-  unplugged: [UNPLUGGED],
+  unplugged: [UNPLUGGED, ROBOT_CONFUSED, RACK],
   locked: [LOCKED],
   key: [KEY],
   search: [SEARCH, SEARCH_BINO],
@@ -344,6 +422,10 @@ export const EMILIA_ART = {
   build: [BUILD],
   favourite: [FAVOURITE],
   incognito: [INCOGNITO],
+  robot: [ROBOT],
+  robotConfused: [ROBOT_CONFUSED],
+  rack: [RACK],
+  noSignal: [NO_SIGNAL, ROUTER, EVIL_ROUTER, UNPLUGGED],
   chart: [QUEUE_PRESENTING],
   diploma: [DIPLOMA],
   trophy: [TROPHY],

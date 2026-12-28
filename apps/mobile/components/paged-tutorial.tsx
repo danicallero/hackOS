@@ -1,4 +1,3 @@
-import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -21,6 +20,7 @@ import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { StepNavigationRow } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
+import { DarkPageBars } from "@/components/system-bars";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { WindowModal } from "@/components/window-modal";
 import { BRAND_ARTWORK, type EmptyArtKind } from "@/lib/brand-artwork";
@@ -80,7 +80,7 @@ export function PagedTutorial({
       visible={visible}
     >
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <StatusBar style="light" />
+        <DarkPageBars />
         <ActivityBackdrop dark type={WASH} vivid />
         <Animated.View
           key={step.key}

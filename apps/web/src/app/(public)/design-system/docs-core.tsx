@@ -170,7 +170,6 @@ function EditableTableDemo() {
         grid={grid}
         fieldLabel={label}
         value={person[id]}
-        errorTitle={label}
         errorMessage={t("designSystemSampleSaveError")}
         onSave={async (next) => {
           update(person.id, { [id]: next });
@@ -693,7 +692,7 @@ function PageRowVariants() {
             href={designSystemHref("record")}
             title="Open Campus"
             subtitle="Ada Lovelace, Grace Hopper"
-            status={<PersonStatus confirmed />}
+            status={<PersonStatus confirmed={false} />}
           />
         </div>
       </MatrixRow>
@@ -754,7 +753,7 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
 function PageRowStatusGuideline({ apart }: { apart: boolean }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(true);
-  const status = <PersonStatus confirmed />;
+  const status = <PersonStatus confirmed={false} />;
   return (
     <div className="min-w-0 flex-1 border-y">
       <PageRow
@@ -823,6 +822,12 @@ export const PAGE_ROW_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPageRowDo2", demo: <PageRowStatusGuideline apart /> },
       dont: { text: "dsDocPageRowDont2", demo: <PageRowStatusGuideline apart={false} /> },
+    },
+    {
+      rule: "dsRuleAppPress",
+      why: "dsRuleAppPressWhy",
+      do: { text: "dsRuleAppPressDo" },
+      dont: { text: "dsRuleAppPressDont" },
     },
   ],
   related: ["page-section", "limited-section", "data-table", "mobile-row", "sortable-item"],
@@ -2043,7 +2048,7 @@ export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
     requiredProp("id", "string", "dsPropTextFormId"),
     prop("label", "string", "dsPropTextFormLabel"),
     requiredProp("value", "string | null", "dsPropTextFormValue"),
-    requiredProp("onSave", "(next: string | null) => Promise<boolean>", "dsPropTextFormSave"),
+    requiredProp("onSave", "(next: string | null) => Promise<unknown>", "dsPropTextFormSave"),
     requiredProp("onClose", "(focusWithin: boolean) => void", "dsPropTextFormClose"),
     booleanProp("multiline", "dsPropTextFormMultiline"),
     booleanProp("required", "dsPropTextFormRequired"),

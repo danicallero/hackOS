@@ -1,9 +1,9 @@
 import { createArtRotation } from "@hackos/shared/art-rotation";
 import { EMILIA_BOX } from "@hackos/shared/mascot-art";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { parse, SvgAst, type XmlAST } from "react-native-svg";
+import { ClipPath, Defs, G, parse, Rect, SvgAst, type XmlAST } from "react-native-svg";
 import { useInk } from "@/components/form-ink";
 import { MascotPart, partMotion } from "@/components/mascot-part";
 import { useColorScheme } from "@/components/useColorScheme";
@@ -38,9 +38,41 @@ export function EmptyArt({
   );
 }
 
-function moving(node: XmlAST): XmlAST {
-  if (partMotion(node.props.class)) node.Tag = MascotPart as XmlAST["Tag"];
-  for (const child of node.children) if (typeof child === "object") moving(child as XmlAST);
+/**
+ * H55: a nested `<svg>` that crops part of a drawing. The native renderers ignore its place and leave
+ * its view box applied to whatever is drawn after it, so the crop is a clip path here.
+ */
+function Crop({
+  x,
+  y,
+  width,
+  height,
+  children,
+}: {
+  x: string;
+  y: string;
+  width: string;
+  height: string;
+  children?: ReactNode;
+}) {
+  const id = `crop-${useId().replaceAll(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <G>
+      <Defs>
+        <ClipPath id={id}>
+          <Rect x={x} y={y} width={width} height={height} />
+        </ClipPath>
+      </Defs>
+      <G clipPath={`url(#${id})`}>{children}</G>
+    </G>
+  );
+}
+
+function prepare(node: XmlAST, still: boolean, nested = false): XmlAST {
+  if (nested && node.tag === "svg") node.Tag = Crop as XmlAST["Tag"];
+  if (!still && partMotion(node.props.class)) node.Tag = MascotPart as XmlAST["Tag"];
+  for (const child of node.children)
+    if (typeof child === "object") prepare(child as XmlAST, still, true);
   return node;
 }
 
@@ -66,7 +98,7 @@ function Drawing({
     () =>
       parse(
         `<svg viewBox="${EMILIA_BOX.x} ${EMILIA_BOX.y} ${EMILIA_BOX.width} ${EMILIA_BOX.height}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${markup}</svg>`,
-        still ? undefined : moving,
+        (root) => prepare(root, still),
       ),
     [markup, still],
   );

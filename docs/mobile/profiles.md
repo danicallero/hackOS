@@ -23,7 +23,7 @@ On Android a person profile hides the native bar: the floating circle is its onl
 
 Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`design-mobile.md`](../design-mobile.md)).
 
-A person's page reads the same however it is opened (contact, activity or help request): on a stronger, more saturated wash of their photo's colour, one block under the centred photo and name: the location as a quiet line with its pin, then the bio, left-aligned under an About title, with one row under it (no hairline between) from the leading edge: the CV (its letters) and networks as bare glyphs, while a contact's Favorite (a star) and Note (its icon and word, one button) sit at the end of the location's line, or of the About title's line without a location, or of the glyph row with neither; without a bio the row stands under the header. The role stays a liquid-glass capsule at the bar's right.
+A person's page reads the same however it is opened (contact, activity or help request): on a stronger, more saturated wash of their photo's colour, one block under the centred photo and name: the location as a quiet line with its pin, then the bio, left-aligned under an About title, with one row under it (no hairline between) from the leading edge: the CV (its letters) and networks as bare glyphs, while a contact's Favorite (a star) and Note (its icon and word, one button) sit at the end of the location's line, or of the About title's line without a location, or of the glyph row with neither; without a bio the row stands under the header. The role is a centred line of text under the header; in the scanner's person page it sits under the email, and only missing event access is a capsule.
 
 The note lives behind its button only: it opens on the activity creator's glass picker sheet, in the person's colour, the text written straight on it with no box and no keyboard until tapped, and it saves itself a moment after typing stops; the contacts list never previews it.
 
@@ -53,7 +53,7 @@ the mascot is drawn only when there is no photo.
 - **Rest.** Measured from the bar's button row (its centre is `barCentreY`): a 100 pt
   avatar 40 pt below it, the 28 pt name's line from 99 pt below and the status right under it; the
   content starts 20 pt under the status's foot, or under the name's when there is no status. An avatar that would touch the bar's keys
-  (Account's Ticket, a person's role pill) moves down below them (`accountAvatarDrop`).
+  (Account's Ticket) moves down below them (`accountAvatarDrop`).
 - **Large text (H55).** The name and status grow with the system (`title1` and body) and
   wrap at accessibility sizes. Their measured heights feed `profilePageLayout`, so they
   push the content down and never touch each other or the avatar. In the bar and on the open
@@ -67,16 +67,15 @@ the mascot is drawn only when there is no photo.
   truncated line; a status too wide for the bar's room does the same, so neither runs under
   the keys. Once the content passes under the bar, a band in the page's own tint (its wash, or
   the page colour on Account) fades in under the title: opaque through the bar, then soft,
-  never the pale chrome material. Where the screen has a native bar on iOS 26 (a person's
-  page), the system's soft scroll edge takes its place, as on company and activity pages: the
-  titles are drawn over the scroll view, so the edge never blurs them. Beside a side column that
-  bar draws no edge over the page, so the page's own band stays (#1915). The system's own scroll-edge blur is off: the header is in the scroll view
+  never the pale chrome material, on every width. The docked title starts on the line of the
+  rows (`bandLead`), past the back circle where that comes first. The system's own scroll-edge blur is off: the header is in the scroll view
   and would blur its own titles.
 - **Opening the photo.** Pulling past the top resists (`0.55·d / (1 + d/600)`) and, 120 pt
   of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of
   width + 60 pt from the screen's top, aspect-filled, with the name and status white at
   its leading foot over an 88 pt blurred, darkened band; the content starts 15 pt below
-  it. The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
+  it. On the way the photo, the titles and the content share one progress and the titles are placed from
+  the content's first row, so neither the photo nor a title crosses the rows (#1997). The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
   soft haptic, and the name rides up with it. Opening is also the page's refresh
   (`onExpand`). Pulling on further from the open photo opens the viewer.
 - **Viewer** (`components/profile-photo-viewer.tsx`). The photo on black, a square
@@ -94,7 +93,7 @@ the mascot is drawn only when there is no photo.
 - **Beside a side column (H55).** The open photo spans the whole page, under the column
   too (`photoWidth`), and its titles stay in the band. The name's measured height feeds
   the layout, so a name the narrow band wraps pushes the status and content down, and on the
-  open photo it grows upwards. Bar rows the page draws (docked titles, the role pill, glass
+  open photo it grows upwards. Bar rows the page draws (docked titles, the no-access pill, glass
   keys, `ScrollBarTitle`, `FloatingBackButton`) start at `useBarTop`: below the display's
   rounded corner when the column takes the status bar and the top inset drops to 0. Docked
   titles start at the band when the native back item stands in the column
@@ -133,7 +132,7 @@ for a requester, request id. A loaded profile seeds itself and the people or
 companies it lists. Nothing there is written to disk, and `useMe` clears it
 with `clearProfileSeeds` on sign-out and session loss, next to
 `clearPersistedPhotos`. On open, the screen draws the seeded header (avatar or
-logo, name, headline, hero, a helper's role badge) on the first frame and gray
+logo, name, headline, hero, a helper's role) on the first frame and gray
 section placeholders below (`components/skeleton.tsx`: `SkeletonGroup` shares one light
 shimmer sweep across its bars, static under Reduce Motion; `InfoRow loading` swaps a
 value for the same bar; `SkeletonSection` has a `Section`'s shape);
@@ -164,9 +163,10 @@ Android and cold links float a glass back button.
 
 Company rows on person profiles also receive the negative logo and use it in dark mode.
 Sponsor tiles without a negative variant keep the positive artwork on a white ground.
-`PersonAvatar` reuses `useImageBleed` to render edge-touching logos at 84%;
-logos with built-in margin keep their full size. Vector SVGs whose edges cannot be
-measured and images still being analyzed receive the same inset. Person photos remain cropped circles.
+`Logo` (`components/company-logo.tsx`) draws every company: it reuses `useImageBleed` to render
+edge-touching logos at 84%, shows a building without artwork and keeps a hairline on its small
+tiles. Vector SVGs whose edges cannot be measured and images still being analyzed receive the same
+inset. Person photos are cropped circles (`PersonAvatar`).
 
 ## Image heroes and tint (H44, H45, H48)
 
@@ -187,16 +187,17 @@ stay in memory only (#934). Without an image the hero is `heroTint`'s wash
 (blue for people, projects and challenges, gray for an uncollected company).
 Every hero is 620pt tall and starts 300pt above the content to cover the
 pull-down bounce; `heroTint` holds full strength over that first 45% so the
-tint is strongest at the screen's top edge, then fades. On iOS a profile's role
-badge is drawn over the screen, not in the native bar: a bar item makes the
+tint is strongest at the screen's top edge, then fades. A person's role (H8)
+is a glass `RolePill` at the top right, level with Back; it leaves with the header and fades under
+the open photo. It is drawn over the screen, not in the native bar: a bar item makes the
 whole bar take touches and the floating back circle stopped responding. On Android the
 challenge page (`components/challenge-detail.tsx`) hides the native bar and
 draws the company page's `FloatingBackButton`, padding its content below the
 status bar.
 
 `lib/image-tint.ts` keeps an in-memory color per
-image URL. `PersonAvatar` calls `prefetchImageTint(uri)` for every logo and
-photo a list renders, so the tint is computed before the page opens: in-flight
+image URL. `PersonAvatar` and `Logo` call `prefetchImageTint(uri)` for every
+photo and logo a list renders, so the tint is computed before the page opens: in-flight
 work is deduplicated, at most two decodes run at once, each after interactions.
 The page's `useImageTint` reads the cache synchronously, so a prefetched hero
 is already tinted; an uncached one shows the neutral hero and fades the tint in.
@@ -207,7 +208,7 @@ logo from 74% to 62% so the circle does not cut its corners.
 
 ## Default person avatars (#934, H55)
 
-`UserAvatar`, `PersonAvatar` and the
+`PersonAvatar` and the
 native profile-avatar morph use the same transparent mascot composition and
 background as the web, selected by the person's id through
 `@hackos/shared/mascot-avatars`. The photo editor, account tab, diary, helper,

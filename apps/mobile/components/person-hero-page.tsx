@@ -10,6 +10,7 @@ import { SkeletonProfileHeader } from "@/components/skeleton";
 import { useColorScheme } from "@/components/useColorScheme";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
+import { SELECTABLE_WHEN_CUT } from "@/lib/selectable-text";
 import { isPadIdiom } from "@/lib/tabs";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
@@ -26,6 +27,7 @@ const measured = { header: 0, viewport: 0 };
 export interface PersonIdentity {
   name: string;
   email?: string | null;
+  role?: string | null;
   photoUrl?: string | null;
 }
 
@@ -128,7 +130,7 @@ export function PersonHeroPage({
         contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
         contentContainerStyle={{
           alignSelf: embedded ? "stretch" : column.alignSelf,
-          gap: 22,
+          gap: space.xxl,
           maxWidth: embedded ? undefined : column.maxWidth,
           paddingBottom: Math.max(40, tabBarBottomInset + 16),
           paddingLeft: CONTENT_PADDING + contentSideInsets.left,
@@ -176,7 +178,7 @@ export function PersonHeroPage({
             </View>
           )}
           {identity ? (
-            <View style={{ alignItems: "center", gap: 14 }}>
+            <View style={{ alignItems: "center", gap: space.md }}>
               <PersonAvatar
                 testID="person-avatar"
                 userId={userId}
@@ -186,7 +188,7 @@ export function PersonHeroPage({
               />
               <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
                 <Text
-                  selectable
+                  selectable={wholeName || SELECTABLE_WHEN_CUT}
                   accessibilityRole="header"
                   numberOfLines={wholeName ? undefined : 2}
                   dynamicTypeRamp="title1"
@@ -201,11 +203,19 @@ export function PersonHeroPage({
                 </Text>
                 {identity.email ? (
                   <Text
-                    selectable
+                    selectable={SELECTABLE_WHEN_CUT}
                     numberOfLines={1}
                     style={{ ...type.callout, color: headerColor, textAlign: "center" }}
                   >
                     {identity.email}
+                  </Text>
+                ) : null}
+                {identity.role ? (
+                  <Text
+                    selectable
+                    style={{ ...type.subhead, color: headerColor, textAlign: "center" }}
+                  >
+                    {identity.role}
                   </Text>
                 ) : null}
               </View>

@@ -71,6 +71,7 @@ import QueueScreen, { QueueReveal } from "@/components/my-queue-screen";
 import { QUEUE_TUTORIAL_STEPS, QueueTutorial, sampleQueueEntry } from "@/components/queue-tutorial";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
+import { readingColumn } from "@/theme/layout-participant";
 import { renderMobile } from "./render";
 
 const room = (id: number, name: string) => ({ id, name, location: "Floor 2" });
@@ -438,11 +439,12 @@ describe("queue reveal (H38, H28)", () => {
     const helpLeft = width - (help.right as number) - 44;
     expect(closeLeft).toBeGreaterThan(helpLeft);
     expect(closeLeft - (helpLeft + 44)).toBeLessThanOrEqual(12);
-    expect(closeLeft + 44).toBe(width - 16);
+    const { lead } = readingColumn(width);
+    expect(closeLeft + 44).toBe(width - lead);
     const title = flat("queue-title-frame");
     expect(title.top).toBe(flat("queue-close-frame").top);
     expect(title.height).toBe(44);
-    expect(title.left).toBe(16);
+    expect(title.left).toBe(lead);
     expect(screen.getByText("My queue")).toBeTruthy();
   });
 
@@ -466,8 +468,11 @@ describe("queue reveal (H38, H28)", () => {
     const help = flat("queue-accessory-frame");
     const close = flat("queue-close-frame");
     expect([title.top, help.top, close.top]).toEqual([20, 20, 20]);
-    expect(title.left).toBe(16 + side.left);
-    expect(close.left).toBe(width - side.right - 16 - 44);
+    const { paddingHorizontal, maxWidth } = readingColumn(width).content;
+    const room = width - side.left - side.right;
+    const lead = paddingHorizontal + Math.max(0, (room - maxWidth) / 2);
+    expect(title.left).toBe(side.left + lead);
+    expect(close.left).toBe(width - side.right - lead - 44);
     const helpRight = width - (help.right as number);
     expect(helpRight).toBeLessThan(close.left as number);
     expect(width - (title.right as number)).toBeLessThanOrEqual(helpRight - 44);

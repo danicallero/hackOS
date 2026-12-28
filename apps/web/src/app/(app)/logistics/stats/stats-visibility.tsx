@@ -8,7 +8,7 @@ import { LoadFailure } from "@/components/common/load-failure";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { RowStatus, StatusBadge } from "@/components/common/status-badge";
+import { RowStatus } from "@/components/common/status-badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -287,15 +287,7 @@ export function StatsVisibility({
                       {role.name}
                     </span>
                     <RowStatus className="sm:w-52">
-                      <StatusBadge
-                        tone={
-                          role.general_state === "allow"
-                            ? "success"
-                            : role.general_state === "deny"
-                              ? "danger"
-                              : "neutral"
-                        }
-                      >
+                      <span className="text-foreground text-sm">
                         {t(
                           role.general_state === "allow"
                             ? "statisticsGeneralAllowed"
@@ -303,7 +295,7 @@ export function StatsVisibility({
                               ? "statisticsGeneralDenied"
                               : "statisticsGeneralInherited",
                         )}
-                      </StatusBadge>
+                      </span>
                     </RowStatus>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="space-y-4 border-t py-4">
@@ -327,13 +319,13 @@ export function StatsVisibility({
                             <div className="flex flex-wrap items-center justify-end gap-2">
                               <RowStatus className="sm:w-52">
                                 {state === "inherit" && (
-                                  <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
+                                  <span className="text-muted-foreground text-sm">
                                     {t(
                                       inheritedAllow
                                         ? "statisticsInheritedAllow"
                                         : "statisticsInheritedDeny",
                                     )}
-                                  </StatusBadge>
+                                  </span>
                                 )}
                               </RowStatus>
                               <PermissionStateControl

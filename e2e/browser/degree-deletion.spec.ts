@@ -1,11 +1,14 @@
+import webEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
+import webEs from "../../packages/shared/locales/es/common.json" with { type: "json" };
+import webGl from "../../packages/shared/locales/gl/common.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { ERROR_REASONS } from "../../packages/shared/src/error-reasons";
 import { expect, shellUser, test } from "./fixtures";
 
 const messages = {
-  en: "This degree is used in applications. Merge it into another degree before deleting it.",
-  es: "Este grado se usa en solicitudes. Fusiónalo con otro antes de eliminarlo.",
-  gl: "Este grao úsase en solicitudes. Fusiónao con outro antes de eliminalo.",
+  en: webEn.apiError_degree_in_use,
+  es: webEs.apiError_degree_in_use,
+  gl: webGl.apiError_degree_in_use,
 };
 
 // H12/H54

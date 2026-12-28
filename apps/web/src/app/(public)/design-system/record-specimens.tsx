@@ -55,12 +55,13 @@ export function RecordSpecimen() {
             }
             title={name}
             state={
-              <StatusBadge tone={status === "confirmed" ? "success" : "warning"}>
-                {t(status === "confirmed" ? "confirmed" : "designSystemSampleWaiting")}
-              </StatusBadge>
+              status === "confirmed" ? undefined : (
+                <StatusBadge tone="warning">{t("designSystemSampleWaiting")}</StatusBadge>
+              )
             }
             meta={
               <KeyFacts>
+                {status === "confirmed" && <span key="status">{t("confirmed")}</span>}
                 <span key="email">{email}</span>
                 <span key="role">{t(SAMPLE_ROLE_LABELS[person.role])}</span>
               </KeyFacts>
@@ -119,13 +120,13 @@ export function RecordSpecimen() {
         }
       >
         <TabsContent value="overview">
-          <PageSection prominent title={t("projects")} count={2}>
+          <PageSection prominent title={t("projects")}>
             <RowList>
               <PageRow
                 href={null}
                 title={team ?? "Open Campus"}
                 subtitle="Best Use of AI"
-                status={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>}
+                status={<span className="text-sm">{t("confirmed")}</span>}
               />
               <PageRow href={null} title="LocalLens" subtitle="Hardware" />
             </RowList>

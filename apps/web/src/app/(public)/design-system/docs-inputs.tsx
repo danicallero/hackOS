@@ -6,7 +6,6 @@ import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
 import { CalendarIcon } from "@phosphor-icons/react/dist/csr/Calendar";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyLine } from "@/components/common/empty-state";
@@ -45,6 +44,7 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { useAppForm } from "@/hooks/use-app-form";
 import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
@@ -1562,6 +1562,12 @@ export const FORM_ROWS_DOC: ComponentDoc = {
         demo: <RowHintGuideline hint="designSystemSampleSwitchEcho" />,
       },
     },
+    {
+      rule: "dsRuleAppRows",
+      why: "dsRuleAppRowsWhy",
+      do: { text: "dsRuleAppRowsDo" },
+      dont: { text: "dsRuleAppRowsDont" },
+    },
   ],
   related: [
     "input",
@@ -1578,7 +1584,7 @@ export const FORM_ROWS_DOC: ComponentDoc = {
 function FormDemo({ state }: { state?: "error" | "submitting" }) {
   const { t } = useLocale();
   const sending = state === "submitting";
-  const form = useForm<{ name: string; email: string }>({
+  const form = useAppForm<{ name: string; email: string }>({
     defaultValues: {
       name: state ? "Ada Lovelace" : "",
       email: sending ? "ada@example.com" : state ? "ada@" : "",
@@ -1695,7 +1701,7 @@ export const FORM_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("Form …useForm()", "UseFormReturn<TValues>", "dsPropFormForm"),
+    requiredProp("Form …useAppForm()", "UseFormReturn<TValues>", "dsPropFormForm"),
     requiredProp("FormField name", "FieldPath<TValues>", "dsPropFormFieldName"),
     requiredProp(
       "FormField render",
@@ -1728,6 +1734,12 @@ export const FORM_DOC: ComponentDoc = {
       why: "dsRuleFormRequiredWhy",
       do: { text: "dsRuleFormRequiredDo", demo: <MarkedFields /> },
       dont: { text: "dsRuleFormRequiredDont", demo: <MarkedFields optional /> },
+    },
+    {
+      rule: "dsRuleAuthEmpty",
+      why: "dsRuleAuthEmptyWhy",
+      do: { text: "dsRuleAuthEmptyDo" },
+      dont: { text: "dsDocAuthFieldsDont1" },
     },
   ],
   related: ["form-rows", "input", "submit-button", "label", "field-error"],

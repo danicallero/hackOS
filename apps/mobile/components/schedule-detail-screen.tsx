@@ -3,9 +3,6 @@ import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import {
-  Children,
-  type ComponentProps,
-  isValidElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -22,7 +19,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+} from "react-native-reanimated";
 import { type ActivityAction, ActivityActions } from "@/components/activity-actions";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ActivityStatus } from "@/components/activity-status";
@@ -31,12 +32,12 @@ import { GlassBackdrop } from "@/components/glass-backdrop";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
 import { MarkdownText } from "@/components/markdown-text";
+import { Section, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
-import { SectionTitle } from "@/components/page-section";
-import { usePageTop } from "@/components/page-title";
+import { PageSection, SectionTitle } from "@/components/page-section";
+import { scrolledEdgeProgress, useBarBandHeight, usePageTop } from "@/components/page-title";
 import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
-import { PersonAvatar } from "@/components/person-avatar";
-import { ProfileRows } from "@/components/profile-rows";
+import { ProfileRow, ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useSavedTranslationReview } from "@/components/saved-translation-review";
 import {
@@ -47,8 +48,9 @@ import {
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { SymbolView } from "@/components/symbol";
+import { StatTile, StatTiles } from "@/components/stat-tile";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
 import { alert } from "@/lib/alert";
@@ -74,6 +76,7 @@ import {
   upsertScheduleItem,
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { reminderSymbol } from "@/lib/symbol-names";
 import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -82,7 +85,7 @@ import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useBookCrease } from "@/theme/fold-region";
 import type { ReadingColumn } from "@/theme/layout-participant";
@@ -93,7 +96,6 @@ const DETAIL_COLUMN: ReadingColumn = {
   content: { alignSelf: "flex-start", maxWidth: 760, paddingHorizontal: 20, width: "100%" },
   lead: 20,
 };
-const OWNER_AVATAR = 36;
 const TITLE_HYSTERESIS = 8;
 
 /** `embedded` (two-pane Schedule) has no back. */
@@ -341,7 +343,7 @@ export function ScheduleDetailScreen({
       return [
         {
           ...base,
-          icon: reminderOn ? "bell.fill" : "bell",
+          icon: reminderSymbol(reminderOn),
           label: t(reminderOn ? "scheduleReminderSet" : "scheduleRemindMe"),
           accessibilityLabel: t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
             name: item.title,
@@ -400,18 +402,21 @@ export function ScheduleDetailScreen({
     ];
   });
 
-  // Native pane: the list pane's own bar composition (fixed scroll header, soft edge blur) so both
+  // Native pane: the list pane's own bar composition (fixed scroll header) so both
   // bars sit at the same height. Edit joins the bar once its tile has scrolled away; the reminder stays on its tile, so the bar never overflows.
   // The pane overshoots the reported column by `PANE_BLEED_OVERSHOOT` (see PaneNativeStack).
   const bleed = nativePane ? side.right : 0;
   // The mark scrolls with the content but is drawn in the pane-wide backdrop, so it reaches the same edges as the wash.
   const heroScroll = useSharedValue(0);
   const heroStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -heroScroll.value }] }));
+  const bandHeight = useBarBandHeight();
+  const heroBand = useDerivedValue(() => scrolledEdgeProgress(heroScroll.value));
   const bleedPadding = bleed > 0 ? bleed + PANE_BLEED_OVERSHOOT : 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneRootOptions = useMemo(
     () => ({
       ...fixedScrollHeaderOptions(shownTitle),
+      scrollEdgeEffects: { top: "hidden" as const },
       // Edit joins the bar as a real glass item once its tile scrolls away (a native item cannot take
       // a wrapper without losing its glass, so the system animates it in). The reminder stays on its tile:
       // the host's alerts bell already sits in the bar or the system column, and two bells confuse.
@@ -438,6 +443,8 @@ export function ScheduleDetailScreen({
   );
   // With a system column the pane runs under it; its content stays clear of it.
 
+  // Its wash is drawn behind the pane stack, which stands in from both edges.
+  const paneInset = nativePane ? PANE_BAR_INSET : 0;
   const page = (
     <DetailPage
       testID="schedule-detail-scroll"
@@ -447,12 +454,22 @@ export function ScheduleDetailScreen({
         detailItem && !nativePane ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null
       }
       hero={detailItem && !nativePane ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
-      barHero={<ActivityHero dark={dark} showSymbol={false} type={detailItem?.type ?? null} />}
+      barBackdrop={
+        detailItem ? (
+          <PaneWash inset={paneInset}>
+            <ActivityBackdrop dark={dark} type={detailItem.type} />
+          </PaneWash>
+        ) : null
+      }
+      barHero={
+        <PaneWash inset={paneInset}>
+          <ActivityHero dark={dark} showSymbol={false} type={detailItem?.type ?? null} />
+        </PaneWash>
+      }
       pane={
         embedded
           ? {
               top: nativePane ? paneBarHeight + space.sm : pageTop,
-              nativeBar: nativePane,
               paddingRight: nativePane ? bleedPadding : side.right + PANE_BLEED_OVERSHOOT,
               bleedRight: nativePane ? 0 : side.right + PANE_BLEED_OVERSHOOT,
               // The wash and its mark belong to the whole pane; only the text is bounded.
@@ -508,7 +525,7 @@ export function ScheduleDetailScreen({
         <View style={{ gap: 24 }}>
           <View>
             {companyItems.length === 1 ? (
-              <ProfileRows compact kind="sponsor" items={companyItems} />
+              <ProfileRows compact kind="company" items={companyItems} />
             ) : null}
             {startsAt && endsAt && date ? (
               <View
@@ -591,8 +608,6 @@ export function ScheduleDetailScreen({
                     key: String(speaker.userId),
                     userId: speaker.userId,
                     name: speaker.name,
-                    firstName: speaker.firstName,
-                    surname: speaker.surname,
                     uri: speaker.avatarUrl,
                     subtitle: speaker.enterprises.map((company) => company.name).join(", ") || null,
                     href: `/people/${speaker.userId}` as const,
@@ -610,7 +625,7 @@ export function ScheduleDetailScreen({
           {companyItems.length > 1 ? (
             <View style={{ gap: space.xs }}>
               <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
-              <ProfileRows kind="sponsor" items={companyItems} />
+              <ProfileRows kind="company" items={companyItems} />
             </View>
           ) : null}
         </View>
@@ -627,7 +642,7 @@ export function ScheduleDetailScreen({
             right={[
               item &&
                 reminderOn !== null && {
-                  icon: reminderOn ? "bell.fill" : "bell",
+                  icon: reminderSymbol(reminderOn),
                   label: t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
                     name: item.title,
                   }),
@@ -659,21 +674,24 @@ export function ScheduleDetailScreen({
                 {rsvp.error ? (
                   <RequestFeedback error={rsvp.error} onRetry={() => void rsvp.load()} />
                 ) : null}
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+                <StatTiles>
                   <StatTile
+                    fill={colors.washCard}
                     icon="person.2.fill"
                     label={t("scheduleFilterAudience")}
                     value={scheduleAudienceSummary(staffItem, audienceRoles, t)}
                   />
                   {rsvp.count !== null ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="checkmark.circle.fill"
                       label={t("scheduleRsvpAttending")}
-                      value={String(rsvp.count)}
+                      value={rsvp.count}
                     />
                   ) : null}
                   {adminItem ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="qrcode"
                       label={t("scheduleRequiresScanLabel")}
                       value={adminItem.requiresScan ? t("yesLabel") : t("noLabel")}
@@ -681,6 +699,7 @@ export function ScheduleDetailScreen({
                   ) : null}
                   {staffItem.visibility ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="eye.fill"
                       label={t("scheduleVisibilityLabel")}
                       value={staffItem.visibility === "shown" ? t("yesLabel") : t("noLabel")}
@@ -688,6 +707,7 @@ export function ScheduleDetailScreen({
                   ) : null}
                   {showStaffPublishAt ? (
                     <StatTile
+                      fill={colors.washCard}
                       icon="clock.fill"
                       label={t("schedulePublishAtLabel")}
                       value={
@@ -702,7 +722,7 @@ export function ScheduleDetailScreen({
                       }
                     />
                   ) : null}
-                </View>
+                </StatTiles>
               </View>
 
               {staffItem.notes ? (
@@ -722,24 +742,26 @@ export function ScheduleDetailScreen({
             />
           ) : null}
           {detailItem?.owners ? (
-            <DetailCard title={t("scheduleOwnersLabel")}>
+            <Section title={t("scheduleOwnersLabel")}>
               {detailItem.owners.length > 0 ? (
-                detailItem.owners.map((owner) => <OwnerRow key={owner.id} owner={owner} />)
+                detailItem.owners.map((owner, index) => (
+                  <View key={owner.id}>
+                    {index > 0 ? <Separator /> : null}
+                    <OwnerRow owner={owner} />
+                  </View>
+                ))
               ) : (
                 <Text
-                  style={[
-                    noTextShadow,
-                    {
-                      color: colors.washSecondaryLabel,
-                      fontSize: type.callout.fontSize,
-                      paddingVertical: space.md,
-                    },
-                  ]}
+                  style={{
+                    ...type.callout,
+                    color: colors.washSecondaryLabel,
+                    padding: space.lg,
+                  }}
                 >
                   {t("scheduleOwnersEmpty")}
                 </Text>
               )}
-            </DetailCard>
+            </Section>
           ) : null}
         </TitledGlassSheet>
       ) : null}
@@ -776,6 +798,21 @@ export function ScheduleDetailScreen({
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, heroStyle]}>
               <ActivityHero dark={dark} type={detailItem.type} />
             </Animated.View>
+            {/* The page's own band stops with the stack, short of the pane's edges. */}
+            <TopEdgeBlur
+              strong
+              painted
+              height={bandHeight}
+              progress={heroBand}
+              backdrop={
+                <>
+                  <ActivityBackdrop dark={dark} type={detailItem.type} />
+                  <Animated.View style={[StyleSheet.absoluteFill, heroStyle]}>
+                    <ActivityHero dark={dark} showSymbol={false} type={detailItem.type} />
+                  </Animated.View>
+                </>
+              }
+            />
           </SideBleed>
         </View>
       ) : null}
@@ -784,6 +821,10 @@ export function ScheduleDetailScreen({
       </PaneNativeStack>
     </>
   );
+}
+
+function PaneWash({ inset, children }: { inset: number; children: ReactNode }) {
+  return <View style={[StyleSheet.absoluteFill, { left: -inset, right: -inset }]}>{children}</View>;
 }
 
 /** Reports the pane bar's height from inside the pane's own screen, where the context lives. */
@@ -820,7 +861,11 @@ function DetailTextSection({ label, value }: { label: string; value: string }) {
         selectable
         style={[
           noTextShadow,
-          { color: colors.label, fontSize: type.callout.fontSize, lineHeight: 24 },
+          {
+            color: colors.label,
+            fontSize: type.callout.fontSize,
+            lineHeight: type.callout.lineHeight,
+          },
         ]}
       >
         {collapseBlankLines(value)}
@@ -829,43 +874,12 @@ function DetailTextSection({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DetailCard({ title, children }: { title: string; children: ReactNode }) {
-  const rows = Children.toArray(children);
-  return (
-    <View style={{ gap: space.sm }}>
-      <SectionTitle>{title}</SectionTitle>
-      <View
-        style={{
-          backgroundColor: colors.washCard,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          paddingHorizontal: space.lg,
-        }}
-      >
-        {rows.map((row, index) => (
-          <View
-            key={isValidElement(row) ? row.key : index}
-            style={{
-              borderTopColor: colors.separator,
-              borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
-            }}
-          >
-            {row}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 function LocationSection({ heading, location }: { heading: string; location: string }) {
   const [name, ...rest] = location.split(",");
   const address = rest.join(",").trim();
   return (
-    <View accessible accessibilityLabel={`${heading}, ${location}`} style={{ gap: space.sm }}>
-      <SectionTitle>{heading}</SectionTitle>
-      <View style={{ backgroundColor: colors.separator, height: StyleSheet.hairlineWidth }} />
-      <View style={{ gap: space.xxs, paddingTop: space.xs }}>
+    <PageSection title={heading}>
+      <View accessible accessibilityLabel={`${heading}, ${location}`} style={{ gap: space.xxs }}>
         <Text selectable style={[noTextShadow, type.body, { color: colors.label }]}>
           {(name ?? location).trim()}
         </Text>
@@ -878,7 +892,7 @@ function LocationSection({ heading, location }: { heading: string; location: str
           </Text>
         ) : null}
       </View>
-    </View>
+    </PageSection>
   );
 }
 
@@ -886,67 +900,16 @@ function LocationSection({ heading, location }: { heading: string; location: str
 function OwnerRow({ owner }: { owner: ScheduleOwner }) {
   const name = ownerDisplayName(owner);
   return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        paddingVertical: space.md,
+    <ProfileRow
+      inset
+      selectable
+      subtitleColor={colors.washSecondaryLabel}
+      item={{
+        userId: owner.userId ?? undefined,
+        name,
+        uri: owner.userId !== null ? `/api/users/${owner.userId}/photo` : null,
+        subtitle: owner.email !== name ? owner.email : null,
       }}
-    >
-      <PersonAvatar
-        size={OWNER_AVATAR}
-        userId={owner.userId ?? undefined}
-        name={name}
-        uri={owner.userId !== null ? `/api/users/${owner.userId}/photo` : null}
-      />
-      <View style={{ flex: 1, gap: space.hair }}>
-        <Text selectable style={[noTextShadow, { ...type.body, color: colors.label }]}>
-          {name}
-        </Text>
-        {owner.email && owner.email !== name ? (
-          <Text
-            selectable
-            style={[noTextShadow, { ...type.compact, color: colors.washSecondaryLabel }]}
-          >
-            {owner.email}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-}: {
-  icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  value: string;
-}) {
-  return (
-    <View
-      style={{
-        backgroundColor: colors.washCard,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flexBasis: "45%",
-        flexGrow: 1,
-        gap: space.xxs,
-        maxWidth: "100%",
-        minWidth: 0,
-        padding: space.lg,
-      }}
-    >
-      <SymbolView accessible={false} name={icon} size={18} tintColor={colors.accent} />
-      <Text selectable style={[noTextShadow, type.headline, { color: colors.label }]}>
-        {value}
-      </Text>
-      <Text style={[noTextShadow, type.footnote, { color: colors.washSecondaryLabel }]}>
-        {label}
-      </Text>
-    </View>
+    />
   );
 }

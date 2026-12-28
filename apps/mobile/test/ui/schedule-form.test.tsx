@@ -1,4 +1,5 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { RequestTimeoutError } from "@hackos/shared/request-timeout";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Pressable as MockPressable, View as MockView, StyleSheet } from "react-native";
 import type { AdminScheduleItem } from "@/lib/schedule";
@@ -8,7 +9,16 @@ const mockSaveTranslations = jest.fn();
 const mockDelete = jest.fn();
 
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
-jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
+jest.mock("@/lib/api", () => ({
+  ApiError: class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  },
+  apiFetch: jest.fn(),
+}));
 jest.mock("@/lib/alert", () => ({ alert: (...args: unknown[]) => mockAlert(...args) }));
 jest.mock("@/components/app-menu", () => ({
   MenuView: ({
@@ -70,7 +80,13 @@ jest.mock("@/components/pressable-feedback", () => ({
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
   ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
-  AppSwitch: () => null,
+  FieldRow: jest.requireActual("@/components/native-ui").FieldRow,
+  FieldInput: jest.requireActual("@/components/native-ui").FieldInput,
+  InfoRow: jest.requireActual("@/components/native-ui").InfoRow,
+  ToggleRow: jest.requireActual("@/components/native-ui").ToggleRow,
+  MenuRow: jest.requireActual("@/components/native-ui").MenuRow,
+  ROW_SYMBOL_INSET: jest.requireActual("@/components/native-ui").ROW_SYMBOL_INSET,
+  ROW_SYMBOL_SIZE: jest.requireActual("@/components/native-ui").ROW_SYMBOL_SIZE,
   FloatingGlassButton: () => null,
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
@@ -91,7 +107,7 @@ jest.mock("@/components/schedule-links-fields", () => ({
   CompaniesField: () => null,
   SpeakersField: () => null,
   chosenCompanies: () => [],
-  useCompanies: () => ({ options: [], available: false }),
+  useCompanies: () => ({ options: [], available: false, read: { error: null } }),
 }));
 let mockLanguage = "en";
 jest.mock("@/lib/i18n", () => ({
@@ -117,6 +133,7 @@ jest.mock("@/lib/schedule", () => ({
   saveScheduleTranslations: (...args: unknown[]) => mockSaveTranslations(...args),
   deleteScheduleItem: (...args: unknown[]) => mockDelete(...args),
   fetchScheduleRsvp: jest.fn().mockResolvedValue(null),
+  fetchScheduleAudienceRoles: jest.fn().mockResolvedValue([]),
 }));
 
 import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
@@ -125,7 +142,9 @@ import {
   scheduleItemToForm,
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
+import { ApiError } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
+import { fetchScheduleAudienceRoles, fetchScheduleRsvp } from "@/lib/schedule";
 import { fetchTranslationAvailability } from "@/lib/translations";
 import { renderMobile } from "./render";
 
@@ -419,5 +438,61 @@ describe("schedule form: delete (H59)", () => {
     buttons.find((button) => button.style === "destructive")?.onPress?.();
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(7));
     expect(mockDelete).toHaveBeenCalledWith(7);
+  });
+});
+
+describe("schedule form: the roles of an activity (H59)", () => {
+  const roles = jest.mocked(fetchScheduleAudienceRoles);
+
+  it("says in the sheet that the roles did not load, and offers them after a retry", async () => {
+    roles.mockRejectedValueOnce(new RequestTimeoutError());
+    roles.mockResolvedValueOnce([{ id: 5, name: "Mentor" }]);
+    await renderForm();
+    await fireEvent.press(await screen.findByLabelText(/^scheduleFilterAudience/));
+    const sheet = within(screen.getByTestId("roles-status"));
+    await fireEvent.press(sheet.getByLabelText("retry"));
+    await waitFor(() => expect(screen.getByText("Mentor")).toBeTruthy());
+  });
+
+  it("says there are no roles instead of opening an empty sheet", async () => {
+    roles.mockResolvedValueOnce([]);
+    await renderForm();
+    await fireEvent.press(await screen.findByLabelText(/^scheduleFilterAudience/));
+    expect(await screen.findByText("noRoles")).toBeTruthy();
+  });
+});
+
+describe("schedule form: attendance settings that did not load (H59)", () => {
+  const settings = {
+    enabled: false,
+    kinds: [],
+    roleIds: [],
+    nameI18n: null,
+    descriptionI18n: null,
+    rsvpDate: null,
+    closesAt: null,
+  };
+  const askSwitch = async () => {
+    await fireEvent.press(await screen.findByLabelText(/^scheduleAttendanceLabel/));
+    return screen.findByLabelText("scheduleRsvpAsk");
+  };
+
+  it.each([
+    ["an unexpected failure", () => new Error("not found")],
+    ["a server fault", () => new ApiError("Internal error", 500)],
+  ])("names them and does not take a choice it could not save after %s", async (_, failure) => {
+    jest.mocked(fetchScheduleRsvp).mockRejectedValueOnce(failure());
+    await renderForm({ scheduleId: 42 });
+    expect(await screen.findByText("scheduleRsvpLoadError")).toBeTruthy();
+    expect(await askSwitch()).toHaveProp("disabled", true);
+  });
+
+  it("takes it once they load, and always for a new activity", async () => {
+    jest.mocked(fetchScheduleRsvp).mockResolvedValueOnce(settings);
+    const view = await renderForm({ scheduleId: 42 });
+    expect(await askSwitch()).toHaveProp("disabled", false);
+    await view.unmount();
+    await renderForm();
+    expect(await askSwitch()).toHaveProp("disabled", false);
   });
 });

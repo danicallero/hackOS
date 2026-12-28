@@ -8,7 +8,7 @@ import { useLocale } from "@/lib/i18n";
 import { QUEUE_STATUS_SYMBOL, queueStatusBadge } from "@/lib/pane-header-items";
 import { scannerQueueHealth } from "@/lib/scanner-state";
 import type { PendingScan } from "@/lib/scanner-types";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { MIN_TARGET } from "@/theme/tokens";
 
@@ -66,7 +66,7 @@ export function ScannerQueueButton({
           gap: 8,
           justifyContent: "center",
           minHeight: MIN_TARGET,
-          paddingHorizontal: 14,
+          paddingHorizontal: space.md,
         }}
       >
         <View>
@@ -98,7 +98,6 @@ export function ScannerQueueButton({
                   color: badge.style.color,
                   fontVariant: ["tabular-nums"],
                   fontWeight: "700",
-                  lineHeight: 16,
                 }}
               >
                 {badge.value}

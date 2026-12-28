@@ -32,7 +32,10 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
         },
       });
     if (path === "/api/enterprises/7")
-      return route.fulfill({ json: enterprise(7, "Acme Example Labs") });
+      // Only an exception gets a badge; a visible company has none.
+      return route.fulfill({
+        json: { ...enterprise(7, "Acme Example Labs"), visibility: "hidden" },
+      });
     if (path === "/api/enterprises/7/slots")
       return route.fulfill({
         json: { representatives: [], claimsLeft: 0, references: [], slots: [] },
@@ -78,7 +81,7 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   await expect(companyHeading).toBeVisible();
   const recordHeader = companyHeading.locator("xpath=ancestor::header[@data-slot='page-header']");
   const website = recordHeader.getByRole("link", { name: /acmeexamplelabs\.example\.com/ });
-  const visibleState = recordHeader.getByText("Visible", { exact: true });
+  const visibleState = recordHeader.getByText("Hidden", { exact: true });
   await expect(recordHeader.getByRole("link", { name: "Back to Companies" })).toHaveAttribute(
     "href",
     "/sponsor-logistics?tab=company",

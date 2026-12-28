@@ -24,28 +24,40 @@ export function QueuePlaceLine({ place, title }: { place: QueuePlace; title: str
   const page = useInk();
   const { background, ink } = inkOf(place, page);
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const capsule = (
+  const short = (color: ColorValue) => (
+    <>
+      <SymbolView accessible={false} name={place.icon} size={12} tintColor={color} />
+      <Text
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+        numberOfLines={1}
+        style={[
+          type.footnote,
+          { color, fontVariant: ["tabular-nums"], fontWeight: place.urgent ? "700" : "400" },
+        ]}
+      >
+        {place.short}
+      </Text>
+    </>
+  );
+  const mark = (
     <View
       style={{
         alignItems: "center",
-        backgroundColor: background,
-        borderRadius: radius.full,
         flexDirection: "row",
         gap: space.xxs,
         justifyContent: "center",
         minWidth: 44,
-        paddingHorizontal: space.sm,
-        paddingVertical: space.hair,
+        ...(place.urgent
+          ? {
+              backgroundColor: background,
+              borderRadius: radius.full,
+              paddingHorizontal: space.sm,
+              paddingVertical: space.hair,
+            }
+          : null),
       }}
     >
-      <SymbolView accessible={false} name={place.icon} size={12} tintColor={ink} />
-      <Text
-        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-        numberOfLines={1}
-        style={[type.footnote, { color: ink, fontVariant: ["tabular-nums"], fontWeight: "700" }]}
-      >
-        {place.short}
-      </Text>
+      {short(place.urgent ? ink : page.label)}
     </View>
   );
   return (
@@ -68,7 +80,7 @@ export function QueuePlaceLine({ place, title }: { place: QueuePlace; title: str
           gap: stacked ? space.xs : space.sm,
         }}
       >
-        {capsule}
+        {mark}
         <Text
           numberOfLines={1}
           style={[type.subhead, { color: page.secondaryLabel, flexShrink: 1 }]}

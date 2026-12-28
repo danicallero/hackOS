@@ -8,7 +8,8 @@ import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
@@ -17,38 +18,25 @@ import { SortableArea } from "@/components/common/sortable-area";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { IconButton } from "@/components/ui/icon-button";
+import { useServerResource } from "@/hooks/use-server-resource";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type ScheduleSpeaker } from "@/lib/logistics";
 import { listEnterprises } from "@/lib/queue";
 import { toast } from "@/lib/toast";
-import type { EnterpriseSummary } from "@/lib/types";
 
 export function useScheduleLinks(initialSpeakers: ScheduleSpeaker[]) {
   const [picked, setPicked] = useState<Record<number, { name: string; avatarUrl: string | null }>>(
     () => Object.fromEntries(initialSpeakers.map((s) => [s.userId, s])),
   );
-  const [enterprises, setEnterprises] = useState<EnterpriseSummary[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    listEnterprises()
-      .then((list) => {
-        if (!cancelled) setEnterprises(list);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const companies = useServerResource(["schedule", "enterprises"], () => listEnterprises());
 
   return {
     picked,
     setPicked,
-    enterprises: enterprises ?? [],
-    companiesAvailable: !failed && enterprises?.length !== 0,
+    companies,
+    enterprises: companies.data ?? [],
+    companiesAvailable: companies.data?.length !== 0,
   };
 }
 
@@ -70,7 +58,7 @@ export function ScheduleLinksFields({
   }) => void;
 }) {
   const { t } = useLocale();
-  const { picked, setPicked, enterprises } = links;
+  const { picked, setPicked, companies, enterprises } = links;
 
   async function searchUsers(query: string): Promise<UserOption[]> {
     try {
@@ -129,7 +117,14 @@ export function ScheduleLinksFields({
         value={guestSpeakers}
         onChange={(next) => onChange({ guestSpeakers: next })}
       />
-      {links.companiesAvailable && (
+      {Boolean(companies.error) && (
+        <ContextualError
+          message={apiErrorText(companies.error, t, t("couldNotLoadEnterprises"))}
+          error={companies.error}
+          onRetry={companies.reload}
+        />
+      )}
+      {links.companiesAvailable && !companies.error && (
         <RowGroup title={t("scheduleCompaniesLabel")}>
           {chosen.length > 0 && (
             <SortableRows

@@ -1,6 +1,6 @@
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { AppSwitch, EmptyState, Section, Separator, ToggleRow } from "@/components/native-ui";
@@ -20,7 +20,7 @@ import {
 } from "@/lib/schedule";
 import { timeColumnWidth } from "@/lib/time-column";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { matchesQuery, useHeaderSearch } from "@/lib/use-header-search";
+import { matchesQuery } from "@/lib/use-header-search";
 import { usePressOnce } from "@/lib/use-press-once";
 import {
   itemCategory,
@@ -169,7 +169,7 @@ export function ScheduleReminderSections({
 export function ReminderPickerScreen({ kind }: { kind: string }) {
   const { t, language } = useLocale();
   const { items, notifications, loading, error, staleSince, reload } = useScheduleReminders();
-  const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
+  const [query, setQuery] = useState("");
   const { separatorInset } = useReminderRowLayout();
   const visible = items.filter(
     (item) => item.type === kind && matchesQuery(query, item.title, item.location),
@@ -194,7 +194,17 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
   }, [visible, language, eventZone]);
 
   return (
-    <WashPage wash={kind} symbol={activityKindSymbol(kind)} title={scheduleTypeLabel(kind, t)}>
+    <WashPage
+      wash={kind}
+      symbol={activityKindSymbol(kind)}
+      title={scheduleTypeLabel(kind, t)}
+      search={{
+        label: t("scheduleSearch"),
+        placeholder: t("scheduleSearchPlaceholder"),
+        query,
+        onChange: setQuery,
+      }}
+    >
       <StaleDataBanner updatedAt={staleSince} />
       {error && items.length > 0 ? (
         <RequestFeedback error={error} onRetry={() => void reload()} />

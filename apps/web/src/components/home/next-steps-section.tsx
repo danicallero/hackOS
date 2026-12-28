@@ -122,7 +122,7 @@ function stepRow(
       return {
         key: `application-${formId}`,
         title: inReview ? t("homeApplicationReview", { name }) : t("onWaitlistTitle"),
-        detail: t(inReview ? "homeApplicationReviewDetail" : "onWaitlistDesc"),
+        detail: inReview ? undefined : t("onWaitlistDesc"),
         href: `/my-applications/${formId}`,
         action: "myApplication",
         waiting: true,

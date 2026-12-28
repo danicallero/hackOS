@@ -118,6 +118,30 @@ jest.mock("@/lib/api", () => ({
   },
 }));
 jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
+// The sheet is a route of its own, which this tree does not draw.
+jest.mock("@/components/picker-sheet", () => ({
+  PickerSheet: ({
+    searchPlaceholder,
+    children,
+  }: {
+    searchPlaceholder: string;
+    children: (query: string, clearQuery: () => void) => unknown;
+  }) => {
+    const ReactLib = require("react");
+    const Native = require("react-native");
+    const [query, setQuery] = ReactLib.useState("");
+    return ReactLib.createElement(
+      Native.View,
+      null,
+      ReactLib.createElement(Native.TextInput, {
+        accessibilityLabel: searchPlaceholder,
+        onChangeText: setQuery,
+        value: query,
+      }),
+      children(query, () => setQuery("")),
+    );
+  },
+}));
 let mockGlass = false;
 let mockNativePanes = false;
 jest.mock("@/components/pane-native-stack", () => ({
@@ -418,7 +442,7 @@ it("shows several projects as compact rows with the state and what needs action 
   await renderMobile(<MyProjectsScreen />);
   expect(await screen.findByText(/queueStatusCalled/)).toBeTruthy();
   expect(screen.getByText("projectShortDraft")).toBeTruthy();
-  expect(screen.getByText("projectShortSent")).toBeTruthy();
+  expect(screen.queryByText("projectShortSent")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: /^Lander/ }));
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
 });
@@ -574,8 +598,12 @@ it("reports a gallery project from a native sheet, never the team's own (H18)", 
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   mockApi.mockResolvedValue({ id: 1, status: "open" });
   await renderMobile(<ProjectReadView project={project} />);
-  await fireEvent.press(screen.getByRole("button", { name: "reportContent" }));
+  // A native tag stands for the pressed view, which iPad points the sheet at.
+  await fireEvent.press(screen.getByRole("button", { name: "reportContent" }), {
+    currentTarget: 7,
+  });
   expect(sheet).toHaveBeenCalledTimes(1);
+  expect(sheet.mock.calls[0]?.[0]).toMatchObject({ anchor: 7 });
   await waitFor(() =>
     expect(mockApi).toHaveBeenCalledWith(
       "/api/reports",
@@ -585,7 +613,7 @@ it("reports a gallery project from a native sheet, never the team's own (H18)", 
       }),
     ),
   );
-  await waitFor(() => expect(alert).toHaveBeenCalledWith("reportSent", "reportSentBody"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("reportSent"));
   sheet.mockRestore();
   alert.mockRestore();
 });
@@ -698,10 +726,26 @@ it("explains a blank project name at the field and saves nothing (H20)", async (
   const name = await screen.findByLabelText("projectName");
   await fireEvent.changeText(name, "  ");
   await fireEvent(name, "endEditing");
+  expect(screen.queryByText("projectRequired")).toBeNull();
+  await fireEvent(name, "submitEditing");
   expect(screen.getByText("projectRequired")).toBeTruthy();
   expect(mockApi.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   await fireEvent.changeText(name, "Rover");
   expect(screen.queryByText("projectRequired")).toBeNull();
+});
+
+it("saves the name on Done, never on leaving the field (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: true }} />,
+  );
+  const patched = () => mockApi.mock.calls.some(([, init]) => init?.method === "PATCH");
+  const name = await screen.findByLabelText("projectName");
+  await fireEvent.changeText(name, "Lander");
+  await fireEvent(name, "endEditing");
+  expect(patched()).toBe(false);
+  await fireEvent(name, "submitEditing");
+  await waitFor(() => expect(patched()).toBe(true));
 });
 
 it("locks participant edits and offers no submission when the server closes editing (H17/H20)", async () => {
@@ -712,6 +756,23 @@ it("locks participant edits and offers no submission when the server closes edit
   expect(await screen.findByText("projectEditingClosed")).toBeTruthy();
   expect(screen.getByLabelText("projectName").props.editable).toBe(false);
   expect(screen.queryByRole("button", { name: "projectSubmit" })).toBeNull();
+});
+
+it("states once that a closed project was sent, under its drawing, with the day (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor
+      reload={async () => {}}
+      project={{
+        ...project,
+        canEdit: false,
+        submissionStatus: "submitted",
+        submittedAt: "2026-12-27T18:30:00.000Z",
+      }}
+    />,
+  );
+  expect(await screen.findByText(/2026/)).toBeTruthy();
+  expect(screen.getAllByText("projectEditingClosed")).toHaveLength(1);
 });
 
 it("labels a submitted project's action Resubmit and shows the server deadline (H20)", async () => {

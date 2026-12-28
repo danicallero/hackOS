@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect, shellUser, test } from "./fixtures";
 
 // H11/H12/H20
-test("project fields validate on blur, including phones and required consent", async ({
+test("project fields check the format on blur and what is missing on submit", async ({
   page,
 }, info) => {
   const label = (en: string) => ({ en, es: en, gl: en });
@@ -95,30 +95,21 @@ test("project fields validate on blur, including phones and required consent", a
   await email.blur();
   await expect(email).toHaveAttribute("aria-invalid", "true");
   const track = page.getByRole("combobox", { name: "Track" });
-  await track.focus();
-  await track.blur();
-  await expect(track).toHaveAttribute("aria-invalid", "true");
-  await track.click();
-  await page.getByRole("option", { name: "Web", exact: true }).click();
-  await expect(track).not.toHaveAttribute("aria-invalid", "true");
   const tools = page.getByRole("combobox", { name: "Tools" });
-  await tools.focus();
-  await tools.blur();
-  await expect(tools).toHaveAttribute("aria-invalid", "true");
-  await tools.click();
-  await page.getByRole("option", { name: "TypeScript" }).click();
-  await page.keyboard.press("Escape");
-  await expect(tools).not.toHaveAttribute("aria-invalid", "true");
   const consent = page.getByRole("checkbox", { name: "I agree" });
-  await consent.focus();
-  await consent.blur();
-  await expect(consent).toHaveAttribute("aria-invalid", "true");
+  for (const control of [track, tools, consent]) {
+    await control.focus();
+    await control.blur();
+    await expect(control).not.toHaveAttribute("aria-invalid", "true");
+  }
   const summary = page.getByRole("textbox", { name: "Summary" });
   await summary.fill("short");
   await summary.blur();
   await expect(summary).toHaveAttribute("aria-invalid", "true");
   expect(submitted).toBe(0);
   await page.getByRole("button", { name: "Submit project" }).click();
+  for (const control of [track, tools, consent])
+    await expect(control).toHaveAttribute("aria-invalid", "true");
   expect(submitted).toBe(0);
 });
 

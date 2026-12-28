@@ -61,9 +61,11 @@ export function ProjectListRow({
       )}
       <div className="min-w-0 flex-1 space-y-1">
         <span className="block truncate type-row-title">{project.name}</span>
-        <StatusBadge tone={submitted ? "success" : "neutral"}>
-          {t(submitted ? "projectShipped" : "dataStatusDraft")}
-        </StatusBadge>
+        {submitted ? (
+          <span className="block text-sm">{t("projectShipped")}</span>
+        ) : (
+          <StatusBadge>{t("dataStatusDraft")}</StatusBadge>
+        )}
         {summary && (
           <p className="text-muted-foreground line-clamp-2 text-sm text-pretty">{summary}</p>
         )}

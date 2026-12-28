@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Platform,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
   type View as ViewType,
@@ -25,7 +26,7 @@ import { useLocale } from "@/lib/i18n";
 import { measureTarget, sameRect } from "@/lib/target-frame";
 import { useCoachMarkSeen } from "@/lib/use-coach-mark-seen";
 import type { WalletRect } from "@/lib/wallet-reveal";
-import { colors, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 const ARROW_HEIGHT = 48;
@@ -309,23 +310,29 @@ export function CoachMark({
               />
             </Svg>
           </View>
-          <Animated.Text
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+          <Animated.View
+            testID="coach-mark-callout"
             style={[
-              type.headline,
               {
-                color: colors.accentText,
+                backgroundColor: colors.surface,
+                borderCurve: "continuous",
+                borderRadius: radius.container,
                 left: calloutLeft,
+                padding: space.md,
                 position: "absolute",
-                textAlign: "center",
                 top: startY + space.xs,
                 width: calloutWidth,
               },
               calloutStyle,
             ]}
           >
-            {text}
-          </Animated.Text>
+            <Text
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              style={[type.headline, { color: colors.label, textAlign: "center" }]}
+            >
+              {text}
+            </Text>
+          </Animated.View>
         </Animated.View>
       </View>
     </View>

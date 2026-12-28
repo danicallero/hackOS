@@ -37,6 +37,14 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: require("react-native").View,
   isRealLiquidGlassAvailable: () => mockGlass,
 }));
+jest.mock("expo", () => ({
+  ...jest.requireActual("expo"),
+  requireOptionalNativeModule: (name: string) => (name === "BarColumn" ? {} : null),
+  requireNativeView: () => {
+    const { View: Native } = require("react-native");
+    return (props: object) => <Native testID="bar-column" {...props} />;
+  },
+}));
 jest.mock("react-native-screens/experimental", () => ({
   ScrollViewMarker: ({ children }: { children: unknown }) => {
     mockMarker();
@@ -269,6 +277,38 @@ describe("a page with no Back (H55)", () => {
     const surface = screen.getByTestId("scanner-surface");
     expect(within(surface).queryByTestId("page-title")).toBeNull();
     expect(StyleSheet.flatten(surface.props.contentContainerStyle).paddingTop).toBe(59 + 56);
+  });
+
+  it.each([
+    ["an iPad mini in landscape", 1133, 744],
+    ["an iPad mini in portrait", 744, 1133],
+    ["a large iPad", 1366, 1024],
+  ])("ends the buttons with the rows on %s", async (_name, width, height) => {
+    await setWindow(width, height);
+    layOut(width, { width: 120 });
+    await renderMobile(<Page {...FOUR_BUTTONS} back="/(tabs)/scan" />);
+    const nativeEnd = 10;
+    expect(screen.getByTestId("bar-column").props.trailingInset + nativeEnd).toBe(
+      readingColumn(width).lead,
+    );
+  });
+
+  it.each([
+    ["on a phone", 402, 874, {}],
+    ["in a list pane", 1180, 820, { pane: "native" as const }],
+  ])("leaves the native bar alone %s", async (_name, width, height, props) => {
+    await setWindow(width, height);
+    layOut(width, { width: 120 });
+    await renderMobile(<Page {...FOUR_BUTTONS} {...props} />);
+    expect(screen.queryByTestId("bar-column")?.props.trailingInset ?? 0).toBe(0);
+  });
+
+  it("leaves the bar alone where iOS stands the buttons in a side column", async () => {
+    mockSideColumn = true;
+    await setWindow(951, 669);
+    layOut(951, { width: 120 });
+    await renderMobile(<Page {...FOUR_BUTTONS} />);
+    expect(screen.getByTestId("bar-column").props.trailingInset).toBe(0);
   });
 
   it("gives a list no title to draw, so no empty header adds to the gap under the bar", async () => {

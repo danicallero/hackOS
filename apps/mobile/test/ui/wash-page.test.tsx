@@ -1,7 +1,8 @@
-import { act, renderHook, screen } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen } from "@testing-library/react-native";
 import { StatusBar } from "expo-status-bar";
 import { Keyboard, Platform, StyleSheet, Text } from "react-native";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
+import type { HeaderAction } from "@/components/header-actions";
 import { WashPage } from "@/components/wash-page";
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { space } from "@/theme";
@@ -9,11 +10,24 @@ import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
 import { renderMobile, testMetrics } from "./render";
 
 let mockFocused = true;
+let mockOnMac = false;
+const mockSetOptions = jest.fn();
+jest.mock("@/theme/apple-platform", () => ({ isIPadAppOnMac: () => mockOnMac }));
 jest.mock("expo-router", () => ({
   ...jest.requireActual("expo-router"),
   useIsFocused: () => mockFocused,
+  useNavigation: () => ({ canGoBack: () => true, setOptions: mockSetOptions }),
 }));
 jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
+jest.mock("@/components/header-actions", () => {
+  const actual = jest.requireActual("@/components/header-actions");
+  return {
+    ...actual,
+    HeaderActions: ({ right }: { right: HeaderAction[] }) => (
+      <actual.DrawnHeaderActions actions={right} />
+    ),
+  };
+});
 jest.mock("@/components/navigation", () => ({
   useBackMenuTitle: () => {},
   useWashStackBack: () => {},
@@ -89,6 +103,51 @@ it("listens to the layout of its scroll view (H55)", async () => {
   expect(screen.getByTestId("page").props.onLayout).toEqual(expect.any(Function));
 });
 
+describe("a page that searches (#1997)", () => {
+  const search = { label: "Search", placeholder: "Find", query: "", onChange: jest.fn() };
+  const page = (
+    <WashPage wash="destructive" title="Page" testID="page" search={search}>
+      {null}
+    </WashPage>
+  );
+  beforeEach(() => {
+    mockSetOptions.mockClear();
+    search.onChange.mockClear();
+  });
+  afterEach(() => {
+    mockOnMac = false;
+    jest.restoreAllMocks();
+  });
+
+  it("does not run to its end when the keyboard opens", async () => {
+    await renderMobile(page);
+    expect(screen.getByTestId("page").props.onLayout).toBeUndefined();
+  });
+
+  it("puts the keyboard away with the field on Android", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    await renderMobile(page);
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Search" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Cancel" })));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByPlaceholderText("Find")).toBeNull();
+  });
+
+  it("opens a field of its own on a Mac, where UIKit's search crashes (H47)", async () => {
+    mockOnMac = true;
+    await renderMobile(page);
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Search" })));
+    await act(async () => fireEvent.changeText(screen.getByPlaceholderText("Find"), "rust"));
+    expect(search.onChange).toHaveBeenLastCalledWith("rust");
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Cancel" })));
+    expect(search.onChange).toHaveBeenLastCalledWith("");
+    expect(screen.queryByPlaceholderText("Find")).toBeNull();
+    for (const [options] of mockSetOptions.mock.calls)
+      expect(options).not.toHaveProperty("headerSearchBarOptions");
+  });
+});
+
 it("draws its symbol under the Duo's side column and keeps its content beside it (H55, #1916)", async () => {
   const { page, width } = FOLDED_DUO;
   const restore = windowWidth(width);
@@ -104,4 +163,14 @@ it("draws its symbol under the Duo's side column and keeps its content beside it
     right: width - page.right - space.lg,
   });
   await act(async () => restore());
+});
+
+it("fades what passes under Back into its own wash, never into a blur alone (H55)", async () => {
+  await renderMobile(
+    <WashPage wash="destructive" title="Page">
+      <Text>Row</Text>
+    </WashPage>,
+  );
+  expect(screen.getByTestId("edge-backdrop")).toBeTruthy();
+  expect(JSON.stringify(screen.toJSON())).not.toContain('"intensity"');
 });

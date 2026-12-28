@@ -1,4 +1,7 @@
+"use client";
+
 import { EmptyArt, type EmptyArtKind } from "@/components/common/empty-art";
+import { useFailureArt } from "@/hooks/use-failure-art";
 
 /**
  * The one layout of a screen with nothing to show, inside the shell (`PageState`)
@@ -18,13 +21,14 @@ export function StateColumn({
   /** The buttons. */
   children: React.ReactNode;
 }) {
+  const kind = useFailureArt(art);
   return (
     <div
       data-page-state=""
       data-wide=""
       className="flex min-h-[min(36rem,70dvh)] w-full min-w-0 flex-1 flex-col items-center justify-center gap-8 px-4 py-10 text-center"
     >
-      <EmptyArt kind={art} variant={artVariant} />
+      <EmptyArt kind={kind} variant={artVariant} />
       <div className="w-full min-w-0 space-y-3">
         <h1 className="text-balance wrap-break-word font-display text-2xl sm:text-4xl">{title}</h1>
         {description && (

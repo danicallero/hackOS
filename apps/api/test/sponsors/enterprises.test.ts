@@ -468,10 +468,7 @@ describe("enterprise membership (M4)", () => {
       });
       expect(res.statusCode).toBe(200);
     }
-    const people = await pool.query(
-      `SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id IS NOT NULL`,
-      [entId],
-    );
+    const people = await pool.query(`SELECT 1 FROM sponsors WHERE enterprise_id = $1`, [entId]);
     expect(people.rowCount).toBe(0);
     const kept = await pool.query(`SELECT id FROM challenges WHERE enterprise_id = $1`, [entId]);
     expect(kept.rows).toEqual(challenge.rows);

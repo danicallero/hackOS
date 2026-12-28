@@ -6,19 +6,10 @@ import {
   type QueueStep,
   URGENT_STEPS,
 } from "@hackos/shared/queue-ladder";
-import { memo, type ReactNode, useEffect } from "react";
-import { Text, useColorScheme, View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import { memo } from "react";
+import { Text, useColorScheme, useWindowDimensions, View } from "react-native";
+import { Section, StatusPill } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { toneSurface } from "@/components/project-ui";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -29,7 +20,7 @@ import { colors, radius, space, type } from "@/theme";
 
 const LOOK: Record<
   QueueStep,
-  { symbol: SymbolViewProps["name"]; tone: StateTone; ink: keyof typeof colors }
+  { symbol: SymbolViewProps["name"]; tone: Exclude<StateTone, "gold">; ink: keyof typeof colors }
 > = {
   waiting: { symbol: "hourglass", tone: "neutral", ink: "secondaryLabel" },
   getReady: { symbol: "bell.fill", tone: "accent", ink: "accent" },
@@ -49,48 +40,36 @@ function positionType(position: number) {
   return digits === 4 ? type.title : type.title2;
 }
 
-function Breathing({ active, children }: { active: boolean; children: ReactNode }) {
-  const reduced = useReducedMotion();
-  const level = useSharedValue(1);
-  useEffect(() => {
-    if (!active || reduced) {
-      level.value = 1;
-      return;
-    }
-    level.value = withRepeat(
-      withTiming(0.35, { duration: 900, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-    return () => cancelAnimation(level);
-  }, [active, level, reduced]);
-  const style = useAnimatedStyle(() => ({ opacity: level.value }));
-  return <Animated.View style={style}>{children}</Animated.View>;
-}
+const PILL_STEPS: readonly QueueStep[] = ["getReady", "goToDoor", "enterNow"];
 
-function StateCapsule({ step }: { step: QueueStep }) {
+/** `beside` is the name it stands next to: both are centred on its first line. */
+function StepState({ step, beside }: { step: QueueStep; beside: { lineHeight: number } }) {
   const { t } = useLocale();
+  const firstLine = beside.lineHeight * useWindowDimensions().fontScale;
   const look = LOOK[step];
+  const name = t(QUEUE_STEP_NAME[step]);
+  if (PILL_STEPS.includes(step))
+    return (
+      <View style={{ justifyContent: "center", minHeight: firstLine }}>
+        <StatusPill icon={look.symbol} pulse={URGENT_STEPS.includes(step)} tone={look.tone}>
+          {name}
+        </StatusPill>
+      </View>
+    );
   return (
     <View
       accessible={false}
       style={{
         alignItems: "center",
         alignSelf: "flex-start",
-        backgroundColor: toneSurface(look.tone).background,
-        borderCurve: "continuous",
-        borderRadius: radius.full,
         flexDirection: "row",
         gap: space.xs,
-        paddingHorizontal: space.md,
-        paddingVertical: space.xxs,
+        minHeight: firstLine,
       }}
     >
-      <Breathing active={URGENT_STEPS.includes(step)}>
-        <SymbolView accessible={false} name={look.symbol} size={13} tintColor={colors[look.ink]} />
-      </Breathing>
-      <Text numberOfLines={1} style={[type.footnote, { color: colors.label, fontWeight: "600" }]}>
-        {t(QUEUE_STEP_NAME[step])}
+      <SymbolView accessible={false} name={look.symbol} size={13} tintColor={colors[look.ink]} />
+      <Text numberOfLines={1} style={[type.footnote, { color: colors.label }]}>
+        {name}
       </Text>
     </View>
   );
@@ -184,56 +163,60 @@ export const QueueRow = memo(function QueueRow({
         accessibilityRole={onPress ? "button" : undefined}
         focusRadius={radius.container}
         onPress={onPress}
-        style={{
-          backgroundColor: colors.surface,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          gap: space.md,
-          padding: space.lg,
-        }}
       >
-        <TitleLine align="flex-start" gap={space.md} trailing={<StateCapsule step={step} />}>
-          <View style={{ gap: space.hair }}>
-            {item.room ? (
-              <>
-                <Text
-                  numberOfLines={2}
-                  dynamicTypeRamp="title1"
-                  style={[type.title, { color: colors.label }]}
-                >
-                  {item.room.name}
-                </Text>
-                {item.room.location ? (
-                  <Text numberOfLines={2} style={[type.subhead, { color: colors.secondaryLabel }]}>
-                    {item.room.location}
-                  </Text>
+        <Section>
+          <View style={{ gap: space.md, padding: space.lg }}>
+            <TitleLine
+              align="flex-start"
+              gap={space.md}
+              trailing={<StepState step={step} beside={type.title} />}
+            >
+              <View style={{ gap: space.hair }}>
+                {item.room ? (
+                  <>
+                    <Text
+                      numberOfLines={2}
+                      dynamicTypeRamp="title1"
+                      style={[type.title, { color: colors.label }]}
+                    >
+                      {item.room.name}
+                    </Text>
+                    {item.room.location ? (
+                      <Text
+                        numberOfLines={2}
+                        style={[type.subhead, { color: colors.secondaryLabel }]}
+                      >
+                        {item.room.location}
+                      </Text>
+                    ) : null}
+                  </>
                 ) : null}
-              </>
+              </View>
+            </TitleLine>
+            {action ? (
+              <View style={{ alignItems: "flex-start", flexDirection: "row", gap: space.xs }}>
+                <SymbolView
+                  accessible={false}
+                  name={action.symbol}
+                  size={15}
+                  tintColor={colors.label}
+                  style={{ marginTop: space.hair }}
+                />
+                <Text style={[type.subhead, { color: colors.label, flexShrink: 1 }]}>
+                  {action.text}
+                </Text>
+              </View>
             ) : null}
+            <View style={{ gap: space.hair }}>
+              <Text numberOfLines={2} style={[type.headline, { color: colors.label }]}>
+                {item.challengeTitle}
+              </Text>
+              <Text numberOfLines={2} style={[type.caption, { color: colors.secondaryLabel }]}>
+                {item.repoName}
+              </Text>
+            </View>
           </View>
-        </TitleLine>
-        {action ? (
-          <View style={{ alignItems: "flex-start", flexDirection: "row", gap: space.xs }}>
-            <SymbolView
-              accessible={false}
-              name={action.symbol}
-              size={15}
-              tintColor={colors.label}
-              style={{ marginTop: space.hair }}
-            />
-            <Text style={[type.subhead, { color: colors.label, flexShrink: 1 }]}>
-              {action.text}
-            </Text>
-          </View>
-        ) : null}
-        <View style={{ gap: space.hair }}>
-          <Text numberOfLines={2} style={[type.headline, { color: colors.label }]}>
-            {item.challengeTitle}
-          </Text>
-          <Text numberOfLines={2} style={[type.caption, { color: colors.secondaryLabel }]}>
-            {item.repoName}
-          </Text>
-        </View>
+        </Section>
       </PressableFeedback>
     );
   }
@@ -243,7 +226,8 @@ export const QueueRow = memo(function QueueRow({
     <PressableFeedback
       accessibilityLabel={label}
       accessibilityRole={onPress ? "button" : undefined}
-      feedback="row"
+      feedback={onPress ? "row" : "none"}
+      flush
       onPress={onPress}
       style={{
         alignItems: "center",
@@ -289,7 +273,7 @@ export const QueueRow = memo(function QueueRow({
         <TitleLine
           align="flex-start"
           gap={space.md}
-          trailing={done ? null : <StateCapsule step={step} />}
+          trailing={done ? null : <StepState step={step} beside={type.headline} />}
         >
           <View style={{ gap: space.hair }}>
             <Text

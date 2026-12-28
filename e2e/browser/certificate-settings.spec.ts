@@ -48,7 +48,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
-  const automatic = page.getByRole("switch", { name: webEn.certificateAutomaticIssue });
+  const automatic = page.getByRole("checkbox", { name: webEn.certificateAutomaticIssue });
   const hours = page.getByRole("spinbutton", { name: webEn.certificateMinConfirmedHours });
   await expect(automatic).not.toBeChecked();
   await expect(hours).toHaveCount(0);

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/company-logo";
 import { PageRow } from "@/components/page-section";
-import { useColorScheme } from "@/components/useColorScheme";
 import { useLocale } from "@/lib/i18n";
 import { type ChallengeDetail, fetchChallengeCatalogue } from "@/lib/projects";
 import { toError } from "@/lib/to-error";
@@ -21,7 +20,6 @@ export function ChallengeRow({
   compact?: boolean;
   onPress: () => void;
 }) {
-  const dark = useColorScheme() === "dark";
   return (
     <PageRow
       role="link"
@@ -30,14 +28,7 @@ export function ChallengeRow({
       subtitle={compact ? null : subtitle}
       onPress={onPress}
       leading={
-        company ? (
-          <Logo
-            profile={company}
-            dark={dark}
-            muted={false}
-            size={compact ? space.xxl : MIN_TARGET}
-          />
-        ) : undefined
+        company ? <Logo profile={company} size={compact ? space.xxl : MIN_TARGET} /> : undefined
       }
     />
   );

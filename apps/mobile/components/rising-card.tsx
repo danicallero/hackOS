@@ -1,4 +1,3 @@
-import { StatusBar } from "expo-status-bar";
 import {
   createContext,
   type ReactElement,
@@ -17,6 +16,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
+import { DarkPageBars } from "@/components/system-bars";
 import { rubberBand, shouldDismissCard } from "@/lib/card-dismiss";
 import { colors, radius } from "@/theme";
 
@@ -114,7 +114,7 @@ export function RisingCard({
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StatusBar style="light" />
+      <DarkPageBars />
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim]}

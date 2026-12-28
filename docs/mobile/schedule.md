@@ -32,7 +32,7 @@ the phone's clock ("12:30 AM") and grows with text size (#2002). At accessibilit
 the card takes the full width, with the category icon, the bell and the times
 above the title, and the timeline is not drawn (#1914). The list rests below the
 transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
-reminder bell sits absolutely positioned in the card's top-right corner
+reminder bell (`reminderSymbol`: with waves while the reminder is on) sits absolutely positioned in the card's top-right corner
 (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
 title, #374) and toggles the H59 per-category notification model
 **straight from the list** via `lib/use-schedule-notifications.ts`;
@@ -89,8 +89,9 @@ before `listShown`; pinned earlier, the soft edge ended at the bar and the card 
 UIKit follows the container's size and place by itself. A label alone gets a very weak edge there, so the container also
 holds a blank `UIButton`, which UIKit protects fully, reaching below the date (less as the next date comes up). Judge the
 edge by a capture with a card's text behind the date: the height of UIKit's effect view does not tell how strong it is. A wrong height is fixed where the bar reports it. A date
-the next one has replaced is hidden instead of scrolling on under the bar (#1886). No second
-frosted material is painted. Android and older builds retain the ordinary
+the next one has replaced is hidden instead of scrolling on under the bar (#1886). The date's
+own header has the page's ground, and so has the bar above it (`pinnedAt` in `ScrollBarTitle`): the edge alone left
+cards readable behind both. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
 Apple documents custom edge containers in
 [Build a UIKit app with the new design](https://developer.apple.com/videos/play/wwdc2025/284/).
@@ -134,10 +135,10 @@ buttons float on top and the title joins them once it scrolls away.
 - **Staff info** opens a two-stop glass sheet (`app/glass-sheet.tsx`).
 
 Schedule managers also see how many said yes when the activity asks an
-RSVP (`GET /api/schedule/:id/rsvp`).
+RSVP (`GET /api/schedule/:id/rsvp`). The attendance switch stays disabled until those settings load.
 
 The schedule detail lists Speakers
-(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
+(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the person's mascot, as for the company's Representatives) as rows
 after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several get their own
 Companies list (logo, name; opens `companies/[id]`), from the item's optional
 `speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile

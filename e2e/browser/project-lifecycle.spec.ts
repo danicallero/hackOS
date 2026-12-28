@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import { expect, shellUser, test } from "./fixtures";
 
 const project = {
@@ -128,7 +129,7 @@ test("project name save failure stays dirty, retries and blank names are not sen
   expect(patches).toEqual([]);
   await name.fill("Neural Espresso");
   await save.click();
-  await expect(page.getByText("Something went wrong on our side", { exact: false })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: commonEn.apiErrorServer })).toBeVisible();
   await expect(name).toHaveValue("Neural Espresso");
   await mkdir("/tmp/hackos-1011-screenshots", { recursive: true });
   await page.screenshot({

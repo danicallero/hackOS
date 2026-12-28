@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
-import { ActivityBackdrop } from "@/components/activity-hero";
+import { ActivityBackdrop, activityTint } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { FormCard, RisingFormCard } from "@/components/form-card";
@@ -14,7 +14,7 @@ import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import { ActionButton, AppSwitch, Section, Separator } from "@/components/native-ui";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
-import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
 import { VisibilityToggle } from "@/components/profile-parts";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
@@ -23,6 +23,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
 import { FILL } from "@/components/title-line";
+import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { WindowModal } from "@/components/window-modal";
 import { alert } from "@/lib/alert";
@@ -51,7 +52,7 @@ import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useGithubLink } from "@/lib/use-github-link";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, pressed, radius, space, type } from "@/theme";
+import { CHEVRON_SIZE, colors, pressed, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { rowShare } from "@/theme/row-share";
@@ -360,7 +361,7 @@ export default function NetworkingProfileScreen() {
     // An application CV is read-only here; only an upload can be replaced or removed.
     const manageCv = current.cv?.source === "upload";
     const actions = (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: space.md }}>
         {/* #934: favorite and note belong to whoever scans you, so they are inert here. */}
         <ActionTiles>
           <View
@@ -504,110 +505,96 @@ export default function NetworkingProfileScreen() {
                 <View
                   pointerEvents="box-none"
                   style={{
-                    ...readable.content,
                     bottom: Math.max(space.lg, insets.bottom),
-                    // H55: the rows' own column, clear of the Duo's side column the wash runs under.
                     left: 0,
-                    paddingLeft: 16 + side.left,
-                    paddingRight: 16 + side.right,
                     position: "absolute",
                     right: 0,
                     zIndex: zIndex.bandControl,
                   }}
                 >
-                  <GlassView
-                    colorScheme="dark"
-                    glassEffectStyle="regular"
+                  <View
+                    pointerEvents="box-none"
+                    testID="networking-share-column"
+                    // H55: the rows' own column, clear of the Duo's side column the wash runs under.
                     style={{
-                      alignItems: "center",
-                      borderRadius: radius.pass,
-                      flexDirection: "row",
-                      gap: space.sm,
-                      paddingHorizontal: space.lg,
-                      paddingVertical: space.sm,
+                      ...readable.content,
+                      paddingLeft: readable.gutter + side.left,
+                      paddingRight: readable.gutter + side.right,
                     }}
                   >
-                    <View style={FILL}>
-                      <Text
-                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                        style={{ ...type.body, color: colors.onBackdrop }}
-                      >
-                        {t("publicProfileVisible")}
-                      </Text>
-                      <PressableFeedback
-                        accessibilityRole="button"
-                        feedback="opacity"
-                        hitSlop={8}
-                        onPress={() => setExplaining(true)}
-                        style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
-                      >
+                    <GlassView
+                      colorScheme="dark"
+                      glassEffectStyle="regular"
+                      style={{
+                        alignItems: "center",
+                        borderRadius: radius.pass,
+                        flexDirection: "row",
+                        gap: space.sm,
+                        paddingHorizontal: space.lg,
+                        paddingVertical: space.sm,
+                      }}
+                    >
+                      <View style={FILL}>
                         <Text
                           maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                          style={{
-                            ...type.footnote,
-                            color: colors.onBackdrop,
-                            flexShrink: 1,
-                            fontWeight: "600",
-                          }}
+                          style={{ ...type.body, color: colors.onBackdrop }}
                         >
-                          {t("networkingShareMore")}
+                          {t("publicProfileVisible")}
                         </Text>
-                        <SymbolView
-                          accessible={false}
-                          name="chevron.right"
-                          size={11}
-                          tintColor={colors.onBackdrop}
-                        />
-                      </PressableFeedback>
-                    </View>
-                    {/* The switch says the same in its name. */}
-                    <Text
-                      accessibilityElementsHidden
-                      importantForAccessibility="no"
-                      maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                      style={{ ...type.footnote, color: colors.onBackdropSecondary }}
-                    >
-                      {sharingState}
-                    </Text>
-                    <AppSwitch
-                      accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
-                      value={Boolean(draft.directoryVisible)}
-                      disabled={uploading}
-                      onValueChange={changeSharing}
-                    />
-                  </GlassView>
+                        <PressableFeedback
+                          accessibilityRole="button"
+                          feedback="opacity"
+                          hitSlop={8}
+                          onPress={() => setExplaining(true)}
+                          style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
+                        >
+                          <Text
+                            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                            style={{
+                              ...type.footnote,
+                              color: colors.onBackdrop,
+                              flexShrink: 1,
+                              fontWeight: "600",
+                            }}
+                          >
+                            {t("networkingShareMore")}
+                          </Text>
+                          <SymbolView
+                            accessible={false}
+                            name="chevron.right"
+                            size={CHEVRON_SIZE}
+                            tintColor={colors.onBackdrop}
+                          />
+                        </PressableFeedback>
+                      </View>
+                      {/* The switch says the same in its name. */}
+                      <Text
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                        style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                      >
+                        {sharingState}
+                      </Text>
+                      <AppSwitch
+                        accessibilityLabel={`${t("publicProfileVisible")}, ${sharingState}`}
+                        value={Boolean(draft.directoryVisible)}
+                        disabled={uploading}
+                        onValueChange={changeSharing}
+                      />
+                    </GlassView>
+                  </View>
                 </View>
               ) : null}
-              <WindowModal
-                animationType="slide"
-                onRequestClose={() => setExplaining(false)}
-                transparent
-                visible={explaining}
-              >
-                <TapSurface
-                  accessibilityLabel={t("close")}
-                  accessibilityRole="button"
-                  onPress={() => setExplaining(false)}
-                  style={{ flex: 1 }}
-                />
-                <GlassView
-                  colorScheme="dark"
-                  glassEffectStyle="regular"
-                  style={{
-                    borderCurve: "continuous",
-                    borderRadius: radius.pass,
-                    gap: space.lg,
-                    marginBottom: Math.max(space.lg, insets.bottom),
-                    marginHorizontal: space.sm,
-                    padding: space.xl,
-                  }}
+              {explaining ? (
+                <TitledGlassSheet
+                  tint={activityTint("workshop")}
+                  title={t("publicProfileVisible")}
+                  onClose={() => setExplaining(false)}
                 >
-                  <Text style={{ ...type.headline, color: colors.onBackdrop }}>
-                    {t("publicProfileVisible")}
-                  </Text>
                   {NOTICE.map((point) => (
                     <View key={point.title} style={{ flexDirection: "row", gap: space.md }}>
-                      <View style={{ alignItems: "center", paddingTop: 1, width: 28 }}>
+                      <View style={{ alignItems: "center", paddingTop: space.hair, width: 28 }}>
                         <SymbolView
                           accessible={false}
                           name={point.icon}
@@ -631,14 +618,8 @@ export default function NetworkingProfileScreen() {
                       </View>
                     </View>
                   ))}
-                  <ActionButton
-                    variant="quiet"
-                    label={t("close")}
-                    onPress={() => setExplaining(false)}
-                    style={{ marginTop: space.sm }}
-                  />
-                </GlassView>
-              </WindowModal>
+                </TitledGlassSheet>
+              ) : null}
               <WindowModal
                 animationType="slide"
                 onRequestClose={() => setPreviewing(false)}

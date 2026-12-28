@@ -6,6 +6,7 @@ import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
@@ -61,12 +62,14 @@ import { groupApplicationFields } from "@/lib/application-field-groups";
 import { logisticsPreviewFields, withLogisticsSection } from "@/lib/application-form";
 import {
   fieldErrorsFromApi,
+  isLeftBlank,
   validateFieldOnBlur,
   validationErrorSummary,
 } from "@/lib/application-validation";
 import {
   type ApplicationWorkspace,
   applicationStatusLabel,
+  applicationStatusNeedsAction,
   applicationStatusTone,
 } from "@/lib/application-workflow";
 import {
@@ -107,11 +110,10 @@ function ReviewStatus({
   returnOnSend: boolean;
   t: Translate;
 }) {
-  return (
-    <StatusBadge tone={applicationStatusTone(st)}>
-      <span className="truncate">{applicationStatusLabel(st, t, returnOnSend)}</span>
-    </StatusBadge>
-  );
+  const label = <span className="truncate">{applicationStatusLabel(st, t, returnOnSend)}</span>;
+  if (!applicationStatusNeedsAction(st, "staff"))
+    return <span className="flex min-w-0 text-foreground text-sm">{label}</span>;
+  return <StatusBadge tone={applicationStatusTone(st)}>{label}</StatusBadge>;
 }
 
 function ReviewStatusRow({
@@ -144,10 +146,9 @@ function ReviewStatusRow({
       )}
       {reviewedByMe && (
         <HoverHint text={t("reviewedByYou")}>
-          <span className="inline-flex shrink-0">
-            <StatusBadge tone="success" className="text-xs">
-              <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
-            </StatusBadge>
+          <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
+            <CheckIcon aria-hidden="true" className="size-3.5" />
+            <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
           </span>
         </HoverHint>
       )}
@@ -448,6 +449,7 @@ export function ReviewModal({
   }
 
   function handleEditFieldBlur(field: TemplateField, value: FieldValue) {
+    if (isLeftBlank(value)) return;
     const message = validateFieldOnBlur(field, value, t, lang);
     setEditErrors((previous) => {
       const next = { ...previous };

@@ -30,6 +30,7 @@ export const ANDROID_SYMBOL_NAMES = {
   "arrow.triangle.2.circlepath": "sync",
   "arrow.up.right": "open_in_new",
   bell: "notifications_none",
+  "bell.and.waves.left.and.right.fill": "notifications_active",
   "bell.badge": "notifications_none",
   "bell.badge.fill": "notifications",
   "bell.fill": "notifications",
@@ -140,7 +141,6 @@ export const ANDROID_SYMBOL_NAMES = {
   "person.crop.circle.fill": "account_circle",
   "person.crop.circle.badge.checkmark": "how_to_reg",
   "person.crop.circle.badge.xmark": "person_remove",
-  "flag.slash": "flag",
   "person.fill": "person",
   "person.line.dotted.person.fill": "supervisor_account",
   "person.text.rectangle": "contact_page",
@@ -187,3 +187,7 @@ export const ANDROID_SYMBOL_NAMES = {
 } as const satisfies Record<string, string> & Record<ActivityKindSymbolName, string>;
 
 export type SymbolName = keyof typeof ANDROID_SYMBOL_NAMES;
+
+/** H48: whether an activity will remind you, the same wherever it is shown. */
+export const reminderSymbol = (on: boolean | null) =>
+  (on ? "bell.and.waves.left.and.right.fill" : "bell") satisfies SymbolName;

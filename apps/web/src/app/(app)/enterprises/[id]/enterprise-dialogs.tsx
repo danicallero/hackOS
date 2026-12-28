@@ -4,11 +4,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
+import { useAppForm } from "@/hooks/use-app-form";
 import {
   confirmDiscardUnsavedChanges,
   useUnsavedChangesGuard,
@@ -72,9 +72,7 @@ export function EnterpriseDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const { t } = useLocale();
-  const form = useForm<EnterpriseDialogValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<EnterpriseDialogValues>({
     resolver: zodResolver(dialogSchema),
     defaultValues: toFormValues(enterprise),
   });

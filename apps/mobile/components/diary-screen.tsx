@@ -18,13 +18,14 @@ import {
 } from "@/components/connection-celebration";
 import { ContactsTutorial } from "@/components/contacts-tutorial";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
-import { DiaryPersonRow, PERSON_ROW_TEXT_INSET } from "@/components/diary-person-row";
+import { DiaryPersonRow } from "@/components/diary-person-row";
 import { FavouriteStar } from "@/components/favourite-star";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { NoResultsState } from "@/components/no-results-state";
+import { PERSON_TEXT_INSET } from "@/components/profile-rows";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -602,7 +603,7 @@ export function DiaryScreen() {
                 <Section>
                   {rest.map((entry, index) => (
                     <View key={entry.id}>
-                      {index > 0 ? <Separator inset={PERSON_ROW_TEXT_INSET} /> : null}
+                      {index > 0 ? <Separator inset={PERSON_TEXT_INSET} /> : null}
                       {savedRow(entry)}
                     </View>
                   ))}

@@ -8,17 +8,17 @@ import { CheckRow } from "@/components/check-row";
 import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { ImageStrip } from "@/components/image-strip";
-import { InkTextInput } from "@/components/ink-text-input";
-import { Separator, ToggleRow } from "@/components/native-ui";
+import { ActionButton, FieldInput, FieldRow, Separator, ToggleRow } from "@/components/native-ui";
+import { PageSection } from "@/components/page-section";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { FieldRow, OpenSection as Section } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
-import { colors, radius, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 export function localizedFormText(
@@ -95,7 +95,7 @@ export function DynamicForm({
       const photos = keys.flatMap((key) => fileFor(key) ?? []);
       if (readOnly && !photos.length) return null;
       return (
-        <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+        <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
           <ImageStrip tileWidth={PHOTO_WIDTH} gap={10} inside={16}>
             {photos.map((photo, index) => (
               <PhotoTile
@@ -165,7 +165,7 @@ export function DynamicForm({
     }
     if (item.kind === "file" && (file || !readOnly)) {
       return (
-        <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+        <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
           {file ? (
             <Attachment
               file={file}
@@ -189,25 +189,14 @@ export function DynamicForm({
               </Text>
             </View>
           ) : (
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("projectUpload")}
-              accessibilityState={{ disabled }}
+            <ActionButton
+              size="compact"
+              icon="plus.circle.fill"
+              label={t("projectUpload")}
               disabled={disabled}
               onPress={() => onUpload?.(item)}
-              style={{ alignItems: "center", flexDirection: "row", gap: 10, minHeight: 44 }}
-            >
-              <SymbolView
-                name="plus.circle.fill"
-                tintColor={colors.interactiveText}
-                size={22}
-                accessible={false}
-              />
-              <Text style={{ color: colors.interactiveText, fontSize: type.body.fontSize }}>
-                {t("projectUpload")}
-              </Text>
-            </PressableFeedback>
+              style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
+            />
           )}
         </FieldRow>
       );
@@ -220,6 +209,7 @@ export function DynamicForm({
           {isLink ? (
             <PressableFeedback
               feedback="row"
+              flush
               accessibilityRole="link"
               accessibilityLabel={value as string}
               onPress={() => void Linking.openURL(value as string)}
@@ -251,7 +241,7 @@ export function DynamicForm({
     }
     if (item.kind === "library")
       return (
-        <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+        <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
           <FieldLibraryPicker
             libraryId={item.library_id}
             title={label}
@@ -268,9 +258,9 @@ export function DynamicForm({
     const numeric = item.kind === "number" || item.kind === "birth_year";
     const openable = typeof value === "string" && isHttpUrl(value) ? value : null;
     return (
-      <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
+      <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
         <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
-          <InkTextInput
+          <FieldInput
             accessibilityLabel={label}
             editable={!disabled}
             value={value == null ? "" : String(value)}
@@ -297,14 +287,7 @@ export function DynamicForm({
             onChangeText={(next) =>
               onChange?.(item.key, numeric ? (next === "" ? null : Number(next)) : next)
             }
-            style={{
-              color: colors.label,
-              flex: 1,
-              fontSize: type.body.fontSize,
-              minHeight: item.kind === "textarea" ? 88 : 28,
-              padding: 0,
-              textAlignVertical: "top",
-            }}
+            style={{ flex: 1 }}
           />
           {openable ? (
             <PressableFeedback
@@ -329,7 +312,7 @@ export function DynamicForm({
     const value = responses[item.key];
     const label = localizedFormText(item.label, language);
     return (
-      <Section key={item.key} title={label}>
+      <PageSection flush key={item.key} title={label}>
         {(item.options ?? []).map((option, index) => {
           const selected =
             item.kind === "multiselect"
@@ -360,7 +343,7 @@ export function DynamicForm({
             </View>
           );
         })}
-      </Section>
+      </PageSection>
     );
   };
   const group = (items: TemplateField[], title?: string) => {
@@ -370,7 +353,8 @@ export function DynamicForm({
       if (!run.length) return;
       const current = run;
       blocks.push(
-        <Section
+        <PageSection
+          flush
           key={`${title ?? "form"}:${current[0].key}`}
           title={blocks.length ? undefined : title}
         >
@@ -380,7 +364,7 @@ export function DynamicForm({
               {row(item)}
             </View>
           ))}
-        </Section>,
+        </PageSection>,
       );
       run = [];
     };
@@ -558,19 +542,12 @@ function Attachment({
         {opening ? <AppActivityIndicator color={colors.washSecondaryLabel} /> : null}
       </PressableFeedback>
       {onRemove ? (
-        <PressableFeedback
-          accessibilityRole="button"
+        <IconButton
+          icon="xmark.circle.fill"
           accessibilityLabel={removeLabel}
-          hitSlop={10}
+          tintColor={colors.washTertiaryLabel}
           onPress={onRemove}
-        >
-          <SymbolView
-            name="xmark.circle.fill"
-            tintColor={colors.washTertiaryLabel}
-            size={22}
-            accessible={false}
-          />
-        </PressableFeedback>
+        />
       ) : null}
     </View>
   );
@@ -600,20 +577,14 @@ function PhotoTile({
         <Thumbnail file={file} width={PHOTO_WIDTH} height={PHOTO_HEIGHT} label={file.fileName} />
       </PressableFeedback>
       {onRemove ? (
-        <PressableFeedback
-          accessibilityRole="button"
-          accessibilityLabel={`${removeLabel}, ${file.fileName}`}
-          hitSlop={8}
-          onPress={onRemove}
-          style={{ position: "absolute", right: 8, top: 8 }}
-        >
-          <SymbolView
-            name="xmark.circle.fill"
-            tintColor="rgba(255,255,255,0.92)"
-            size={24}
-            accessible={false}
+        <View style={{ position: "absolute", right: space.xs, top: space.xs }}>
+          <GlassIconButton
+            colorScheme="dark"
+            icon="xmark"
+            accessibilityLabel={`${removeLabel}, ${file.fileName}`}
+            onPress={onRemove}
           />
-        </PressableFeedback>
+        </View>
       ) : null}
     </View>
   );

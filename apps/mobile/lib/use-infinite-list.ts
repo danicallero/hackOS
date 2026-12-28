@@ -20,11 +20,12 @@ export async function fetchWindow<T, P extends Page<T>>(
   fetchPage: FetchPage<P>,
   count: number,
   signal?: AbortSignal,
+  maxPageSize = MAX_PAGE_SIZE,
 ): Promise<P> {
   let first: P | null = null;
   let items: T[] = [];
   for (;;) {
-    const limit = Math.min(MAX_PAGE_SIZE, count - items.length);
+    const limit = Math.min(maxPageSize, count - items.length);
     const page = await fetchPage(items.length, limit, signal);
     first ??= page;
     items = [...items, ...page.items];
@@ -43,15 +44,20 @@ interface ListResource<P> {
  * The fetcher a resource hook reads an opt-in paged list with: it covers every row loaded
  * so far, and a new `query` starts again from the first page.
  */
-export function usePageWindow<T, P extends Page<T>>(fetchPage: FetchPage<P>, query = "") {
+export function usePageWindow<T, P extends Page<T>>(
+  fetchPage: FetchPage<P>,
+  query = "",
+  /** The most rows the route answers with in one request. */
+  maxPageSize = MAX_PAGE_SIZE,
+) {
   const extent = useRef({ query, count: PAGE_SIZE });
   if (extent.current.query !== query) extent.current = { query, count: PAGE_SIZE };
   const fetcher = useCallback(
     async (signal?: AbortSignal): Promise<P> => ({
-      ...(await fetchWindow<T, P>(fetchPage, extent.current.count, signal)),
+      ...(await fetchWindow<T, P>(fetchPage, extent.current.count, signal, maxPageSize)),
       query,
     }),
-    [fetchPage, query],
+    [fetchPage, query, maxPageSize],
   );
   return { fetcher, fetchPage, query, extent };
 }

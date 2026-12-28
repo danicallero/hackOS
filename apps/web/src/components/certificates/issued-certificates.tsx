@@ -82,11 +82,8 @@ export function IssuedCertificates({
   const filtering = Boolean(q) || status !== "all" || scope !== "all";
   // docs/ui-standard.md §3: a first-time empty replaces the table and its toolbar.
   const firstTimeEmpty = !filtering && !search && issued.data?.total === 0;
-  const statusOf = (c: Certificate) => (
-    <StatusBadge tone={c.revokedAt ? "danger" : "success"}>
-      {t(c.revokedAt ? "certificateRevoked" : "certificateValid")}
-    </StatusBadge>
-  );
+  const statusOf = (c: Certificate) =>
+    c.revokedAt ? <StatusBadge tone="danger">{t("certificateRevoked")}</StatusBadge> : null;
   const downloadAction = (c: Certificate): RowAction => ({
     id: "download",
     label: t("certificateDownloadOf", { name: c.recipientName }),
@@ -148,11 +145,10 @@ export function IssuedCertificates({
       cell: (c) => formatEventDate(c.issuedAt, language, "date"),
       sortable: true,
     },
-    {
-      id: "status",
-      header: t("statusColumn"),
-      cell: statusOf,
-    },
+    // A column with nothing but blanks would read as missing data.
+    ...(issued.data?.items.some((c) => c.revokedAt)
+      ? [{ id: "status", header: t("statusColumn"), cell: statusOf }]
+      : []),
   ];
   return (
     <>

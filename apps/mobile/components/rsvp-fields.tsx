@@ -2,13 +2,22 @@ import { type Dispatch, type ReactNode, type SetStateAction, useState } from "re
 import { Text, useWindowDimensions, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { MarkdownText } from "@/components/markdown-text";
+import { GroupTitle, Section } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { FILL } from "@/components/title-line";
 import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
-import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
+import {
+  CHEVRON_SIZE,
+  colors,
+  isAccessibilityTextSize,
+  MIN_TARGET,
+  radius,
+  space,
+  type,
+} from "@/theme";
 import { rowShare } from "@/theme/row-share";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
@@ -81,27 +90,24 @@ function DayHeader({ label, items }: { label: string; items: RsvpItem[] }) {
     .map((item) => item.closesAt)
     .sort((a, b) => Date.parse(a) - Date.parse(b));
   return (
-    <View style={{ gap: space.hair, paddingHorizontal: space.lg }}>
-      <Text
-        accessibilityRole="header"
-        style={{ ...type.subhead, color: ink.label, fontWeight: "600" }}
-      >
-        {label}
-      </Text>
-      {first ? (
-        <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-          {t("rsvpAnswerBy", {
-            when: formatEventTime(
-              first,
-              language,
-              { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" },
-              eventZone,
-            ),
-          })}
-        </Text>
-      ) : (
-        <Closed />
-      )}
+    <View style={{ gap: space.hair }}>
+      <GroupTitle title={label} />
+      <View style={{ paddingHorizontal: space.lg }}>
+        {first ? (
+          <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
+            {t("rsvpAnswerBy", {
+              when: formatEventTime(
+                first,
+                language,
+                { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" },
+                eventZone,
+              ),
+            })}
+          </Text>
+        ) : (
+          <Closed />
+        )}
+      </View>
     </View>
   );
 }
@@ -144,56 +150,50 @@ function RsvpCard({
     .filter(Boolean)
     .join(", ");
   return (
-    <View
-      style={{
-        backgroundColor: ink.card,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        gap: space.md,
-        padding: space.lg,
-      }}
-    >
-      {item.description ? (
-        <View style={{ gap: space.sm }}>
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityRole="button"
-            accessibilityLabel={`${t("scheduleDescription")}: ${item.name}`}
-            accessibilityValue={{ text: when }}
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen((current) => !current)}
-            style={{ minHeight: MIN_TARGET }}
-          >
-            <ActivityLine
-              item={item}
-              when={when}
-              trailing={
-                <SymbolView
-                  accessible={false}
-                  name={open ? "chevron.up" : "chevron.down"}
-                  size={14}
-                  tintColor={ink.secondaryLabel}
-                />
-              }
-            />
-          </PressableFeedback>
-          {open ? <MarkdownText compact>{item.description}</MarkdownText> : null}
-        </View>
-      ) : (
-        <ActivityLine item={item} when={when} />
-      )}
-      <AnswerPills
-        label={item.name}
-        values={[t("rsvpYes"), t("rsvpNo"), t("rsvpUnsure")]}
-        selected={answer ? ANSWERS.indexOf(answer) : -1}
-        disabled={disabled}
-        onChange={(selected) => {
-          const next = ANSWERS[selected];
-          if (next) onAnswer(next);
-        }}
-      />
-      {closedAlone ? <Closed /> : null}
-    </View>
+    <Section>
+      <View style={{ gap: space.md, padding: space.lg }}>
+        {item.description ? (
+          <View style={{ gap: space.sm }}>
+            <PressableFeedback
+              feedback="opacity"
+              accessibilityRole="button"
+              accessibilityLabel={`${t("scheduleDescription")}: ${item.name}`}
+              accessibilityValue={{ text: when }}
+              accessibilityState={{ expanded: open }}
+              onPress={() => setOpen((current) => !current)}
+              style={{ minHeight: MIN_TARGET }}
+            >
+              <ActivityLine
+                item={item}
+                when={when}
+                trailing={
+                  <SymbolView
+                    accessible={false}
+                    name={open ? "chevron.up" : "chevron.down"}
+                    size={CHEVRON_SIZE}
+                    tintColor={ink.secondaryLabel}
+                  />
+                }
+              />
+            </PressableFeedback>
+            {open ? <MarkdownText compact>{item.description}</MarkdownText> : null}
+          </View>
+        ) : (
+          <ActivityLine item={item} when={when} />
+        )}
+        <AnswerPills
+          label={item.name}
+          values={[t("rsvpYes"), t("rsvpNo"), t("rsvpUnsure")]}
+          selected={answer ? ANSWERS.indexOf(answer) : -1}
+          disabled={disabled}
+          onChange={(selected) => {
+            const next = ANSWERS[selected];
+            if (next) onAnswer(next);
+          }}
+        />
+        {closedAlone ? <Closed /> : null}
+      </View>
+    </Section>
   );
 }
 

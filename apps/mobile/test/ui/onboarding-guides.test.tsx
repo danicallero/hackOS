@@ -43,11 +43,11 @@ jest.mock("@/components/profile-photo-menu", () => ({
     return null;
   },
 }));
-jest.mock("@/components/user-avatar", () => ({
-  UserAvatar: ({ testID, image }: { testID?: string; image: string | null }) =>
+jest.mock("@/components/person-avatar", () => ({
+  PersonAvatar: ({ testID, uri }: { testID?: string; uri: string | null }) =>
     require("react").createElement(require("react-native").View, {
       testID,
-      accessibilityHint: image ?? "default",
+      accessibilityHint: uri ?? "default",
     }),
 }));
 jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());

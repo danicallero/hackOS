@@ -4,8 +4,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { type DefaultValues, type FieldValues, useForm, useWatch } from "react-hook-form";
+import { type DefaultValues, type FieldValues, useWatch } from "react-hook-form";
 import type { z } from "zod";
+import { useAppForm } from "@/hooks/use-app-form";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useSaveError } from "@/hooks/use-save-error";
 import { api } from "@/lib/api";
@@ -32,9 +33,7 @@ export function useConfigForm<V extends FieldValues>({
 }) {
   const { t } = useLocale();
   const { config, status, applyConfig } = useEventConfig();
-  const form = useForm<V>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<V>({
     resolver: zodResolver(schema),
     defaultValues,
   });

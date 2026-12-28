@@ -231,22 +231,29 @@ function useImmediateSave<T>(
   const { t } = useLocale();
   const savedToast = useSavedToast();
   const [pending, setPending] = useState(false);
-  async function save(next: T) {
-    if (Object.is(next, value)) return true;
+  /** Throws, for an editor that shows the failure under its field. */
+  async function commit(next: T) {
+    if (Object.is(next, value)) return;
     const previous = value;
     setPending(true);
     try {
       await onSave(next);
       savedToast(label, canUndo ? () => onSave(previous) : undefined);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label);
-      return false;
     } finally {
       setPending(false);
     }
   }
-  return { pending, save };
+  /** For a list or a switch, which has nowhere of its own to say it. */
+  async function save(next: T) {
+    try {
+      await commit(next);
+      return true;
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label);
+      return false;
+    }
+  }
+  return { pending, save, commit };
 }
 
 /** The pencil sits where a list shows its caret, so an editable value never depends on hover. */
@@ -384,7 +391,7 @@ export function TextProperty({
     [editors],
   );
   const returnFocus = useRef(false);
-  const { pending, save } = useImmediateSave<string | null>(
+  const { pending, commit } = useImmediateSave<string | null>(
     label,
     value,
     (next) => (required ? onSave(next ?? "") : onSave(next)),
@@ -421,7 +428,7 @@ export function TextProperty({
             className={VALUE_BLEED}
             // Beside the panel when the record leaves room there, inside the row otherwise.
             actionsClassName="@min-[76rem]/record:absolute @min-[76rem]/record:top-0 @min-[76rem]/record:left-full @min-[76rem]/record:pl-1"
-            onSave={save}
+            onSave={commit}
             onClose={(focusWithin) => {
               returnFocus.current = focusWithin;
               setEditing(false);

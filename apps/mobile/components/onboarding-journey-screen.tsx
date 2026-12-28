@@ -1,7 +1,6 @@
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
 import { withRequestTimeout } from "@hackos/shared/request-timeout";
 import { useFocusEffect, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, Linking, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -32,6 +31,7 @@ import { RsvpFields } from "@/components/rsvp-fields";
 import { SideBleed } from "@/components/side-bleed";
 import { SortableScrollLock } from "@/components/sortable-list";
 import type { SymbolViewProps } from "@/components/symbol";
+import { DarkPageBars } from "@/components/system-bars";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import {
   type DietaryDraft,
@@ -74,13 +74,9 @@ const TITLES: Record<JourneyStep, MessageKey> = {
   rsvp: "onboardingStepRsvp",
   notifications: "onboardingStepNotifications",
 };
-const BLURBS: Record<JourneyStep, MessageKey> = {
-  dietary: "onboardingDescDietary",
-  dietary_review: "onboardingDescDietaryReview",
+const BLURBS: Partial<Record<JourneyStep, MessageKey>> = {
   networking: "onboardingDescNetworking",
   mentor_profile: "onboardingDescMentor",
-  rsvp: "onboardingDescRsvp",
-  notifications: "onboardingDescNotifications",
 };
 const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
   dietary: "fork.knife",
@@ -214,7 +210,7 @@ export default function OnboardingJourneyScreen() {
 
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar style="light" />
+      <DarkPageBars />
       <SideBleed>
         <Animated.View
           key={wash}
@@ -336,9 +332,17 @@ function Intro({
       }
     >
       <Points>
-        {steps.map((item) => (
-          <PointRow key={item} icon={ICONS[item]} title={t(TITLES[item])} body={t(BLURBS[item])} />
-        ))}
+        {steps.map((item) => {
+          const blurb = BLURBS[item];
+          return (
+            <PointRow
+              key={item}
+              icon={ICONS[item]}
+              title={t(TITLES[item])}
+              body={blurb ? t(blurb) : undefined}
+            />
+          );
+        })}
       </Points>
     </StepPage>
   );
@@ -671,7 +675,7 @@ function NotificationChoices({
           />
         </Section>
       )}
-      <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
+      <Section title={t("emailLabel")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
             {position > 0 ? <Separator /> : null}

@@ -86,7 +86,7 @@ test("fills in the profile one page at a time and shares it only at the end", as
   await page.getByRole("button", { name: en.onboardingContinue, exact: true }).press("Enter");
   await expect(title(en.shareNameTitle)).toBeFocused();
   await expect(title(en.shareNameTitle)).toHaveAccessibleDescription(/1 of 4/);
-  await page.getByRole("switch", { name: en.networkingShowSurname }).press("Space");
+  await page.getByRole("checkbox", { name: en.networkingShowSurname }).press("Space");
   await expect(card).toContainText("Shell Operator");
   await page.getByRole("button", { name: en.onboardingContinue, exact: true }).press("Enter");
 

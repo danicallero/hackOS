@@ -63,6 +63,7 @@ const INTERNAL: Record<string, string> = {
   ConfettiBurst: "decorative pieces; shown through Celebration",
   OptionBox: "check box of a multiple choice; shown through MultiSelect and DropdownMenu",
   InlineCellEditor: "frame and error of an open cell; shown through InlineTextCell",
+  CellError: "reason under a cell whose save failed; shown through InlineSelectCell",
   ValueTrigger: "closed value of a property row; shown through PropertyList and InlineTextCell",
   InlineEmptyScope: "context provider that sizes EmptyState; renders nothing",
   Sketch: "hand-drawn frame of EmptyArt and the footer mascot; shown on the drawings page",
@@ -80,6 +81,8 @@ const INTERNAL: Record<string, string> = {
   TranslateButton: "requests translations through the API",
   SponsorPageSettings: "edits sponsor pages through the API",
   WalletButtons: "issues wallet passes through the API",
+  AudienceRolesStatus:
+    "failed, loading or empty role list, drawn with ContextualError and SkeletonRows",
   RsvpAudienceRows: "audience rows bound to the RSVP settings model",
   BuilderRowMenu: "question actions of the builders; shown through JudgingFormEditor",
   BuilderRowPreview: "drag copy of BuilderRow; exists only during a drag",

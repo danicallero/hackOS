@@ -6,7 +6,7 @@ import {
   type PressableProps,
   type StyleProp,
   StyleSheet,
-  type View,
+  View,
   type ViewStyle,
 } from "react-native";
 import Animated, {
@@ -25,6 +25,7 @@ import {
   pointer as pointerTokens,
   pressed as pressedTokens,
   radius,
+  space,
 } from "@/theme";
 
 /**
@@ -32,6 +33,9 @@ import {
  * part of a field that focuses it. It shows nothing on purpose; a control is `PressableFeedback`.
  */
 export const TapSurface = Pressable;
+
+/** Short of the narrowest page margin, so the highlight never touches the window's edge. */
+const ROW_HIGHLIGHT_REACH = space.md;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -72,6 +76,11 @@ export function focusRingStyle(focusRadius: number = radius.control): ViewStyle 
 export type PressableFeedbackProps = Omit<PressableProps, "style" | "children"> & {
   feedback?: PressFeedback;
   haptic?: HapticIntent;
+  /**
+   * `row` only: the row's content starts at its edges, so the highlight reaches past them into the
+   * page's margin. Without it the row pads its own content.
+   */
+  flush?: boolean;
   /** Radius of the focus ring and of the row highlight. */
   focusRadius?: number;
   ref?: Ref<View>;
@@ -84,6 +93,7 @@ export type PressableFeedbackProps = Omit<PressableProps, "style" | "children"> 
 export function PressableFeedback({
   feedback = "opacity",
   haptic: hapticIntent,
+  flush = false,
   focusRadius = radius.control,
   focusable = true,
   disabled,
@@ -179,6 +189,13 @@ export function PressableFeedback({
   const dimmed = disabled && !accessibilityState.busy && feedback !== "circle";
 
   if (feedback === "row" || feedback === "none") {
+    const highlighted = (pressed: boolean) =>
+      feedback === "row" && (pressed || pointerState.hovered);
+    const highlightStyle = {
+      backgroundColor: ink.fill,
+      borderCurve: "continuous",
+      borderRadius: focusRadius,
+    } as const;
     return (
       <Pressable
         {...rest}
@@ -198,16 +215,32 @@ export function PressableFeedback({
           style,
           // Highlight wins over a caller background so surface rows still react; translucent, to keep a wash
           // visible.
-          feedback === "row" && (pressed || (pointerState.hovered && !pressed))
-            ? {
-                backgroundColor: ink.fill,
-                borderCurve: "continuous",
-                borderRadius: focusRadius,
-              }
-            : null,
+          !flush && highlighted(pressed) ? highlightStyle : null,
         ]}
       >
-        {children}
+        {flush
+          ? ({ pressed }) => (
+              <>
+                {highlighted(pressed) ? (
+                  <View
+                    pointerEvents="none"
+                    testID="row-highlight"
+                    style={[
+                      highlightStyle,
+                      {
+                        bottom: 0,
+                        left: -ROW_HIGHLIGHT_REACH,
+                        position: "absolute",
+                        right: -ROW_HIGHLIGHT_REACH,
+                        top: 0,
+                      },
+                    ]}
+                  />
+                ) : null}
+                {children}
+              </>
+            )
+          : children}
       </Pressable>
     );
   }

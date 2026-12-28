@@ -339,7 +339,7 @@ for (const width of [390, 1280])
         .first();
       await expectFullWash(page, kind.locator("[aria-expanded]"), [
         kind.getByRole("button", { name: /reorder/i }),
-        kind.getByRole("switch"),
+        kind.getByRole("checkbox"),
       ]);
     });
 

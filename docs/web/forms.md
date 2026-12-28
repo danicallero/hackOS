@@ -81,14 +81,15 @@ Catalog creation suggestions do not offer accent-only variants of current result
 
 ## Validation
 
-Form validation runs on blur: React Hook Form uses `mode: "onBlur"` and
-`reValidateMode: "onBlur"`; `FormControl` also validates custom controls when
-focus leaves their boundary. Compound controls may report completion with an
-eventless blur callback; the shared control handles both that callback and DOM
-focus events. Dynamic application/project fields use
-`validateFieldOnBlur`, including phones, required consent, choices and configured
-rules. Compound pickers validate on close or departure, using the latest changed
-value. Submit retains full validation and first-error focus as a safeguard.
+Every React Hook Form form is created with `useAppForm` (`hooks/use-app-form.ts`),
+never `useForm`: it sets both modes to `onBlur` and keeps a blank field quiet until
+submit (`lib/form-blur.ts`), so leaving a field checks only the format of what was
+typed. `FormControl` applies the same rule to custom controls when focus leaves
+their boundary. Compound controls may report completion with an eventless blur
+callback; the shared control handles both that callback and DOM focus events.
+Dynamic application/project fields call `validateFieldOnBlur` on submit, and on
+blur only when `isLeftBlank` is false. Submit validates everything and focuses the
+first error.
 
 ## Focus after a save
 

@@ -8,6 +8,7 @@ export function PickRow({
   detail,
   value,
   icon,
+  symbol,
   saving,
   options,
   onSelect,
@@ -16,8 +17,9 @@ export function PickRow({
   detail?: string;
   value: string;
   icon?: ComponentProps<typeof MenuRow>["icon"];
+  symbol?: ComponentProps<typeof MenuRow>["symbol"];
   saving: boolean;
-  options: { id: string; title: string; selected: boolean }[];
+  options: { id: string; title: string; selected: boolean; disabled?: boolean }[];
   onSelect: (id: string) => void;
 }) {
   return (
@@ -26,6 +28,7 @@ export function PickRow({
       detail={detail}
       value={value}
       icon={icon}
+      symbol={symbol}
       busy={saving}
       menu={(trigger) => (
         <MenuView
@@ -35,7 +38,7 @@ export function PickRow({
               id: option.id,
               title: option.title,
               state: option.selected ? "on" : "off",
-              attributes: saving ? { disabled: true } : undefined,
+              attributes: saving || option.disabled ? { disabled: true } : undefined,
             }),
           )}
           onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}

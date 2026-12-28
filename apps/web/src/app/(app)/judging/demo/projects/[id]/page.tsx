@@ -7,7 +7,6 @@ import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/project-overview";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -49,7 +48,6 @@ export default function DemoProjectPage() {
           name={project.name}
           image={projectCoverUrl(project.files)}
           back={{ href: "/judging/demo", label: t("judgingDemoTitle") }}
-          state={<StatusBadge tone="warning">{t("judgingDemoTitle")}</StatusBadge>}
         />
       }
     />

@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
+import { usePageBarInset } from "@/components/bar-column";
 import { ChallengeRow } from "@/components/challenge-rows";
 import { Logo } from "@/components/company-logo";
 import {
@@ -18,9 +19,10 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { GlassBackdrop } from "@/components/glass-backdrop";
 import { GlassCircle } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { ActionButton } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { QuietAction, RoundAction, WebsiteAction } from "@/components/profile-facts";
+import { RoundAction, WebsiteAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -65,6 +67,7 @@ function BarStar({
   onPress: () => void;
 }) {
   const barTop = useBarTop();
+  const barInset = usePageBarInset();
   const side = useSideInsets();
   const glass = isRealLiquidGlassAvailable();
   const fade = useAnimatedStyle(
@@ -78,7 +81,12 @@ function BarStar({
       pointerEvents={shown ? "box-none" : "none"}
       style={[
         // H55: clear of a side column, where the camera and the system's items stand.
-        { position: "absolute", right: space.lg + side.right, top: barTop, zIndex: zIndex.control },
+        {
+          position: "absolute",
+          right: space.lg + side.right + barInset,
+          top: barTop,
+          zIndex: zIndex.control,
+        },
         glass ? null : fade,
       ]}
     >
@@ -285,7 +293,7 @@ export function CompanyProfileScreen() {
                 color={nameColor}
                 art={
                   <Link.AppleZoomTarget>
-                    <Logo profile={header} dark={dark} muted={uncollected} size={DETAIL_ART} />
+                    <Logo profile={header} muted={uncollected} size={DETAIL_ART} />
                   </Link.AppleZoomTarget>
                 }
                 actions={
@@ -358,8 +366,6 @@ export function CompanyProfileScreen() {
                           key: String(person.userId),
                           userId: person.userId,
                           name: person.name,
-                          firstName: person.firstName,
-                          surname: person.surname,
                           uri: person.avatarUrl,
                           href: `/people/${person.userId}`,
                         }))}
@@ -405,7 +411,8 @@ export function CompanyProfileScreen() {
                   />
 
                   {entry ? (
-                    <QuietAction
+                    <ActionButton
+                      destructive
                       label={t("diaryCompanyRemove")}
                       disabled={entryBusy}
                       onPress={removeEntry}

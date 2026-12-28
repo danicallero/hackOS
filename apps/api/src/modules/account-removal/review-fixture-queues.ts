@@ -223,10 +223,6 @@ async function deleteSponsorsAndEnterprises(
   { enterpriseIds, integrity }: FixtureScope,
 ): Promise<void> {
   if (enterpriseIds.length === 0) return;
-  await client.query(
-    `DELETE FROM sponsors WHERE enterprise_id = ANY($1::int[]) AND user_id IS NULL`,
-    [enterpriseIds],
-  );
   const { rows: enterpriseRefs } = await client.query(
     `SELECT 1
        FROM sponsors WHERE enterprise_id = ANY($1::int[])

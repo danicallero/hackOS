@@ -94,14 +94,9 @@ export default function UserProfilePage() {
 
 type Accreditation = ReturnType<typeof usePersonAccreditation>;
 
-function PresenceState({ inside }: { inside: boolean | null }) {
-  const { t } = useLocale();
+function presenceFact(inside: boolean | null, t: Translate) {
   if (inside === null) return null;
-  return (
-    <StatusBadge tone={inside ? "success" : "neutral"}>
-      {inside ? t("presenceInside") : t("presenceOutside")}
-    </StatusBadge>
-  );
+  return <span key="presence">{inside ? t("presenceInside") : t("presenceOutside")}</span>;
 }
 
 /** `Property` reads `undefined` as loading, so a failed read has to say so itself. */
@@ -242,9 +237,9 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
           <ProfileHeader
             user={user}
             onPhotoChanged={load}
-            state={<PresenceState inside={accreditation.inside} />}
             facts={
               <KeyFacts>
+                {presenceFact(accreditation.inside, t)}
                 <span key="email" className="flex items-center gap-(--space-related)">
                   {user.email}
                   {!user.emailVerified && (
@@ -498,9 +493,9 @@ function DeskRecord({
             />
           }
           title={name}
-          state={<PresenceState inside={accreditation.inside} />}
           meta={
             <KeyFacts>
+              {presenceFact(accreditation.inside, t)}
               {desk.data?.visibleRoleName && <span key="role">{desk.data.visibleRoleName}</span>}
               {badgeId && (
                 <span key="badge" className="font-mono">

@@ -4,12 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
-import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard } from "@/components/auth/auth-card";
 import { AuthPasswordField } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { ContextualError } from "@/components/common/contextual-error";
+import { useAppForm } from "@/hooks/use-app-form";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { passwordSchema } from "@/lib/password-schema";
@@ -53,9 +53,7 @@ function ResetPasswordForm() {
   const rawNext = params.get("next");
   const { t } = useLocale();
   const schema = useMemo(() => resetPasswordSchema(t), [t]);
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
+  const form = useAppForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { password: "", confirm: "" },
   });

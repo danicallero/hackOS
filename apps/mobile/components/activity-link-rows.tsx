@@ -1,13 +1,11 @@
 import { type LocalizedPlace, resolveLocation } from "@hackos/shared/localized-text";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Text } from "react-native";
+import { ActionButton } from "@/components/native-ui";
 import { PageRow, PageSection, RowList } from "@/components/page-section";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { MIN_TARGET, type } from "@/theme";
 import { colors } from "@/theme/colors";
 
 export interface ActivityLink extends LocalizedPlace {
@@ -63,14 +61,12 @@ export function ActivityLinkSection({ title, items }: { title: string; items: Ac
       <PageSection title={title}>
         {ordered.slice(0, SHOWN).map((item) => row(item, false))}
         {ordered.length > SHOWN ? (
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityRole="button"
+          <ActionButton
+            size="compact"
+            label={t("listSeeAll")}
             onPress={() => setAll(true)}
-            style={{ justifyContent: "center", minHeight: MIN_TARGET }}
-          >
-            <Text style={{ ...type.body, color: colors.primaryAction }}>{t("listSeeAll")}</Text>
-          </PressableFeedback>
+            style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
+          />
         ) : null}
       </PageSection>
       {all ? (
