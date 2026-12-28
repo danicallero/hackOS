@@ -380,17 +380,17 @@ jobs:
           CI_PROGRESS_REMAINING: "Wait for the production web server -> Run deterministic browser smoke -> Upload browser diagnostics"
           BROWSER_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         timeout-minutes: 12
-        # The runner's Ubuntu mirror sometimes fails to resolve and apt then hangs for
-        # minutes. Bound each attempt, and fall back to the browser download alone:
+        # The runner's Ubuntu mirror is sometimes unreachable or very slow, and apt then takes
+        # minutes instead of the usual 35 s. Bound each attempt, and fall back to the browser download alone:
         # the runner image already ships most of the system libraries. With the
         # browser download restored from cache only the system libraries are needed.
         run: |
           if [ "$BROWSER_CACHE_HIT" = true ]; then
-            timeout 240 pnpm exec playwright install-deps chromium || echo "System packages not refreshed; using the runner image's libraries"
+            timeout 90 pnpm exec playwright install-deps chromium || echo "System packages not refreshed; using the runner image's libraries"
             exit 0
           fi
           for attempt in 1 2; do
-            timeout 240 pnpm exec playwright install --with-deps chromium && exit 0
+            timeout 90 pnpm exec playwright install --with-deps chromium && exit 0
             echo "Chromium install with system packages failed (attempt $attempt)"
           done
           pnpm exec playwright install chromium
