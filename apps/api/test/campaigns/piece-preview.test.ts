@@ -3,6 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { brandOf, emptySlot } from "./brand-fixtures.js";
 import { campaignFiles } from "./files.js";
 import { reason } from "./fixtures.js";
 import { notice, renderWorld } from "./render-fixtures.js";
@@ -37,6 +38,7 @@ describe("previewing a piece (H53, #1420)", () => {
           fields: { headline: "Sin guardar", level: "info" },
         },
         images: {},
+        brand: brandOf("notice", { format: "story", fields: { level: "info" }, images: [] }),
       },
     ]);
     expect((await call(headers, "GET", piece)).json().latestVersion).toBe(1);
@@ -66,6 +68,21 @@ describe("previewing a piece (H53, #1420)", () => {
       problems: [{ language: "es", part: "image", name: "logo", reason: "not_found" }],
     });
     expect(server().jobs).toHaveLength(1);
+  });
+
+  it("names the files the edition's brand lacks, and nothing takes their place (#2138)", async () => {
+    const { headers, piece } = await producerWithPiece();
+    await emptySlot("characters.emilia");
+    const refused = await preview(headers, piece);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details).toEqual({
+      code: "campaign_brand_missing",
+      slots: ["characters.emilia"],
+    });
+    server().next(draws);
+    const urgent = await preview(headers, piece, { variant: notice("Sin luz", "urgent") });
+    expect(urgent.statusCode).toBe(200);
+    expect(Object.keys(server().jobs[0]?.brand ?? {})).toContain("characters.crab");
   });
 
   it("names what is missing, and shows a result that only its author has written", async () => {

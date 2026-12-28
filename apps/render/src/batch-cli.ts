@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { exportBatch } from "./batch.js";
 import { BATCH_USAGE, type BatchCommand, parseBatchArgs } from "./batch-args.js";
 import { progressReporter, summary } from "./batch-progress.js";
+import { readBrandFolder } from "./brand/folder.js";
 import { HACKUDC_2027 } from "./brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "./brand/library.js";
 import { hyperframesEngine } from "./hyperframes.js";
@@ -42,7 +43,7 @@ try {
     brand: HACKUDC_2027,
     brandRoots: {
       repo: findWorkspaceRoot(process.cwd()),
-      brandDir: process.env.HACKOS_BRAND_DIR || null,
+      files: command.brandFolder ? await readBrandFolder(fromTyped(command.brandFolder)) : {},
     },
     outDir: fromTyped(command.outDir),
     imagesFrom: dirname(requestPath),

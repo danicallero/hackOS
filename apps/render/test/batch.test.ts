@@ -64,7 +64,7 @@ describe("exportBatch", () => {
           },
         },
         brand: HACKUDC_2027,
-        brandRoots: { repo: findWorkspaceRoot(process.cwd()), brandDir: null },
+        brandRoots: { repo: findWorkspaceRoot(process.cwd()), files: {} },
         outDir,
         imagesFrom: dir,
         timeoutMs: 60_000,
@@ -143,15 +143,11 @@ describe("exportBatch", () => {
     expect(existsSync(outDir)).toBe(false);
   });
 
-  it.each([
-    ["is not set", () => null, "set HACKOS_BRAND_DIR"],
-    ["lacks a file", () => dir, "Brand file missing: brand-dir:"],
-  ])("notices before the first render that the brand folder %s", async (_, brandDir, message) => {
+  it("notices before the first render which files the brand lacks", async () => {
     const sheet = { ...launch, name: "sheet", template: "brand-sheet", fields: {} };
-    const brandRoots = { repo: findWorkspaceRoot(process.cwd()), brandDir: brandDir() };
-    const attempt = run([launch, sheet], writeOutput, { brandRoots });
+    const attempt = run([launch, sheet]);
     await expect(attempt).rejects.toThrow("Piece 2 (sheet)");
-    await expect(attempt).rejects.toThrow(message);
+    await expect(attempt).rejects.toThrow("The brand has no file for logos.horizontal-navy,");
     expect(started).toEqual([]);
   });
 

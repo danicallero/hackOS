@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { emptySlot, fillBrand, standInDrawing } from "./brand-fixtures.js";
 import { campaignFiles, mp4 } from "./files.js";
 import { auditRows, reason, whileCampaignIsLocked } from "./fixtures.js";
 import {
@@ -18,7 +19,7 @@ import {
   waitUntilRunning,
   work,
 } from "./render-fixtures.js";
-import { holds, setRenderConfig } from "./render-server.js";
+import { FILE, holds, line, resultOf, setRenderConfig, sha256 } from "./render-server.js";
 
 const getApp = useTestApp();
 const { uploaded } = campaignFiles(getApp);
@@ -130,6 +131,37 @@ describe("asking for renders (H53, #1420)", () => {
     expect(next?.id).not.toBe(renderId);
     await work();
     expect(world.headlines()).toEqual(["Cambio de aula", "Otra aula"]);
+  });
+
+  it("makes a file again once the brand it was drawn with changes (#2138)", async () => {
+    const { headers, piece, renderId } = await producerWithRender();
+    const drawing = standInDrawing("characters.emilia");
+    server().next((res, job) => {
+      const assets = [{ source: "brand:characters.emilia", sha256: sha256(drawing) }];
+      res.write(line({ type: "rendered", result: resultOf(job, { assets }) }));
+      res.end(FILE);
+    });
+    await work();
+    const [same] = await asked(headers, piece);
+    expect(same?.id).toBe(renderId);
+    await pool.query("UPDATE edition_brand_files SET sha256 = $1 WHERE slot = $2", [
+      ...["0".repeat(64), "characters.emilia"],
+    ]);
+    const [again] = await asked(headers, piece);
+    expect(again?.id).not.toBe(renderId);
+  });
+
+  it("queues nothing when the brand lacks a file of any format it is asked in (#2138)", async () => {
+    const { headers, piece } = await producerWithPiece();
+    await emptySlot("characters.emilia");
+    await emptySlot("logos.horizontal-cream");
+    const res = await ask(headers, piece, { ...ONE_PNG, languages: ["es", "gl"] });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details).toEqual({
+      code: "campaign_brand_missing",
+      slots: ["logos.horizontal-cream", "characters.emilia"],
+    });
+    expect(await renderCount()).toBe(0);
   });
 
   it("tells every problem by language and name before it queues anything", async () => {
@@ -371,6 +403,7 @@ describe("renders out of reach (H53, H54, #1420)", () => {
   it("cancels what a closed edition had pending and takes nothing else there", async () => {
     const { admin } = await setup();
     const old = scoped(admin, "old");
+    await fillBrand("old");
     const { id } = await createCampaign(old);
     const piece = await createPiece(old, id);
     const [render] = await asked(old, piece);

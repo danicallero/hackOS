@@ -266,8 +266,6 @@ fi
 case ",$(value COMPOSE_PROFILES)," in
   *,render,*)
     require_value RENDER_WORKER_URL >/dev/null
-    brand_dir="$(require_value HACKOS_BRAND_DIR)"
-    [[ "$brand_dir" == /* && -d "$brand_dir" ]] || die 'HACKOS_BRAND_DIR must be the absolute path of the brand folder on this host'
     ;;
 esac
 

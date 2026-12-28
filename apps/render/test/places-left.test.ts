@@ -18,6 +18,7 @@ import {
 } from "../src/templates/places-left-layout.js";
 import { expectApart, inside } from "./pieces.js";
 import { expectEscaped, FORMATS, unloadedWeights } from "./scene-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const fields = {
   status: "A baliza está acesa",
@@ -78,7 +79,7 @@ function compose(
   input: Record<string, string> = fields,
   images: Record<string, BrandAsset> = { photo },
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const html = placesLeftTemplate.compose({
     formatId,
     format: CAMPAIGN_FORMATS[formatId],
@@ -244,7 +245,7 @@ describe("places left template", () => {
 
   it("flashes the beacon once a second and ends on the frame it starts with", () => {
     const { html, brand } = compose("screen");
-    expect(brand.sources().filter((source) => source.includes("emilia-beacon"))).toHaveLength(9);
+    expect(brand.sources().filter((source) => source.includes("emiliaBeacon"))).toHaveLength(9);
     const turns = [...html.matchAll(/animation: turn-\d (\d+)s linear (\d+) both/g)];
     expect(turns).toHaveLength(8);
     for (const [, seconds, times] of turns) {

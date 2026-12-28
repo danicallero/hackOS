@@ -12,7 +12,8 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `packages/shared/src/campaign-templates.ts` | What each template takes, `CAMPAIGN_TEMPLATES`: version, fields and their limits, images and what it reveals. The API checks a piece with it, without Chrome, HyperFrames or the templates' HTML |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
-| `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
+| `packages/shared/src/campaign-template-brand.ts` | Which slots of the edition's brand each template draws, by format, fields and images |
+| `apps/render/src/brand/` | The brand library and the stage that copies its files into a composition |
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the sponsors, notice and winners pieces |
 | `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
@@ -47,29 +48,38 @@ Templates lay out each format on their own; nothing crops one image into the oth
 
 ## Brand library
 
-`apps/render/src/brand/hackudc-2027.ts` lists the HackUDC 2027 palette, typefaces, logos,
-mark, characters and illustrations, each with the width and height of its file so a
-template keeps its proportions. The art is not AGPL ([BRANDING.md](../BRANDING.md)), so the
-library only points at what the repo already ships (Arvo, the mark, the standing Emilia,
-the cloud); Inter comes from `@fontsource/inter`, and the rest lives in a folder outside
-git named by `HACKOS_BRAND_DIR`:
+`apps/render/src/brand/hackudc-2027.ts` lists the HackUDC 2027 palette and typefaces, and the
+logos, characters and illustrations, each with a width and a height so a template keeps its
+proportions. The art is not AGPL ([BRANDING.md](../BRANDING.md)), so the library only points at
+what the repo already ships (Arvo, the mark, the standing Emilia); Inter comes from
+`@fontsource/inter`. The rest are the slots of the [edition's brand](./brand.md):
+
+- **On the servers** each edition uploads its files in its event settings, and the API sends the
+  ones a piece uses with the piece. Which ones is in `campaignBrandSlots`
+  (`packages/shared/src/campaign-template-brand.ts`): a template that starts drawing another slot
+  adds it there, and `apps/render/test/brand-slots.test.ts` compares what each template says with
+  what it draws. A piece that uses a slot the edition has empty is refused with the names of what
+  is missing; nothing takes its place.
+- **In the command line and the lab** `--brand <folder>` takes them from a folder outside git,
+  matched by file name as the Brand section does when many are uploaded. Without it, a template
+  that uses a slot stops with a message naming it.
+
+The files of HackUDC 2027 come from:
 
 | Folder | Files | Source |
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
 | `characters/` | `emilia-beacon-1.png` … `emilia-beacon-9.png`: Emilia with the lit V16 beacon, one turn of the light from its darkest drawing, 560 × 760 each and not trimmed | Frames 10, 11 and 3 to 9 of the "few places left" notice of hackudc.com |
-| `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
+| `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `gpul-cream.svg` | The mark on the laptop of the share images of hackudc.com |
 | `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
 
-`HACKOS_BRAND_DIR=… pnpm --filter @hackos/render brand:check` checks that every file
-exists at the size the library declares; without the variable it fails, because the art
-kept out of git would go unchecked. The render tests check the repo files on every run. Templates reach
-the files through `BrandStage`, which copies the ones a composition uses next to its
-`index.html` and records the SHA-256 of each in the result. A template that uses art from
-the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
+`pnpm --filter @hackos/render brand:check --brand <folder>` checks that a folder has a file for
+every slot, with its proportions. The render tests check the repo files on every run. Templates
+reach the files through `BrandStage`, which copies the ones a composition uses next to its
+`index.html` and records the SHA-256 of each in the result, as `brand:<slot>` for an edition's.
 
 Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
 `apps/render/art/` and the library names them with `repo(…)`.
@@ -433,7 +443,7 @@ the page HyperFrames plays.
 ### QR code (`src/blocks/qr.ts`)
 
 Any template draws a QR code with `qrSvg(text, style)`: inline SVG in module units, sharp at
-any size and with no file in the brand folder. It uses `qrcode`, as the API's stand codes do,
+any size and with no file of the brand. It uses `qrcode`, as the API's stand codes do,
 with the same error correction (Q), so a worn print or a sticker over a corner still scans.
 
 - `style.color` paints the modules, `style.background` the square behind them (transparent
@@ -469,7 +479,7 @@ pnpm --filter @hackos/render render \
   --field title="Inscricións abertas" --field subtitle="Do 12 ao 14 de marzo" \
   --out renders/story.mp4
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template announcement --format screen --locale es --output mp4 \
   --field edition="5ª edición" --field headline="¡Inscripciones abiertas!" \
   --field lead="Demuestra tus habilidades, conecta con empresas, y desafía tus límites." \
@@ -478,52 +488,52 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --field cta=www.hackudc.com --field stamp="Regístrate ahora" \
   --field organizer="Organiza:" --field partners="Colabora:" --out renders/announcement-screen.mp4
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template sponsor --format instagram-post --locale es --output png \
   --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
   --out renders/nimbora.png
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template activity --format screen --locale es --output mp4 --image photo=ana.png \
   --field title="Contenedores desde cero" --field kind=Taller --field day="Sábado 27" \
   --field time=17:30 --field place="Laboratorio 1.2" --field speaker="Ana Ferreiro" \
   --field role="Ingeniera de plataforma, Nimbora" --field cta=www.hackudc.com \
   --out renders/activity-screen.mp4
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template countdown --format story --locale es --output mp4 --field before=Faltan \
   --field number=3 --field after=días \
   --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template notice --format screen --locale gl --output mp4 --field level=change \
   --field headline="O obradoiro de Rust cambia de aula" --field label="Cambio de aula" \
   --field place="Aula 2.1" --field time=17:30 --out renders/notice.mp4
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template winners --format story --locale es --output png --confirm-public winners \
   --field prize="Premio del público" --field project=Marea --field position=1 \
   --field team="Os Percebes" --image project=marea.png --out renders/winners.png
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template meal --format story --locale es --output png --field headline="¡A comer!" \
   --field day="Sábado 27" --field time=14:00 --field place=Cafetería \
   --field dish1=Hamburguesa --field dish1Drawing=burger \
   --field dish2=Tortilla --field dish2Drawing=tortilla --out renders/meal.png
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template information --format instagram-post --locale es --output png \
   --image photo=map.png --field illustration=compass --field headline="¿Cómo llegar?" \
   --field item1="En bus urbano" --field item1Detail="Parada Facultades" \
   --field item2="En coche" --field item2Detail="Aparcamiento gratuito en el campus" \
   --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/travel.png
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template places-left --format story --locale es --output mp4 --image photo=group.jpg \
   --field status="La baliza está encendida" --field before=Quedan --field count=80 \
   --field after=plazas --field dates="26-28 FEB 2027" \
@@ -610,7 +620,7 @@ template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
 A page to design a template or fill one in, and see the piece change while typing:
 
 ```sh
-HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render lab
+pnpm --filter @hackos/render lab --brand ~/hackos-brand/hackudc-2027
 ```
 
 It prints its address, http://127.0.0.1:4180/ (`--port` changes it), and needs neither FFmpeg
@@ -693,12 +703,15 @@ The contract is in `packages/shared/src/campaign-render.ts`; its caller is
     "template": "sponsor", "format": "square", "locale": "es", "output": "png",
     "fields": { "headline": "¡Bienvenido!", "sponsor": "Nimbora" }
   },
-  "images": { "logo": "<base64 of the PNG, JPEG or WebP>" }
+  "images": { "logo": "<base64 of the PNG, JPEG or WebP>" },
+  "brand": { "characters.octopus": "<base64 of the PNG or SVG>", "…": "…" }
 }
 ```
 
 Images travel as bytes, never as a path or an address: up to 12, of 5 MB and 50 million pixels
-each. The whole body has 60 s to arrive.
+each. `brand` holds the edition's files by slot, only the ones the piece uses; a piece without one
+it draws is refused with its slot in `parts.brand`. The worker trusts them: the API checked and
+cleaned each one when it was uploaded. The whole body has 60 s to arrive.
 
 **An accepted render answers 200** at once, and its body is written as the render goes: one
 JSON object per line (`CampaignRenderEvent`), then the file.
@@ -724,7 +737,7 @@ JSON object per line (`CampaignRenderEvent`), then the file.
 |---|---|---|
 | 401 | `unauthorized` | Fix the secret |
 | 400, 404, 413 | `bad_request`, `too_large` | Fix the caller |
-| 422 | `invalid_request` | Tell whoever asked: the same request will never work. `parts` names the fields, images or statements it is about |
+| 422 | `invalid_request` | Tell whoever asked: the same request will never work. `parts` names the fields, images, brand slots or statements it is about |
 | 500 | `failed` | Try again a limited number of times |
 | 503 | `busy`, `not_ready`, `stopping` | Wait the seconds of `Retry-After` and ask again; it does not count as an attempt |
 
@@ -746,8 +759,8 @@ that second, which draws the same as the image (H53).
 
 `GET /readyz`, without the secret, answers 200 or 503 with `{"problems": []}`. The worker is
 ready once it has rendered a sample video by itself, which proves Chrome, FFmpeg and the work
-folder under the container's own limits (it tries again every 30 s), and while every file of
-the brand library is there with its size. Until then it answers `not_ready` to renders.
+folder under the container's own limits (it tries again every 30 s), and while every file the
+templates take from the repo is there with its size. Until then it answers `not_ready` to renders.
 
 ### Container
 
@@ -755,7 +768,7 @@ the brand library is there with its size. Until then it answers `not_ready` to r
 worker and its production packages in one image, without the lab, the command line or the tests.
 Debian's packages come from one dated snapshot, so building again gives the same versions;
 raise `DEBIAN_SNAPSHOT` for their security updates. It holds no art but the four files the repo
-ships: the brand folder is mounted read-only on `/brand`.
+ships: each job brings its edition's.
 
 `deploy/docker-compose.yml` runs it closed:
 
@@ -787,8 +800,7 @@ It is optional: Compose starts it only with `COMPOSE_PROFILES=render`, and
 ### On your computer
 
 ```sh
-RENDER_SECRET=$(openssl rand -hex 32) HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 \
-  pnpm --filter @hackos/render worker
+RENDER_SECRET=$(openssl rand -hex 32) pnpm --filter @hackos/render worker
 ```
 
 It needs what [Running it](#running-it) lists, uses the system's temporary folder and listens
@@ -812,5 +824,3 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
 
 - The worker has not been checked on the ARM64 staging host.
 - `sample` stays as a neutral smoke test.
-- On the servers the brand folder will live in hackOS storage, per edition; today it is a
-  folder of the host, mounted read-only.

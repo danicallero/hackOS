@@ -17,6 +17,7 @@ import {
   TEXT,
 } from "../src/templates/information-layout.js";
 import { fontWeights } from "./layout-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const fields = {
   headline: "Premios <2027>",
@@ -90,7 +91,7 @@ function compose(
   format: CampaignFormat = CAMPAIGN_FORMATS.screen,
   photo: { width: number; height: number } | null = null,
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const images: Record<string, BrandAsset> = photo
     ? {
         photo: {

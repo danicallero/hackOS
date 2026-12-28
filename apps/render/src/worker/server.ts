@@ -64,7 +64,7 @@ export async function startRenderWorker({
   onStuck,
   ...render
 }: WorkerOptions): Promise<RenderWorker> {
-  const { brand, brandRoots, workDir } = render;
+  const { repo, workDir, ...drawing } = render;
   const slot = new Slot();
   /** Apart from renders, so nobody waits for one, and one at a time, to leave them their memory. */
   const previews = new Slot();
@@ -94,8 +94,7 @@ export async function startRenderWorker({
 
   async function problems(): Promise<string[]> {
     const found = checkProblem === null ? [] : [checkProblem];
-    if (!brandRoots.brandDir) found.push("HACKOS_BRAND_DIR is not set");
-    return [...found, ...(await checkLibrary(brand, brandRoots))];
+    return [...found, ...(await checkLibrary(drawing.brand, repo))];
   }
 
   async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -144,7 +143,10 @@ export async function startRenderWorker({
     try {
       const job = await storeJob(await readJob(request, response), dir);
       signal.throwIfAborted();
-      const piece = await composePiece(job.request, { brand, brandRoots, images: job.images });
+      const { request: asked, images, brand: files } = job;
+      const piece = await composePiece(asked, {
+        ...{ brand: drawing.brand, brandRoots: { repo, files }, images },
+      });
       signal.throwIfAborted();
       await writeJson(response, await previewOf(piece));
     } finally {
@@ -161,7 +163,10 @@ export async function startRenderWorker({
     try {
       const job = await storeJob(await readJob(request, response), dir);
       const outPath = join(dir, `piece.${job.request.output}`);
-      const prepared = await prepareRender(job.request, { ...render, images: job.images, outPath });
+      const prepared = await prepareRender(job.request, {
+        ...drawing,
+        ...{ brandRoots: { repo, files: job.brand }, images: job.images, outPath },
+      });
       await play(prepared, new RenderReply(response, heartbeatMs), signal);
     } finally {
       await rm(dir, { recursive: true, force: true, maxRetries: 10 });

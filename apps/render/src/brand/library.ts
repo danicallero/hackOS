@@ -1,18 +1,19 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
+import { brandSlot } from "@hackos/shared/brand";
 import { packageRequire } from "../package-require.js";
 
 /**
  * Where a brand file comes from. HackUDC/GPUL art is not AGPL (BRANDING.md), so only what
- * the repo already ships is referenced from it; the rest stays in a folder outside git.
+ * the repo already ships is referenced from it; the rest is what each edition uploads (#2138).
  */
 export type AssetSource =
   /** A file already in the repo, from the workspace root. */
   | { from: "repo"; path: string }
-  /** A file in the brand folder named by `HACKOS_BRAND_DIR`. */
-  | { from: "brand-dir"; path: string }
+  /** The edition's own file for a slot (`@hackos/shared/brand`). */
+  | { from: "brand"; slot: string }
   /** A file published in an npm package (open fonts). */
   | { from: "package"; specifier: string }
   /** An image given with the request, by its absolute path. */
@@ -48,7 +49,8 @@ export interface BrandLibrary {
 
 export interface BrandRoots {
   repo: string;
-  brandDir: string | null;
+  /** Path on disk of the edition's files, by slot. */
+  files: Readonly<Record<string, string>>;
 }
 
 export interface PlacedAsset {
@@ -65,21 +67,18 @@ export interface UsedAsset {
 export function describeSource(source: AssetSource): string {
   // The name only: a stored result must not carry a path of someone's computer.
   if (source.from === "input") return `input:${source.name}`;
+  if (source.from === "brand") return `brand:${source.slot}`;
   return source.from === "package"
     ? `package:${source.specifier}`
     : `${source.from}:${source.path}`;
 }
 
-export function resolveSource(source: AssetSource, roots: BrandRoots): string {
+/** Null when the edition has no file in that slot. */
+export function resolveSource(source: AssetSource, roots: BrandRoots): string | null {
   if (source.from === "repo") return join(roots.repo, source.path);
   if (source.from === "input") return source.path;
   if (source.from === "package") return packageRequire.resolve(source.specifier);
-  if (!roots.brandDir) {
-    throw new Error(
-      `${source.path} is kept out of git: set HACKOS_BRAND_DIR to the brand folder (docs/campaign-render.md)`,
-    );
-  }
-  return join(roots.brandDir, source.path);
+  return roots.files[source.slot] ?? null;
 }
 
 /** The folder holding `pnpm-workspace.yaml`, from wherever the command runs inside the repo. */
@@ -93,12 +92,28 @@ export function findWorkspaceRoot(start: string): string {
   return dir;
 }
 
+function fileNameOf(source: AssetSource, path: string | null): string {
+  if (source.from === "input") return `${source.name}.${source.type}`;
+  // By its slot: the name of what the edition uploaded can be anything.
+  if (source.from === "brand") {
+    return `${brandSlot(source.slot)?.fileName ?? source.slot}${extname(path ?? "")}`;
+  }
+  return basename(path ?? "");
+}
+
+interface StagedFile {
+  /** Null for a slot the edition has no file in. */
+  path: string | null;
+  name: string;
+  source: AssetSource;
+}
+
 /**
  * Collects the brand files a composition uses while the template writes it, then copies
  * them next to its `index.html`: the engine refuses files outside the composition folder.
  */
 export class BrandStage {
-  private readonly staged = new Map<string, { name: string; source: AssetSource }>();
+  private readonly staged = new Map<string, StagedFile>();
 
   constructor(
     readonly library: BrandLibrary,
@@ -126,16 +141,23 @@ export class BrandStage {
     return [...this.staged.values()].map(({ source }) => describeSource(source));
   }
 
+  /** The slots the composition draws and the edition has no file in. */
+  missingSlots(): string[] {
+    return [...this.staged.values()].flatMap(({ path, source }) =>
+      source.from === "brand" && path === null ? [source.slot] : [],
+    );
+  }
+
   /** Path on disk of each file, by the name the composition links it with. */
   files(): ReadonlyMap<string, string> {
-    return new Map([...this.staged].map(([path, { name }]) => [name, path]));
+    return new Map(this.present().map(({ name, path }) => [name, path]));
   }
 
   async copyTo(projectDir: string): Promise<UsedAsset[]> {
     this.checkFiles();
     await mkdir(join(projectDir, "assets"), { recursive: true });
     const used: UsedAsset[] = [];
-    for (const [path, { name, source }] of this.staged) {
+    for (const { path, name, source } of this.present()) {
       await copyFile(path, join(projectDir, name));
       const sha256 = createHash("sha256")
         .update(await readFile(path))
@@ -147,18 +169,26 @@ export class BrandStage {
 
   /** Says which file is missing before a render, or a whole batch, starts without it. */
   checkFiles(): void {
-    for (const [path, { source }] of this.staged) {
-      if (!existsSync(path)) throw new Error(`Brand file missing: ${describeSource(source)}`);
+    for (const { path, source } of this.staged.values()) {
+      if (path === null || !existsSync(path)) {
+        throw new Error(`Brand file missing: ${describeSource(source)}`);
+      }
     }
   }
 
+  private present(): (StagedFile & { path: string })[] {
+    return [...this.staged.values()].filter(
+      (file): file is StagedFile & { path: string } => file.path !== null,
+    );
+  }
+
   private add(source: AssetSource): string {
-    const path = resolveSource(source, this.roots);
-    const known = this.staged.get(path);
+    const key = describeSource(source);
+    const known = this.staged.get(key);
     if (known) return known.name;
-    const file = source.from === "input" ? `${source.name}.${source.type}` : basename(path);
-    const name = `assets/${this.staged.size}-${file}`;
-    this.staged.set(path, { name, source });
+    const path = resolveSource(source, this.roots);
+    const name = `assets/${this.staged.size}-${fileNameOf(source, path)}`;
+    this.staged.set(key, { path, name, source });
     return name;
   }
 }

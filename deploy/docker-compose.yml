@@ -576,13 +576,6 @@ services:
     # as memory; HyperFrames refuses to start with less than 1 GiB free.
     tmpfs:
       - /tmp:size=1280m,mode=1777,nosuid,nodev,noexec
-    volumes:
-      - type: bind
-        source: "${HACKOS_BRAND_DIR:-/mnt/data/brand}"
-        target: /brand
-        read_only: true
-        bind:
-          create_host_path: false
     networks: [render]
     # A stopped render gets 5 s to close by itself and up to 10 s to be killed.
     stop_grace_period: 30s

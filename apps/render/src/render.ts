@@ -29,7 +29,7 @@ import type { CampaignTemplate } from "./templates/template.js";
 
 /** The parts of a request an error is about, so a form can show it beside them. */
 export type RequestParts = Partial<
-  Record<"fields" | "images" | "confirmedPublic" | "notPublicYet", readonly string[]>
+  Record<"fields" | "images" | "brand" | "confirmedPublic" | "notPublicYet", readonly string[]>
 >;
 
 /** A request that can never render as given; retrying it is pointless. */
@@ -130,6 +130,12 @@ export async function composePiece(
     images,
     brand: stage,
   });
+  const missing = stage.missingSlots();
+  if (missing.length > 0) {
+    throw new RenderRequestError(`The brand has no file for ${missing.join(", ")}`, {
+      brand: missing,
+    });
+  }
   stage.checkFiles();
   return { request, template, html, stage };
 }

@@ -11,8 +11,8 @@ import { useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { apiErrorText } from "@/lib/api-error-text";
 import { piecesApi, type RenderChoice } from "@/lib/campaign-pieces";
+import { campaignRenderErrorText } from "@/lib/campaign-render-error";
 import { formatName, outputName } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { Choices } from "../../choices";
@@ -93,7 +93,9 @@ export function RenderPanel({
         className="space-y-(--page-section-gap)"
       >
         {failure !== null && (
-          <ContextualError message={apiErrorText(failure, t, t("couldNotGenerateCampaignFiles"))} />
+          <ContextualError
+            message={campaignRenderErrorText(failure, t, t("couldNotGenerateCampaignFiles"))}
+          />
         )}
         <Choices
           legend={t("campaignPieceLanguages")}

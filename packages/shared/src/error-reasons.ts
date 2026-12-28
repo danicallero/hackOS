@@ -234,6 +234,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_TEMPLATE_UNKNOWN: "campaign_template_unknown",
   /** 400: `details.problems` says what to fix, by language and field (#1420). */
   CAMPAIGN_RENDER_INVALID: "campaign_render_invalid",
+  /** 409: `details.slots` says which files of the brand the piece uses and the edition lacks (#2138). */
+  CAMPAIGN_BRAND_MISSING: "campaign_brand_missing",
   /** 404: no such render in this campaign (#1420). */
   CAMPAIGN_RENDER_NOT_FOUND: "campaign_render_not_found",
   /** 409: it already ended, so there is nothing to cancel (#1420). */

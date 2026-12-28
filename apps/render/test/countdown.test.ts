@@ -25,6 +25,7 @@ import {
   unloadedWeights,
   widest,
 } from "./scene-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const fields = {
   before: "Faltan",
@@ -64,7 +65,7 @@ function compose(
   input: Record<string, string> = fields,
   format: CampaignFormat = CAMPAIGN_FORMATS.screen,
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   return countdownTemplate.compose({
     formatId: "screen",
     format,

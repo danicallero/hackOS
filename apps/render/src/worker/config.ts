@@ -6,7 +6,8 @@ export interface WorkerConfig {
   secret: string;
   port: number;
   timeoutMs: number;
-  brandRoots: { repo: string; brandDir: string | null };
+  /** Where the files of the repo that the templates draw are. */
+  repo: string;
 }
 
 export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
@@ -18,10 +19,7 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     secret,
     port: wholeNumber(env, "RENDER_PORT", 3002, 65_535),
     timeoutMs: wholeNumber(env, "RENDER_TIMEOUT_SECONDS", 300, 3600) * 1000,
-    brandRoots: {
-      repo: env.HACKOS_REPO_DIR || findWorkspaceRoot(process.cwd()),
-      brandDir: env.HACKOS_BRAND_DIR || null,
-    },
+    repo: env.HACKOS_REPO_DIR || findWorkspaceRoot(process.cwd()),
   };
 }
 

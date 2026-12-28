@@ -245,13 +245,19 @@ renderer uses too, so the API needs neither Chrome nor the templates. A version 
 another version of its template is refused with `campaign_template_changed`: drawing it
 would silently give another image. Someone opens the piece, looks at it and saves it.
 
+The drawings come from the [edition's brand](./brand.md). When the edition has no file in a slot
+the piece uses, in any of the formats asked for, the answer is `campaign_brand_missing` with the
+slots, and the page names them. A render whose file is deleted while it waits fails with the same
+reason.
+
 ### Asking twice
 
 Asking for a file that is queued or running returns the same render, whoever asks. So does
 asking for one that is already made while its asset is active: the version never changes
 and the template version is the same, so a new file would show the same thing and take
-minutes of the only render worker. To make it again, for instance after new brand art,
-archive or delete its asset first. A failed or canceled render is made again by asking.
+minutes of the only render worker. The exception is a file drawn with a brand file that is not the
+one there now (`made_with` keeps the SHA-256 of each): asking makes a new one, and the old one
+stays. To make any other again, archive or delete its asset first. A failed or canceled render is made again by asking.
 
 ### The worker
 
@@ -915,6 +921,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_download_limit` | 400 | A ZIP of more than 50 files or 500 MB; `maxFiles` and `maxMb` |
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
+| `campaign_brand_missing` | 409 | The edition's brand has no file in `slots`, which the piece uses |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
 | `campaign_template_changed` | 409 | The template has another version since the piece was saved; `currentVersion` |
 | `campaign_render_limit` | 409 | The person already has 84 renders pending |

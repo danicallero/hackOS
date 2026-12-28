@@ -26,13 +26,13 @@ let options: Parameters<typeof startLab>[0];
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "hackos-lab-test-"));
-  await writeStandInArt(join(dir, "art"));
+  const files = await writeStandInArt(join(dir, "art"));
   await mkdir(join(dir, "tmp"));
   for (const name of ["TMPDIR", "TEMP", "TMP"]) vi.stubEnv(name, join(dir, "tmp"));
   options = {
     engine: { name: "none", version: "0", render: () => Promise.reject(new Error("no engine")) },
     brand: HACKUDC_2027,
-    brandRoots: { repo: findWorkspaceRoot(process.cwd()), brandDir: join(dir, "art") },
+    brandRoots: { repo: findWorkspaceRoot(process.cwd()), files },
     port: 0,
   };
   lab = await startLab(options);

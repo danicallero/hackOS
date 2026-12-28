@@ -25,7 +25,7 @@ class RecordingEngine implements RenderEngine {
 
 const brand = {
   brand: HACKUDC_2027,
-  brandRoots: { repo: findWorkspaceRoot(process.cwd()), brandDir: null },
+  brandRoots: { repo: findWorkspaceRoot(process.cwd()), files: {} },
 };
 
 describe("renderCampaign", () => {
@@ -216,8 +216,7 @@ describe("what a piece reveals", () => {
     notYet?: string[],
   ) => {
     // What matters here is whether the engine starts.
-    const art = join(dir, "art");
-    await writeStandInArt(art);
+    const files = await writeStandInArt(join(dir, "art"));
     return renderCampaign(
       {
         template,
@@ -230,7 +229,7 @@ describe("what a piece reveals", () => {
       },
       {
         brand: HACKUDC_2027,
-        brandRoots: { ...brand.brandRoots, brandDir: art },
+        brandRoots: { ...brand.brandRoots, files },
         engine,
         outPath: join(dir, "x.png"),
         timeoutMs: 1000,

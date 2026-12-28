@@ -5,11 +5,13 @@ import { type IncomingMessage, request as sendRequest } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type BrandSlot, brandSlot } from "@hackos/shared/brand";
 import {
   CAMPAIGN_RENDER_IMAGE_MAX_BYTES,
   CAMPAIGN_RENDER_JOB_MAX_BYTES,
   type CampaignPiecePreview,
 } from "@hackos/shared/campaign-render";
+import { campaignBrandSlots } from "@hackos/shared/campaign-template-brand";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { type BrandLibrary, findWorkspaceRoot } from "../src/brand/library.js";
@@ -18,7 +20,7 @@ import { runProcess } from "../src/run-process.js";
 import { readWorkerConfig } from "../src/worker/config.js";
 import { type RenderWorker, startRenderWorker, type WorkerOptions } from "../src/worker/server.js";
 import { isAlive } from "./fixtures/is-alive.js";
-import { writeStandInArt } from "./stand-in-art.js";
+import { blank } from "./stand-in-art.js";
 import { firstEvent, readAnswer, readRefusal } from "./worker-caller.js";
 
 const SECRET = "a-made-up-secret-of-32-characters";
@@ -49,7 +51,7 @@ const brand = {
   illustrations: {},
   sequences: {},
   partners: {},
-  mark: { source: { from: "brand-dir", path: "mark.png" }, width: 1, height: 1 },
+  mark: { source: { from: "repo", path: "mark.png" }, width: 1, height: 1 },
   fonts: {
     display: { family: "Arvo", files: [] },
     text: { family: "Inter", files: [] },
@@ -83,7 +85,7 @@ async function start(options: Partial<WorkerOptions> = {}, check: Render = draw)
     port: 0,
     engine: { name: "stand-in", version: "1", render: (job, signal) => play(job, signal) },
     brand,
-    brandRoots: { repo: dir, brandDir: join(dir, "art") },
+    repo: dir,
     timeoutMs: 20_000,
     workDir: join(dir, "work"),
     log,
@@ -91,6 +93,18 @@ async function start(options: Partial<WorkerOptions> = {}, check: Render = draw)
     ...options,
   });
 }
+
+/** With the templates' own drawings, which the pieces below use. */
+const real = { brand: HACKUDC_2027, repo: findWorkspaceRoot(import.meta.dirname) };
+
+/** The edition's files a piece is drawn with. */
+const brandOf = (template: string) =>
+  Object.fromEntries(
+    campaignBrandSlots(template, { format: "square", fields: {}, images: [] }).map((slot) => [
+      slot,
+      Buffer.from(blank(brandSlot(slot) as BrandSlot)).toString("base64"),
+    ]),
+  );
 
 const at = (path: string) => `http://127.0.0.1:${worker.port}${path}`;
 
@@ -123,8 +137,7 @@ async function expectNothingLeft() {
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "hackos-worker-test-"));
   await mkdir(join(dir, "work"));
-  await mkdir(join(dir, "art"));
-  await writeFile(join(dir, "art", "mark.png"), PNG);
+  await writeFile(join(dir, "mark.png"), PNG);
 });
 afterEach(async () => {
   await worker?.close();
@@ -174,10 +187,8 @@ describe("a render", () => {
     expect(events.length).toBeGreaterThan(3);
   });
 
-  it("writes the images it was sent where the template reads them", async () => {
-    await writeStandInArt(join(dir, "art"));
-    const brandRoots = { repo: findWorkspaceRoot(process.cwd()), brandDir: join(dir, "art") };
-    await start({ brand: HACKUDC_2027, brandRoots });
+  it("writes the files it was sent where the template reads them", async () => {
+    await start(real);
     await untilReady();
     const seen: string[] = [];
     play = async (job, signal) => {
@@ -185,9 +196,23 @@ describe("a render", () => {
       await draw(job, signal);
     };
     const images = { logo: PNG.toString("base64") };
-    const { events } = await readAnswer(await post({ request: sponsor, images }));
+    const { events } = await readAnswer(
+      await post({ request: sponsor, images, brand: brandOf("sponsor") }),
+    );
     expect(events.at(-1)?.type).toBe("rendered");
     expect(seen.some((name) => name.endsWith("logo.png"))).toBe(true);
+    expect(seen.some((name) => name.endsWith("octopus.png"))).toBe(true);
+    expect(seen.some((name) => name.endsWith("horizontal-cream.svg"))).toBe(true);
+  });
+
+  it("names the files of the brand it was not sent", async () => {
+    await start(real);
+    await untilReady();
+    const { "characters.octopus": _octopus, ...brand } = brandOf("sponsor");
+    const images = { logo: PNG.toString("base64") };
+    expect(await readRefusal(await post({ request: sponsor, images, brand }))).toMatchObject({
+      ...{ status: 422, code: "invalid_request", parts: { brand: ["characters.octopus"] } },
+    });
   });
 
   it("logs what it did without the text of the piece", async () => {
@@ -239,6 +264,7 @@ describe("what it refuses", () => {
       422,
       { parts: { fields: [], images: ["logo"] } },
     ],
+    ["a brand file for no slot", { request, brand: { "../logo": "" } }, 422, {}],
     ["an image name that is a path", { request, images: { "../logo": "" } }, 422, {}],
     ["an image the template does not take", { request, images: { logo: "" } }, 422, {}],
     ["keys nobody knows", { request, outPath: "/tmp/x.png" }, 422, {}],
@@ -381,16 +407,11 @@ describe("readiness", () => {
     await untilReady();
   });
 
-  it("needs the brand folder and every file of it", async () => {
-    await start({ brandRoots: { repo: dir, brandDir: null } });
-    await vi.waitFor(async () =>
-      expect(await readiness()).toEqual({ status: 503, problems: ["HACKOS_BRAND_DIR is not set"] }),
-    );
-    await worker.close();
+  it("needs every file the templates draw from the repo", async () => {
     await start();
     await untilReady();
-    await rm(join(dir, "art", "mark.png"));
-    expect((await readiness()).problems).toEqual(["missing brand-dir:mark.png"]);
+    await rm(join(dir, "mark.png"));
+    expect((await readiness()).problems).toEqual(["missing repo:mark.png"]);
   });
 });
 
@@ -433,7 +454,6 @@ describe("readWorkerConfig", () => {
       secret: SECRET,
       port: 3002,
       timeoutMs: 300_000,
-      brandRoots: { brandDir: null },
     });
   });
 
@@ -449,18 +469,14 @@ describe("readWorkerConfig", () => {
 
 describe("a preview", () => {
   const preview = (body: unknown, init?: RequestInit) => post(body, init, "/previews");
-  const real = () => ({
-    brand: HACKUDC_2027,
-    brandRoots: { repo: findWorkspaceRoot(import.meta.dirname), brandDir: join(dir, "art") },
-  });
 
   it("answers the page a render would play, with every file inside and no script allowed", async () => {
-    await writeStandInArt(join(dir, "art"));
-    await start(real());
+    await start(real);
     await untilReady();
     const response = await preview({
       request: { ...sponsor, fields: { ...sponsor.fields, lead: 'src="assets/0-logo.png" <b>' } },
       images: { logo: PNG.toString("base64") },
+      brand: brandOf("sponsor"),
     });
     expect(response.status).toBe(200);
     const { html, stillAtSeconds } = (await response.json()) as CampaignPiecePreview;

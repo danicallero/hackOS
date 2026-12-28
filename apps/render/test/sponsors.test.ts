@@ -22,6 +22,7 @@ import {
   unloadedWeights,
   widest,
 } from "./scene-checks.js";
+import { standInFiles } from "./stand-in-art.js";
 
 const fields = {
   headline: "Grazas a <todos>!",
@@ -60,7 +61,7 @@ function compose(
   names: readonly string[] = ["logo1", "logo2", "logo3"],
   format: CampaignFormat = CAMPAIGN_FORMATS.screen,
 ) {
-  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", brandDir: "/brand" });
+  const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const html = sponsorsTemplate.compose({
     formatId: "screen",
     format,

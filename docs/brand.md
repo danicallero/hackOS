@@ -38,6 +38,14 @@ Names that say no slot, or that two of the files share, are listed and not uploa
 several over existing files asks first, because the old ones are deleted. The uploads stop, after a
 warning, when the person leaves the section.
 
+## In a piece
+
+The API sends each piece to the render worker with the files its template draws
+([campaign rendering](./campaign-render.md#brand-library)). A preview or a render that needs an
+empty slot answers 409 `campaign_brand_missing` with the slots, and the page names them. A file
+that is already made keeps its image; asking for it again after one of its brand files changed
+makes a new one.
+
 ## API
 
 | Route | |
