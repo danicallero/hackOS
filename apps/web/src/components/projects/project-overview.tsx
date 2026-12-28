@@ -97,7 +97,19 @@ export function ProjectRecord({
     <RecordLayout
       wide
       backdrop={{ ambient }}
-      header={header}
+      header={
+        // Over both columns: in one, they would not start level, and a phone puts the side one first.
+        <>
+          {header}
+          {won.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {won.map((win) => (
+                <WinnerBadge key={win.challengeId} challenge={win.challengeTitle} />
+              ))}
+            </div>
+          )}
+        </>
+      }
       aside={
         // Both columns open with a section heading or a box, so they start at the same height.
         <div data-panel-heading="" className="space-y-(--page-section-gap)">
@@ -117,13 +129,6 @@ export function ProjectRecord({
       }
     >
       {review}
-      {won.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {won.map((win) => (
-            <WinnerBadge key={win.challengeId} challenge={win.challengeTitle} />
-          ))}
-        </div>
-      )}
       {gallery && <ProjectCarousel fit="contain" images={gallery.images} />}
       <ProjectAnswers
         project={project}

@@ -92,8 +92,8 @@ entry. Both contexts use the same server projection and audience rules. The
 listing uses the shared list toolbar with search and challenge filters, resetting
 pagination when either changes. Published winners show one gold label for
 each prize, with the challenge it is for (`WinnerBadge`), on both the list and record, never their
-place. Below them a card names the other challenges the project entered; the record marks the won ones
-in its list of challenges (`projectPrizes`, `@hackos/shared/project-prizes`). Every card is one link to its project and all cards
+place. Below them a card names the other challenges the project entered; the record has them under its
+title, over both columns, and marks the won ones in its list of challenges (`projectPrizes`, `@hackos/shared/project-prizes`). Every card is one link to its project and all cards
 have the same height: one line for the name, two for the summary, every prize
 and challenge, and the team's photos with up to four whole first
 names and a count for the rest (members without a public profile have no name and go last). When some project
