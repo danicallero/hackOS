@@ -257,7 +257,9 @@ export const ERROR_REASONS = {
   CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
   /** 403: people added by hand to an audience, by someone who cannot send (H51, #1420). */
   CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN: "campaign_audience_people_forbidden",
-  /** 400: an audience names a form, role or person that cannot be used, listed in `details` (#1420). */
+  /** 403: an audience of past editions, for someone without `campaigns:past-editions` (#2139). */
+  CAMPAIGN_AUDIENCE_EDITIONS_FORBIDDEN: "campaign_audience_editions_forbidden",
+  /** 400: an audience names a form, role, edition or person that cannot be used, listed in `details` (#1420). */
   CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
   /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
   CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",

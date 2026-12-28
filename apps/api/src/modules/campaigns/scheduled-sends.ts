@@ -7,8 +7,10 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { createAuthorizationContext } from "../../lib/capabilities.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
-import { countExactAudience } from "./audience.js";
+import { countExactAudience, readScope } from "./audience.js";
+import { assertCanUseEditions } from "./audience-editions.js";
 import { assertCanGoOut, assertSeen, findDelivery, lockDeliveryToSend } from "./deliveries.js";
 import { deliveryNotEmail } from "./delivery-errors.js";
 import { cancelScheduledSends, readScheduledSend } from "./scheduled-send-state.js";
@@ -42,10 +44,13 @@ function assertAcceptable({ at }: DeliveryScheduleInput): void {
 
 async function assertReaches(
   client: PoolClient,
+  actorId: number,
   { campaignId, audience }: CampaignDeliveryDetail,
   confirmed: number,
 ): Promise<void> {
   if (!audience) throw deliveryNotEmail();
+  const scope = await readScope(client, campaignId);
+  await assertCanUseEditions(createAuthorizationContext(actorId, client), scope, audience);
   const { recipients } = await countExactAudience(client, campaignId, audience);
   assertConfirmed(recipients, recipients === confirmed);
 }
@@ -75,7 +80,7 @@ export async function scheduleSend(
     const delivery = await lockDeliveryToSend(client, deliveryId);
     assertSeen(delivery, revision);
     assertAcceptable(schedule);
-    await assertReaches(client, delivery, recipients);
+    await assertReaches(client, actorId, delivery, recipients);
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO campaign_scheduled_sends
          (delivery_id, revision, send_at, time_zone, confirmed_recipients, scheduled_by)
@@ -128,7 +133,7 @@ export async function rescheduleSend(
     if (scheduled.status !== "scheduled") throw notScheduled(scheduled);
     await assertCanGoOut(client, delivery.problems);
     assertAcceptable(schedule);
-    await assertReaches(client, delivery, recipients);
+    await assertReaches(client, actorId, delivery, recipients);
     await client.query(
       `UPDATE campaign_scheduled_sends
           SET send_at = $2, time_zone = $3, confirmed_recipients = $4, scheduled_by = $5

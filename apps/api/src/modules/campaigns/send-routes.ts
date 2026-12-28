@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { getRequestAuthorizationContext } from "../../lib/capabilities.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { actorOf, canSeeSend, canSend } from "./route-access.js";
 import { deliveryParams, recipientListQuery, sendDeliveryBody } from "./schemas.js";
@@ -21,10 +22,11 @@ export function registerCampaignSendRoutes(app: FastifyInstance): void {
         querystring: recipientListQuery,
         summary: "List who would receive an email",
         description:
-          "Who the saved audience of an email reaches right now: name and language of each person, never their address, with `limit` (1..200, 50 by default) and `offset`. `total` is exact and is what sending has to confirm. `leftOut` says how many people of the audience receive nothing and why, without names: who has not agreed to promotional email is theirs to know. 409 `campaign_delivery_not_ready` without an audience, 400 `campaign_audience_group_unavailable` when a form or role of it is gone, 409 `campaign_delivery_sent` once the send started and 400 `campaign_delivery_not_email` in a social delivery. 60 a minute per person. Every read is audited (H51, H53, #1420).",
+          "Who the saved audience of an email reaches right now: name and language of each person, never their address, with `limit` (1..200, 50 by default) and `offset`. `total` is exact and is what sending has to confirm. `leftOut` says how many people of the audience receive nothing and why, without names: who has not agreed to promotional email is theirs to know. `editions` names the editions its groups read. 409 `campaign_delivery_not_ready` without an audience, 400 `campaign_audience_group_unavailable` when a form, role or edition of it is gone, 403 `campaign_audience_editions_forbidden` when it reads a past edition and the caller has no `campaigns:past-editions`, 409 `campaign_delivery_sent` once the send started and 400 `campaign_delivery_not_email` in a social delivery. 60 a minute per person. Every read is audited (H51, H53, #1420).",
       },
     },
-    async (req) => listRecipients(actorOf(req), req.params, req.query),
+    async (req) =>
+      listRecipients(getRequestAuthorizationContext(req), actorOf(req), req.params, req.query),
   );
 
   r.post(
@@ -36,7 +38,7 @@ export function registerCampaignSendRoutes(app: FastifyInstance): void {
         body: sendDeliveryBody,
         summary: "Send an email to its audience",
         description:
-          "Starts the only send an approved email will have. `revision` is the one the caller has seen (409 `campaign_delivery_changed`) and `recipients` how many people they confirm (409 `campaign_send_recipients_changed`, with the current number in `details.recipients`). Who receives it is fixed at this moment, and one message for each person waits its turn: campaign email leaves at a limited pace and never ahead of account or event email. Right before each one leaves, the person is checked again: account, verified address and consent. From here on the delivery cannot be edited, withdrawn, canceled or sent again: 409 `campaign_delivery_sent`, also for the second of two people who send at once. Other answers: 409 `campaign_delivery_scheduled` while it waits for its time, 409 `campaign_delivery_not_approved`, 409 `campaign_delivery_not_ready`, 409 `campaign_archived`, 409 `edition_closed` and 400 `campaign_delivery_not_email`. The answer is 202 with the state of the send. Audited with the numbers, without names (H51, H52, H53, #1420).",
+          "Starts the only send an approved email will have. `revision` is the one the caller has seen (409 `campaign_delivery_changed`) and `recipients` how many people they confirm (409 `campaign_send_recipients_changed`, with the current number in `details.recipients`). Who receives it is fixed at this moment, and one message for each person waits its turn: campaign email leaves at a limited pace and never ahead of account or event email. Right before each one leaves, the person is checked again: account, verified address and consent. From here on the delivery cannot be edited, withdrawn, canceled or sent again: 409 `campaign_delivery_sent`, also for the second of two people who send at once. An audience of past editions needs `campaigns:past-editions` too: 403 `campaign_audience_editions_forbidden`. Other answers: 409 `campaign_delivery_scheduled` while it waits for its time, 409 `campaign_delivery_not_approved`, 409 `campaign_delivery_not_ready`, 409 `campaign_archived`, 409 `edition_closed` and 400 `campaign_delivery_not_email`. The answer is 202 with the state of the send. Audited with the numbers, without names (H51, H52, H53, #1420).",
       },
     },
     async (req, reply) => {

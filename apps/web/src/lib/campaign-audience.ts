@@ -18,6 +18,7 @@ export type AudienceSide = "include" | "exclude";
 export const AUDIENCE_GROUP_TYPES: readonly AudienceGroupType[] = [
   "attendance",
   "application",
+  "applied",
   "role",
   "sponsor_company",
   "checked_in",
@@ -33,6 +34,7 @@ export const NEW_AUDIENCE: CampaignAudience = {
 const NEW_GROUP: Record<AudienceGroupType, CampaignAudienceGroup> = {
   attendance: { type: "attendance", kinds: [] },
   application: { type: "application", applicationIds: [], statuses: [] },
+  applied: { type: "applied" },
   role: { type: "role", roleIds: [] },
   sponsor_company: { type: "sponsor_company" },
   checked_in: { type: "checked_in" },
@@ -43,11 +45,22 @@ export const newGroup = (type: AudienceGroupType): CampaignAudienceGroup => ({
   ...NEW_GROUP[type],
 });
 
+/** Only its own edition is the same as naming none, which is how the API keeps it. */
+export function withEditions<T extends { editions?: string[] }>(
+  { editions: _before, ...group }: T,
+  chosen: string[],
+  own: string,
+): Omit<T, "editions"> & { editions?: string[] } {
+  return chosen.length === 1 && chosen[0] === own ? group : { ...group, editions: chosen };
+}
+
 /** Each list a person has to choose from in a group. */
 function choicesOf(group: CampaignAudienceGroup): readonly (readonly (string | number)[])[] {
   switch (group.type) {
     case "attendance":
-      return [group.kinds];
+      return [group.kinds, ...(group.editions ? [group.editions] : [])];
+    case "checked_in":
+      return group.editions ? [group.editions] : [];
     case "application":
       return [group.applicationIds, group.statuses];
     case "role":

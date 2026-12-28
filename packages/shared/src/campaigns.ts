@@ -1,5 +1,6 @@
 import type {
   CampaignAudience,
+  CampaignAudienceEdition,
   CampaignAudienceLeftOutReason,
 } from "@hackos/shared/campaign-audience";
 import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
@@ -542,6 +543,8 @@ export interface CampaignRecipientPage {
   /** Exact: what starting the send has to confirm. */
   total: number;
   leftOut: Record<CampaignAudienceLeftOutReason, number>;
+  /** The editions its groups read, newest first. Empty when everyone was chosen by hand (#2139). */
+  editions: CampaignAudienceEdition[];
 }
 
 export interface CampaignDeliveryDetail extends CampaignDelivery {

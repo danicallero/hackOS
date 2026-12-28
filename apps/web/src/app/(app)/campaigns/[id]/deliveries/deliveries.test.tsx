@@ -20,6 +20,7 @@ import { PREVIEW_PAUSE_MS } from "./[deliveryId]/use-email-preview";
 import {
   approved,
   audience,
+  audienceOptions,
   campaign,
   delivery,
   image,
@@ -98,7 +99,7 @@ function answer(path: string): unknown {
   if (path.endsWith("/deliveries")) return stored.deliveries;
   if (path.endsWith("/deliveries/5")) return stored.delivery;
   if (path.endsWith("/assets")) return stored.assets;
-  if (path.endsWith("/audience/options")) return { applications: [], roles: [] };
+  if (path.endsWith("/audience/options")) return audienceOptions;
   return stored.campaign;
 }
 

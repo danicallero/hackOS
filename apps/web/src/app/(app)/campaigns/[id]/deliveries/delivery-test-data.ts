@@ -1,4 +1,4 @@
-import type { CampaignAudience } from "@hackos/shared/campaign-audience";
+import type { CampaignAudience, CampaignAudienceOptions } from "@hackos/shared/campaign-audience";
 import type {
   Campaign,
   CampaignAsset,
@@ -31,6 +31,15 @@ export const audience: CampaignAudience = {
   version: 1,
   include: [{ type: "attendance", kinds: ["participant"] }],
   exclude: [],
+};
+
+export const audienceOptions: CampaignAudienceOptions = {
+  edition: { eventKey: "e2027", name: "E2027" },
+  pastEditions: [],
+  canUsePastEditions: false,
+  canUseApplications: true,
+  applications: [],
+  roles: [],
 };
 
 export const image = (id: number, changes: Partial<CampaignAsset> = {}) =>

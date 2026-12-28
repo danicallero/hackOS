@@ -12,10 +12,11 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { applicationStatusLabel } from "@/lib/application-workflow";
-import { groupFlaw } from "@/lib/campaign-audience";
+import { groupFlaw, withEditions } from "@/lib/campaign-audience";
 import {
   ATTENDANCE_KIND,
   AUDIENCE_GROUP,
+  editionName,
   groupFlawText,
   optionName,
 } from "@/lib/campaign-audience-copy";
@@ -83,17 +84,39 @@ function GroupChoices({
   switch (group.type) {
     case "attendance":
       return (
-        <MultiSelect
+        <div className="grid min-w-0 gap-2 sm:grid-flow-col sm:auto-cols-fr">
+          <MultiSelect
+            {...field}
+            aria-label={name}
+            options={ATTENDANCE_KINDS.map((kind) => ({
+              value: kind,
+              label: t(ATTENDANCE_KIND[kind]),
+            }))}
+            value={group.kinds}
+            onChange={(chosen) =>
+              onChange({
+                ...group,
+                kinds: ATTENDANCE_KINDS.filter((kind) => chosen.includes(kind)),
+              })
+            }
+          />
+          <EditionSelect
+            {...field}
+            options={options}
+            value={group.editions}
+            onChange={(editions) =>
+              onChange(withEditions(group, editions, options.edition.eventKey))
+            }
+          />
+        </div>
+      );
+    case "checked_in":
+      return (
+        <EditionSelect
           {...field}
-          aria-label={name}
-          options={ATTENDANCE_KINDS.map((kind) => ({
-            value: kind,
-            label: t(ATTENDANCE_KIND[kind]),
-          }))}
-          value={group.kinds}
-          onChange={(chosen) =>
-            onChange({ ...group, kinds: ATTENDANCE_KINDS.filter((kind) => chosen.includes(kind)) })
-          }
+          options={options}
+          value={group.editions}
+          onChange={(editions) => onChange(withEditions(group, editions, options.edition.eventKey))}
         />
       );
     case "application":
@@ -149,6 +172,36 @@ function GroupChoices({
     default:
       return null;
   }
+}
+
+/** Without the permission only what somebody else chose is there, to be taken away (#2139). */
+function EditionSelect({
+  options,
+  value,
+  onChange,
+  ...field
+}: {
+  options: CampaignAudienceOptions;
+  value?: string[];
+  onChange: (editions: string[]) => void;
+  "aria-describedby"?: string;
+}) {
+  const { t } = useLocale();
+  const { edition, pastEditions, canUsePastEditions } = options;
+  const chosen = value ?? [edition.eventKey];
+  const offered = canUsePastEditions ? pastEditions.map(({ eventKey }) => eventKey) : [];
+  const shown = [...new Set([edition.eventKey, ...offered, ...chosen])];
+  if (shown.length === 1) return null;
+  return (
+    <MultiSelect
+      {...field}
+      aria-label={t("editions")}
+      placeholder={t("editions")}
+      options={shown.map((key) => ({ value: key, label: editionName(options, key, t) }))}
+      value={chosen}
+      onChange={(keys) => onChange(shown.filter((key) => keys.includes(key)))}
+    />
+  );
 }
 
 function IdSelect({

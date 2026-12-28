@@ -12,6 +12,7 @@ import type { MessageKey, Translate } from "@/lib/i18n";
 export const AUDIENCE_GROUP: Record<AudienceGroupType, MessageKey> = {
   attendance: "campaignAudience_attendance",
   application: "campaignAudience_application",
+  applied: "campaignAudience_applied",
   role: "campaignAudience_role",
   sponsor_company: "campaignAudience_sponsor_company",
   checked_in: "campaignAudience_checked_in",
@@ -44,14 +45,30 @@ export const groupFlawText = (
 export const optionName = (options: { id: number; name: string }[], id: number, t: Translate) =>
   options.find((option) => option.id === id)?.name ?? t("campaignAudienceGone");
 
+export const editionName = (
+  { edition, pastEditions }: CampaignAudienceOptions,
+  eventKey: string,
+  t: Translate,
+) =>
+  [edition, ...pastEditions].find((option) => option.eventKey === eventKey)?.name ??
+  t("campaignAudienceGone");
+
 function groupValues(
   group: CampaignAudienceGroup,
-  { applications, roles }: CampaignAudienceOptions,
+  options: CampaignAudienceOptions,
   t: Translate,
 ): string[] {
+  const { applications, roles } = options;
+  const editions = (chosen: string[] = []) =>
+    chosen.length > 0 ? [chosen.map((key) => editionName(options, key, t)).join(", ")] : [];
   switch (group.type) {
     case "attendance":
-      return [group.kinds.map((kind) => t(ATTENDANCE_KIND[kind])).join(", ")];
+      return [
+        group.kinds.map((kind) => t(ATTENDANCE_KIND[kind])).join(", "),
+        ...editions(group.editions),
+      ];
+    case "checked_in":
+      return editions(group.editions);
     case "application":
       return [
         group.applicationIds.map((id) => optionName(applications, id, t)).join(", "),

@@ -36,9 +36,9 @@ export async function saveAudience(
   audience: CampaignAudience | null,
 ): Promise<void> {
   if (audience) {
-    await assertCanUseAudience(auth, audience);
-    await assertCanAddPeople(auth, saved, audience);
     const scope = await readScope(client, campaignId);
+    await assertCanUseAudience(auth, scope, audience);
+    await assertCanAddPeople(auth, saved, audience);
     await assertGroupsAvailable(client, scope, audience);
     await assertPeopleAvailable(client, scope, audience);
   }

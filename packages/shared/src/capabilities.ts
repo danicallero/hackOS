@@ -68,6 +68,7 @@ export const CAPABILITIES = {
   CAMPAIGNS_RENDER: "campaigns:render",
   CAMPAIGNS_APPROVE: "campaigns:approve",
   CAMPAIGNS_SEND: "campaigns:send",
+  CAMPAIGNS_PAST_EDITIONS: "campaigns:past-editions",
 
   // One capability per event settings tab, so access follows the actual job (H45,
   // H47, H19, H24, H42).
@@ -139,6 +140,7 @@ export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   "campaigns:render": "Generate the images and videos of campaign pieces",
   "campaigns:approve": "Approve what a campaign sends or publishes",
   "campaigns:send": "Send campaign emails, publish on social networks, and stop a send",
+  "campaigns:past-editions": "Email people from past editions in a campaign",
   "event:manage": "Edit event identity and timing windows",
   "venue:manage": "Edit venue location and Wi-Fi credentials",
   "wallet:manage": "Edit Apple Wallet pass fields and labels",
@@ -199,6 +201,7 @@ export const CAPABILITY_ACCESS: Record<Capability, "read" | "write"> = {
   "campaigns:render": "write",
   "campaigns:approve": "write",
   "campaigns:send": "write",
+  "campaigns:past-editions": "write",
   "event:manage": "read",
   "venue:manage": "read",
   "wallet:manage": "read",

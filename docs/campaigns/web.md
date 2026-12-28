@@ -106,6 +106,9 @@ shows stays.
 - **Recipients** are part of the draft of the email. A group without values, or an audience that
   only excludes, stays on screen and cannot be saved. The page shows the ranges of
   `audience/count` two seconds after the last change.
+- **Past editions** are a second list in the groups by attendee type and by accreditation, only for
+  `campaigns:past-editions` and when there is one. Whoever cannot use them sees the ones somebody else
+  chose, to take them away. The approved email names them, and so does the review before sending.
 - **Send test** uses what is saved and says so when there is something unsaved. It starts with the
   person's own address, and names the addresses that the API refuses by position.
 - **Review and send** appears for `campaigns:send` once the email is approved and nobody is editing

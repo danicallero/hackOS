@@ -10,6 +10,7 @@ import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -152,6 +153,13 @@ export function SendReview({
         />
       )}
       {page.loading && <SkeletonRows compact rows={6} trailing />}
+      {seen && seen.editions.length > 0 && (
+        <PropertyList title={t("editions")} fold={false}>
+          <Property label={t("editions")}>
+            {seen.editions.map(({ name }) => name).join(", ")}
+          </Property>
+        </PropertyList>
+      )}
       {page.data && (
         <PageSection title={t("campaignSendPeople")} count={page.data.total}>
           {page.data.total === 0 ? (

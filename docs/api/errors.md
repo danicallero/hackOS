@@ -91,6 +91,7 @@ code when there is no reason.
 | `discord_roles_closed` | 409 | The edition gives no roles in Discord (H43, #1420) |
 | `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file or by language of the email / only an approved one can go out (#1420) |
 | `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience takes `campaigns:send` (#1420) |
+| `campaign_audience_editions_forbidden` | 403 | An audience of a past edition takes `campaigns:past-editions` (H8, #2139) |
 | `campaign_delivery_scheduled` | 409 | The delivery is scheduled; cancel the schedule to change it or send it by hand (#1420) |
 | `campaign_delivery_sent` | 409 | The delivery started to go out and cannot change (#1420) |
 | `campaign_schedule_past` / `campaign_schedule_too_far` | 400 | The time of a schedule is not in the future / is more than `details.maxDays` away (#1420) |

@@ -603,6 +603,7 @@ an error and never means everyone.
 |---|---|---|
 | `attendance` | `participant`, `mentor`, `sponsor` or `staff`. A person has one kind: someone who takes part and also mentors is a participant | View `event_attendance_kinds` |
 | `application` | People whose answer to one of `applicationIds` is in one of `statuses` | `application_responses`, with the states the applicant sees |
+| `applied` | People who sent an application to the campaign's edition, whatever became of it. A draft does not count | `application_responses` |
 | `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
 | `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
 | `checked_in` | People accredited at the event | `check_in_logs` |
@@ -614,7 +615,19 @@ an error and never means everyone.
 - A form of another edition, or a role that is hidden or deleted, is refused with
   `campaign_audience_group_unavailable`, also when the audience is resolved
   later. It is never skipped: skipping an excluded group would email its people.
-- Everything is read in the campaign's edition.
+- Everything is read in the campaign's edition, except in the groups that name others.
+- **Past editions (#2139).** `attendance` and `checked_in` take `editions`, up to 20 keys: the
+  campaign's edition, past ones or both. Without it they read only the campaign's. A past edition is
+  one that is not a draft and is closed or started before the campaign's. Any other is refused
+  with `campaign_audience_group_unavailable`, in `editions`. Somebody who was in several gets one
+  email. The kind is the one the person had in that edition; the account, the address and the
+  consent are always today's, so a past edition brings back nobody who closed the account or never said
+  yes. It only reads, so a closed edition stays as it was. To write only to those who have not
+  applied again, exclude `applied`.
+- Including or excluding a past edition needs [`campaigns:past-editions`](#permissions-h8) in the
+  campaign's edition: 403 `campaign_audience_editions_forbidden`. It is asked when the audience is
+  counted or saved, when somebody reads who would receive the email, and when it is sent, scheduled or
+  moved. A schedule asks again when its time comes.
 - **People chosen by hand** follow every rule of the others: without consent they get nothing, and
   exclude wins. `GET …/audience/people` finds them by name or address and needs `campaigns:send`,
   because it shows who somebody is. Adding one to `include` or `exclude` needs it too: 403
@@ -649,14 +662,14 @@ which the count, the recipients and the last check before each message share.
 `POST /api/campaigns/:id/audience/count` stores nothing and gives no names or
 addresses. So that it says nothing about one person:
 
-- Choosing or excluding people by the state of their application also needs
+- Choosing or excluding people by the state of their application, or because they applied, also needs
   `applications:review`; without it the count answers 403
   `campaign_audience_application_forbidden`. Two counts of overlapping groups can
   differ in one person, so no range or minimum hides a decision from someone who
   compares them.
 - Every number is a range of five, such as 120 to 124. Zero and four look the
   same: 0 to 4.
-- A single choice (one kind, one role, one state of one form) with fewer than
+- A single choice (one kind of one edition, one role, one state of one form) with fewer than
   five people is ignored in every number, included or excluded, and reported only
   as `smallGroups`. Otherwise, excluding the role of one known person and
   comparing two counts would tell whether they were rejected.
@@ -697,7 +710,7 @@ POST …/send/stop    nobody who still waits gets it
 ### Starting
 
 1. **Look.** `GET …/recipients` gives the names and languages in pages, the exact `total` and how
-   many people are left out and why. Never an address, and never who has not given consent.
+   many people are left out and why, and the `editions` its groups read. Never an address, and never who has not given consent.
    Every page somebody opens is audited.
 2. **Confirm.** `POST …/send` brings the `revision` and the number of `recipients` the person
    saw. If either is not the current one nothing starts: 409 `campaign_delivery_changed`, or
@@ -877,8 +890,8 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/scheduled-sends/:scheduledSendId/cancel` | `campaigns:send` | The canceled one |
 | `POST /api/campaigns/email-events` | None, the signature of Amazon SNS | 202, whether or not the event was of a campaign |
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
-| `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name, and whether the person may choose by application (`canUseApplications`) |
-| `POST /api/campaigns/:id/audience/count` | `campaigns:read`, and `applications:review` for a group by application | Ranges of recipients and of people left out, by reason. Writes nothing |
+| `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms, roles and past editions an audience can use, by id or key and name, and whether the person may choose by application (`canUseApplications`) and from past editions (`canUsePastEditions`) |
+| `POST /api/campaigns/:id/audience/count` | `campaigns:read`, `applications:review` for a group by application and `campaigns:past-editions` for a past edition | Ranges of recipients and of people left out, by reason. Writes nothing |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:send` | 202 with the publication, `scheduled`. `revision` and an optional `schedule` |
 | `GET /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:read` | One page of attempts, newest first, with `total`. The last one also comes with the delivery |
 | `POST …/publications/:publicationId/reschedule` | `campaigns:send` | The publication with another `schedule`, or null for now. `author` becomes whoever moved it |
@@ -920,14 +933,15 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_sent` | 409 | Changing, approving, canceling, sending or publishing a delivery that started to go out, or listing who would receive it |
 | `campaign_send_recipients_changed` | 409, or in `error` | The send would not reach the confirmed number of people; `recipients` has the current one. In a scheduled send, only [a surprise](./campaigns/email-schedule.md#when-its-time-comes) |
 | `campaign_send_not_found` | 404 | Reading or stopping the send of a delivery that was never sent |
-| `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group by application state, by someone who cannot read applications |
+| `campaign_audience_application_forbidden` | 403 | Counting or saving an audience with a group `application` or `applied`, by someone who cannot read applications |
 | `campaign_audience_people_forbidden` | 403 | Adding people by hand to an audience, by someone who cannot send campaigns |
+| `campaign_audience_editions_forbidden` | 403, or in `error` | Counting, saving, reading, sending or scheduling an audience of a past edition without `campaigns:past-editions` |
 | `campaign_delivery_scheduled` | 409 | Changing, approving, canceling, sending, publishing or scheduling a delivery that is scheduled |
 | `campaign_schedule_past`, `campaign_schedule_too_far` | 400 | The time is not in the future, or is more than `maxDays` away |
 | `campaign_scheduled_send_not_found` | 404 | The delivery has no such scheduled send |
 | `campaign_send_not_scheduled` | 409 | Canceling or rescheduling one that started, failed or, to reschedule, was canceled; `status` says which |
 | `campaign_schedule_missed`, `campaign_schedule_unauthorized` | In `error` | It could not start within 15 minutes of its time, or whoever scheduled it cannot send any more |
-| `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
+| `campaign_audience_group_unavailable` | 400 | An audience uses a form, role or edition that cannot be used; `details` lists `applicationIds`, `roleIds` and `editions` |
 | `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
 | `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
 | `campaign_forum_tag_unknown` | 400 | A title or a tag in a channel that is not a forum with that tag |
@@ -975,6 +989,11 @@ exact numbers. It also publishes and schedules a post, and says how one in doubt
 the Event Director's by default too: it reaches real people and cannot be taken back. It includes no
 other capability, and approving does not include it, so an organization can ask two people for the
 two steps.
+
+`campaigns:past-editions` lets an audience include or exclude people of past editions (#2139). Roles are
+given per edition, so organizing this one says nothing about the people of another: no role has it by
+default, not even the Event Director, and only whoever has every permission starts with it. It adds to the
+others: choosing the audience still needs `campaigns:write`, and sending it `campaigns:send`.
 
 ## Web
 

@@ -15,7 +15,7 @@ import {
   sendsStarted,
   work,
 } from "./schedule-fixtures.js";
-import { createSender, removeAccount } from "./send-fixtures.js";
+import { allowPastEditions, createSender, removeAccount } from "./send-fixtures.js";
 
 const getApp = useTestApp();
 const world = scheduleWorld(getApp);
@@ -224,6 +224,21 @@ describe("a schedule that cannot start (H52, H53, H54, #1420)", () => {
     await loseRoles(context.sender);
     await work();
     await expectFailure(context, "campaign_schedule_unauthorized", [other]);
+  });
+
+  it("needs campaigns:past-editions when it is scheduled and when it goes out (H8, #2139)", async () => {
+    const { headers, path, sender, senderHeaders } = await world.readyForPast(2);
+    const ask = () => world.schedule(senderHeaders, path, { revision: 4, recipients: 2 });
+    expect(reason(await ask())).toBe("campaign_audience_editions_forbidden");
+    const roleId = await allowPastEditions(sender);
+    expect((await ask()).statusCode).toBe(201);
+    await pool.query("DELETE FROM user_roles WHERE role_id = $1", [roleId]);
+    await makeDue();
+    await work();
+    expect((await world.detail(headers, path)).scheduledSend).toMatchObject({
+      ...{ status: "failed", error: "campaign_audience_editions_forbidden" },
+    });
+    expect(await sendsStarted()).toBe(0);
   });
 
   it("does not wait for its time once whoever scheduled it removed the account", async () => {
