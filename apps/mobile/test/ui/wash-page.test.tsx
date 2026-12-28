@@ -1,9 +1,11 @@
 import { act, fireEvent, renderHook, screen } from "@testing-library/react-native";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { StatusBar } from "expo-status-bar";
 import { Keyboard, Platform, StyleSheet, Text } from "react-native";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import type { HeaderAction } from "@/components/header-actions";
 import { WashPage } from "@/components/wash-page";
+import { SideRegionProvider, sideRegionForInsets } from "@/lib/side-region";
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { space } from "@/theme";
 import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
@@ -76,6 +78,25 @@ it.each([
   );
   expect(paddingTop).toBe(testMetrics.insets.top + bar + space.sm);
   jest.restoreAllMocks();
+});
+
+it("starts under the bar of a folded Duo, where the open search stands (H55, #2018)", async () => {
+  const { page } = FOLDED_DUO;
+  const bar = 82;
+  await renderMobile(
+    <SideRegionProvider value={sideRegionForInsets(page)}>
+      <HeaderHeightContext.Provider value={bar}>
+        <WashPage wash="destructive" title="Page" testID="scroll">
+          {null}
+        </WashPage>
+      </HeaderHeightContext.Provider>
+    </SideRegionProvider>,
+    { insets: { ...page, top: 0 } },
+  );
+  const { paddingTop } = StyleSheet.flatten(
+    screen.getByTestId("scroll").props.contentContainerStyle,
+  );
+  expect(paddingTop).toBe(bar + space.sm);
 });
 
 it("scrolls to its field once the page has made room for the keyboard, not before (H55)", async () => {

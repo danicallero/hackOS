@@ -90,9 +90,17 @@ UIKit follows the container's size and place by itself. A label alone gets a ver
 holds a blank `UIButton`, which UIKit protects fully, reaching below the date (less as the next date comes up). Judge the
 edge by a capture with a card's text behind the date: the height of UIKit's effect view does not tell how strong it is. A wrong height is fixed where the bar reports it. A date
 the next one has replaced is hidden instead of scrolling on under the bar (#1886). The date's
-own header has the page's ground, and so has the bar above it (`pinnedAt` in `ScrollBarTitle`): the edge alone left
-cards readable behind both. Android and older builds retain the ordinary
+own header has the page's ground (`ground`), and so has the bar above it (`pinnedAt` in `ScrollBarTitle`): the edge
+alone left cards readable behind both. The module moves the ground inside the list, not in the overlay, where UIKit
+tints it and it shows as a band. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
+
+React Native doesn't move these headers: `PinnedDateHeader` is their `StickyHeaderComponent` and only keeps them above
+the cards. Its own sticky header adds the list's inset to the scroll position, and after the inset shrinks it keeps the
+old sum until the next scroll. A Duo that unfolds can report the pane's bar at 140 pt and then at 82, which left the
+date 58 pt too low, over the first card (#2018). React Native also sizes the list's content before it moves the rows, so
+the module places the dates again in the layout pass after a change of `contentSize`; doing it at once left the date
+8 pt too high after unfolding, with the first card blurred.
 Apple documents custom edge containers in
 [Build a UIKit app with the new design](https://developer.apple.com/videos/play/wwdc2025/284/).
 

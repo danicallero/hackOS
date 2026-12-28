@@ -516,9 +516,9 @@ function RootLayoutNav({
     headerTransparent: process.env.EXPO_OS === "ios",
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // `WashPage` paints its wash under the side column itself, from a page padded for it.
   const washPageOptions = {
     ...transparentDetailHeaderOptions,
-    contentStyle: noSidePadding,
     headerTintColor: colors.onBackdrop,
   };
   const searchedWashPageOptions = {
