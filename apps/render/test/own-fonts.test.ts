@@ -119,9 +119,9 @@ describe("a piece with the typefaces of its edition (#2138)", () => {
   it("fits its texts again and says which fonts it had", async () => {
     const [plain, own] = [await compose({}), await compose({ "fonts.title": MONO })];
     expect(plain.fonts).toEqual({});
-    expect(plain.html).not.toContain(":root { font-kerning: none; }");
+    expect(plain.html).not.toContain("font-kerning: none !important");
     expect(own.fonts).toEqual({ "fonts.title": expect.stringMatching(/^[0-9a-f]{64}$/) });
-    expect(own.html).toContain(":root { font-kerning: none; }");
+    expect(own.html).toContain("* { font-kerning: none !important; }");
     // The capitals of Space Mono are narrower than those of Arvo.
     expect(headlineSize(own.html)).toBeGreaterThan(headlineSize(plain.html));
   });

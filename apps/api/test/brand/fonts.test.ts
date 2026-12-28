@@ -80,11 +80,14 @@ describe("an edition's typefaces (#2138, H53)", () => {
       packed: Buffer.concat([Buffer.from("wOF2"), arimo.subarray(4)]),
       signature: arimo.subarray(0, 4),
       variable: renamedTable(arimo, "gasp", "fvar"),
-      withoutAdvances: renamedTable(arimo, "hmtx", "xxxx"),
       cut,
     };
     for (const [name, bytes] of Object.entries(refused)) {
       expect([name, readFont(bytes)]).toEqual([name, { problem: "unsupported" }]);
+    }
+    for (const tag of ["OS/2", "cmap", "head", "hhea", "hmtx", "maxp", "name", "post"]) {
+      const bytes = renamedTable(arimo, tag, "xxxx");
+      expect([tag, readFont(bytes)]).toEqual([tag, { problem: "unsupported" }]);
     }
     const { res } = await put(TITLE, refused.variable);
     expect([res.statusCode, reason(res)]).toEqual([400, "brand_font_unsupported"]);

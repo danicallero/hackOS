@@ -43,6 +43,8 @@ empty weight uses.
   and a variable one has others for each weight.
 - The characters of Spanish, Galician and English (`BRAND_FONT_CHARACTERS`), or a word would have a
   letter of another typeface. The answer lists the ones it lacks.
+- Every table a browser asks for. Without one the browser refuses the font, and the piece would be
+  drawn in another typeface with the widths of this one.
 
 The file is stored as it came, and only `readFont` (`apps/api/src/modules/brand/font.ts`) opens it
 in the API. The organization needs a license to use the typeface in its images.

@@ -8,6 +8,9 @@ const TYPES: Record<string, BrandFontType> = {
   OTTO: "font/otf",
 };
 
+/** Browsers refuse a font without one of these, and the library reads some of those. */
+const REQUIRED_TABLES = ["OS/2", "cmap", "head", "hhea", "hmtx", "maxp", "name", "post"];
+
 /** The library's types leave out the tables. */
 interface FontTables {
   directory: { tables: Record<string, unknown> };
@@ -24,7 +27,8 @@ export function readFont(
   if (!mimeType) return { problem: "unsupported" };
   try {
     const font = fontkit.create(bytes);
-    if ("fvar" in (font as unknown as FontTables).directory.tables) {
+    const { tables } = (font as unknown as FontTables).directory;
+    if ("fvar" in tables || REQUIRED_TABLES.some((tag) => !(tag in tables))) {
       return { problem: "unsupported" };
     }
     const missing = BRAND_FONT_CHARACTERS.filter((character) => {

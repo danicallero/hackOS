@@ -146,8 +146,10 @@ export async function composePiece(
       brand: stage,
     }),
   );
-  // The measures leave kerning out, and in some fonts it widens a text.
-  const kerning = Object.keys(fonts.hashes).length > 0 ? " :root { font-kerning: none; }" : "";
+  // The measures leave kerning out, and in some fonts it widens a text. The `font` shorthand turns
+  // it on again, so an inherited value is not enough.
+  const kerning =
+    Object.keys(fonts.hashes).length > 0 ? " * { font-kerning: none !important; }" : "";
   const html = composed.replace("<style>", () => `<style>\n      ${shadesCss(colors)}${kerning}`);
   const missing = stage.missingSlots();
   if (missing.length > 0) {
