@@ -95,6 +95,8 @@ The Chromium project is the required pull-request smoke subset. CI splits it
 across five shard jobs, each with its own runner and its own production Next.js
 server (`next build` + `next start`, started in the background while Chromium
 installs; Playwright attaches through `E2E_WEB_URL`), with two workers per shard.
+Those builds, and the nightly's, set `SKIP_BUILD_TYPECHECK=1`: the `typecheck` job
+generates the route types and checks the same code once. Image builds never set it.
 The dev server it replaced compiled every route on first request. Every shard uploads separate diagnostics, including the build and
 server logs; the aggregate `browser critical-flow smoke` check passes only when all
 shards pass. The config's worker default remains overridable with `E2E_WORKERS`.

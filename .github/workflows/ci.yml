@@ -358,7 +358,7 @@ jobs:
       - name: Build and start the production web server
         shell: bash
         run: |
-          export API_URL="http://127.0.0.1:$E2E_GALLERY_API_PORT"
+          export API_URL="http://127.0.0.1:$E2E_GALLERY_API_PORT" SKIP_BUILD_TYPECHECK=1
           mkdir -p artifacts
           nohup bash -c '
             if pnpm --filter @hackos/web build > artifacts/next-build.log 2>&1; then

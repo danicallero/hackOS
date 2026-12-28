@@ -29,7 +29,7 @@ backend, one workstream at a time.
 pnpm dev            # from the repo root: API on :3000 + web on :3001
 pnpm dev:web        # web only
 pnpm --filter @hackos/web build      # production build
-pnpm --filter @hackos/web typecheck  # tsc --noEmit
+pnpm --filter @hackos/web typecheck  # next typegen, then tsc --noEmit
 pnpm --filter @hackos/web test       # vitest — colocated *.test.ts(x) unit tests
 pnpm test:ui:browser                 # Playwright browser + responsive mobile run (root)
 ```
