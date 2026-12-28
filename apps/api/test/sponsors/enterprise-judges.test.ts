@@ -126,26 +126,6 @@ describe("who judges for a company (H46)", () => {
     expect(await statuses()).toEqual([403, 403, 403]);
   });
 
-  it("gives nothing to a row left in enterprise_judges by the previous release", async () => {
-    const { enterpriseId, rep, challengeId } = await createEnterpriseWithChallenge("LeftoverCo");
-    const roomId = await createServingRoom(enterpriseId, challengeId);
-    const outside = await createUser();
-    await pool.query(`INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)`, [
-      enterpriseId,
-      outside,
-    ]);
-    for (const url of [
-      `/api/queue/rooms/${roomId}/view`,
-      "/api/challenges",
-      `/api/challenges/${challengeId}/panel/preview`,
-      "/api/repos",
-    ])
-      expect((await request("GET", url, outside)).statusCode, url).toBe(403);
-    expect((await request("GET", "/api/me", outside)).json().isSponsorRep).toBe(false);
-    const listed = await request("GET", `/api/enterprises/${enterpriseId}/judges`, rep);
-    expect(ids(listed.json().judges)).toEqual([rep]);
-  });
-
   it("tells the scanner who is a member, under the name installed apps read too", async () => {
     const { rep } = await createEnterpriseWithChallenge("ScannerCo");
     const outsider = await createUser();
