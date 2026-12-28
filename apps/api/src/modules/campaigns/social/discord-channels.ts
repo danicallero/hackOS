@@ -16,7 +16,7 @@ const EMBED_LINKS = 1n << 14n;
 const ATTACH_FILES = 1n << 15n;
 /** Without it a search answers an empty list, which would read as "it was not published". */
 const READ_MESSAGE_HISTORY = 1n << 16n;
-/** With it the bot can also notify the roles that are not open to mentions. */
+/** With it the bot can notify everyone and the roles that are not open to mentions. */
 const MENTION_EVERYONE = 1n << 17n;
 export const MANAGE_ROLES = 1n << 28n;
 const MANAGE_THREADS = 1n << 34n;
@@ -109,20 +109,20 @@ function forumOf(
 }
 
 /**
- * As Discord orders them. The role with the id of the server is everyone, and naming it works like
- * an `@everyone`: it is never offered, so it can never be chosen.
+ * As Discord orders them. The role with the id of the server is everyone. It is not offered as
+ * one more: `canNotifyAll` says whether it can be chosen.
  */
 function rolesOf(
   { guildId, serverRoles }: Bot,
   permissions: bigint,
-): Pick<CampaignChannel, "roles"> {
-  const canNotifyAny = has(permissions, MENTION_EVERYONE);
+): Pick<CampaignChannel, "roles" | "canNotifyAll"> {
+  const canNotifyAll = has(permissions, MENTION_EVERYONE);
   const roles = serverRoles
     .filter(({ id, managed }) => id !== guildId && !managed)
-    .filter(({ mentionable }) => mentionable || canNotifyAny)
+    .filter(({ mentionable }) => mentionable || canNotifyAll)
     .sort((left, right) => right.position - left.position)
     .map(({ id, name }) => ({ id, name }));
-  return roles.length > 0 ? { roles } : {};
+  return { canNotifyAll, ...(roles.length > 0 && { roles }) };
 }
 
 /**

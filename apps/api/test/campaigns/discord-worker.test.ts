@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
 import { useTestApp } from "../helpers.js";
 import { chooseGuild, useFakeDiscord } from "./discord-fixtures.js";
-import { FAKE_GUILD } from "./fake-discord.js";
+import { FAKE_GUILD, PERMISSIONS } from "./fake-discord.js";
 import { interceptStorage } from "./files.js";
 import { letTimePass, makeDue, publicationWorld, work } from "./publication-fixtures.js";
 
@@ -218,6 +218,7 @@ describe("publishing a delivery in Discord (#1420)", () => {
   describe("notifying roles and people", () => {
     const hacker = { kind: "role", id: "701" };
     const ana = { kind: "person", id: "801" };
+    const here = { kind: "all", id: "here" };
 
     async function written(mentions: object[]) {
       const draft = await withDraft();
@@ -269,12 +270,54 @@ describe("publishing a delivery in Discord (#1420)", () => {
 
     it.each([
       ["everyone, whose role is the server itself", { kind: "role", id: FAKE_GUILD.id }],
+      ["everyone, without the permission", { kind: "all", id: "everyone" }],
       ["a role that is not open to mentions", { kind: "role", id: "702" }],
       ["somebody who is not in the server", { kind: "person", id: "899" }],
     ])("refuses %s", async (_who, mention) => {
       const { res } = await written([mention]);
       expect(res.statusCode).toBe(400);
       expect(res.json().error.details.code).toBe("campaign_mention_unknown");
+    });
+
+    it.each([
+      "channel",
+      "forum",
+    ] as const)("notifies everybody only as chosen, also after a lost answer (%s)", async (where) => {
+      fake.botPermissions |= PERMISSIONS.mentionEveryone;
+      if (where === "forum") fake.addChannel({ name: "ideas", type: 15 });
+      const { edit, path, approverHeaders } = await written([]);
+      const thread = where === "forum" && { thread: { title: "News", tagIds: [] } };
+      const channelId = fake.channels.at(-1)?.id;
+      const saved = await edit(2, { channelId, ...thread, mentions: [here] });
+      expect(saved.json().post.mentions).toEqual([{ ...here, name: "here" }]);
+      const { revision } = (await approve(approverHeaders, path, 3)).json();
+      const { senderHeaders } = await createSender();
+      await publish(senderHeaders, path, undefined, revision);
+      fake.failNext("POST /channels", "publish_then_cut");
+      await work();
+      await letTimePass("2 minutes");
+      await work();
+      expect(fake.messages).toMatchObject([
+        {
+          content: "Doors open @\u200beveryone\n\n@here",
+          allowedMentions: { parse: ["everyone"], roles: [], users: [] },
+        },
+      ]);
+    });
+
+    it("does not go out if the bot loses the permission to notify everybody after approving", async () => {
+      fake.botPermissions |= PERMISSIONS.mentionEveryone;
+      const { path, headers, approverHeaders } = await written([here]);
+      const { revision } = (await approve(approverHeaders, path, 2)).json();
+      const { senderHeaders } = await createSender();
+      await publish(senderHeaders, path, undefined, revision);
+      fake.botPermissions &= ~PERMISSIONS.mentionEveryone;
+      await work();
+      expect(fake.messages).toEqual([]);
+      await invalidateSharedCache("social-channels");
+      const now = (await call(headers, "GET", path)).json();
+      expect(now.problems).toMatchObject([{ reason: "mention_unavailable" }]);
+      expect(now.publication).toMatchObject({ status: "failed" });
     });
 
     it("takes each one once, and ten at most", async () => {

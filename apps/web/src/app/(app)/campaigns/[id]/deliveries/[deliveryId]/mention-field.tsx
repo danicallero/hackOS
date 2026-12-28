@@ -2,6 +2,7 @@
 
 import {
   CAMPAIGN_MAX_MENTIONS,
+  CAMPAIGN_MENTIONS_OF_ALL,
   type CampaignDeliveryProblem,
   type CampaignMention,
   type CampaignPost,
@@ -14,6 +15,7 @@ import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { channelsKey, publicationsApi } from "@/lib/campaign-posts";
 import { useLocale } from "@/lib/i18n";
+import { OnlyUrgent } from "./only-urgent";
 import { FieldNote } from "./text-line";
 import type { PostDraft } from "./use-post-draft";
 
@@ -34,8 +36,17 @@ export function MentionField({
   const [query, setQuery] = useState("");
   const channels = useServerResource(channelsKey, (signal) => publicationsApi.channels(signal));
   const search = useDebouncedSearch(query, publicationsApi.discordPeople, { minLength: 1 });
-  const roles = channels.data?.items.find((one) => one.id === channel.id)?.roles ?? [];
-  const options = new Map<string, { mention: CampaignMention; label: string }>();
+  const { roles = [], canNotifyAll } =
+    channels.data?.items.find((one) => one.id === channel.id) ?? {};
+  const options = new Map<
+    string,
+    { mention: CampaignMention; label: string; description?: string }
+  >();
+  for (const all of canNotifyAll ? CAMPAIGN_MENTIONS_OF_ALL : []) {
+    const mention = { kind: "all" as const, id: all, name: all };
+    const description = t(`campaignPostMentionDesc_${all}`);
+    options.set(keyOf(mention), { mention, label: `@${all}`, description });
+  }
   for (const role of roles) {
     const mention = { kind: "role" as const, ...role };
     options.set(keyOf(mention), { mention, label: `@${role.name}` });
@@ -55,7 +66,9 @@ export function MentionField({
       <Label htmlFor={id}>{t("campaignPostMentions")}</Label>
       <MultiSelect
         id={id}
-        options={[...options].map(([value, { label }]) => ({ value, label }))}
+        options={[...options].map(([value, { label, description }]) => ({
+          ...{ value, label, description },
+        }))}
         value={chosen.map(keyOf)}
         onChange={(keys) =>
           draft.write({ mentions: keys.flatMap((key) => options.get(key)?.mention ?? []) })
@@ -68,8 +81,10 @@ export function MentionField({
       />
       <FieldNote id={id} problems={wrong}>
         {isOver && <Hint>{t("campaignPostTooManyMentions", { max: CAMPAIGN_MAX_MENTIONS })}</Hint>}
+        {canNotifyAll === false && <Hint>{t("campaignPostCannotNotifyAll")}</Hint>}
         {search.error && <Hint>{t("couldNotSearchDiscordPeople")}</Hint>}
       </FieldNote>
+      <OnlyUrgent mentions={chosen} />
     </div>
   );
 }

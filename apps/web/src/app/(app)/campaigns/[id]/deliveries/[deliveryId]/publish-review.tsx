@@ -2,7 +2,9 @@
 
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { storeDelivery } from "@/lib/campaign-deliveries";
@@ -13,6 +15,7 @@ import { formatEventDate, toDatetimeLocal } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { mentionOfAll, OnlyUrgent } from "./only-urgent";
 import { PostContent } from "./post-content";
 import { PostFiles } from "./post-files";
 import { ReviewModal } from "./review-modal";
@@ -38,11 +41,14 @@ export function PublishReview({
   const waiting = waitingPublication(delivery);
   const [written, setWritten] = useState(() => toDatetimeLocal(waiting?.schedule?.at ?? null));
   const { schedule, problem, note } = readSchedule(written, zone, t, language);
+  const urgentId = useId();
+  const [isUrgent, setIsUrgent] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const { post, files } = postContentOf(delivery);
   if (!post) return null;
-  const canConfirm = !isLater || schedule !== null;
+  const isForAll = mentionOfAll(post.mentions) !== undefined;
+  const canConfirm = (!isLater || schedule !== null) && (!isForAll || isUrgent);
   const failed = t(isLater ? "couldNotScheduleCampaignPost" : "couldNotPublishCampaignPost");
   const action = t(isLater ? "campaignSchedule" : "campaignPublish");
 
@@ -94,6 +100,19 @@ export function PublishReview({
       }
     >
       <PostContent post={post} />
+      {isForAll && (
+        <div className="space-y-3">
+          <OnlyUrgent mentions={post.mentions} />
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={urgentId}
+              checked={isUrgent}
+              onCheckedChange={(checked) => setIsUrgent(checked === true)}
+            />
+            <Label htmlFor={urgentId}>{t("campaignPostIsUrgent")}</Label>
+          </div>
+        </div>
+      )}
       <PostFiles campaignId={delivery.campaignId} post={post} files={files} problems={[]} />
     </ReviewModal>
   );
