@@ -469,6 +469,9 @@ it("a text or icon button is ActionButton or IconButton (H55)", () => {
     "components/date-time-field.tsx": 1,
     "components/search-field.tsx": 1,
     "components/profile-parts.tsx": 1,
+    // The minus beside each stretch: up to four share the inside of the ring, and `IconButton` is a
+    // square whose reach on every side would cover the minus above and below it.
+    "components/help-desk/availability-dial.tsx": 1,
     // Rows, tiles and disclosures.
     "components/challenge-detail.tsx": 1,
     "components/dynamic-form.tsx": 3,
