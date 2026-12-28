@@ -49,8 +49,8 @@ export function InlineTextForm({
   /** Only when no visible label points at `id`. */
   label?: string;
   value: string | null;
-  /** A throw is shown under the field. False means the caller reported it. Both keep the draft. */
-  onSave: (next: string | null) => Promise<boolean>;
+  /** A throw is shown under the field. `false` means the caller reported it. Both keep the draft. */
+  onSave: (next: string | null) => Promise<unknown>;
   /** `focusWithin` is false when the person has already moved on to another control. */
   onClose: (focusWithin: boolean) => void;
   multiline?: boolean;
@@ -113,7 +113,7 @@ export function InlineTextForm({
     setPending(true);
     let saved = false;
     try {
-      saved = await onSave(next);
+      saved = (await onSave(next)) !== false;
     } catch (err) {
       setSaveError(apiErrorText(err, t, t("actionFailedGeneric")));
     }

@@ -18,9 +18,9 @@ export function glyphOutline(font: Buffer, codepoint: number): string {
   // Past the bounding box and the hinting instructions, which differ between builds of one shape.
   const lengthAt = start + 10 + contours * 2;
   const points = lengthAt + 2 + font.readUInt16BE(lengthAt);
-  return (
-    font.toString("hex", start, lengthAt) + font.toString("hex", points, end).replace(/(00)+$/, "")
-  );
+  let padded = end;
+  while (padded > points && font[padded - 1] === 0) padded--;
+  return font.toString("hex", start, lengthAt) + font.toString("hex", points, padded);
 }
 
 function glyphIndex(font: Buffer, cmap: number, codepoint: number): number {

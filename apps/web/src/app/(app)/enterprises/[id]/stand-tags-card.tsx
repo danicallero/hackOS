@@ -119,7 +119,7 @@ export function StandTagsCard({
   }
 
   async function saveLabel(tag: StandTag, label: string | null) {
-    if (label === (tag.label ?? null)) return true;
+    if (label === (tag.label ?? null)) return;
     // A failure is shown under the label.
     const saved = await api.patch<StandTag>(
       `/api/enterprises/${enterpriseId}/stand-tags/${tag.id}`,
@@ -127,7 +127,6 @@ export function StandTagsCard({
     );
     setTags((current) => (current ?? []).map((item) => (item.id === saved.id ? saved : item)));
     toast.success(t("standTagLabelSaved"), { compactTitle: t("standTagEditLabel") });
-    return true;
   }
 
   async function confirmRemove() {

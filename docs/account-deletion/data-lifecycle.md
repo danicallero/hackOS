@@ -52,7 +52,7 @@ synthetic identity-shaped `users` row.
 | `idempotency_keys`: scope, request hash, response body | Request replay | Critical mutation replay | Delete identity-bearing rows; move current self key to identity-free completion scope | Boolean completion only, bounded by normal idempotency retention | Prevent replay from keeping user identity. |
 | `user_roles`: user/assigned_by | Access grant | Staff/role access | Delete subject's role assignments; null subject assigner on unrelated grants | No | Capability access is not audit data. |
 | `user_role_removals`: user/removed_by/time | Role taken away by hand | Keeps automatic grants from giving it back | Delete with the subject; null subject remover | No | Only means something while the account exists. |
-| `enterprise_judges`: user/added_by | Judges from outside a company, until the table is dropped (#2045) | None, unused | Delete subject roster; detach subject adder | No | Identity-dependent judging role. |
+| `enterprise_judges`: user/added_by | Judges from outside a company, until the table is dropped (#2163) | None, unused | The foreign keys delete subject roster and detach subject adder with the `users` row | No | Identity-dependent judging role. |
 | `sponsors`: user FK/enterprise | Sponsor contact | Sponsor operation | Delete subject row | No | The company and its challenges do not depend on it. |
 | `enterprises`: name/config | Shared organization | Sponsor operations | Keep | No | Holds no link to a person. |
 | `food_intolerances`: label/proposer | Shared catalog | Food option catalog | Null subject proposer | No | Labels survive; authorship does not. |
