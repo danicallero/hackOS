@@ -291,6 +291,10 @@ A push's `data` holds its category, its template and the ids that `notificationI
 `vars`: the data goes through Expo, Apple and Google, and an acceptance's vars hold the
 links that confirm or give up a spot. A new destination adds its id to that list.
 
+A push shows at most 120 characters of the title and 400 of the text, cut at a word
+(`channels/push.ts`): Expo refuses one over 4 KB, and an announcement can be longer. The
+inbox and the email keep all of it.
+
 Push batches are sent to every current token for the user. A batch is marked
 `sent` when at least one Expo ticket succeeds; that only means Expo accepted
 the message, not that FCM/APNs delivered it to the device. A batch with no

@@ -163,6 +163,22 @@ describe("push channel", () => {
     });
   });
 
+  it("cuts a text too long for a push at a word, and fits Expo's 4 KB (H50)", async () => {
+    const message = await deliveredPush(
+      { subject: "🎉 Fiesta ".repeat(60), body: "🎉🎉🎉 ".repeat(2000), announcementId: 12 },
+      "announcements",
+    );
+    expect(message.title).toMatch(/ (?:🎉|Fiesta)…$/u);
+    expect(message.body).toMatch(/ 🎉🎉🎉…$/u);
+    expect(Buffer.byteLength(JSON.stringify(message))).toBeLessThan(4096);
+  });
+
+  it("leaves a text that fits as it was written, line breaks too (H50)", async () => {
+    const body = "El autobús sale a las 21:00.\n\nPara en la estación.";
+    const message = await deliveredPush({ subject: "Autobús", body }, "announcements");
+    expect(message).toMatchObject({ title: "Autobús", body });
+  });
+
   it("sends the ids a tap needs, wherever the sender put them (H51)", async () => {
     const message = await deliveredPush(
       {
