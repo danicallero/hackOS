@@ -1,6 +1,6 @@
 # Mobile person and company profiles (H44, H55, H63)
 
-Used by Account, the diary, the scanner, the help desk and schedule links. Sharing rules: [`directory.md`](../directory.md).
+Used by Account, the diary, the scanner, the help desk and schedule links. Sharing rules: [`directory.md`](../features/public-profile.md).
 
 ## Person profile
 
@@ -21,7 +21,7 @@ never changes the ground under the photo.
 
 On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
 
-Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`design-mobile.md`](../design-mobile.md)).
+Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`design/mobile.md`](../design/mobile.md)).
 
 A person's page reads the same however it is opened (contact, activity or help request): on a stronger, more saturated wash of their photo's colour, one block under the centred photo and name: the location as a quiet line with its pin, then the bio, left-aligned under an About title, with one row under it (no hairline between) from the leading edge: the CV (its letters) and networks as bare glyphs, while a contact's Favorite (a star) and Note (its icon and word, one button) sit at the end of the location's line, or of the About title's line without a location, or of the glyph row with neither; without a bio the row stands under the header. The page ends with Remove from contacts in red (only for a contact) and Report (H18), two quiet compact buttons centred on one line. The role is a centred line of text under the header; in the scanner's person page it sits under the email, and only missing event access is a capsule.
 
@@ -213,7 +213,7 @@ background as the web, selected by the person's id through
 `@hackos/shared/mascot-avatars`. The photo editor, account tab, diary, helper,
 speaker and team-member surfaces pass this id; a real photo replaces the mascot
 once loaded. A no-photo person header uses the assigned avatar background color. Missing or unavailable people keep their generic symbol. Assets,
-selection algorithm and regeneration are documented in [`directory.md`](../directory.md#default-avatars-934-h55).
+selection algorithm and regeneration are documented in [`directory.md`](../features/public-profile.md#default-avatars-934-h55).
 
 ## CV viewer and private photos
 

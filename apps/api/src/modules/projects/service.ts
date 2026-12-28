@@ -54,7 +54,7 @@ interface EnqueueOutcome {
 }
 
 /**
- * H21, plan/07 invariant 5: one history and one audit row per mutation. Returns null if already
+ * H21, docs/product/rules.md invariant 5: one history and one audit row per mutation. Returns null if already
  * actively queued. The caller owns the transaction and must broadcast and notify after commit. Bulk
  * callers pass `challengeMarker`/`allocatePosition` to avoid repeating the lookup and the position
  * lock per repo.
@@ -168,7 +168,7 @@ export async function announceQueueOutcomes(
 }
 
 /**
- * H21, plan/07 invariant 5: set-based `enqueueRepoOnChallenge`. Callers have validated fixture
+ * H21, docs/product/rules.md invariant 5: set-based `enqueueRepoOnChallenge`. Callers have validated fixture
  * scope and hold the repo row locks. Outcomes follow `repoIds`.
  */
 async function enqueueReposOnChallenge(
@@ -1185,7 +1185,7 @@ export async function bulkRemoveRepoChallenge(actorId: number, challengeId: numb
         next,
       ],
     );
-    // plan/07 invariant 5: one audit row per queue entry, next to its history row.
+    // docs/product/rules.md invariant 5: one audit row per queue entry, next to its history row.
     await auditMany(
       db,
       old.map((o: { id: number; status: string }, i: number) => ({

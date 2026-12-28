@@ -58,7 +58,7 @@ const tableGrids = [
   // Its columns are the judges of one team, not fields of a record.
   "apps/web/src/components/common/evaluations-table.tsx",
 ];
-// docs/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
+// docs/design/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
 const editableGrids = [
   ...tableGrids,
   "apps/web/src/app/(app)/settings/libraries/library-table.tsx",
@@ -71,7 +71,7 @@ const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)
 // The wordmark scales in em with its font size, so its letter gap cannot be a rem token.
 const spacingAllowlist = ["apps/web/src/components/common/brand.tsx"];
 const tokenRules = [
-  // docs/design-web.md: the row paints its hover over exactly its own box.
+  // docs/design/web.md: the row paints its hover over exactly its own box.
   [/^row-link$/, "hover that bleeds past the row's hairline (list-row and row-target)"],
   [
     /^z-(?:[3-9]\d*|\d{2,}|\[.+\])$/,
@@ -84,7 +84,7 @@ const tokenRules = [
   ],
   [/^rounded(?:-[a-z]{1,2})?-\[.+\]$/, "arbitrary radius"],
   [/^shadow(?:-(?:xs|sm|md|lg|xl|2xl))?$/, "generic shadow (shadow-floating/overlay)"],
-  // docs/design-web.md § Web tokens, Spacing: layout gaps come from the tokens, so one change retunes every page.
+  // docs/design/web.md § Web tokens, Spacing: layout gaps come from the tokens, so one change retunes every page.
   [
     /^(?:space-[xy]|gap(?:-[xy])?)-(?:5|6|8|10|12|1\.5|2\.5|\[.+\])$/,
     "section-sized or off-grid spacing (space-y-/gap-: use --page-section-gap between sections, --space-within-section inside one, --space-related between related controls, or gap-1/2/3/4)",
@@ -119,17 +119,17 @@ const nativeAllowed = new Set([
 ]);
 // Input types without a shared text control: choices, files and the hidden carrier.
 // A single-answer choice is a RadioGroup, a ChoiceRow or a SegmentedControl, never a hand-styled
-// radio: only these three draw the native input (docs/design-web.md § Shared details, Single-answer choices).
+// radio: only these three draw the native input (docs/design/web.md § Shared details, Single-answer choices).
 const radioOwners = [
   "apps/web/src/components/ui/radio-group.tsx",
   "apps/web/src/components/common/form-rows.tsx",
   "apps/web/src/components/common/segmented-control.tsx",
 ];
 const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
-// docs/design-web.md § Stable page height: a placeholder takes its height from the real component's constant, in
+// docs/design/web.md § Stable page height: a placeholder takes its height from the real component's constant, in
 // components/common/skeletons.tsx, never from a number chosen at the call site.
 const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
-// docs/ui-standard.md §3: one "⋯" trigger.
+// docs/design/ui-standard.md §3: one "⋯" trigger.
 // One icon, one meaning: these repeat what another icon already says.
 const twinIcons = {
   DotsThreeVertical: "MoreMenu",
@@ -175,7 +175,7 @@ const floatingAlert = "apps/web/src/components/common/stale-data-notice.tsx";
 const readDown = /^(?:PageLayout|PageSection|EditorSection|SettingsSection|article)$/;
 const boundedTask =
   /(?:Modal|Dialog|Sheet|Popover|Panel|Row|Cell|Toolbar|Bar|Dock)\w*$|^(?:li|td|tr)$/;
-// docs/design-web.md § Elevation ladder: what stops the page, and the item in the hand.
+// docs/design/web.md § Elevation ladder: what stops the page, and the item in the hand.
 const strongShadow = [
   "apps/web/src/components/ui/",
   "apps/web/src/components/common/drag-handle.tsx",
@@ -193,7 +193,7 @@ const ownGlyphSize = new Set([
 ]);
 const hintOwners = ["apps/web/src/components/ui/", "apps/web/src/components/common/form-rows.tsx"];
 const violations = [];
-// docs/ui-standard.md §3: one view row per screen. Follows what each route draws, layouts
+// docs/design/ui-standard.md §3: one view row per screen. Follows what each route draws, layouts
 // included, so a subset tab row under a tabbed section fails here.
 const switcherTag =
   /^(?:UnderlineNav|ObjectViewsNav|HomeSectionHeader|ProjectsSectionHeader|HelpDeskSectionHeader)$/;
@@ -252,7 +252,7 @@ function moduleOf(file) {
   visit(source);
   return found;
 }
-// docs/ui-standard.md §1: tables, lists and inboxes take the whole width.
+// docs/design/ui-standard.md §1: tables, lists and inboxes take the whole width.
 // The history at the end of a page stays folded, so it never makes the page a list.
 const foldedList = "apps/web/src/components/audit/audit-history.tsx";
 const drawsList = (file, seen = new Set()) => {
@@ -567,7 +567,7 @@ function splitViewKeepsSelection(file) {
     violations.push(`${file}: SplitView key without useSplitItem (the open item has no address)`);
 }
 
-// docs/ui-standard.md §3 States: what replaces an empty list is centred, so it is never a bare
+// docs/design/ui-standard.md §3 States: what replaces an empty list is centred, so it is never a bare
 // muted paragraph.
 const emptyCondition = /^(?:![\w.]+ && )*(?:!(?:[\w.?]+)\.length|[\w.?]+\.length === 0)$/;
 function handRolledEmpty(node, source) {
@@ -596,7 +596,7 @@ function returnCondition(statement) {
   return ts.isIfStatement(parent) ? parent.expression : null;
 }
 
-// docs/ui-standard.md §3: a route with nothing to show is a `PageState`, never a
+// docs/design/ui-standard.md §3: a route with nothing to show is a `PageState`, never a
 // region's error or a bare illustration that leaves no way back.
 function pageStates(file) {
   if (!file.endsWith("/page.tsx") || !file.startsWith(`${appRoot}/(app)/`)) return;
@@ -608,7 +608,7 @@ function pageStates(file) {
     violations.push(`${file}: whole-page error state outside PageState`);
 }
 
-// docs/ui-standard.md §3: "not found" wears the lost art, never a warning or a magnifier.
+// docs/design/ui-standard.md §3: "not found" wears the lost art, never a warning or a magnifier.
 function lostArt(file) {
   const source = readFileSync(file, "utf8");
   for (const [element] of source.matchAll(/<PageState\b.*?\/>/gs))
@@ -768,7 +768,7 @@ function scan(file) {
       !file.startsWith(docSite)
     )
       report(node, "box around a status (SidePanelEditor state, PageHeader state, Property)");
-    // docs/ui-standard.md §3: the expected state takes no badge.
+    // docs/design/ui-standard.md §3: the expected state takes no badge.
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
       node.tagName.getText(source) === "StatusBadge" &&
@@ -789,13 +789,13 @@ function scan(file) {
           "badge on both a state and its opposite (badge the exception, text otherwise)",
         );
     }
-    // docs/ui-standard.md §3: `StatusBadge` is the only status presentation.
+    // docs/design/ui-standard.md §3: `StatusBadge` is the only status presentation.
     if (
       (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
       /^(?:[A-Z]\w*)?Status(?:Dot|Pill|Chip|Tag)s?$/.test(node.name?.getText(source) ?? "")
     )
       report(node, "second status presentation (StatusBadge)");
-    // docs/ui-standard.md §3: only the page header contains a status.
+    // docs/design/ui-standard.md §3: only the page header contains a status.
     if (
       ts.isImportSpecifier(node) &&
       (node.propertyName ?? node.name).text === "ContainedStatusContext" &&
@@ -971,7 +971,7 @@ function scan(file) {
       if (/^CaretRight(?:Icon)?$/.test(tag) && inCell(node)) report(node, "chevron in table cell");
       if (!editable && cellControl.test(tag) && inCell(node))
         report(node, "form control in table cell");
-      // docs/ui-standard.md §3: the toolbar's search applies as it is typed.
+      // docs/design/ui-standard.md §3: the toolbar's search applies as it is typed.
       if (
         tag === "ListToolbar" &&
         attrs.some(
@@ -982,7 +982,7 @@ function scan(file) {
         )
       )
         report(node, "search button beside the search field");
-      // docs/ui-standard.md §3: one primary per view, and it belongs to the header.
+      // docs/design/ui-standard.md §3: one primary per view, and it belongs to the header.
       if ((tag === "Button" || tag === "SubmitButton") && inSectionAction(node)) {
         const variant = attrs.find(
           (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "variant",
@@ -1004,7 +1004,7 @@ function scan(file) {
       }
       if (tag === "DataTable" && has("searchable")) report(node, "DataTable searchable");
       if (tag === "PageHeader" && has("actions")) report(node, "PageHeader actions");
-      // docs/ui-standard.md §3: UnderlineNav is the only view switcher.
+      // docs/design/ui-standard.md §3: UnderlineNav is the only view switcher.
       if (tag === "SectionNavigation") report(node, "SectionNavigation pills");
       if (
         tag === "ActionGroup" &&
@@ -1309,7 +1309,7 @@ const retiredColour =
 const looseType = /(?<![\w-])text-(?:(?:lg|xl|3xl|8xl|9xl|meta)(?![\w-])|\[[\d.]+(?:px|rem)\])/;
 const cssSize =
   /(?<![\w-])font-size:(?!\s*(?:var\(--(?:font-size|text)-|0\s*;|inherit\b|[\d.]+em\b))/;
-// docs/design-web.md § Web tokens: the hand-written pieces of a type role, and the role that owns them.
+// docs/design/web.md § Web tokens: the hand-written pieces of a type role, and the role that owns them.
 const roleCopies = [
   [["text-xs", "text-muted-foreground"], "type-meta", /^font-(?:medium|semibold|bold)$/],
   [["text-xs", "font-medium"], "type-label"],
@@ -1379,7 +1379,7 @@ function typography(file) {
             : bare[index] === "uppercase" && !word.startsWith("first-letter:"),
         )
       )
-        report(node, "uppercase or letter-spacing (docs/DESIGN.md § 2)");
+        report(node, "uppercase or letter-spacing (docs/design/README.md § 2)");
       if (
         /^(?:Button|LinkButton)$/.test(tag ?? "") &&
         words.some((word) => /^max-sm:(?:(?:w|size)-control$|px-(?!0$))/.test(word))
@@ -1416,11 +1416,11 @@ function colours(dir) {
           violations.push(`${path}:${index + 1}: colour outside theme.css (use a token)`);
         if (looseType.test(line))
           violations.push(
-            `${path}:${index + 1}: size outside the type scale (docs/design-web.md § Web tokens)`,
+            `${path}:${index + 1}: size outside the type scale (docs/design/web.md § Web tokens)`,
           );
         if (retiredColour.test(line))
           violations.push(
-            `${path}:${index + 1}: retired colour name (docs/design-web.md § Elevation ladder)`,
+            `${path}:${index + 1}: retired colour name (docs/design/web.md § Elevation ladder)`,
           );
       }
     }
@@ -1527,7 +1527,7 @@ for (const root of ["apps/api/src", "apps/api/scripts"])
       if (/\bname = '(?:Mentor|Participant|Hacker|Sponsor|Organizer|Volunteer)'/.test(line))
         violations.push(`${file}:${index + 1}: default role looked up by name (use seed_key)`);
   }
-// docs/DESIGN.md § Event time (H45, H47): the phone's clock only dates what this device did.
+// docs/design/README.md § Event time (H45, H47): the phone's clock only dates what this device did.
 const deviceClockOwners = new Set([
   "apps/mobile/lib/clock-options.ts",
   "apps/mobile/components/scan-details.tsx",

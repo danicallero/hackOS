@@ -25,7 +25,7 @@ the two inputs by `data-part="date"` and `data-part="time"`.
 Popovers (`MultiSelect`, `DirectoryPicker`, `TimezonePicker`, `UserPicker`,
 `EntityCombobox`, `CityPicker`) find the overlay they live in by themselves
 (`useDialogPortal`): call sites pass nothing. Sizing rules are in
-[`docs/design-web.md` § Lists that open](../design-web.md#lists-that-open-select-menu-combobox).
+[`docs/design/web.md` § Lists that open](../design/web.md#lists-that-open-select-menu-combobox).
 
 Searchable pickers expose their real dialog popup through `aria-controls` and
 `aria-haspopup="dialog"`; ArrowUp/ArrowDown opens it, then cmdk owns search and
@@ -127,4 +127,4 @@ keep blocking confirmations in `Modal` and deep, bookmarkable workflows on a rou
 Question-owned catalog controls (`LibraryPicker` and `LibraryManager`) reuse the
 shared MultiSelect, MergeDialog and destructive AlertModal. Catalog management is embedded in
 the question editor, never the general Libraries settings. See
-[question-owned libraries](../form-libraries.md).
+[question-owned libraries](../features/form-libraries.md).

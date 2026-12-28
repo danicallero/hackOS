@@ -37,13 +37,13 @@
 
 ## Screenshots
 
-<!-- Required if this PR changes what a web/mobile/TV screen looks like — see docs/ui-testing.md § Screenshots on UI PRs.
+<!-- Required if this PR changes what a web/mobile/TV screen looks like — see docs/testing/ui-testing.md § Screenshots on UI PRs.
      Delete this section if there's no UI change. -->
 
 ## Migration
 
 <!-- Delete this section if this PR has no DB migration.
-     File under apps/api/db/migrations/NNNN_name.sql, correct numbering band, DELTA(Hxx) comment vs plan/schema-boceto.dbml. -->
+     File under apps/api/db/migrations/NNNN_name.sql, correct numbering band. -->
 
 ## Risk / impact
 

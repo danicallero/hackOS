@@ -4,16 +4,16 @@
 > writing code. This file contains the conventions themselves.
 
 Hackathon management platform: one API replacing four legacy tools. **Functional
-source of truth: `plan/historias-hackos.md`** (user stories H1-H75; H6 retired). If docs
-conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.md`.
+source of truth: `docs/product/user-stories.md`** (user stories H1-H75; H6 retired). If docs
+conflict, that file wins. Hard invariants live in `docs/product/rules.md`.
 
 ## Layout
 
 - `apps/api` — Fastify 5 + BullMQ + Postgres + Valkey.
 - `apps/web` — Next.js 16; conventions in `apps/web/README.md`
   (index of `docs/web/`).
-- `apps/mobile` — Expo Router; `docs/mobile.md`, `docs/mobile-release.md`.
-- `apps/render` — campaign render command line (HyperFrames); `docs/campaign-render.md`.
+- `apps/mobile` — Expo Router; `docs/mobile/README.md`, `docs/mobile/release.md`.
+- `apps/render` — campaign render command line (HyperFrames); `docs/features/campaign-render.md`.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
   event names live in `capabilities.ts` / `events.ts`: add new names THERE, never inline.
 - `plan/` — normative docs. Read-only.
@@ -37,10 +37,10 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
 5. **Idempotency on critical mutations** (scanners, queue transitions,
    confirmations): add `preHandler: idempotencyGuard`.
 6. **Concurrency**: state transitions use `withTransaction` +
-   `SELECT … FOR UPDATE`; exactly one winner per transition (plan/07 §2).
+   `SELECT … FOR UPDATE`; exactly one winner per transition (docs/product/rules.md §2).
 7. **Realtime**: emit via `broadcast(topic, EVENT, data)` from `src/lib/sse.ts`
    using names from `@hackos/shared/events`. One history row + one broadcast
-   per queue action (plan/07 invariant 5).
+   per queue action (docs/product/rules.md invariant 5).
 8. **Raw SQL** with parameterized queries (`pg`). No ORM. Schema changes via
    SQL migrations only.
 9. **UI copy is minimal and purposeful** (any surface: web, mobile, TV). Don't
@@ -51,7 +51,7 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
    rules. Don't reach for `CardDescription`/`FormDescription`/
    `DialogDescription`/tooltips just because the component offers a slot for
    them. When uncertain, prefer less copy. Full writing rules and calibration
-   examples: `docs/DESIGN.md` §10 and §15.
+   examples: `docs/design/README.md` §10 and §15.
 
 10. **Comments explain why, never what, and never excuse.** Code must be
     self-explanatory through names and structure. Don't write comments that
@@ -68,7 +68,7 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
     the user.
 11. **Lists that open are sized by the window, never by their container.** Use
     the shared `Select`/`DropdownMenu`/`Popover`/pickers, never a hand-positioned
-    list, and follow `docs/design-web.md` § Lists that open. Any change to an overlay
+    list, and follow `docs/design/web.md` § Lists that open. Any change to an overlay
     primitive runs `e2e/browser/overlay-lists.spec.ts`.
 
 12. **A reported defect is a class, not a spot.** Before fixing, search web,
@@ -125,10 +125,11 @@ check in the work process for the whole task, not only at startup.
   `03xx` projects · `04xx` queue/judging · `05xx` logistics ·
   `06xx` notifications · `07xx` sponsors/content · `08xx` roles/permissions
   (H8 rework replacing the capability-group model — see
-  `apps/api/src/lib/capabilities.ts`) · `09xx` help desk (H61-H67) · `10xx` editions (multi-edition, `docs/multi-edition-plan.md`) and the
+  `apps/api/src/lib/capabilities.ts`) · `09xx` help desk (H61-H67) · `10xx` editions (multi-edition, `docs/features/editions.md`) and the
   sponsor and RSVP work built on them.
-- Document schema deltas vs `plan/schema-boceto.dbml` with a `DELTA(Hxx)`
-  comment in the migration.
+- Explain in a migration comment, with its story, anything the SQL cannot show.
+  `DELTA(Hxx)` in older migrations marks a difference from a first sketch of the
+  schema that is no longer kept.
 - Tables with `updated_at` need the `set_updated_at` trigger (see 0001).
 
 ## Module pattern
@@ -210,22 +211,22 @@ Concrete triggers — if your change does X, update Y:
 | You changed | Update |
 |---|---|
 | A route's request/response shape or behavior | Its Zod schema's `summary`/`description` (this **is** the API doc — `/documentation` is generated from it, nothing to hand-sync) |
-| A new module, or a module's schema/state machine | The relevant file in `docs/` (add a new one if the module has none yet; follow the format in `docs/api/` or `docs/projects.md`) and its entry in `docs/api-reference.md` § Modules |
+| A new module, or a module's schema/state machine | The relevant file in `docs/` (add a new one if the module has none yet; follow the format in `docs/api/` or `docs/features/projects.md`) and its entry in `docs/api/README.md` § Modules |
 | A new `docs/*.md` file | Its link in `docs/README.md`'s index |
 | `packages/shared/src/capabilities.ts` or `events.ts` | Any doc that enumerates capabilities/events by name (grep before assuming there are none) |
-| A `deploy/docker-compose.yml` env var (added/renamed/removed) | The matching row in `docs/env-vars.md`, `deploy/README.md`'s configuration/service-only tables, and `deploy/.env.example` when it is non-secret |
+| A `deploy/docker-compose.yml` env var (added/renamed/removed) | The matching row in `docs/operations/env-vars.md`, `deploy/README.md`'s configuration/service-only tables, and `deploy/.env.example` when it is non-secret |
 | Root-level dev workflow (`pnpm` scripts, ports, infra services) | `README.md` |
 | A shared component, or how and when to use one | Its `/design-system` entry: examples, do/don't, props |
 | `apps/web` code conventions | The topic file in `docs/web/` |
-| Design tokens, accessibility or copy rules | Its `/design-system` entry; what is specific to mobile or TV: `docs/design-mobile.md`, `docs/design-tv.md` |
-| `apps/mobile` screens, scanners, or story coverage | The area file in `docs/mobile/` (build/signing/store steps: `docs/mobile-release.md`) |
-| Navigation (`apps/web/src/lib/nav.ts` workspaces, `apps/mobile/lib/tabs.ts` tabs) | `docs/navigation.md`'s workspace/tab mapping |
-| Worker registration or tick cadence (`registerWorker`) | `docs/background-workers.md`'s queue table |
+| Design tokens, accessibility or copy rules | Its `/design-system` entry; what is specific to mobile or TV: `docs/design/mobile.md`, `docs/design/tv.md` |
+| `apps/mobile` screens, scanners, or story coverage | The area file in `docs/mobile/` (build/signing/store steps: `docs/mobile/release.md`) |
+| Navigation (`apps/web/src/lib/nav.ts` workspaces, `apps/mobile/lib/tabs.ts` tabs) | `docs/design/navigation.md`'s workspace/tab mapping |
+| Worker registration or tick cadence (`registerWorker`) | `docs/api/background-workers.md`'s queue table |
 | A conflict between `plan/` and any other doc | Nothing in `plan/` — it's read-only and wins by definition. Fix the other doc, or flag the conflict to a human if `plan/` itself looks wrong. |
 
 A change to what a screen looks like is not done until reviewers can see it:
 run the app and post screenshots of the changed states in a PR comment
-(`docs/ui-testing.md` § Screenshots on UI PRs). Passing component tests do not
+(`docs/testing/ui-testing.md` § Screenshots on UI PRs). Passing component tests do not
 substitute — they assert behavior, not spacing or alignment.
 
 New routes are not exempt from having real docs: a route registered without an

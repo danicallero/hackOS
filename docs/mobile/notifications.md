@@ -1,6 +1,6 @@
 # Mobile notifications, announcements and realtime (H50-H52)
 
-Server behavior: [`notifications.md`](../notifications.md).
+Server behavior: [`notifications.md`](../features/notifications.md).
 
 ## Permission
 
@@ -26,7 +26,7 @@ A row (`components/notification-row.tsx`) sits straight on the sheet, with no ca
 - A dot in the page's margin marks the unread ones, and the row's accessibility label starts by saying so.
 
 A tap opens what the notification is about (`notificationHref`, over the
-[shared map](../notifications.md#where-a-notice-leads-h50-h51)), with its text never cut. The sheet is dismissed first,
+[shared map](../features/notifications.md#where-a-notice-leads-h50-h51)), with its text never cut. The sheet is dismissed first,
 and `openNotification` (`lib/open-notification.ts`) keeps the first page of a tab under the page it opens. A tapped push
 goes the same way (`components/notification-taps.tsx`): one that opened the app is held above `MeProvider`, which mounts
 the app again when the account arrives, until there is a page to open it over. Announcements
@@ -78,7 +78,7 @@ holds its channels: a bulk switch per activity type (the label side, marked by a
 that type's activities). An older link to another type's page lands on Notifications.
 
 Promotional email is its own section with one switch, off until the person turns it on
-([consent](../notifications.md#promotional-email-needs-consent-h51-1420)).
+([consent](../features/notifications.md#promotional-email-needs-consent-h51-1420)).
 
 The header search (`lib/use-header-search.ts`, same native configuration as
 Schedule) replaces the type list with the matching activities, each with its
@@ -147,7 +147,7 @@ pauses in background, and fences old readers across account/origin changes.
 Reference-counted consumers coalesce union changes; personal session changes
 remain targeted. There is no event replay or global Last-Event-ID. SSE-backed
 queue/wallet polls run only while disconnected. See
-[realtime transport](../realtime-transport.md) for authorization, bounds,
+[realtime transport](../api/realtime-transport.md) for authorization, bounds,
 revocation and installed-version compatibility. The cache-backed readers in `lib/use-cached-api.ts`
 revalidate quietly when the app returns after at least 60 seconds away; wallet
 and notification reads also poll every 30 seconds while active as a safety

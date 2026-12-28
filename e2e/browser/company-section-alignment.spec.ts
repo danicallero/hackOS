@@ -74,7 +74,7 @@ for (const [state, width] of [
   test(`company headings share one rule while ${state} at ${width}px (H73)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openCompany(page, state);
-    // Sections rise as they arrive (docs/ui-standard.md §5); measure the settled layout.
+    // Sections rise as they arrive (docs/design/ui-standard.md §5); measure the settled layout.
     await page.evaluate(() =>
       Promise.all(
         document

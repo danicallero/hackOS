@@ -2,7 +2,7 @@
 
 // H11-H14. The template is validated by `templateFieldSchema` in the API's
 // applications/schemas.ts and is distinct from the judging `questionSchema`
-// (plan/07 §2).
+// (docs/product/rules.md §2).
 
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import type { InternalDecisionWaveCount } from "@hackos/shared/statistics";

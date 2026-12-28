@@ -228,12 +228,12 @@ Shared client models (#1001): schedule and announcement forms use the framework-
 Presence math, role/category labels, timezone-store behavior and account-removal
 progress parsing are shared too. Native rendering, ISO date inputs and
 SecureStore access stay in this app. See
-[shared client models](../notifications.md#shared-client-models-1001) for the
+[shared client models](../features/notifications.md#shared-client-models-1001) for the
 trimming/null decisions and the unchanged announcement fallback policy.
 
 ## Activity reminders on the device
 
 Activity reminders are scheduled on the device (`lib/local-reminders.ts`,
 `lib/use-local-reminders.ts`, mounted as `LocalReminders` in `app/_layout.tsx`);
-see [notifications.md](../notifications.md#device-local-activity-reminders-h51-h59)
+see [notifications.md](../features/notifications.md#device-local-activity-reminders-h51-h59)
 for the sync triggers, the 50-reminder budget and the server fallback.

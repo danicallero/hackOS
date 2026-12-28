@@ -24,7 +24,7 @@ so showing or hiding the keyboard (including the Passwords/Face ID sheet) never
 moves it; the account/application note sits behind the keyboard. The note shows
 the configured `EXPO_PUBLIC_EVENT_WEBSITE_URL` as selectable text but
 deliberately does not link out to account creation (see
-`docs/mobile-release.md`). The email and password fields are uncontrolled
+`docs/mobile/release.md`). The email and password fields are uncontrolled
 native inputs (no `value`) with the username/current-password pairing:
 Password AutoFill fills them without a JS event, so a controlled value would
 let a re-render (a focus change, a tap outside) write the empty JS state over
@@ -114,7 +114,7 @@ output.
 
 ## Editions
 
-One installation hosts one edition per year ([`multi-edition-plan.md`](../multi-edition-plan.md)). The app views one edition at a time; the contract lives in `@hackos/shared/editions`.
+One installation hosts one edition per year ([`features/editions.md`](../features/editions.md)). The app views one edition at a time; the contract lives in `@hackos/shared/editions`.
 
 - **Viewed edition** (`lib/edition.ts`): in-memory only, `null` means the current edition. It resets on every cold start, on sign-in (`signIn.email`) and on sign-out, never persisted. `apiFetch`, the realtime stream, photo and file downloads send `X-Edition` only while a non-current edition is selected.
 - **Scanners are always current.** `scannerFetch` (live scans, offline replay, snapshot sync) passes `currentEdition: true`, so `apiFetch` never adds the header: a closed edition cannot be scanned. Closed editions also drop the scanner capabilities server-side, so those tabs disappear by capability.
@@ -133,7 +133,7 @@ from (`EAS_BUILD_GIT_COMMIT_HASH`, `GITHUB_SHA`, or the local checkout).
 and realtime requests. When the API answers `426 upgrade_required`
 (`lib/upgrade-required.ts`), the root layout replaces the app with
 `UpgradeRequiredScreen`, which opens the store (#999). See
-[mobile-release](../mobile-release.md#minimum-supported-build).
+[mobile-release](release.md#minimum-supported-build).
 - `lib/app-version.ts` shows the installed binary's version and a seven-character
 commit in Sign in and Account. `app.config.ts` captures EAS/CI commit metadata,
 falling back to the checkout's HEAD when building locally; builds without Git

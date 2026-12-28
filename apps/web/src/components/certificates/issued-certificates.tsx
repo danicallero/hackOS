@@ -80,7 +80,7 @@ export function IssuedCertificates({
     }
   }
   const filtering = Boolean(q) || status !== "all" || scope !== "all";
-  // docs/ui-standard.md §3: a first-time empty replaces the table and its toolbar.
+  // docs/design/ui-standard.md §3: a first-time empty replaces the table and its toolbar.
   const firstTimeEmpty = !filtering && !search && issued.data?.total === 0;
   const statusOf = (c: Certificate) =>
     c.revokedAt ? <StatusBadge tone="danger">{t("certificateRevoked")}</StatusBadge> : null;

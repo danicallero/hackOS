@@ -35,7 +35,7 @@ src/
     auth-client.ts  Better Auth browser client
     session.tsx     SessionProvider + useSessionContext/useMe/useCan
     nav.ts          sidebar model: PERSONAL_NAV + capability-gated WORKSPACES
-                    (docs/navigation.md)
+                    (docs/design/navigation.md)
     i18n.ts         i18next wrapper; copy lives in packages/shared/locales
     tones.ts        semantic tone -> theme-token classes
     types.ts        API DTOs

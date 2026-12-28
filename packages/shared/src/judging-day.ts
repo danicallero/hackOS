@@ -49,7 +49,7 @@ export interface Outlook {
   queues: QueueOutlook[];
 }
 
-/** What every invented day takes for granted, explained in `docs/queue-operator.md`. */
+/** What every invented day takes for granted, explained in `docs/features/queue-operator.md`. */
 const RULES = {
   /** From the call to the door. */
   walkMinutes: [2, 4],

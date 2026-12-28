@@ -13,7 +13,7 @@ import { type EmailPayload, normalizeLanguage, renderPushTemplate } from "./temp
 
 /**
  * `notify` only inserts outbox rows after applying H51 preferences; the dispatcher sends them (H52,
- * plan/07 §5.4).
+ * docs/product/rules.md §5.4).
  *
  * `queue` is the operational exception (H51): in-app and push always fire, and email cannot be
  * switched off without a push device.

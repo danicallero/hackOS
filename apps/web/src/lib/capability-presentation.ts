@@ -4,7 +4,7 @@ import type { PermissionState } from "@/lib/types";
 import { normalizeSearchText } from "./search-text";
 
 /**
- * H8: capability keys never reach the UI (docs/DESIGN.md §10). `title` explains the permission;
+ * H8: capability keys never reach the UI (docs/design/README.md §10). `title` explains the permission;
  * `name` is short enough to join in a sentence with others.
  */
 const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey }> = {

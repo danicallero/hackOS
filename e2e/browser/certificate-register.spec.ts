@@ -137,7 +137,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     fullPage: true,
     animations: "disabled",
   });
-  // docs/ui-standard.md §3
+  // docs/design/ui-standard.md §3
   const narrowMenu = page.getByRole("button", { name: "Actions for Grace Hopper", exact: true });
   const menu = (await narrowMenu.isVisible())
     ? narrowMenu

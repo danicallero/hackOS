@@ -19,7 +19,7 @@ import { callNextForRoom } from "./service.js";
 import { ROOM_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
 
 /**
- * plan/07 §5.1, H29, H35, H38. Automatic calls only run inside the judging schedule;
+ * docs/product/rules.md §5.1, H29, H35, H38. Automatic calls only run inside the judging schedule;
  * manual actions remain available outside it.
  */
 const QUEUE_PUMP_QUEUE_NAME = "queue-pump";

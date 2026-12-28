@@ -1,6 +1,6 @@
 # API: logistics, schedule, RSVPs and event
 
-Part of the [API reference](../api-reference.md).
+Part of the [API reference](README.md).
 
 ## logistics (H22–H28, H59)
 
@@ -24,7 +24,7 @@ mutation routes carry `idempotencyGuard` so an offline device's queued retries
 never double-apply. An activity scan can also carry `deviceId` and `clientScanId`,
 which identify it across operators, and `takenOffline`, which records a repeat
 that could not be confirmed and marks it in the audit log. The web screens over this module are read and repair only
-([logistics-web.md](../logistics-web.md)).
+([web/logistics.md](../web/logistics.md)).
 
 `GET /api/activities/scannable` lists what records scans with its scans, people and
 repeats (H25, H26), and a `summary` that counts each person once across the list, beside
@@ -84,7 +84,7 @@ mobile request without the `X-HackOS-Role-Audiences` header reads an empty list 
 
  Items marked `sponsorSlot` can be claimed by a
 company, which places its activities in them; see
-[`sponsor-planning.md`](../sponsor-planning.md). Staff can list eligible companies and activities with `GET /api/schedule/:id/assignment-options` and assign or release a slot with `PUT /api/schedule/:id/assignment`; the latter bypasses company claim limits and is audited and idempotency-key protected. Speakers without an account are
+[`sponsor-planning.md`](../features/sponsor-planning.md). Staff can list eligible companies and activities with `GET /api/schedule/:id/assignment-options` and assign or release a slot with `PUT /api/schedule/:id/assignment`; the latter bypasses company claim limits and is audited and idempotency-key protected. Speakers without an account are
 listed by name in `guestSpeakers`.
 
 ### Speakers and companies (H44, H48; no dedicated story)
@@ -117,7 +117,7 @@ edition it belongs to; the by-id management routes (`/api/enterprises/:id` and i
 members, judges, stand tags and stand-scannable sub-routes, bulk visibility and reorder)
 act on the viewed edition only and answer 404 (batch visibility skips) for another one. A person's public profile card
 (`/api/directory/:userId`, `/api/users/:id/public-profile` preview) lists the
-participant-visible items they speak at and their visible company ([directory](../directory.md)).
+participant-visible items they speak at and their visible company ([directory](../features/public-profile.md)).
 
 ### Schedule table and CSV
 
@@ -137,7 +137,7 @@ the read-only view company members have of each other's
 answers (`GET /api/enterprises/:id/rsvps`, no dietary data), the same for every
 company (`GET /api/logistics/rsvps/enterprises`, `logistics:stats`) and for everyone asked, whatever their role (`GET /api/logistics/rsvps/people`, `logistics:stats`), the dietary list (`meal-plans:export`) and logistics headcounts. The meal-plan routes under identity and logistics
 are facades over this module. Full detail:
-[`catering-rsvp.md`](../catering-rsvp.md).
+[`catering-rsvp.md`](../features/catering-rsvp.md).
 
 ## event (H45, H47)
 
@@ -146,4 +146,4 @@ windows (doors-open vs. hacking window vs. the read-only judging window
 mirrored from `queue_settings`), venue name/GPS, Wi-Fi credentials
 (staff-only — never on the public feed), and the Apple/Google Wallet pass's
 configurable back-field list and per-field visibility. See
-[`event-config-wallet.md`](../event-config-wallet.md).
+[`event-config-wallet.md`](../features/event-config-wallet.md).

@@ -150,7 +150,7 @@ Realtime readers share one authenticated fetch/SSE transport per tab through
 100 ms scope-union coalescing. `useEventSource`, `useLiveReload` and `useLiveQuery` take a
 `REALTIME_SCOPES` value (`domainScope(topic)` / `reviewScope(id)` for the
 parameterized ones), never a stream URL; recovery and sequence gaps stay scope-specific. Public TV uses one
-payload-free stream. See [realtime transport](../realtime-transport.md)
+payload-free stream. See [realtime transport](../api/realtime-transport.md)
 for the contract, bounds, revocation and migration behavior.
 
 ## Shared client models (#1001)
@@ -158,5 +158,5 @@ for the contract, bounds, revocation and migration behavior.
 Pure schedule/announcement form models, localized content resolution, presence
 math, role/category labels, timezone-store behavior and account-removal progress
 parsing live in `packages/shared` (#1001). Keep web rendering, storage and
-`datetime-local` conversion here. See [shared client models](../notifications.md#shared-client-models-1001)
+`datetime-local` conversion here. See [shared client models](../features/notifications.md#shared-client-models-1001)
 for drift decisions and fallback orders.

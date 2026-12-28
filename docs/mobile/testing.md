@@ -17,10 +17,10 @@ Cross-surface hooks come from `@hackos/shared/ui-test-ids` and are wired to
 web `data-testid` and native `testID` attributes. Detox scenarios in
 `e2e/mobile/` cover the same contract against a built simulator/emulator app;
 run them with the root `test:ui:native` commands described in
-[`docs/ui-testing.md`](../ui-testing.md). Neither layer proves what a screen
+[`docs/testing/ui-testing.md`](../testing/ui-testing.md). Neither layer proves what a screen
 *looks* like, so a PR that changes a screen's appearance also carries
 screenshots from a running simulator — see
-[`docs/ui-testing.md`](../ui-testing.md) § Screenshots on UI PRs for the
+[`docs/testing/ui-testing.md`](../testing/ui-testing.md) § Screenshots on UI PRs for the
 build/drive/capture recipe and the local-port and
 `hasEventAccess` traps that eat time on the first attempt.
 
@@ -31,9 +31,9 @@ they are not device screenshots or proof of native toolbar behavior.
 
 For development builds, prebuild/CNG, EAS profiles, signing, certificates,
 store assets, submission, and the release checklist, see
-[`mobile-release.md`](../mobile-release.md).
+[`mobile/release.md`](release.md).
 The browser/native UI test framework and device prerequisites are in
-[`ui-testing.md`](../ui-testing.md).
+[`ui-testing.md`](../testing/ui-testing.md).
 
 The pre-pilot Detox fixture and complete critical-flow command are documented
 there. Device coverage drives accreditation, meals, and recordable activities
@@ -41,7 +41,7 @@ through stable IDs from `@hackos/shared/ui-test-ids`; ordinary CI remains on
 the hardware-free native screen suite.
 
 Read/loading/error/refresh coverage by route and embedded sheet is recorded in
-[Mobile surface states](../mobile-surface-states.md).
+[Mobile surface states](surface-states.md).
 
 `expo-network` is installed as a required peer of `@better-auth/expo`; it
 lets the auth client refresh session state when the device regains network

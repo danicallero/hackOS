@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
-/** docs/ui-standard.md §3: opens a small form inside its section. `controls` is the region's id. */
+/** docs/design/ui-standard.md §3: opens a small form inside its section. `controls` is the region's id. */
 export function DisclosureButton({
   open,
   controls,

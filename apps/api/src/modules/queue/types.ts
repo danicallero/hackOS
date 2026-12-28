@@ -1,4 +1,4 @@
-// plan/07 §4
+// docs/product/rules.md §4
 
 export interface QueueEntryRow {
   id: number;

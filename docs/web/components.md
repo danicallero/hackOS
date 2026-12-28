@@ -25,7 +25,7 @@ New visitors follow the system appearance; saved light/dark/system preferences s
 
 For the next edition, update the theme and font assets/loaders rather than
 restyling pages. The source landing, token mapping and step-by-step edition
-workflow are in [`docs/design-web.md`](../design-web.md#edition-standard-hackudc-2027).
+workflow are in [`docs/design/web.md`](../design/web.md#edition-standard-hackudc-2027).
 `/design-system` is the reference site: Foundations (principles, colour, spacing, radius,
 shadow, layers, type, opacity, motion, illustrations) read live from the
 stylesheet, one page per component with a fixed anatomy, and Patterns that
@@ -38,7 +38,7 @@ Entries with a `family` nest under its lead, whose page opens with the table tha
 them. Entries are registered in `src/lib/design-system-registry.ts` (components grouped by purpose) and
 deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
 allowlist reason in `design-system/coverage.test.ts`; docs render the real
-components and follow the page anatomy in `docs/design-web.md`
+components and follow the page anatomy in `docs/design/web.md`
 § Design-system reference.
 Use its language/theme controls to check both schemes and all three locales.
 The shadcn CLI's zinc scaffolding preset in `components.json` does not own the
@@ -50,7 +50,7 @@ server-compatible files, preserving `size-*` and semantic color utilities.
 `Providers` sets client defaults to `regular`, 24 px and `currentColor`; server
 icons use the library's regular weight without React context. `components.json`
 also selects `phosphor`, so new shadcn primitives follow the same convention.
-See the [web icon standard](../design-web.md#web-icon-standard) for details.
+See the [web icon standard](../design/web.md#web-icon-standard) for details.
 
 ## Primitives: `components/ui/*` (shadcn)
 
@@ -66,7 +66,7 @@ inside one, `gap-x-(--column-gap)` between columns, `gap-(--space-related)` betw
 related controls. `pnpm check:patterns`
 rejects `space-y-`/`gap-` 5, 6, 8, 10, 12, 1.5, 2.5 and arbitrary values in `app/` and
 `components/` (the TV and design-system surfaces and the wordmark are exempt); see
-`docs/design-web.md` § Web tokens.
+`docs/design/web.md` § Web tokens.
 
 The maintained exception is the token-backed visual contract: default control
 geometry and interaction states in this directory may be aligned with
@@ -83,13 +83,13 @@ variations are previewed at `/design-system` in the running app.
 
 Person, company, activity and project pages are built from `page-section.tsx`
 (`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
-hairline rows, never cards (`docs/design-web.md` § Page layout). A record page (T2) wraps
+hairline rows, never cards (`docs/design/web.md` § Page layout). A record page (T2) wraps
 them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
 `UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
 the only place a single field is edited in place. `PageHeader` puts a record's status (`state`) right after the title and its facts (`meta`) on the line under it. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
 `SplitView` (`split-view.tsx`).
 
-Which component a screen uses is fixed by [`docs/ui-standard.md`](../ui-standard.md)
+Which component a screen uses is fixed by [`docs/design/ui-standard.md`](../design/ui-standard.md)
 (the contract; `pnpm check:patterns` enforces its bans). Key components:
 `PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
 (`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
@@ -104,7 +104,7 @@ hand-roll a notice box), `ContextualError` (beside content or after an action),
 `AccessDenied`, `Spinner` (`components/ui/`), `SubmitButton`, `PasswordInput`,
 `QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,
 `EntityCombobox`, `ActionGroup`, `IconButton` (`components/ui/`), `UserAvatar`,
-`SponsorSheet` (company planning sheets, `docs/sponsors.md`),
+`SponsorSheet` (company planning sheets, `docs/features/sponsors.md`),
 `WritingLanguageMenu`.
 
 Trilingual writing fields use `WritingLanguageMenu` to select one locale at a
@@ -112,7 +112,7 @@ time. Missing locales are named in the menu and mark its button with a dot; the
 active locale carries a check.
 Use the shared menu instead of adding a separate expandable translation grid.
 A form with several texts adds one `TranslateButton`, which opens the review
-panel over all of them ([Translations](../translations.md)).
+panel over all of them ([Translations](../features/translations.md)).
 
 ## Avatars
 
@@ -125,7 +125,7 @@ background chosen from the stable user id (pass `userId`); the social-sharing ca
 uses the same choice. `enlarge` shows a 80 px photo under the small one, over the page, on hover, focus or tap,
 from the same route, which has a single size: `"control"` makes the photo a button, `"nested"`
 is for a photo inside the link or button of its row (`e2e/browser/enlarge-photo.spec.ts`).
-Lists where staff recognise people pass it, through `PersonCell` too. Several people together are an `AvatarStack`. See [default avatars](../directory.md#default-avatars-934-h55).
+Lists where staff recognise people pass it, through `PersonCell` too. Several people together are an `AvatarStack`. See [default avatars](../features/public-profile.md#default-avatars-934-h55).
 
 ## Badges, sections and save footers
 
@@ -165,7 +165,7 @@ offset `--ring` outline; press adds a distinct color and restrained scale.
 Reduced motion and forced colors have explicit treatments.
 Native row controls use `button-interaction` to keep their specialized
 geometry. Wallet controls retain the official artwork and their separate badge
-sizes. Full rules and brand adaptations: [`docs/design-web.md`](../design-web.md#web-button-standard).
+sizes. Full rules and brand adaptations: [`docs/design/web.md`](../design/web.md#web-button-standard).
 
 ## Control sizing — one geometry contract
 
@@ -218,5 +218,5 @@ the focus. Dragging an open question closes it first (`closeForDrag`).
 
 TV surfaces (`app/(public)/tv/*`) are their own layer with their own rules —
 one screenful, `em` sizing off a measured scale, nothing that needs hover or
-scroll. See [`docs/tv-screens.md`](../tv-screens.md) and §11b of
-[`docs/design-web.md`](../design-web.md) before touching them.
+scroll. See [`docs/features/tv-screens.md`](../features/tv-screens.md) and §11b of
+[`docs/design/web.md`](../design/web.md) before touching them.

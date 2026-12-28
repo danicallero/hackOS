@@ -1,6 +1,6 @@
 # apps/api
 
-Read `docs/api-reference.md` (rules and module map), then only the
+Read `docs/api/README.md` (rules and module map), then only the
 `docs/api/<area>.md` for your module. Conventions: root `CLAUDE.md`.
 
 ## Copy from

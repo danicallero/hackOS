@@ -6,7 +6,7 @@ import { jobFailures } from "../runtime/metrics.js";
 
 /**
  * Production runs workers in a separate process (src/worker.ts) so heavy jobs
- * never degrade request latency (plan/07 §2).
+ * never degrade request latency (docs/product/rules.md §2).
  */
 
 /** BullMQ requires commands to wait across transient disconnects. Keep this

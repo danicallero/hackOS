@@ -1,6 +1,6 @@
 # Mobile projects, gallery and My queue (H16-H21, H38, H60)
 
-Shared project rules: [`projects.md`](../projects.md). The queue screen also serves H29-H33 participant states.
+Shared project rules: [`projects.md`](../features/projects.md). The queue screen also serves H29-H33 participant states.
 
 ## My Projects (H16-H20, H38, H60; #1011)
 
@@ -44,7 +44,7 @@ screen: a state marker and the save state above the name field (the deadline row
 follows it when the server provides `submissionsCloseAt`), grouped form
 sections, a Judging section with each presentation's queue status, challenge
 rows, team with an Invite row, and a floating Submit / Resubmit glass button. A frozen submitted project (`canWithdraw`, inside the submission window) shows a **Withdraw submission** button instead, never the main one, with a confirmation, which calls `POST /api/me/projects/:id/withdraw-submission`; the project becomes a draft again and leaves the gallery and queue until it is submitted again (H20, H21). Staff return and manual repositories stay web-only.
-A **GitHub** section links the project to a repository through the GitHub App (the system browser returns via `hackos://github-callback`, see [github-activity](../github-activity.md)), unlinks it, and the read view shows the repository link; commit and pull-request counts stay web-only (H18).
+A **GitHub** section links the project to a repository through the GitHub App (the system browser returns via `hackos://github-callback`, see [github-activity](../api/github-activity.md)), unlinks it, and the read view shows the repository link; commit and pull-request counts stay web-only (H18).
 Queue context lives on My Projects and the queue screen, not in the editor. Leaving a team uses the authenticated
 `DELETE /api/me/projects/:id/leave` route after confirmation. No planning-record conversion or
 external submission path remains in the native client.
@@ -107,7 +107,7 @@ Dynamic forms render `library` fields with a searchable native checklist and an
 inline proposal action. Selections and new proposals have no count limit. The
 catalog belongs to its question; curation remains in the web form editor.
 Read-only projects display the saved names, including historical answers after
-catalog deletion. See [question-owned libraries](../form-libraries.md).
+catalog deletion. See [question-owned libraries](../features/form-libraries.md).
 
 ## Project rows, coach mark and detail title
 
@@ -187,7 +187,7 @@ On a project, a team member who is one of the reader's contacts opens their prof
 
 `components/my-queue-screen.tsx` refetches immediately on a "queue" push and also polls `GET /api/queue/me` every 15s while focused as a
 fallback. Position 1 is the next team to enter, so teams at the door count
-([queue groups](../queue-groups.md#ordering)); ranks exclude waiting sibling entries of teams already
+([queue groups](../features/queue-groups.md#ordering)); ranks exclude waiting sibling entries of teams already
 called, in a room, presenting or completed in the same shared queue. My queue
 refreshes when the tab regains focus and keeps its last response on the device
 (`cacheFirst`), shown under the quiet "Offline mode" line when the server does
@@ -220,7 +220,7 @@ goes under the words.
 Below, one `QueueRow` (`components/queue-row.tsx`) per project and challenge, sorted by the ladder, then by
 position, with hairlines between them: the place (`QueuePlaceFigure`: `type.title2`, one line, a size fixed per digit
 count that never shrinks to fit) on the line of the challenge (`headline`), the wait at the right
-([how it is written](../queue-groups.md#ordering)), and under the challenge the rooms it could present in
+([how it is written](../features/queue-groups.md#ordering)), and under the challenge the rooms it could present in
 ("You present in 2.4", "Possible rooms: 2.0, 2.1, 2.4"). The project is named only for a person with queues of
 several. The queue the page opens with leaves the list once it is at a room, since the sentence says all there
 is to know; a second one called stays, with a door and its room. A done row recedes behind a tick. The

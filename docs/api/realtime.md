@@ -1,6 +1,6 @@
 # API: realtime and caching
 
-Part of the [API reference](../api-reference.md).
+Part of the [API reference](README.md).
 
 ## Realtime (SSE)
 
@@ -47,7 +47,7 @@ authorized logical scopes, per-topic cursors and scoped authoritative recovery.
 TV retains one public payload-free stream for all rendered domains. Legacy
 endpoints remain available for installed clients. Physical connection budgets
 and gauges count the shared response once; logical attachments and access-check
-load remain separate. See [realtime transport](../realtime-transport.md) for the
+load remain separate. See [realtime transport](realtime-transport.md) for the
 scope/authorization table, lifecycle, revocation, metrics and 600-client results.
 
 ## Shared read cache (H18, H45, H47)

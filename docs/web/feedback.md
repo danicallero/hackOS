@@ -94,7 +94,7 @@ renders; it does not gate. The page keeps its own capability check.
 ## Loading placeholders
 
 Loading placeholders are the `Skeleton*` primitives in `components/common/skeletons.tsx`
-(`docs/design-web.md` § Page layout): wrap them in one `SkeletonRegion`, take geometry from the real
+(`docs/design/web.md` § Page layout): wrap them in one `SkeletonRegion`, take geometry from the real
 component's exported constants, and never put a bare `Spinner` where a page, tab or list
 will appear. `check:patterns` rejects raw `<Skeleton className="h-<n>">` elsewhere; the
 design-system Skeleton page renders every primitive.

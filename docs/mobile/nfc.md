@@ -24,7 +24,7 @@ submits no mutation. There is no intermediate custom method chooser.
 For NFC, the seven-byte hardware UID is saved as `badgeId`,
 using uppercase hexadecimal without separators; tags are neither written nor
 required to contain NDEF records. This supersedes the physical QR-card medium
-still described in `plan/historias-hackos.md`, following the product decision
+still described in `docs/product/user-stories.md`, following the product decision
 for NFC badges; the normative plan remains unchanged pending human revision.
 Existing ticket and Wallet QR codes remain readable by the camera.
 External readers that emulate a keyboard can enter the full badge UID in

@@ -76,7 +76,7 @@ export function HoursEditor({
     : null;
   return (
     <div className="space-y-(--space-within-section)">
-      {/* Applies at once (docs/ui-standard.md §4). */}
+      {/* Applies at once (docs/design/ui-standard.md §4). */}
       <div>
         <SwitchRow
           id="helpdesk-event-access-only"

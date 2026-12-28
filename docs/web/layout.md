@@ -28,7 +28,7 @@ live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `SearchField` and `FormActions` opt in automatically. Show a shortcut with
 `ShortcutTooltip` (label + chip on hover/focus, sets `aria-keyshortcuts`) or
 `ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
-never a hand-written string. Rules: `docs/design-web.md` § Keyboard shortcuts.
+never a hand-written string. Rules: `docs/design/web.md` § Keyboard shortcuts.
 `RadioGroup`/`RadioOption` (ui/radio-group) is the single-answer choice: plain, inline or card options; no raw radios.
 
 ## Shared route headers
@@ -63,7 +63,7 @@ unsaved changes, as with the plan of the judging queues. Other forms keep `FormA
 per save scope (`.form-action-footer` for a long one) and `SaveStatus`. Panel footers
 are fixed outside their scroll body; short forms remain in normal flow.
 Shared geometry is in `styles/surfaces.css`; the full decisions and exceptions
-are in `docs/design-web.md` § Page layout, with interactive examples in `/design-system`.
+are in `docs/design/web.md` § Page layout, with interactive examples in `/design-system`.
 
 Shared page, section, modal and panel headers use `heading-row` to align
 visible title capitals with icons and `type-meta` counters. Useful section icons stay in the title row, independently of descriptions;

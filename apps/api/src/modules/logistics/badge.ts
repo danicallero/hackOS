@@ -25,7 +25,7 @@ export function assertBadgeScanTimestamp(
   }
 }
 
-/** H23/plan/07: neither the revoked nor the unknown error names personal data. */
+/** H23/docs/product/rules.md: neither the revoked nor the unknown error names personal data. */
 export async function resolveByBadge(
   db: Queryable,
   badgeId: string,

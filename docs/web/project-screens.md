@@ -35,7 +35,7 @@ Project reading routes reuse `ProjectRecord` and `ProjectRecordHeader`
 judging embeds its `ProjectAnswers` content. Staff inspection opens in reading
 mode; new empty participant drafts begin editing. `CreateProjectPanel` collects
 a team and dynamic answers for administrative creation, independently of personal
-project creation. See [project access and lifecycle](../projects.md#unified-inspection-and-administration-h18h21).
+project creation. See [project access and lifecycle](../features/projects.md#unified-inspection-and-administration-h18h21).
 
 ## Gallery and challenge records
 

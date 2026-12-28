@@ -384,7 +384,7 @@ describe("route stability (deep links, issue #187)", () => {
   });
 });
 
-describe("folded sidebar groups (docs/ui-standard.md §1)", () => {
+describe("folded sidebar groups (docs/design/ui-standard.md §1)", () => {
   it("are remembered per account", () => {
     const store = new Map<string, string>();
     Object.defineProperty(window, "localStorage", {
@@ -403,7 +403,7 @@ describe("folded sidebar groups (docs/ui-standard.md §1)", () => {
   });
 });
 
-describe("sidebar labels (docs/ui-standard.md §1)", () => {
+describe("sidebar labels (docs/design/ui-standard.md §1)", () => {
   it("are one or two words in every language, so none is truncated", () => {
     const items = [...PERSONAL_NAV, ...WORKSPACES.flatMap((workspace) => workspace.items)];
     for (const language of ["es", "gl", "en"] as const) {

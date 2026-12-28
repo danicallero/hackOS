@@ -14,7 +14,7 @@ export interface Kpi {
   context?: React.ReactNode;
   /** Share of a capacity, 0–1. */
   meter?: number;
-  /** docs/ui-standard.md T5 */
+  /** docs/design/ui-standard.md T5 */
   href?: string;
 }
 

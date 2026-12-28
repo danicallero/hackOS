@@ -4,7 +4,7 @@ import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUser, grantAttendeeRole, useTestApp } from "../helpers.js";
 import { setHackingWindow } from "./fixtures.js";
 
-/** H18, H20; docs/multi-edition-plan.md §4, §8.2 */
+/** H18, H20; docs/features/editions.md §4, §8.2 */
 const getApp = useTestApp();
 
 async function repo(name: string, eventKey: string, status = "submitted"): Promise<number> {

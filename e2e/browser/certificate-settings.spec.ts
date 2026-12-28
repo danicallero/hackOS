@@ -88,7 +88,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     animations: "disabled",
   });
   const sections = page.getByRole("navigation", { name: webEn.sections, exact: true });
-  // docs/ui-standard.md §1, T4: a narrow screen reaches another section through the index.
+  // docs/design/ui-standard.md §1, T4: a narrow screen reaches another section through the index.
   if (!(await sections.isVisible()))
     await page
       .getByRole("link", {

@@ -14,7 +14,7 @@ import {
 } from "./fixtures.js";
 
 /**
- * plan/07 §4: `queue_entries.position` stays a dense 1..N rank over a queue_group's
+ * docs/product/rules.md §4: `queue_entries.position` stays a dense 1..N rank over a queue_group's
  * active entries after ANY sequence of moves.
  */
 

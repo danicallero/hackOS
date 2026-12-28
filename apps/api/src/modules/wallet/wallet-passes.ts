@@ -51,7 +51,7 @@ export function resolvePassIdentity(
 
 async function assertEntitled(userId: number, purpose: Purpose): Promise<void> {
   if (purpose === "ticket") {
-    // H28: tickets are permanent (plan/07 invariant 7), so gate on current event access.
+    // H28: tickets are permanent (docs/product/rules.md invariant 7), so gate on current event access.
     if (!(await hasEventAccess(pool, userId))) throw new NotFoundError("Ticket not issued");
     const { rows } = await pool.query(
       `SELECT 1 FROM tickets WHERE user_id = $1 AND event_key = current_edition()`,
@@ -298,7 +298,7 @@ export function voidBadgePasses(client: pg.PoolClient, userId: number): Promise<
   return voidPasses(client, [userId], "badge");
 }
 
-/** The `tickets` row is untouched (plan/07 invariant 7). */
+/** The `tickets` row is untouched (docs/product/rules.md invariant 7). */
 export function voidTicketPasses(client: pg.PoolClient, userId: number): Promise<number[]> {
   return voidPasses(client, [userId], "ticket");
 }

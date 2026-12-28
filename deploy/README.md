@@ -151,7 +151,7 @@ Producción mantiene un único fichero plano fuera del repositorio:
 
 | Fichero | Contenido | Plantilla |
 |---|---|---|
-| `/etc/hackos/hackos.env` (`0600`) | Toda la configuración y los secretos del runtime: imagen, dominios, puertos, credenciales, correo, backups S3, fixtures y material Wallet. | [`deploy/.env.example`](./.env.example) |
+| `/etc/hackos/hackos.env` (`0600`) | Toda la configuración y los secretos del runtime: imagen, dominios, puertos, credenciales, correo, backups S3, fixtures y material Wallet. | [`deploy/.env.example`](.env.example) |
 
 No se debe duplicar una clave. La plantilla contiene nombres y valores de
 ejemplo, nunca secretos reales; el fichero real se crea y edita fuera del
@@ -159,8 +159,8 @@ repositorio.
 
 Staging conserva la pareja `/etc/hackos/hackos.env` +
 `/etc/hackos/hackos.secrets`; el segundo fichero tiene precedencia y debe tener
-permisos `0600`. Usa [`.staging.env.example`](./.staging.env.example) y
-[`.secrets.example`](./.secrets.example) como plantillas. No se acepta un
+permisos `0600`. Usa [`.staging.env.example`](.staging.env.example) y
+[`.secrets.example`](.secrets.example) como plantillas. No se acepta un
 fichero de secretos sin configuración, no se busca `.env` junto al Compose y no
 se mantienen plantillas duplicadas por instancia.
 
@@ -218,7 +218,7 @@ La integración con GitHub es opcional: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`,
 `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY_PEM`
 (PEM o su base64) y `GITHUB_WEBHOOK_SECRET` se configuran juntas (los tres
 últimos son secretos) y solo las recibe `api`. Ver
-[GitHub activity](../docs/github-activity.md).
+[GitHub activity](../docs/api/github-activity.md).
 
 Las Live Activities (#966) son opcionales: `APNS_KEY_ID` y `APNS_AUTH_KEY_P8`
 (base64 del fichero `.p8`, secreto; en staging va en `hackos.secrets`) se
@@ -232,7 +232,7 @@ configuración no secreta y solo el valor por defecto: cada una puede
 sobrescribirse desde los ajustes del evento sin redesplegar, y borrar la
 sobrescritura devuelve este valor. Sin clave, el worker sigue enviando las
 Live Updates de Android y omite iOS con un aviso. Alta de la clave y
-credenciales EAS: [docs/live-activities.md](../docs/live-activities.md).
+credenciales EAS: [docs/features/live-activities.md](../docs/features/live-activities.md).
 
 Los backups opcionales en AWS S3 usan `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET` y
 `BACKUP_S3_PREFIX`, y `BACKUP_S3_ACCESS_KEY_ID`/`BACKUP_S3_SECRET_ACCESS_KEY` en el fichero
@@ -284,7 +284,7 @@ Use one value across all replicas/workers and a distinct value for each
 staging, load or development environment sharing Valkey. Separate logical
 databases isolate keys but do not isolate Pub/Sub. Deploy channel-format or
 namespace changes to all API replicas and workers together; see
-[broker environment isolation](../docs/realtime-transport.md#broker-environment-isolation-897).
+[broker environment isolation](../docs/api/realtime-transport.md#broker-environment-isolation-897).
 
 ## Variables por servicio
 
@@ -375,7 +375,7 @@ cambia una cifra o si la suma deja de estar bajo el presupuesto.
 La carga por defecto redondea el evento a 600 participantes, 35 personas de
 staff, 30 representantes de sponsors, 12 salas y 7 colas, 3 de ellas
 compartidas. El procedimiento completo, incluido `validation.releaseBudgetPassed`,
-está en [`docs/big-event-readiness.md`](../docs/big-event-readiness.md).
+está en [`docs/operations/big-event-readiness.md`](../docs/operations/big-event-readiness.md).
 
 ## Pool y admission durante el evento
 
@@ -624,7 +624,7 @@ Cada relevo tarda como máximo la espera de salud (120 s) más el plazo de
 drenaje del servicio. Los clientes SSE (web y nativo, `realtime-client.ts`) se
 reconectan 1–1,25 s después del cierre y refrescan sus scopes; los eventos
 publicados durante ese segundo no se reenvían, el refresco es la recuperación
-(ver [`docs/realtime-transport.md`](../docs/realtime-transport.md)).
+(ver [`docs/api/realtime-transport.md`](../docs/api/realtime-transport.md)).
 
 Medición de referencia (portátil, imagen real de la API, PostgreSQL, Valkey y
 `proxy`, relevo de `api` con 16 clientes HTTP concurrentes y 20 SSE): 264 467
@@ -661,7 +661,7 @@ debe ser compatible con la anterior en:
 - **API y eventos SSE**: la web antigua puede hablar con la API nueva y al
   revés; añadir campos o eventos, no cambiar ni retirar los existentes en el
   mismo release. Un cambio de formato del canal SSE exige parar todas las
-  réplicas a la vez (ver `docs/realtime-transport.md`).
+  réplicas a la vez (ver `docs/api/realtime-transport.md`).
 - **Payloads de trabajos**: el worker nuevo debe aceptar los payloads que
   encola la API anterior.
 
@@ -829,7 +829,7 @@ target-dependent and finds the newest published SHA for the selected units.
 ### Alerts and incidents
 
 Alert rules, the external probe, the Alertmanager example and the runbooks are in
-[`docs/observability.md`](../docs/observability.md) (#539, #1367). They are
+[`docs/operations/observability.md`](../docs/operations/observability.md) (#539, #1367). They are
 loaded by the monitoring infrastructure, not by a deployment.
 
 ### Container resource metrics
@@ -1083,14 +1083,14 @@ infraestructura, no por un despliegue de aplicación.
 ## Archivos canónicos
 
 - [`docker-compose.yml`](./docker-compose.yml): runtime único.
-- [`.env.example`](./.env.example): plantilla combinada de producción.
-- [`.staging.env.example`](./.staging.env.example): configuración no secreta de staging.
-- [`.secrets.example`](./.secrets.example): secretos separados de staging.
+- [`.env.example`](.env.example): plantilla combinada de producción.
+- [`.staging.env.example`](.staging.env.example): configuración no secreta de staging.
+- [`.secrets.example`](.secrets.example): secretos separados de staging.
 - [`scripts/check-env.sh`](./scripts/check-env.sh): validación previa sin
   revelar secretos.
 - [`scripts/backup.sh`](./scripts/backup.sh): backup opt-in de PostgreSQL
   y MinIO a AWS S3, más `list`, `status`, `verify`, `restore`, `undo` y `unlock`
-  (ver [`docs/backup-restore.md`](../docs/backup-restore.md)); también desde
+  (ver [`docs/operations/backup-restore.md`](../docs/operations/backup-restore.md)); también desde
   `services.sh <environment> backups …` y el menú del shell.
 - [`qualification/backup-restore-drill.sh`](./qualification/backup-restore-drill.sh):
   ensayo local de backup, restauración y deshacer; CI lo ejecuta cada mes.
@@ -1098,7 +1098,7 @@ infraestructura, no por un despliegue de aplicación.
   logs y ciclo de vida para los proyectos staging y production.
 - La infraestructura genera las unidades systemd del backup a partir de
   `BACKUP_FREQUENCY`.
-- [`../docs/env-vars.md`](../docs/env-vars.md): contrato de variables por
+- [`../docs/operations/env-vars.md`](../docs/operations/env-vars.md): contrato de variables por
   proceso.
 
 ### Google Wallet environment isolation (H28)
@@ -1109,4 +1109,4 @@ API and worker receive this variable. Recreate both after changing it. Sharing
 a class lets staging event saves overwrite production ticket content.
 `GOOGLE_WALLET_BACKGROUND_COLOR` defaults to Apple's `#a3d5ff`; explicit env
 values take precedence. Recovery for existing passes and image configuration:
-[Wallet architecture](../docs/event-config-wallet.md).
+[Wallet architecture](../docs/features/event-config-wallet.md).

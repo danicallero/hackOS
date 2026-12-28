@@ -135,7 +135,7 @@ export async function broadcastEntries(
 }
 
 /**
- * For callers that already broadcast on the queue topic: plan/07 invariant 5 allows one
+ * For callers that already broadcast on the queue topic: docs/product/rules.md invariant 5 allows one
  * queue-topic broadcast per action.
  */
 export async function signalChallengeQueueChanged(entry: QueueEntryRow): Promise<QueueEntryRow> {

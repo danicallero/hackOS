@@ -259,7 +259,7 @@ export async function listManageableQueueGroups(
 }
 
 /**
- * plan/07 §2: group locks in id order, then entry locks in id order, the same order as
+ * docs/product/rules.md §2: group locks in id order, then entry locks in id order, the same order as
  * review submission, so concurrent merge/split/submit cannot deadlock or act on a stale
  * evaluation check.
  */

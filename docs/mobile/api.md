@@ -1,6 +1,6 @@
 # Mobile: API endpoints and schema it relies on
 
-Module map: [`api-reference.md`](../api-reference.md).
+Module map: [`api/README.md`](../api/README.md).
 
 ## Schema
 
@@ -25,7 +25,7 @@ token (app restart, re-login) reassigns it rather than duplicating rows.
 Sign-out calls `POST /api/me/push-tokens/unregister` (`lib/push.ts`, a
 sign-out listener) so queue calls, activity reminders and challenges fall back
 to email for someone with no device. Those categories' email is opt-in while a
-device is registered (see `docs/notifications.md`); the first-run screen
+device is registered (see `docs/features/notifications.md`); the first-run screen
 `/notification-onboarding` (`components/notification-onboarding-screen.tsx`,
 prompted from the root layout) asks once, and Account → Notifications has a
 row for queue calls (email only) and challenges.

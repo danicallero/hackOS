@@ -4,7 +4,7 @@ How hackOS is put together as a running system: the services, the stacks they're
 built on, how they connect, why the boundaries are drawn where they are, and how
 it scales. This is the *system* view; for the operational runbook (Compose,
 secrets and deploy order) see [`deploy/README.md`](../deploy/README.md), and
-for per-container env vars see [`env-vars.md`](./env-vars.md).
+for per-container env vars see [`env-vars.md`](./operations/env-vars.md).
 
 > **One image, one tenant.** The whole backend is a single Docker image
 > (`apps/api/Dockerfile`) run in three modes, and one deployed instance serves
@@ -135,7 +135,7 @@ starting its new replica before draining the old one.
 - **What it does:** repeatable BullMQ ticks drain DB-backed tables, while
   event-driven jobs carry explicit payloads for request-started work such as
   account-removal cleanup, wallet sync and queue invalidations —
-  see [`background-workers.md`](./background-workers.md). Domain state remains
+  see [`background-workers.md`](./api/background-workers.md). Domain state remains
   authoritative in Postgres; the event-driven jobs own their own idempotency
   and retry policy, while BullMQ provides the dispatch and repeatable timing.
 - **Health:** process liveness is checked with the container's Node process;
@@ -258,7 +258,7 @@ This is why the worker subsystem doesn't use BullMQ's own retry/DLQ: durability
 would then live in Valkey, which is deliberately ephemeral. Instead, "queued"
 work is rows in `notification_outbox` with `status` / `attempts` /
 `next_attempt_at` / `last_error`, and BullMQ is only the clock that triggers a
-drain. See [`background-workers.md`](./background-workers.md) for the full model
+drain. See [`background-workers.md`](./api/background-workers.md) for the full model
 (retry, backoff, the `status='failed'` dead-letter set).
 
 ---
@@ -304,7 +304,7 @@ Valkey subscriber reconnects, so missed events are always refetched.
 (`SSE_MAX_CONNECTIONS_*`), rejecting with `429` before the response is
 hijacked. All of it is scraped at `/metrics` (`hackos_sse_local_connections`,
 `hackos_sse_disconnects_total`, `hackos_sse_rejections_total`). See
-`docs/env-vars.md`.
+`docs/operations/env-vars.md`.
 
 **Event-day priority lanes (#544).** Non-streaming HTTP requests pass through
 an in-process admission scheduler derived from the existing per-process
@@ -319,7 +319,7 @@ selected by lane rank and arrival order. The bounded best-effort wait queue may
 shed P2/P3 with `429`. The HTTP hook does not
 query PostgreSQL before admission.
 The complete route/topic classification, capacity formula and
-edge cases live in [`request-admission.md`](./request-admission.md).
+edge cases live in [`request-admission.md`](./api/request-admission.md).
 Long-lived SSE requests bypass this scheduler so they continue to be governed
 only by #540's connection budgets and write backpressure. Monitor
 `hackos_http_requests_total`, `hackos_http_responses_total`,
@@ -340,7 +340,7 @@ lane-aware gate of the pool's size, so admission can admit more requests than
 there are connections without best-effort work queueing ahead of operations
 for Postgres. `/readyz` reports both gates in an `admission` field without
 letting them change readiness; see
-[`request-admission.md`](./request-admission.md#client-aborts-and-leaked-leases).
+[`request-admission.md`](./api/request-admission.md#client-aborts-and-leaked-leases).
 
 Participant queue invalidations are one delayed BullMQ job per current queue
 group, coalescing all affected challenge transitions in that shared queue;
@@ -357,7 +357,7 @@ For browser-only refetch storms the optional
 
 Mobile push is a different path entirely: the outbox dispatcher (worker) sends
 to Expo, which routes to APNs/FCM — see the notifications module and
-[`mobile.md`](./mobile.md).
+[`mobile.md`](./mobile/README.md).
 
 ---
 
@@ -410,7 +410,7 @@ not replica count, bounds latency for the periodic drains — tune `every: N` if
 **Postgres is the real ceiling.** It's a single primary — the deliberate
 bottleneck that keeps correctness simple. Pool size and timeouts are
 env-configurable per process (`DB_POOL_MAX`, `DB_*_TIMEOUT_MS`; #540 — see
-`docs/env-vars.md`), and every replica of api/worker holds its own pool, so
+`docs/operations/env-vars.md`), and every replica of api/worker holds its own pool, so
 the budget to respect before scaling replicas is:
 
 ```
@@ -431,7 +431,7 @@ actual database pressure.
 Headroom, in order of reach-for:
 1. Bigger box / more memory (the partial indexes keep the hot claim query cheap).
 2. A connection pooler (PgBouncer) once api+worker replica count pushes the
-   connection count up — see `docs/big-event-readiness.md` for sizing this
+   connection count up — see `docs/operations/big-event-readiness.md` for sizing this
    for a specific event.
 3. Read replicas once the operational read models need them; the SSE-driven
    refresh signals still keep those reads targeted, but do not pretend to be a

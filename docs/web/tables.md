@@ -6,7 +6,7 @@ Part of the [web conventions](../../apps/web/README.md).
 
 Every management list is the one shared `DataTable` (`components/common/data-table.tsx`):
 frameless, 40 px header, rows of 40 px (one line) or 56 px (name over a `ROW_META`
-line). Rows only read (docs/ui-standard.md §3); a field changes in the record or a
+line). Rows only read (docs/design/ui-standard.md §3); a field changes in the record or a
 `SidePanelEditor`. `pnpm check:patterns` rejects chevrons, form controls and
 `editable: true` in `cell` outside the schedule, RSVP matrix and libraries grids. Do
 not build a per-screen table or row layout.
@@ -43,7 +43,7 @@ Management toolbars with several categorical filters use `FilterMenu` from
 `components/common/filter-menu.tsx`: one category menu, desktop submenus,
 mobile back navigation, and removable chips for active values. Values and
 filtering remain controlled by the page. See the
-[list filter standard](../design-web.md#list-filter-standard).
+[list filter standard](../design/web.md#list-filter-standard).
 
 ## Users roster and directory
 
@@ -75,7 +75,7 @@ delete are in the row menu; only dietary restrictions, with three languages, ope
 short add label, then icon only) without forcing a second row. Keep filtering
 with the owning manager over the loaded catalog. Catalogs whose values merge
 (universities, degrees, categories) pass `selection` from `useLibraryMerge` and open the
-shared `MergeDialog` ([merging values](../form-libraries.md#merging-values)). The same hook
-reads the [suggested duplicates](../form-libraries.md#suggested-duplicates): put
+shared `MergeDialog` ([merging values](../features/form-libraries.md#merging-values)). The same hook
+reads the [suggested duplicates](../features/form-libraries.md#suggested-duplicates): put
 `LibraryDuplicates` between the toolbar and the table, and keep the table loading until
 they arrive.

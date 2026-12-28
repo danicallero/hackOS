@@ -7,7 +7,7 @@ Story map: H22 accreditation, H23 badge replacement (offline first, deferred rev
 `app/(tabs)/scan/index.tsx` — thin wrapper around the shared
 `GeneralScannerScreen` (NFC-first scanners with camera/manual fallback selected by capability:
 accreditation, badge replacement, door presence, meals, and activities),
-a dedicated primary tab for operators (see `docs/navigation.md`). Its
+a dedicated primary tab for operators (see `docs/design/navigation.md`). Its
 person/people drill-down routes live under `app/scan/`. Screen-level
 scanner routes follow the system light/dark appearance: backgrounds, native
 headers, glass controls, status/navigation bars and tab icons all use the same
@@ -242,7 +242,7 @@ SQLite files with different lifetimes, encryption keys, and OS backup
 treatment (`lib/scanner-crypto.ts`, `lib/scanner-db.native.ts`). The
 repository has focused adapter tests for the encryption/isolation paths;
 physical iOS/Android and EAS verification remains a release-gate task in
-`docs/mobile-release.md`.
+`docs/mobile/release.md`.
 
 - **Attendance roster** (`hackos-scanner-roster.db`, `scanner_people` +
 badges/activities/scan-count tables) — every field beyond the plaintext

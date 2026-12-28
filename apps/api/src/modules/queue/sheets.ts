@@ -490,7 +490,7 @@ export async function saveEvaluation(
   // On its own: inside, its insert would lock the entry before the room.
   await adoptEvaluations(pool, [entryId]);
   const saved = await withTransaction(async (client) => {
-    // H46, plan/07 §2: queue group, room and entry, the order of every transition. A complete sheet
+    // H46, docs/product/rules.md §2: queue group, room and entry, the order of every transition. A complete sheet
     // locks the form, so an edit of the form must not commit in between.
     await lockQueueGroupForEntry(client, entryId, "SHARE");
     const { context, scoring } = await currentScoring(client, entryId);

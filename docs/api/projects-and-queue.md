@@ -1,27 +1,27 @@
 # API: projects, judging queue and help desk
 
-Part of the [API reference](../api-reference.md).
+Part of the [API reference](README.md).
 
 ## projects (H16–H21, H60)
 
 A "project" is a `repos` row; "team" is the set of `submissions (repo_id,
 user_id)` rows (`invited`/`active`/`declined`) — there is no `teams` table.
 Challenge intent is stored in `project_challenges`; submitted answers are
-immutable snapshots tied to a `project_form_versions` row. `GET /api/repos` accepts optional paging, `q`, `submission`, `challengeId`, `memberIds`, `evaluation` and `sort`/`dir`, and returns a per-project `evaluation` to callers with review access; see `docs/projects.md`. Public gallery,
+immutable snapshots tied to a `project_form_versions` row. `GET /api/repos` accepts optional paging, `q`, `submission`, `challengeId`, `memberIds`, `evaluation` and `sort`/`dir`, and returns a per-project `evaluation` to callers with review access; see `docs/features/projects.md`. Public gallery,
 uploads and winner publication are under `/api/public/projects` and
 `/api/challenges/:id/winners/*`. Full
-detail: [`projects.md`](../projects.md).
+detail: [`projects.md`](../features/projects.md).
 
 ## github
 
 GitHub App repo linking for projects (private repos included), the webhook
 that records commit/PR activity, and the TV ranking. Full detail:
-[`github-activity.md`](../github-activity.md).
+[`github-activity.md`](github-activity.md).
 
 ## reports (H18)
 
 Attendee reports of projects and public profiles, and the organizer inbox that
-closes them. Full detail: [`content-reports.md`](../content-reports.md).
+closes them. Full detail: [`content-reports.md`](../features/content-reports.md).
 
 ## queue (H29–H42)
 
@@ -34,7 +34,7 @@ occupied elsewhere. Rooms, the auto-call pump tick, judge evaluation (1:1
 with a queue entry), and the data behind the venue TV screens (manual mode
 selection → default rooms) all
 live here. Every queue action writes exactly one history row and emits
-exactly one broadcast (`plan/07` invariant 5).
+exactly one broadcast (`docs/product/rules.md` invariant 5).
 
 Judges are **enterprise-scoped**, not room-scoped. Every member of a company
 judges it (H46), and nobody else does through a company: `sponsors` decides it.
@@ -94,5 +94,5 @@ Help desk: helper profiles (`/api/me/helper-profile`, projected from the
 public profile so the bio is shared), the self-service category catalog,
 planned availability, browsing helpers, help requests with H65 routing to
 available present helpers (with admin-set opening hours for new requests), single-winner claims and organizer coverage under
-`/api/helpdesk`. Full detail: [`help-desk.md`](../help-desk.md); client
-contract: [`help-desk-contract.md`](../help-desk-contract.md).
+`/api/helpdesk`. Full detail: [`help-desk.md`](../features/help-desk.md); client
+contract: [`features/help-desk-api.md`](../features/help-desk-api.md).

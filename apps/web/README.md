@@ -2,7 +2,7 @@
 
 The hackOS web frontend — Next.js (App Router) + shadcn/ui, styled with the
 HackUDC landing identity through a shared edition theme. It consumes the Fastify
-API (Better Auth included) and follows the same user stories (`plan/historias-hackos.md`) as the
+API (Better Auth included) and follows the same user stories (`docs/product/user-stories.md`) as the
 backend, one workstream at a time.
 
 > **The web app is its own deployable service behind Caddy.** It is never
@@ -35,7 +35,7 @@ pnpm test:ui:browser                 # Playwright browser + responsive mobile ru
 ```
 
 The browser UI suite lives in [`../../e2e/browser`](../../e2e/browser) and its
-full setup is documented in [`../../docs/ui-testing.md`](../../docs/ui-testing.md).
+full setup is documented in [`../../docs/testing/ui-testing.md`](../../docs/testing/ui-testing.md).
 Use accessible roles and names in browser tests. When a flow must remain stable
 across the web and native clients or across locales, add a shared contract to
 `@hackos/shared/ui-test-ids` and wire it to `data-testid`/`testID` at the
@@ -82,8 +82,8 @@ jsdom. `.test.ts` suites that need DOM or storage APIs are listed in
   `text-muted-foreground`, `border`, `text-destructive`, …) defined in
   `styles/theme.css` and mapped to Tailwind in `app/globals.css`. Never hardcode
   hex/oklch in a component. Spacing, type scale and tokens are specified in
-  [`docs/DESIGN.md`](../../docs/DESIGN.md); components, sizes and motion in
-  [`docs/ui-standard.md`](../../docs/ui-standard.md) (the contract). Read both
+  [`docs/design/README.md`](../../docs/design/README.md); components, sizes and motion in
+  [`docs/design/ui-standard.md`](../../docs/design/ui-standard.md) (the contract). Read both
   before building screens.
 - **All copy through `lib/i18n.ts`'s `t()` (i18next), in all three locales.**
   Every user-facing string is a resource entry in
@@ -93,7 +93,7 @@ jsdom. `.test.ts` suites that need DOM or storage APIs are listed in
   check:copy` (part of `pnpm lint`) enforces both rules.
 - **Reuse before building.** Check `components/ui` (shadcn), then
   `components/common`, then `components/layout`. Which component a screen uses is
-  fixed by [`docs/ui-standard.md`](../../docs/ui-standard.md)
+  fixed by [`docs/design/ui-standard.md`](../../docs/design/ui-standard.md)
   (`pnpm check:patterns` enforces its bans). Feature code never imports route files.
 - **Reads** go through `useLiveQuery` / `useServerResource`; no module-level caches
   or `useEffect` + `api.get`, and a failed read is never an empty list.

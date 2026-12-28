@@ -1,7 +1,7 @@
 # Mobile help desk (H61-H67)
 
-API contract: [`help-desk-contract.md`](../help-desk-contract.md); behavior:
-[`help-desk.md`](../help-desk.md). Every value shown is read from the API;
+API contract: [`features/help-desk-api.md`](../features/help-desk-api.md); behavior:
+[`help-desk.md`](../features/help-desk.md). Every value shown is read from the API;
 nothing is derived locally except form validation (`lib/help-desk.ts`).
 
 ## Entry and navigation

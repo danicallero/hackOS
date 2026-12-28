@@ -65,7 +65,7 @@ for (const file of tracked.filter((f) => f.endsWith(".md") && !unchecked.test(f)
 }
 
 // Every table and view has a row in the database page, and no row outlives its table.
-const databasePage = "docs/database-schema.md";
+const databasePage = "docs/api/database-schema.md";
 const schemaFile = "apps/api/db/schema.dbml";
 const inSchema = new Set(
   [...readFileSync(schemaFile, "utf8").matchAll(/^Table "?(\w+)"?/gm)].map(([, name]) => name),

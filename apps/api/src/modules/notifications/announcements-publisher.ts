@@ -8,7 +8,7 @@ import type { Announcement } from "./announcements-service.js";
 import { fanOutAnnouncements } from "./announcements-service.js";
 
 /**
- * H50, plan/07 §5.3: publish_at may be in the future at create time, so this job fans out rows that
+ * H50, docs/product/rules.md §5.3: publish_at may be in the future at create time, so this job fans out rows that
  * just became visible. FOR UPDATE SKIP LOCKED prevents double sends across workers.
  */
 

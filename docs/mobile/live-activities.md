@@ -6,15 +6,15 @@ scannable activity (H25/H26); a schedule item organizers opted in for its
 audience (H59); the submission deadline (H19/H20); and the accreditation desk
 during the arrival rush (H22/H24). The API computes every state, sends background
 updates (APNs ActivityKit pushes on iOS, data-only Expo pushes on Android) and
-documents the contract in [`live-activities.md`](../live-activities.md); the
+documents the contract in [`live-activities.md`](../features/live-activities.md); the
 app renders the pre-localized props of `@hackos/shared/live-activities`.
 
 At an upcoming staff or attendee activity's start the widget switches to its
 live layout by itself: the state's `staleDate` is the start, and the layouts read
-`environment.isStale` as live. See [live-activities.md](../live-activities.md)
+`environment.isStale` as live. See [live-activities.md](../features/live-activities.md)
 (`stale-date`).
 
-Server contract: [`live-activities.md`](../live-activities.md). Android poster: [live-updates](./live-updates-android.md).
+Server contract: [`live-activities.md`](../features/live-activities.md). Android poster: [live-updates](./live-updates-android.md).
 
 ## iOS surfaces
 

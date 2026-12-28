@@ -81,7 +81,7 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
 };
 export const SHARE_SCALE = 2;
 
-/** The Wallet pass palette (docs/design-web.md § Edition standard). A canvas cannot resolve `var()`. */
+/** The Wallet pass palette (docs/design/web.md § Edition standard). A canvas cannot resolve `var()`. */
 const token = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const MONO_FONT = `ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
@@ -521,7 +521,7 @@ function drawSeagull(ctx: Ctx, o: DrawCardOptions, passW: number, height: number
 /**
  * Story keeps the top ~250 px and bottom ~340 px free of content (the bands Instagram overlays);
  * portrait and square keep a margin against the 3:4 profile-grid crop
- * (docs/onboarding-social-sharing.md).
+ * (docs/web/onboarding-social-sharing.md).
  */
 const STACK_LAYOUT = {
   portrait: {
@@ -1033,7 +1033,7 @@ export function SocialSharing({
     <figure
       className={cn(
         "w-full overflow-hidden rounded-frame border",
-        // docs/ui-standard.md §1: nothing is centred; only the guided step's column centres its pass.
+        // docs/design/ui-standard.md §1: nothing is centred; only the guided step's column centres its pass.
         guided && "mx-auto",
         format === "square" && "max-w-sm",
         format === "portrait" && "max-w-xs",

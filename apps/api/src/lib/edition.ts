@@ -11,7 +11,7 @@ import {
 import { getRequestContext } from "../runtime/request-context.js";
 
 /**
- * Multi-edition request scope (docs/multi-edition-plan.md, H8).
+ * Multi-edition request scope (docs/features/editions.md, H8).
  *
  * The viewed edition travels per request as `X-Edition: <event_key>`; without
  * it the API acts on the current edition (`editions.is_current`). Only an

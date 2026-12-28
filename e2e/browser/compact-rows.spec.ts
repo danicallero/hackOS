@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// docs/ui-standard.md §2: on a phone the content starts as high as it can (H55).
+// docs/design/ui-standard.md §2: on a phone the content starts as high as it can (H55).
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

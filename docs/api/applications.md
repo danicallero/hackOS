@@ -1,6 +1,6 @@
 # API: applications and form libraries
 
-Part of the [API reference](../api-reference.md).
+Part of the [API reference](README.md).
 
 ## applications (H11–H15, H27)
 
@@ -123,7 +123,7 @@ Reviewers can find one person's two applications (same DNI, similar names or
 emails), dismiss the pair or propose a merge the applicant answers from an
 emailed link, keeping one account and deleting the other (or, when one is
 already accepted, confirms deleting the other account); see
-[`duplicate-applications.md`](../duplicate-applications.md).
+[`duplicate-applications.md`](../features/duplicate-applications.md).
 
 Acceptance email links carry their bearer token in a URL fragment so the web
 server, referrer and request logs do not receive it. Landing pages do not act on
@@ -216,9 +216,9 @@ labels entries with no captured details explicitly. Response links resolve the
 form into a permitted review/decision workspace and retain the selected response
 in the URL, independent of table filters.
 
-The global writer/read policy, actor selection, request correlation, action catalog and autosave boundaries are defined in [Audit trail](../audit-trail.md).
+The global writer/read policy, actor selection, request correlation, action catalog and autosave boundaries are defined in [Audit trail](audit-trail.md).
 
 ## form-libraries
 
 Question-owned catalogs (universities, degrees, categories) with
-participant proposals and `users:write` curation. Full detail: [`form-libraries.md`](../form-libraries.md).
+participant proposals and `users:write` curation. Full detail: [`form-libraries.md`](../features/form-libraries.md).

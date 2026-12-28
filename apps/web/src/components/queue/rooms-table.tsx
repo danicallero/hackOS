@@ -1,6 +1,6 @@
 "use client";
 
-// H29, H46. docs/ui-standard.md §3: nothing is edited in a row.
+// H29, H46. docs/design/ui-standard.md §3: nothing is edited in a row.
 
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";

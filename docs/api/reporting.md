@@ -1,6 +1,6 @@
 # API: exports, statistics, certificates and telemetry
 
-Part of the [API reference](../api-reference.md).
+Part of the [API reference](README.md).
 
 ## exports (H54, H56)
 
@@ -61,7 +61,7 @@ search reveals matching fields and group selection affects only those matches.
 ## statistics (H27)
 
 Generic dashboard scopes, server-side aggregation, panel ACLs and safe exports.
-Full detail, including the application dashboard: [`statistics-dashboard.md`](../statistics-dashboard.md).
+Full detail, including the application dashboard: [`statistics-dashboard.md`](../features/statistics-dashboard.md).
 
 The generic dashboard boundary is `GET /api/statistics/scopes` followed by
 `POST /api/statistics/query`. Scopes are explicit `application:<id>` and
@@ -112,7 +112,7 @@ panel authorization is never delegated to them.
 ## certificates (#1083)
 
 Attendance certificates issued by the organization and verifiable by public
-code. Full detail: [`certificates.md`](../certificates.md).
+code. Full detail: [`certificates.md`](../features/certificates.md).
 
 **Certificate lists (H53).** `GET /api/certificates/participants` and `/issued` filter (`q`, `status`, `universityId`/`guestsOnly`) and sort (`sort`, `dir`) on the server; with `limit` the participants roster also returns `total`, per-status `counts` and the `universities` list. Without `limit` the response is unchanged.
 

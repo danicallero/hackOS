@@ -388,7 +388,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (req) => createMyProject(req.userId as number, req.body),
   );
 
-  // H19/H20: supersedes H20's literal read-only text while the H19 policy is on (docs/projects.md).
+  // H19/H20: supersedes H20's literal read-only text while the H19 policy is on (docs/features/projects.md).
   // "Admitted participant" is checked only on create, invite and invite accept.
 
   r.patch(

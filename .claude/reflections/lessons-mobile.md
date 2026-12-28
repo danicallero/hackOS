@@ -335,7 +335,7 @@ The wanted edge is the soft fading `TopEdgeBlur`. A solid band, a native bar's
 hard-edged material or a clipped fixed header were each rejected.
 
 ### Action
-Follow `docs/design-mobile.md` "iOS blur is one soft edge": adjust the blur's
+Follow `docs/design/mobile.md` "iOS blur is one soft edge": adjust the blur's
 height, keep the technique.
 
 ### Validation

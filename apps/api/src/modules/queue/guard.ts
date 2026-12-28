@@ -5,7 +5,7 @@ import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
  * H30 invariant: never call a team if any member is already `called`, `in_room` or
  * `presenting` in any room, including through another entry of the same repo.
  *
- * plan/07 §2: locking the candidate entry is not enough, since two rooms calling two repos
+ * docs/product/rules.md §2: locking the candidate entry is not enough, since two rooms calling two repos
  * that share a member would both pass under read committed. Advisory locks on every member
  * id (ascending, so acquisition order is deadlock-free) serialize the check.
  *

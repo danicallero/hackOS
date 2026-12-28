@@ -7,7 +7,7 @@ import { resumeDuplicateRemovals } from "./duplicates.js";
 import { expireDueConfirmations } from "./service.js";
 
 /**
- * Spot-confirmation expirer (plan/07 §5.2, H15).
+ * Spot-confirmation expirer (docs/product/rules.md §5.2, H15).
  *
  * The same sweep mails the H15 confirmation reminders, resumes duplicate-account removals (H13, H54),
  * drops long-expired scoped wallet tokens (issue #369), which the confirm governed by this window

@@ -16,7 +16,7 @@ export function PageLayout({
         className={cn(
           "w-full min-w-0 space-y-(--space-within-section)",
           width !== "workspace" && "max-w-(--page-width-content)",
-          // docs/ui-standard.md §1: reading text keeps the canvas's left edge; trailing padding
+          // docs/design/ui-standard.md §1: reading text keeps the canvas's left edge; trailing padding
           // narrows the column.
           width === "reading" &&
             "pe-[max(0px,min(100%,var(--page-width-content))_-_var(--page-width-reading))]",

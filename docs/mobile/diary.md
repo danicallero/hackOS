@@ -1,6 +1,6 @@
 # Mobile event diary and company tags (#935)
 
-Server behavior: [`diary.md`](../diary.md).
+Server behavior: [`diary.md`](../features/diary.md).
 
 ## Event diary (#935)
 
@@ -11,7 +11,7 @@ starts with a scan, a tag link or another overlay postpones it to the next visit
 `components/diary-screen.tsx`, routed as `app/(tabs)/diary/index.tsx` (its own
 `Stack`, like Schedule, so the screen can drive a native header) when the tab
 is direct and `app/(tabs)/others/diary.tsx` inside Others (`diary` is an
-`OVERFLOW_TAB_KEYS` entry; see `docs/navigation.md` for placement). One
+`OVERFLOW_TAB_KEYS` entry; see `docs/design/navigation.md` for placement). One
 segmented control splits it into **People** | **Companies**. There is no
 directory to browse: people get into the diary only by a badge scan. The
 `?view=people` / `?view=companies` route parameter opens a segment directly.
@@ -171,7 +171,7 @@ scans retain the company album/highlight flow. A private profile is never saved
 or revealed just because its badge also identifies a public stand.
 
 Company tags are what attendees scan to collect a company in their Diary
-([`diary.md`](../diary.md#company-tags)): NFC tags or wristbands linked by
+([`diary.md`](../features/diary.md#company-tags)): NFC tags or wristbands linked by
 serial number, and printed QR codes. Staff with `sponsors:manage`
 (`canManageStands` in `lib/tabs.ts`, the same gate as the web Company tags
 page) open Account → Staff → Company tags (`components/stands-screen.tsx`,

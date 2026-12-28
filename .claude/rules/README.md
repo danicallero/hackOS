@@ -7,9 +7,9 @@ Most rules in this repo already have a canonical home and don't belong here:
 
 - Coding conventions, permission model, audit/idempotency/concurrency
   requirements → `CLAUDE.md`
-- Functional behavior and hard invariants → `plan/historias-hackos.md`,
-  `plan/07-datos-relevantes-ers.md`
-- Architecture and design system → `docs/DESIGN.md`, `docs/architecture.md`,
+- Functional behavior and hard invariants → `docs/product/user-stories.md`,
+  `docs/product/rules.md`
+- Architecture and design system → `docs/design/README.md`, `docs/architecture.md`,
   the rest of `docs/`
 
 Only add a file here for a policy that is real (promoted from a repeated,

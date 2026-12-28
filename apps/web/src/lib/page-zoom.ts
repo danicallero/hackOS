@@ -9,7 +9,7 @@ export function pageZoomInverse(layoutWidth: number, windowWidth: number): numbe
 }
 
 /**
- * docs/ui-standard.md §2: iOS judges a field by the size it is drawn at. With Safari's page zoom at
+ * docs/design/ui-standard.md §2: iOS judges a field by the size it is drawn at. With Safari's page zoom at
  * 75 %, 16 px are drawn at 12, so focusing the field zooms the page in. `--font-size-touch-field`
  * grows by this factor.
  */

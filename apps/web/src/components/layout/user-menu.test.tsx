@@ -195,7 +195,7 @@ describe("UserMenu edition selector", () => {
   });
 });
 
-describe("UserMenu identity tooltip (docs/ui-standard.md §3)", () => {
+describe("UserMenu identity tooltip (docs/design/ui-standard.md §3)", () => {
   const widths = (scrollWidth: number) => {
     vi.stubGlobal(
       "ResizeObserver",

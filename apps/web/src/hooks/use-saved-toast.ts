@@ -8,7 +8,7 @@ import { toast } from "@/lib/toast";
 let latestSingle: string | undefined;
 
 /**
- * docs/ui-standard.md §4: confirms a value saved in place and offers its Undo. `single` replaces
+ * docs/design/ui-standard.md §4: confirms a value saved in place and offers its Undo. `single` replaces
  * the previous confirmation, so filling a table cell by cell never stacks them.
  */
 export function useSavedToast({ single = false }: { single?: boolean } = {}) {

@@ -1,12 +1,12 @@
 # Mobile UI building blocks
 
-Shared primitives and behaviors. Design rules: [`design-mobile.md`](../design-mobile.md).
+Shared primitives and behaviors. Design rules: [`design/mobile.md`](../design/mobile.md).
 
 ## Design system and errors
 
 Tokens (`theme/`: `colors`, `space`, `radius`, `type`, `motion`, `pressed`) and
 the primitives `AppText` and `PressableFeedback` are specified in
-[`design-mobile.md`](../design-mobile.md). Remaining screens move over to them as they are touched, guarded by `pnpm check:mobile-tokens` (H55, H59).
+[`design/mobile.md`](../design/mobile.md). Remaining screens move over to them as they are touched, guarded by `pnpm check:mobile-tokens` (H55, H59).
 All screen text sizes use `type.*` tokens, including conditional sizes;
 bold text stops at 700 (#1165). The token guard has a zero font-size budget
 and rejects 800/900 weights. Proportional avatar initials remain geometry-derived.

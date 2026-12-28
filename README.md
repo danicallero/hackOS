@@ -195,7 +195,7 @@ pnpm --filter @hackos/api seed:mock
 ```
 
 These accounts have no password, so sign in with the administrator you created
-above. [`docs/ui-testing.md`](docs/ui-testing.md#demo-data-for-local-screenshots)
+above. [`docs/testing/ui-testing.md`](docs/testing/ui-testing.md#demo-data-for-local-screenshots)
 explains what each command creates.
 
 ### Start the mobile app
@@ -217,7 +217,7 @@ on where the app runs:
 | Physical phone, same network | `http://<your computer's IP>:3000` |
 
 Camera, NFC, push notifications and Wallet need a development build, not Expo
-Go. [`docs/mobile-dev-setup.md`](docs/mobile-dev-setup.md) covers that setup.
+Go. [`docs/mobile/dev-setup.md`](docs/mobile/dev-setup.md) covers that setup.
 
 ### If something fails
 
@@ -240,8 +240,7 @@ apps/render/       campaign images and videos
 packages/shared/   what the API, web and mobile share
 e2e/               browser and device tests
 deploy/            Docker Compose runtime and operations guide
-docs/              how the code works, one document per topic
-plan/              what the product must do: user stories and invariants
+docs/              what the product must do and how the code does it, by topic
 ```
 
 ### Commands
@@ -283,8 +282,8 @@ pnpm test:ui:native                                        # Detox, on a simulat
 ```
 
 API tests use real Postgres, Valkey, MinIO and Mailpit, with separate databases
-for the tests. [`docs/testing.md`](docs/testing.md) describes every suite, and
-[`docs/big-event-readiness.md`](docs/big-event-readiness.md) the load tests.
+for the tests. [`docs/testing/README.md`](docs/testing/README.md) describes every suite, and
+[`docs/operations/big-event-readiness.md`](docs/operations/big-event-readiness.md) the load tests.
 
 ### Contributing
 
@@ -295,7 +294,7 @@ for the tests. [`docs/testing.md`](docs/testing.md) describes every suite, and
 3. Name the user story (`H29`) or the issue (`#934`) in commits and pull
    requests.
 4. Update the tests and the documentation in the same change. If a screen
-   changes, add [screenshots](docs/ui-testing.md#screenshots-on-ui-prs).
+   changes, add [screenshots](docs/testing/ui-testing.md#screenshots-on-ui-prs).
 5. Mark the pull request as ready to run the full test suite.
 
 A pre-commit hook formats the staged files and checks the copy. If the commit
@@ -317,9 +316,9 @@ goes back to the previous one.
 
 - [`deploy/README.md`](deploy/README.md): installation, secrets, backups,
   rollback and incidents (in Spanish).
-- [`docs/env-vars.md`](docs/env-vars.md): every variable of each service (in
+- [`docs/operations/env-vars.md`](docs/operations/env-vars.md): every variable of each service (in
   Spanish).
-- [`docs/mobile-release.md`](docs/mobile-release.md): building and publishing
+- [`docs/mobile/release.md`](docs/mobile/release.md): building and publishing
   the mobile app.
 
 ## Documentation
@@ -327,14 +326,14 @@ goes back to the previous one.
 | To | Read |
 |---|---|
 | Find the document for any topic | [`docs/README.md`](docs/README.md) |
-| Know what the product must do | [`plan/historias-hackos.md`](plan/historias-hackos.md), user stories H1 to H75 (in Spanish) |
-| Know the rules that can never break | [`plan/07-datos-relevantes-ers.md`](plan/07-datos-relevantes-ers.md) |
+| Know what the product must do | [`docs/product/user-stories.md`](docs/product/user-stories.md), user stories H1 to H75 |
+| Know the rules that can never break | [`docs/product/rules.md`](docs/product/rules.md) |
 | Understand the system | [`docs/architecture.md`](docs/architecture.md) |
-| Find what each API module does | [`docs/api-reference.md`](docs/api-reference.md) |
+| Find what each API module does | [`docs/api/README.md`](docs/api/README.md) |
 | See every API route | `/documentation` on a running API |
-| Know where something is stored | [`docs/database-schema.md`](docs/database-schema.md) |
-| Design or change a screen | [Design system](https://os.hackudc.com/design-system) and [`docs/DESIGN.md`](docs/DESIGN.md) |
-| Work on the web or the mobile app | [`apps/web/README.md`](apps/web/README.md) and [`docs/mobile.md`](docs/mobile.md) |
+| Know where something is stored | [`docs/api/database-schema.md`](docs/api/database-schema.md) |
+| Design or change a screen | [Design system](https://os.hackudc.com/design-system) and [`docs/design/README.md`](docs/design/README.md) |
+| Work on the web or the mobile app | [`apps/web/README.md`](apps/web/README.md) and [`docs/mobile/README.md`](docs/mobile/README.md) |
 
 If two documents disagree, the user stories win.
 

@@ -1,6 +1,6 @@
 # API: errors
 
-Part of the [API reference](../api-reference.md).
+Part of the [API reference](README.md).
 
 ## Errors
 
@@ -69,7 +69,7 @@ code when there is no reason.
 | `schedule_item_not_found` | 404 | Schedule item does not exist |
 | `project_window_closed` | 403 | Projects are created, joined, edited, submitted and withdrawn only inside their window (H16, H19, H20) |
 | `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
-| `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
+| `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`features/help-desk-api.md`](../features/help-desk-api.md) |
 
 Application response validation (`400`, "Response fails template validation")
 returns `details.fieldReasons` (field key → `FIELD_ERROR_REASONS` value such as

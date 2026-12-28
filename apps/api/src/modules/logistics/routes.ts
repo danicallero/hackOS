@@ -151,7 +151,7 @@ function actor(userId: number | null): number {
 /** H8, H22: scanner mutations are replayed by offline-first apps, hence `idempotencyGuard`. */
 export function registerLogisticsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
-  // #538: keyed per staff user because venue devices share an IP (docs/rate-limiting.md).
+  // #538: keyed per staff user because venue devices share an IP (docs/api/rate-limiting.md).
   const scanRateLimit = rateLimitGuard(
     "scan",
     { windowSeconds: config.RATE_LIMIT_SCAN_WINDOW_SECONDS, max: config.RATE_LIMIT_SCAN_MAX },
@@ -228,7 +228,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Synchronize native scanner data",
         description:
-          "Returns the lightweight people, current/revoked badge, activity, and scan-count snapshot used by offline native scanners. Person cards include an authenticated photo URL whenever the person has an account photo, whether or not their public profile shares it. A successful response replaces the local snapshot; queued mutations remain separate and replay with idempotency keys. Anonymized accounts (H54) are excluded from `people`. Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Returns the lightweight people, current/revoked badge, activity, and scan-count snapshot used by offline native scanners. Person cards include an authenticated photo URL whenever the person has an account photo, whether or not their public profile shares it. A successful response replaces the local snapshot; queued mutations remain separate and replay with idempotency keys. Anonymized accounts (H54) are excluded from `people`. Rate limited per staff user (#538, docs/api/rate-limiting.md).",
         response: { 200: scannerSnapshotResponse },
       },
     },
@@ -332,7 +332,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: lookupBody,
         description:
-          "Resolve an entrance-ticket QR token to the full person card staff needs to accredit (H22): identity fields (name, DNI, email, shirt size), intolerances, notes, confirmed-spot history, current badge if already accredited, and hasEventAccess (H43) — whether this ticket's owner currently holds real role-derived event access; false means the historical ticket token still exists (permanent, plan/07 invariant 7) but check-in will be refused. Read-only.",
+          "Resolve an entrance-ticket QR token to the full person card staff needs to accredit (H22): identity fields (name, DNI, email, shirt size), intolerances, notes, confirmed-spot history, current badge if already accredited, and hasEventAccess (H43) — whether this ticket's owner currently holds real role-derived event access; false means the historical ticket token still exists (permanent, docs/product/rules.md invariant 7) but check-in will be refused. Read-only.",
       },
     },
     async (req) => lookupByTicket(req.body.ticketToken, actor(req.userId)),
@@ -360,7 +360,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: checkInBody,
         description:
-          "Assign a badge to the ticket's owner and log the check-in (H22). Idempotency-key replays are safe; 409 if the badge belongs to someone else, the badge id is actually a ticket token, or the person is already accredited (use /api/accreditation/rotate to replace a badge); 403 if the ticket's owner no longer holds event access (H43) — the tickets row is permanent, so a stale/captured QR does not itself expire, but check-in still checks live event access. Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Assign a badge to the ticket's owner and log the check-in (H22). Idempotency-key replays are safe; 409 if the badge belongs to someone else, the badge id is actually a ticket token, or the person is already accredited (use /api/accreditation/rotate to replace a badge); 403 if the ticket's owner no longer holds event access (H43) — the tickets row is permanent, so a stale/captured QR does not itself expire, but check-in still checks live event access. Rate limited per staff user (#538, docs/api/rate-limiting.md).",
       },
     },
     async (req) =>
@@ -380,7 +380,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: checkInUserBody,
         description:
-          "Same as /api/accreditation/check-in but keyed by user id instead of ticket token (H22). For an unassigned person, attendeeRole atomically creates the participant/mentor relationship and ticket before badge assignment. 403 if the person still has no event access after that (H43). Rate limited per staff user (#538, docs/rate-limiting.md). Offline replays send assignedAt (when the operator assigned the badge; never in the future, never before the previous assignment, at most 72 h old, else 400): it becomes the badge assignment boundary so scans taken with the badge meanwhile are not rejected as predating it (H54).",
+          "Same as /api/accreditation/check-in but keyed by user id instead of ticket token (H22). For an unassigned person, attendeeRole atomically creates the participant/mentor relationship and ticket before badge assignment. 403 if the person still has no event access after that (H43). Rate limited per staff user (#538, docs/api/rate-limiting.md). Offline replays send assignedAt (when the operator assigned the badge; never in the future, never before the previous assignment, at most 72 h old, else 400): it becomes the badge assignment boundary so scans taken with the badge meanwhile are not rejected as predating it (H54).",
       },
     },
     async (req) =>
@@ -403,7 +403,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: rotateBody,
         description:
-          "Replace someone's badge (H23): identify the person by userId (preferred) or by their current badge id. The old badge is revoked everywhere, wallet badge passes are voided, and the change is audited with the given reason. 409 if the new badge is already assigned or is actually a ticket token, or if currentBadgeId is given and is no longer that person's badge. Rate limited per staff user (#538, docs/rate-limiting.md). Accepts the same bounded assignedAt as check-in for offline replays (H54).",
+          "Replace someone's badge (H23): identify the person by userId (preferred) or by their current badge id. The old badge is revoked everywhere, wallet badge passes are voided, and the change is audited with the given reason. 409 if the new badge is already assigned or is actually a ticket token, or if currentBadgeId is given and is no longer that person's badge. Rate limited per staff user (#538, docs/api/rate-limiting.md). Accepts the same bounded assignedAt as check-in for offline replays (H54).",
       },
     },
     async (req) =>
@@ -424,7 +424,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: removeBadgeBody,
         description:
-          "Remove someone's badge assignment. Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Remove someone's badge assignment. Rate limited per staff user (#538, docs/api/rate-limiting.md).",
       },
     },
     async (req) => removeBadge(actor(req.userId), req.body),
@@ -450,7 +450,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: presenceScanBody,
         description:
-          "Log a door in/out scan (H24). With expectedUserId, a badge that ended up with another person answers 409 badge_owner_mismatch and records nothing. Rate limited per staff user (#538, docs/rate-limiting.md).",
+          "Log a door in/out scan (H24). With expectedUserId, a badge that ended up with another person answers 409 badge_owner_mismatch and records nothing. Rate limited per staff user (#538, docs/api/rate-limiting.md).",
       },
     },
     async (req) =>

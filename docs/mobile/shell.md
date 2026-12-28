@@ -1,13 +1,13 @@
 # Mobile navigation and tab bar
 
-Tabs, overflow, back behavior and the tab bar itself. Workspace and tab mapping across surfaces: [`navigation.md`](../navigation.md).
+Tabs, overflow, back behavior and the tab bar itself. Workspace and tab mapping across surfaces: [`navigation.md`](../design/navigation.md).
 
 ## Navigation & tabs
 
 Every tab route stays registered for every account, so each hidden tab stack checks its own capability: Scanner requires an accreditation, presence or activity scan capability (including the wildcard), Queue operations `queue:operate`/`queue:admin`, and Help desk any help desk capability. Unauthorized entry redirects to Schedule before mounting the stack, including gesture navigation and deep links (H8, H22, H55). The `(tabs)` layout sets `initialRouteName: "schedule"`, so a tab-level back (the dock swipe, `safeBack` at a tab root, Android back) returns to Schedule; without it Expo Router orders routes by name length and the hidden `scan` route comes first.
 
 The reusable component contract is documented in
-[`docs/router-tabs.md`](../router-tabs.md). This section documents only the
+[`docs/mobile/router-tabs.md`](router-tabs.md). This section documents only the
 hackOS adapter: capability policy, localized destinations, and the native
 `Others` menu. Keeping those concerns separate is what lets the tab shell be
 distributed to other Expo Router apps without importing hackOS code.
@@ -17,7 +17,7 @@ distributed to other Expo Router apps without importing hackOS code.
 `lib/tabs.ts` (`primaryTabs`/`overflowTabs`) — pure functions mapping
 `me.capabilities` (including `queue:status`) and `me.hasQueueItems` to the
 custom tab bar;
-see `docs/navigation.md` for the
+see `docs/design/navigation.md` for the
 full model. Every platform uses `components/opaque-router-tabs.tsx` through
 the reusable `components/router-tabs.tsx` shell: iOS 26+ renders Liquid
 Glass surfaces, Android 12+ blurs the page behind the same geometry, and
@@ -174,7 +174,7 @@ hand-rolled card matching that look on Android — see `navigation.md`). On the 
 The tab shell
 publishes `useRouterTabBarInsets()` from `lib/router-tabs-inset.ts` (the
 reusable shell contract is documented in
-[`router-tabs.md`](../router-tabs.md)):
+[`router-tabs.md`](router-tabs.md)):
 `contentBottomInset` is the reusable safe clearance for scroll endings and
 `tabBarHeight`/`tabBarBottomPadding` can position floating controls above the
 bar. Scroll views that retain iOS automatic inset adjustment use

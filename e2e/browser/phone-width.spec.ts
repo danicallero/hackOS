@@ -1,7 +1,7 @@
 import { auditFixture } from "./audit-fixture";
 import { expect, test } from "./fixtures";
 
-// #2083 (H55), docs/ui-standard.md §2: a page is as wide as the phone, whatever is focused in it.
+// #2083 (H55), docs/design/ui-standard.md §2: a page is as wide as the phone, whatever is focused in it.
 test.skip(({ browserName }) => browserName === "firefox", "Firefox does not emulate a phone");
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 760 } });
 

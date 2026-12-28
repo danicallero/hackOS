@@ -87,12 +87,12 @@ decision and applies at once: turning it on first asks for confirmation with the
 (#934, #935), turning it off never asks, and a failure puts it back. Onboarding never opens this screen: it asks
 one question per page with the same pieces (see "Onboarding journey").
 
-The card keeps its layout and is edited in place, with no visible labels: headline, where-to-find-you and bio ([`design-mobile.md`](../design-mobile.md), "Fields without a
+The card keeps its layout and is edited in place, with no visible labels: headline, where-to-find-you and bio ([`design/mobile.md`](../design/mobile.md), "Fields without a
 label"), the account photo through
 `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
 stored by the upload itself (`?showOnProfile=true`), while the other edits stay
 a draft and Save waits for the upload; the Account avatar never changes it
-([`directory.md`](../directory.md)). Small eyes (`VisibilityToggle`, a `switch` role) sit on
+([`directory.md`](../features/public-profile.md)). Small eyes (`VisibilityToggle`, a `switch` role) sit on
 the name (full surname), the photo, the project and challenges rows and the CV
 tile; open is a filled circle, closed (`eye.slash`) a hollow one that means
 scanners do not get it, and the label reads the field and its state ("Project,

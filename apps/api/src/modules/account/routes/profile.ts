@@ -609,7 +609,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     async (req) => {
       const userId = req.userId as number;
       // Repeatable read is set by BEGIN because the edition scope runs a statement first
-      // (docs/multi-edition-plan.md).
+      // (docs/features/editions.md).
       const profile = await withTransaction(
         async (client) => {
           const row = await fetchUser(client, userId, true);

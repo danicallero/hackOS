@@ -1,6 +1,6 @@
 import type { FormSection, TemplateField } from "./schemas.js";
 
-/** Applications domain (H11-H15, H27, H56; state machine plan/07 §3, expirer §5.2). */
+/** Applications domain (H11-H15, H27, H56; state machine docs/product/rules.md §3, expirer §5.2). */
 
 export interface ApplicationRow {
   id: number;

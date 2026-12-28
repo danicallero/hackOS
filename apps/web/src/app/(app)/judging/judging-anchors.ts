@@ -1,4 +1,4 @@
-/** H29-H39: rename an anchor only together with its consumers (docs/judging-demo.md). */
+/** H29-H39: rename an anchor only together with its consumers (docs/features/judging-demo.md). */
 export const JUDGING_ANCHORS = {
   room: "room",
   stats: "stats",

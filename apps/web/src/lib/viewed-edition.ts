@@ -1,7 +1,7 @@
 import { invalidateAllServerState } from "./server-state";
 
 /**
- * `null` is the current edition and sends no `X-Edition` header (docs/multi-edition-plan.md).
+ * `null` is the current edition and sends no `X-Edition` header (docs/features/editions.md).
  * The session cookie lets server-rendered pages forward the same choice; sign-in and sign-out reset it.
  */
 export const VIEWED_EDITION_COOKIE = "hackos-edition";

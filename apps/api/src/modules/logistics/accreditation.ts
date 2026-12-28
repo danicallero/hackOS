@@ -261,7 +261,7 @@ export async function checkInUser(
       });
     }
 
-    // The `tickets` row is permanent (plan/07 invariant 7), so a captured QR never expires: the
+    // The `tickets` row is permanent (docs/product/rules.md invariant 7), so a captured QR never expires: the
     // door is gated on current event access (H43).
     if (!(await hasEventAccess(client, input.userId))) {
       throw new ForbiddenError("This ticket's owner no longer has event access", {

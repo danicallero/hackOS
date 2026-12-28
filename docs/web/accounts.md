@@ -23,7 +23,7 @@ is confirmed (H15), is the onboarding journey below.
 ## Onboarding journey
 
 `/onboarding` is the resumable, never-blocking onboarding flow; see
-[`docs/onboarding-web.md`](../onboarding-web.md). The server resolves
+[`docs/web/onboarding.md`](onboarding.md). The server resolves
 steps and allowed decisions; web components receive `StepProps` and persist
 answers through `lib/onboarding.ts`. Steps reuse:
 `components/profile/personal-details.tsx` (`part` and `onSaved`),
@@ -70,5 +70,5 @@ fed by the API's `profile`. Helpers edit it in My profile → Mentoring
 profile: sponsor challenge limit, categories, day-by-day availability); Request help is the header action of every help desk
 page (`RequestHelpAction`); the
 old `/help-desk/profile` route redirects there and stays reachable for accepted
-mentors before confirmation. See [web help desk](../help-desk-web.md)
+mentors before confirmation. See [web help desk](help-desk.md)
 for routes, authorization, save ownership and validation.

@@ -3,7 +3,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
 /**
- * The button at the end of a field (docs/ui-standard.md §2). Its wash keeps the same gap to the
+ * The button at the end of a field (docs/design/ui-standard.md §2). Its wash keeps the same gap to the
  * field on three sides and a corner concentric with it. The field needs `pr-10` and a `relative`
  * parent of its own height.
  */

@@ -13,7 +13,7 @@ interface SegmentedOption<V extends string> {
 }
 
 /**
- * docs/ui-standard.md §3: changes how data is shown, never which data. Native radios give arrow
+ * docs/design/ui-standard.md §3: changes how data is shown, never which data. Native radios give arrow
  * keys, Tab stops and announcements, with no panels for `aria-controls` to dangle on.
  */
 export function SegmentedControl<V extends string>({

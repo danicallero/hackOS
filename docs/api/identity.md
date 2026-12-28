@@ -1,6 +1,6 @@
 # API: identity, editions, onboarding, directory, diary
 
-Part of the [API reference](../api-reference.md).
+Part of the [API reference](README.md).
 
 ## identity (H1–H10)
 
@@ -74,7 +74,7 @@ reconcile wallet passes and retain the historical ticket row.
 `/api/me` also returns `eventTimezone` (H45/H47), the event's IANA timezone,
 readable by any signed-in account (`GET /api/event` needs `event:manage`). Web
 and mobile show and accept every date and time as that zone's wall clock, never
-the device's; see [Event time](../DESIGN.md#event-time).
+the device's; see [Event time](../design/README.md#event-time).
 
 `/api/me` also returns `pendingProfileTasks` (#933): `dietary` until an
 event-access account gives an explicit dietary answer (its own `PATCH /api/me`
@@ -85,7 +85,7 @@ count; never once dietary data is locked, H7: after an accepted application
 it takes one first answer, then only staff change it, and `/api/me` reports
 `dietaryLocked`), and
 `meal_plan` while a sponsor representative has an open offered
-meal without an answer. The meal plan is a facade over per-activity RSVPs ([`catering-rsvp.md`](../catering-rsvp.md)): eligible attendees (never registered participants) read and replace it through `GET`/`PUT
+meal without an answer. The meal plan is a facade over per-activity RSVPs ([`catering-rsvp.md`](../features/catering-rsvp.md)): eligible attendees (never registered participants) read and replace it through `GET`/`PUT
 /api/me/meal-plan`; a meal is offered when its activity kind has meal semantics,
 its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `editions.meal_plan_cutoff_hours`
 (24 by default, set through `PUT /api/event` `mealPlanCutoffHours`) before it
@@ -95,10 +95,10 @@ was loaded, and locked meals that were never answered. Staff read a person's pla
 /api/users/:id/meal-plan` (`meal-plans:manage`, same rules but partial: meals left out stay
 unanswered and the sponsor's `confirmedAt` is not set; always audited as
 `meal_plan.updated`); logistics reads aggregate headcounts and the catering
-CSV under `/api/logistics/meal-plans` (see `docs/statistics-dashboard.md`). The
+CSV under `/api/logistics/meal-plans` (see `docs/features/statistics-dashboard.md`). The
 staff profile response includes `isSponsorRep`, whether the person represents a
 company. The web person record shows every RSVP under one section
-([`catering-rsvp.md`](../catering-rsvp.md#on-the-person-record)).
+([`catering-rsvp.md`](../features/catering-rsvp.md#on-the-person-record)).
 
 On the web, the `(app)` layout shows a dismissable dialog with one step per
 pending task ("Later" hides it for the browser session via `sessionStorage`),
@@ -122,11 +122,11 @@ generated route ledger records the resulting boundary.
 
 ## editions (multi-edition · H8, H53)
 
-The edition catalog and lifecycle: `GET /api/me/editions` (editions the caller may view; clients show a selector only when there is more than one), `GET/POST /api/editions`, `PATCH /api/editions/:eventKey` and `POST /api/editions/:eventKey/activate|close|reopen` (event:manage, audited, idempotent). `DELETE /api/editions/:eventKey` removes a non-current edition with no data, along with its settings and role removals; `GET /api/editions` marks those `deletable`. Closing stops submissions (drafts become `not_submitted`), cancels pending queue entries and open/claimed help requests, ends judging sessions and help windows, and notifies nobody. See [multi-edition plan](../multi-edition-plan.md) and [Edition scope](access.md#edition-scope-multi-edition).
+The edition catalog and lifecycle: `GET /api/me/editions` (editions the caller may view; clients show a selector only when there is more than one), `GET/POST /api/editions`, `PATCH /api/editions/:eventKey` and `POST /api/editions/:eventKey/activate|close|reopen` (event:manage, audited, idempotent). `DELETE /api/editions/:eventKey` removes a non-current edition with no data, along with its settings and role removals; `GET /api/editions` marks those `deletable`. Closing stops submissions (drafts become `not_submitted`), cancels pending queue entries and open/claimed help requests, ends judging sessions and help windows, and notifies nobody. See [multi-edition plan](../features/editions.md) and [Edition scope](access.md#edition-scope-multi-edition).
 
 ## onboarding (HackUDC 2027 onboarding)
 
-Resolves current-edition participant steps from attendance and profile facts, and persists idempotent decisions. See [onboarding](../onboarding.md).
+Resolves current-edition participant steps from attendance and profile facts, and persists idempotent decisions. See [onboarding](../features/onboarding.md).
 
 ## directory (#934)
 
@@ -136,7 +136,7 @@ caller saved in their diary (there is no listing), and `users:write`
 moderation. The account photo (`/api/me/photo`, staff edits through
 `POST`/`DELETE /api/users/:id/photo`, read through `GET /api/users/:id/photo`)
 lives in identity but follows the profile's photo switch. Full detail:
-[`directory.md`](../directory.md).
+[`directory.md`](../features/public-profile.md).
 
 ## diary (#935)
 
@@ -144,4 +144,4 @@ The caller's private event diary under `/api/me/diary`: people saved by
 scanning a badge/ticket (the only way to add a person), and companies collected by
 scanning one of their company tags (NFC tag or wristband, QR, or the tag link
 `/s/<code>`). Cards are projected live from `directory` and the
-public sponsor profile. Full detail: [`diary.md`](../diary.md).
+public sponsor profile. Full detail: [`diary.md`](../features/diary.md).
