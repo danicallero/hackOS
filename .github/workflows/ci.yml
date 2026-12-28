@@ -281,32 +281,49 @@ jobs:
           # No API-relevant path changed: both were skipped on purpose.
           test "$SHARD_RESULT" = skipped && test "$UPGRADE_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
 
-  # The job itself always runs (it is a required status context, and a job that
-  # never starts would depend on skipped-check semantics); only its steps are
-  # skipped when no web-relevant path changed.
   web-test:
-    name: web unit tests
+    name: web unit shard ${{ matrix.shard }}/2
     needs: changes
-    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       CI: true
     steps:
       - name: Check out repository
-        if: needs.changes.outputs.web != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up workspace
-        if: needs.changes.outputs.web != 'false'
         uses: ./.github/actions/setup-node-pnpm
 
       - name: Run web unit tests
-        if: needs.changes.outputs.web != 'false'
         env:
           CI_PROGRESS_LABEL: "Run web unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
-        run: pnpm --filter @hackos/web test --reporter=verbose
+        run: pnpm --filter @hackos/web test --reporter=verbose --shard=${{ matrix.shard }}/2
+
+  web-test-summary:
+    name: web unit tests
+    needs: [changes, web-test]
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every web unit shard to pass
+        shell: bash
+        env:
+          SHARD_RESULT: ${{ needs.web-test.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          SUITE_RELEVANT: ${{ needs.changes.outputs.web }}
+        run: |
+          echo "All web unit shards finished: $SHARD_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
+          test "$SHARD_RESULT" = success && exit 0
+          # No web-relevant path changed: the shards were skipped on purpose.
+          test "$SHARD_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
 
   browser-smoke:
     name: browser smoke shard ${{ matrix.shard }}/5

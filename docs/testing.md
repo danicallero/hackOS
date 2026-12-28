@@ -121,7 +121,8 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   silently skipped when unavailable. Failed runs wait for every shard before
   reporting aggregate errors.
 - Web model suites avoid starting jsdom; browser-state suites keep it. Browser
-  CI uses five isolated shard jobs with two workers each, against a production Next.js server; mobile CI uses two workers,
+  CI uses five isolated shard jobs with two workers each, against a production Next.js server; web unit CI uses two
+  shard jobs; mobile CI uses two workers,
   preserving file/test isolation and all
   current assertions. Native builds compile the host simulator architecture. Device acceptance and
   Android native-module runs stay manual release checks; full CI retains the
@@ -154,10 +155,10 @@ paths can affect: API shards (`apps/api`), web unit tests (`apps/web`), browser 
 `packages/`, the lockfile, workspace/toolchain files, `scripts/`, the CI workflow and
 any unrecognised path run everything; documentation, `plan/`, `deploy/` and other
 workflows run none of them. `lint`, `typecheck` and the container test always run.
-The required status contexts always report: `API integration tests` and
+The required status contexts always report: `API integration tests`, `web unit tests` and
 `browser critical-flow smoke` are aggregate jobs that accept skipped shards only when
-the classification succeeded and said the suite is irrelevant, and `web unit tests`
-and `mobile unit tests` start every time but skip their steps. If the classification
+the classification succeeded and said the suite is irrelevant, and
+`mobile unit tests` starts every time but skips its steps. If the classification
 job itself fails, every suite runs. New top-level directories are covered by the
 catch-all; add a rule to the script when a path should skip a suite.
 
