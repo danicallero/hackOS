@@ -788,7 +788,6 @@ export default function ScheduleScreen() {
                                   title={section.title}
                                   listShown={listShown}
                                   horizontalInset={gutter}
-                                  ground={colors.background}
                                   style={headerStyle}
                                 >
                                   {title}

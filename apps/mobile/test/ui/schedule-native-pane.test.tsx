@@ -1,5 +1,5 @@
 import { act, waitFor } from "@testing-library/react-native";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactElement } from "react";
 import { Animated, Dimensions, SectionList, Text } from "react-native";
 
 const mockSetOptions = jest.fn();
@@ -28,7 +28,8 @@ jest.mock("expo", () => {
   const actual = jest.requireActual("expo");
   const { View } = jest.requireActual("react-native");
   // Any other component than `View`, which stands for a build without the module.
-  const NativeDate = (props: object) => require("react").createElement(View, props);
+  const NativeDate = (props: object) =>
+    require("react").createElement(View, { ...props, testID: "native-date" });
   return {
     ...actual,
     requireOptionalNativeModule: (name: string) =>
@@ -384,11 +385,13 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
   it("gives the pinned date the page's ground, so no card is read behind it", async () => {
     await renderMobile(<ScheduleScreen />);
 
-    const render = mockListProps.renderSectionHeader as (info: { section: { title: string } }) => {
-      props: { ground?: unknown };
-    };
-    const header = render({ section: { title: "Monday, October 12" } });
-    expect(header.props.ground).toBe(colors.background);
+    const render = mockListProps.renderSectionHeader as (info: {
+      section: { title: string };
+    }) => ReactElement;
+    const { getByTestId } = await renderMobile(
+      render({ section: { title: "Monday, October 12" } }),
+    );
+    expect(getByTestId("native-date").props.ground).toBe(colors.background);
   });
 
   it("leaves the pinned date to the native module, whatever inset React Native last scrolled by (#2018)", async () => {

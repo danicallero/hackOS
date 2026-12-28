@@ -1,6 +1,7 @@
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import type { ReactNode } from "react";
 import { type ColorValue, Platform, View, type ViewProps } from "react-native";
+import { colors } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
 /** H45: extend UIKit's own edge effect behind a pinned section header. */
@@ -9,13 +10,11 @@ type Props = ViewProps & {
   horizontalInset: number;
   /** UIKit never extends the edge behind a date pinned while its list is transparent (#1989). */
   listShown: boolean;
-  /** The page's colour, which hides the cards passing behind the date. */
-  ground: ColorValue;
 };
 
 const NativeContainer =
   Platform.OS === "ios" && requireOptionalNativeModule("ScrollEdgeContainer")
-    ? requireNativeView<Props>("ScrollEdgeContainer")
+    ? requireNativeView<Props & { ground: ColorValue }>("ScrollEdgeContainer")
     : View;
 
 /**
@@ -33,19 +32,18 @@ export function ScrollEdgeContainer({
   title,
   horizontalInset,
   listShown,
-  ground,
   style,
   ...props
 }: Props) {
   return NativeContainer === View ? (
-    <View {...props} style={[style, { backgroundColor: ground }]}>
+    <View {...props} style={[style, { backgroundColor: colors.background }]}>
       {children}
     </View>
   ) : (
     <NativeContainer
       {...props}
       style={style}
-      ground={ground}
+      ground={colors.background}
       title={title}
       horizontalInset={horizontalInset}
       listShown={listShown}
