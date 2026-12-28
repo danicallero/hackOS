@@ -1,31 +1,13 @@
+import { Image, Text, ZStack } from "@expo/ui/swift-ui";
 import {
-  Circle,
-  Gauge,
-  HStack,
-  Image,
-  ProgressView,
-  Spacer,
-  Text,
-  VStack,
-  ZStack,
-} from "@expo/ui/swift-ui";
-import {
-  allowsTightening,
-  contentTransition,
-  fixedSize,
+  activityBackgroundTint,
   font,
   foregroundStyle,
   frame,
-  gaugeStyle,
-  layoutPriority,
   lineLimit,
   minimumScaleFactor,
   monospacedDigit,
   multilineTextAlignment,
-  opacity,
-  padding,
-  scaleEffect,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import type { QueueLiveProps } from "@hackos/shared/live-activities";
 import { LIVE_ACTIVITY_WIDGET_NAMES } from "@hackos/shared/live-activities";
@@ -46,578 +28,197 @@ export const QueueActivityLayout = withLiveActivityKit(
   (props: QueueLiveProps, environment: LiveActivityEnvironment, kit: LiveActivityKit) => {
     "widget";
 
-    const { colorMods, islandSide, secondary } = kit;
-    // Each compact slot hugs its content (HIG: as narrow as possible, snug
-    // against the camera); `compactSlots` is set once the content is known.
-    let compactSlots: Parameters<typeof kit.capped>[0] = {};
-    const capped = <
-      L extends { compactLeading: unknown; compactTrailing: unknown; minimal: unknown },
-    >(
-      layout: L,
-    ) => kit.capped(compactSlots)(layout);
     // APNs delivers props straight to this layout, so a newer, incompatible
     // shape (`v` bumped, see LIVE_ACTIVITY_PROPS_VERSION) degrades to the title
     // instead of rendering half-understood fields.
     if (props.v !== 1 || !props.labels) {
-      return capped(kit.fallback(props.challengeTitle, "person.3.sequence.fill"));
+      return kit.capped(kit.fallback(props.challengeTitle, "person.3.sequence.fill"));
     }
     const labels = props.labels;
+    const waiting = props.phase === "waiting";
     const called = props.phase === "called";
-    const inRoom = props.phase === "in_room";
-    // Track stage: 0 in line, 1 called, 2 in room.
-    const stage = inRoom ? 2 : called ? 1 : 0;
-
-    // Dynamic Island is always dark; the Lock Screen follows the system scheme,
-    // which the layout's `environment.colorScheme` does not reliably report, so
-    // Lock Screen colors are dynamic (resolved by the view's own appearance;
-    // the light green is the accessible `#248A3D`). Always-On (reduced
-    // luminance) drops accent fills and lets the system dim.
-    // Waiting = blue, called = green (go), in room = neutral.
     const reduced = environment.isLuminanceReduced === true;
-    const { neutral } = kit;
-    const islandColor = inRoom ? null : called ? "#30D158" : "#0A84FF";
-    const adaptive = (light: string, dark: string) =>
-      ({ dynamic: { light, dark } }) as unknown as string;
-    const bannerColor =
-      reduced || inRoom
-        ? null
-        : called
-          ? adaptive("#248A3D", "#30D158")
-          : adaptive("#007AFF", "#0A84FF");
-
     const room = props.roomName ?? "";
-    // Compact island: a short code for the room, so it fits the vertical island:
-    // "Aula 3.0" -> "A3.0", "Room B" -> "RB", "Auditorium Ramón Piñeiro" -> "ARP".
-    // No regex literal here: the widget function is serialized to a string and
-    // the backslash of `\s` is lost, which split "Room B" on `s` and cut it to "Roo".
-    const roomWords = room.split(" ").filter(Boolean);
-    const roomLast = roomWords[roomWords.length - 1] ?? "";
-    const roomInitials = (words: string[]) => words.map((w) => w.charAt(0).toUpperCase()).join("");
-    const roomCompact =
-      roomWords.length === 0
-        ? ""
-        : roomWords.length === 1
-          ? room.trim().slice(0, 4)
-          : roomLast.length <= 4
-            ? `${roomInitials(roomWords.slice(0, -1))}${roomLast}`.slice(0, 5)
-            : roomInitials(roomWords).slice(0, 4);
-    const position =
-      typeof props.position === "number" && Number.isFinite(props.position)
-        ? `#${props.position}`
-        : null;
-    const eta =
-      typeof props.etaMinutes === "number" && Number.isFinite(props.etaMinutes)
-        ? Math.max(1, Math.round(props.etaMinutes))
-        : null;
-    // Compact island: no tilde, so it fits the vertical island of a foldable.
-    const etaCompact = eta === null ? null : `${eta}m`;
-    // The team is next: words, which an older server does not send.
-    const soon = props.etaMinutes === 0 ? (labels.soon ?? null) : null;
-    const etaLong = eta === null || soon ? null : `~${eta} ${labels.minutes}`;
-    // Unknown ETA shows the server's active placeholder, never a dash; a
-    // payload without it (older server) simply omits the ETA.
-    const etaOrEstimating = etaLong ?? soon ?? labels.estimating ?? null;
 
-    // Current stage fill, the same formulas as Android's `queueStageFill`.
-    // Waiting: `(total - position + 1) / (total + 1)` (#1 of 10 → 10/11,
-    // #10 of 10 → 1/11). Called: `2 / (calledAhead + 3)`. Never 0 or full
-    // inside a stage; 0 when an older server sends no counts.
     const whole = (value: unknown) =>
       typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
+    const position = whole(props.position);
     const total = whole(props.queueTotal);
-    const place = whole(props.position);
-    const ahead = whole(props.calledAhead);
-    const climb =
-      stage === 0 && total !== null && place !== null && place >= 1 && place <= total
-        ? (total - place + 1) / (total + 1)
-        : 0;
-    const callFill = stage === 1 && ahead !== null ? 2 / (ahead + 3) : 0;
+    const minutes = whole(props.etaMinutes);
+    const place = labels.place ?? (position === null ? null : `#${position}`);
+
+    // The same words as `queueWaitText`, which this runtime cannot import.
+    const duration = (left: number, unit: string) =>
+      left < 60
+        ? `${left} min`
+        : left % 60
+          ? `${Math.floor(left / 60)} h ${left % 60}${unit}`
+          : `${left / 60} h`;
+    const long = minutes !== null && minutes > 180;
+    const wait =
+      minutes === null
+        ? labels.estimating
+        : minutes === 0 && labels.soon
+          ? labels.soon
+          : long && labels.longWait
+            ? labels.longWait
+            : ((minutes < 60 ? labels.about : (labels.aboutHours ?? labels.about)) ?? "~{time}")
+                .split("{time}")
+                .join(duration(Math.max(1, minutes), " min"));
+    const compactWait = !minutes ? null : long ? ">3 h" : duration(minutes, "");
+
+    const share =
+      waiting && total !== null && position !== null && position >= 1 && position <= total
+        ? (total - position + 1) / (total + 1)
+        : null;
+
+    const headline = waiting
+      ? (labels.ahead ?? (place ? `${labels.position} ${place}` : (wait ?? "")))
+      : called
+        ? room
+          ? `${labels.goTo} ${room}`
+          : (labels.called ?? labels.goTo)
+        : (labels.presenting ?? labels.inRoom);
+    // H31: a state iOS marks stale has missed its updates, and the team may be in by now.
+    const door = environment.isStale ? null : labels.door;
+    const where =
+      props.roomLocation && door ? `${props.roomLocation}. ${door}.` : props.roomLocation || door;
 
     // Count-up since the call (H34 shows operators the same elapsed time).
     const calledMs = typeof props.calledAt === "string" ? Date.parse(props.calledAt) : Number.NaN;
-    const calledTimer = (
-      size: number,
-      weight: "semibold" | "medium",
-      width: number,
-      align: "leading" | "trailing" = "trailing",
-    ) =>
-      Number.isFinite(calledMs) ? (
+    const calledAgo = (color: string | null) => {
+      const template = labels.calledAgo ?? (labels.called ? `${labels.called} {time}` : null);
+      if (!called || !template || !Number.isFinite(calledMs)) return null;
+      const align = template.startsWith("{time}") ? "trailing" : "leading";
+      const soft = color ? foregroundStyle(color) : kit.secondary;
+      // The timer takes all the width it is given, so after "hace" it gets no more than its digits.
+      const elapsed = Date.now() - calledMs;
+      const width = align === "trailing" || elapsed >= 3_600_000 ? 54 : elapsed < 600_000 ? 30 : 38;
+      return kit.around(
+        template,
         <Text
-          timerInterval={{
-            lower: new Date(calledMs),
-            upper: new Date(calledMs + 86_400_000),
-          }}
+          timerInterval={{ lower: new Date(calledMs), upper: new Date(calledMs + 86_400_000) }}
           countsDown={false}
           modifiers={[
-            font({ size, weight }),
+            font({ size: 13, weight: "medium" }),
             monospacedDigit(),
             lineLimit(1),
             minimumScaleFactor(0.6),
-            layoutPriority(1),
             multilineTextAlignment(align),
             frame({ maxWidth: width, alignment: align }),
+            soft,
           ]}
-        />
-      ) : null;
-
-    // Waiting is the long part of the journey, so "In line → Called" takes two thirds of the
-    // width. With no GeometryReader (`containerRelativeFrame` needs iOS 17) the width comes from
-    // three equally flexible units: the first segment is two ProgressViews overlapped by 4 pt, and
-    // the label row repeats the units so each label stays under its node.
-    const track = (color: string | null, withLabels: boolean) => {
-      const fill = color ?? neutral;
-      const gap = (side: "leading" | "trailing" | "both") =>
-        side === "both" ? padding({ horizontal: 3 }) : padding({ [side]: 3 });
-      const node = (index: number) => (
-        <ZStack
-          modifiers={[
-            frame({ width: 16, height: 16 }),
-            gap(index === 0 ? "trailing" : index === 2 ? "leading" : "both"),
-          ]}
-        >
-          {index === stage ? (
-            <Circle
-              modifiers={[frame({ width: 16, height: 16 }), foregroundStyle(fill), opacity(0.3)]}
-            />
-          ) : null}
-          <Circle
-            modifiers={[
-              frame(index === stage ? { width: 10, height: 10 } : { width: 8, height: 8 }),
-              foregroundStyle(index <= stage ? fill : { type: "hierarchical", style: "tertiary" }),
-            ]}
-          />
-        </ZStack>
-      );
-      const overlap = padding({ leading: -4 });
-      const unit = (value: number, joined = false) => (
-        <ProgressView
-          value={value}
-          modifiers={[tint(fill), frame({ maxWidth: 10000 }), ...(joined ? [overlap] : [])]}
-        />
-      );
-      const spacer = (joined = false) => (
-        <Text
-          modifiers={[font({ size: 11 }), frame({ maxWidth: 10000 }), ...(joined ? [overlap] : [])]}
-        >
-          {" "}
-        </Text>
-      );
-      const first = stage > 0 ? 1 : climb;
-      const stageLabel = (
-        text: string,
-        index: number,
-        align: "leading" | "center" | "trailing",
-      ) => (
-        <Text
-          modifiers={[
-            font({ size: 11, weight: index === stage ? "semibold" : "medium" }),
-            lineLimit(1),
-            fixedSize({ horizontal: true }),
-            ...(index === stage ? [] : [secondary]),
-            frame({ width: 16, alignment: align }),
-            gap(index === 0 ? "trailing" : index === 2 ? "leading" : "both"),
-          ]}
-        >
-          {text}
-        </Text>
-      );
-      const names =
-        withLabels && labels.stageInLine && labels.stageCalled && labels.stageInRoom
-          ? [labels.stageInLine, labels.stageCalled, labels.stageInRoom]
-          : null;
-      return (
-        <VStack alignment="leading" spacing={3} modifiers={[frame({ maxWidth: 10000 })]}>
-          <HStack spacing={0}>
-            {node(0)}
-            {unit(Math.min(1, first * 2))}
-            {unit(Math.max(0, first * 2 - 1), true)}
-            {node(1)}
-            {unit(stage > 1 ? 1 : callFill)}
-            {node(2)}
-          </HStack>
-          {names ? (
-            <HStack spacing={0}>
-              {stageLabel(names[0]!, 0, "leading")}
-              {spacer()}
-              {spacer(true)}
-              {stageLabel(names[1]!, 1, "center")}
-              {spacer()}
-              {stageLabel(names[2]!, 2, "trailing")}
-            </HStack>
-          ) : null}
-        </VStack>
+        />,
+        { size: 13, weight: "medium", color: [soft] },
       );
     };
-
-    // Caption above a large value. On the Lock Screen numbers keep their full
-    // width (`fixed`). Beside the camera nothing is fixed (#1171): a 28 pt
-    // `~12 min` can be wider than that region.
-    const metric = (
-      label: string | null,
-      value: string,
-      align: "leading" | "trailing",
-      color: string | null,
-      size: number,
-      fixed = true,
-    ) => {
-      const text = (
-        <Text
-          modifiers={[
-            font({ size, weight: "bold" }),
-            monospacedDigit(),
-            contentTransition("numericText", { countsDown: true }),
-            lineLimit(1),
-            allowsTightening(true),
-            ...(fixed ? [fixedSize({ horizontal: true })] : [minimumScaleFactor(0.6)]),
-            layoutPriority(1),
-            ...colorMods(color),
-          ]}
-        >
-          {value}
-        </Text>
-      );
-      return (
-        <VStack alignment={align} spacing={0}>
-          {label ? (
-            <Text modifiers={[font({ size: 12, weight: "medium" }), secondary, lineLimit(1)]}>
-              {label}
-            </Text>
-          ) : null}
-          {text}
-        </VStack>
-      );
-    };
-    // The ETA metric: an estimate (`~12 min`, never a ticking timer), or words
-    // ("Very soon", "Estimating…"), smaller so they fit.
-    const etaMetric = (
-      align: "leading" | "trailing",
-      color: string | null,
-      size: number,
-      fixed = true,
-    ) =>
-      etaOrEstimating === null
-        ? null
-        : etaLong
-          ? metric(labels.wait, etaLong, align, color, size, fixed)
-          : metric(labels.wait, etaOrEstimating, align, color, Math.round(size * 0.62), false);
+    const sideNote = (color: string | null) =>
+      waiting ? kit.small(labels.moreQueues, color) : calledAgo(color);
 
     // #1885: the room is the one thing a called team needs, so it is never cut: a long name takes a
     // second line at a smaller size, which keeps both surfaces under their 160 pt height.
-    const longRoom = room.length > 24;
-    const roomText = (color: string | null) => (
-      <Text
-        modifiers={[
-          font({ size: longRoom ? 20 : 28, weight: "bold" }),
-          lineLimit(longRoom ? 2 : 1),
-          allowsTightening(true),
-          minimumScaleFactor(0.6),
-          multilineTextAlignment("trailing"),
-          layoutPriority(1),
-          ...colorMods(color),
-        ]}
-      >
-        {room || "–"}
-      </Text>
-    );
-    const roomCaption = kit.caption(called ? labels.goTo : labels.inRoom);
+    const longHeadline = headline.length > 24;
+    const card = (
+      tones: { accent: string | null; text: string | null; soft: string | null },
+      modifiers: Parameters<typeof kit.sentenceCard>[1],
+      watch = false,
+    ) =>
+      kit.sentenceCard(
+        {
+          top: kit.small(props.challengeTitle, tones.soft),
+          side: watch ? null : sideNote(tones.soft),
+          big: kit.big(
+            headline,
+            tones.text,
+            longHeadline ? 21 : watch ? 22 : 26,
+            longHeadline ? 2 : 1,
+          ),
+          // On the watch a long room takes this line's place instead of being cut.
+          detail:
+            watch && longHeadline
+              ? null
+              : kit.line(
+                  waiting ? wait : called ? where : room,
+                  tones.soft,
+                  called && !watch ? 2 : 1,
+                  watch ? 13 : 15,
+                ),
+          bar: watch ? null : kit.bar(share, tones.accent),
+        },
+        modifiers,
+      );
 
-    const symbol = inRoom
-      ? "person.2.fill"
+    // Called: the whole card is green. White on it keeps 5.4:1 in both schemes.
+    const go = called && !reduced;
+    const onGreen = { accent: null, text: "#FFFFFF", soft: "#D9F5E0" };
+    const tint = activityBackgroundTint(go ? "#157A34" : null);
+    const plain = (accent: string) => ({
+      accent: reduced ? null : accent,
+      text: null,
+      soft: null,
+    });
+
+    const symbol = waiting
+      ? "person.3.sequence.fill"
       : called
         ? "door.left.hand.open"
-        : "person.3.sequence.fill";
-    const symbolColor = islandColor ?? neutral;
-
-    const compactLeading =
-      called || inRoom || position === null ? (
-        <Image
-          systemName={called || inRoom ? symbol : "person.3.sequence.fill"}
-          color={symbolColor}
-          size={15}
-        />
-      ) : (
-        <Text
-          modifiers={[
-            font({ size: 13, weight: "semibold" }),
-            monospacedDigit(),
-            contentTransition("numericText", { countsDown: true }),
-            lineLimit(1),
-            foregroundStyle(symbolColor),
-          ]}
-        >
-          {position}
-        </Text>
-      );
-
-    const compactTrailing =
-      called || inRoom ? (
-        roomCompact ? (
-          <Text
-            modifiers={[
-              font({ size: 12, weight: "semibold" }),
-              lineLimit(1),
-              frame({ maxWidth: 64 }),
-              ...colorMods(islandColor),
-            ]}
-          >
-            {roomCompact}
-          </Text>
-        ) : (
-          (calledTimer(12, "semibold", 48) ?? <Text> </Text>)
-        )
-      ) : etaCompact ? (
-        <Text
-          modifiers={[
-            font({ size: 12, weight: "semibold" }),
-            monospacedDigit(),
-            contentTransition("numericText", { countsDown: true }),
-            ...colorMods(islandColor),
-          ]}
-        >
-          {etaCompact}
-        </Text>
-      ) : (
-        <Image systemName="hourglass" color={symbolColor} size={14} />
-      );
-
-    const textWidth = (chars: number, size: number) => Math.ceil(chars * size * 0.62) + 4;
-    compactSlots = {
-      compactLeading:
-        called || inRoom || position === null
-          ? { width: 22, alignment: "center" }
-          : { width: textWidth(position.length, 13), alignment: "center" },
-      compactTrailing:
-        called || inRoom
-          ? roomCompact
-            ? { width: textWidth(roomCompact.length, 12), alignment: "center" }
-            : { width: 48, alignment: "center" }
-          : etaCompact
-            ? { width: textWidth(etaCompact.length, 12), alignment: "center" }
-            : { width: 22, alignment: "center" },
-    };
-
-    const minimal =
-      called || inRoom ? (
-        <Image systemName={symbol} color={symbolColor} size={14} />
-      ) : (
-        <ZStack>
-          <Gauge
-            value={climb}
-            modifiers={[
-              gaugeStyle("circularCapacity"),
-              tint(symbolColor),
-              scaleEffect(0.46),
-              frame({ width: 28, height: 28 }),
-            ]}
-          />
-          {position && position.length <= 3 ? (
-            <Text
-              modifiers={[
-                font({ size: 11, weight: "bold" }),
-                monospacedDigit(),
-                lineLimit(1),
-                minimumScaleFactor(0.6),
-              ]}
-            >
-              {position}
-            </Text>
-          ) : null}
-        </ZStack>
-      );
-
-    const calledSince = calledTimer(17, "medium", 72, "leading");
-    const expandedLeading =
-      called || inRoom
-        ? islandSide(
-            <HStack spacing={8}>
-              <Image systemName={symbol} color={symbolColor} size={24} />
-              {called && calledSince ? (
-                <VStack alignment="leading" spacing={0}>
-                  {kit.caption(labels.called)}
-                  {calledSince}
-                </VStack>
-              ) : null}
-            </HStack>,
-            "leading",
-            6,
-          )
-        : islandSide(
-            metric(labels.position, position ?? "–", "leading", null, 17, false),
-            "leading",
-          );
-
-    // The region beside the camera is about 110 pt wide, too narrow for a room name: only its
-    // caption and location sit there, and the name takes the full width right below (#1885).
-    const expandedTrailing =
-      called || inRoom
-        ? islandSide(
-            <VStack alignment="trailing" spacing={0}>
-              {props.roomLocation ? null : <Text modifiers={[font({ size: 13 })]}> </Text>}
-              {roomCaption}
-              {props.roomLocation ? (
-                <Text
-                  modifiers={[
-                    font({ size: 13, weight: "medium" }),
-                    secondary,
-                    lineLimit(1),
-                    minimumScaleFactor(0.9),
-                  ]}
-                >
-                  {props.roomLocation}
-                </Text>
-              ) : null}
-            </VStack>,
-            "trailing",
-            6,
-          )
-        : islandSide(etaMetric("trailing", islandColor, 28, false), "trailing");
-
-    const expandedBottom = (
-      <VStack alignment="leading" spacing={8} modifiers={kit.bottomMods(called || inRoom ? 4 : 8)}>
-        <VStack alignment="leading" spacing={4}>
-          {called || inRoom ? (
-            <VStack modifiers={[frame({ maxWidth: 10000, alignment: "trailing" })]}>
-              {roomText(islandColor)}
-            </VStack>
-          ) : null}
-          <HStack spacing={8}>
-            <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>
-              {props.challengeTitle}
-            </Text>
-            <Spacer />
-            {labels.moreQueues ? (
-              <Text
-                modifiers={[
-                  font({ size: 13, weight: "medium" }),
-                  secondary,
-                  lineLimit(1),
-                  layoutPriority(1),
-                ]}
-              >
-                {labels.moreQueues}
-              </Text>
-            ) : null}
-          </HStack>
-        </VStack>
-        {track(islandColor, false)}
-      </VStack>
-    );
-
-    const header = (
-      <HStack spacing={8}>
-        <Image systemName={symbol} color={bannerColor ?? neutral} size={17} />
-        <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(1)]}>
-          {props.challengeTitle}
-        </Text>
-        <Spacer />
-        {labels.moreQueues ? (
-          <Text
-            modifiers={[
-              font({ size: 13, weight: "medium" }),
-              secondary,
-              lineLimit(1),
-              layoutPriority(1),
-            ]}
-          >
-            {labels.moreQueues}
-          </Text>
-        ) : null}
-      </HStack>
-    );
-
-    // The banner shows the room alone: the location is in the app, and on a line
-    // of its own it pushed the called banner past the 160 pt Lock Screen height (#1171).
-    const calledFor = calledTimer(17, "semibold", 72, "leading");
-    const hero =
-      called || inRoom ? (
-        <HStack alignment="bottom" spacing={12}>
-          {called && calledFor ? (
-            <VStack alignment="leading" spacing={0}>
-              {labels.called ? (
-                <Text modifiers={[font({ size: 12, weight: "medium" }), secondary, lineLimit(1)]}>
-                  {labels.called}
-                </Text>
-              ) : null}
-              {calledFor}
-            </VStack>
-          ) : null}
-          <Spacer />
-          <VStack alignment="trailing" spacing={0}>
-            {roomCaption}
-            {roomText(bannerColor)}
-          </VStack>
-        </HStack>
-      ) : (
-        <HStack alignment="bottom" spacing={12}>
-          {position ? metric(labels.position, position, "leading", null, 17) : null}
-          <Spacer />
-          {etaMetric("trailing", bannerColor, 28)}
-        </HStack>
-      );
-
-    const banner = (
-      <VStack alignment="leading" spacing={10} modifiers={kit.bannerMods}>
-        {header}
-        {hero}
-        {track(bannerColor, true)}
-      </VStack>
-    );
-
-    // watchOS Smart Stack and CarPlay (`.small` family, #966, H29, H38): glyph and
-    // title in secondary, one hero value, at most one status line. The accent
-    // tints the glyph only; Always-On drops it.
-    const watchGlyph = reduced ? null : islandColor;
-    const watchHero = (text: string, long: boolean) => (
+        : "person.2.fill";
+    const tone = waiting ? kit.island.blue : called ? kit.island.green : kit.neutral;
+    const glyph = (size: number) => <Image systemName={symbol} color={tone} size={size} />;
+    const compactText = (text: string, color: string | null) => (
       <Text
         modifiers={[
-          font({ size: long ? 20 : 26, weight: "bold" }),
+          font({ size: 12, weight: "semibold" }),
           monospacedDigit(),
-          lineLimit(long ? 2 : 1),
+          lineLimit(1),
           minimumScaleFactor(0.6),
+          ...(color ? [foregroundStyle(color)] : []),
         ]}
       >
         {text}
       </Text>
     );
-    const watchLine = (text: string | null | undefined) =>
-      text ? (
-        <Text modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-          {text}
-        </Text>
-      ) : null;
-    const watchHeroText = called
-      ? `${labels.goTo} ${room}`.trim()
-      : inRoom
-        ? room || labels.inRoom
-        : (position ?? etaOrEstimating ?? "");
-    // A long room takes the status line's place instead of being cut (#1885).
-    const watchLong = watchHeroText.length > 14;
-    const watchLineText = called
-      ? props.roomLocation
-      : inRoom
-        ? room
-          ? labels.inRoom
-          : null
-        : position
-          ? etaOrEstimating
-          : null;
-    const bannerSmall = (
-      <VStack alignment="leading" spacing={2} modifiers={kit.watchMods}>
-        {kit.watchHeader(symbol, watchGlyph, props.challengeTitle)}
-        {watchHero(watchHeroText, watchLong)}
-        {watchLong ? null : watchLine(watchLineText)}
-      </VStack>
-    );
 
-    return capped({
-      banner,
-      bannerSmall,
-      compactLeading,
-      compactTrailing,
-      minimal,
-      expandedLeading,
-      expandedTrailing,
-      expandedBottom,
+    // A name past the slot becomes a code a person can match to the door: "Aula Magna 3.0" -> "AM3.0",
+    // "Auditorium Ramón Piñeiro" -> "ARP". No regex literal: the function is serialized to a string
+    // and the backslash of `\s` is lost.
+    const words = room.split(" ").filter(Boolean);
+    const last = words[words.length - 1] ?? "";
+    const initials = (list: string[]) => list.map((word) => word.charAt(0).toUpperCase()).join("");
+    const roomCompact =
+      room.length <= 9
+        ? room
+        : words.length === 1
+          ? room
+          : last.length <= 4
+            ? `${initials(words.slice(0, -1))}${last}`
+            : initials(words);
+
+    return kit.capped({
+      banner: card(go ? onGreen : plain(kit.lock.blue), [...kit.bannerMods, tint]),
+      bannerSmall: card(go ? onGreen : plain(kit.island.blue), [...kit.watchMods, tint], true),
+      compactLeading:
+        waiting && place && compactWait ? compactText(place, kit.island.blue) : glyph(15),
+      compactTrailing: waiting
+        ? compactText(compactWait ?? place ?? " ", null)
+        : compactText(roomCompact || " ", called ? kit.island.green : null),
+      minimal:
+        share === null ? (
+          glyph(18)
+        ) : (
+          <ZStack>
+            {kit.gauge(share, 28, kit.island.blue)}
+            {position !== null && position < 100 ? kit.digits(String(position), 11) : null}
+          </ZStack>
+        ),
+      expandedLeading: kit.islandSide(glyph(18), "leading"),
+      expandedTrailing: <Text> </Text>,
+      expandedBottom: card(
+        called
+          ? { accent: null, text: kit.island.green, soft: null }
+          : { accent: kit.island.blue, text: null, soft: null },
+        kit.bottomMods,
+      ),
     });
   },
 );

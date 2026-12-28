@@ -11,16 +11,19 @@ import {
   type DeadlineLiveProps,
   LIVE_ACTIVITY_KINDS,
   LIVE_ACTIVITY_PROPS_VERSION,
+  LIVE_ETA_MAX_MINUTES,
+  LIVE_TIME_SLOT,
   type LiveActivityKind,
   type LiveActivityProps,
+  liveDuration,
   type MyLiveActivities,
   nextCountdownBoundary,
   QUEUE_LIVE_ACTIVITY_SUBJECT,
   type QueueLiveProps,
+  queueWaitText,
 } from "@hackos/shared/live-activities";
 import { formatEventTime } from "@/lib/event-time";
 import type {
-  LiveUpdateCard,
   LiveUpdateGlyph,
   LiveUpdateProgress,
   LiveUpdateSpec,
@@ -286,10 +289,6 @@ export function parseAndroidLiveUpdateId(
   return null;
 }
 
-function etaMinutes(props: QueueLiveProps): number | null {
-  return props.etaMinutes === null ? null : Math.max(1, Math.round(props.etaMinutes));
-}
-
 /** Android shows the whole chip text only up to 7 characters (96dp chip). */
 const CHIP_MAX = 7;
 
@@ -301,13 +300,13 @@ function clock(iso: string): string {
   return formatEventTime(iso, "en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-function clamp01(value: number): number {
-  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+/** "Main hall, 18:00". */
+function placeAndTime(location: string | null, startsAt: string): string {
+  return [location, clock(startsAt)].filter(Boolean).join(", ");
 }
 
-function counted(count: number | string, label: string | undefined): string | null {
-  if (!label) return null;
-  return `${count} ${label.charAt(0).toLocaleLowerCase()}${label.slice(1)}`;
+function lowerFirst(text: string): string {
+  return `${text.charAt(0).toLocaleLowerCase()}${text.slice(1)}`;
 }
 
 /** A finite, non-negative whole count, or null (mirrors the iOS widget). */
@@ -317,192 +316,127 @@ function count(value: unknown): number | null {
     : null;
 }
 
-const QUEUE_STAGE: Record<QueueLiveProps["phase"], number> = { waiting: 0, called: 1, in_room: 2 };
-const QUEUE_TONE: Record<QueueLiveProps["phase"], LiveUpdateTone> = {
-  waiting: "accent",
-  called: "go",
-  in_room: "neutral",
-};
-/**
- * Queue track (H38): In line ──── Called ── In room. The wait in line is the
- * long part of the journey, so its segment takes two thirds, as on iOS.
- */
-const IN_LINE_LENGTH = 200;
-const CALLED_LENGTH = 100;
-
-/**
- * How far the team is through its current stage (H38, #966), 0 to 1, as on
- * iOS. Waiting: `(queueTotal - position + 1) / (queueTotal + 1)`, so #1 of 10
- * → 10/11 and #10 of 10 → 1/11. Called: `2 / (calledAhead + 3)` (⅔ with
- * nobody called earlier still outside the room). Never 0 or 1 inside a
- * stage; 0 without the counts (older server: the track shows the stage only).
- */
-export function queueStageFill(props: QueueLiveProps): number {
-  if (props.phase === "waiting") {
-    const total = count(props.queueTotal);
-    const position = count(props.position);
-    if (total === null || position === null || position < 1 || position > total) return 0;
-    return (total - position + 1) / (total + 1);
-  }
-  if (props.phase === "called") {
-    const ahead = count(props.calledAhead);
-    return ahead === null ? 0 : 2 / (ahead + 3);
-  }
-  return 1;
+function shareProgress(share: number, tone: LiveUpdateTone = "accent"): LiveUpdateProgress {
+  return { value: Math.round(Math.min(1, Math.max(0, share)) * 100), tone };
 }
 
-/**
- * Track like the iOS ProgressView: each stage fills with its color up to
- * `value` and the rest of it stays gray, so a stage boundary is a segment
- * gap and the tracker rides the edge between filled and gray (#966).
- */
-export function trackSegments(
-  stages: { length: number; tone: LiveUpdateTone }[],
-  value: number,
-): LiveUpdateProgress["segments"] {
-  const segments: LiveUpdateProgress["segments"] = [];
-  let start = 0;
-  for (const stage of stages) {
-    const filled = Math.min(Math.max(value - start, 0), stage.length);
-    if (filled > 0) segments.push({ length: filled, tone: stage.tone });
-    if (stage.length - filled > 0) segments.push({ length: stage.length - filled, tone: "rest" });
-    start += stage.length;
-  }
-  return segments;
+function elapsedShare(
+  startsAt: string | null | undefined,
+  endsAt: string,
+  now: number,
+): number | null {
+  const start = startsAt ? Date.parse(startsAt) : Number.NaN;
+  const end = Date.parse(endsAt);
+  return end > start ? (now - start) / (end - start) : null;
 }
 
-function queueProgress(props: QueueLiveProps): LiveUpdateProgress {
-  const value =
-    props.phase === "waiting"
-      ? Math.round(queueStageFill(props) * IN_LINE_LENGTH)
-      : props.phase === "called"
-        ? IN_LINE_LENGTH + Math.round(queueStageFill(props) * CALLED_LENGTH)
-        : IN_LINE_LENGTH + CALLED_LENGTH;
-  return {
-    value,
-    // The filled part takes the phase color, as on iOS (green once called).
-    segments: trackSegments(
-      [
-        { length: IN_LINE_LENGTH, tone: QUEUE_TONE[props.phase] },
-        { length: CALLED_LENGTH, tone: QUEUE_TONE[props.phase] },
-      ],
-      value,
-    ),
-    tracker: props.phase === "called" ? "door" : "people",
-    trackerTone: QUEUE_TONE[props.phase],
-    endGlyph: "door",
-    stops: [0, IN_LINE_LENGTH, IN_LINE_LENGTH + CALLED_LENGTH],
-  };
-}
-
-function shareProgress(
-  fraction: number,
-  tracker: LiveUpdateGlyph,
-  tone: LiveUpdateTone = "accent",
-): LiveUpdateProgress {
-  const value = Math.round(clamp01(fraction) * 100);
-  return {
-    value,
-    segments: trackSegments([{ length: 100, tone }], value),
-    tracker,
-    trackerTone: tone,
-  };
-}
-
-function elapsedShare(start: number, end: number, now: number): number | null {
-  return Number.isFinite(start) && Number.isFinite(end) && end > start
-    ? clamp01((now - start) / (end - start))
-    : null;
-}
-
-function futureInstant(iso: string | null | undefined, now: number): number | null {
-  const at = iso ? Date.parse(iso) : Number.NaN;
+function futureInstant(iso: string, now: number): number | null {
+  const at = Date.parse(iso);
   return Number.isFinite(at) && at > now ? at : null;
 }
 
-function queueTrackLabels(
-  props: QueueLiveProps,
-): Pick<LiveUpdateCard, "trackLabels" | "currentStop"> {
-  const { stageInLine, stageCalled, stageInRoom } = props.labels;
-  // Older servers send no stage names: the track draws without labels.
-  if (!stageInLine || !stageCalled || !stageInRoom) return {};
-  return {
-    trackLabels: [stageInLine, stageCalled, stageInRoom],
-    currentStop: QUEUE_STAGE[props.phase],
-  };
+/**
+ * How far a waiting team is through the line (H38), as on iOS: #1 of 10 → 10/11 and #10 of 10
+ * → 1/11, so the bar is never empty or full.
+ */
+export function queueShare(props: QueueLiveProps): number | null {
+  const total = count(props.queueTotal);
+  const position = count(props.position);
+  if (props.phase !== "waiting" || total === null || position === null) return null;
+  return position >= 1 && position <= total ? (total - position + 1) / (total + 1) : null;
+}
+
+/** "12 min", "2 h 34", ">3 h": the wait in the chip, as in the compact Dynamic Island. */
+function chipWait(etaMinutes: number | null): string | null {
+  if (!etaMinutes) return null;
+  if (etaMinutes > LIVE_ETA_MAX_MINUTES) return ">3 h";
+  const text = liveDuration(Math.max(1, Math.round(etaMinutes)));
+  return etaMinutes < 60 ? text : text.replace(/ min$/, "");
 }
 
 function queueSpec(props: QueueLiveProps, previousPhase: string | null): LiveUpdateSpec {
-  const tone = QUEUE_TONE[props.phase];
+  const { labels } = props;
   const base = {
     id: androidLiveUpdateId("queue", QUEUE_LIVE_ACTIVITY_SUBJECT),
     url: props.url,
     phase: props.phase,
-    tone,
-    progress: queueProgress(props),
+    subText: props.challengeTitle,
   };
-  const { labels } = props;
   const room = props.roomName ?? "";
 
-  if (props.phase === "called" || props.phase === "in_room") {
-    const called = props.phase === "called";
-    const calledAt = called && props.calledAt ? Date.parse(props.calledAt) : Number.NaN;
+  if (props.phase === "called") {
+    // No room yet: never a dangling "Go to".
+    const title = room ? `${labels.goTo} ${room}` : (labels.called ?? labels.goTo);
+    const { roomLocation: location } = props;
+    const { door } = labels;
+    const where = location && door ? `${location}. ${door}.` : location || door || null;
+    const calledAt = props.calledAt ? Date.parse(props.calledAt) : Number.NaN;
     const since = Number.isFinite(calledAt) ? calledAt : null;
-    // Hero: where to go. No room yet: never a dangling "Go to".
-    const title = called
-      ? room
-        ? `${labels.goTo} ${room}`
-        : (props.roomLocation ?? props.challengeTitle)
-      : room
-        ? `${labels.inRoom}, ${room}`
-        : labels.inRoom;
     return {
       ...base,
+      tone: "go",
+      icon: "door",
       title,
       emphasis: room || null,
-      text: room ? props.roomLocation : null,
-      // Header reads "hackOS · Called · 2:13": the count-up since the call
-      // runs in the content; the challenge would truncate next to it.
-      subText: called && since !== null ? (labels.called ?? null) : props.challengeTitle,
+      text: where,
       countUpFrom: since,
-      // The room stays in the chip; an empty chip would be a blank pill.
+      // An empty chip would be a blank pill.
       shortCriticalText: room ? chip(room) : null,
-      icon: called ? "door" : "people",
       card: {
         header: props.challengeTitle,
-        headerTrailing: labels.moreQueues,
-        lead: { caption: called ? labels.goTo : labels.inRoom, value: room || "–", hero: true },
-        trail:
-          since !== null && labels.called ? { caption: labels.called, timer: "countUp" } : null,
-        detail: props.roomLocation,
-        ...queueTrackLabels(props),
+        headerTrailing:
+          since === null
+            ? null
+            : (labels.calledAgo ?? (labels.called ? `${labels.called} ${LIVE_TIME_SLOT}` : null)),
+        headline: title,
+        headlineTone: "go",
+        detail: where,
+        collapsed: "detail",
       },
-      alert: called && previousPhase !== "called",
+      alert: previousPhase !== "called",
     };
   }
 
-  // Waiting: "when am I up?" — the ETA leads, never an empty placeholder.
-  const eta = etaMinutes(props);
-  const position = props.position === null ? null : `#${props.position}`;
-  const soon = props.etaMinutes === 0 ? labels.soon : undefined;
-  const wait = soon ?? (eta !== null ? `~${eta} ${labels.minutes}` : (labels.estimating ?? null));
-  const title = [wait, position].filter(Boolean).join(", ");
-  const both = position && eta !== null ? `${position} ${eta}m` : null;
+  if (props.phase === "in_room") {
+    const title = labels.presenting ?? labels.inRoom;
+    return {
+      ...base,
+      tone: "neutral",
+      icon: "people",
+      title,
+      text: room || null,
+      shortCriticalText: room ? chip(room) : null,
+      card: {
+        header: props.challengeTitle,
+        headline: title,
+        detail: room || null,
+        collapsed: "detail",
+      },
+      alert: false,
+    };
+  }
+
+  const wait = queueWaitText(props);
+  const position = count(props.position);
+  const place = labels.place ?? (position === null ? null : `#${position}`);
+  const title =
+    labels.ahead ?? (place ? `${labels.position} ${place}` : (wait ?? props.challengeTitle));
+  const share = queueShare(props);
   return {
     ...base,
-    title: title || props.challengeTitle,
-    emphasis: wait,
-    text: labels.moreQueues,
-    subText: props.challengeTitle,
-    shortCriticalText:
-      both && both.length <= CHIP_MAX ? both : (position ?? (eta !== null ? `${eta}m` : null)),
+    tone: "accent",
     icon: "people",
+    title,
+    text: wait === title ? null : wait,
+    subText: [props.challengeTitle, labels.moreQueues].filter(Boolean).join(" "),
+    shortCriticalText: chipWait(props.etaMinutes) ?? place,
+    progress: share === null ? null : shareProgress(share),
     card: {
       header: props.challengeTitle,
       headerTrailing: labels.moreQueues,
-      lead: { caption: labels.wait, value: wait, hero: true, quiet: eta === null },
-      trail: position ? { caption: labels.position, value: position } : null,
-      ...queueTrackLabels(props),
+      headline: title,
+      detail: wait === title ? null : wait,
+      collapsed: "detail",
     },
     alert: false,
   };
@@ -525,22 +459,38 @@ function activityGlyph(category: string, unknown: LiveUpdateGlyph): LiveUpdateGl
   return kind ? ACTIVITY_KIND_GLYPHS[kind] : unknown;
 }
 
-function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
+/** H22, H24, H25: "142 of 180 people", or the older "142/180 scanned" without that label. */
+function tally(
+  value: number,
+  total: number | null,
+  { ofPeople, unit }: { ofPeople: string | null | undefined; unit: string | undefined },
+) {
+  const ratio = total ? `${value}/${total}` : String(value);
+  const figure = ofPeople ? String(value) : ratio;
+  const of = ofPeople ?? (unit ? lowerFirst(unit) : null);
+  return {
+    title: [figure, of].filter(Boolean).join(" "),
+    emphasis: String(value),
+    shortCriticalText: ratio.length <= CHIP_MAX ? ratio : chip(String(value)),
+    progress: total ? shareProgress(value / total) : null,
+    headline: figure,
+    unit: of,
+  };
+}
+
+function activitySpec(props: ActivityLiveProps): LiveUpdateSpec {
   const { labels } = props;
-  const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
-  const where = props.location ? `${when}, ${props.location}` : when;
-  const icon = activityGlyph(props.category, "people");
   const base = {
     id: androidLiveUpdateId("activity", activityLiveActivitySubject(props.activityId)),
     url: props.url,
     phase: props.phase,
     tone: "accent" as const,
-    icon,
+    icon: activityGlyph(props.category, "people"),
     alert: false,
   };
 
   if (props.phase === "upcoming") {
-    // The chip and header count down to the start on their own.
+    const where = placeAndTime(props.location, props.startsAt);
     return {
       ...base,
       title: props.name,
@@ -549,62 +499,38 @@ function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
       countdownTo: Date.parse(props.startsAt),
       card: {
         header: props.name,
-        lead: { caption: labels.startsIn, timer: "countDown", hero: true },
+        headline: `${labels.startsIn} ${LIVE_TIME_SLOT}`,
         detail: where,
       },
     };
   }
 
-  // Live (H24/H25): "42/180 scanned", the scanned share of accredited people
-  // as the track; a count in the chip, no `when` (see LiveUpdatePoster.applyWhen).
-  const action = { label: labels.scan, url: props.scanUrl };
-  const scanned = count(props.scanned) ?? 0;
-  const accredited = count(props.accredited);
-  const ratio = accredited ? `${scanned}/${accredited}` : String(scanned);
-  const endsAt = Date.parse(props.endsAt);
-  const footer = Number.isFinite(endsAt) ? { caption: labels.endsIn, countdownTo: endsAt } : null;
-  // Without the denominator (older server): time elapsed from start to end.
-  const start = Date.parse(props.startsAt);
-  const share = accredited
-    ? scanned / accredited
-    : endsAt > start
-      ? (now - start) / (endsAt - start)
-      : null;
+  const { headline, unit, ...figures } = tally(count(props.scanned) ?? 0, count(props.accredited), {
+    ofPeople: labels.ofPeople,
+    unit: labels.scanned,
+  });
+  const note = labels.until ?? props.location;
   return {
     ...base,
-    title: counted(ratio, labels.scanned) ?? ratio,
-    emphasis: String(scanned),
+    ...figures,
     text: props.name,
-    subText: props.location,
-    shortCriticalText: ratio.length <= CHIP_MAX ? ratio : chip(String(scanned)),
-    progress: share === null ? null : shareProgress(share, icon),
-    card: {
-      header: props.name,
-      lead: { caption: labels.scanned, value: ratio, hero: true },
-      detail: props.location,
-      footer,
-    },
-    action,
+    subText: note,
+    card: { header: props.name, headline, unit, detail: note },
+    action: { label: labels.scan, url: props.scanUrl },
   };
 }
 
 /**
- * H59 attendee activity: upcoming counts down to the start, live ("Live,
- * name") to the end with the elapsed time as the track. No action: the whole
- * surface opens the schedule item. The chip shows the countdown itself.
+ * H59 attendee activity: counts down to the start, then to the end with the
+ * elapsed time as the bar. No action: the whole surface opens the schedule
+ * item. The chip shows the countdown itself.
  */
 function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdateSpec {
   const labels = props.labels ?? ({} as Partial<AttendeeActivityLiveProps["labels"]>);
   const live = props.phase === "live";
-  const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
-  const where = props.location ? `${when}, ${props.location}` : when;
-  const icon = activityGlyph(props.category, "calendar");
   const caption = (live ? labels.endsIn : labels.startsIn) ?? null;
-  const nowLabel = live ? labels.live || labels.now || null : null;
-  const title = nowLabel ? `${nowLabel}, ${props.name}` : props.name;
-  const elapsed = live
-    ? elapsedShare(Date.parse(props.startsAt), Date.parse(props.endsAt), now)
-    : null;
+  const where = placeAndTime(props.location, props.startsAt);
+  const elapsed = live ? elapsedShare(props.startsAt, props.endsAt, now) : null;
   return {
     id: androidLiveUpdateId(
       "attendee_activity",
@@ -613,28 +539,27 @@ function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdate
     url: props.url,
     phase: props.phase,
     tone: "accent",
-    icon,
+    icon: activityGlyph(props.category, "calendar"),
     alert: false,
-    title,
-    emphasis: nowLabel,
+    title: props.name,
     text: where,
     subText: caption,
     countdownTo: futureInstant(live ? props.endsAt : props.startsAt, now),
-    progress: elapsed === null ? null : shareProgress(elapsed, icon),
+    progress: elapsed === null ? null : shareProgress(elapsed),
     card: {
-      header: title,
-      lead: { caption, timer: "countDown", hero: true },
-      detail: where,
+      header: where,
+      headline: props.name,
+      detail: [caption, LIVE_TIME_SLOT].filter(Boolean).join(" "),
+      collapsed: "detail",
     },
   };
 }
 
 /**
- * H19/H20 submission deadline. Open (blue) and closing (red) count down to
- * the deadline in the header and the chip, with the hacking window as the
- * track; submitted is the calm green state with the time left kept in the
- * chip. Only the transition into `closing` alerts. A null submission is
- * unknown and shows no status, never "not submitted".
+ * H19/H20 submission deadline: the time left leads, red in the last minutes,
+ * with the hacking window as the bar; once submitted, that is what leads. Only
+ * the transition into `closing` alerts. A null submission is unknown and shows
+ * no status, never "Still a draft".
  */
 function deadlineSpec(
   props: DeadlineLiveProps,
@@ -645,83 +570,59 @@ function deadlineSpec(
   const closing = props.phase === "closing";
   const submitted = props.phase === "submitted";
   const tone: LiveUpdateTone = submitted ? "go" : closing ? "alert" : "accent";
-  const icon: LiveUpdateGlyph = submitted ? "check" : closing ? "alert" : "hourglass";
-  const status =
-    (props.submission === "submitted"
-      ? labels.submitted
-      : props.submission === "draft"
-        ? labels.notSubmitted
-        : null) ?? null;
-  const statusTone: LiveUpdateTone =
-    props.submission === "submitted" ? "go" : closing ? "alert" : "warning";
+  const name = labels.title ?? props.projectName ?? "";
+  const closesIn = [labels.closesIn, LIVE_TIME_SLOT].filter(Boolean).join(" ");
   const base = {
     id: androidLiveUpdateId("deadline", DEADLINE_LIVE_ACTIVITY_SUBJECT),
     url: props.url,
     phase: props.phase,
     tone,
-    icon,
+    icon: submitted ? ("check" as const) : ("submit" as const),
     subText: labels.closesIn ?? null,
     countdownTo: futureInstant(props.endsAt, now),
     alert: closing && previousPhase !== "closing",
   };
 
   if (submitted) {
+    const title = labels.submitted ?? name;
     return {
       ...base,
-      title: labels.submitted ?? props.projectName ?? labels.title ?? "",
-      text: props.projectName,
-      card: {
-        header: labels.title ?? props.projectName ?? "",
-        lead: { caption: props.projectName, value: labels.submitted ?? null, hero: true },
-        trail: { caption: labels.closesIn ?? null, timer: "countDown", quiet: true },
-      },
+      title,
+      text: title === name ? null : name,
+      card: { header: name, headline: title, headlineTone: "go", detail: closesIn },
     };
   }
 
-  const elapsed = elapsedShare(
-    props.startsAt ? Date.parse(props.startsAt) : Number.NaN,
-    Date.parse(props.endsAt),
-    now,
-  );
+  const status = (props.submission === "draft" ? labels.notSubmitted : null) ?? null;
+  const elapsed = elapsedShare(props.startsAt, props.endsAt, now);
   return {
     ...base,
-    title: props.projectName ?? labels.title ?? labels.closesIn ?? "",
+    title: name,
     text: status,
-    progress: elapsed === null ? null : shareProgress(elapsed, "hourglass", tone),
+    progress: elapsed === null ? null : shareProgress(elapsed, tone),
     card: {
-      header: labels.title ?? props.projectName ?? "",
-      lead: { caption: labels.closesIn ?? null, timer: "countDown", hero: true },
-      // The project and its status opposite the countdown, as on iOS.
-      trail: status
-        ? { caption: props.projectName, value: status, quiet: true, tone: statusTone }
-        : props.projectName
-          ? { value: props.projectName, quiet: true }
-          : null,
+      header: name,
+      headline: labels.timeLeft ?? closesIn,
+      headlineTone: closing ? "alert" : null,
+      detail: status,
+      detailTone: closing ? null : "warning",
     },
   };
 }
 
-/**
- * H22 accreditation desk: "412/600 accredited" leads, the pace and the
- * presence follow, the track is the accredited share and Scan opens the
- * accreditation scanner. A count in the chip, so no `when`.
- */
+/** H22 accreditation desk; Scan opens the accreditation scanner. */
 function accreditationSpec(props: AccreditationLiveProps): LiveUpdateSpec {
   const labels = props.labels ?? ({} as Partial<AccreditationLiveProps["labels"]>);
-  const accredited = count(props.accredited) ?? 0;
-  const eligible = count(props.eligible);
-  const inside = count(props.inside);
-  const recent = count(props.recentArrivals) ?? 0;
-  const ratio = eligible ? `${accredited}/${eligible}` : String(accredited);
-  const pace = labels.lastTenMinutes ? `+${recent}` : null;
-  const action = labels.scan ? { label: labels.scan, url: props.scanUrl } : null;
-  const stats = [
-    { caption: labels.accredited ?? null, value: ratio, hero: true },
-    ...(pace ? [{ caption: labels.lastTenMinutes ?? null, value: pace }] : []),
-    ...(inside !== null && labels.inside
-      ? [{ caption: labels.inside, value: String(inside) }]
-      : []),
-  ];
+  const { headline, unit, ...figures } = tally(
+    count(props.accredited) ?? 0,
+    count(props.eligible),
+    { ofPeople: labels.ofPeople, unit: labels.accredited },
+  );
+  const pace =
+    labels.pace ??
+    (labels.lastTenMinutes
+      ? `+${count(props.recentArrivals) ?? 0} ${lowerFirst(labels.lastTenMinutes)}`
+      : null);
   return {
     id: androidLiveUpdateId("accreditation", ACCREDITATION_LIVE_ACTIVITY_SUBJECT),
     url: props.url,
@@ -729,24 +630,11 @@ function accreditationSpec(props: AccreditationLiveProps): LiveUpdateSpec {
     tone: "accent",
     icon: "badge",
     alert: false,
-    title: counted(ratio, labels.accredited) ?? ratio,
-    emphasis: String(accredited),
-    text:
-      [
-        pace && counted(pace, labels.lastTenMinutes),
-        inside !== null && counted(inside, labels.inside),
-      ]
-        .filter(Boolean)
-        .join(", ") || null,
+    ...figures,
+    text: pace,
     subText: labels.title ?? null,
-    shortCriticalText: chip(String(accredited)),
-    progress: eligible ? shareProgress(accredited / eligible, "badge") : null,
-    card: {
-      header: labels.title ?? ratio,
-      lead: stats[0]!,
-      stats,
-    },
-    action,
+    card: { header: labels.title ?? figures.title, headline, unit, detail: pace },
+    action: labels.scan ? { label: labels.scan, url: props.scanUrl } : null,
   };
 }
 
@@ -765,7 +653,7 @@ export function toLiveUpdateSpec(
     props.kind === "queue"
       ? queueSpec(props, previousPhase)
       : props.kind === "activity"
-        ? activitySpec(props, now)
+        ? activitySpec(props)
         : props.kind === "attendee_activity"
           ? attendeeSpec(props, now)
           : props.kind === "deadline"

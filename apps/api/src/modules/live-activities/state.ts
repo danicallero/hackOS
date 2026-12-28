@@ -110,20 +110,26 @@ export function selectQueueLiveProps(
   const nearest = nearestQueue(live);
   if (!nearest) return null;
 
-  const isCalled = nearest.status !== "waiting";
+  const phase = nearest.status as QueueLiveProps["phase"];
+  const isCalled = phase !== "waiting";
   const otherQueues = live.length - 1;
   const calledMs = calledAtMs(nearest);
   const props: QueueLiveProps = {
     v: LIVE_ACTIVITY_PROPS_VERSION,
     kind: "queue",
-    phase: nearest.status as QueueLiveProps["phase"],
+    phase,
     entryId: nearest.entryId,
     challengeTitle: nearest.challengeTitle,
     ...(isCalled ? calledFields(nearest, calledMs, language) : waitingFields(nearest)),
     calledAhead: nearest.status === "called" ? nearest.calledAhead : null,
     otherQueues,
     url: queueDeepLink(),
-    labels: queueLiveLabels(language, otherQueues),
+    labels: queueLiveLabels(language, {
+      phase,
+      position: nearest.position,
+      otherQueues,
+      letIn: nearest.letIn,
+    }),
     updatedAt: now.toISOString(),
   };
   return { props, queueStep: isCalled ? null : nearest.queueStep };
@@ -231,10 +237,17 @@ export function buildActivityLiveProps(
   scanned: number,
   accredited: number | null,
   language: Language,
+  timeZone: string,
   now: Date,
 ): ActivityLiveProps {
   const link = activityScanDeepLink(activity.id);
   const live = now >= activity.startsAt;
+  const instants = {
+    startsAt: activity.startsAt.toISOString(),
+    endsAt: activity.endsAt.toISOString(),
+  };
+  // H24/H25: only while live; an unused count would only cost pushes.
+  const denominator = live ? accredited : null;
   return {
     v: LIVE_ACTIVITY_PROPS_VERSION,
     kind: "activity",
@@ -244,14 +257,12 @@ export function buildActivityLiveProps(
     name: activity.nameI18n[language] || activity.nameI18n.en || activity.name,
     category: activity.category,
     location: resolveLocation(activity, language),
-    startsAt: activity.startsAt.toISOString(),
-    endsAt: activity.endsAt.toISOString(),
+    ...instants,
     scanned,
-    // H24/H25: only while live; an unused count would only cost pushes.
-    accredited: live ? accredited : null,
+    accredited: denominator,
     scanUrl: link,
     url: link,
-    labels: activityLiveLabels(language),
+    labels: activityLiveLabels(language, { ...instants, accredited: denominator }, timeZone),
     ...countdownFlags(live ? activity.endsAt : activity.startsAt, now),
     updatedAt: now.toISOString(),
   };

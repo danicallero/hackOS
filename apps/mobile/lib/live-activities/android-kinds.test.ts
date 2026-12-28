@@ -1,7 +1,7 @@
 /**
  * #966 (H59 attendee, H19 deadline, H22 accreditation): the Android Live
  * Update mapping of the newer kinds — both renderings (promoted title/text/
- * chip/track and the custom card), missing labels, the deadline's closing
+ * chip/bar and the custom card), missing labels, the deadline's closing
  * alert, rank as the sort key — and the Android host posting them.
  */
 import {
@@ -55,7 +55,7 @@ function attendee(overrides: Partial<AttendeeActivityLiveProps> = {}): AttendeeA
     startsAt: iso(NOW + 12 * MIN),
     endsAt: iso(NOW + 72 * MIN),
     url: "hackos://schedule/21",
-    labels: attendeeActivityLiveLabels("en"),
+    labels: attendeeActivityLiveLabels("en", iso(NOW + 12 * MIN), "Europe/Madrid"),
     updatedAt: iso(NOW),
     ...overrides,
   };
@@ -89,7 +89,10 @@ function accreditation(overrides: Partial<AccreditationLiveProps> = {}): Accredi
     endsAt: iso(NOW + 47 * MIN),
     scanUrl: "hackos://scan",
     url: "hackos://scan",
-    labels: accreditationLiveLabels("en"),
+    labels: accreditationLiveLabels("en", {
+      eligible: overrides.eligible ?? 600,
+      recentArrivals: 23,
+    }),
     updatedAt: iso(NOW),
     ...overrides,
   };
@@ -99,15 +102,15 @@ const spec = (props: Parameters<typeof toLiveUpdateSpec>[0], previous: string | 
   toLiveUpdateSpec(props, previous, NOW) as LiveUpdateSpec;
 
 describe("attendee activity (H59)", () => {
-  it("gives the hours on the event's clock, not the phone's (H45, H47)", () => {
+  it("gives the time on the event's clock, not the phone's (H45, H47)", () => {
     setEventTimeZone("Pacific/Kiritimati");
-    expect(spec(attendee()).text).toBe("02:12 – 03:12, Room A2");
+    expect(spec(attendee()).text).toBe("Room A2, 02:12");
     setEventTimeZone(null);
   });
 
-  it("counts down to the start in the chip and header while upcoming", () => {
+  it("leads with the name and counts down to the start", () => {
     const result = spec(attendee());
-    const where = `${hhmm(NOW + 12 * MIN)} – ${hhmm(NOW + 72 * MIN)}, Room A2`;
+    const where = `Room A2, ${hhmm(NOW + 12 * MIN)}`;
     expect(result).toMatchObject({
       id: "schedule:21",
       title: "Intro to Rust",
@@ -118,42 +121,25 @@ describe("attendee activity (H59)", () => {
       icon: "workshop",
       url: "hackos://schedule/21",
       alert: false,
-      card: {
-        header: "Intro to Rust",
-        lead: { caption: "Starts in", timer: "countDown", hero: true },
-        detail: where,
-      },
+      card: { header: where, headline: "Intro to Rust", detail: "Starts in {time}" },
     });
-    // The chip shows the countdown itself; no action, no track yet.
+    // The chip shows the countdown itself; no action, no bar yet.
     expect(result.shortCriticalText ?? null).toBeNull();
     expect(result.action ?? null).toBeNull();
     expect(result.progress ?? null).toBeNull();
   });
 
-  it("reads Live, name while live, counts down to the end and tracks the elapsed time", () => {
+  it("counts down to the end once live, with the elapsed time as the bar", () => {
     const result = spec(
       attendee({ phase: "live", startsAt: iso(NOW - 20 * MIN), endsAt: iso(NOW + 20 * MIN) }),
     );
     expect(result).toMatchObject({
-      title: "Live, Intro to Rust",
-      emphasis: "Live",
+      title: "Intro to Rust",
       subText: "Ends in",
       countdownTo: NOW + 20 * MIN,
-      progress: {
-        value: 50,
-        segments: [
-          { length: 50, tone: "accent" },
-          { length: 50, tone: "rest" },
-        ],
-        tracker: "workshop",
-      },
-      card: { header: "Live, Intro to Rust", lead: { caption: "Ends in", timer: "countDown" } },
+      progress: { value: 50, tone: "accent" },
+      card: { headline: "Intro to Rust", detail: "Ends in {time}" },
     });
-    // A server without the `live` label: its "Now".
-    const { live: _live, ...older } = attendeeActivityLiveLabels("en");
-    expect(
-      spec(attendee({ phase: "live", labels: older as AttendeeActivityLiveProps["labels"] })).title,
-    ).toBe("Now, Intro to Rust");
   });
 
   it("maps categories like the iOS widget and omits missing labels", () => {
@@ -169,45 +155,46 @@ describe("attendee activity (H59)", () => {
       }),
     );
     expect(bare.title).toBe("Intro to Rust");
-    expect(bare.emphasis ?? null).toBeNull();
+    expect(bare.text).toBe(hhmm(NOW + 12 * MIN));
     expect(bare.subText).toBeNull();
-    expect(bare.card?.lead.caption).toBeNull();
+    expect(bare.card?.detail).toBe("{time}");
   });
 });
 
 describe("submission deadline (H19, H20)", () => {
-  it("counts down in blue with the project, its draft status and the window track", () => {
+  it("leads with the time left, then the draft in amber and the window as the bar", () => {
     const result = spec(deadline());
     // 30 h of a 36 h window elapsed.
     expect(result).toMatchObject({
       id: "deadline",
-      title: "Tidewatch",
-      text: "Not submitted",
+      title: "Project submission",
+      text: "Still a draft",
       subText: "Closes in",
       countdownTo: NOW + 6 * 60 * MIN,
       tone: "accent",
-      icon: "hourglass",
+      icon: "submit",
       url: "hackos://project",
       alert: false,
-      progress: { value: 83, tracker: "hourglass", trackerTone: "accent" },
+      progress: { value: 83, tone: "accent" },
       card: {
-        header: "Submissions close",
-        lead: { caption: "Closes in", timer: "countDown", hero: true },
-        trail: { caption: "Tidewatch", value: "Not submitted", quiet: true, tone: "warning" },
+        header: "Project submission",
+        headline: "{time} left",
+        headlineTone: null,
+        detail: "Still a draft",
+        detailTone: "warning",
       },
     });
     expect(result.shortCriticalText ?? null).toBeNull();
     expect(result.action ?? null).toBeNull();
   });
 
-  it("shows no status for an unknown submission, never 'not submitted'", () => {
+  it("shows no status for an unknown submission, never 'Still a draft'", () => {
     const result = spec(deadline({ submission: null, projectName: null }));
-    expect(result.title).toBe("Submissions close");
     expect(result.text).toBeNull();
-    expect(result.card?.trail).toBeNull();
+    expect(result.card?.detail).toBeNull();
   });
 
-  it("draws no track without the window's start", () => {
+  it("draws no bar without the window's start", () => {
     expect(spec(deadline({ startsAt: null })).progress).toBeNull();
   });
 
@@ -215,30 +202,31 @@ describe("submission deadline (H19, H20)", () => {
     const closing = deadline({ phase: "closing", endsAt: iso(NOW + 11 * MIN) });
     expect(spec(closing, "open")).toMatchObject({
       tone: "alert",
-      icon: "alert",
+      icon: "submit",
       alert: true,
-      progress: { trackerTone: "alert" },
-      card: { trail: { value: "Not submitted", tone: "alert" } },
+      progress: { tone: "alert" },
+      card: { headlineTone: "alert", detail: "Still a draft", detailTone: null },
     });
     expect(spec(closing, null).alert).toBe(true);
     expect(spec(closing, "closing").alert).toBe(false);
     expect(spec(deadline(), "closing").alert).toBe(false);
   });
 
-  it("is calm and green once submitted, keeping the time left", () => {
+  it("leads with the good news once submitted, keeping the time left", () => {
     const result = spec(deadline({ phase: "submitted", submission: "submitted" }), "closing");
     expect(result).toMatchObject({
       title: "Submitted",
-      text: "Tidewatch",
+      text: "Project submission",
       subText: "Closes in",
       countdownTo: NOW + 6 * 60 * MIN,
       tone: "go",
       icon: "check",
       alert: false,
       card: {
-        header: "Submissions close",
-        lead: { caption: "Tidewatch", value: "Submitted", hero: true },
-        trail: { caption: "Closes in", timer: "countDown", quiet: true },
+        header: "Project submission",
+        headline: "Submitted",
+        headlineTone: "go",
+        detail: "Closes in {time}",
       },
     });
     expect(result.progress ?? null).toBeNull();
@@ -247,40 +235,41 @@ describe("submission deadline (H19, H20)", () => {
   it("stops counting once the deadline passed and omits missing labels", () => {
     expect(spec(deadline({ endsAt: iso(NOW - MIN) })).countdownTo).toBeNull();
     const bare = spec(deadline({ labels: {} as DeadlineLiveProps["labels"] }));
+    expect(bare.title).toBe("Tidewatch");
     expect(bare.subText).toBeNull();
     expect(bare.text).toBeNull();
-    expect(bare.card?.lead.caption).toBeNull();
+    expect(bare.card?.headline).toBe("{time}");
+    const { timeLeft: _timeLeft, ...older } = deadlineLiveLabels("en");
+    expect(spec(deadline({ labels: older })).card?.headline).toBe("Closes in {time}");
   });
 
   it("localizes", () => {
     const result = spec(deadline({ labels: deadlineLiveLabels("gl") }));
-    expect(result.text).toBe("Sen entregar");
-    expect(result.subText).toBe("Pecha en");
+    expect(result.text).toBe("Segue sendo un borrador");
+    expect(result.card?.headline).toBe("Quedan {time}");
   });
 });
 
-describe("accreditation desk (H22)", () => {
-  it("leads with the accredited count, tracks the share and offers Scan", () => {
+describe("accreditation desk (H22, H24)", () => {
+  it("leads with the people accredited, of how many, the pace, and offers Scan", () => {
     const result = spec(accreditation());
     expect(result).toMatchObject({
       id: "accreditation",
-      title: "412/600 accredited",
+      title: "412 of 600 people",
       emphasis: "412",
-      text: "+23 last 10 min, 380 inside",
+      text: "23 in the last 10 min",
       subText: "Accreditation",
-      shortCriticalText: "412",
+      shortCriticalText: "412/600",
       icon: "badge",
       tone: "accent",
       url: "hackos://scan",
       action: { label: "Scan", url: "hackos://scan" },
-      progress: { value: 69, tracker: "badge" },
+      progress: { value: 69, tone: "accent" },
       card: {
         header: "Accreditation",
-        stats: [
-          { caption: "Accredited", value: "412/600", hero: true },
-          { caption: "Last 10 min", value: "+23" },
-          { caption: "Inside", value: "380" },
-        ],
+        headline: "412",
+        unit: "of 600 people",
+        detail: "23 in the last 10 min",
       },
     });
     // A count in the chip: no `when` to displace it.
@@ -288,17 +277,22 @@ describe("accreditation desk (H22)", () => {
     expect(result.countUpFrom ?? null).toBeNull();
   });
 
-  it("omits the presence estimate when unknown and anything whose label is missing", () => {
-    const noInside = spec(accreditation({ inside: null }));
-    expect(noInside.text).toBe("+23 last 10 min");
-    expect(noInside.card?.stats).toHaveLength(2);
-
+  it("omits anything whose label is missing, and reads an older server's", () => {
     const bare = spec(accreditation({ labels: {} as AccreditationLiveProps["labels"] }));
     expect(bare.title).toBe("412/600");
     expect(bare.text).toBeNull();
     expect(bare.subText).toBeNull();
     expect(bare.action).toBeNull();
-    expect(bare.card?.stats).toEqual([{ caption: null, value: "412/600", hero: true }]);
+
+    const {
+      ofPeople: _ofPeople,
+      pace: _pace,
+      ...older
+    } = accreditationLiveLabels("en", { eligible: 600, recentArrivals: 23 });
+    expect(spec(accreditation({ labels: older }))).toMatchObject({
+      title: "412/600 accredited",
+      text: "+23 last 10 min",
+    });
   });
 
   it("has no share without eligible people and fits a large count in the chip", () => {
@@ -309,9 +303,10 @@ describe("accreditation desk (H22)", () => {
   });
 
   it("localizes", () => {
-    const result = spec(accreditation({ labels: accreditationLiveLabels("es") }));
-    expect(result.title).toBe("412/600 acreditados");
-    expect(result.text).toBe("+23 últimos 10 min, 380 dentro");
+    const labels = accreditationLiveLabels("es", { eligible: 600, recentArrivals: 23 });
+    const result = spec(accreditation({ labels }));
+    expect(result.title).toBe("412 de 600 personas");
+    expect(result.text).toBe("23 en los últimos 10 min");
     expect(result.action?.label).toBe("Escanear");
   });
 });

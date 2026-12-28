@@ -4,6 +4,7 @@ import {
   type MyLiveActivities,
   type QueueLiveProps,
   queueLiveLabels,
+  queueWaitText,
 } from "@hackos/shared/live-activities";
 import {
   androidLiveUpdateId,
@@ -16,13 +17,16 @@ import {
   planReconcile,
   propsSignature,
   pruneDismissed,
-  queueStageFill,
+  queueShare,
   toLiveUpdateSpec,
-  trackSegments,
   withScannedIncrement,
 } from "./model";
 
-function queueProps(overrides: Partial<QueueLiveProps> = {}): QueueLiveProps {
+function queueProps({
+  letIn = false,
+  ...overrides
+}: Partial<QueueLiveProps> & { letIn?: boolean } = {}): QueueLiveProps {
+  const { phase = "waiting", position = 4, otherQueues = 0 } = overrides;
   return {
     v: 1,
     kind: "queue",
@@ -35,11 +39,15 @@ function queueProps(overrides: Partial<QueueLiveProps> = {}): QueueLiveProps {
     roomLocation: null,
     otherQueues: 0,
     url: "hackos://queue",
-    labels: queueLiveLabels("en", 0),
+    labels: queueLiveLabels("en", { phase, position, otherQueues, letIn }),
     updatedAt: "2026-02-20T10:00:00.000Z",
     ...overrides,
   };
 }
+
+const LUNCH = { startsAt: "2026-02-20T12:00:00.000Z", endsAt: "2026-02-20T13:30:00.000Z" };
+const lunchLabels = (language: "en" | "es", accredited: number | null) =>
+  activityLiveLabels(language, { ...LUNCH, accredited }, "Europe/Madrid");
 
 function activityProps(overrides: Partial<ActivityLiveProps> = {}): ActivityLiveProps {
   return {
@@ -50,12 +58,11 @@ function activityProps(overrides: Partial<ActivityLiveProps> = {}): ActivityLive
     name: "Lunch",
     category: "meal",
     location: "Cafeteria",
-    startsAt: "2026-02-20T12:00:00.000Z",
-    endsAt: "2026-02-20T13:30:00.000Z",
+    ...LUNCH,
     scanned: 0,
     scanUrl: "hackos://scan?activity=12",
     url: "hackos://scan?activity=12",
-    labels: activityLiveLabels("en"),
+    labels: lunchLabels("en", overrides.accredited ?? null),
     updatedAt: "2026-02-20T11:40:00.000Z",
     ...overrides,
   };
@@ -209,274 +216,239 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
   const spec = (props: Parameters<typeof toLiveUpdateSpec>[0], previous: string | null = null) =>
     toLiveUpdateSpec(props, previous, Date.parse("2026-02-20T12:45:00.000Z"))!;
 
-  it("leads a waiting entry with the ETA and puts position and ETA in the chip", () => {
-    const result = spec(waiting());
+  it("says how many teams are ahead, about how long, and draws one bar (H38)", () => {
+    const result = spec({
+      ...waiting(),
+      otherQueues: 2,
+      labels: queueProps({ otherQueues: 2 }).labels,
+    });
     expect(result).toMatchObject({
       id: "queue:judging",
-      title: "~12 min, #4",
-      emphasis: "~12 min",
-      subText: "Open data",
-      shortCriticalText: "#4 12m",
+      title: "3 teams ahead of you",
+      text: "About 12 min",
+      subText: "Open data and 2 more queues",
+      shortCriticalText: "12 min",
       icon: "people",
       tone: "accent",
       phase: "waiting",
+      progress: { value: 60, tone: "accent" },
       alert: false,
     });
     expect(result.countdownTo ?? null).toBeNull();
     expect(result.countUpFrom ?? null).toBeNull();
-    expect(result.card).toMatchObject({
+    expect(result.card).toEqual({
       header: "Open data",
-      lead: { caption: "Wait", value: "~12 min", hero: true, quiet: false },
-      trail: { caption: "Position", value: "#4" },
-      trackLabels: ["In line", "Called", "In room"],
-      currentStop: 0,
+      headerTrailing: "and 2 more queues",
+      headline: "3 teams ahead of you",
+      detail: "About 12 min",
+      collapsed: "detail",
     });
-  });
-
-  it("shows the estimating placeholder, never an empty ETA, and keeps #N in the chip", () => {
-    const result = spec(queueProps({ etaMinutes: null }));
-    expect(result.title).toBe("Estimating…, #4");
-    expect(result.shortCriticalText).toBe("#4");
-    expect(result.card?.lead).toMatchObject({ value: "Estimating…", quiet: true });
-  });
-
-  it("says that a team is next in words, and in minutes with an older server", () => {
-    const next = queueProps({ position: 1, etaMinutes: 0 });
-    expect(spec(next)).toMatchObject({
-      title: "Very soon, #1",
-      shortCriticalText: "#1 1m",
-      card: { lead: { value: "Very soon", quiet: false } },
-    });
-    const { soon: _soon, ...labels } = next.labels;
-    expect(spec({ ...next, labels }).title).toBe("~1 min, #1");
-  });
-
-  it("omits a missing label instead of falling back to English (older server)", () => {
-    const { estimating: _estimating, stageInLine: _stage, ...labels } = queueLiveLabels("en", 0);
-    const result = spec(queueProps({ etaMinutes: null, labels }));
-    expect(result.title).toBe("#4");
-    expect(result.card?.trackLabels).toBeUndefined();
-  });
-
-  it("falls back to the position when position and ETA overflow the 7-character chip", () => {
-    expect(spec(queueProps({ position: 123, etaMinutes: 150 })).shortCriticalText).toBe("#123");
-  });
-
-  it("fills the queue track up to the team: 2:1 stages, gray rest, the tracker at the team", () => {
-    const track = spec(waiting()).progress!;
-    // #4 of 9: (9 - 4 + 1) / (9 + 1) of the first (two-thirds) stage.
-    const value = Math.round(0.6 * 200);
-    expect(track.value).toBe(value);
-    expect(track.segments).toEqual([
-      { length: value, tone: "accent" },
-      { length: 200 - value, tone: "rest" },
-      { length: 100, tone: "rest" },
-    ]);
-    expect(track).toMatchObject({ tracker: "people", trackerTone: "accent", stops: [0, 200, 300] });
-    // Older server (no total): nothing filled, no fake progress.
-    expect(spec(queueProps({ queueTotal: null })).progress!.value).toBe(0);
-  });
-
-  it("fills the queue track in the phase colour", () => {
-    const called = queueProps({ phase: "called", position: null, etaMinutes: null });
-    expect(spec(called).progress!.segments).toEqual([
-      { length: 200, tone: "go" },
-      { length: 100, tone: "rest" },
-    ]);
-    // One team called earlier still outside the room: half the second stage.
-    expect(spec({ ...called, calledAhead: 1 }).progress!.segments).toEqual([
-      { length: 200, tone: "go" },
-      { length: 50, tone: "go" },
-      { length: 50, tone: "rest" },
-    ]);
-    const inRoom = queueProps({ phase: "in_room", position: null, etaMinutes: null });
-    expect(spec(inRoom).progress!.segments).toEqual([
-      { length: 200, tone: "neutral" },
-      { length: 100, tone: "neutral" },
-    ]);
-  });
-
-  it("fills each stage in its color up to the value, the rest grey", () => {
-    const stages = [
-      { length: 200, tone: "accent" as const },
-      { length: 100, tone: "go" as const },
-    ];
-    expect(trackSegments(stages, 300)).toEqual([
-      { length: 200, tone: "accent" },
-      { length: 100, tone: "go" },
-    ]);
-    expect(trackSegments(stages, 250)).toEqual([
-      { length: 200, tone: "accent" },
-      { length: 50, tone: "go" },
-      { length: 50, tone: "rest" },
-    ]);
   });
 
   it.each([
-    // Waiting: (total - position + 1) / (total + 1), never 0 or full.
+    [59, "59 min"],
+    [60, "1 h"],
+    [154, "2 h 34"],
+    [181, ">3 h"],
+  ])("writes a wait of %s min in the 7-character chip", (etaMinutes, expected) => {
+    const props = queueProps({ etaMinutes });
+    expect(spec(props).shortCriticalText).toBe(expected);
+    expect(spec(props).text).toBe(queueWaitText(props));
+  });
+
+  it("puts the place in the chip when there is no figure for the wait", () => {
+    expect(spec(queueProps({ etaMinutes: null }))).toMatchObject({
+      title: "3 teams ahead of you",
+      text: "Estimating…",
+      shortCriticalText: "4th",
+    });
+    expect(spec(queueProps({ position: 1, etaMinutes: 0 }))).toMatchObject({
+      title: "You're next",
+      text: "Very soon",
+      shortCriticalText: "1st",
+    });
+  });
+
+  it.each([
     [{ position: 1, queueTotal: 10 }, 10 / 11],
     [{ position: 5, queueTotal: 10 }, 6 / 11],
     [{ position: 10, queueTotal: 10 }, 1 / 11],
-    // Older server, or a position outside the total: stage only.
-    [{ position: 4 }, 0],
-    [{ position: 4, queueTotal: null }, 0],
-    [{ position: 12, queueTotal: 10 }, 0],
-    [{ position: 1, queueTotal: 0 }, 0],
-    // Called: 2 / (calledAhead + 3).
-    [{ phase: "called", position: null, calledAhead: 0 }, 2 / 3],
-    [{ phase: "called", position: null, calledAhead: 1 }, 1 / 2],
-    [{ phase: "called", position: null, calledAhead: 3 }, 1 / 3],
-    [{ phase: "called", position: null }, 0],
-    [{ phase: "in_room", position: null }, 1],
-  ] as const)("fills the current stage from the queue counts (%o)", (overrides, expected) => {
-    expect(queueStageFill(queueProps(overrides))).toBeCloseTo(expected, 10);
+    // Older server, or a position outside the total: no bar rather than an invented one.
+    [{ position: 4 }, null],
+    [{ position: 4, queueTotal: null }, null],
+    [{ position: 12, queueTotal: 10 }, null],
+    [{ position: 1, queueTotal: 0 }, null],
+    [{ phase: "called", position: null, queueTotal: 10 }, null],
+  ] as const)("fills the bar from the place in the queue (%o)", (overrides, expected) => {
+    const props = queueProps(overrides);
+    expect(queueShare(props)).toBe(expected);
+    expect(spec(props).progress ?? null).toEqual(
+      expected === null ? null : { value: Math.round(expected * 100), tone: "accent" },
+    );
   });
 
-  it("shows the room as hero and chip once called, counting up from the call", () => {
-    const calledAt = "2026-02-20T10:02:00.000Z";
-    const called = queueProps({
-      phase: "called",
-      position: null,
-      etaMinutes: null,
-      roomName: "Room B",
-      roomLocation: "Floor 1",
-      calledAt,
-    });
-    const result = spec(called, "waiting");
+  const calledAt = "2026-02-20T10:02:00.000Z";
+  const called = {
+    phase: "called",
+    position: null,
+    etaMinutes: null,
+    roomName: "Room B",
+    roomLocation: "Floor 1",
+    calledAt,
+  } as const;
+
+  it("sends a called team to its room, counting up from the call", () => {
+    const result = spec(queueProps(called), "waiting");
     expect(result).toMatchObject({
       title: "Go to Room B",
       emphasis: "Room B",
-      text: "Floor 1",
-      subText: "Called",
+      text: "Floor 1. Wait at the door.",
+      subText: "Open data",
       shortCriticalText: "Room B",
       countUpFrom: Date.parse(calledAt),
       tone: "go",
       icon: "door",
       alert: true,
+      card: {
+        header: "Open data",
+        headerTrailing: "{time} ago",
+        headline: "Go to Room B",
+        headlineTone: "go",
+        detail: "Floor 1. Wait at the door.",
+      },
     });
     expect(result.countdownTo ?? null).toBeNull();
-    expect(result.progress).toMatchObject({ value: 200, tracker: "door", trackerTone: "go" });
-    expect(result.card).toMatchObject({
-      lead: { caption: "Go to", value: "Room B", hero: true },
-      trail: { caption: "Called", timer: "countUp" },
-      detail: "Floor 1",
-      currentStop: 1,
-    });
-    expect(spec(called, "called").alert).toBe(false);
+    expect(result.progress ?? null).toBeNull();
+    expect(spec(queueProps(called), "called").alert).toBe(false);
   });
 
-  it("truncates a long room to the chip and moves the tracker to the end in the room", () => {
-    const inRoom = queueProps({
-      phase: "in_room",
-      position: null,
-      etaMinutes: null,
-      roomName: "Auditorium",
+  it("sends the team in once the judges ask for it, without a second alert (H31)", () => {
+    expect(spec(queueProps({ ...called, letIn: true }), "called")).toMatchObject({
+      title: "Go into Room B",
+      text: "Floor 1",
+      alert: false,
     });
-    const result = spec(inRoom, "called");
+  });
+
+  it("says the team is presenting, with a long room cut only in the chip", () => {
+    const inRoom = { ...called, phase: "in_room", roomName: "Auditorium", calledAt: null } as const;
+    const result = spec(queueProps(inRoom), "called");
     expect(result).toMatchObject({
-      title: "In room, Auditorium",
+      title: "You're presenting",
+      text: "Auditorium",
       shortCriticalText: "Audito…",
       tone: "neutral",
       alert: false,
     });
-    expect(result.progress).toMatchObject({ value: 300, trackerTone: "neutral" });
-    expect(result.card?.currentStop).toBe(2);
+    expect(result.progress ?? null).toBeNull();
   });
 
   it("never posts an empty chip or a dangling 'Go to' when the room is unknown", () => {
-    const called = queueProps({
-      phase: "called",
-      position: null,
-      etaMinutes: null,
-      roomName: null,
-      roomLocation: "Floor 1",
-    });
-    expect(spec(called, "waiting")).toMatchObject({
-      title: "Floor 1",
+    const nowhere = { roomName: null, roomLocation: null, calledAt: null };
+    expect(spec(queueProps({ ...called, ...nowhere }), "waiting")).toMatchObject({
+      title: "Called",
+      text: "Wait at the door",
       shortCriticalText: null,
       countUpFrom: null,
+      card: { headerTrailing: null },
     });
-    const inRoom = queueProps({
-      phase: "in_room",
-      position: null,
-      etaMinutes: null,
-      roomName: null,
+    expect(spec(queueProps({ ...called, ...nowhere, phase: "in_room" }), "called")).toMatchObject({
+      title: "You're presenting",
+      text: null,
+      shortCriticalText: null,
     });
-    expect(spec(inRoom, "called")).toMatchObject({ title: "In room", shortCriticalText: null });
   });
 
-  it("counts down to an upcoming activity, with no chip text, track or action", () => {
+  it("still says something correct from a server older than the sentences", () => {
+    const older = (props: QueueLiveProps): QueueLiveProps => {
+      const {
+        ahead: _ahead,
+        place: _place,
+        about: _about,
+        aboutHours: _aboutHours,
+        longWait: _longWait,
+        calledAgo: _calledAgo,
+        door: _door,
+        presenting: _presenting,
+        ...labels
+      } = props.labels;
+      return { ...props, labels };
+    };
+    expect(spec(older(queueProps()))).toMatchObject({
+      title: "Position #4",
+      text: "~12 min",
+      shortCriticalText: "12 min",
+    });
+    expect(spec(older(queueProps(called)))).toMatchObject({
+      title: "Go to Room B",
+      text: "Floor 1",
+      card: { headerTrailing: "Called {time}" },
+    });
+    expect(spec(older(queueProps({ ...called, phase: "in_room" })))).toMatchObject({
+      title: "In room",
+      text: "Room B",
+    });
+  });
+
+  it("counts down to an upcoming activity, with no chip text, bar or action", () => {
     const result = spec(activityProps());
     expect(result).toMatchObject({
       id: "activity:12",
       title: "Lunch",
-      text: expect.stringContaining("Cafeteria"),
+      text: expect.stringMatching(/^Cafeteria, \d\d:\d\d$/),
       subText: "Starts in",
-      countdownTo: Date.parse("2026-02-20T12:00:00.000Z"),
+      countdownTo: Date.parse(LUNCH.startsAt),
       icon: "meal",
       phase: "upcoming",
+      card: { header: "Lunch", headline: "Starts in {time}" },
     });
     expect(result.shortCriticalText ?? null).toBeNull();
     expect(result.progress ?? null).toBeNull();
     expect(result.action ?? null).toBeNull();
-    expect(result.card?.lead).toMatchObject({ caption: "Starts in", timer: "countDown" });
   });
 
-  it("leads a live activity with scanned out of accredited and tracks that share", () => {
-    const meal = activityProps({ phase: "live", scanned: 142, accredited: 180 });
-    const result = spec(meal, "upcoming");
+  it("leads a live activity with the people scanned, of how many, and its share (H24, H25)", () => {
+    const result = spec(
+      activityProps({ phase: "live", scanned: 142, accredited: 180 }),
+      "upcoming",
+    );
     expect(result).toMatchObject({
-      title: "142/180 scanned",
+      title: "142 of 180 people",
       emphasis: "142",
       text: "Lunch",
-      subText: "Cafeteria",
+      subText: "Until 14:30",
       shortCriticalText: "142/180",
+      progress: { value: 79, tone: "accent" },
       action: { label: "Scan", url: "hackos://scan?activity=12" },
+      card: { header: "Lunch", headline: "142", unit: "of 180 people", detail: "Until 14:30" },
     });
     // No `when` on live staff updates: the chip keeps the count.
     expect(result.countdownTo ?? null).toBeNull();
     expect(result.countUpFrom ?? null).toBeNull();
-    const share = Math.round((142 / 180) * 100);
-    expect(result.progress).toMatchObject({
-      value: share,
-      segments: [
-        { length: share, tone: "accent" },
-        { length: 100 - share, tone: "rest" },
-      ],
-      tracker: "meal",
-    });
-    expect(result.card?.lead).toEqual({ caption: "Scanned", value: "142/180", hero: true });
-    expect(result.card?.footer).toEqual({
-      caption: "Ends in",
-      countdownTo: Date.parse("2026-02-20T13:30:00.000Z"),
-    });
   });
 
-  it("localizes the ratio and falls back to the count when it overflows the chip", () => {
+  it("localizes the count and shows it alone when the ratio overflows the chip", () => {
     const result = spec(
       activityProps({
         phase: "live",
         scanned: 1042,
         accredited: 1800,
-        labels: activityLiveLabels("es"),
+        labels: lunchLabels("es", 1800),
       }),
     );
-    expect(result.title).toBe("1042/1800 escaneados");
+    expect(result.title).toBe("1042 de 1800 personas");
     expect(result.shortCriticalText).toBe("1042");
   });
 
-  it("shows the scanned count and elapsed time without a denominator", () => {
-    // An older server sends no denominator.
-    const talk = activityProps({ phase: "live", category: "talk", scanned: 37 });
-    // 45 of 90 minutes elapsed.
-    expect(spec(talk)).toMatchObject({
+  it("shows the count alone, and no bar, without a denominator", () => {
+    const result = spec(activityProps({ phase: "live", category: "talk", scanned: 37 }));
+    expect(result).toMatchObject({
       title: "37 scanned",
       text: "Lunch",
-      subText: "Cafeteria",
       shortCriticalText: "37",
       icon: "mic",
-      progress: { value: 50, tracker: "mic" },
-      card: { lead: { caption: "Scanned", value: "37", hero: true } },
+      progress: null,
+      card: { headline: "37", unit: "scanned" },
     });
   });
 

@@ -85,7 +85,7 @@ const props = {
   roomLocation: "Floor 2",
   otherQueues: 0,
   url: "hackos://queue",
-  labels: queueLiveLabels("en", 0),
+  labels: queueLiveLabels("en", { phase: "called", position: null, otherQueues: 0, letIn: false }),
   updatedAt: "2026-10-11T10:00:00.000Z",
 };
 
@@ -172,7 +172,7 @@ describe("iOS Live Activity host (#966)", () => {
         startsAt: "2026-10-11T10:01:00.000Z",
         endsAt: "2026-10-11T11:00:00.000Z",
         url: "hackos://schedule/21",
-        labels: attendeeActivityLiveLabels("en"),
+        labels: attendeeActivityLiveLabels("en", "2026-10-11T10:01:00.000Z", "Europe/Madrid"),
         updatedAt: "2026-10-11T10:00:00.000Z",
       };
       const item = { kind: "attendee_activity" as const, subject: "schedule:21" };

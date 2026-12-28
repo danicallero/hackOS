@@ -329,7 +329,7 @@ describe("submission deadline (H19, H20)", () => {
       submission: null,
       projectName: null,
       url: "hackos://project",
-      labels: { title: "Peche de entregas", closesIn: "Pecha en" },
+      labels: { title: "Entrega do proxecto", closesIn: "Pecha en", timeLeft: "Quedan {time}" },
       // #966
       countdownUnderHour: false,
       countdownShortMinutes: true,

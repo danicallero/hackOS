@@ -34,7 +34,7 @@ const attendee = (scheduleId: number, rank?: number): AttendeeActivityLiveProps 
   startsAt: "2026-02-20T12:10:00.000Z",
   endsAt: "2026-02-20T13:10:00.000Z",
   url: `hackos://schedule/${scheduleId}`,
-  labels: attendeeActivityLiveLabels("en"),
+  labels: attendeeActivityLiveLabels("en", "2026-02-20T12:10:00.000Z", "Europe/Madrid"),
   ...(rank === undefined ? {} : { rank }),
   updatedAt: "2026-02-20T12:00:00.000Z",
 });
@@ -64,7 +64,7 @@ const accreditation = (rank?: number): AccreditationLiveProps => ({
   endsAt: "2026-02-20T13:30:00.000Z",
   scanUrl: "hackos://scan",
   url: "hackos://scan",
-  labels: accreditationLiveLabels("en"),
+  labels: accreditationLiveLabels("en", { eligible: 2, recentArrivals: 0 }),
   ...(rank === undefined ? {} : { rank }),
   updatedAt: "2026-02-20T12:00:00.000Z",
 });
@@ -82,7 +82,15 @@ const staff = (rank?: number): ActivityLiveProps => ({
   scanned: 0,
   scanUrl: "hackos://scan?activity=7",
   url: "hackos://scan?activity=7",
-  labels: activityLiveLabels("en"),
+  labels: activityLiveLabels(
+    "en",
+    {
+      startsAt: "2026-02-20T12:30:00.000Z",
+      endsAt: "2026-02-20T13:30:00.000Z",
+      accredited: null,
+    },
+    "Europe/Madrid",
+  ),
   ...(rank === undefined ? {} : { rank }),
   updatedAt: "2026-02-20T12:00:00.000Z",
 });

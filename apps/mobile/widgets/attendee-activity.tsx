@@ -1,13 +1,4 @@
-import { HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
-import {
-  font,
-  foregroundStyle,
-  frame,
-  labelsHidden,
-  lineLimit,
-  minimumScaleFactor,
-  tint,
-} from "@expo/ui/swift-ui/modifiers";
+import { Image, Text } from "@expo/ui/swift-ui";
 import type { AttendeeActivityLiveProps } from "@hackos/shared/live-activities";
 import { LIVE_ACTIVITY_WIDGET_NAMES } from "@hackos/shared/live-activities";
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
@@ -31,238 +22,47 @@ export const AttendeeActivityLayout = withLiveActivityKit(
   ) => {
     "widget";
 
-    const { caption, colorMods, islandSide, secondary } = kit;
-    // Slots hug their content up to a cap; "En curso" in es/gl and `2h 40m`
-    // need the 56 pt one (#1171).
-    const capped = kit.capped({
-      compactLeading: { width: 56, alignment: "center" },
-      compactTrailing: { width: 24, alignment: "center" },
-    });
     // APNs delivers props straight to this layout, so a newer, incompatible
     // shape (`v` bumped, see LIVE_ACTIVITY_PROPS_VERSION) degrades to the name
     // instead of rendering half-understood fields (or an invalid timer range).
     if (props.v !== 1 || !props.labels) {
-      return capped(kit.fallback(props.name, "calendar"));
+      return kit.capped(kit.fallback(props.name, "calendar"));
     }
     const labels = props.labels;
-    const { islandAccent } = kit;
-    const { neutral } = kit;
-    const bannerAccent = kit.bannerAccent(environment.isLuminanceReduced);
-    // An upcoming state goes stale at the start: it is live from then on, even
-    // before the push that flips `phase` arrives.
     const live =
       props.phase === "live" || (props.phase === "upcoming" && environment.isStale === true);
-    // "Live" (older servers: "Now"); absent, the badge is left out.
-    const liveLabel = labels.live || labels.now;
+    const target = live ? props.endsAt : props.startsAt;
     const symbol = kit.kindSymbols[props.category] ?? "calendar";
+    const context = [props.location, labels.startTime].filter(Boolean).join(", ");
+    const longName = props.name.length > 26;
 
-    const startsAt = new Date(props.startsAt);
-    const endsAt = new Date(props.endsAt);
-    const validStart = Number.isFinite(startsAt.getTime());
-    const validEnd = validStart && Number.isFinite(endsAt.getTime()) && endsAt > startsAt;
-    // A ClosedRange needs lower <= upper; the server timestamp can trail the
-    // start. Any earlier lower bound renders the same remaining time.
-    const updatedAt = Date.parse(props.updatedAt);
-    const lower = new Date(
-      Number.isFinite(updatedAt)
-        ? Math.min(updatedAt, startsAt.getTime())
-        : startsAt.getTime() - 3_600_000,
+    const card = (accent: string | null, modifiers: typeof kit.bannerMods, watch = false) =>
+      kit.sentenceCard(
+        {
+          top: kit.small(context),
+          big: kit.big(props.name, null, watch || longName ? 20 : 26, longName ? 2 : 1),
+          detail: kit.countdownLine(
+            live ? labels.endsIn : labels.startsIn,
+            target,
+            watch ? 13 : 15,
+          ),
+          bar: live && !watch ? kit.timeBar(props.startsAt, props.endsAt, accent) : null,
+        },
+        modifiers,
+      );
+    const glyph = (size: number) => (
+      <Image systemName={symbol} color={kit.island.blue} size={size} />
     );
 
-    // #966: unit values carry no leading zero (`1h 5m`, `9m`, `9s`); the last five minutes use colon notation (`4:05`).
-    // The native timer removes seconds and their spacing in Always-On.
-    const timer = (
-      size: number,
-      color: string | null,
-      width: number | null,
-      weight: "semibold" | "bold" = "semibold",
-      form: "full" | "short" | "long" = "full",
-      align: "leading" | "center" | "trailing" = "trailing",
-    ) =>
-      (live ? validEnd : validStart) ? (
-        <Text
-          timerInterval={live ? { lower: startsAt, upper: endsAt } : { lower, upper: startsAt }}
-          countsDown
-          compactCountdown={form}
-          compactCountdownSize={size}
-          compactCountdownWeight={weight}
-          modifiers={[
-            lineLimit(1),
-            minimumScaleFactor(0.6),
-            ...(width ? [frame({ maxWidth: width, alignment: align })] : []),
-            ...colorMods(color),
-          ]}
-        />
-      ) : null;
-
-    const countdownStat = (size: number, color: string | null, width: number) => {
-      const value = timer(size, color, width, "bold", live ? "full" : "long", "leading");
-      return value ? (
-        <VStack alignment="leading" spacing={0}>
-          {caption(live ? labels.endsIn : labels.startsIn)}
-          {value}
-        </VStack>
-      ) : null;
-    };
-
-    const bar = (color: string | null) =>
-      live && validEnd ? (
-        <ProgressView
-          timerInterval={{ lower: startsAt, upper: endsAt }}
-          countsDown={false}
-          modifiers={[tint(color ?? neutral), labelsHidden()]}
-        />
-      ) : null;
-
-    // The bare category symbol: no tile behind it (fewer containers, and a
-    // squircle would not be concentric with the activity's corners).
-    const glyph = (color: string | null, size: number) => (
-      <Image systemName={symbol} color={color ?? neutral} size={size} />
-    );
-
-    const timeAndPlace = (
-      <HStack spacing={0}>
-        {validStart ? <Text date={startsAt} dateStyle="time" /> : null}
-        {validEnd ? <Text>–</Text> : null}
-        {validEnd ? <Text date={endsAt} dateStyle="time" /> : null}
-        {props.location ? (
-          <Text modifiers={[lineLimit(1)]}>
-            {validStart ? `, ${props.location}` : props.location}
-          </Text>
-        ) : null}
-      </HStack>
-    );
-
-    const liveBadge = (size: number, color: string) => kit.liveBadge(liveLabel, size, color);
-
-    const context = (
-      <HStack modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-        {timeAndPlace}
-      </HStack>
-    );
-
-    // Compact: the countdown leads, snug to the
-    // camera, one unit (`2h`, `38m`) at a fixed 12 pt and narrow enough for
-    // the vertical island of a foldable; the category symbol sits opposite.
-    const compactTrailing = glyph(islandAccent, 15);
-    // The accent countdown to the start, then "Live" (one color with the
-    // symbol, so both sides read as one piece of information).
-    const liveText = (size: number) =>
-      liveLabel ? (
-        <Text
-          modifiers={[
-            font({ size, weight: "semibold" }),
-            lineLimit(1),
-            minimumScaleFactor(0.6),
-            foregroundStyle(islandAccent),
-          ]}
-        >
-          {liveLabel}
-        </Text>
-      ) : null;
-    const compactLeading = (live
-      ? liveText(12)
-      : timer(12, islandAccent, 56, "semibold", "short", "center")) ?? <Text> </Text>;
-
-    // #966: minimal keeps the category recognizable; live adds a status dot.
-    const minimal = live ? (
-      <HStack spacing={2}>
-        {glyph(islandAccent, 18)}
-        <Image systemName="circle.fill" color={islandAccent} size={5} />
-      </HStack>
-    ) : (
-      glyph(islandAccent, 20)
-    );
-
-    const expandedLeading = islandSide(
-      countdownStat(28, live ? null : islandAccent, 160) ?? <Text> </Text>,
-      "leading",
-    );
-    const expandedTrailing = islandSide(glyph(islandAccent, 24), "trailing", 6);
-    const expandedBottom = (
-      <VStack alignment="leading" spacing={8} modifiers={kit.bottomMods(8)}>
-        <HStack spacing={8}>
-          <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>
-            {props.name}
-          </Text>
-          <Spacer />
-          {live ? liveBadge(12, islandAccent) : null}
-        </HStack>
-        {context}
-        {bar(islandAccent)}
-      </VStack>
-    );
-
-    // H59 / #966: the countdown leads, the
-    // symbol and the live badge close the row, then title, context, progress.
-    const banner = (
-      <VStack alignment="leading" spacing={8} modifiers={kit.bannerMods}>
-        <HStack alignment="top" spacing={8}>
-          {countdownStat(28, live ? null : bannerAccent, 180) ?? <Text> </Text>}
-          <Spacer />
-          {live ? liveBadge(12, bannerAccent ?? neutral) : null}
-          {glyph(bannerAccent, 17)}
-        </HStack>
-        <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(2)]}>{props.name}</Text>
-        {context}
-        {bar(bannerAccent)}
-      </VStack>
-    );
-
-    // watchOS Smart Stack and CarPlay (`.small` family, #966, H59): glyph and
-    // title in secondary, one hero value, at most one status line. The accent
-    // tints the glyph only; Always-On drops it.
-    const watchGlyph = environment.isLuminanceReduced ? null : islandAccent;
-    const watchTimer = (size: number, weight: "semibold" | "bold", muted: boolean) =>
-      (live ? validEnd : validStart) ? (
-        <Text
-          timerInterval={live ? { lower: startsAt, upper: endsAt } : { lower, upper: startsAt }}
-          countsDown
-          compactCountdown="full"
-          compactCountdownSize={size}
-          compactCountdownWeight={weight}
-          modifiers={[
-            lineLimit(1),
-            minimumScaleFactor(0.6),
-            frame({ maxWidth: 10000, alignment: "leading" }),
-            ...(muted ? [secondary] : []),
-          ]}
-        />
-      ) : null;
-    const bannerSmall = (
-      <VStack alignment="leading" spacing={2} modifiers={kit.watchMods}>
-        {kit.watchHeader(symbol, watchGlyph, props.name)}
-        {live && liveLabel ? (
-          <Text
-            modifiers={[font({ size: 24, weight: "bold" }), lineLimit(1), minimumScaleFactor(0.6)]}
-          >
-            {liveLabel}
-          </Text>
-        ) : (
-          watchTimer(26, "bold", false)
-        )}
-        {live && liveLabel ? (
-          <HStack alignment="firstTextBaseline" spacing={4}>
-            {labels.endsIn ? (
-              <Text modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-                {labels.endsIn}
-              </Text>
-            ) : null}
-            {watchTimer(13, "semibold", true)}
-          </HStack>
-        ) : null}
-      </VStack>
-    );
-
-    return capped({
-      banner,
-      bannerSmall,
-      compactLeading,
-      compactTrailing,
-      minimal,
-      expandedLeading,
-      expandedTrailing,
-      expandedBottom,
+    return kit.capped({
+      banner: card(environment.isLuminanceReduced ? null : kit.lock.blue, kit.bannerMods),
+      bannerSmall: card(null, kit.watchMods, true),
+      compactLeading: glyph(15),
+      compactTrailing: kit.countdown(target, { size: 12, form: "short" }) ?? <Text> </Text>,
+      minimal: glyph(20),
+      expandedLeading: kit.islandSide(glyph(18), "leading"),
+      expandedTrailing: <Text> </Text>,
+      expandedBottom: card(kit.island.blue, kit.bottomMods),
     });
   },
 );

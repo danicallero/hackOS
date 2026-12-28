@@ -1,17 +1,20 @@
 import {
   type AndroidLiveUpdateMessage,
   COUNTDOWN_FLAG_KEYS,
+  eventClock,
   LIVE_ACTIVITY_OPEN_ENDED_STALE_MS,
+  LIVE_TIME_SLOT,
   type LiveActivityKind,
   type LiveActivityProps,
   liveActivityStaleDate,
+  liveDuration,
   nextCountdownBoundary,
+  queueWaitText,
   relevanceForRank,
 } from "@hackos/shared/live-activities";
 import type { Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
-import { getEventTimezone } from "../../lib/event-info.js";
 import {
   LIVE_ACTIVITIES_BOUNDARY_JOB,
   LIVE_ACTIVITIES_KICK_JOB,
@@ -117,34 +120,25 @@ const sessionKey = (deviceId: number, kind: string, subject: string) =>
 
 let warnedApnsMissing = false;
 
-function clock(instant: string, timezone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: timezone,
-  }).format(new Date(instant));
-}
-
 function timeRange(props: { startsAt: string; endsAt: string }, timezone: string): string {
-  return `${clock(props.startsAt, timezone)}–${clock(props.endsAt, timezone)}`;
+  return `${eventClock(props.startsAt, timezone)}–${eventClock(props.endsAt, timezone)}`;
 }
 
 /**
  * H51: iOS requires an alert on remote start. Only being called and a closing unsubmitted
  * deadline alert, without sound: queue.called already rings.
  */
-function alertFor(props: LiveActivityProps, timezone: string): ApnsAlert {
+function alertFor(props: LiveActivityProps, { timezone, now }: SendContext): ApnsAlert {
   switch (props.kind) {
     case "activity":
     case "attendee_activity":
       return activityAlert(props, timezone);
     case "deadline":
-      return deadlineAlert(props, timezone);
+      return deadlineAlert(props, now);
     case "accreditation":
       return {
         title: props.labels.title,
-        body: `${props.labels.accredited} ${props.accredited}/${props.eligible}`,
+        body: [props.accredited, props.labels.ofPeople].filter((part) => part !== null).join(" "),
       };
     case "queue":
       return queueAlert(props);
@@ -159,32 +153,31 @@ function activityAlert(
   return { title: props.name, body: props.location ? `${range}, ${props.location}` : range };
 }
 
+const sentences = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(". ");
+
 function deadlineAlert(
   props: Extract<LiveActivityProps, { kind: "deadline" }>,
-  timezone: string,
+  now: Date,
 ): ApnsAlert {
-  const closes = `${props.labels.closesIn} ${clock(props.endsAt, timezone)}`;
-  if (props.phase === "submitted") {
-    return { title: props.labels.title, body: `${props.labels.submitted}, ${closes}` };
-  }
-  const status = props.phase === "closing" ? props.labels.notSubmitted : null;
+  const { labels } = props;
+  const minutes = Math.max(1, Math.round((Date.parse(props.endsAt) - now.getTime()) / 60_000));
+  const left = labels.timeLeft?.replace(LIVE_TIME_SLOT, liveDuration(minutes));
+  const draft = props.submission === "draft" ? labels.notSubmitted : null;
   return {
-    title: props.labels.title,
-    body: [status, props.projectName, closes].filter(Boolean).join(", "),
+    title: props.projectName ?? labels.title,
+    body: props.phase === "submitted" ? labels.submitted : sentences(left, draft),
   };
 }
 
 function queueAlert(props: Extract<LiveActivityProps, { kind: "queue" }>): ApnsAlert {
-  const { labels } = props;
+  const { labels, challengeTitle: title } = props;
   if (props.phase === "waiting") {
-    const position = props.position != null ? `${labels.position} #${props.position}` : "";
-    const minutes = props.etaMinutes == null ? "" : `~${props.etaMinutes} ${labels.minutes}`;
-    const eta = props.etaMinutes === 0 ? labels.soon : minutes;
-    return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(", ") };
+    return { title, body: sentences(labels.ahead, queueWaitText(props)) };
   }
-  const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");
-  const prefix = props.phase === "called" ? labels.goTo : labels.inRoom;
-  return { title: props.challengeTitle, body: room ? `${prefix} ${room}` : prefix };
+  if (props.phase === "in_room")
+    return { title, body: sentences(labels.presenting, props.roomName) };
+  const go = props.roomName ? `${labels.goTo} ${props.roomName}` : labels.called;
+  return { title, body: sentences(go, props.roomLocation, labels.door) };
 }
 
 /** H25, H59, H19: a moved or renamed item is not throttled like a counter. */
@@ -325,17 +318,19 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
   const userIds = [...new Set(actionable.map((d) => d.user_id))];
   const ctx = await loadLiveActivityContext(userIds, now);
 
-  let timezone = "UTC";
-  if (userIds.length > 0) {
-    timezone = await getEventTimezone(pool);
-  }
-
   const apns = apnsTransportForTick(deps.apns, devices);
   const android = deps.android ?? expoAndroidTransport;
   const foreground = await foregroundDevices(
     actionable.filter((d) => d.platform === "ios").map((d) => d.id),
   );
-  const sendCtx: SendContext = { apns, android, now, timezone, summary, foreground };
+  const sendCtx: SendContext = {
+    apns,
+    android,
+    now,
+    timezone: ctx.timeZone,
+    summary,
+    foreground,
+  };
 
   const boundaries = new Map<number, Date>();
   try {
@@ -583,7 +578,7 @@ async function startSession(
     subject: want.subject,
     props: want.props,
     token,
-    alert: alertFor(want.props, ctx.timezone),
+    alert: alertFor(want.props, ctx),
     priority: 10,
   });
   if (result === "ok") {
@@ -745,7 +740,7 @@ async function updateSession(
     subject: want.subject,
     props: want.props,
     token,
-    alert: alerting ? alertFor(want.props, ctx.timezone) : undefined,
+    alert: alerting ? alertFor(want.props, ctx) : undefined,
     priority,
   });
   await settleUpdate(ctx, device, session, hash, result);

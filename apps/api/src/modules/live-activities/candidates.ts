@@ -20,6 +20,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { pool, type Queryable } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { occupancyEstimate } from "../logistics/presence.js";
 import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
 import { type ParticipantQueueStatus, participantQueueStatusesMany } from "../queue/reads.js";
@@ -72,6 +73,8 @@ interface UserFacts {
 
 export interface LiveActivityContext {
   now: Date;
+  /** H45, H47: every hour in the labels and alerts is the event's. */
+  timeZone: string;
   maxConcurrent: number;
   /** 0 = highest. */
   priority: Map<LiveActivityConfigKind, number>;
@@ -178,6 +181,7 @@ export async function loadLiveActivityContext(
 
   const ctx: LiveActivityContext = {
     now,
+    timeZone: users.size > 0 ? await getEventTimezone(db) : "UTC",
     maxConcurrent: settingsRows[0]?.max_concurrent ?? 2,
     priority,
     users,
@@ -343,7 +347,7 @@ function activityCandidates(
     return {
       kind: "activity",
       subject: activityLiveActivitySubject(activity.id),
-      props: buildActivityLiveProps(activity, scanned, accredited, language, ctx.now),
+      props: buildActivityLiveProps(activity, scanned, accredited, language, ctx.timeZone, ctx.now),
     };
   });
 }
@@ -361,7 +365,7 @@ function attendeeCandidates(
     .map((item) => ({
       kind: "attendee_activity",
       subject: attendeeActivityLiveActivitySubject(item.id),
-      props: buildAttendeeActivityLiveProps(item, language, ctx.now),
+      props: buildAttendeeActivityLiveProps(item, language, ctx.timeZone, ctx.now),
     }));
 }
 

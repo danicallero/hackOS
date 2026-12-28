@@ -1,27 +1,15 @@
-import { Gauge, HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
-import {
-  font,
-  foregroundStyle,
-  frame,
-  gaugeStyle,
-  labelsHidden,
-  lineLimit,
-  minimumScaleFactor,
-  scaleEffect,
-  tint,
-} from "@expo/ui/swift-ui/modifiers";
+import { Image, Text } from "@expo/ui/swift-ui";
 import type { ActivityLiveProps } from "@hackos/shared/live-activities";
 import { LIVE_ACTIVITY_WIDGET_NAMES } from "@hackos/shared/live-activities";
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import { type LiveActivityKit, withLiveActivityKit } from "./live-activity-kit";
 
 /**
- * H24/H25/H26, #966. Without `accredited` (older server) the bare count and a bar of the
- * elapsed time show instead of `scanned/accredited`.
+ * H24/H25/H26, #966.
  *
  * Live begins at the start without a push: an upcoming state is stale from `startsAt`
- * (`liveActivityStaleDate`), and iOS re-renders it then with `environment.isStale`, which this
- * layout reads as live.
+ * (`liveActivityStaleDate`), and iOS re-renders it then with `environment.isStale`. Scan appears at
+ * once; the counts are not known until the update arrives, so the figure is the time left.
  *
  * See `queue-activity.tsx` for the `'widget'` runtime constraints. Fields and labels added
  * after v1 are optional: an absent one hides its element, never falls back to hardcoded copy.
@@ -30,338 +18,72 @@ export const StaffActivityLayout = withLiveActivityKit(
   (props: ActivityLiveProps, environment: LiveActivityEnvironment, kit: LiveActivityKit) => {
     "widget";
 
-    const { caption, colorMods, counter, islandSide, secondary } = kit;
-    const capped = kit.capped();
     // APNs delivers props straight to this layout, so a newer, incompatible
     // shape (`v` bumped, see LIVE_ACTIVITY_PROPS_VERSION) degrades to the name
     // instead of rendering half-understood fields (or an invalid timer range).
     if (props.v !== 1 || !props.labels) {
-      return capped(kit.fallback(props.name, "person.3.fill"));
+      return kit.capped(kit.fallback(props.name, "person.3.fill"));
     }
     const labels = props.labels;
-    // Dynamic Island is always dark; the Lock Screen follows the system scheme,
-    // which `environment.colorScheme` does not reliably report, so the Lock
-    // Screen accent is a dynamic color resolved by the view's own appearance.
-    // Always-On (reduced luminance) drops accent fills and lets the system dim.
-    const { islandAccent } = kit;
-    const { neutral } = kit;
-    const bannerAccent = kit.bannerAccent(environment.isLuminanceReduced);
-    // An upcoming state goes stale at the start: it is live from then on, even
-    // before the push that flips `phase` (and brings the counts) arrives.
-    const live =
-      props.phase === "live" || (props.phase === "upcoming" && environment.isStale === true);
-    const liveLabel = labels.live;
+    const reduced = environment.isLuminanceReduced === true;
+    const counted = props.phase === "live";
+    const live = counted || (props.phase === "upcoming" && environment.isStale === true);
     const symbol = kit.kindSymbols[props.category] ?? "person.3.fill";
-    const startsAt = new Date(props.startsAt);
-    const endsAt = new Date(props.endsAt);
-    const validEnd = Number.isFinite(endsAt.getTime()) && endsAt.getTime() > startsAt.getTime();
-    // A ClosedRange needs lower <= upper; the server timestamp can trail the start.
-    // Any earlier lower bound renders the same remaining time; an unparsable
-    // timestamp must not produce an invalid range.
-    const updatedAt = Date.parse(props.updatedAt);
-    const lower = new Date(
-      Number.isFinite(updatedAt)
-        ? Math.min(updatedAt, startsAt.getTime())
-        : startsAt.getTime() - 3_600_000,
-    );
 
-    // H24/H25: distinct people scanned out of accredited people.
     const count = (value: unknown) =>
-      typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
-    const scannedCount = count(props.scanned) ?? 0;
-    const accredited = props.phase === "live" ? count(props.accredited) : null;
-    const share = accredited ? Math.min(1, scannedCount / accredited) : null;
-    const scanned = String(scannedCount);
+      typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+    const scanned = count(props.scanned);
+    // H24/H25: distinct people scanned out of accredited people.
+    const accredited = counted ? count(props.accredited) : 0;
+    const share = accredited ? Math.min(1, scanned / accredited) : null;
+    const target = live ? props.endsAt : props.startsAt;
 
-    // #966: unit values carry no leading zero (`1h 5m`, `9m`, `9s`); the last five minutes use colon notation (`4:05`).
-    // The native timer removes seconds entirely in Always-On and fits its width.
-    const countdown = (
-      size: number,
-      color: string | null,
-      width: number | null,
-      form: "full" | "short" | "long" = "full",
-      align: "center" | "trailing" = "trailing",
-    ) => (
-      <Text
-        timerInterval={{ lower, upper: startsAt }}
-        countsDown
-        compactCountdown={form}
-        compactCountdownSize={size}
-        modifiers={[
-          lineLimit(1),
-          minimumScaleFactor(0.6),
-          ...(width ? [frame({ maxWidth: width, alignment: align })] : []),
-          ...colorMods(color),
-        ]}
-      />
+    const figure = (side: number, accent: string | null) =>
+      share !== null
+        ? kit.ring(scanned, share, side, accent)
+        : counted
+          ? kit.countTile(scanned, undefined, side, reduced)
+          : kit.countdownTile(target, side, reduced);
+    const facts = kit.facts(
+      props.name,
+      kit.line(counted ? (labels.ofPeople ?? labels.scanned) : props.location),
+      live
+        ? labels.until
+          ? kit.small(labels.until)
+          : kit.countdownLine(labels.endsIn, props.endsAt, 13)
+        : kit.small(labels.startsAt),
+    );
+    const scan = (side: number) =>
+      live && labels.scan ? kit.scanButton(props.scanUrl, labels.scan, reduced, side) : null;
+    const glyph = (size: number) => (
+      <Image systemName={symbol} color={kit.island.blue} size={size} />
     );
 
-    const endsIn = (size: number, width: number, stacked = true) => {
-      if (!validEnd) return null;
-      const label = labels.endsIn ? (
-        <Text modifiers={[font({ size: 12, weight: "medium" }), secondary, lineLimit(1)]}>
-          {labels.endsIn}
-        </Text>
-      ) : null;
-      const value = (
-        <Text
-          timerInterval={{ lower: startsAt, upper: endsAt }}
-          countsDown
-          compactCountdown="full"
-          compactCountdownSize={size}
-          modifiers={[
-            lineLimit(1),
-            minimumScaleFactor(0.6),
-            frame({ maxWidth: width, alignment: "leading" }),
-          ]}
-        />
-      );
-      return stacked ? (
-        <VStack alignment="leading" spacing={0}>
-          {label}
-          {value}
-        </VStack>
-      ) : (
-        <HStack alignment="firstTextBaseline" spacing={4}>
-          {label}
-          {value}
-        </HStack>
-      );
-    };
-
-    // "42/180": the scanned count with its denominator, smaller and secondary
-    // (as the accreditation desk's `accredited/eligible`). Inside the island a
-    // ratio past seven characters (`1142/1380`) keeps only the count.
-    const ratio = (
-      size: number,
-      denominatorSize: number,
-      color: string | null,
-      weight = "bold",
-      fixed = true,
-    ) =>
-      kit.ratioView(
-        fixed
-          ? { count: scanned, total: accredited ? `/${accredited}` : null }
-          : kit.ratioParts(scannedCount, accredited || null),
-        { size, denominatorSize, spacing: 1, color, weight, fixed, animateTotal: true },
-      );
-
-    const stat = (
-      label: string | undefined,
-      color: string | null,
-      align: "leading" | "trailing",
-      fixed = true,
-    ) => (
-      <VStack alignment={align} spacing={0}>
-        {label ? (
-          <Text modifiers={[font({ size: 12, weight: "medium" }), secondary, lineLimit(1)]}>
-            {label}
-          </Text>
-        ) : null}
-        {ratio(28, 15, color, "bold", fixed)}
-      </VStack>
-    );
-
-    const bar = (color: string | null) =>
-      share !== null ? (
-        <ProgressView value={share} modifiers={[tint(color ?? neutral)]} />
-      ) : validEnd ? (
-        <ProgressView
-          timerInterval={{ lower: startsAt, upper: endsAt }}
-          countsDown={false}
-          modifiers={[tint(color ?? neutral), labelsHidden()]}
-        />
-      ) : null;
-
-    // The bare category symbol: no tile behind it (fewer containers, and a
-    // squircle would not be concentric with the activity's corners).
-    const glyph = (color: string | null, size: number) => (
-      <Image systemName={symbol} color={color ?? neutral} size={size} />
-    );
-
-    const timeRange = (
-      <HStack spacing={0}>
-        <Text date={startsAt} dateStyle="time" />
-        <Text>–</Text>
-        <Text date={endsAt} dateStyle="time" />
-        {props.location ? <Text modifiers={[lineLimit(1)]}>{`, ${props.location}`}</Text> : null}
-      </HStack>
-    );
-
-    // #966: one 44 pt circular action, named for VoiceOver, separate from progress.
-    const scanButton = (color: string | null) =>
-      live ? kit.scanButton(props.scanUrl, labels.scan, color) : null;
-
-    const liveBadge = (size: number, color: string) => kit.liveBadge(liveLabel, size, color);
-
-    // Live shows `scanned/accredited`; until the counts arrive (an older server, or the start
-    // before its update), "Live".
-    const compactLeading = <Image systemName={symbol} color={islandAccent} size={15} />;
-    const liveText = liveLabel ? (
-      <Text
-        modifiers={[
-          font({ size: 12, weight: "semibold" }),
-          lineLimit(1),
-          minimumScaleFactor(0.6),
-          foregroundStyle(islandAccent),
-        ]}
-      >
-        {liveLabel}
-      </Text>
-    ) : null;
-    // Past `142/180` the ratio no longer fits the 56 pt slot (`1142/1380`
-    // clipped its denominator), so four-digit counts show the scanned count alone.
-    const compactTrailing = !live
-      ? countdown(12, islandAccent, 56, "short", "center")
-      : accredited || !liveText
-        ? ratio(12, 9, islandAccent, "semibold", false)
-        : liveText;
-
-    // Minimal: the scanned share as a ring; live without it, the symbol with a
-    // live dot (or the bare count from a build without the label); upcoming
-    // keeps the category recognizable instead of shrinking a multi-unit timer.
-    const minimal =
-      share !== null ? (
-        <Gauge
-          value={share}
-          modifiers={[
-            gaugeStyle("circularCapacity"),
-            tint(islandAccent),
-            scaleEffect(0.46),
-            frame({ width: 28, height: 28 }),
-          ]}
-        />
-      ) : live && liveLabel ? (
-        <HStack spacing={2}>
-          {glyph(islandAccent, 18)}
-          <Image systemName="circle.fill" color={islandAccent} size={5} />
-        </HStack>
-      ) : live ? (
-        counter(scanned, 13, islandAccent, "semibold", false)
-      ) : (
-        glyph(islandAccent, 20)
-      );
-
-    const expandedLeading = islandSide(
-      scanButton(islandAccent) ?? glyph(islandAccent, 24),
-      "leading",
-      6,
-    );
-    const expandedTrailing = islandSide(
-      live ? (
-        stat(labels.scanned, islandAccent, "trailing", false)
-      ) : (
-        <VStack alignment="trailing" spacing={0}>
-          <Text modifiers={[font({ size: 12, weight: "medium" }), secondary, lineLimit(1)]}>
-            {labels.startsIn}
-          </Text>
-          {countdown(28, islandAccent, 160, "long")}
-        </VStack>
+    return kit.capped({
+      banner: kit.scoreCard(
+        { figure: figure(76, reduced ? null : kit.lock.blue), facts, action: scan(52) },
+        kit.bannerMods,
       ),
-      "trailing",
-    );
-
-    const expandedBottom = (
-      <VStack alignment="leading" spacing={4} modifiers={kit.bottomMods(4)}>
-        <HStack spacing={8}>
-          <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>
-            {props.name}
-          </Text>
-          <Spacer />
-          {live ? liveBadge(12, islandAccent) : null}
-        </HStack>
-        <HStack alignment="center" spacing={12}>
-          {live ? (
-            endsIn(17, 100, false)
-          ) : (
-            <HStack modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-              {timeRange}
-            </HStack>
-          )}
-        </HStack>
-        {live ? bar(islandAccent) : null}
-      </VStack>
-    );
-
-    // H25/H26 / #966: preserve the trailing hero across all presentations.
-    const banner = (
-      <VStack alignment="leading" spacing={10} modifiers={kit.bannerMods}>
-        <HStack spacing={8}>
-          {glyph(bannerAccent, 17)}
-          <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(1)]}>
-            {props.name}
-          </Text>
-          <Spacer />
-          {live ? liveBadge(12, bannerAccent ?? neutral) : null}
-        </HStack>
-        <HStack alignment="center" spacing={12}>
-          {scanButton(bannerAccent)}
-          <VStack
-            alignment="leading"
-            spacing={2}
-            modifiers={[frame({ maxWidth: 10000, alignment: "leading" })]}
-          >
-            {live ? (
-              endsIn(17, 100)
-            ) : (
-              <HStack modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-                {timeRange}
-              </HStack>
-            )}
-          </VStack>
-          {live ? (
-            stat(labels.scanned, bannerAccent, "trailing")
-          ) : (
-            <VStack alignment="trailing" spacing={0}>
-              {caption(labels.startsIn)}
-              {countdown(28, bannerAccent, 180, "long")}
-            </VStack>
-          )}
-        </HStack>
-        {live ? bar(bannerAccent) : null}
-      </VStack>
-    );
-
-    // watchOS Smart Stack and CarPlay (`.small` family, #966, H25, H26): glyph and
-    // title in secondary, one hero value, at most one status line. The accent
-    // tints the glyph only; Always-On drops it.
-    const watchGlyph = environment.isLuminanceReduced ? null : islandAccent;
-    const bannerSmall = (
-      <VStack alignment="leading" spacing={2} modifiers={kit.watchMods}>
-        {kit.watchHeader(symbol, watchGlyph, props.name)}
-        {live ? (
-          ratio(26, 14, null)
-        ) : (
-          <Text
-            timerInterval={{ lower, upper: startsAt }}
-            countsDown
-            compactCountdown="full"
-            compactCountdownSize={26}
-            compactCountdownWeight="bold"
-            modifiers={[
-              lineLimit(1),
-              minimumScaleFactor(0.6),
-              frame({ maxWidth: 10000, alignment: "leading" }),
-            ]}
-          />
-        )}
-        {live && labels.scanned ? (
-          <Text modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>
-            {labels.scanned}
-          </Text>
-        ) : null}
-      </VStack>
-    );
-
-    return capped({
-      banner,
-      bannerSmall,
-      compactLeading,
-      compactTrailing,
-      minimal,
-      expandedLeading,
-      expandedTrailing,
-      expandedBottom,
+      bannerSmall: kit.scoreCard(
+        {
+          figure: figure(48, reduced ? null : kit.island.blue),
+          facts: kit.facts(
+            props.name,
+            kit.line(counted ? (labels.ofPeople ?? labels.scanned) : props.location, null, 1, 13),
+            null,
+          ),
+          action: null,
+        },
+        kit.watchMods,
+      ),
+      compactLeading: glyph(15),
+      compactTrailing: counted
+        ? kit.ratio(scanned, accredited)
+        : (kit.countdown(target, { size: 12, form: "short" }) ?? <Text> </Text>),
+      minimal: share !== null ? kit.gauge(share, 28, kit.island.blue) : glyph(20),
+      expandedLeading: kit.islandSide(figure(56, kit.island.blue), "leading"),
+      expandedTrailing: kit.islandSide(scan(52) ?? glyph(24), "trailing"),
+      expandedBottom: kit.scoreCard({ figure: null, facts, action: null }, kit.bottomMods),
     });
   },
 );

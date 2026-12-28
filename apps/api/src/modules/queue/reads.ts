@@ -938,6 +938,13 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
                  AND orp.is_test_account = v.is_test_account
                  AND oc.is_test_account = v.is_test_account
             ) END::int AS called_ahead,
+            -- H31: letting a team in changes no status, only the history; a later reminder to wait
+            -- (H29) or another call undoes it.
+            (qe.status = 'called' AND 'notify_enter' = (
+              SELECT h.action FROM queue_history h
+               WHERE h.queue_entry_id = qe.id
+               ORDER BY h.id DESC LIMIT 1
+            )) IS TRUE AS let_in,
             mine.queue_key AS queue_group_id,
             COALESCE(
               (SELECT jsonb_agg(
@@ -996,6 +1003,7 @@ type QueueStatusSqlRow = {
   possible_rooms: QueueRoom[];
   queue_total: number | null;
   called_ahead: number | null;
+  let_in: boolean;
   queue_group_id: number;
 };
 
@@ -1003,7 +1011,7 @@ type QueueStatusSqlRow = {
 const showsRooms = (places: Places, e: QueueStatusSqlRow) =>
   !hidesPlace(places, { status: "waiting", eventKey: e.event_key, synthetic: e.synthetic });
 
-/** `queueStep` is for the Live Activity worker only; participants get `etaMinutes`. */
+/** `queueStep` and `letIn` are for the Live Activities only (H31, H38). */
 function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefined, places: Places) {
   const hidden = hidesPlace(places, { ...e, eventKey: e.event_key });
   return {
@@ -1021,6 +1029,7 @@ function queueStatusRow(e: QueueStatusSqlRow, estimate: QueueEstimate | undefine
     queueTotal: e.status === "waiting" && !hidden ? e.queue_total : null,
     // #966
     calledAhead: e.status === "called" ? e.called_ahead : null,
+    letIn: e.let_in,
     calledAt: e.called_at,
     room: e.called_room_id
       ? {
@@ -1040,7 +1049,7 @@ export type ParticipantQueueStatus = ReturnType<typeof queueStatusRow>;
 /** H38 */
 export async function myQueueStatus(userId: number) {
   const rows = (await myQueueStatusMany([userId])).get(userId) ?? [];
-  return rows.map(({ queueStep: _internal, ...row }) => row);
+  return rows.map(({ queueStep: _step, letIn: _letIn, ...row }) => row);
 }
 
 /** LATERAL over `userIds` so each user keeps their own marker, scope and order. */

@@ -18,47 +18,33 @@ export type LiveUpdateGlyph =
   | "calendar"
   | "flag"
   | "sparkles"
-  | "hourglass"
+  | "submit"
   | "check"
-  | "alert"
   | "badge";
 
-export type LiveUpdateTone = "accent" | "go" | "neutral" | "warning" | "alert" | "rest";
+export type LiveUpdateTone = "accent" | "go" | "neutral" | "warning" | "alert";
 
-/** Segment lengths are relative; `value` is on their sum. */
+/** One plain bar, `value` out of 100. */
 export interface LiveUpdateProgress {
   value: number;
-  segments: { length: number; tone: LiveUpdateTone }[];
-  tracker?: LiveUpdateGlyph | null;
-  trackerTone?: LiveUpdateTone | null;
-  endGlyph?: LiveUpdateGlyph | null;
-  /** On the same scale as `value`. */
-  stops?: number[] | null;
+  tone: LiveUpdateTone;
 }
 
-export interface LiveUpdateMetric {
-  caption?: string | null;
-  value?: string | null;
-  timer?: "countDown" | "countUp" | null;
-  /** One per card. */
-  hero?: boolean;
-  /** A placeholder such as "Estimating…", not a number. */
-  quiet?: boolean;
-  tone?: LiveUpdateTone | null;
-}
-
-/** Non-promoted path only. */
+/**
+ * Non-promoted path only. A `{time}` in a line is the running timer: `headline` and `detail` count
+ * down to `countdownTo`, `headerTrailing` counts up from `countUpFrom`.
+ */
 export interface LiveUpdateCard {
   header: string;
   headerTrailing?: string | null;
-  lead: LiveUpdateMetric;
-  trail?: LiveUpdateMetric | null;
+  headline: string;
+  headlineTone?: LiveUpdateTone | null;
+  /** Beside a headline that is a figure: "of 180 people". */
+  unit?: string | null;
   detail?: string | null;
-  stats?: LiveUpdateMetric[] | null;
-  /** Names under `progress.stops`. */
-  trackLabels?: string[] | null;
-  currentStop?: number | null;
-  footer?: { caption?: string | null; countdownTo: number } | null;
+  detailTone?: LiveUpdateTone | null;
+  /** The line that stays next to the headline when the card is collapsed. */
+  collapsed?: "header" | "detail";
 }
 
 export interface LiveUpdateSpec {
