@@ -187,6 +187,7 @@
   "apiError_brand_font_unsupported": "This typeface can't be used. Upload a TTF or OTF for each weight, not a variable font.",
   "apiError_brand_font_incomplete": "This typeface lacks some characters: {characters}",
   "apiError_brand_colors_unreadable": "The texts would be hard to read in these colors.",
+  "apiError_brand_dark_too_light": "The dark color has to be darker than the light, sky and notices ones.",
   "apiError_brand_file_not_found": "The edition doesn't have this file.",
   "apiError_brand_file_unsupported": "This file can't be used. Upload a PNG or SVG image.",
   "apiError_brand_file_reaches_out": "The SVG uses something from outside the file, or styles that cannot be checked. Export it with everything inside and the styles on each shape.",

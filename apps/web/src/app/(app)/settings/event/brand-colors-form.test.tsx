@@ -2,7 +2,7 @@ import { fireEvent, getByLabelText, getByRole, getByText, queryByRole } from "@t
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
-import { resetServerStateForTests } from "@/lib/server-state";
+import { resetServerStateForTests, writeServerState } from "@/lib/server-state";
 import { setupReactRoot } from "@/test/react-root";
 import { BrandColorsForm } from "./brand-colors-form";
 
@@ -52,10 +52,32 @@ describe("the colors of an edition (#2138)", () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
+  it("leaves a color that somebody else saves meanwhile", async () => {
+    await open({});
+    await choose("brandColorAccent", "#5b2a86");
+    await act(async () => writeServerState(["brand", "colors"], { sky: "#bfe3d0" }));
+    expect(input("brandColorSky").value).toBe("#bfe3d0");
+    expect(input("brandColorAccent").value).toBe("#5b2a86");
+    vi.mocked(api.patch).mockResolvedValue({ accent: "#5b2a86", sky: "#bfe3d0" });
+    await submit();
+    expect(vi.mocked(api.patch).mock.calls).toEqual([["/api/brand/colors", { accent: "#5b2a86" }]]);
+  });
+
+  it("does not save a dark color lighter than the others", async () => {
+    await open({});
+    await choose("brandColorDark", "#ffffff");
+    getByText(
+      dom.container,
+      "brandColorDarkTooLight brandColorLight, brandColorSky, brandColorHighlight",
+    );
+    await submit();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
   it("does not save a color that a text cannot be read with, and says which", async () => {
     await open({});
     await choose("brandColorAccent", "#ffcc00");
-    getByText(dom.container, "brandColorUnreadable brandColorLight");
+    getByText(dom.container, "brandColorUnreadable brandColorLight, brandColorSky");
     expect(input("brandColorAccent").getAttribute("aria-invalid")).toBe("true");
     await submit();
     expect(api.patch).not.toHaveBeenCalled();

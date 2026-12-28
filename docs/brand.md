@@ -23,9 +23,11 @@ in `apps/web/src/lib/brand-slot-name.ts`.
 chose. A template asks for a shade by its name, and every tint is computed from the five, so no
 template has a color of its own to forget.
 
-A color is refused when a text would have a contrast under 4.5 with what is behind it. The pairs
-are in the same file: a template that puts a text on another color adds its pair there. Each change
-is checked together with the colors saved at that moment, because two people can change two of them
+A color is refused when a text would have a contrast under 4.5 with what is behind it, whether that
+is one of the five, a tint of one or the fixed light of the beacon. The pairs are in the same file: a
+template that puts a text on another shade adds its pair there. `dark` must also be darker than
+`light`, `sky` and `highlight`, because contrast is the same both ways and many scanners do not read
+a QR code drawn light on dark. A text over a photo is not checked. Each change is checked together with the colors saved at that moment, because two people can change two of them
 at once.
 
 ## Typefaces

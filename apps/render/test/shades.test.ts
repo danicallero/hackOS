@@ -49,10 +49,15 @@ describe("the shades of the edition's colors (#2138)", () => {
 
   it("is where every template takes them from", async () => {
     const values = [...shadesCss({}).matchAll(/#[0-9a-f]{6}/g)].map(([value]) => value);
+    const channels = (hex: string) =>
+      [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
     for (const folder of ["src/templates", "src/blocks"]) {
       for (const file of await readdir(folder)) {
         const source = await readFile(join(folder, file), "utf8");
-        const written = values.filter((value) => source.includes(value));
+        const written = values.filter(
+          (value) =>
+            source.includes(value) || source.match(new RegExp(channels(value).join("[, ]+"))),
+        );
         expect(written, file).toEqual(file === "winners.ts" ? MEDAL_GOLD : []);
       }
     }

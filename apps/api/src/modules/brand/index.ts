@@ -46,7 +46,7 @@ export function registerBrandModule(app: FastifyInstance): void {
         body: brandColorChangesSchema,
         summary: "Change an edition's brand colors",
         description:
-          "Takes only the colors that change, as `#rrggbb` in lower case, and `null` to go back to the one hackOS has. Answers what the edition has chosen then. 400 `brand_colors_unreadable` with `details.pairs` when a text would have less contrast than 4.5 to 1, 409 in a closed edition. Pieces already made do not change. Audited (H53). Requires brand:manage (#2138).",
+          "Takes only the colors that change, as `#rrggbb` in lower case, and `null` to go back to the one hackOS has. Answers what the edition has chosen then. 400 `brand_colors_unreadable` with `details.pairs` when a text would have less contrast than 4.5 to 1, 400 `brand_dark_too_light` with `details.colors` when `dark` is not darker than `light`, `sky` and `highlight`, 409 in a closed edition. Pieces already made do not change. Audited (H53). Requires brand:manage (#2138).",
       },
     },
     async (req) => changeBrandColors(req, req.userId as number, req.body),

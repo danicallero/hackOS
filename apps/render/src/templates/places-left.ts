@@ -1,8 +1,9 @@
+import { BEACON_LIGHT, BEACON_PILL_LIGHT } from "@hackos/shared/brand-colors";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { at, type Box, img, need, px } from "../blocks/poster.js";
 import { qrSvg } from "../blocks/qr.js";
 import type { BrandAsset } from "../brand/library.js";
-import { shade } from "../brand/shades.js";
+import { shade, shadeOver } from "../brand/shades.js";
 import {
   COUNT_LINE,
   DATES_LINE,
@@ -54,13 +55,11 @@ export const placesLeftTemplate: CampaignTemplate = {
 };
 
 /** Measured on the drawings of the beacon; the brand palette has no amber. */
-export const BEACON = { light: "#f8a042", glow: "#d16818" } as const;
-
-const NAVY = "3, 8, 70";
+export const BEACON = { light: BEACON_LIGHT, glow: "#d16818" } as const;
 
 const gradient = ({ axis, stops }: Scrim) =>
   `linear-gradient(${axis === "x" ? "90deg" : "180deg"}, ${stops
-    .map(({ at: point, alpha }) => `rgba(${NAVY}, ${alpha}) ${px(point)}`)
+    .map(({ at: point, alpha }) => `${shadeOver("navy", alpha)} ${px(point)}`)
     .join(", ")})`;
 
 const lampOf = ({ bird }: PlacesLeftLayout) => ({
@@ -185,7 +184,7 @@ function styles(input: TemplateInput, layout: PlacesLeftLayout): string {
       #status, #cta, #dates, #place { font-kerning: none; }
       #status, #cta { display: flex; align-items: center; border-radius: 999px; padding: 0 ${t(PILL.padding)};
         font-weight: 800; line-height: 1; letter-spacing: ${PILL.letterSpacing}em; text-transform: uppercase; }
-      #status { gap: ${t(PILL.dotGap)}; color: ${BEACON.light}; background: rgba(248, 160, 66, 0.14);
+      #status { gap: ${t(PILL.dotGap)}; color: ${BEACON.light}; background: rgba(248, 160, 66, ${BEACON_PILL_LIGHT});
         box-shadow: inset 0 0 0 2px rgba(248, 160, 66, 0.55); }
       #dot { flex: none; width: ${t(PILL.dot)}; height: ${t(PILL.dot)}; border-radius: 50%; background: ${BEACON.light};
         box-shadow: 0 0 ${t(18)} ${t(6)} rgba(248, 160, 66, 0.75); }

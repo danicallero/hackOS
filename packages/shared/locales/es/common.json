@@ -187,6 +187,7 @@
   "apiError_brand_font_unsupported": "Esta tipografía no se puede usar. Sube un TTF u OTF para cada grosor, no una variable.",
   "apiError_brand_font_incomplete": "A esta tipografía le faltan caracteres: {characters}",
   "apiError_brand_colors_unreadable": "Los textos no se leerían bien con estos colores.",
+  "apiError_brand_dark_too_light": "El color oscuro tiene que ser más oscuro que el claro, el cielo y el de avisos.",
   "apiError_brand_file_not_found": "La edición no tiene este archivo.",
   "apiError_brand_file_unsupported": "Este archivo no se puede usar. Sube una imagen PNG o SVG.",
   "apiError_brand_file_reaches_out": "El SVG usa algo de fuera del archivo, o estilos que no se pueden comprobar. Expórtalo con todo dentro y los estilos en cada forma.",

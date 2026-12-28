@@ -89,7 +89,7 @@ the one it replaces, so the letters stand on the same line. In a brand folder th
 `title-font`, `text-regular`, `text-semibold`, `text-bold`, `text-extrabold` and `text-black`.
 
 Colors come from the edition too. A template writes `shade("red")`, never a hex value, for a color
-that follows one of the brand's five; `apps/render/src/brand/shades.ts` lists the shades and how
+that follows one of the brand's five; `packages/shared/src/brand-colors.ts` lists the shades and how
 each is made. The color of a thing, such as the metal of a medal, stays in its template. The
 command line and the lab draw with the defaults.
 
