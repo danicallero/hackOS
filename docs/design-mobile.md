@@ -740,53 +740,31 @@ form can be reviewed without opening anything.
 
 ## Live Activities on iOS (#966)
 
-All five kinds share one visual grammar, following [Apple's Live Activities
-HIG](https://developer.apple.com/design/human-interface-guidelines/live-activities):
+The states, line by line, are in
+[mobile/live-activities.md](./mobile/live-activities.md#ios-surfaces). The rules, following [Apple's Live
+Activities HIG](https://developer.apple.com/design/human-interface-guidelines/live-activities):
 
-- Lock Screen: 14 pt system margins, 10 pt between rows; icon + title and
-  optional state on the first row, secondary context leading and the primary
-  metric trailing on the second, then full-width progress. Scan sits beside
-  secondary context in the second row.
-- Expanded island: leading identity (or queue position, matching compact),
-  trailing primary metric; the bottom region contains title, context and
-  finally progress. Staff/desk put the circular Scan action in the leading
-  top slot to stay inside the expanded height budget (4 pt row gaps and bottom
-  inset); other
-  kinds use 8 pt row gaps and bottom inset. Keep controls clear of the curved
-  corners. Leading and trailing sit beside the TrueDepth camera: their
-  content must shrink to the region the system gives it (never `fixedSize`),
-  or it grows into the sensor housing; a ratio too wide for it shows only the
-  count. A room or a name never goes there, because shrinking still cuts it: it
-  takes the full width of the bottom region, on a second line if needed (#1885),
-  with the 4 pt bottom inset. Preserve the relative placement of changing values
-  across compact, expanded and Lock Screen presentations.
-- System typography: 17 pt semibold Lock Screen titles, 15 pt semibold
-  expanded titles, 28 pt primary metrics, 17 pt secondary values, 12 pt medium
-  captions and 13 pt medium context. Timer width fitting may reduce the hero
-  size; names truncate before primary values. Submitted deadlines demote the
-  remaining timer and promote the completed state.
-- Minimal island: a recognizable 20 pt category or phase symbol; live activity
-  adds a dot, and operational progress keeps its ring. Multi-unit countdowns
-  belong in compact trailing, expanded and Lock Screen presentations.
-- Icons are bare SF Symbols: 17 pt in Lock Screen headers, 24 pt in expanded
-  identity slots, 15 pt compact. No nested icon containers or decorative badges.
-- Scan is the only explicit action on staff/desk surfaces: a 44 pt circle
-  with a 20 pt NFC symbol and a localized accessibility label. Place it leading
-  beside secondary context on the Lock Screen and in the expanded leading slot;
-  progress always occupies its own full-width row. The opaque blue fill is
-  `#0066CC`, reduced to neutral `#3A3A3C` in Always-On.
-- Countdowns use `2h 34m` / `34m` normally; only the last five minutes show
-  seconds (`4m 59s`, then `48s` below a minute) on every countdown surface, including small.
-  Always-On removes the seconds field and its spacing, leaving `4m` or `<1m` below a minute;
-  waking restores seconds. Never render a seconds placeholder.
-- The submission window's elapsed bar remains visible after submission.
-- Keep semantic color, dynamic light/dark Lock Screen accents and reduced
-  luminance handling. Color never replaces a state label or symbol. Continuous
-  progress bars share a treatment; the queue retains its meaningful stage track.
-- Watch (`.small` family, `bannerSmall`): glyph + title in secondary, one 26 pt
-  hero, at most one 13 pt status line; the accent tints the glyph only and
-  disappears in Always-On. Red is for urgency, once per surface and never on a
-  countdown or progress bar (closing deadline: the "Not submitted" status).
+- **One thing in large.** A small line, a big one, a line of detail and at most one bar. Nothing
+  restates the big line: no "Position" or "Wait" captions and no stage track.
+- **A count is a ring**, with the figure inside, what it counts beside it and Scan on the right. Only
+  whoever can scan sees it, and only from the start: before, everyone sees the same card.
+- **The compact island says what it is on the left and the figure on the right**, for every kind.
+- **Times** read "2 h 40 min" and "52 min", in blue, at one size and weight, with a thin space before the
+  unit. In the compact island minutes alone go over their unit. The last five minutes use `4:05`, then
+  `48 s`; Always-On shows minutes only.
+- **Color is for state**, never the only sign of it: blue for time, green for called and submitted, amber
+  for a draft, red for the closing window. A called team's whole card is green. Always-On drops every accent.
+- **Never an instruction that may be false by the time it is read.** What to do at the door goes away once
+  the team is told to enter or the state is stale.
+- **A room is never cut** (#1885). It never goes beside the camera, whose content must shrink to the
+  region the system gives it (never `fixedSize`); it takes the bottom region's full width, on two lines
+  if needed. On the watch its size and the location give way first.
+- Sizes: 26 pt bold for the big line, 15 pt for the detail, 13 pt medium for the small one; 14 pt margins on
+  the Lock Screen. Icons are bare SF Symbols, with no tile behind them.
+- Scan is the only action: a 52 pt circle with a localized accessibility label, `#0066CC`, neutral `#3A3A3C`
+  in Always-On.
+- **The watch** has its own cards: three lines and a 52 pt ring around the symbol, or the teams ahead beside
+  the wait. No button. The name is cut before the time is.
 - Height follows content: upcoming sessions do not reserve space for absent
   progress or actions. Do not make every kind equally tall or add filler copy.
 

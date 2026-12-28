@@ -10,10 +10,9 @@ documents the contract in [`live-activities.md`](../live-activities.md); the
 app renders the pre-localized props of `@hackos/shared/live-activities`.
 
 At an upcoming staff or attendee activity's start the widget switches to its
-live layout by itself ("Live" in the compact island, "Ends in" in the
-expanded and Lock Screen views): the state's `staleDate` is the start, and
-the layouts read `environment.isStale` as live. See
-[live-activities.md](../live-activities.md) (`stale-date`).
+live layout by itself: the state's `staleDate` is the start, and the layouts read
+`environment.isStale` as live. See [live-activities.md](../live-activities.md)
+(`stale-date`).
 
 Server contract: [`live-activities.md`](../live-activities.md). Android poster: [live-updates](./live-updates-android.md).
 
@@ -26,166 +25,147 @@ Server contract: [`live-activities.md`](../live-activities.md). Android poster: 
 `widgets/accreditation-activity.tsx` (`AccreditationActivity`) are
 `'widget'` layouts serialized into the `ExpoWidgetsTarget` extension, so they
 use only `@expo/ui/swift-ui` and declare every helper and color inside the
-function. Never write a regex literal in a layout: serialization drops its backslashes; `test/widget-serialization.test.ts` enforces it (#1171). The compact island hugs its content (HIG: as narrow as possible, snug
-against the camera): slots are sized to their text and centered, and the queue
-shows a short room code ("Aula 3.0" -> "A3.0", "Room B" -> "RB"). The called
-Lock Screen banner shows the room without its location, and the count-up sits
-left-aligned under "Called". A called room is never cut (#1885): the region beside the camera
-is about 110 pt wide and cuts a name as short as "Salón de actos", so names never go there;
-the room takes the full width of the bottom region, and past 24 characters it uses 20 pt and
-two lines, in the island and on the Lock Screen. Pieces every kind repeats live in `widgets/live-activity-kit.tsx`
-(#1134): island slot caps and `islandSide`, `secondary`/`colorMods`, the
-accent palette (`islandAccent`, `neutral`, `bannerAccent`), the counter and
-ratio views, the caption, the **Scan** circle, the layout modifiers
-(`bannerMods`, `bottomMods`, `watchMods`), `watchHeader` and the `fallback`
-shown for an unknown props version. `ExpoWidgets` serializes each `'widget'`
+function. Never write a regex literal in a layout: serialization drops its backslashes;
+`test/widget-serialization.test.ts` enforces it (#1171).
+
+Pieces every kind repeats live in `widgets/live-activity-kit.tsx` (#1134): the
+island slots, `sentenceCard`, `eventLayout` (an activity as its audience sees it),
+`scoreLayout` (the count for whoever scans), `watchCard`, the countdown and its words
+(`around`, `countdownLine`), the bars, the two palettes (`island`, `lock`) and the
+`fallback` shown for an unknown props version. `ExpoWidgets` serializes each `'widget'`
 function on its own into `ExpoWidgets.bundle`, so a module import (or a
 helper declared outside the function) does not exist in the extension. The kit
 is therefore itself a `'widget'` function: `withLiveActivityKit` concatenates
 its source with each layout's and passes its result as the layout's third
-argument, so nothing is imported inside the extension. Shared pieces return
-modifier lists or single elements, never wrapper components or fragments
-(the extension's JSX runtime is not guaranteed to support them), and each
-activity keeps its own JSX tree and content. The names must equal
-`LIVE_ACTIVITY_WIDGET_NAMES`. Each state
-answers one question with one hero value; everything else is secondary.
-Colors: waiting/upcoming = systemBlue, called = systemGreen (go), in room =
-neutral gray; Always-On drops the accent fills. Lock Screen colors are
-dynamic (`{ dynamic: { light, dark } }`, light green `#248A3D` for contrast)
-because the layout's `environment.colorScheme` does not reliably match the
-Lock Screen's appearance; the Dynamic Island is always dark. Following
-Apple's HIG:
+argument, so nothing is imported inside the extension. The names must equal
+`LIVE_ACTIVITY_WIDGET_NAMES`.
 
-| Presentation | Queue | Staff activity |
-| --- | --- | --- |
-| Compact leading / trailing | `#4` / `~12m` (hourglass while the ETA is unknown); called: door / room (or the count-up when the room is unknown); in room: `person.2` / room | category symbol / countdown to the start; live: `42/180` (scanned / accredited, the denominator smaller and secondary; the bare count without one or past 7 characters) |
-| Minimal | ring of the climb to the front with the position inside; called/in room: the phase symbol | live: ring of the scanned share of accredited people (the count without a denominator); upcoming: category symbol (20 pt) |
-| Expanded | position / ETA ("Very soon" at 0, "Estimating…" when unknown); called: door + called count-up / "Go to" + location; bottom: the room at full width (28 pt, trailing), challenge · +N more queues, stage track | upcoming: symbol / starts-in countdown, name, `hh:mm–hh:mm · location`; live: circular **Scan** / Scanned `42/180`, name + live state, ends-in, then scanned-share bar (elapsed time without a denominator) |
-| Lock Screen | challenge … +N more queues; position leading (17 pt), ETA trailing (28 pt, accent); called: count-up leading, "Go to" over the room (green) trailing; stage track with labels | symbol + name and optional live state; context/ends-in leading, 28 pt countdown/Scanned `42/180` trailing; live puts circular **Scan** beside ends-in, with a full-width bar below |
-| Watch Smart Stack / CarPlay (`bannerSmall`) | challenge · hero `#4`, line `~12 min`; called: "Go to" room + location; in room: room. Past 14 characters the hero takes two lines and the location gives way | name · countdown, or `42/180` + "Scanned"; no buttons |
+Each state says one thing in large and repeats none of it. Two shapes cover the five kinds:
 
-Lock Screen banners keep the system's black card (design decision: it makes the activity stand out). The attendee and
-deadline compact slots use the patched `compactCountdown="short"`: from one
-hour `2h 40m` (both units, 12 pt, never just `2h`); under an hour,
-a bold number over a small unit label (`41`/`min`, `<1`/`min` under a minute, then the bare seconds `30, 29, 28…` in the last half minute;
-reminders never exceed an hour). Compact slots only cap their width
-(`frame(maxWidth:)`, no ideal width or `fixedSize`), so each hugs its content
-with no empty space beside the figure, the "Live" label or the count (#1171).
+- **A sentence** (queue, attendee activity, deadline): a small line, the big one, a line of
+  detail and at most one bar.
+- **A scoreboard** (an activity or the accreditation desk, for whoever scans): the count in its
+  ring, what it counts, the time left, and the round **Scan**.
 
-| Presentation | Attendee activity (H59) | Submission deadline (H19) | Accreditation desk (H22) |
+| Lock Screen and expanded island | Small line | Big line | Detail | Bar |
+| --- | --- | --- | --- | --- |
+| Queue, waiting (H38) | challenge, and `labels.moreQueues` at the end | "3 teams ahead of you" (`labels.ahead`), "You're next" | "About 12 min", "Estimating…", "Very soon", "More than 3 h" | place in line |
+| Queue, called | challenge, and how long ago | "Go to A2.1"; once the judges let the team in, "Go into A2.1" | the location and what to do at the door | none |
+| Queue, in the room | challenge | "You're presenting" | the room | none |
+| Activity before it starts (H25, H59) | place and start time | the name | "Starts in 17 min" | none |
+| Attendee activity, live | place and start time | the name | "Ends in 40 min" | time elapsed |
+| Deadline (H19) | "Project submission" | "2 h 40 min left"; red in the closing window | "Still a draft" in amber, only when it is known | hacking period elapsed |
+| Deadline, submitted | "Project submission" | "Submitted", green | "Closes in 2 h 40 min" | none |
+
+| Scoreboard | Ring | Lines | Action |
 | --- | --- | --- | --- |
-| Compact leading / trailing | countdown to the start (one unit, 12 pt) / category symbol; live: "Live" (56 pt slot) / symbol (blue) | countdown in the phase hue (blue open, red closing, green submitted) / hourglass (open, blue), `exclamationmark.circle` (closing, red) or `checkmark.circle` (submitted, green) | `person.fill.checkmark` / accredited count |
-| Minimal | category symbol (20 pt); live: symbol with a live dot | phase symbol (20 pt); submitted: the check | ring of accredited / eligible |
-| Expanded | symbol / "Starts in" or "Ends in" countdown; bottom: name + live state, `hh:mm–hh:mm · place`, live elapsed-time bar | symbol / "Closes in" countdown (28 pt, hours long; small once submitted; red while closing, green once submitted); bottom: title + status, window bar (never the project name) | circular **Scan** / Accredited `412 /600`; bottom: title + closing time, secondary arrivals and inside, then share bar |
-| Lock Screen | symbol + name and optional live state; time · place leading, 28 pt countdown trailing; live adds the elapsed-time bar | symbol + title; "Closes in" countdown (28 pt) leading; status in the header; window bar. Closing: the symbol, countdown, bar and "Not submitted" are red. Submitted: green "Submitted" leading, small "Closes in" time left trailing in the same row, then title, window bar | symbol + title … closing time; Last 10 min · Inside secondary (17 pt) leading, Accredited hero (28 pt) trailing; circular **Scan** beside secondary stats; full-width share bar |
-| Watch / CarPlay | name · countdown (live: "Live" + "Ends in" time left) | title · countdown, with a "Not submitted" line (the one red element) only while closing; submitted: "Submitted" + time left | title · `412 /600` + "Accredited" |
+| Activity from its start, for whoever can scan it (H25) | scanned out of `accredited`; no progress without it; around the category symbol until the first count arrives | name, "of 180 people" (or "Scanned"), "52 min left" | **Scan** |
+| Accreditation desk (H22, H24) | accredited out of `eligible` | "Accreditation", "of 1600 people", "1 h 20 min left" | **Scan** |
+
+- **Whoever can scan an activity sees the attendees' card until it starts**, from the same
+  `eventLayout`, so the two never drift apart.
+- **Called** paints the whole Lock Screen card green (`activityBackgroundTint`, white at 5.4:1).
+  What to do at the door (`labels.door`) comes only while it is true: the server drops it when the
+  team is told to enter (H31), and the widget drops it once the state is stale.
+- **A called room is never cut** (#1885). Nothing goes beside the camera but a symbol, a ring or
+  Scan; the room has the full width of the bottom region, and past 24 characters the headline takes
+  two lines at 21 pt.
+- Always-On drops every accent, including the green card.
+- Lock Screen colors are dynamic (`{ dynamic: { light, dark } }`) because the layout's
+  `environment.colorScheme` does not reliably match the Lock Screen's appearance; the Dynamic
+  Island is always dark. The card keeps the system's own background, except when called.
+
+| Compact island | Leading: what it is | Trailing: the figure |
+| --- | --- | --- |
+| Queue, waiting | place in line ("4th", `labels.place`); the people symbol without an estimate | `12` over `min`, "1 h 10 min" on one line, `>3` over `h`; the place without an estimate |
+| Queue, called or in the room | open door, or people | the room, shortened past nine characters to a code that matches the door ("Aula Magna 3.0" is "AM3.0") |
+| Activity before it starts, deadline, attendee activity | category or submission symbol | time to the start or left: `17` over `min`, "2 h 40 min" on one line |
+| Scoreboard | category or desk symbol | `142/180`; the count alone past seven characters; the time left until there is a count |
+
+The minimal island shows the same symbol, or the ring where the state has a share.
 
 ## Watch (`.small` family)
 
-`expo-widgets` registers
-`supplementalActivityFamilies([.small, .medium])` on iOS 18+ and renders each
-layout's `bannerSmall` when `@Environment(\.activityFamily)` is `.small`
-(`environment.activityFamily` also reaches the layout); every other family uses
-`banner`. All five kinds share one watch composition: a 13 pt glyph plus the
-title in secondary, one 26 pt bold hero (the native `compactCountdown` timer,
-which ticks without pushes and fits its width, or the count/room/"Submitted"),
-and at most one 13 pt status line, all `lineLimit(1)` with
-`minimumScaleFactor`, inside `dynamicTypeSize({ max: "xLarge" })`. The phase
-accent tints the glyph only; Always-On drops it. Red appears once: the
-closing deadline's "Not submitted" line (symbol and text). The timer uses the
-system font, not rounded, because the countdown is the patched native view.
+`expo-widgets` registers `supplementalActivityFamilies([.small, .medium])` on iOS 18+ and
+renders each layout's `bannerSmall` when `@Environment(\.activityFamily)` is `.small`; every
+other family uses `banner`. The watch says less and larger than the phone, with no button:
 
-The attendee activity has no buttons (the whole surface opens the schedule
-item). The deadline shows a status only when it is known: `submitted` is a
-green check, a `draft` reads `labels.notSubmitted` (amber, red while closing)
-and `null` (not in hackOS yet) shows nothing. The desk's end time is a clock
-symbol and the time, because the contract has no label for it.
+| State | Left | Right |
+| --- | --- | --- |
+| Queue, waiting | teams ahead (17 pt bold, two lines), challenge (14 pt) | the wait in blue: `12` (34 pt) over `min`, or `1 h` over `10 min` (23 pt) |
+| Queue, waiting with no figure to show | teams ahead, "Estimating…" or "Very soon" in blue, challenge | nothing: the words get the whole width |
+| Queue, called, on green | "Go to", the room (36 pt; 26 pt past six characters; two lines at 19 pt past ten, without the location), the location | open door |
+| Queue, in the room | "You're presenting" (13 pt), the room, the location | nothing: the sentence gets the whole width |
+| Deadline | "Submission", "Draft" in amber or "Submitted" in green, time left | ring of the hacking period elapsed |
+| Activity before it starts | name, place, "In 17 min" (only the time from an hour up) | empty ring |
+| Attendee activity, live | name, place, time left | ring of the time elapsed |
+| Scoreboard | name, "142 of 180", time left | ring of the people counted |
 
-## Queue stage track
+All but the queue share `watchCard`: a 17 pt title, a 15 pt line, an 18 pt time and a 52 pt ring
+around the symbol. The name is on one line: it shrinks to 60% before it is cut, and it is cut before the
+time is.
 
-Three nodes (In line → Called → In room) and two
-segments; completed parts take the phase color and the current node is
-larger with a halo. Waiting is the long part of the journey, so the first
-segment takes two thirds of the width: with no GeometryReader (and
-`containerRelativeFrame` needing iOS 17), the row is built from three equally
-flexible units, the first segment being two ProgressViews overlapped by 4 pt
-and filled half by half. While waiting it fills with
-`(queueTotal − position + 1) / (queueTotal + 1)` (#1 of 10 → 10/11, #10 of
-10 → 1/11); once called the second segment fills with
-`2 / (calledAhead + 3)` (⅔ when no team called earlier to the room is still
-outside) and the room completes it. Without the counts (older server) only
-the stage shows. The node labels repeat the same
-units so each sits under its node. Staff meals/activities use `scanned / accredited` when a positive denominator
-is available, otherwise elapsed time between `startsAt` and `endsAt`. Attendee
-activities show elapsed time while live. Accreditation uses `accredited / eligible`.
+The ring of a period ticks on its own (`ProgressView(timerInterval:)`). SwiftUI writes the elapsed
+time inside a circular one, and `labelsHidden` does not remove it: `patches/@expo__ui@57.0.22.patch`
+gives it an empty value label.
 
-## Margins, shapes and visual grammar
+## Progress
 
-**Shared visual grammar.** All five kinds follow
-[`design-mobile.md`](../design-mobile.md#live-activities-on-ios-966): identity row, secondary
-context leading and a primary metric trailing, then optional progress/action.
-Expanded islands retain identity/position leading and the primary value trailing,
-with title/context before the footer. Titles are 17 pt semibold on the Lock Screen
-and 15 pt expanded; primary values are 28 pt, secondary values 17 pt, captions
-12 pt and context 13 pt. Upcoming sessions keep the full title beside
-the countdown. Accreditation gives arrivals/occupancy less visual weight.
+- Queue: `(queueTotal − position + 1) / (queueTotal + 1)` (#1 of 10 is 10/11, #10 of 10 is 1/11), so
+  the bar is never empty or full. No bar without the counts or once called.
+- Attendee activity and deadline: a bar the system fills on its own between two instants.
+- Scoreboard: `scanned / accredited` or `accredited / eligible`.
 
-**Margins and shapes.** The Lock Screen uses one 14 pt margin on every edge
-and stays within the 160 pt height (the live header is a single line for
-that reason). The only filled control, **Scan**, is a 44 pt circle with a
-20 pt NFC symbol and localized VoiceOver label. It sits beside the secondary
-values on the Lock Screen and in the expanded leading slot, leaving a separate
-full-width progress row. There are no tiles or cards
-behind symbols. Fields and labels added after v1 (`calledAt`,
-`queueTotal`, `calledAhead`, `accredited`, `labels.estimating`, `labels.soon` …) are optional:
-an absent one hides its element; the widget never falls back to hardcoded
-copy.
+## Optional fields
 
-Numbers use `monospacedDigit` with numeric content transitions; countdowns,
-the count-up since the call and the elapsed-time bar are SwiftUI timers, so
-they tick without updates.
+The app and the API ship apart. Every field and label added after v1 (`calledAt`, `queueTotal`,
+`accredited`, `labels.ahead`, `labels.timeLeft`, `labels.ofPeople` …) is optional: an absent one hides
+its element or falls back to what older servers send ("Ends in 52 min", "Position #4"), and the widget
+never falls back to hardcoded copy. The server still sends what older builds read (`calledAhead`,
+`recentArrivals`, `inside`, the stage labels), although nothing here draws it.
 
 ## Fitting the Dynamic Island (#966, #1171)
 
-Every widget wraps its compact
-leading, compact trailing and minimal views in hard width caps of 24, 56 and
-36 pt (the queue's compact leading is 40 pt, so a three-digit position fits;
-a live attendee activity's is 56 pt, so "Live"/"En curso" fits, keeping the
-staff activity's 80 pt total) with a fixed Dynamic Type size (`dynamicTypeSize("large")`), so no
-value, locale or text size can widen the island; text scales down
-(`minimumScaleFactor(0.6)`) instead of truncating. The cap is
-`frame(idealWidth: cap, maxWidth: cap)` under `fixedSize`: without the ideal width the content keeps its full width and spills past the island's edge (#1171). Expanded leading and trailing sit beside the TrueDepth camera
+Every widget wraps its compact leading, compact trailing and minimal views in width caps of 40, 68
+and 36 pt with a fixed Dynamic Type size (`dynamicTypeSize("large")`), so no value, locale or text
+size can widen the island; text scales down (`minimumScaleFactor(0.6)`) instead of truncating. The
+caps only limit (`frame(maxWidth:)`, no ideal width or `fixedSize`), so a slot is as wide as its
+content (HIG: as narrow as possible, snug against the camera). 68 pt holds the longest countdown,
+"14 h 22 min". Expanded leading and trailing sit beside the TrueDepth camera
 in regions the system sizes; anything there that refuses its proposal
 (`fixedSize`) grows into the sensor housing. So the kit's `islandSide` wraps
 both regions (8 pt off the curved corners, `minimumScaleFactor(0.6)`, fixed
 type size) and nothing inside them, or inside a compact/minimal slot, is
-`fixedSize`; numbers keep their full width only on the Lock Screen. Beside the
-camera and in compact slots a ratio past seven characters (`1142/1380`) shows
-only the count (`ratioParts`); the bar keeps the share. Fonts are fixed point
-sizes (`Font.system(size:)`), so accessibility text sizes do not grow them.
-The Lock Screen (also the banner on iPhones without a Dynamic Island) stays
-within 160 pt: the called queue puts the location on the room's baseline and
-the submitted deadline puts its time left in the hero row, instead of extra
-rows. `test/live-activity-widgets.test.tsx` ("Dynamic Island safe areas")
+`fixedSize`. Fonts are fixed point sizes (`Font.system(size:)`), so accessibility text sizes do not
+grow them. The Lock Screen (also the banner on iPhones without a Dynamic Island) stays
+within 160 pt, and so does the expanded island: a live activity with a two-line name gives up the space
+around its bar and its symbol, or iOS would shrink the name. `test/live-activity-widgets.test.tsx` ("Dynamic Island safe areas")
 asserts these structural rules; it cannot show pixels, so device screenshots
 with two simultaneous activities remain the visual check.
 
 ### Countdown format
 
-Every countdown surface uses `2h 34m` / `34m`
-normally, colon notation in the last five minutes (`4:59`), then `48s` below a
-minute (including `bannerSmall`). A value beside a unit never has a leading zero
-(`1h 5m`, `9m`, `9s`): the fields are as wide as their digits, and zero padding
-appears only in colon notation. Always-On uses the native `isLuminanceReduced`
-environment to show minutes only (`4m`) or `<1m` below a minute; waking restores
-the colon form, with no placeholder. `Text`'s
-`compactCountdown` (`short` keeps only the leading unit, `12h`, `38m`, `45s`, and is what
-the compact island slot uses so it fits the vertical island of a foldable; the other form names share the
-precision policy;
-`patches/@expo__ui@57.0.22.patch`) draws each number from a live
-`Text(timerInterval:)`, clipped to its digits next to static `h`/`m`/`s`.
-Monospaced digits keep the fields aligned. `ViewThatFits` fits the fixed-width
-row at 100%, 88%, 76%, then 60%, without dropping relevant seconds.
+Times read "2 h 40 min", "52 min" and "14 h 22 min": a sixth of an em before the unit, twice that between
+hours and minutes, one size and weight, "min" and never "m". They are blue (red in the closing window,
+no accent in Always-On); the words around them keep their own color. The last five minutes use colon
+notation (`4:05`), then `48 s` below a minute. A value beside a unit never has a leading zero
+(`1 h 5 min`, `9 min`, `9 s`): the fields are as wide as their digits, and zero padding
+appears only in colon notation. Always-On shows minutes only (`4 min`, `<1 min`), through the native
+`isLuminanceReduced` environment; waking restores the colon form, with no placeholder.
+
+`Text`'s `compactCountdown` (`patches/@expo__ui@57.0.22.patch`) draws each number from a live
+`Text(timerInterval:)`, clipped to its digits next to a static unit. `short` is the compact
+island's form: under an hour the number goes over its unit (`17` over `min`, `<1` over `min`, and `19`
+over `s` in the last half minute); from an hour up both units stay on one line. The stack keeps 3 pt from
+the edge, or the island's rounded corner cuts the unit.
+A timer has no way to show one of its fields alone, so each is a window over the whole one. Before a lone
+digit the timer hides a zero (`1:04:00`): those digits are drawn further apart, or rounding to the pixel
+would show the side of that zero. Monospaced digits keep the fields aligned, and `ViewThatFits` fits the row at 100%, 88%, 76%, then
+60%, without dropping a unit.
+
+What does not tick (the queue's estimate, the chips, the account and event timers of the apps) comes from
+`@hackos/shared/duration`; `pnpm check:copy` fails on a unit glued to its number or on "m" for minutes.
+
 **Decision:** only timer text ticks inside an activity (date-source and custom format styles render nothing, freeze or are redacted on iOS 26.5), so keep the timer-based rendering. The form is chosen when the activity
 renders, and a stale date does not re-render it, so the props carry
 `countdownUnderHour`, `countdownShortMinutes`, `countdownUnderTenMinutes`,
@@ -194,15 +174,12 @@ they flip at each width boundary (every full hour and ten minutes after it, ten
 minutes, five minutes, a minute, ten seconds), sending one update each through
 the worker's normal hash path. The foreground app reconciles at every boundary
 (`nextPhaseBoundary`). Until that update lands the old width remains: the
-timer can briefly read `h 59m` at the hour, or `09s` at ten seconds. Taps open the props' `url` (passed as the
+timer can briefly read `h 59 min` at the hour, or `09 s` at ten seconds. Taps open the props' `url` (passed as the
 activity's static URL); the API must send the same `attributes.url` on
 push-to-start. APNs props reach the layouts directly, so a props version
-other than `1` renders only the title. Room and activity names truncate;
-only numbers keep their full width. `test/live-activity-widgets.test.tsx`
+other than `1` renders only the title. `test/live-activity-widgets.test.tsx`
 evaluates the serialized layouts with nothing but `@expo/ui/swift-ui` in
-scope and covers the track fill, the staff `scanned/accredited` ratio, the old-server
-(v1 labels) fallbacks and, for the newer kinds, every phase, missing labels,
-the deadline's unknown status and the desk's missing estimate.
+scope and covers every kind and phase, older servers' labels and the watch.
 
 ## Ordering (iOS)
 

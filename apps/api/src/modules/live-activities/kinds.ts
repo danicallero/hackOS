@@ -83,8 +83,10 @@ function scheduleDeepLink(scheduleId: number): string {
 export function buildAttendeeActivityLiveProps(
   item: LiveAttendeeItem,
   language: Language,
+  timeZone: string,
   now: Date,
 ): AttendeeActivityLiveProps {
+  const startsAt = item.startsAt.toISOString();
   return {
     v: LIVE_ACTIVITY_PROPS_VERSION,
     kind: "attendee_activity",
@@ -93,10 +95,10 @@ export function buildAttendeeActivityLiveProps(
     name: item.titleI18n[language] || item.titleI18n.en || item.title,
     category: item.category,
     location: resolveLocation(item, language),
-    startsAt: item.startsAt.toISOString(),
+    startsAt,
     endsAt: item.endsAt.toISOString(),
     url: scheduleDeepLink(item.id),
-    labels: attendeeActivityLiveLabels(language),
+    labels: attendeeActivityLiveLabels(language, startsAt, timeZone),
     ...countdownFlags(now < item.startsAt ? item.startsAt : item.endsAt, now),
     updatedAt: now.toISOString(),
   };
@@ -276,18 +278,20 @@ export function buildAccreditationLiveProps(
   now: Date,
 ): AccreditationLiveProps {
   const link = accreditationDeepLink();
+  const eligible = counts?.eligible ?? 0;
   return {
     v: LIVE_ACTIVITY_PROPS_VERSION,
     kind: "accreditation",
     phase: "live",
     accredited: counts?.accredited ?? 0,
-    eligible: counts?.eligible ?? 0,
+    eligible,
     inside,
     recentArrivals: counts?.recentArrivals ?? 0,
     endsAt: window.endsAt.toISOString(),
     scanUrl: link,
     url: link,
-    labels: accreditationLiveLabels(language),
+    labels: accreditationLiveLabels(language, eligible),
+    ...countdownFlags(window.endsAt, now),
     updatedAt: now.toISOString(),
   };
 }

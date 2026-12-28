@@ -34,7 +34,7 @@ const attendee = (scheduleId: number, rank?: number): AttendeeActivityLiveProps 
   startsAt: "2026-02-20T12:10:00.000Z",
   endsAt: "2026-02-20T13:10:00.000Z",
   url: `hackos://schedule/${scheduleId}`,
-  labels: attendeeActivityLiveLabels("en"),
+  labels: attendeeActivityLiveLabels("en", "2026-02-20T12:10:00.000Z", "Europe/Madrid"),
   ...(rank === undefined ? {} : { rank }),
   updatedAt: "2026-02-20T12:00:00.000Z",
 });
@@ -64,7 +64,7 @@ const accreditation = (rank?: number): AccreditationLiveProps => ({
   endsAt: "2026-02-20T13:30:00.000Z",
   scanUrl: "hackos://scan",
   url: "hackos://scan",
-  labels: accreditationLiveLabels("en"),
+  labels: accreditationLiveLabels("en", 2),
   ...(rank === undefined ? {} : { rank }),
   updatedAt: "2026-02-20T12:00:00.000Z",
 });
@@ -82,7 +82,11 @@ const staff = (rank?: number): ActivityLiveProps => ({
   scanned: 0,
   scanUrl: "hackos://scan?activity=7",
   url: "hackos://scan?activity=7",
-  labels: activityLiveLabels("en"),
+  labels: activityLiveLabels(
+    "en",
+    { startsAt: "2026-02-20T12:30:00.000Z", accredited: null },
+    "Europe/Madrid",
+  ),
   ...(rank === undefined ? {} : { rank }),
   updatedAt: "2026-02-20T12:00:00.000Z",
 });
@@ -163,21 +167,26 @@ describe("nextPhaseBoundary: new kinds", () => {
   it("refreshes at an attendee start, the deadline and the desk's end", () => {
     const now = Date.parse("2026-02-20T12:00:00.000Z");
     const at = (iso: string) => Date.parse(iso);
-    const desk = desiredActivities(response({ accreditation: accreditation() }));
-    expect(nextPhaseBoundary(desk, now)).toBe(at("2026-02-20T13:30:00.000Z"));
-    // #966: the deadline (14:00) is first refreshed when the minutes-of-hour
-    // reach 9 (`1h 10m` left), so the widget goes from `1h 12m` to `1h 9m`.
+    // #966: each countdown refreshes where its width changes. The desk closes at 13:30 and the
+    // deadline is at 14:00: an hour and ten left, an hour, ten minutes, five, one, and in its last seconds.
     const desired = desiredActivities(
       response({ deadline: deadline(), accreditation: accreditation() }),
     );
-    expect(nextPhaseBoundary(desired, now)).toBe(at("2026-02-20T12:50:00.000Z"));
-    // Then the full hour (`1h 0m` to `59m`), before the desk ends at 13:30.
-    expect(nextPhaseBoundary(desired, at("2026-02-20T12:50:00.000Z"))).toBe(
-      at("2026-02-20T13:00:00.000Z"),
-    );
-    expect(nextPhaseBoundary(desired, at("2026-02-20T13:00:00.000Z"))).toBe(
-      at("2026-02-20T13:30:00.000Z"),
-    );
+    const boundaries: string[] = [];
+    let last = now;
+    for (
+      let next = nextPhaseBoundary(desired, last);
+      next;
+      next = nextPhaseBoundary(desired, last)
+    ) {
+      boundaries.push(new Date(next).toISOString().slice(11, 19));
+      last = next;
+    }
+    expect(boundaries).toEqual([
+      ...["12:20:00", "12:30:00", "12:50:00", "13:00:00", "13:20:00", "13:25:00"],
+      ...["13:29:00", "13:29:30", "13:29:50", "13:30:00"],
+      ...["13:50:00", "13:55:00", "13:59:00", "13:59:30", "13:59:50", "14:00:00"],
+    ]);
     const withAttendee = desiredActivities(
       response({ attendeeActivities: [attendee(21)], deadline: deadline() }),
     );
@@ -227,17 +236,17 @@ describe("no leading zero beside a unit (#966)", () => {
   const MIN = 60_000;
   const HOUR = 60 * MIN;
 
-  it("countdownUnderTenMinutes: the minutes field drops to one digit (`9m`)", () => {
+  it("countdownUnderTenMinutes: the minutes field drops to one digit (`9 min`)", () => {
     expect(countdownUnderTenMinutes(target, left(10 * MIN))).toBe(false);
     expect(countdownUnderTenMinutes(target, left(10 * MIN - 1))).toBe(true);
   });
 
-  it("countdownLastTenSeconds: the seconds field drops to one digit (`9s`)", () => {
+  it("countdownLastTenSeconds: the seconds field drops to one digit (`9 s`)", () => {
     expect(countdownLastTenSeconds(target, left(10_000))).toBe(false);
     expect(countdownLastTenSeconds(target, left(9_999))).toBe(true);
   });
 
-  it("countdownShortMinutes: `1h 5m` while the minutes-of-hour are under ten, never under an hour", () => {
+  it("countdownShortMinutes: `1 h 5 min` while the minutes-of-hour are under ten, never under an hour", () => {
     expect(countdownShortMinutes(target, left(2 * HOUR + 34 * MIN))).toBe(false);
     expect(countdownShortMinutes(target, left(2 * HOUR + 10 * MIN))).toBe(false);
     expect(countdownShortMinutes(target, left(2 * HOUR + 10 * MIN - 1))).toBe(true);
@@ -265,15 +274,15 @@ describe("no leading zero beside a unit (#966)", () => {
       now = next;
     }
     expect(walk).toEqual([
-      "11:50:00", // 2h 10m left: minutes-of-hour reach 9 (`2h 9m`)
-      "12:00:00", // 2h: `1h 59m`
-      "12:50:00", // 1h 10m: `1h 9m`
-      "13:00:00", // 1h: `59m`
-      "13:50:00", // 10m: `9m`
-      "13:55:00", // 5m: `4:59`
-      "13:59:00", // 1m: `<1 min`
+      "11:50:00", // 2 h 10 min left: minutes-of-hour reach 9 (`2 h 9 min`)
+      "12:00:00", // 2 h: `1 h 59 min`
+      "12:50:00", // 1 h 10 min: `1 h 9 min`
+      "13:00:00", // 1 h: `59 min`
+      "13:50:00", // 10 min: `9 min`
+      "13:55:00", // 5 min: `4:59`
+      "13:59:00", // 1 min: `<1 min`
       "13:59:30", // 30s: the bare seconds countdown
-      "13:59:50", // 10s: `9s`
+      "13:59:50", // 10s: `9 s`
     ]);
     expect(nextCountdownBoundary(target, left(9_000))).toBeNull();
     expect(nextCountdownBoundary("not a date", 0)).toBeNull();

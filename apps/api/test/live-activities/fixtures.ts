@@ -36,16 +36,19 @@ export async function createScannableActivity(
     location: string | null;
     startsInMinutes: number;
     durationMinutes: number;
+    /** H59: the schedule item is also announced to its audience, here everyone. */
+    forAttendees: boolean;
   }> = {},
 ): Promise<number> {
   const startsIn = options.startsInMinutes ?? 10;
   const duration = options.durationMinutes ?? 60;
   const { rows: scheduleRows } = await pool.query<{ id: number }>(
-    `INSERT INTO schedule (title, location, type, starts_at, ends_at, requires_scan)
+    `INSERT INTO schedule (title, location, type, starts_at, ends_at, requires_scan,
+                           visibility, audiences, live_activity_audience)
      VALUES ($1, $2, $3,
              now() + make_interval(mins => $4),
              now() + make_interval(mins => $5),
-             $6)
+             $6, 'shown', '{}', $7)
      RETURNING id`,
     [
       options.name ?? "Lunch",
@@ -54,6 +57,7 @@ export async function createScannableActivity(
       startsIn,
       startsIn + duration,
       options.requiresScan ?? false,
+      options.forAttendees ?? false,
     ],
   );
   const { rows } = await pool.query<{ id: number }>(

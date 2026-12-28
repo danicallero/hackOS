@@ -9,6 +9,7 @@ import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 
 import { isUniqueViolation } from "../../lib/db-errors.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { broadcast } from "../../lib/sse.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
@@ -393,6 +394,8 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
           type: "notify_enter",
         }),
       ),
+      // H31, H38: the Live Activity stops saying to wait at the door.
+      requestLiveActivitySync(),
     ]),
   );
   return entry;

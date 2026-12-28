@@ -151,7 +151,7 @@
   "verifyLinkInvalidDesc": "Comprueba que el enlace esté completo o pide uno nuevo.",
   "resendVerificationEmail": "Reenviar correo de verificación",
   "verificationEmailSent": "Correo de verificación enviado.",
-  "resendIn": "Reenviar en {seconds}s",
+  "resendIn": "Reenviar en {seconds} s",
   "signInToConfirm": "Iniciar sesión para confirmar",
   "confirmingPlace": "Confirmando tu plaza…",
   "releasingPlace": "Liberando tu plaza…",

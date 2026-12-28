@@ -85,19 +85,23 @@ activities without an alert.
   `etaMinutes` (until the call) only while it is waiting. `position` (1 = next to
   enter, see [queue groups](./queue-groups.md#ordering)) stays until it enters,
   but no surface draws it once called: the room is the headline. `calledAt` drives a
-  count-up "Called 2:13" timer — the same elapsed time H34 shows operators,
+  count-up "2:13 ago" timer, the same elapsed time H34 shows operators,
   never presented as a deadline.
+- Told to enter (H31): the entry stays `called`, so the phase, and with it the
+  alert, does not change. `letIn` is the one `GET /api/queue/me` sends (true while
+  the last `queue_history` row that leaves the entry called is `notify_enter`) and only words the labels: `goTo` becomes "Go into" and `door` ("Wait at the
+  door") becomes null. `notify_enter` requests a sync, so the change goes out in
+  seconds.
 - Progress counts, both from `myQueueStatus` (same scope and H54 isolation):
   - `queueTotal` (waiting only): every team in the queue or shared queue
     group, judged, on stage, called or still waiting, one per project as
-    `position` counts them. The "In line" segment fills to
+    `position` counts them. The bar fills to
     `(queueTotal − position + 1) / (queueTotal + 1)`: #1 of 10 → 10/11,
     #10 of 10 → 1/11. It grows as the team moves up, is partly full on the
     first update and never full before the call.
   - `calledAhead` (called only): other teams called earlier to the same room
-    and still `called` (not yet in it). The "Called" segment fills to
-    `2 / (calledAhead + 3)`: ⅔ with none, ½ with one, ⅓ with three. The
-    "In room" node is reached only at `in_room`, which fills the track.
+    and still `called` (not yet in it). Only app builds before the sentence
+    layout read it.
   - **Decision:** `etaMinutes` is sent but not compared. It falls every minute, so
     `liveStateHash` uses `queueStep` in its place: the turns before the call times
     the cycle, divided by the rooms in use. Each push carries the current estimate.
@@ -107,8 +111,8 @@ activities without an alert.
     `calledAhead` changes only when a team ahead in the same room enters it,
     a handful of pushes per room. Both stay within the queue's existing
     one-push-per-transition cadence.
-  - Both are optional: an older app ignores them, and the widget shows the
-    stage alone when a count is absent. They replaced a Valkey high-water
+  - Both are optional: an older app ignores them, and the widget shows no bar
+    without them. They replaced a Valkey high-water
     mark (`startPosition`), which was 0 at first sight.
 - `url`: `hackos://queue` (the scheme is `MOBILE_APP_SCHEME`).
 
@@ -127,6 +131,12 @@ activities without an alert.
   every relevant activity, and the per-device opt-out is the escape hatch.
   Schedule `audiences` and `visibility` describe who may *read* an item and do
   not gate staff.
+- **One card per schedule item (H59).** When the item is also opted in for
+  attendees, whoever is offered this activity does not get the attendee one for
+  the same item. Whoever is not, because they lack the capability, keep the
+  attendee card: losing `activity:scan` with the card open ends it and starts
+  the other. The app draws both the same until the start, so a person sees an
+  activity as everybody does unless it can be scanned.
 - `scanned`: distinct active people in `activity_logs`. As
   elsewhere for H54, these are split by `is_test_account`: a synthetic
   (review fixture) operator counts only synthetic subjects, and a real
@@ -214,7 +224,10 @@ activities without an alert.
   the synthetic participant fixtures for a synthetic one (H54). `inside` is the presence
   estimate (`occupancyEstimate`, real accounts only, read once per tick);
   synthetic operators get `null`.
-- Single phase `live`. Counter updates are throttled like activity counters.
+  `recentArrivals` and `inside` are sent for older app builds; the current
+  ones show the count and the time left.
+- Single phase `live`. Counter updates are throttled like activity counters, and
+  the countdown flags are sent like the other kinds'.
 - `url` and `scanUrl`: `hackos://scan`.
 
 ### Preferences
@@ -548,7 +561,7 @@ stays on the device.
     "content-state": { "name": "QueueActivity", "props": "{…QueueLiveProps JSON…}" },
     "attributes-type": "LiveActivityAttributes",
     "attributes": { "url": "hackos://queue" },
-    "alert": { "title": "Robotics", "body": "Position #4 · ~12 min" },
+    "alert": { "title": "Robotics", "body": "3 teams ahead of you. About 12 min" },
     "stale-date": 1791714600,
     "relevance-score": 50,
     "dismissal-date": 1791712800
@@ -568,18 +581,22 @@ stays on the device.
 - `alert` is required on `start`, or iOS silently drops the start. On updates
   it is sent only when the team is called (queue) or a known draft enters the
   last 15 minutes (deadline). It carries no `sound`, because the
-  non-optional `queue.called` push notification already rings.
+  non-optional `queue.called` push notification already rings. Its text is the
+  card's own sentence, from the same labels.
 - `stale-date` (`liveActivityStaleDate`, shared with the app's local
   starts): now + 30 min for the queue, which has no end instant. An
   **upcoming** staff or attendee activity goes stale at its start, minus
   60 s (`LIVE_ACTIVITY_STALE_LEEWAY_MS`: iOS marks an activity stale about a
   minute after its `staleDate`). iOS then re-renders it with `isStale`, and
   the widget shows the live layout on time without waiting for a push
-  (H25, H26, H59). Otherwise it is the item's own end: the activity or
+  (H25, H26, H59). In the last minute that date would already be past, and iOS
+  never shows an activity that starts so: it is then 10 s ahead
+  (`LIVE_ACTIVITY_STALE_MIN_AHEAD_MS`), iOS marks the activity stale up to two
+  minutes later, and the push sent at the start gets there first. Otherwise it is the item's own end: the activity or
   schedule item end, the deadline, or the accreditation window end.
 - Phase boundaries: the worker also schedules a tick at each desired staff
   or attendee activity's start and end, and at the next countdown format
-  boundary of the staff, attendee and deadline countdowns
+  boundary of every kind but the queue
   (`scheduleLiveActivityBoundaries`, kick.ts), so the push that flips `phase`
   (or a `countdown*` flag) goes out on time and the server state converges
   with what the widget already shows.
@@ -634,15 +651,14 @@ newer one); and identical props cause no update.
 ## Design rationale (Apple HIG)
 
 Followed: <https://developer.apple.com/design/human-interface-guidelines/live-activities>.
-The visual contract is in [`design-mobile.md`](./design-mobile.md#live-activities-on-ios-966):
-identity, secondary context + trailing primary metric, then progress/action.
-Lock Screen and expanded layouts preserve the compact presentation's relative
-placement, use one metric scale and show secondary numbers with less emphasis.
-Every Scan action uses the same 44 pt NFC circle with a localized accessibility
-label, separated from the full-width progress bar. Submitted deadlines keep
-the window bar. Upcoming layouts are shorter
-because they have no progress/action footer.
+The rules are in [`design-mobile.md`](./design-mobile.md#live-activities-on-ios-966), and what each
+state shows on each surface in [mobile/live-activities.md](./mobile/live-activities.md#ios-surfaces)
+and [mobile/live-updates-android.md](./mobile/live-updates-android.md#mapping-and-states).
 
+- **The words travel localized** (`packages/shared/src/live-activities.ts`, one table per kind with the
+  three languages side by side): an extension cannot load the app's locales. Whole sentences come from
+  the server, with the right plural and ordinal for each language, and `{time}` marks where a value that
+  ticks on the device goes. Labels added after v1 are optional; the ones older builds read stay.
 - **One Live Activity per kind.** The queue activity tracks the nearest queue
   and shows how many others are pending ("track multiple events efficiently
   with a single Live Activity").
@@ -656,162 +672,44 @@ because they have no progress/action footer.
   radio-waves symbol for the NFC badge: `wave.3.right` on iOS). Every tap
   deep-links to the related screen.
 - **Live timers tick on the device.** Countdowns and the pitch timer travel
-  as instants, never as per-second pushes. Countdowns read `2h 34m` /
-  `34m`, then `4:59` (colon notation) in the last five minutes and `48s` below a
+  as instants, never as per-second pushes. Countdowns read `2 h 40 min` /
+  `52 min`, then `4:59` (colon notation) in the last five minutes and `48 s` below a
   minute, on every countdown surface. A value beside a unit never has a leading
-  zero (`1h 5m`, `9m`, `9s`); only colon notation is zero-padded.
-  Always-On shows minutes only (`4m`) and `<1m` below a minute
+  zero (`1 h 5 min`, `9 min`, `9 s`); only colon notation is zero-padded.
+  Always-On shows minutes only (`4 min`) and `<1 min` below a minute
   without a placeholder (rendering
   in [mobile.md](./mobile/live-activities.md)).
   The widget picks the form and the field widths when it renders, so the
-  staff activity, attendee activity and deadline props carry the flags
+  props of every kind but the queue carry the flags
   `countdownUnderHour`, `countdownShortMinutes`, `countdownUnderTenMinutes`,
   `countdownLastFiveMinutes`, `countdownLastMinute` and
   `countdownLastTenSeconds` (`countdownFlags` in `packages/shared`; optional,
   older apps ignore them). They flip before the target (the start while
   upcoming, else the end) at: every full hour and ten minutes past it
-  (`countdownShortMinutes`, minutes-of-hour under ten: `1h 5m`), one hour,
-  ten minutes (`9m`), five minutes, one minute and ten seconds (`9s`). A flip
+  (`countdownShortMinutes`, minutes-of-hour under ten: `1 h 5 min`), one hour,
+  ten minutes (`9 min`), five minutes, one minute and ten seconds (`9 s`). A flip
   changes the state hash and sends one routine update, exempt from the
   30 s counter throttle. The worker schedules a tick at the next boundary
-  (`nextCountdownBoundary`, with the phase boundaries and the instant a
-  staff, attendee or deadline activity ends), so the update lands within a
+  (`nextCountdownBoundary`, with the phase boundaries and the instant the
+  activity ends), so the update lands within a
   second instead of on the next 20 s repetition and a finished countdown is
   removed at 0:00 (`end` with an immediate `dismissal-date`; the iOS app also
   dismisses a finished activity at once).
 - **Few at once.** A device shows at most `maxConcurrent` (default 2), the
   most important leading the Dynamic Island.
 
-Queue (participant):
-
-| Presentation | Content |
-|---|---|
-| Compact leading | position `#4` |
-| Compact trailing | ETA `~12 min` (not a ticking timer — it is an estimate) |
-| Minimal | ETA minutes (or room initial when called) |
-| Expanded | challenge title, position, ETA; **room only once called** |
-| Lock Screen | same as expanded, plus "+N more queues" when relevant |
-| Called state | compact: `Room B` · expanded: "Go to", location, then the room at full width, never cut (#1885) (alerting update) |
-| Watch / CarPlay | challenge · `#4`, `~12 min` / room when called |
-
-Meal / activity (staff):
-
-| Presentation | Upcoming | Live |
-|---|---|---|
-| Compact leading | category symbol (fork.knife / person.3) | same |
-| Compact trailing | countdown to start (`1h 5m` / `34m` / `4:21`) | `scanned/accredited`, e.g. `42/180` (monospaced; the bare count without `accredited`, or when the ratio is longer than 7 characters, e.g. `1142/1380`, which no longer fits the slot); "Live" from the start until the live update brings the counts |
-| Minimal | category symbol (20 pt) | progress ring `scanned / accredited` (the count without `accredited`) |
-| Expanded | name, location, `hh:mm–hh:mm`, countdown | symbol, Scanned `42/180` (the bare count past 7 characters: it sits beside the camera, #1171); name and live state; ends in beside **Scan**, then scanned-share bar |
-| Lock Screen | as expanded | as expanded |
-
-Attendee activity:
-
-| Presentation | Upcoming | Live |
-|---|---|---|
-| Compact leading | category symbol | same |
-| Compact trailing | countdown to start (`1h 5m` / `34m` / `4:21`) | "Live" (`labels.live`; older servers: "Now") |
-| Minimal | category symbol (20 pt) | symbol with a live dot |
-| Expanded | name, location, `hh:mm–hh:mm`, "Starts in" timer | symbol / "Ends in" countdown; name + "● Live", location, elapsed-time bar |
-| Lock Screen | as expanded | as expanded, with a progress bar from `startsAt` to `endsAt` |
-| Watch / CarPlay | name · countdown | name · "Live", "Ends in" countdown |
-
 Live starts at `startsAt` on the device itself: the upcoming state is stale
 from then (see `stale-date`), and the layout treats a stale upcoming state
-as live.
-
-Submission deadline:
-
-| Presentation | Open | Closing | Submitted |
-|---|---|---|---|
-| Compact leading | `hourglass` | `exclamationmark.circle` (tinted) | `checkmark.circle` |
-| Compact trailing | countdown timer | countdown timer | countdown timer (muted) |
-| Minimal | hourglass (20 pt) | exclamation mark (20 pt) | checkmark (20 pt) |
-| Expanded | title, countdown, project name; status only when known | "Not submitted · project", countdown | "Submitted ✓ · project", countdown |
-| Lock Screen | title with the status opposite; project leading and countdown trailing; a progress bar from `startsAt` to `endsAt` | as open | green "Submitted" with the small "Closes in" countdown in the same row (keeps the 160 pt height, #1171), then title, project and bar |
-| Watch | countdown, status line only for a known draft | countdown + red "Not submitted" (the only red element) | "Submitted" + small countdown |
-
-Red is reserved for the closing state and marks the symbol and the "Not
-submitted" status only; the countdown and the window bar keep their primary and
-neutral colors on every surface.
-
-Accreditation desk:
-
-| Presentation | Content |
-|---|---|
-| Compact leading | `person.fill.checkmark` (`person.badge.key` is clipped in the compact slot) |
-| Compact trailing | `accredited` |
-| Minimal | progress ring `accredited / eligible` |
-| Expanded | symbol / `accredited / eligible`; title and closing time, smaller `inside` and arrivals in the last 10 min beside **Scan**; share bar |
-| Lock Screen | as expanded |
-| Watch | `accredited / eligible` and its label |
+as live. The scoreboard shows the activity's symbol in its ring until the live
+update brings the counts.
 
 ### Apple Watch (Smart Stack)
 
 watchOS shows the iOS activity through the `.small` supplemental family,
 which `expo-widgets` enables on iOS 18+ (`supplementalActivityFamilies([.small,
 .medium])`) and which renders each layout's `bannerSmall` instead of the
-Dynamic Island compact views. There is one composition for every kind: glyph
-and title in secondary, one 26 pt hero (a native timer that ticks without
-pushes, or the count, room or "Submitted"), at most one status line. Color is
-sparing: the phase accent tints the glyph only, Always-On drops it, and red is
-used once, for a known draft's "Not submitted" line in the last 15 minutes.
-Text is single-line with scaling, and Dynamic Type is capped at `xLarge`. The
-props contract is unchanged. Details: [mobile.md](./mobile/live-activities.md).
-
-## Operational setup
-
-### Environment
-
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `APNS_KEY_ID` | unset | Key ID of the APNs auth key. Set together with `APNS_AUTH_KEY_P8`. |
-| `APNS_AUTH_KEY_P8` | unset | **Secret.** `base64 < AuthKey_XXXX.p8`, a single line. |
-| `APPLE_TEAM_IDENTIFIER` | unset | Shared with Wallet; required when `APNS_KEY_ID` is set. |
-| `APPLE_APNS_ENVIRONMENT` | `production` | Shared with Wallet. TestFlight and App Store builds use `production`; `sandbox` is only for development-signed builds and must not be set on a host that also pushes Wallet passes. |
-| `APNS_BUNDLE_ID` | `com.hackudc.os` | Development builds use `com.hackudc.os.debug`. |
-| `LIVE_ACTIVITY_LEAD_MINUTES` | `15` | Default for the event setting "Show before start" (Event settings → Live Activities): minutes before a scannable activity (staff) or an opted-in schedule item (attendees) starts that its Live Activity appears (0–240). An organizer override in the database wins; clearing it returns to this value. |
-| `LIVE_ACTIVITY_DEADLINE_LEAD_MINUTES` | `180` | Default for the event setting "Appears before deadline" (Event settings → Live Activities → Submission deadline), used only when `hacking_starts_at` is unset: minutes before submissions close (`hacking_ends_at`) that participants get the deadline countdown (15–1440). With a start, it runs for the whole hacking period. |
-| `LIVE_ACTIVITY_ACCREDITATION_LEAD_MINUTES` | `60` | Default for the event setting "Opens before event": minutes before the event start that the accreditation desk activity opens (0–1440). |
-| `LIVE_ACTIVITY_ACCREDITATION_TAIL_MINUTES` | `60` | Default for the event setting "Open after hacking starts": minutes after hacking starts that the accreditation desk activity stays open (0–1440). |
-
-Not environment variables: the deadline "urgent when time left" window (default
-15 minutes, an event setting only). Deliberately fixed, since they are
-infrastructure or data labels rather than organizer decisions: the worker tick
-(20 s), the per-activity update throttle (30 s), the iOS rotation and
-open-ended refresh timings, the APNs JWT and request timeouts, and the "last
-10 min" accreditation arrivals window, which is baked into the native widget
-label.
-
-Without the key, the API boots normally. The read endpoint and Android
-delivery work, and the worker logs one warning and skips iOS. A half-set pair
-fails boot (`config.ts`) and `deploy/scripts/check-env.sh`. Compose passes
-the variables to both `api` and `worker`; see [env-vars.md](./env-vars.md)
-and `deploy/README.md`.
-
-### Creating the APNs key (human action)
-
-1. In Apple Developer, go to Certificates, Identifiers & Profiles → Keys →
-   **+**. Enable **Apple Push Notifications service (APNs)** with environment
-   *Sandbox & Production* and download `AuthKey_<KEYID>.p8` (it can be
-   downloaded only once).
-2. Set `APNS_KEY_ID=<KEYID>`, and `APNS_AUTH_KEY_P8=$(base64 < AuthKey_<KEYID>.p8 | tr -d '\n')`
-   in the secrets file (`hackos.env` in production, `hackos.secrets` in
-   staging). `APPLE_TEAM_IDENTIFIER` must be the key's team.
-3. Recreate `api` and `worker` (`deploy/README.md` § Safely changing
-   environment values).
-
-### EAS credentials (human action)
-
-- The App ID `com.hackudc.os` needs the Push Notifications capability. Live
-  Activities need `NSSupportsLiveActivities` (set by the app config).
-- The CNG-generated widget extension `com.hackudc.os.ExpoWidgetsTarget` needs
-  its own App ID and provisioning profile. Run `eas credentials` and select
-  the target, or let `eas build` create it.
-- Both the app and the extension need the App Group `group.com.hackudc.os`
-  (`expo-widgets` shares layouts and props through it). Register the group in
-  the developer portal and enable it on both App IDs before building.
-- The client side (registration calls, token observers, Android module) is
-  documented in [mobile/live-activities.md](./mobile/live-activities.md).
+Dynamic Island compact views. The cards are in
+[mobile.md](./mobile/live-activities.md#watch-small-family).
 
 ## Tests
 
@@ -840,6 +738,7 @@ and `deploy/README.md`.
   new kind's state, gates and H54 isolation, including the deadline shown
   for the whole hacking period (not before it starts, lead fallback without
   a start) and the configured lead time moving staff and attendee activities.
+  One card per schedule item, with and without the scanner's capability.
 - `settings.test.ts`: configuration routes (access, validation, priorities,
   audit, idempotent replay), the lead time (override only, reset, 0–240)
   and the deadline and accreditation timings (override only, audit, reset,
