@@ -12,7 +12,7 @@ import { isUniqueViolation } from "../../lib/db-errors.js";
 import { broadcast } from "../../lib/sse.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
-import { notifyMany, QUEUE_STAFF_CATEGORY } from "../notifications/service.js";
+import { notifyMany } from "../notifications/service.js";
 
 import { broadcastQueueEventWithMarker, queueFixtureMarker } from "./broadcast.js";
 
@@ -41,6 +41,7 @@ import {
   prepareTeamCalled,
   repoMemberIds,
   roomFor,
+  staffNotices,
 } from "./notify.js";
 import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./ordering.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
@@ -355,33 +356,17 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
           };
         }),
       );
-      const { rows: staffRows } = await client.query(
-        `SELECT DISTINCT np.user_id, u.language
-         FROM notification_preferences np
-         JOIN users u ON u.id = np.user_id
-        WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
-          AND u.account_state = 'active'
-          AND u.is_test_account = $2`,
-        [QUEUE_STAFF_CATEGORY, fixtureMarker],
-      );
       await notifyMany(
         client,
-        (staffRows as { user_id: number; language: string | null }[]).map((row) => ({
-          userId: row.user_id,
-          category: QUEUE_STAFF_CATEGORY,
-          channels: ["push" as const],
-          payload: {
-            entryId,
-            roomId: entry.assigned_room_id,
-            template: "queue.staff.enter",
-            vars: {
-              teamName,
-              challengeName: challengeNameFor(challenge, row),
-              roomName: roomFor(room, row).name,
-            },
-          },
+        await staffNotices(client, {
+          template: "queue.staff.enter",
+          entryId,
+          roomId: entry.assigned_room_id,
+          room,
+          teamName,
+          challenge,
           fixtureMarker,
-        })),
+        }),
       );
       return {
         entry,

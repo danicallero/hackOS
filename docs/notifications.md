@@ -186,7 +186,10 @@ mandatory (non-optional) category (H51). `helpdesk` (H64-H66 request,
 claim, release and cancel notices; in-app and push only) is operational like
 `queue.staff` and is not listed there, so it follows the defaults. Turning
 `queue.staff` on (preferences or onboarding) needs `queue:operate`,
-`queue:admin` or `judge:panel`.
+`queue:admin` or `judge:panel`. Each push checks it again, so a choice made with a
+role that is gone sends nothing: `queue:operate` and `queue:admin` hear about every
+room, and `judge:panel` only about the rooms of the person's own company, the ones in
+their queues (`staffNotices` in `queue/notify.ts`).
 
 ### Email is opt-in for queue, reminders and challenges (H51, H52)
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import {
   type LocalizedRoom,
@@ -14,7 +15,7 @@ import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { broadcast } from "../../lib/sse.js";
 import { observeParticipantInvalidation } from "../../runtime/metrics.js";
-import { notifyMany, QUEUE_STAFF_CATEGORY } from "../notifications/service.js";
+import { type NotifyOptions, notifyMany, QUEUE_STAFF_CATEGORY } from "../notifications/service.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import { broadcastQueueEventWithMarker, queueFixtureMarker } from "./broadcast.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
@@ -189,6 +190,63 @@ async function lockNotificationEntry(
   return entry;
 }
 
+/**
+ * H29: the push that reaches staff with the app in the background. Turning it on needs a queue
+ * capability, but the choice outlives the role, so each push asks again who works this room: the
+ * same people who see it in their queues (`accessibleRoomIds`).
+ */
+export async function staffNotices(
+  client: Queryable,
+  params: {
+    template: "queue.staff.called" | "queue.staff.enter";
+    entryId: number;
+    roomId: number | null;
+    room: LocalizedRoom;
+    teamName: string;
+    challenge: ChallengeTitle | undefined;
+    fixtureMarker: boolean;
+  },
+): Promise<NotifyOptions[]> {
+  const { rows } = await client.query<{ user_id: number; language: string | null }>(
+    `SELECT DISTINCT np.user_id, u.language
+       FROM notification_preferences np
+       JOIN users u ON u.id = np.user_id
+      WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
+        AND u.account_state = 'active'
+        AND u.is_test_account = $2
+        AND EXISTS (SELECT 1 FROM user_effective_capabilities uec
+                     WHERE uec.user_id = u.id
+                       AND (uec.capability = ANY($3::text[])
+                            OR (uec.capability = $4
+                                AND EXISTS (SELECT 1 FROM rooms rm
+                                              JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
+                                             WHERE rm.id = $5 AND s.user_id = u.id))))`,
+    [
+      QUEUE_STAFF_CATEGORY,
+      params.fixtureMarker,
+      [CAPABILITIES.QUEUE_OPERATE, CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.ADMIN_ALL],
+      CAPABILITIES.JUDGE_PANEL,
+      params.roomId,
+    ],
+  );
+  return rows.map((person) => ({
+    userId: person.user_id,
+    category: QUEUE_STAFF_CATEGORY,
+    channels: ["push"],
+    payload: {
+      entryId: params.entryId,
+      roomId: params.roomId,
+      template: params.template,
+      vars: {
+        teamName: params.teamName,
+        challengeName: challengeNameFor(params.challenge, person),
+        roomName: roomFor(params.room, person).name,
+      },
+    },
+    fixtureMarker: params.fixtureMarker,
+  }));
+}
+
 /** H29, H38: `queue` is a mandatory category, so preferences cannot silence a call. */
 export async function notifyTeamCalled(client: Queryable, params: TeamCalledParams): Promise<void> {
   const publish = await prepareTeamCalled(client, params);
@@ -229,16 +287,6 @@ export async function prepareTeamCalled(
     repoId: params.repoId,
     memberIds,
   });
-  // H29: opt-in staff push (queue.staff) reaches operators with a backgrounded app.
-  const { rows: staffRows } = await client.query(
-    `SELECT DISTINCT np.user_id, u.language
-       FROM notification_preferences np
-       JOIN users u ON u.id = np.user_id
-      WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
-        AND u.account_state = 'active'
-        AND u.is_test_account = $2`,
-    [QUEUE_STAFF_CATEGORY, fixtureMarker],
-  );
 
   const payload = {
     entryId: params.entryId,
@@ -269,20 +317,13 @@ export async function prepareTeamCalled(
         fixtureMarker,
       };
     }),
-    ...(staffRows as { user_id: number; language: string | null }[]).map((row) => ({
-      userId: row.user_id,
-      category: QUEUE_STAFF_CATEGORY,
-      channels: ["push" as const],
-      payload: {
-        entryId: params.entryId,
-        roomId: params.roomId,
-        template: "queue.staff.called",
-        vars: {
-          teamName,
-          challengeName: challengeNameFor(challenge, row),
-          roomName: roomFor(params.room, row).name,
-        },
-      },
+    ...(await staffNotices(client, {
+      template: "queue.staff.called",
+      entryId: params.entryId,
+      roomId: params.roomId,
+      room: params.room,
+      teamName,
+      challenge,
       fixtureMarker,
     })),
   ]);
