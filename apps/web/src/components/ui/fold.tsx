@@ -10,7 +10,7 @@ export function useUnfolding() {
   return arrived;
 }
 
-/** docs/ui-standard.md §5. Radix stops transitions on its own element to measure it, so this moves inside. */
+/** docs/design/ui-standard.md §5. Radix stops transitions on its own element to measure it, so this moves inside. */
 export function Fold({
   unfolding,
   className,

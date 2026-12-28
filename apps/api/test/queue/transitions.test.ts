@@ -16,7 +16,7 @@ import {
   roomRow,
 } from "./fixtures.js";
 
-/** H29-H35, H37, plan/07 invariant 5. */
+/** H29-H35, H37, docs/product/rules.md invariant 5. */
 
 const getApp = useTestApp();
 let app: App;
@@ -889,7 +889,7 @@ describe("send_back / requeue / re_enter (H33)", () => {
     );
     expect(entry.position).toBe(rows[0].max);
 
-    // plan/07 §4: in_room only returns to waiting through called.
+    // docs/product/rules.md §4: in_room only returns to waiting through called.
     await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${roomId}/call-next`,

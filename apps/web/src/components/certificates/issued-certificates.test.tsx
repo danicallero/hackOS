@@ -101,7 +101,7 @@ describe("IssuedCertificates server paging", () => {
     await settle();
     expect(issued.mock.calls.length).toBeGreaterThan(before);
     expect(issued.mock.calls.at(-1)?.[0]).toMatchObject({ q: "souto", offset: 0 });
-    // One page of results has nothing to page through (docs/ui-standard.md §3).
+    // One page of results has nothing to page through (docs/design/ui-standard.md §3).
     expect(container.textContent).not.toContain("of 1");
   });
 });

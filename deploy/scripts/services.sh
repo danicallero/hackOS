@@ -32,7 +32,7 @@ Log event types: all, error, warning, request, health. Use --match TEXT for a
 case-insensitive literal search instead of a built-in event type.
 
 Backups call /opt/hackos/backup.sh (AWS S3 snapshots, timed restore checks and
-audited rollbacks); see docs/backup-restore.md. A restore puts the app in
+audited rollbacks); see docs/operations/backup-restore.md. A restore puts the app in
 maintenance mode, so users see a waiting screen until it finishes.
 
 Superadmin operations use the official server-side scripts in the API image:

@@ -61,7 +61,7 @@ export class ConflictError extends AppError {
 }
 
 /**
- * A write into a closed edition (docs/multi-edition-plan.md §3). Closed
+ * A write into a closed edition (docs/features/editions.md §3). Closed
  * editions are read-only until reopened; the route guard and the database
  * trigger (migration 1001) both raise this.
  */

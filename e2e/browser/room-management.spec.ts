@@ -87,7 +87,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
         );
       }
       if (entry.includes("?")) {
-        const tabs = page.getByRole("navigation", { name: "Queue operations" });
+        const tabs = page.getByRole("navigation", { name: "Queues" });
         expect(await tabs.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
           true,
         );
@@ -103,7 +103,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
       await editor.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(create).toBeFocused();
     }
-    // docs/ui-standard.md §3
+    // docs/design/ui-standard.md §3
     const opener = page.getByRole("button", { name: "North room", exact: true });
     if (test.info().project.name === "chromium" && entry.includes("?")) {
       await expect(opener).toBeVisible();
@@ -270,7 +270,7 @@ test("a save that fails keeps the panel open with what was chosen (H29, H46)", a
 test("the room panel and its table line up (H29, H72)", async ({ page }) => {
   await page.goto("/queue?tab=configuration");
   const opener = page.getByRole("button", { name: "North room", exact: true });
-  const nav = await page.getByRole("navigation", { name: "Queue operations" }).boundingBox();
+  const nav = await page.getByRole("navigation", { name: "Queues" }).boundingBox();
   if (test.info().project.name !== "mobile-chromium") {
     const table = await page.getByRole("table").boundingBox();
     expect(Math.abs(table!.x + table!.width - nav!.x - nav!.width)).toBeLessThan(2);

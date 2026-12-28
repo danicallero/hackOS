@@ -12,7 +12,7 @@ import { PASS_TYPE_IDENTIFIER } from "./wallet-passes.js";
 import { QUEUE_NAME, type SyncAction, type SyncJobData } from "./wallet-sync-queue.js";
 
 /**
- * H28, plan/07 §2: APNs and Google are external calls, so they run in a worker, off the
+ * H28, docs/product/rules.md §2: APNs and Google are external calls, so they run in a worker, off the
  * rotation request.
  */
 

@@ -33,7 +33,7 @@ const overlayVariants = cva(
 );
 
 /**
- * docs/design-web.md § Lists that open: the surface of every list, menu and popover.
+ * docs/design/web.md § Lists that open: the surface of every list, menu and popover.
  */
 const floatingLayer = cn(
   overlayVariants({ elevation: "floating" }),
@@ -45,7 +45,7 @@ const floatingLayer = cn(
 const WINDOW_MARGIN = 8;
 
 /**
- * docs/design-web.md § Lists that open: a list joined to its trigger as one box, with the surface,
+ * docs/design/web.md § Lists that open: a list joined to its trigger as one box, with the surface,
  * border, row height and text edge of the value it edits. The frame is drawn
  * from the list, which is the side that knows whether it opened above or below; the 6px strip
  * squares the trigger's corners at the seam. The caller sets `--attached-head` to the trigger's

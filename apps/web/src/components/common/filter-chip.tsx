@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const NAMED_VALUES = 2;
 
-/** docs/ui-standard.md §3: one applied category, whatever number of values it holds. */
+/** docs/design/ui-standard.md §3: one applied category, whatever number of values it holds. */
 export function FilterChip({
   label,
   values,

@@ -15,7 +15,7 @@ import { liveActivityDeviceId, readLiveActivityState, updateLiveActivityState } 
 
 /**
  * Foreground Live Activity orchestration (#966; H38, H25/H26, H59, H19, H22). The API computes
- * every state (docs/live-activities.md); this mirrors it onto the system surfaces.
+ * every state (docs/features/live-activities.md); this mirrors it onto the system surfaces.
  */
 
 let language: string | null = null;

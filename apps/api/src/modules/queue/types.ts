@@ -1,4 +1,4 @@
-// plan/07 §4
+// docs/product/rules.md §4
 
 export interface QueueEntryRow {
   id: number;
@@ -7,7 +7,7 @@ export interface QueueEntryRow {
   assigned_room_id: number | null;
   status: string;
   position: number | null;
-  /** @deprecated Always 0: nothing writes it, and the call order ignores it (H29). Do not use it. */
+  /** No-shows so far (H34). The call order ignores it (H29). */
   call_count: number;
   called_at: string | null;
   room_entered_at: string | null;

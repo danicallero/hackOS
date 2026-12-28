@@ -3,7 +3,7 @@ import { GROUP_SIBLING_CHALLENGE_IDS_SQL } from "./groups.js";
 import { queuePositionsSql } from "./positions.js";
 
 /**
- * plan/07 §4: `queue_entries.position` is a dense rank, 1..N over the active (`waiting` |
+ * docs/product/rules.md §4: `queue_entries.position` is a dense rank, 1..N over the active (`waiting` |
  * `called`) entries of one queue_group (H46), and every mutation renumbers the group.
  *
  * It is the physical ordering key, not the displayed number: that one is `queuePositionsSql`

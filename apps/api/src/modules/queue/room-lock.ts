@@ -18,7 +18,7 @@ export interface RoomRow extends Required<LocalizedRoom> {
 
 /**
  * H29, H35: rooms are locked in id order, after queue groups and before entries
- * (docs/background-workers.md). NO KEY, so an entry that references the room does not wait for it.
+ * (docs/api/judging.md). NO KEY, so an entry that references the room does not wait for it.
  */
 export async function lockRooms(client: Queryable, roomIds: number[]): Promise<RoomRow[]> {
   const { rows } = await client.query<RoomRow>(

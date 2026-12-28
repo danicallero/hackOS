@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, shellUser, test } from "./fixtures";
 
-// H55: /design-system?view=motion, docs/ui-standard.md §5
+// H55: /design-system?view=motion, docs/design/ui-standard.md §5
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");

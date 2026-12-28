@@ -42,7 +42,7 @@ function typing(target: EventTarget | null) {
 }
 
 /**
- * docs/ui-standard.md §1, T3: desktop always shows an item, phones show the list until one is
+ * docs/design/ui-standard.md §1, T3: desktop always shows an item, phones show the list until one is
  * picked.
  */
 export function resolveSplitSelection<K>(
@@ -110,7 +110,7 @@ export function SplitViewHeader({
 }
 
 /**
- * docs/ui-standard.md §1, T3: J/K move the selection, Esc returns to the list on phones. The list
+ * docs/design/ui-standard.md §1, T3: J/K move the selection, Esc returns to the list on phones. The list
  * and the item replace each other there, so the focus follows to the title or back to the row.
  */
 export function SplitView<T>({

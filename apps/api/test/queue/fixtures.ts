@@ -235,7 +235,7 @@ export async function historyRows(entryId: number, action?: string) {
 
 /**
  * sse.ts INCRs `sse:seq:<topic>` once per broadcast, so the delta counts broadcasts
- * (plan/07 invariant 5).
+ * (docs/product/rules.md invariant 5).
  */
 export async function broadcastCount(topic: string): Promise<number> {
   const { valkey } = await import("../../src/lib/valkey.js");

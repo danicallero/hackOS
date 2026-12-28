@@ -11,7 +11,7 @@ import {
 } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
-/** #1182, docs/design-web.md § Keyboard shortcuts */
+/** #1182, docs/design/web.md § Keyboard shortcuts */
 export function ShortcutKbd({
   shortcut,
   className,

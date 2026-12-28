@@ -182,7 +182,7 @@ function buildColumns(
       header: t("email"),
       sortValue: (u) => u.email.toLowerCase(),
       cell: (u) => (
-        // docs/ui-standard.md §3: at most two statuses per row, only exceptions.
+        // docs/design/ui-standard.md §3: at most two statuses per row, only exceptions.
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="text-muted-foreground truncate">{u.email}</span>
           {!u.emailVerified && (
@@ -197,7 +197,7 @@ function buildColumns(
       id: "application",
       header: t("colApplication"),
       sortValue: (u) => APPLICATION_FILTER_ORDER.indexOf(u.applicationStatus ?? NO_APPLICATION),
-      // docs/ui-standard.md §3: empty cells stay blank.
+      // docs/design/ui-standard.md §3: empty cells stay blank.
       cell: (u) =>
         u.applicationStatus &&
         (applicationStatusNeedsAction(u.applicationStatus, "staff") ? (
@@ -537,7 +537,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
       />
 
       <div className="space-y-4">
-        {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
+        {/* docs/design/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
         {(loading || loadError || hasFilters || users.length > 0) && (
           <ListToolbar
             search={{ id: "user-search", label: t("searchUsers"), value: q, onValueChange: setQ }}

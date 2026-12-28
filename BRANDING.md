@@ -2,12 +2,10 @@
 
 hackOS's **code** is licensed under [AGPL-3.0-only](LICENSE.md).
 
-The HackUDC and GPUL **brand and artwork are not covered by that license**.
-They are the property of GPUL, for and by HackUDC, and may not be used by other
-events or deployments. That includes the HackUDC and GPUL names and logos, the
-hexagon mark, the mascots (Emilia and the avatar set), and the illustrations
-(seagull, wallet pass and certificate art). A fork or another
-event's deployment must replace them with its own before going live.
+The HackUDC and GPUL **brand and artwork are not covered by that license**. They belong to GPUL and may not be
+used by other events or deployments. That includes the HackUDC and GPUL names and logos, the hexagon mark, the
+mascots (Emilia and the avatar set), and the illustrations (seagull, wallet pass and certificate art). A fork
+or another event's deployment must replace them with its own before going live.
 
 ## Where the HackUDC brand lives
 
@@ -24,10 +22,8 @@ event's deployment must replace them with its own before going live.
 | App Store offer on the landing page (iOS visitors) | `apps/web/src/lib/env.ts` (`NEXT_PUBLIC_IOS_APP_STORE_ID`, empty turns it off) |
 | Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
 | Store identity: bundle/package `com.hackudc.os`, App Store ID | `apps/mobile/app.json`, `apps/mobile/eas.json` (`ascAppId`), `apps/mobile/lib/env.ts` (override `EXPO_PUBLIC_IOS_APP_STORE_ID`) |
-| Campaign pieces (render lab) | `apps/render/src/brand/hackudc-2027.ts`: points at the repo files above; the official logo pack, characters and illustrations stay outside git in the folder named by `HACKOS_BRAND_DIR` (`docs/campaign-render.md`) |
+| Campaign pieces (render lab) | `apps/render/src/brand/hackudc-2027.ts`: points at the repo files above; the official logo pack, characters and illustrations stay outside git in the folder named by `HACKOS_BRAND_DIR` (`docs/features/campaign-render.md`) |
 | Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
 
-Not every entry above is configurable yet: the auth and error artwork is
-(`brand-artwork.ts`, where `null` draws generic art); the rest are fixed files to be replaced in place until
-they move behind the same kind of registry. See
-[docs/design-web.md § Branding a deployment](docs/design-web.md#branding-a-deployment).
+Only the artwork in `brand-artwork.ts` is configurable today, where `null` draws generic art. The rest are
+fixed files to replace in place. Steps: [Branding a deployment](docs/design/web.md#branding-a-deployment).

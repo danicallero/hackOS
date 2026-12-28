@@ -474,7 +474,7 @@ describe("DataTable accessibility and interactions", () => {
     });
   });
 
-  it("gives a short list without a toolbar no order control (docs/ui-standard.md T1s)", () => {
+  it("gives a short list without a toolbar no order control (docs/design/ui-standard.md T1s)", () => {
     render(
       <DataTable
         label="People"
@@ -920,7 +920,7 @@ describe("DataTable accessibility and interactions", () => {
   });
 });
 
-describe("constantColumnIds (docs/ui-standard.md §3)", () => {
+describe("constantColumnIds (docs/design/ui-standard.md §3)", () => {
   type Person = {
     name: string;
     group: string;
@@ -997,7 +997,7 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
   });
 });
 
-describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
+describe("emptyColumnIds (docs/design/ui-standard.md §3)", () => {
   type Repo = {
     name: string;
     commits?: number;
@@ -1060,7 +1060,7 @@ describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
   });
 });
 
-describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
+describe("DataTable rows (docs/design/ui-standard.md §2, §3)", () => {
   function mount(table: React.ReactNode) {
     const container = document.createElement("div");
     document.body.append(container);

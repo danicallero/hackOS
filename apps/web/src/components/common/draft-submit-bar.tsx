@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 
-/** H12, H20: docs/design-web.md § Persistent actions and save feedback. */
+/** H12, H20: docs/design/web.md § Persistent actions and save feedback. */
 export function DraftSubmitBar({
   saveState,
   saving,

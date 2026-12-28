@@ -55,7 +55,7 @@ export const authContextPlugin = fp(async (app: FastifyInstance) => {
     req.userId = await resolveUserId(req);
     req.authorizationContext = createAuthorizationContext(req.userId);
     // Viewed edition (X-Edition) after the user is known: it is validated
-    // against the user's participation (docs/multi-edition-plan.md).
+    // against the user's participation (docs/features/editions.md).
     await applyRequestedEdition(req, pool);
   });
 });

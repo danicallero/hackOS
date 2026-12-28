@@ -55,7 +55,7 @@ const manageAccess = routeAccess({
   capability: CAPABILITIES.PERMISSIONS_MANAGE,
 });
 // H8: the role catalog is global, so authority resolves in the current edition; a past-edition
-// role must not grant rights over current ones (docs/multi-edition-plan.md).
+// role must not grant rights over current ones (docs/features/editions.md).
 const manageCatalogueAccess = routeAccess({
   kind: "capability",
   capability: CAPABILITIES.PERMISSIONS_MANAGE,

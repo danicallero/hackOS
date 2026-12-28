@@ -14,7 +14,7 @@ import {
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
-/** plan/07 §5.1, H30, H38 */
+/** docs/product/rules.md §5.1, H30, H38 */
 
 useTestApp();
 
@@ -33,7 +33,7 @@ async function pump() {
   await pumpTick();
 }
 
-describe("queue pump (H29, plan/07 §5.1)", () => {
+describe("queue pump (H29, docs/product/rules.md §5.1)", () => {
   it("tops up called entries to max_in_waiting_area, by position, with system (null) actor", async () => {
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 2 });

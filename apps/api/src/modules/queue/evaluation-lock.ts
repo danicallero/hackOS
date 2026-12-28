@@ -39,7 +39,7 @@ export async function anyEvaluationStarted(
 }
 
 /**
- * H46, plan/07 §2: queue-group configuration takes group locks then these entry locks,
+ * H46, docs/product/rules.md §2: queue-group configuration takes group locks then these entry locks,
  * the same order as evaluation submission (`lockQueueGroupForEntry`), so the following
  * `anyEvaluationStarted` check cannot go stale before commit.
  */

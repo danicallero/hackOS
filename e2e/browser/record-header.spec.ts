@@ -3,7 +3,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { expectColumnsLevel, expectHeaderLevel } from "./record-alignment";
 
-// docs/ui-standard.md §1: no record's picture is shorter than its text.
+// docs/design/ui-standard.md §1: no record's picture is shorter than its text.
 const text = (en: string) => ({ en, es: en, gl: en });
 const LONG_NAME =
   "Tidepool Sensors for every shellfish gatherer between Fisterra and the mouth of the Miño, with tides, weather and closures";

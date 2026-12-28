@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 export const LIST_SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * docs/ui-standard.md §3, H55: the query is mirrored to `?<param>=` so reload, Back
+ * docs/design/ui-standard.md §3, H55: the query is mirrored to `?<param>=` so reload, Back
  * and shared links keep it.
  */
 export function useListSearch(param = "q") {

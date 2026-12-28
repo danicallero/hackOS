@@ -40,7 +40,7 @@ export function usePreviewRow(key: string) {
 }
 
 /**
- * docs/ui-standard.md §1, T1s: a list on the left half and a summary of the row under the pointer
+ * docs/design/ui-standard.md §1, T1s: a list on the left half and a summary of the row under the pointer
  * on the right. Pressing the row opens the record, so the panel only holds what its page also says.
  */
 export function ListPreview<T>({

@@ -12,7 +12,7 @@ import { pushTicketVoid, revokeApplicationGrantedRolesMany } from "./internal.js
 
 import type { ResponseRow } from "./types.js";
 
-/** plan/07 §5.2: exported so tests do not wait on BullMQ repeat timing. */
+/** docs/product/rules.md §5.2: exported so tests do not wait on BullMQ repeat timing. */
 export async function expireDueConfirmations(): Promise<{ expired: number }> {
   const voided: { userId: number; passIds: number[] }[] = [];
   const result = await withTransaction(async (client) => {

@@ -664,7 +664,10 @@ export function ScheduleFormModal({
     }));
   }
   const asksRsvp = scheduleId ? rsvpController?.enabled === true : rsvpEnabled;
-  const attendanceSummary = [asksRsvp ? "RSVP" : null, isMeal || values.requiresScan ? "QR" : null]
+  const attendanceSummary = [
+    asksRsvp ? t("rsvpEnabled") : null,
+    isMeal || values.requiresScan ? "QR" : null,
+  ]
     .filter(Boolean)
     .join(", ");
   const peopleLabel = t(

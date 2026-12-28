@@ -49,7 +49,7 @@ const inter = (weight: number) => ({
 /**
  * #1420: the HackUDC 2027 library for campaign pieces. Palette and type follow
  * `apps/web/src/styles/theme.css` and hackudc.com/brand (Arvo for titles only, Inter for
- * the rest); the folder layout for the files outside git is in docs/campaign-render.md.
+ * the rest); the folder layout for the files outside git is in docs/features/campaign-render.md.
  */
 export const HACKUDC_2027: BrandLibrary = {
   id: "hackudc-2027",

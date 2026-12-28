@@ -141,7 +141,7 @@ export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
 };
 
 /**
- * Read/write classification for closed editions (docs/multi-edition-plan.md
+ * Read/write classification for closed editions (docs/features/editions.md
  * §3, H8). A closed edition is read-only: people keep the screens of the role
  * they had, so every capability that gates something to *look at* stays
  * (`read`), while capabilities that only perform operational actions (scan,

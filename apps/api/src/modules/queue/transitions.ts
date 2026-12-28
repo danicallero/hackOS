@@ -134,7 +134,7 @@ async function roomMayCall(
  * higher number unless it cannot be called (H30). A no-show already lost its place when it was
  * sent to the end (H34).
  *
- * plan/07 §2: waits for the queue's waiting rows, in id order like `lockEntry`, instead of skipping
+ * docs/product/rules.md §2: waits for the queue's waiting rows, in id order like `lockEntry`, instead of skipping
  * locked ones: a transition elsewhere holds all of them, and skipping would report an empty queue.
  * The candidates are read afterwards so they include what that transition committed.
  *
@@ -659,7 +659,7 @@ export async function sendBackToWaiting(
   });
 }
 
-/** plan/07 §4 */
+/** docs/product/rules.md §4 */
 export async function requeue(
   entryId: number,
   actorId: number,

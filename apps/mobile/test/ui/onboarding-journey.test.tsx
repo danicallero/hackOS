@@ -249,7 +249,7 @@ function onlyNotificationsOpen() {
 describe("OnboardingJourneyScreen", () => {
   it("lists only what is still open, never what was completed or declined", async () => {
     await render(<OnboardingJourneyScreen />);
-    expect(await screen.findByText("Mentor profile")).toBeTruthy();
+    expect(await screen.findByText("Support profile")).toBeTruthy();
     expect(screen.queryByText("Food and allergies")).toBeNull();
     expect(screen.queryByText("Public profile")).toBeNull();
     expect(screen.queryByText("Share that you're coming")).toBeNull();
@@ -260,7 +260,7 @@ describe("OnboardingJourneyScreen", () => {
     mockColumn = page.right;
     const restore = windowWidth(width);
     await render(<OnboardingJourneyScreen />);
-    await screen.findByText("Mentor profile");
+    await screen.findByText("Support profile");
     mockColumn = 0;
     expect(paintedSpan("onboarding-step", width, page).right).toBe(width);
     expect(paintedSpan("onboarding-title", width, page).right).toBe(width - page.right - 16);
@@ -270,7 +270,7 @@ describe("OnboardingJourneyScreen", () => {
   it("records turning mentoring down and leaves when nothing else is open", async () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    await fireEvent.press(await screen.findByLabelText("I won't be a mentor"));
+    await fireEvent.press(await screen.findByLabelText("I can't help"));
     await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApiFetch).toHaveBeenCalledWith(
@@ -283,7 +283,7 @@ describe("OnboardingJourneyScreen", () => {
     mockHasPushDevice = false;
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    await fireEvent.press(await screen.findByLabelText("I won't be a mentor"));
+    await fireEvent.press(await screen.findByLabelText("I can't help"));
     await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     await fireEvent.press(screen.getByLabelText("Continue"));
@@ -307,7 +307,7 @@ describe("OnboardingJourneyScreen", () => {
     expect(await screen.findByLabelText("Remind me later")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Start"));
     expect(await screen.findByLabelText("Yes, I want to help")).toBeTruthy();
-    expect(screen.queryByLabelText("I won't be a mentor")).toBeNull();
+    expect(screen.queryByLabelText("I can't help")).toBeNull();
   });
 
   it("puts a step off with Later", async () => {
@@ -324,9 +324,9 @@ describe("OnboardingJourneyScreen", () => {
   it("leaves turning mentoring down to its own step", async () => {
     await render(<OnboardingJourneyScreen />);
     expect(await screen.findByLabelText("Start")).toBeTruthy();
-    expect(screen.queryByLabelText("I won't be a mentor")).toBeNull();
+    expect(screen.queryByLabelText("I can't help")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Start"));
-    expect(await screen.findByLabelText("I won't be a mentor")).toBeTruthy();
+    expect(await screen.findByLabelText("I can't help")).toBeTruthy();
   });
 
   it.each([
@@ -404,8 +404,8 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(screen.queryByText(/joining/)).toBeNull();
-    expect(await screen.findByText("Mentoring is not judging")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText("I won't be a mentor"));
+    expect(await screen.findByText("Helping is not judging")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("I can't help"));
     await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
     expect(mockPush).not.toHaveBeenCalled();
@@ -657,7 +657,7 @@ describe("OnboardingJourneyScreen", () => {
     );
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    await fireEvent.press(await screen.findByLabelText("I won't be a mentor"));
+    await fireEvent.press(await screen.findByLabelText("I can't help"));
     await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
   });

@@ -11,7 +11,7 @@ import { useLocale } from "@/lib/i18n";
 /** Keeps direct `ui/table` imports out of feature modules. */
 export { TableCell as TableDraftCell };
 
-/** docs/ui-standard.md §3 */
+/** docs/design/ui-standard.md §3 */
 export function TableAddRow({
   label,
   colSpan,

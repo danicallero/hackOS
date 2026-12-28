@@ -286,7 +286,7 @@ export function TeamQueueSearch({
             <HoverHint text={selectedTeam.repoName} whenCut>
               <h3 className="type-subheading min-w-0 truncate">{selectedTeam.repoName}</h3>
             </HoverHint>
-            {!loading && <span className="type-meta">{t("queueTeamQueues")}</span>}
+            {!loading && <span className="type-meta">{t("queueOperations")}</span>}
           </div>
           {loading ? (
             <SkeletonRegion>

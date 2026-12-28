@@ -60,7 +60,7 @@ export async function nativeEditable(
   const result = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
   const project = result.rows[0];
   if (!project) throw new NotFoundError("Project not found");
-  // Plan §3: the project's edition decides, not the request's.
+  // docs/features/editions.md §3: the project's edition decides, not the request's.
   await assertRepoEditionWritable(db, id);
   await nativeMember(db, userId, id);
   if (!anyTime && !(project.submitted_at && project.submission_status === "draft"))
@@ -440,7 +440,7 @@ export async function nativeProjects(
     );
     return {
       ...project,
-      // Plan §4: a shared link keeps pointing at the project's own edition.
+      // docs/features/editions.md §4: a shared link keeps pointing at the project's own edition.
       edition: { eventKey, name: editionName },
       isMember: ownMember,
       canInspect: inspectable.has(id),

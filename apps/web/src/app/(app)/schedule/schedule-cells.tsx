@@ -87,7 +87,7 @@ export function ScheduleStatusBadge({
 
 /**
  * H59: a bare badge, as a bordered select inside the cell reads as two controls
- * (docs/ui-standard.md §3).
+ * (docs/design/ui-standard.md §3).
  */
 export function EditableStatusCell({
   item,

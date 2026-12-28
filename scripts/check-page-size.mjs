@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Page-size ratchet for the web app (apps/web/README.md § "Page structure").
+ * Page-size ratchet for the web app (docs/web/page-structure.md).
  * HARD_LIMIT fails; lower it as pages shrink. SOFT_LIMIT only lists, because the
  * convention's trigger is meaning, not length: a route whose sections only make
  * sense together may be long. No allowlist on purpose: if a file "has to" be
@@ -38,7 +38,7 @@ if (large.length > 0) {
   console.log(
     "  Split only if the page holds independently meaningful parts (a tab with its own\n" +
       "  save cycle, a modal with its own form, a rule worth testing without rendering).\n" +
-      "  See apps/web/README.md § Page structure.\n",
+      "  See docs/web/page-structure.md.\n",
   );
 }
 
@@ -48,7 +48,7 @@ if (over.length > 0) {
   console.error(
     `\nThis limit is a ratchet: it sits just above the largest page that existed when it\n` +
       `was introduced, so pages can only get smaller. Extract the parts that are\n` +
-      `independently meaningful — see apps/web/README.md § Page structure for what goes\n` +
+      `independently meaningful — see docs/web/page-structure.md for what goes\n` +
       `where, and prefer moving decision logic into a tested sibling module first.\n`,
   );
   process.exit(1);

@@ -20,7 +20,7 @@ interface Slot {
 
 const ToolbarSortContext = createContext<Slot | null>(null);
 
-/** docs/ui-standard.md §3: a phone's list has no headers to sort by, so its toolbar holds the order. */
+/** docs/design/ui-standard.md §3: a phone's list has no headers to sort by, so its toolbar holds the order. */
 export function ToolbarSortProvider({ children }: { children: React.ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [owner, setOwner] = useState<string | null>(null);

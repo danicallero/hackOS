@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 export type EmptyArtKind = MascotArtKind;
 
 /**
- * docs/design-web.md § Empty, error and status. Decorative, so hidden from assistive technology.
+ * docs/design/web.md § Empty, error and status. Decorative, so hidden from assistive technology.
  */
 const rotation = createArtRotation(
   (key) => window.localStorage.getItem(`hackos:art:${key}`),

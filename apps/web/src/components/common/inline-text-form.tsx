@@ -25,7 +25,7 @@ export interface InlineTextFormHandle {
   closeIfUnchanged: () => void;
 }
 
-/** docs/ui-standard.md §3: one text, number or date edited where it is read. */
+/** docs/design/ui-standard.md §3: one text, number or date edited where it is read. */
 export function InlineTextForm({
   ref,
   id,

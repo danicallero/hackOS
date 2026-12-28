@@ -37,7 +37,7 @@ const patchBody = z
 
 const manage = { kind: "capability", capability: CAPABILITIES.EVENT_MANAGE } as const;
 // Global rather than edition-scoped: reopening must work while the edition is closed
-// (docs/multi-edition-plan.md).
+// (docs/features/editions.md).
 const manageLifecycle = { ...manage, edition: "global" } as const;
 
 export function registerEditionRoutes(app: FastifyInstance): void {

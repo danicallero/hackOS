@@ -20,7 +20,7 @@ const executor = (actorId: number | null) =>
   actorId === null ? { actorId, actorKind: "system" as const } : { actorId };
 
 /**
- * plan/07 invariant 5: exactly one queue_history row per action, including no-transition
+ * docs/product/rules.md invariant 5: exactly one queue_history row per action, including no-transition
  * ones, in the same transaction as the domain write.
  */
 export async function writeQueueHistory(

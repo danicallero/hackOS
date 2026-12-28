@@ -268,7 +268,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: helperProfileBody,
         summary: "Update my helper profile",
         description:
-          "Publishes or hides the caller's help desk card and replaces its topics (up to 20); optional `challengeIds` (up to 50 visible challenges, else 400; omitted keeps the stored set, `[]` clears it) limits any helper to requests about those challenges; optional `ownChallengesOnly` (omitted keeps it; `true` is 400 for anyone who does not represent a company) limits a sponsor representative to their company's challenges instead; any other field, `bio` included, answers 400: the bio and everything else people see are edited only in the public profile (PUT /api/me/public-profile). Publishing is the consent that shows that public profile to help desk readers; turning it on (unpublished to published) also sets the public profile's `directoryVisible` in the same transaction, and unpublishing does not unshare. 403 `helper_not_eligible` for non-helpers. Audited with field names and topic ids only; repeating the stored values writes nothing (H61).",
+          "Publishes or hides the caller's help desk card and replaces its topics (up to 20); optional `challengeIds` (up to 50 visible challenges, else 400; omitted keeps the stored set, `[]` clears it) limits any helper to requests about those challenges; optional `ownChallengesOnly` (omitted keeps it; `true` is 400 for anyone who does not represent a company) limits a sponsor representative to their company's challenges instead; any other field, `bio` included, answers 400: the bio and everything else people see are edited only in the public profile (PUT /api/me/public-profile). Publishing is the consent that shows that public profile to help desk readers; turning it on (unpublished to published) also sets the public profile's `directoryVisible` in the same transaction, and unpublishing does not unshare. 403 `helper_not_eligible` for non-helpers. Only publishing or withdrawing is audited, as consent; repeating the stored values writes nothing (H61, H53).",
       },
     },
     async (req) => {
@@ -286,7 +286,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: availabilityBody,
         summary: "Set my help availability",
         description:
-          "Replaces the caller's stated availability (H62) with up to 30 dated intervals, each ending after it starts and lasting at most 24 hours, without overlaps, none starting before `suggestedInterval.startsAt` or ending after midnight following the last hacking day in the event timezone (falling back to the event dates; no window, no limit) (400 `availability_invalid` / `availability_overlap` / `availability_before_window`). Being scheduled never marks the person as present: venue presence comes only from door scans (H24). 403 `helper_not_eligible` for non-helpers. Audited with interval counts; successive availability edits coalesce for the same actor and source within two-minute pauses, at most 30 minutes.",
+          "Replaces the caller's stated availability (H62) with up to 30 dated intervals, each ending after it starts and lasting at most 24 hours, without overlaps, none starting before `suggestedInterval.startsAt` or ending after midnight following the last hacking day in the event timezone (falling back to the event dates; no window, no limit) (400 `availability_invalid` / `availability_overlap` / `availability_before_window`). Being scheduled never marks the person as present: venue presence comes only from door scans (H24). 403 `helper_not_eligible` for non-helpers. Not audited: it is their own plan (H53).",
       },
     },
     async (req) => {
@@ -347,7 +347,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: availabilityBody,
         summary: "Set a person's help availability",
         description:
-          "User management: same body and rules as PUT /api/me/helper-profile/availability, audited with the acting staff member and source `admin` (H62).",
+          "User management: same body and rules as PUT /api/me/helper-profile/availability, audited with the acting staff member, source `admin` and the number of intervals. Edits less than two minutes apart join into one entry, up to 30 minutes (H62, H53).",
       },
     },
     async (req) => {
@@ -471,7 +471,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: createRequestBody,
         summary: "Request help",
         description:
-          "Opens a help request for the caller, who is always its only requester (H64): a description (≤500), where they are (≤120), up to 5 catalog topics and/or `other`, optionally `challengeId` (a visible challenge, else 400) and `preferSponsor` (default false, requires a selected challenge). Routing (H65) runs now (and again on edit), among helpers present in the venue: a helper who limited themselves to some challenges is a candidate only for those challenges; sponsors of the request's challenge match regardless of topic; with `preferSponsor` and at least one available representative of the chosen challenge’s company only those representatives are notified (`routing: sponsor`). Otherwise: published helpers present at the venue (H24; stated intervals are advisory) and know ANY requested topic are notified (`routing: matched`); with Other, or when no such helper matches, every available present helper is (`fallback`); nobody available leaves it open with `none`, still visible in every helper's inbox. Notices go to the inbox and push (category `helpdesk`). One active request per person (409 `help_request_active`); 409 `helpdesk_closed` while configured opening hours are closed (H64, GET /api/helpdesk/schedule); 403 without event access while the help desk is limited to attendees. Audited.",
+          "Opens a help request for the caller, who is always its only requester (H64): a description (≤500), where they are (≤120), up to 5 catalog topics and/or `other`, optionally `challengeId` (a visible challenge, else 400) and `preferSponsor` (default false, requires a selected challenge). Routing (H65) runs now (and again on edit), among helpers present in the venue: a helper who limited themselves to some challenges is a candidate only for those challenges; sponsors of the request's challenge match regardless of topic; with `preferSponsor` and at least one available representative of the chosen challenge’s company only those representatives are notified (`routing: sponsor`). Otherwise: published helpers present at the venue (H24; stated intervals are advisory) and know ANY requested topic are notified (`routing: matched`); with Other, or when no such helper matches, every available present helper is (`fallback`); nobody available leaves it open with `none`, still visible in every helper's inbox. Notices go to the inbox and push (category `helpdesk`). One active request per person (409 `help_request_active`); 409 `helpdesk_closed` while configured opening hours are closed (H64, GET /api/helpdesk/schedule); 403 without event access while the help desk is limited to attendees.",
       },
     },
     async (req, reply) => reply.code(201).send(await createRequest(req.userId as number, req.body)),
@@ -523,7 +523,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: editRequestBody,
         summary: "Edit an open help request",
         description:
-          "The requester replaces the content of an OPEN request (H64): `description`, `location`, `topicIds`/`other`, `challengeId`, `preferSponsor`, with the same validation as creation (400). `challengeId` and `preferSponsor` keep their stored value when left out; clearing the challenge also clears the preference. The request goes to the end of the first-come, first-served queue (`queuedAt` = now, `queuePosition` recomputed) and is routed again: helpers who newly match are notified, nobody who already received it is notified twice. A claimed request answers 409 `help_request_already_claimed`, a resolved or canceled one 409 `help_request_closed`; 404 for anyone else. Serialized with claims by a row lock. Audited with the names of the changed fields only.",
+          "The requester replaces the content of an OPEN request (H64): `description`, `location`, `topicIds`/`other`, `challengeId`, `preferSponsor`, with the same validation as creation (400). `challengeId` and `preferSponsor` keep their stored value when left out; clearing the challenge also clears the preference. The request goes to the end of the first-come, first-served queue (`queuedAt` = now, `queuePosition` recomputed) and is routed again: helpers who newly match are notified, nobody who already received it is notified twice. A claimed request answers 409 `help_request_already_claimed`, a resolved or canceled one 409 `help_request_closed`; 404 for anyone else. Serialized with claims by a row lock.",
       },
     },
     async (req) => editRequest(req.userId as number, req.params.id, req.body),
@@ -537,7 +537,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         params: idParams,
         summary: "Cancel a help request",
         description:
-          "The requester withdraws an open or claimed request; its status becomes `cancelled` and the audited record remains in history. A claiming helper is notified. 409 `help_request_closed` once resolved or canceled; 404 for anyone else (H64).",
+          "The requester withdraws an open or claimed request; its status becomes `cancelled` and the request stays in their history. A claiming helper is notified. 409 `help_request_closed` once resolved or canceled; 404 for anyone else (H64).",
       },
     },
     async (req) => cancelRequest(req.userId as number, req.params.id),

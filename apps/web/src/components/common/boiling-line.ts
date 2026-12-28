@@ -1,5 +1,5 @@
 /**
- * The "boiling line" of the empty-state drawings (docs/ui-standard.md §5, H55):
+ * The "boiling line" of the empty-state drawings (docs/design/ui-standard.md §5, H55):
  * three frames of the same outline, redrawn with different jitter. One timer
  * drives every drawing on screen.
  */

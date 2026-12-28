@@ -71,7 +71,7 @@ function sameSettings(a: Settings, b: Settings, helperPublished = false): boolea
 
 /**
  * #934, #935. Without event access the API answers 403 and the section stays hidden. The global
- * `directory` topic would wake every open profile on any attendee's write (docs/directory.md), so
+ * `directory` topic would wake every open profile on any attendee's write (docs/features/public-profile.md), so
  * refreshes ride the personal stream.
  */
 export function PublicProfileCard({

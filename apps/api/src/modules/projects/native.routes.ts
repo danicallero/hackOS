@@ -212,7 +212,7 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
       await assertGalleryVisible(pool, q.userId);
       const phase = await projectPhase(pool);
       const viewer = await projectViewer(pool, q.userId);
-      // Plan §8.2: a closed past edition shows its submitted projects and never its drafts.
+      // docs/features/editions.md §5: a closed past edition shows its submitted projects and never its drafts.
       const draftVisibility = (await isArchivedEdition(pool)) ? "team_only" : phase.draftVisibility;
       const { page, pageSize, search, challengeId, winnersOnly } = q.query;
       // H18: the viewer-independent projection is shared per audience.

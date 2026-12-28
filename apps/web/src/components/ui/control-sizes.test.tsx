@@ -10,7 +10,7 @@ import { Switch } from "./switch";
 
 // jsdom does not run Tailwind or media queries, so size/a11y guarantees are
 // asserted on the design tokens the components reference and on the CSS that
-// defines them (docs/design-web.md § Web tokens, targets).
+// defines them (docs/design/web.md § Web tokens, targets).
 const readStyle = (path: string) => readFileSync(resolve(process.cwd(), "src", path), "utf8");
 
 

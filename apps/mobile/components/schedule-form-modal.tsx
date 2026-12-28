@@ -972,7 +972,7 @@ export function ScheduleFormModal({
             label={t("scheduleAttendanceLabel")}
             onPress={() => setSheet("attendance")}
             value={[
-              rsvpEnabled ? "RSVP" : null,
+              rsvpEnabled ? t("scheduleRsvpAsk") : null,
               isMealActivityKind(values.type) || values.requiresScan ? "QR" : null,
             ]
               .filter(Boolean)
