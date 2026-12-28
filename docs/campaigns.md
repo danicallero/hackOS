@@ -56,7 +56,7 @@ restores it. There is no delete.
 ## Piece
 
 Tables `campaign_pieces` and `campaign_piece_versions` (migration
-`1051_campaign_pieces.sql`). A piece has a name, a template, a status and the
+`1052_campaign_pieces.sql`). A piece has a name, a template, a status and the
 number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |
@@ -117,7 +117,7 @@ the API and the web.
 
 ## Asset
 
-Table `campaign_assets` (migration `1052_campaign_assets.sql`). An image or video
+Table `campaign_assets` (migration `1053_campaign_assets.sql`). An image or video
 that belongs to one campaign. `origin` is `uploaded` for a file made outside
 hackOS and `generated` for a [rendered piece](#render).
 
@@ -220,7 +220,7 @@ file can be taken back. If storage fails, the row stays and deleting can be retr
 
 ## Render
 
-Table `campaign_renders` (migration `1053_campaign_renders.sql`). A row is one file asked
+Table `campaign_renders` (migration `1054_campaign_renders.sql`). A row is one file asked
 for from one version of a piece, in one language, format and output, and also the job that
 makes it. `POST …/versions/:number/renders` writes the rows and answers 202; the `worker`
 process makes them in the background (`render-worker.ts`) by calling the
@@ -345,7 +345,7 @@ video without its location. Another way of hiding a place in a video is not dete
 ## Delivery
 
 Tables `campaign_deliveries` and `campaign_delivery_items` (migration
-`1054_campaign_deliveries.sql`). A delivery is what goes out to one destination: the same
+`1055_campaign_deliveries.sql`). A delivery is what goes out to one destination: the same
 post on two channels is two deliveries.
 
 | Field | Rule |
@@ -445,7 +445,7 @@ who approves looks at.
 
 ### Email content
 
-Table `campaign_delivery_emails` (migration `1055_campaign_delivery_emails.sql`), one row per
+Table `campaign_delivery_emails` (migration `1056_campaign_delivery_emails.sql`), one row per
 language. It is saved with the rest of the delivery, in the same `PATCH`: `email` has the
 languages to change, each with its whole content, or null to remove it. So an image and the
 text that shows it are saved together, in one revision.
