@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { requestListSource } from "./navigation";
 
 it.each([
+  "/help-desk?tab=help",
   "/help-desk?tab=mine",
   "/help-desk/inbox?tab=claims",
   "/help-desk/requests?tab=open",
