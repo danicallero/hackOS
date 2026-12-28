@@ -33,7 +33,7 @@ export interface DiaryHandlers {
   /** Every open note keeps its own draft, so opening another loses nothing. */
   editingNotes: ReadonlySet<number>;
   onEditNote: (mark: DiaryMark) => void;
-  onSaveNote: (mark: DiaryMark, note: string) => Promise<boolean>;
+  onSaveNote: (mark: DiaryMark, note: string) => Promise<unknown>;
   onCloseNote: (mark: DiaryMark) => void;
   onRemove: (mark: DiaryMark, title: string) => void;
 }
@@ -222,11 +222,10 @@ export function useDiaryMutations({
       editingNotes,
       onEditNote: (mark) => setEditingNotes((current) => new Set(current).add(mark.id)),
       onSaveNote: async (mark, note) => {
-        if (note === (mark.note ?? "")) return true;
+        if (note === (mark.note ?? "")) return;
         // A failure is shown under the note.
         onReplace(await api.patch<DiaryEntry>(`/api/me/diary/${mark.id}`, { note }));
         toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
-        return true;
       },
       onCloseNote: (mark) =>
         setEditingNotes((current) => new Set([...current].filter((id) => id !== mark.id))),
