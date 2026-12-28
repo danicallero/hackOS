@@ -721,27 +721,6 @@ Table email_verification_tokens {
   wildcard_authorized boolean [not null, default: `false`, note: 'Durable proof that a wildcard holder authorized this deferred group grant.']
 }
 
-Table enterprise_judge_links {
-  added_at "timestamp with time zone"
-  added_by integer
-  enterprise_id integer
-  member boolean
-  user_id integer
-
-  Note: 'Read-only database view.'
-}
-
-Table enterprise_judges {
-  added_at "timestamp with time zone" [not null, default: `now()`]
-  added_by integer
-  enterprise_id integer [not null]
-  user_id integer [not null]
-
-  indexes {
-  (enterprise_id, user_id) [pk]
-  }
-}
-
 Table enterprises {
   available_from "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
@@ -2059,9 +2038,6 @@ Ref: diary_entries.owner_id > users.id
 Ref: diary_entries.target_user_id > users.id
 Ref: email_verification_tokens.enterprise_id > enterprises.id
 Ref: email_verification_tokens.user_id > users.id
-Ref: enterprise_judges.added_by > users.id
-Ref: enterprise_judges.enterprise_id > enterprises.id
-Ref: enterprise_judges.user_id > users.id
 Ref: enterprises.event_key > editions.event_key
 Ref: event_email_reminders.created_by > users.id
 Ref: food_intolerances.proposed_by > users.id
