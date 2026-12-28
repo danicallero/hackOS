@@ -81,6 +81,7 @@ import { reminderSymbol } from "@/lib/symbol-names";
 import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useClock } from "@/lib/use-clock";
 import { useRead } from "@/lib/use-read";
 import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
@@ -167,11 +168,7 @@ export function ScheduleDetailScreen({
       params: { select: String(id), selectNonce: String(Date.now()) },
     });
   }, [embedded, twoPane, id, focused, editing, staffOpen, companiesOpen, router]);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 5_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useClock(5_000);
 
   useFocusEffect(
     useCallback(() => {

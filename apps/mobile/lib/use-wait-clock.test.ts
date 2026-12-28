@@ -3,6 +3,9 @@ import { act, renderHook } from "@testing-library/react-native";
 import { setEventTimeZone } from "./event-time";
 import { useWaitClock } from "./use-wait-clock";
 
+jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+}));
 jest.mock("./i18n", () => ({ useLocale: () => ({ language: "es" }) }));
 jest.mock("./clock-options", () => ({
   ...jest.requireActual("./clock-options"),

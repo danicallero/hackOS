@@ -246,3 +246,10 @@ changed and the app closed while it opened (#1987). `patches/react-native-screen
 `RNSPageAttachment`: immediate updates wait between a page's `willMoveToWindow:` and `didMoveToWindow`, then run in the
 same frame. Keep it when upgrading until upstream does the same. `test/page-attachment.test.ts` fails if it is lost or
 if a new immediate update skips it.
+
+## A page under another (H55)
+
+A page stays mounted under those opened over it, and every link opens one more, so whatever a page repeats
+goes on for nobody. What repeats stops with the page: `useClock` (`lib/use-clock.ts`) for the time, a
+`setInterval` only inside `useFocusEffect`, and `useDrift` or any other endless animation while `useIsFocused`.
+`test/covered-page-timers.test.ts` fails on a timer outside `useFocusEffect`.

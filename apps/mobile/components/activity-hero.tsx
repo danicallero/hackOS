@@ -5,10 +5,8 @@ import {
 } from "@hackos/shared/activity-kinds";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { DriftingSymbol } from "@/components/drifting-symbol";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { SymbolView } from "@/components/symbol";
-import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { colors } from "@/theme";
 
@@ -183,15 +181,6 @@ export function ActivityHero({
   showSymbol?: boolean;
 }) {
   const { alpha, blobs, sheet } = heroPaint(type, dark);
-  const drift = useDrift();
-  const sway = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: drift.value * 14 },
-      { translateY: drift.value * 18 },
-      { rotate: `${drift.value * 4 - 14}deg` },
-      { scale: 1 + drift.value * 0.03 },
-    ],
-  }));
   return (
     <View
       pointerEvents="none"
@@ -224,14 +213,13 @@ export function ActivityHero({
           ]}
         />
         {showSymbol ? (
-          <Animated.View style={[{ position: "absolute", right: -8, top: 360 }, sway]}>
-            <SymbolView
-              accessible={false}
-              name={activityKindSymbol(type)}
-              size={300}
-              tintColor={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.45)"}
-            />
-          </Animated.View>
+          <DriftingSymbol
+            name={activityKindSymbol(type)}
+            right={-8}
+            size={300}
+            tint={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.45)"}
+            top={360}
+          />
         ) : null}
       </MaskedView>
     </View>
