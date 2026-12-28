@@ -352,14 +352,23 @@ async function attend(claim: PublicationClaim): Promise<void> {
 export async function processCampaignPublications(stopping?: AbortSignal): Promise<void> {
   await cancelScheduledOfClosedEditions(EDITION_CLOSED_CODE);
   const running = new Set<Promise<void>>();
+  let ended = 0;
   for (;;) {
+    const endedBefore = ended;
     while (running.size < AT_ONCE && !stopping?.aborted) {
       const claim = await claimNextPublication();
       if (!claim) break;
-      const work: Promise<void> = attend(claim).finally(() => running.delete(work));
+      const work: Promise<void> = attend(claim).finally(() => {
+        running.delete(work);
+        ended += 1;
+      });
       running.add(work);
     }
-    if (running.size === 0) return;
+    if (running.size === 0) {
+      // What ended during the search may have left its post due, which the search did not see.
+      if (ended === endedBefore || stopping?.aborted) return;
+      continue;
+    }
     await Promise.race([...running, sleep(TICK_MS, undefined, { ref: false })]);
   }
 }
