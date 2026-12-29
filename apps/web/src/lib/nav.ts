@@ -343,6 +343,8 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
       "projectDraftsOpenAtLabel",
       "hackingEndsLabel",
       "projectSubmissionsCloseAtLabel",
+      "helpersStartLabel",
+      "helpersEndLabel",
       "projectGalleryOpensAtLabel",
       "eventEndsLabel",
       "countdownToStartLabel",

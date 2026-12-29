@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { endOfEventDay } from "@hackos/shared/event-time";
+import { resolveHelperWindow } from "@hackos/shared/event-dates";
 import type {
   AvailabilityInterval,
   HelperCard,
@@ -13,7 +13,7 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { getEventTimezone } from "../../lib/event-info.js";
+import { readEventSettings } from "../../lib/event-info.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import {
@@ -240,7 +240,7 @@ export async function getMyHelperProfile(
       isEligibleHelper(db, userId),
       namedHelperChallenges(db, userId),
       eventChallengeOptions(db, userId),
-      suggestedAvailability(db),
+      helperWindow(db),
       representedCompany(db, userId),
     ]);
   const row = profile.rows[0];
@@ -267,18 +267,19 @@ export async function getMyHelperProfile(
   };
 }
 
-/** H62 */
-export async function suggestedAvailability(db: Queryable): Promise<AvailabilityInterval | null> {
-  const { rows } = await db.query<{ starts_at: Date | null; ends_at: Date | null }>(
-    `SELECT CASE WHEN hacking_starts_at IS NOT NULL AND hacking_ends_at IS NOT NULL
-                 THEN hacking_starts_at ELSE event_starts_at END AS starts_at,
-            CASE WHEN hacking_starts_at IS NOT NULL AND hacking_ends_at IS NOT NULL
-                 THEN hacking_ends_at ELSE event_ends_at END AS ends_at
-       FROM edition_settings WHERE event_key = current_edition()`,
-  );
-  const row = rows[0];
-  if (!row?.starts_at || !row.ends_at) return null;
-  return { startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString() };
+/** H62: when a helper can be there; null, without a limit, until the event has dates. */
+export async function helperWindow(db: Queryable): Promise<AvailabilityInterval | null> {
+  const settings = await readEventSettings(db, "viewed");
+  const { startsAt, endsAt } = resolveHelperWindow({
+    helpersStartAt: settings.helpers_start_at,
+    helpersEndAt: settings.helpers_end_at,
+    hackingStartsAt: settings.hacking_starts_at,
+    hackingEndsAt: settings.hacking_ends_at,
+    eventStartsAt: settings.event_starts_at,
+    eventEndsAt: settings.event_ends_at,
+  });
+  if (!startsAt || !endsAt) return null;
+  return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
 }
 
 /** H65 */
@@ -611,22 +612,18 @@ export async function replaceMyAvailability(
     await lockActiveUser(client, userId);
     await assertEligible(client, userId);
     // H62: without a window there is no restriction.
-    const window = await suggestedAvailability(client);
-    const first = intervals[0];
-    if (window && first && first.startsAt < new Date(window.startsAt)) {
-      throw new BadRequestError("Availability cannot start before the hacking time", {
+    const window = await helperWindow(client);
+    if (window && intervals.some(({ startsAt }) => startsAt < new Date(window.startsAt))) {
+      throw new BadRequestError("Availability cannot start before the support team does", {
         code: ERROR_REASONS.AVAILABILITY_BEFORE_WINDOW,
         windowStartsAt: window.startsAt,
       });
     }
-    if (window && intervals.length) {
-      const endsAt = endOfEventDay(window.endsAt, await getEventTimezone(client));
-      if (endsAt && intervals.some((interval) => interval.endsAt > new Date(endsAt))) {
-        throw new BadRequestError("Availability must end by midnight after the last hacking day", {
-          code: ERROR_REASONS.AVAILABILITY_INVALID,
-          windowEndsAt: endsAt,
-        });
-      }
+    if (window && intervals.some(({ endsAt }) => endsAt > new Date(window.endsAt))) {
+      throw new BadRequestError("Availability cannot end after the support team does", {
+        code: ERROR_REASONS.AVAILABILITY_AFTER_WINDOW,
+        windowEndsAt: window.endsAt,
+      });
     }
     await ensureProfileRow(client, userId);
     const { rows } = await client.query<{ starts_at: Date; ends_at: Date }>(

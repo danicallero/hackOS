@@ -204,6 +204,8 @@ export type EventDatesConfig = Pick<
   | "hackingEndsAt"
   | "projectDraftsOpenAt"
   | "projectSubmissionsCloseAt"
+  | "helpersStartAt"
+  | "helpersEndAt"
   | "projectGalleryOpensAt"
   | "judgingStartsAt"
   | "judgingEndsAt"
@@ -235,6 +237,9 @@ export interface EventConfig {
   /** H17 */
   projectDraftsOpenAt: string | null;
   projectSubmissionsCloseAt: string | null;
+  /** H62 */
+  helpersStartAt: string | null;
+  helpersEndAt: string | null;
   projectDraftVisibility: "team_only" | "attendees" | "public";
   projectGalleryOpensAt: string | null;
   projectGalleryAudience: "staff" | "attendees" | "public";

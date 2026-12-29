@@ -58,7 +58,7 @@ zone and every change saves the whole set at once; when saving fails, the saved 
 
 | | Availability | Opening hours |
 | --- | --- | --- |
-| Days | Those of the hacking, or of the event without hacking dates | The same |
-| Limit | 24 real hours for each interval; nothing before the hacking starts | None; a window may span days |
+| Days | Those of the [support team dates](../features/help-desk.md#hours-h62) | The same |
+| Limit | 24 real hours for each interval; nothing outside those dates | None; a window may span days |
 | Overlaps | An error in the dialog | Dragged windows that touch are merged |
 | Empty | No hours planned | Always open |

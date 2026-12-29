@@ -1,4 +1,4 @@
-// H11, H17, H24, H39, H47, H52: values are the event's wall clock, "yyyy-MM-ddTHH:mm", "" while
+// H11, H17, H24, H39, H47, H52, H62: values are the event's wall clock, "yyyy-MM-ddTHH:mm", "" while
 // unset.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -71,11 +71,25 @@ const EVENT_MOMENTS: readonly (Moment & { key: EventDateField; access: keyof Acc
     label: "projectDraftsOpenAtLabel",
     follows: { key: "hackingStartsAt", label: "whenHackingStarts" },
   },
+  {
+    key: "helpersStartAt",
+    access: "event",
+    label: "helpersStartLabel",
+    description: "helpersWindowDesc",
+    follows: { key: "hackingStartsAt", label: "whenHackingStarts" },
+  },
   { key: "hackingEndsAt", access: "event", label: "hackingEndsLabel" },
   {
     key: "projectSubmissionsCloseAt",
     access: "event",
     label: "projectSubmissionsCloseAtLabel",
+    follows: { key: "hackingEndsAt", label: "whenHackingEnds" },
+  },
+  {
+    key: "helpersEndAt",
+    access: "event",
+    label: "helpersEndLabel",
+    description: "helpersWindowDesc",
     follows: { key: "hackingEndsAt", label: "whenHackingEnds" },
   },
   {
@@ -135,6 +149,8 @@ export function savedValues(saved: EventDatesConfig, access: Access): Values {
   }
   values.projectDraftsOpenAt ||= FOLLOW;
   values.projectSubmissionsCloseAt ||= FOLLOW;
+  values.helpersStartAt ||= FOLLOW;
+  values.helpersEndAt ||= FOLLOW;
   if (access.event && values.presenceAutoEntryAt === values.eventStartsAt) {
     values.presenceAutoEntryAt = FOLLOW;
   }
@@ -246,7 +262,7 @@ export function changedDates(
   before: Values,
   after: Values,
 ): Record<string, unknown> {
-  // Project dates are stored unset while they follow hacking; the entry time has no such state.
+  // Dates that follow hacking are stored unset; the entry time has no such state.
   const stored = (moment: Moment, values: Values) => {
     if (!isFollowing(moment, values)) return values[moment.key];
     return moment.key === "presenceAutoEntryAt" ? resolvedValue(moment, values) : "";

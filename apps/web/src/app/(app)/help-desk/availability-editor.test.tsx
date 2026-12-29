@@ -217,18 +217,39 @@ describe("availability replacement (H62)", () => {
     );
   });
 
-  it("allows the last hacking day through midnight but rejects later dates in the dialog", async () => {
+  it("allows hours up to the end of the window and rejects later ones in the dialog", async () => {
     await act(async () => root.render(<Editor initial={withWindow([])} />));
     await act(async () =>
       userEvent.click(getByRole(container, "button", { name: "helpDeskAddInterval" })),
     );
-    await typeInto("helpDeskFrom", "2027-02-28T18:00");
-    await typeInto("helpDeskTo", "2027-03-01T00:00");
+    await typeInto("helpDeskFrom", "2027-02-28T12:00");
+    await typeInto("helpDeskTo", "2027-02-28T15:00");
     expect(
       getByRole(dialog(), "button", { name: "helpDeskAddInterval" }).hasAttribute("disabled"),
     ).toBe(false);
-    await typeInto("helpDeskTo", "2027-03-01T00:30");
-    expect(dialog().textContent).toContain("helpDeskIntervalAfterLastDay");
+    await typeInto("helpDeskTo", "2027-02-28T15:30");
+    expect(dialog().textContent).toContain("helpDeskIntervalTooLate");
+  });
+
+  it("proposes hours that fit when the last day closes early, and no line for a day of no hours", async () => {
+    const early = (endsAt: string) =>
+      ({
+        availability: [],
+        suggestedInterval: { startsAt: iso(26, 20), endsAt },
+      }) as unknown as MyHelperProfile;
+    await act(async () => root.render(<Editor initial={early(iso(28, 8))} />));
+    const add = [...container.querySelectorAll("button")].filter((button) =>
+      button.getAttribute("aria-label")?.startsWith("helpDeskAddIntervalOn"),
+    );
+    await act(async () => add[2].click());
+    expect((getByLabelText(dialog(), /^helpDeskFrom/) as HTMLInputElement).value).toBe(
+      "2027-02-28T06:00",
+    );
+    expect((getByLabelText(dialog(), /^helpDeskTo/) as HTMLInputElement).value).toBe(
+      "2027-02-28T08:00",
+    );
+    await act(async () => root.render(<Editor key="midnight" initial={early(iso(28, 0))} />));
+    expect(container.querySelectorAll("[data-track]")).toHaveLength(2);
   });
 
   it("marks a stretch by dragging across a day line and saves the replacement", async () => {

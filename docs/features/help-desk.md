@@ -51,7 +51,9 @@ The hours say when a helper plans to be there and are only informative. Being in
 (H24), and neither changes the other.
 
 - Up to 30 intervals of 24 hours at most, without overlaps, always replaced together.
-- They cannot start before the hacking (or the event, when it has no dates) nor end after midnight of its last day.
+- They stay between two dates of the event, `helpers_start_at` and `helpers_end_at`, set in
+  [Event dates](./event-settings.md#event-dates). Each one left unset follows the hacking, or the event while the
+  hacking has no dates. The same dates apply to mentors, companies and staff.
 - When the dates of the event move, the editors cut or leave out what falls outside (`availabilityWithin`), because the API
   refuses the whole set for one wrong interval.
 

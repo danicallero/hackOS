@@ -5,7 +5,7 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { lockEventSettings, readEventSettings, saveEventSettings } from "../../lib/event-info.js";
 import { BadRequestError, ConflictError } from "../../runtime/errors.js";
-import { suggestedAvailability } from "./helpers.js";
+import { helperWindow } from "./helpers.js";
 import type { ScheduleInput } from "./schemas.js";
 
 // H64: no windows means always open. Only creating a request is gated.
@@ -47,7 +47,7 @@ export async function eventAccessOnly(db: Queryable = pool): Promise<boolean> {
 export async function getSchedule(db: Queryable = pool): Promise<HelpdeskSchedule> {
   const [{ rows, now }, suggestedInterval, accessOnly] = await Promise.all([
     readWindows(db),
-    suggestedAvailability(db),
+    helperWindow(db),
     eventAccessOnly(db),
   ]);
   const windows: AvailabilityInterval[] = rows.map((r) => ({

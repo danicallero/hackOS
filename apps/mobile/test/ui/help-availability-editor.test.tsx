@@ -13,6 +13,8 @@ jest.mock("@/lib/i18n", () => ({
 
 // Friday 20:00 to Saturday 16:00 in Madrid.
 const event = { startsAt: "2026-11-27T19:00:00.000Z", endsAt: "2026-11-28T15:00:00.000Z" };
+// The same, open until Saturday's midnight.
+const untilMidnight = { ...event, endsAt: "2026-11-28T23:00:00.000Z" };
 const night = { startsAt: "2026-11-27T22:00:00.000Z", endsAt: "2026-11-28T01:00:00.000Z" };
 const [friday, saturday] = ["Fri, Nov 27", "Sat, Nov 28"];
 
@@ -71,7 +73,7 @@ it("gives back the hours of a day turned off by mistake (H62)", async () => {
 });
 
 it("adds a stretch to a day, and removes the one beside its minus (H62)", async () => {
-  await renderMobile(<Editor initial={[usual]} />);
+  await renderMobile(<Editor initial={[usual]} window={untilMidnight} />);
   await fireEvent.press(tab(saturday));
   await press("helpAddStretch");
   expect(lastChange()).toHaveLength(2);
@@ -85,7 +87,7 @@ it("adds a stretch to a day, and removes the one beside its minus (H62)", async 
 });
 
 it("moves an edge a quarter of an hour at a time for a screen reader (H62)", async () => {
-  await renderMobile(<Editor initial={[usual]} />);
+  await renderMobile(<Editor initial={[usual]} window={untilMidnight} />);
   await fireEvent.press(tab(saturday));
   await move(edge(saturday, "helpEnd")[0], "increment");
   expect(lastChange()).toEqual([{ ...usual, endsAt: "2026-11-28T15:15:00.000Z" }]);
@@ -104,7 +106,7 @@ it("goes no earlier than the start of hacking, which the dial names (H62)", asyn
 
 it("ends a day at 23:59, and reads the whole of it as one (H62)", async () => {
   const evening = { startsAt: "2026-11-27T23:15:00.000Z", endsAt: "2026-11-28T22:45:00.000Z" };
-  await renderMobile(<Editor initial={[evening]} />);
+  await renderMobile(<Editor initial={[evening]} window={untilMidnight} />);
   await fireEvent.press(tab(saturday));
   await move(edge(saturday, "helpEnd")[0], "increment");
   expect(screen.getByLabelText(`${saturday}, 12:15 AM – 11:59 PM`)).toBeTruthy();

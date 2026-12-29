@@ -19,7 +19,7 @@ import {
 } from "./availability-dial";
 
 const zone = "Europe/Madrid"; // UTC+1 in November
-// Friday 20:00 to Sunday 16:00: Friday is the only day the event cuts.
+// Friday 20:00 to Sunday 16:00: both ends cut their day.
 const event = { startsAt: "2026-11-27T19:00:00.000Z", endsAt: "2026-11-29T15:00:00.000Z" };
 const at = (day: number, clock: string) => Date.parse(`2026-11-${day}T${clock}:00+01:00`);
 const stretch = (day: number, from: string, to: string, endDay = day): Stretch => ({
@@ -37,10 +37,11 @@ const dragged = (day: DialDay, index: number, part: Edge | "whole", to: number) 
   follow(roomFor(day, index), part, to, day.stretches[index]);
 
 describe("the days of the dial (H62)", () => {
-  it("runs each day from its midnight to the next, Friday from the start of hacking", () => {
+  it("runs each day from its midnight to the next, cut where the support team starts and ends", () => {
     expect(plan().map(({ key }) => key)).toEqual(["2026-11-27", "2026-11-28", "2026-11-29"]);
     expect([friday.floor, friday.ceiling]).toEqual([at(27, "20:00"), at(28, "00:00")]);
     expect([saturday.floor, saturday.ceiling]).toEqual([at(28, "00:00"), at(29, "00:00")]);
+    expect([sunday.floor, sunday.ceiling]).toEqual([at(29, "00:00"), at(29, "16:00")]);
   });
   it("puts a night on both its days, and states it as one", () => {
     const night = hours(27, "22:00", "03:00", 28);
