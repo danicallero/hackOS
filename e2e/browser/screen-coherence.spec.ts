@@ -86,9 +86,9 @@ test("each rule catches the mistake it is for", async ({ page }) => {
     document.body.innerHTML = `<main>
       <header data-slot="page-header"><h1>Companies</h1><button>Create company</button>${nav}</header>
       <h2 style="margin-top:32px">Stands</h2>
-      <div data-slot="empty-state"><svg width="40" height="40"></svg>No companies</div>
+      <div data-slot="empty-state" data-art="stand">No companies</div>
       <div><button>Create company</button></div>
-      <div data-slot="empty-state"><svg width="40" height="40"></svg>No stands</div>
+      <div data-slot="empty-state" data-art="stand" style="min-height:300px">No stands</div>
       <h2>Team</h2><h2>Team</h2>
       <div>Pending <span data-slot="count-chip">0</span></div>
       <section><div><label for="name">Name</label><input id="name" placeholder="Name"></div>
@@ -101,7 +101,8 @@ test("each rule catches the mistake it is for", async ({ page }) => {
     'the heading "Team" twice',
     'the heading "Stands" repeats the open view',
     'a count of zero in "Pending 0"',
-    "empty-state drawings together: No companies / No stands",
+    '"No stands" as tall as a page, in a section',
+    'the drawing "stand" twice',
     'a placeholder that repeats its label, "Name"',
     'an ellipsis in the search "Search companies…"',
     '"Overview" in capitals',

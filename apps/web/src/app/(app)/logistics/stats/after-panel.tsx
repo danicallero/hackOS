@@ -110,6 +110,7 @@ export function AfterPanel({
           ),
           activities: (
             <ChartGrid
+              art="meals"
               charts={[
                 {
                   title: t("mealsServed"),

@@ -296,8 +296,7 @@ navigation, never on/off.
   and toolbar; a filtered one keeps them and offers "Clear filters". Inside a
   `PageSection`, a lane, a dialog or a side panel it takes the small size by itself;
   `inline` asks for it anywhere else. `EmptyLine`, without a drawing, is for repeated lanes,
-  pickers, search results in a popover, a chart's plot area, and every section after the first
-  that can be empty on the same screen (a `DataTable` `empty` without `art`).
+  pickers, search results in a popover and a chart's plot area.
 - **A route with nothing to show** (not found, no access, failed to load, deleted record) is
   one column centred both ways: `EmptyArt`, the title in the display face, one muted line,
   the way out. No header row, nothing else. Inside the shell it is `PageState`, which
@@ -324,7 +323,9 @@ view with data, on a desktop and on a phone, and fails on them:
 - Two buttons with the same name outside a list. An action has one place: the header, or the "+" of
   its table. An empty state offers it only when neither exists.
 - The same heading twice, or a heading that repeats the open view.
-- More than one empty-state drawing.
+- An empty state as tall as a page beside another one: `PageSection` gives it the small size.
+- The same empty-state drawing twice. Give each section the drawing of its situation (`EMILIA_ART_NAMES`);
+  never drop the drawing to pass, because the mascot is part of how hackOS sounds.
 - A count of zero in a `CountChip`. No number is the zero.
 - A placeholder with the words of its label, or a search that ends in "…".
 - Text in capitals.

@@ -41,11 +41,12 @@ export function coherenceProblems(page: Page): Promise<string[]> {
       if (text(chip) === "0")
         problems.push(`a count of zero in "${text(chip.parentElement ?? chip)}"`);
 
-    const drawings = visible("[data-slot=empty-state] > svg").map((art) =>
-      text(art.parentElement ?? art),
-    );
-    if (drawings.length > 1)
-      problems.push(`empty-state drawings together: ${drawings.join(" / ")}`);
+    const empties = visible("[data-slot=empty-state]");
+    for (const state of empties)
+      if (empties.length > 1 && Number.parseFloat(getComputedStyle(state).minHeight) > 0)
+        problems.push(`"${text(state)}" as tall as a page, in a section`);
+    for (const art of repeated(empties.map((state) => state.getAttribute("data-art") ?? "")))
+      problems.push(`the drawing "${art}" twice`);
 
     for (const field of visible("input, textarea") as (HTMLInputElement | HTMLTextAreaElement)[]) {
       const label = [...(field.labels ?? [])].find(

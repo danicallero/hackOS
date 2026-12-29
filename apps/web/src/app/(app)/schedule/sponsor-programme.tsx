@@ -5,7 +5,7 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
-import { EmptyLine } from "@/components/common/empty-state";
+import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
@@ -131,7 +131,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
         </PageSection>
         <PageSection prominent title={t("sponsorBookSection")}>
           {data.slots.length === 0 ? (
-            <EmptyLine>{t("sponsorNoHours")}</EmptyLine>
+            <EmptyState art="clock" title={t("sponsorNoHours")} />
           ) : (
             <SponsorHours
               slots={data.slots}

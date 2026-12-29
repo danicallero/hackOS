@@ -296,7 +296,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
         data={topics}
         columns={columns}
         getRowId={(topic) => String(topic.id)}
-        empty={{ title: t("helpDeskNoCoverage") }}
+        empty={{ title: t("helpDeskNoCoverage"), art: "schedule" }}
         renderMobileRow={(topic) => (
           <div className="space-y-1 px-2 py-3">
             <div className="flex flex-wrap items-start justify-between gap-2">

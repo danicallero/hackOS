@@ -33,6 +33,7 @@ export function EmptyState({
   return (
     <div
       data-slot="empty-state"
+      data-art={art}
       className={cn(
         "flex w-full min-w-0 flex-col items-center justify-center gap-3 text-center",
         compact

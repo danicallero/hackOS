@@ -3,6 +3,7 @@
 import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
+import { PageSection } from "@/components/common/page-section";
 import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -55,30 +56,34 @@ export function OpenSessions({
   ];
 
   return (
-    <section className="space-y-3">
-      <h2 className="type-section-title">{t("openSessions")}</h2>
-      <ListToolbar
-        search={{ label: t("searchUsers"), value: search.value, onValueChange: search.setValue }}
-      />
-      <DataTable
-        label={t("openSessions")}
-        columns={columns}
-        data={sessions.filter((row) =>
-          matchesSearch(`${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`, search.query),
-        )}
-        getRowId={(row) => `user:${row.userId}`}
-        getRowHref={href}
-        renderMobileRow={(row) => (
-          <MobileLinkRow title={sessionName(row)} href={href(row) ?? ""}>
-            <span className="tabular-nums">{lastSignal(row)}</span>
-          </MobileLinkRow>
-        )}
-        loading={loading}
-        filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
-        pageSize={10}
-        error={sessionsError}
-        empty={{ title: t("noOpenSessions") }}
-      />
-    </section>
+    <PageSection prominent title={t("openSessions")}>
+      <div className="space-y-3">
+        <ListToolbar
+          search={{ label: t("searchUsers"), value: search.value, onValueChange: search.setValue }}
+        />
+        <DataTable
+          label={t("openSessions")}
+          columns={columns}
+          data={sessions.filter((row) =>
+            matchesSearch(
+              `${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`,
+              search.query,
+            ),
+          )}
+          getRowId={(row) => `user:${row.userId}`}
+          getRowHref={href}
+          renderMobileRow={(row) => (
+            <MobileLinkRow title={sessionName(row)} href={href(row) ?? ""}>
+              <span className="tabular-nums">{lastSignal(row)}</span>
+            </MobileLinkRow>
+          )}
+          loading={loading}
+          filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
+          pageSize={10}
+          error={sessionsError}
+          empty={{ title: t("noOpenSessions"), art: "clock" }}
+        />
+      </div>
+    </PageSection>
   );
 }

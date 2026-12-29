@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { ChartPanel, downloadChartCsv, type PanelTone } from "@/components/common/chart-panel";
-import { EmptyLine } from "@/components/common/empty-state";
+import type { EmptyArtKind } from "@/components/common/empty-art";
+import { EmptyState } from "@/components/common/empty-state";
 import {
   type ChartLegend,
   type PlotChartType,
@@ -38,12 +39,12 @@ export const hasData = (chart: {
 
 type ChartCardProps = React.ComponentProps<typeof ChartCard>;
 
-export function NoDataYet() {
+export function NoDataYet({ art = "chart" }: { art?: EmptyArtKind }) {
   const { t } = useLocale();
-  return <EmptyLine>{t("statsNoDataYet")}</EmptyLine>;
+  return <EmptyState inline art={art} title={t("statsNoDataYet")} />;
 }
 
-export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
+export function ChartGrid({ charts, art }: { charts: ChartCardProps[]; art?: EmptyArtKind }) {
   const full = charts.filter(hasData);
   return (
     <div className="space-y-4">
@@ -54,7 +55,7 @@ export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
           ))}
         </div>
       )}
-      {full.length === 0 && charts.length > 0 && <NoDataYet />}
+      {full.length === 0 && charts.length > 0 && <NoDataYet art={art} />}
     </div>
   );
 }

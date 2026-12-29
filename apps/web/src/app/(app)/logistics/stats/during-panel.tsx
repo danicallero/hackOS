@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChartPanel } from "@/components/common/chart-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { EmptyLine } from "@/components/common/empty-state";
+import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { StatsChart, type StatsChartType } from "@/components/common/stats-chart";
@@ -210,7 +210,7 @@ export function DuringPanel({
                 getRowId={(row) => row.role}
                 loading={stats.loading}
                 error={error}
-                empty={{ title: t("noAttendanceData") }}
+                empty={{ title: t("noAttendanceData"), art: "chart" }}
                 renderMobileRow={(row) => (
                   <MobileRow title={roleName(row.role)} name={roleName(row.role)}>
                     <span>
@@ -247,7 +247,7 @@ export function DuringPanel({
               getRowHref={(row) => `/logistics/stats/meals/${row.activityId}`}
               loading={stats.loading}
               error={error}
-              empty={{ title: t("noMealScansYet"), art: "scan" }}
+              empty={{ title: t("noMealScansYet"), art: "meals" }}
               renderMobileRow={(row) => (
                 <MobileLinkRow title={row.name} href={`/logistics/stats/meals/${row.activityId}`}>
                   <span>
@@ -262,12 +262,12 @@ export function DuringPanel({
           ),
           activities:
             !stats.loading && !error && (data?.activities.length ?? 0) === 0 ? (
-              <EmptyLine>{t("noActivityScansYet")}</EmptyLine>
+              <EmptyState inline art="scan" title={t("noActivityScansYet")} />
             ) : (
               <DataTable
                 label={t("activities")}
                 columns={activityColumns}
-                empty={{ title: t("noActivityScansYet") }}
+                empty={{ title: t("noActivityScansYet"), art: "scan" }}
                 data={data?.activities ?? []}
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}
@@ -297,7 +297,7 @@ export function DuringPanel({
               />
             </ChartPanel>
           ) : (
-            <NoDataYet />
+            <NoDataYet art="build" />
           ),
         }}
       />

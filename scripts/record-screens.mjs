@@ -1,4 +1,5 @@
 import { readdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, sep } from "node:path";
 import { chromium } from "@playwright/test";
 
 // The answers of a seeded local API, so screen-coherence.spec.ts draws every page with data (H55).
@@ -13,15 +14,35 @@ const SETTLE = 1_200;
 // Accounts with something to show in the pages that no list links to.
 const SAMPLE = { userId: "5" };
 const PRIVATE = /token|secret|password|ipAddress|userAgent/i;
-const scrub = (value) =>
-  JSON.parse(JSON.stringify(value, (key, item) => (PRIVATE.test(key) && item ? "recorded" : item)));
+const ROWS = 2;
+/** Two rows are enough to compare one with the next. Lists of names, such as permissions, stay whole. */
+function sample(value) {
+  if (Array.isArray(value)) return typeof value[0] === "object" ? value.slice(0, ROWS) : value;
+  if (value === null || typeof value !== "object") return value;
+  const cut = Object.values(value).some((item) => sample(item)?.length < item?.length);
+  return cut && value.total > ROWS ? { ...value, total: ROWS } : value;
+}
+const scrub = (body) =>
+  JSON.parse(
+    JSON.stringify(body, (key, item) => (PRIVATE.test(key) && item ? "recorded" : sample(item))),
+  );
 
 const patterns = readdirSync(APP, { recursive: true })
   .map(String)
-  .filter((file) => /(^|\/)page\.tsx$/.test(file))
-  .map((file) => `/${file.replace(/\/?page\.tsx$/, "").replace(/\([^)]*\)\//g, "")}`);
-const matches = (path) => (pattern) =>
-  new RegExp(`^${pattern.replace(/\[[^\]]+\]/g, "[^/]+")}$`).test(path);
+  .filter((file) => basename(file) === "page.tsx")
+  .map((file) => {
+    const folders = dirname(file).split(sep);
+    return `/${folders.filter((folder) => !/^[.(]/.test(folder)).join("/")}`;
+  });
+const isParameter = (part) => part.startsWith("[");
+const matches = (path) => (pattern) => {
+  const parts = path.split("/");
+  const expected = pattern.split("/");
+  return (
+    parts.length === expected.length &&
+    expected.every((part, index) => isParameter(part) || part === parts[index])
+  );
+};
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ locale: "en-GB", reducedMotion: "reduce" });
@@ -39,20 +60,18 @@ const untitled = [];
 const queue = patterns.filter((pattern) => !pattern.includes("["));
 async function visit() {
   const tab = await context.newPage();
-  const reading = [];
-  // The browser allows six connections per server, and each live channel would keep one.
-  await tab.route("**/api/**", (route) =>
-    route.request().resourceType() === "eventsource" ? route.abort() : route.continue(),
-  );
-  tab.on("response", (response) => {
-    const url = new URL(response.url());
-    const json = response.headers()["content-type"]?.includes("json");
-    if (response.request().method() !== "GET" || !url.pathname.startsWith("/api/") || !json) return;
-    reading.push(
-      response.json().then((body) => {
-        responses[url.pathname + url.search] = { status: response.status(), body: scrub(body) };
-      }),
-    );
+  await tab.route("**/api/**", async (route) => {
+    const request = route.request();
+    // The browser allows six connections per server, and each live channel would keep one.
+    const url = new URL(request.url());
+    if (url.pathname === "/api/realtime/stream") return route.abort();
+    if (request.method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    if (!response.headers()["content-type"]?.includes("json")) return route.fulfill({ response });
+    const answer = { status: response.status(), body: scrub(await response.json()) };
+    responses[url.pathname + url.search] = answer;
+    // The page gets the short answer too, so what it asks for next is what the test will ask for.
+    return route.fulfill({ status: answer.status, json: answer.body });
   });
   while (queue.length > 0) {
     const path = queue.shift();
@@ -83,7 +102,7 @@ async function visit() {
       if (view || first) queue.push(view ? link : pathname);
     }
   }
-  await Promise.all(reading);
+  await tab.unrouteAll({ behavior: "wait" });
   await tab.close();
 }
 const visitAll = () => Promise.all(Array.from({ length: 6 }, visit));
@@ -92,17 +111,23 @@ const unopened = () =>
 await visitAll();
 queue.push(
   ...unopened().map((pattern) =>
-    pattern.replace(/\[([^\]]+)\]/g, (_, name) => SAMPLE[name] ?? "1"),
+    pattern
+      .split("/")
+      .map((part) => (isParameter(part) ? (SAMPLE[part.slice(1, -1)] ?? "1") : part))
+      .join("/"),
   ),
 );
 await visitAll();
 await browser.close();
 
-const sorted = (record) =>
-  Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)));
+// One answer per line, so a diff names the request that changed.
+const byName = (a, b) => (a < b ? -1 : 1);
+const answers = Object.keys(responses)
+  .sort(byName)
+  .map((name) => `${JSON.stringify(name)}: ${JSON.stringify(responses[name])}`);
 writeFileSync(
   OUTPUT,
-  `${JSON.stringify({ paths: [...found].sort(), responses: sorted(responses) }, null, 1)}\n`,
+  `{\n"paths": ${JSON.stringify([...found].sort(byName))},\n"responses": {\n${answers.join(",\n")}\n}\n}\n`,
 );
 console.log(`${found.size} screens, ${Object.keys(responses).length} answers in ${OUTPUT}`);
 if (untitled.length > 0) {
