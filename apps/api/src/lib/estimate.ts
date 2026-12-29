@@ -7,7 +7,7 @@
  *
  * Illegal state (H24): two consecutive door `in` signals with no exit or
  * activity between them. The second `in` proves the person was *outside* just
- * before it, so it cannot secure the previous entry's window — that window is
+ * before it, so it cannot secure the previous entry's window; that window is
  * marked `conflict` and credits zero hours until staff insert the missing
  * exit/activity. The scan endpoint rejects this sequence at write time; it can
  * only appear through manual log edits.

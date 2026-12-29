@@ -564,7 +564,7 @@ describe("H24 illegal in→in conflicts in the timeline", () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it("does not flag in→activity→in — the activity closes the pair", async () => {
+  it("does not flag in→activity→in; the activity closes the pair", async () => {
     const uid = await createUser();
     const meal = await createMeal();
     const times = [6, 4, 2].map((h) => new Date(Date.now() - h * 3_600_000).toISOString());

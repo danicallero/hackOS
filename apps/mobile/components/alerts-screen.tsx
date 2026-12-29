@@ -131,7 +131,7 @@ const MessagesView = memo(function MessagesView({
 
   useScrollToTop(scrollRef);
 
-  // Two independent caches, both kept warm at once — "unread only" needs to
+  // Two independent caches, both kept warm at once: "unread only" needs to
   // show every unread message (the server's real unread total), not just
   // whatever happens to be on the currently-loaded "all" page, so it can't
   // be a client-side filter. Loading both up front means flipping the bell

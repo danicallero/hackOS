@@ -96,7 +96,7 @@ export async function buildApp(): Promise<App> {
   const privateCors = {
     origin: config.isProd ? (corsOrigins.length > 0 ? corsOrigins : false) : true,
     credentials: true,
-    // @fastify/cors defaults to GET,HEAD,POST only — the web app also uses
+    // @fastify/cors defaults to GET,HEAD,POST only; the web app also uses
     // PATCH (profile, H7), PUT and DELETE (permissions, H8), so they must be
     // allowed explicitly or the browser preflight blocks them.
     methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],

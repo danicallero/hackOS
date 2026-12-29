@@ -6,7 +6,7 @@ import { notifyLiveActivityPush } from "./live-activities/push-refresh";
 import { emitCategory } from "./notification-events";
 
 /**
- * Show notifications while the app is foregrounded too — Expo's default
+ * Show notifications while the app is foregrounded too; Expo's default
  * handler suppresses the banner/sound whenever the app already has focus,
  * which would make a queue call silent for anyone with the app open.
  */
@@ -21,7 +21,7 @@ Notifications.setNotificationHandler({
 
 if (Platform.OS === "android") {
   // `sound` here isn't a magic passthrough to the system default like on
-  // iOS — expo-notifications looks it up as a bundled raw resource name
+  // iOS; expo-notifications looks it up as a bundled raw resource name
   // (registered via the expo-notifications config plugin's `sounds` array),
   // and a literal `"default"` with no matching resource throws "Custom
   // sound 'default' not found in native app". Omitting `sound` entirely

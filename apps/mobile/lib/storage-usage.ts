@@ -6,7 +6,7 @@ import { wipeAllOfflineScanQueues, wipeAttendanceRoster, wipeOfflineScanQueue } 
 import { registerSignOutListener } from "./sign-out-events";
 
 export interface StorageUsage {
-  /** Offline API fallback cache (schedule, wallet, notifications — see offline-cache.ts). */
+  /** Offline API fallback cache (schedule, wallet, notifications; see offline-cache.ts). */
   offlineDataBytes: number;
   /** Downloaded/derived files sitting in the OS-managed cache dir (wallet passes, attendance roster). */
   downloadedFilesBytes: number;
@@ -34,7 +34,7 @@ function getCacheDirectoryBytes(): number {
 /**
  * Clears every disposable cache: the offline API fallback, downloaded wallet
  * passes, and (for operators) the attendance roster. Deliberately leaves the
- * offline scan queue alone — see scanner-db.ts — since it's the only record
+ * offline scan queue alone (see scanner-db.ts) since it's the only record
  * of not-yet-synced transactions until they reach the server.
  */
 export async function clearAllCaches(operator: boolean): Promise<void> {

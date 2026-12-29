@@ -103,7 +103,6 @@ function FailedMove({ below }: { below?: boolean }) {
 export const MESSAGE_PLACE: readonly Guideline[] = [
   {
     rule: "dsRuleMessagePlace",
-    why: "dsRuleMessagePlaceWhy",
     do: { text: "dsRuleMessagePlaceDo", demo: <FailedMove /> },
     dont: { text: "dsRuleMessagePlaceDont", demo: <FailedMove below /> },
   },
@@ -689,7 +688,6 @@ export const TOAST_DOC: ComponentDoc = {
     },
     {
       rule: "dsRuleToastRetry",
-      why: "dsRuleToastRetryWhy",
       do: { text: "dsRuleToastRetryDo", demo: <RetryToast /> },
       dont: { text: "dsRuleToastRetryDont" },
     },

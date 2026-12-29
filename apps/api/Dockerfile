@@ -23,7 +23,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY patches ./patches
 COPY packages ./packages
 COPY apps/api/package.json ./apps/api/
-# Cache pnpm store across builds — avoids re-downloading all packages each time.
+# Cache pnpm store across builds, which avoids re-downloading all packages each time.
 # Staging is arm64 while production also supports amd64, so a plain cache ID is
 # fine.
 ENV PNPM_HOME=/root/.local/share/pnpm
@@ -49,7 +49,7 @@ FROM base AS deploy
 ENV NODE_ENV=production
 # tini gives us a real init (signal forwarding + zombie reaping) so SIGTERM
 # from the orchestrator reaches Node and triggers graceful shutdown. openssl
-# is the CLI Apple Wallet pass signing shells out to (H28) — node:alpine
+# is the CLI Apple Wallet pass signing shells out to (H28); node:alpine
 # does NOT ship it by default, so without this the /3.pkpass endpoints
 # throw ENOENT the first time a configured deploy tries to sign a pass.
 RUN apk add --no-cache tini openssl

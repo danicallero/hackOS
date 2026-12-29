@@ -222,10 +222,10 @@ describe("H8 role resolution semantics", () => {
     );
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
-    // Higher position, NOT visible — mirrors the real "Event Director"
+    // Higher position, NOT visible; mirrors the real "Event Director"
     // (is_visible=false) sitting above the real "Organizer"
     // (is_visible=true, higher position wins the ALLOW/DENY chain but not
-    // here — this is about the *displayed* role, not capabilities).
+    // here: this is about the *displayed* role, not capabilities).
     const hiddenTop = await createRole([], { name: "hidden-top", isVisible: false });
     const visibleBelow = await createRole([], { name: "visible-below", isVisible: true });
     await pool.query(`UPDATE roles SET position = 18700 WHERE id = $1`, [hiddenTop]);

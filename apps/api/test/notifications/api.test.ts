@@ -467,7 +467,7 @@ describe("audit surface (H53)", () => {
         { action: "create", entity_type: "announcement" },
       ]),
     );
-    // Distinct pairs only — two "rotate"/"badge" audits collapse to one entry.
+    // Distinct pairs only: two "rotate"/"badge" audits collapse to one entry.
     expect(items.filter((i) => i.action === "rotate" && i.entity_type === "badge")).toHaveLength(1);
   });
 

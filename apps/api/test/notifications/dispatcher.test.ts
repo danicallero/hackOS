@@ -87,7 +87,7 @@ describe("notify() preference expansion (H51)", () => {
 });
 
 describe("drainOutboxOnce", () => {
-  it("marks in_app rows sent immediately — the row is the inbox item", async () => {
+  it("marks in_app rows sent immediately: the row is the inbox item", async () => {
     const userId = await createUser();
     const id = await enqueueOutbox(userId, "in_app", { subject: "hello", body: "world" });
 
@@ -131,7 +131,7 @@ describe("drainOutboxOnce", () => {
     expect(secondDelayMs).toBeGreaterThan(firstDelayMs); // exponential growth (~60s)
   });
 
-  it("parks the row as failed after the attempt cap — never silently dropped", async () => {
+  it("parks the row as failed after the attempt cap, never silently dropped", async () => {
     const userId = await createUser();
     await addPushToken(userId, "CapToken[1]");
     const id = await enqueueOutbox(userId, "push", { subject: "x", body: "y" });
@@ -301,7 +301,7 @@ describe("drainOutboxOnce", () => {
       { entryId, roomId, template: "queue.called", vars: { roomName: "A" } },
       "queue",
     );
-    // ...but by the time the push is dispatched the team already requeued —
+    // ...but by the time the push is dispatched the team already requeued:
     // the delayed "you were called" would now be stale/duplicate-feeling.
     await pool.query(
       `UPDATE queue_entries SET status = 'waiting', assigned_room_id = NULL WHERE id = $1`,

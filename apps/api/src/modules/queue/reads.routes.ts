@@ -398,7 +398,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Set the language every venue screen renders in.",
         description:
-          "Persists the wall's display language, overriding the default. Applies regardless of who — if anyone — is signed into a kiosk browser; a null language clears the override.",
+          "Persists the wall's display language, overriding the default. Applies regardless of who, if anyone, is signed into a kiosk browser; a null language clears the override.",
         body: tvConfigBody,
       },
     },

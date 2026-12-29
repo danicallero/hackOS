@@ -1,13 +1,13 @@
 # Reflections
 
-A reflection is a lesson learned from a correction — the user telling an agent
+A reflection is a lesson learned from a correction: the user telling an agent
 it did something wrong, or confirming a non-obvious approach was right. This
 directory is how that learning survives past one conversation.
 
 Reflections are not a substitute for `CLAUDE.md` or `docs/`. A
 correction gets written here first because its scope isn't clear yet. Once a
 lesson repeats or proves stable, promote it to its canonical home and mark it
-promoted here — don't leave the same rule living in two places.
+promoted here; don't leave the same rule living in two places.
 
 ## When to write one
 
@@ -30,14 +30,14 @@ CLASSIFY
        └── repository-wide ───► lessons.md, Scope: repository
 ```
 
-A one-off ("don't touch that file in this PR") is task-specific — it doesn't
+A one-off ("don't touch that file in this PR") is task-specific; it doesn't
 belong here at all. Only write a reflection when the lesson should change
 behavior in a *future*, unrelated task.
 
 Before writing, check `lessons*.md` for an existing entry on the same topic.
 Update it (bump `Date`, tighten the `Trigger`/`Exceptions`) instead of adding a
 near-duplicate. If a new correction contradicts an existing lesson, resolve
-the conflict in the entry itself — don't leave two contradictory active
+the conflict in the entry itself; don't leave two contradictory active
 lessons.
 
 ## Format

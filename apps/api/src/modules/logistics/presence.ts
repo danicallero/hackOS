@@ -1093,7 +1093,7 @@ export async function presenceTimeline(
     kind: signal.kind,
   }));
   // Illegal in→in (H24): two door entries with no exit/activity between them.
-  // Only reachable through manual log edits — presenceScan rejects it live.
+  // Only reachable through manual log edits; presenceScan rejects it live.
   // The bounds let the client constrain the fix strictly between both scans.
   const conflicts: Array<{
     firstLogId: number;

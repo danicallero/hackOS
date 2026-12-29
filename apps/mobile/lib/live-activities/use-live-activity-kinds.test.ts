@@ -1,6 +1,6 @@
 /**
  * #966 (H38, H25, H59, H19, H22): per-kind Live Activity toggles and kind
- * order in Notifications — load only while active, optimistic changes,
+ * order in Notifications: load only while active, optimistic changes,
  * re-sync this device, roll back on failure.
  */
 import { act, renderHook, waitFor } from "@testing-library/react-native";

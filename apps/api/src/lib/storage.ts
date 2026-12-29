@@ -43,7 +43,7 @@ export interface ByteRange {
 /**
  * Fetch a PRIVATE object's bytes server-side. Downloads of application uploads
  * are PROXIED through the API rather than presigned, so the owner-or-staff check
- * runs on every request against the caller's session — a copied link grants
+ * runs on every request against the caller's session: a copied link grants
  * nothing to anyone who isn't authorized (H12).
  */
 export async function getObject(
@@ -83,7 +83,7 @@ export async function getObjectIfPresent(
 }
 
 /**
- * Cheap existence check (metadata only, no body) — used to pre-flight a batch
+ * Cheap existence check (metadata only, no body), used to pre-flight a batch
  * of keys before committing to a streamed response, where a failure can no
  * longer become a clean HTTP error once headers are sent (H56 bulk export).
  * Only a missing object is `false`; a storage failure throws 503.

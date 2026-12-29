@@ -302,7 +302,6 @@ export const COMBOBOX_SHELL_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleComboboxChosen",
-      why: "dsRuleComboboxChosenWhy",
       do: { text: "dsRuleComboboxChosenDo", demo: <RoomField initial="2.1" /> },
       dont: { text: "dsRuleComboboxChosenDont", demo: <CountedRoomField /> },
     },

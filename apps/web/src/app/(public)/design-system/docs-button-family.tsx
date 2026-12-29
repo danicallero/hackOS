@@ -294,7 +294,6 @@ export const LINK_BUTTON_DOC: ComponentDoc = {
   writing: [
     {
       rule: "dsLinkButtonRuleWhere",
-      why: "dsLinkButtonRuleWhereWhy",
       do: {
         text: "dsLinkButtonRuleWhereDo",
         demo: <SettingsLink variant="outline" />,

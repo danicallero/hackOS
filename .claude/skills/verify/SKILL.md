@@ -9,14 +9,14 @@ description: Build, launch and drive hackOS (API + web) locally to verify a chan
 
 ```sh
 pnpm infra:up          # postgres :5433, valkey :6379, minio :9000, mailpit :8025 (often already up)
-                       # other worktrees may hold :3000/:3001 — check with lsof and set PORT if so
+                       # other worktrees may hold :3000/:3001; check with lsof and set PORT if so
 pnpm migrate
 cd apps/api && WORKERS_INLINE=true pnpm dev            # API on :3000 (background)
 cd apps/web && ulimit -n 65536 && pnpm dev          # web on :3001 (background)
 ```
 
 Gotcha: without `ulimit -n 65536`, Next dev's watcher dies with EMFILE and
-**every route 404s** — that's the environment, not the change.
+**every route 404s**; that's the environment, not the change.
 
 ## Real auth over HTTP (API surface)
 
@@ -35,7 +35,7 @@ Grant capabilities via SQL: insert into `roles` (set `event_access = true`,
 or sign-in to the event area silently bounces), `role_capabilities`
 (capability strings like `accredit:scan` with `state = 'allow'`; the column
 defaults to `inherit`, which grants nothing), and `user_roles`. Note: heredocs
-into `docker exec psql` silently no-op — pass statements with repeated `-c`
+into `docker exec psql` silently no-op; pass statements with repeated `-c`
 flags instead.
 
 ## Driving the web GUI
@@ -56,10 +56,10 @@ UI changes also need screenshots on the PR: `docs/testing/ui-testing.md` § Scre
 on UI PRs.
 
 - Log in at `/login` (`input[type=email]`, `input[type=password]`, submit).
-- UI language follows the user's `language` column (default `en`) — match
+- UI language follows the user's `language` column (default `en`); match
   button text with regexes covering es|en, or set the column to `es`.
 - A cookie-notice `<aside aria-labelledby="cookie-notice-title">` overlays the
-  bottom-right and intercepts clicks — close its first `button` after load.
+  bottom-right and intercepts clicks; close its first `button` after load.
 
 ## Clean up
 

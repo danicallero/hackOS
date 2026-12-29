@@ -28,7 +28,7 @@ describe("application responses (H12)", () => {
     const appId = await createApplication();
     const user = await createUser();
 
-    const draft = await saveDraft(a, appId, user, {}); // motivation missing — fine while drafting
+    const draft = await saveDraft(a, appId, user, {}); // motivation missing, fine while drafting
     expect(draft.statusCode).toBe(200);
     expect(draft.json().status).toBe("draft");
 

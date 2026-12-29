@@ -4,9 +4,9 @@ import { lockRoleGraph, requireEmailFlag, withClientTransaction } from "./supera
 
 /**
  * Revokes superadmin (system:superadmin) from an EXISTING user account (H8).
- * system:superadmin is CLI-only — it can never be granted or revoked through
+ * system:superadmin is CLI-only; it can never be granted or revoked through
  * the HTTP API (apps/api/src/modules/identity/routes/roles.ts refuses it
- * unconditionally, even for a '*'-holding actor) — this script, grant-
+ * unconditionally, even for a '*'-holding actor); this script, grant-
  * superadmin.mjs, and create-superadmin.ts are the only way to change it.
  *
  * Refuses to run if it would leave zero active superadmins, mirroring the

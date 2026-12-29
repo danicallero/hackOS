@@ -313,7 +313,7 @@ describe("H10 invite creation", () => {
   });
 });
 
-describe("GET /api/invites — list active invites", () => {
+describe("GET /api/invites: list active invites", () => {
   it("requires INVITES_MANAGE", async () => {
     const a = await getApp();
     const pleb = await createUser();
@@ -1238,7 +1238,7 @@ describe("H10 late participant reaches a closed application form", () => {
     });
     expect(submit.statusCode).toBe(200);
     // Late-invited participants skip review and land straight on a confirmed
-    // spot (service.ts submitResponse) — their ticket is auto-issued.
+    // spot (service.ts submitResponse); their ticket is auto-issued.
     expect(submit.json().response.status).toBe("confirmed");
   });
 });

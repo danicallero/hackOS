@@ -253,7 +253,6 @@ export const FIELD_ACTION_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleFieldActionInset",
-      why: "dsRuleFieldActionInsetWhy",
       do: { text: "dsDocFieldActionDo", demo: <FieldActionDemo /> },
       dont: { text: "dsDocFieldActionDont", demo: <FieldActionDemo inset={false} /> },
     },
@@ -1154,7 +1153,6 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
     },
     {
       rule: "dsRuleRadioRanges",
-      why: "dsRuleRadioRangesWhy",
       do: { text: "dsRuleRadioRangesDo", demo: <RangeSample kind="good" /> },
       dont: { text: "dsRuleRadioRangesDont", demo: <RangeSample kind="overlap" /> },
     },

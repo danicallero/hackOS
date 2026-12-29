@@ -24,7 +24,7 @@
     "city": "Ferrol, A Coruña, Spain",
     "gender": "male",
     "dob": "2002-09-03",
-    "motivation": "HackUDC is where I got into web dev two years ago — coming back to try embedded stuff this time.",
+    "motivation": "HackUDC is where I got into web dev two years ago. Coming back to try embedded stuff this time.",
     "firstHackathon": false,
     "firstHackUDC": false,
     "language": "gl"
@@ -84,7 +84,7 @@
     "city": "Barcelona, Spain",
     "gender": "male",
     "dob": "2003-01-08",
-    "motivation": "Traveling from Barcelona for this one — heard the hardware track is worth the trip.",
+    "motivation": "Traveling from Barcelona for this one. I heard the hardware track is worth the trip.",
     "firstHackathon": true,
     "firstHackUDC": true,
     "language": "en"
@@ -159,7 +159,7 @@
     "city": "Barcelona, Spain",
     "gender": "female",
     "dob": "2003-07-11",
-    "motivation": "I do design work for uni projects but never for something that ships in a day — curious how that changes my process.",
+    "motivation": "I do design work for uni projects but never for something that ships in a day. Curious how that changes my process.",
     "firstHackathon": false,
     "firstHackUDC": true,
     "language": "en"
@@ -204,7 +204,7 @@
     "city": "Lisbon, Portugal",
     "gender": "male",
     "dob": "2002-04-02",
-    "motivation": "Crossing the border from Lisbon for this — friends who came last year said the judging panels were genuinely useful feedback.",
+    "motivation": "Crossing the border from Lisbon for this. Friends who came last year said the judging panels were genuinely useful feedback.",
     "firstHackathon": false,
     "firstHackUDC": true,
     "language": "en"

@@ -133,7 +133,7 @@ try {
     for (const entry of entries) {
       if (entry.group !== group) console.log(`\n## ${entry.group}\n`);
       group = entry.group;
-      console.log(`- ${entry.id} (${entry.name}): ${entry.purpose}`);
+      console.log(`- ${entry.id} (${entry.name})${entry.purpose ? `: ${entry.purpose}` : ""}`);
     }
   };
 

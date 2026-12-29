@@ -356,7 +356,7 @@ async function assertProfileEditAllowed(
   ) {
     if (await hasAcceptedApplication(db, current.id)) {
       throw new ConflictError(
-        "Your profile is locked because an application has been accepted — ask staff to change your name, shirt size, or dietary info.",
+        "Your profile is locked because an application has been accepted. Ask staff to change your name, shirt size, or dietary info.",
         { code: "profile_locked" },
       );
     }
@@ -418,7 +418,7 @@ async function applyUserPatch(
   { enforceProfileLock = false }: { enforceProfileLock?: boolean } = {},
 ): Promise<UserRow> {
   const entries = Object.entries(patch).filter(([, v]) => v !== undefined);
-  if (entries.length === 0) throw new BadRequestError("Empty patch — nothing to update");
+  if (entries.length === 0) throw new BadRequestError("Empty patch: nothing to update");
 
   return withTransaction(async (client) => {
     const { rows: beforeRows } = await client.query(
@@ -686,7 +686,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           "Self-service profile edit. H7: once an application has been accepted, changing name, " +
           "surname, shirt size or dietary data is 409 `profile_locked` (resubmitting unchanged " +
           "values is allowed); dietary data is the exception until a first answer is recorded, which then locks it. Sending `foodIntolerances` or `foodIntoleranceNotes` records an " +
-          "explicit dietary answer (#933) — an empty list counts — and clears the `dietary` " +
+          "explicit dietary answer (#933), including an empty list, and clears the `dietary` " +
           "pending profile task.",
         body: selfPatchSchema,
         response: { 200: userResponseSchema },
@@ -709,7 +709,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         description:
           "H54 self-service preflight: whether the caller can delete their own account outright, " +
-          "or whether it can only be anonymized on request (retained history) — never both.",
+          "or whether it can only be anonymized on request (retained history), never both.",
         summary: "Get my account-removal eligibility",
         response: { 200: removalEligibilityResponseSchema },
       },
@@ -1018,7 +1018,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         description:
           "A staff member's view of another user's profile. `visibleRoleName` is the single " +
           "highest-visible role also shown elsewhere; `roles` is that user's complete " +
-          "assigned-role set (H8) for a secondary role list — system:superadmin is stripped " +
+          "assigned-role set (H8) for a secondary role list; system:superadmin is stripped " +
           "out of it unless the viewer holds PERMISSIONS_MANAGE (irrelevant to an ordinary " +
           "USERS_READ viewer, and never advertised to them). `isSponsorRep` tells whether " +
           "this user represents a company.",
@@ -1168,7 +1168,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         body: attendeeRoleBody,
         summary: "Set an attendee type manually",
         description:
-          "Classify an attendee as participant or mentor by granting the matching seeded Mentor/Participant role (H8) — an auditable, explicit staff action, distinct from a capability-bearing permission role. The role's eventAccess setting controls ticket issuance. Re-classifying replaces whichever of the two roles this action previously granted.",
+          "Classify an attendee as participant or mentor by granting the matching seeded Mentor/Participant role (H8): an auditable, explicit staff action, distinct from a capability-bearing permission role. The role's eventAccess setting controls ticket issuance. Re-classifying replaces whichever of the two roles this action previously granted.",
         response: {
           200: z.object({ role: z.enum(["participant", "mentor"]), ticketIssued: z.boolean() }),
         },

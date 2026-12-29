@@ -355,7 +355,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Record an internal decision",
         description:
-          "Sets a response's internal accept/reject decision (H14), in the active decision wave unless `wave` names an earlier one that still has pending decisions. Not yet visible to the applicant — see send-decision. A rejection with return_to_draft is a reject-and-return: when sent, the response goes back to the applicant as a draft they can resubmit (even after the form closes), with the rejection reason, and reviewers see the earlier rejection in its history.",
+          "Sets a response's internal accept/reject decision (H14), in the active decision wave unless `wave` names an earlier one that still has pending decisions. Not yet visible to the applicant; see send-decision. A rejection with return_to_draft is a reject-and-return: when sent, the response goes back to the applicant as a draft they can resubmit (even after the form closes), with the rejection reason, and reviewers see the earlier rejection in its history.",
         params: responseIdParamSchema,
         body: decideSchema,
       },
@@ -531,7 +531,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Resend a decision",
         description:
-          "Re-sends the decision email for a response already at accepted, rejected, or expired (H15) — an expired one returns to accepted, giving a second chance, if the form has capacity. Each resend issues a new confirmation link and invalidates the previous one; an Idempotency-Key replays the first result instead of emailing again.",
+          "Re-sends the decision email for a response already at accepted, rejected, or expired (H15); an expired one returns to accepted, giving a second chance, if the form has capacity. Each resend issues a new confirmation link and invalidates the previous one; an Idempotency-Key replays the first result instead of emailing again.",
         params: responseIdParamSchema,
       },
     },
@@ -576,7 +576,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Get a user's application responses",
         description:
-          "Every response a user has submitted, across all forms — what the admin panel's profile Application tab shows.",
+          "Every response a user has submitted, across all forms: what the admin panel's profile Application tab shows.",
         params: idParamSchema,
       },
     },
@@ -759,7 +759,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         summary: "Batch re-send already-sent decisions",
         description:
           "Explicitly re-sends the decision email for each response id, for responses " +
-          "already at accepted, rejected, or expired (an expired one returns to accepted — " +
+          "already at accepted, rejected, or expired (an expired one returns to accepted, " +
           "a second chance, if the form has capacity). Distinct from batch send-decision, which only " +
           "sends never-sent internal decisions and never resends. An Idempotency-Key replays the " +
           "completed batch without emailing again. Each skipped id carries a stable `code`.",
@@ -796,7 +796,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Batch revert decisions",
         description:
-          "Reverts the decision for each response id — to review, or to the other internal decision (H14); return_to_draft marks rejections as reject-and-return.",
+          "Reverts the decision for each response id: to review, or to the other internal decision (H14); return_to_draft marks rejections as reject-and-return.",
         body: batchRevertDecisionSchema,
       },
     },

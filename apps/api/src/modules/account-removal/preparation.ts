@@ -51,7 +51,7 @@ export async function prepareAccountRemoval(
     );
     if (!limit.allowed) {
       throw new TooManyRequestsError(
-        "Too many attempts — try again later.",
+        "Too many attempts. Try again later.",
         limit.retryAfterSeconds,
       );
     }

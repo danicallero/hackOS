@@ -15,7 +15,7 @@ export default defineConfig({
     // DROP DATABASE ... WITH (FORCE) after ~90 other DB-backed suites have
     // run against the same Postgres instance; under a loaded CI runner that
     // occasionally doesn't clear 30s even though nothing is actually stuck
-    // (H53 — two observed CI timeouts here on an otherwise-healthy run).
+    // (H53: two observed CI timeouts here on an otherwise-healthy run).
     hookTimeout: 60_000,
   },
 });

@@ -92,7 +92,7 @@ export async function removeUnverifiedAccount(token: string, password?: string):
     PASSWORD_ATTEMPTS,
   );
   if (!limit.allowed) {
-    throw new TooManyRequestsError("Too many attempts — try again later.", limit.retryAfterSeconds);
+    throw new TooManyRequestsError("Too many attempts. Try again later.", limit.retryAfterSeconds);
   }
   // Rechecked under the user-row lock so a concurrent verification cannot skip the PIN.
   const result = await runAccountRemoval({
@@ -104,6 +104,6 @@ export async function removeUnverifiedAccount(token: string, password?: string):
     allowPasswordlessReauthentication: true,
   });
   if (result.status !== "completed") {
-    throw new ConflictError("The account could not be deleted yet — try again later.");
+    throw new ConflictError("The account could not be deleted yet. Try again later.");
   }
 }

@@ -202,13 +202,11 @@ export const BUTTON_POSITION: readonly Guideline[] = [
   },
   {
     rule: "dsPositionAccount",
-    why: "dsPositionAccountWhy",
     do: { text: "dsPositionAccountDo", demo: <AccountCard /> },
     dont: { text: "dsPositionAccountDont", demo: <AccountCard small /> },
   },
   {
     rule: "dsPositionCard",
-    why: "dsPositionCardWhy",
     do: { text: "dsPositionCardDo", demo: <Cards /> },
     dont: { text: "dsPositionCardDont", demo: <Cards loud /> },
   },
@@ -220,7 +218,6 @@ export const BUTTON_POSITION: readonly Guideline[] = [
   },
   {
     rule: "dsPositionMany",
-    why: "dsPositionManyWhy",
     do: { text: "dsPositionManyDo", demo: <Header /> },
     dont: { text: "dsPositionManyDont", demo: <Header everything /> },
   },

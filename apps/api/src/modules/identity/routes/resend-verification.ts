@@ -60,7 +60,7 @@ export function registerResendVerificationRoutes(app: FastifyInstance): void {
       const limitMs = performance.now() - t0;
       if (!limit.allowed) {
         throw new TooManyRequestsError(
-          "Too many verification requests — try again later.",
+          "Too many verification requests. Try again later.",
           limit.retryAfterSeconds,
         );
       }

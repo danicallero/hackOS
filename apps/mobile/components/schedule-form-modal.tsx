@@ -304,7 +304,7 @@ export function ScheduleFormModal({
   const [error, setError] = useState<FormError | null>(null);
   const dismissError = useCallback(() => setError(null), []);
   // H50 extension: staged locally so translations can be filled in before
-  // the item even exists — persisted right after create/update below.
+  // the item even exists, persisted right after create/update below.
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -323,7 +323,7 @@ export function ScheduleFormModal({
   const [rsvpStored, setRsvpStored] = useState<ScheduleRsvpSettings | null>(null);
 
   // Parents rebuild these props on every render (and the schedule now
-  // refreshes in the background), so the form must only reset when it opens —
+  // refreshes in the background), so the form must only reset when it opens,
   // never wipe what the user is typing.
   const initialRef = useRef({
     initial,

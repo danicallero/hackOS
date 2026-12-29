@@ -18,8 +18,11 @@ import { cn } from "@/lib/utils";
 /** The control that opens a row editor carries this id, so focus can go back to it. */
 export const inlineEditorTriggerId = (editorId: string) => `${editorId}-trigger`;
 
-/** 5px plus the border equals the value's 6px, so opening the editor does not move the text. */
-export const VALUE_FIELD = "min-h-8 p-[5px] leading-5 shadow-none focus-visible:ring-1";
+/**
+ * 5px plus the border equals the value's 6px, so opening the editor does not move the text.
+ * The line height is important because the touch font rule in globals.css is unlayered.
+ */
+export const VALUE_FIELD = "min-h-8 p-[5px] leading-5! shadow-none focus-visible:ring-1";
 
 export interface InlineTextFormHandle {
   closeIfUnchanged: () => void;

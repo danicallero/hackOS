@@ -395,7 +395,7 @@ describe("a partial update keeps what it leaves out (#2037)", () => {
   });
 });
 
-describe("visibility window (H50 vigencia — DELTA expires_at)", () => {
+describe("visibility window (H50 vigencia: DELTA expires_at)", () => {
   it("rejects a screen window ending at or before it starts (H50)", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
     const publishAt = iso(120_000);

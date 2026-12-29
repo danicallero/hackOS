@@ -146,10 +146,10 @@ async function lockUnusedInvite(
   const invite = await loadInviteForUpdate(client, id);
   if (!invite) throw new NotFoundError("Invite not found", { id });
   if (invite.used_at !== null) {
-    throw new ConflictError(`Invite already used — cannot ${action}`, { id });
+    throw new ConflictError(`Invite already used: cannot ${action}`, { id });
   }
   if (invite.user_id !== null) {
-    throw new ConflictError(`Invite already accepted — cannot ${action}`, { id });
+    throw new ConflictError(`Invite already accepted: cannot ${action}`, { id });
   }
   const containsWildcard = await requireInviteRoleAuthority(client, actorId, invite.role_ids);
   return { invite, containsWildcard };
@@ -246,7 +246,7 @@ async function redeemableInviteLink(
 }
 
 function expiredInviteError(): ConflictError {
-  return new ConflictError("Invite expired — ask the organization to send a new one", {
+  return new ConflictError("Invite expired. Ask the organization to send a new one", {
     expired: true,
   });
 }
@@ -745,7 +745,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         const old = await loadInviteForUpdate(client, id);
         if (!old) throw new NotFoundError("Invite not found", { id });
         if (old.used_at !== null && old.user_id !== null) {
-          throw new ConflictError("Invite already accepted — nothing to regenerate", { id });
+          throw new ConflictError("Invite already accepted: nothing to regenerate", { id });
         }
         const currentWildcard = await requireInviteRoleAuthority(
           client,
@@ -821,7 +821,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         const invite = await loadInviteForUpdate(client, id);
         if (!invite) throw new NotFoundError("Invite not found", { id });
         if (invite.user_id !== null) {
-          throw new ConflictError("Invite already accepted — cannot expire", { id });
+          throw new ConflictError("Invite already accepted: cannot expire", { id });
         }
         if (invite.used_at !== null) return;
         await client.query(`UPDATE email_verification_tokens SET used_at = now() WHERE id = $1`, [
@@ -933,7 +933,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Look up an invite",
         description:
-          "Inspect an invite token before accepting it (H9/H10) — resolves an email-bound invite or a reusable account link. `representativeLimitReached` is true for a link a company representative created while the company is at the representative limit the organisation set (H43); redeeming it fails with `representative_limit_reached`. Public, unauthenticated; rate limited to 30/min per IP (#538).",
+          "Inspect an invite token before accepting it (H9/H10): resolves an email-bound invite or a reusable account link. `representativeLimitReached` is true for a link a company representative created while the company is at the representative limit the organisation set (H43); redeeming it fails with `representative_limit_reached`. Public, unauthenticated; rate limited to 30/min per IP (#538).",
         querystring: z.object({ token: z.string().min(1) }),
         response: {
           200: z.object({

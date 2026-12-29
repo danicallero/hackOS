@@ -32,7 +32,7 @@ const large = pages.filter((p) => p.lines > SOFT_LIMIT && p.lines <= HARD_LIMIT)
 
 if (large.length > 0) {
   console.log(
-    `check-page-size: ${large.length} page(s) past ${SOFT_LIMIT} lines — worth a look, not a failure:`,
+    `check-page-size: ${large.length} page(s) past ${SOFT_LIMIT} lines, worth a look, not a failure:`,
   );
   for (const { file, lines } of large) console.log(`  - ${file} (${lines})`);
   console.log(
@@ -48,7 +48,7 @@ if (over.length > 0) {
   console.error(
     `\nThis limit is a ratchet: it sits just above the largest page that existed when it\n` +
       `was introduced, so pages can only get smaller. Extract the parts that are\n` +
-      `independently meaningful — see docs/web/page-structure.md for what goes\n` +
+      `independently meaningful; see docs/web/page-structure.md for what goes\n` +
       `where, and prefer moving decision logic into a tested sibling module first.\n`,
   );
   process.exit(1);

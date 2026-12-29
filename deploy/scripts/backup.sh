@@ -662,7 +662,7 @@ on_restore_exit() {
   if [[ "$swapped" == true ]]; then
     write_state failed
     echo "FAILED after the database swap. The maintenance lock stays on." >&2
-    echo "Roll back with: backup.sh $environment undo   — or fix and run: backup.sh $environment unlock" >&2
+    echo "Roll back with: backup.sh $environment undo, or fix and run: backup.sh $environment unlock" >&2
   else
     psql_admin "DROP DATABASE IF EXISTS \"${postgres_db}_incoming\" WITH (FORCE); ALTER DATABASE \"$postgres_db\" WITH ALLOW_CONNECTIONS true;" >/dev/null 2>&1 || true
     compose up --detach --no-build --pull never worker >/dev/null 2>&1 || true

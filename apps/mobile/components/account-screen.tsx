@@ -217,7 +217,7 @@ function Account() {
   function confirmSignOut() {
     // Staff still able to scan offline (using a cached profile) could lock
     // themselves out entirely by signing out with no server reachable to
-    // re-authenticate against — warn them before that happens.
+    // re-authenticate against; warn them before that happens.
     const capabilities = me?.capabilities ?? [];
     const isStaff =
       capabilities.includes("*") ||

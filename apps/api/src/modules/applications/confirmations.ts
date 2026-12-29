@@ -129,7 +129,7 @@ async function doConfirm(
   }
   if (await confirmationTokenExpired(client, resp)) {
     throw new ConflictError(
-      "Your confirmation window has expired — ask the organization to resend",
+      "Your confirmation window has expired. Ask the organization to resend",
       {
         code: "confirmation_expired",
         expired: true,

@@ -1485,7 +1485,6 @@ export const CONTEXTUAL_SAVE_BAR_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleSaveBarDirty",
-      why: "dsRuleSaveBarDirtyWhy",
       do: { text: "dsDocSaveBarDo1", demo: <StillSaveBar /> },
       dont: { text: "dsDocSaveBarDont1", demo: <StillSaveBar edited={false} /> },
     },
@@ -1652,7 +1651,6 @@ export const ANNOTATED_SECTION_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleAnnotatedGroup",
-      why: "dsRuleAnnotatedGroupWhy",
       do: { text: "dsDocAnnotatedDo1", demo: <GroupedSettings /> },
       dont: { text: "dsDocAnnotatedDont1", demo: <GroupedSettings split /> },
     },
@@ -1741,7 +1739,6 @@ export const ACTION_GROUP_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleActionsTogether",
-      why: "dsRuleActionsTogetherWhy",
       do: { text: "dsDocActionGroupDo1", demo: <ActionGroupDemo /> },
       dont: { text: "dsDocActionGroupDont1", demo: <ActionGroupDemo loose /> },
     },

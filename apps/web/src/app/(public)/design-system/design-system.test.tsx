@@ -48,6 +48,7 @@ const { COMPONENT_DOCS, relatedOf, viewOf } = await import("./doc-views");
 const { controlOf } = await import("./doc-kit");
 const { PATTERNS } = await import("./pattern-pages");
 const { ART_GROUPS } = await import("./foundation-pages");
+const { EMILIA_DRAWINGS } = await import("@hackos/shared/mascot-art");
 const { EMPTY_ART_KINDS } = await import("@/components/common/empty-art");
 
 // H72
@@ -108,6 +109,22 @@ describe("design-system reference", () => {
   it("says when each illustration goes, once", () => {
     const grouped = ART_GROUPS.flatMap(({ kinds }) => kinds);
     expect([...grouped].sort()).toEqual([...EMPTY_ART_KINDS].sort());
+  });
+
+  it("shows every drawing once, under its own name", async () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    await act(async () => root.render(viewOf("illustrations")?.body));
+    const shown = [...host.querySelectorAll("[data-art]")].map((art) =>
+      art.getAttribute("data-art"),
+    );
+    expect(shown.sort()).toEqual(Object.keys(EMILIA_DRAWINGS).sort());
+    expect(new Set(Object.values(EMILIA_DRAWINGS)).size).toBe(shown.length);
+    const broken = [...host.querySelectorAll('a[href^="#art-"]')].filter(
+      (link) => !host.querySelector(link.getAttribute("href") ?? ""),
+    );
+    expect(broken).toEqual([]);
+    await act(async () => root.unmount());
   });
 
   it("keeps no copy that no page shows", () => {

@@ -109,7 +109,7 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Search announcement recipient candidates",
         description:
-          "Case- and accent-insensitive account name and email search for an ANNOUNCEMENTS_MANAGE holder picking specific recipients — deliberately not gated by the broader USERS_READ.",
+          "Case- and accent-insensitive account name and email search for an ANNOUNCEMENTS_MANAGE holder picking specific recipients, deliberately not gated by the broader USERS_READ.",
         querystring: announcementRecipientCandidatesQuerySchema,
       },
     },
@@ -145,7 +145,7 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Auto-translate announcement content (released apps)",
         description:
-          "Kept for released app versions; current clients use `/api/translations/suggest`. Machine-translates a title+body from sourceLanguage into each of targetLanguages via the configured provider. Returns 503 when no provider is configured — always optional, manual translation entry keeps working either way.",
+          "Kept for released app versions; current clients use `/api/translations/suggest`. Machine-translates a title+body from sourceLanguage into each of targetLanguages via the configured provider. Returns 503 when no provider is configured; always optional, manual translation entry keeps working either way.",
         body: announcementTranslateBodySchema,
       },
     },
@@ -187,7 +187,7 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Create announcement",
         description:
-          "Creates an auditable announcement with one or more optional complete es/gl/en translations, a screen placement, and delivery settings. At least one complete language is enough; when the others are blank, that language becomes the canonical fallback for recipients. notifyUsers fans out through the chosen channels (candidates only — each still filtered by the recipient's own H51 preferences), addressed to everyone (default), current holders of selected roles optionally narrowed to one or more food intolerances, or an explicit recipient list — role/dietary targeting and an explicit recipient list are mutually exclusive, and a screen-placed announcement can't target specific recipients. A notify-only announcement (screenPlacement 'none') fires once at publishAt and can't have an expiresAt; screen-placed announcements keep the publishAt/expiresAt visibility window unchanged.",
+          "Creates an auditable announcement with one or more optional complete es/gl/en translations, a screen placement, and delivery settings. At least one complete language is enough; when the others are blank, that language becomes the canonical fallback for recipients. notifyUsers fans out through the chosen channels (candidates only; each still filtered by the recipient's own H51 preferences), addressed to everyone (default), current holders of selected roles optionally narrowed to one or more food intolerances, or an explicit recipient list; role/dietary targeting and an explicit recipient list are mutually exclusive, and a screen-placed announcement can't target specific recipients. A notify-only announcement (screenPlacement 'none') fires once at publishAt and can't have an expiresAt; screen-placed announcements keep the publishAt/expiresAt visibility window unchanged.",
         body: announcementBodySchema,
       },
     },

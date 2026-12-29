@@ -14,7 +14,7 @@ module.exports = {
   },
   apps: {
     // APP_VARIANT=development renames the app to "hackOS (Debug)" (app.config.ts),
-    // so prebuild emits hackOSDebug.xcworkspace / hackOSDebug.app — not hackOS.*.
+    // so prebuild emits hackOSDebug.xcworkspace / hackOSDebug.app, not hackOS.*.
     "ios.debug": {
       type: "ios.app",
       binaryPath: "apps/mobile/ios/build/Build/Products/Debug-iphonesimulator/hackOSDebug.app",

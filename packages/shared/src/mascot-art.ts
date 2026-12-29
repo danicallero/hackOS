@@ -401,52 +401,116 @@ ${shivering(SCALLOP, 26, 0.62)}${shivering(SHRIMP, 60, 0.62)}${shivering(CRAB, 9
 /** What the app cuts a drawing to: hats, trains and friends overhang the 120x90 canvas. */
 export const EMILIA_BOX = { x: -16, y: -20, width: 154, height: 118 } as const;
 
-/** One set for the web and the app: a situation is drawn the same in both. */
-export const EMILIA_ART = {
-  lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
-  unplugged: [UNPLUGGED, ROBOT_CONFUSED, RACK],
-  locked: [LOCKED],
-  key: [KEY],
-  search: [SEARCH, SEARCH_BINO],
-  inbox: [INBOX],
-  list: [LIST],
-  folder: [FOLDER],
-  clock: [CLOCK],
-  schedule: [CALENDAR],
-  envelope: [ENVELOPE],
-  megaphone: [MEGAPHONE],
-  contacts: [CONTACTS],
-  help: [HELP],
-  stand: [STAND],
-  meals: [MEALS],
-  scan: [SCAN],
-  build: [BUILD],
-  favourite: [FAVOURITE],
-  incognito: [INCOGNITO],
-  robot: [ROBOT],
-  robotConfused: [ROBOT_CONFUSED],
-  rack: [RACK],
-  noSignal: [NO_SIGNAL, ROUTER, EVIL_ROUTER, UNPLUGGED],
-  chart: [QUEUE_PRESENTING],
-  diploma: [DIPLOMA],
-  trophy: [TROPHY],
-  challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
-  hello: [HELLO],
-  party: [PARTY],
-  gift: [GIFT],
-  sad: [SAD],
-  goodbye: [GOODBYE],
-  done: [QUEUE_DONE],
-  ship: [SHIP],
-  blocks: [BLOCKS],
-  queue: [QUEUE],
-  queueWaiting: [QUEUE_WAITING],
-  queueGetReady: [QUEUE_GET_READY],
-  queueGoToDoor: [QUEUE_DOOR],
-  queueEnterNow: [QUEUE_ENTER],
-  queuePresenting: [QUEUE_PRESENTING],
-  queueDone: [QUEUE_DONE],
+/** Every drawing by what it shows. The situations below take their drawings from here. */
+export const EMILIA_DRAWINGS = {
+  lostMap: NOT_FOUND_MAP,
+  lostBox: NOT_FOUND_BOX,
+  binoculars: SEARCH_BINO,
+  router: ROUTER,
+  evilRouter: EVIL_ROUTER,
+  locked: LOCKED,
+  key: KEY,
+  inbox: INBOX,
+  list: LIST,
+  folder: FOLDER,
+  clock: CLOCK,
+  schedule: CALENDAR,
+  envelope: ENVELOPE,
+  megaphone: MEGAPHONE,
+  contacts: CONTACTS,
+  help: HELP,
+  stand: STAND,
+  meals: MEALS,
+  scan: SCAN,
+  build: BUILD,
+  favourite: FAVOURITE,
+  incognito: INCOGNITO,
+  robot: ROBOT,
+  robotConfused: ROBOT_CONFUSED,
+  rack: RACK,
+  chart: QUEUE_PRESENTING,
+  diploma: DIPLOMA,
+  trophy: TROPHY,
+  hello: HELLO,
+  party: PARTY,
+  gift: GIFT,
+  sad: SAD,
+  goodbye: GOODBYE,
+  done: QUEUE_DONE,
+  ship: SHIP,
+  blocks: BLOCKS,
+  queue: QUEUE,
+  queueWaiting: QUEUE_WAITING,
+  queueGetReady: QUEUE_GET_READY,
+  queueGoToDoor: QUEUE_DOOR,
+  queueEnterNow: QUEUE_ENTER,
+  lost: NOT_FOUND,
+  unplugged: UNPLUGGED,
+  search: SEARCH,
+  noSignal: NO_SIGNAL,
 };
+
+type EmiliaDrawing = keyof typeof EMILIA_DRAWINGS;
+
+/** The drawings each situation takes turns with. */
+export const EMILIA_ART_NAMES = {
+  lost: ["lost", "lostMap", "lostBox"],
+  unplugged: ["unplugged", "robotConfused", "rack"],
+  locked: ["locked"],
+  key: ["key"],
+  search: ["search", "binoculars"],
+  inbox: ["inbox"],
+  list: ["list"],
+  folder: ["folder"],
+  clock: ["clock"],
+  schedule: ["schedule"],
+  envelope: ["envelope"],
+  megaphone: ["megaphone"],
+  contacts: ["contacts"],
+  help: ["help"],
+  stand: ["stand"],
+  meals: ["meals"],
+  scan: ["scan"],
+  build: ["build"],
+  favourite: ["favourite"],
+  incognito: ["incognito"],
+  robot: ["robot"],
+  robotConfused: ["robotConfused"],
+  rack: ["rack"],
+  noSignal: ["noSignal", "router", "evilRouter", "unplugged"],
+  chart: ["chart"],
+  diploma: ["diploma"],
+  trophy: ["trophy"],
+  challenges: ["trophy", "lostMap", "search"],
+  hello: ["hello"],
+  party: ["party"],
+  gift: ["gift"],
+  sad: ["sad"],
+  goodbye: ["goodbye"],
+  done: ["done"],
+  ship: ["ship"],
+  blocks: ["blocks"],
+  queue: ["queue"],
+  queueWaiting: ["queueWaiting"],
+  queueGetReady: ["queueGetReady"],
+  queueGoToDoor: ["queueGoToDoor"],
+  queueEnterNow: ["queueEnterNow"],
+  queuePresenting: ["chart"],
+  queueDone: ["done"],
+} as const satisfies Record<string, readonly EmiliaDrawing[]>;
+
+export type MascotArtKind = keyof typeof EMILIA_ART_NAMES;
+
+function drawSituations<Kind extends string>(
+  situations: Record<Kind, readonly EmiliaDrawing[]>,
+): Record<Kind, readonly string[]> {
+  const art = {} as Record<Kind, readonly string[]>;
+  for (const kind in situations) art[kind] = situations[kind].map((name) => EMILIA_DRAWINGS[name]);
+  return art;
+}
+
+/** One set for the web and the app: a situation is drawn the same in both. */
+export const EMILIA_ART = drawSituations(EMILIA_ART_NAMES);
 
 /** The mascot in parts, so it can walk, look and blink. Soles rest on the box's bottom edge. */
 export const EMILIA_STANDING = {
@@ -536,8 +600,6 @@ export const SAMPLE_LOGOS = [
 
 /** The `lost` drawing where the mascot holds a map. */
 export const LOST_MAP_VARIANT = 1;
-
-export type MascotArtKind = keyof typeof EMILIA_ART;
 
 /** H38: what a team's turn looks like at each step. */
 export const QUEUE_ART: Record<QueueStep, MascotArtKind> = {

@@ -96,11 +96,11 @@ export const ALL_CAPABILITIES: Capability[] = Object.values(CAPABILITIES);
 
 /**
  * Short, factual, English-only description of what each capability grants
- * (H8). This is the raw catalog — no i18n machinery lives in
+ * (H8). This is the raw catalog; no i18n machinery lives in
  * `packages/shared`, so UI surfaces that show these to a user translate them
  * via their own locale files (e.g. `apps/web/src/app/(app)/permissions/helpers.ts`
  * maps each capability to a `capabilityDescription*` message key) rather than
- * rendering this English text directly. Keep entries terse — what the
+ * rendering this English text directly. Keep entries terse: what the
  * capability lets someone do, not a sentence with filler.
  */
 export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
