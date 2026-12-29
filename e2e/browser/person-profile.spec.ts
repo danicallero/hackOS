@@ -15,9 +15,8 @@ test("company representative profile and return navigation", async ({ page }, in
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/me/public-profile") return route.fallback();
     if (path === "/api/public/challenges") return route.fulfill({ json: { items: [] } });
-    if (path === "/api/me") return route.fulfill({ json: shellUser });
-    if (path === "/api/event")
-      return route.fulfill({ json: { name: "HackUDC", timezone: "Europe/Madrid" } });
+    if (path === "/api/me")
+      return route.fulfill({ json: { ...shellUser, eventTimezone: "Europe/Madrid" } });
     if (path === "/api/logo" || path === "/api/logo-dark")
       return route.fulfill({
         contentType: "image/svg+xml",
