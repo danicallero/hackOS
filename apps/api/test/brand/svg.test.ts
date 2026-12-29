@@ -69,6 +69,19 @@ describe("cleaning an SVG (#2138)", () => {
     expect(cleaned(body)).toBe("reaches_out");
   });
 
+  it.each(["url( #a )", "url('#a b')", "URL(#a)"])("keeps the reference %s", (reference) => {
+    expect(inside(`<g fill="${reference}"></g>`)).toBe(`<g fill="${reference}"></g>`);
+  });
+
+  it.each([
+    ["spaces", `url(#${" ".repeat(200_000)}`],
+    ["references", "url(#".repeat(40_000)],
+  ])("refuses an unclosed reference with many %s without stalling", (_name, value) => {
+    const start = performance.now();
+    expect(cleaned(`<g fill="${value}"/>`)).toBe("reaches_out");
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
   it("keeps only the text of a style", () => {
     expect(inside("<style>a{}<style>b{}</style><g/>c{}</style>")).toBe("<style>a{}c{}</style>");
   });

@@ -58,7 +58,7 @@ export function brandSlotName({ key, group, name }: BrandPlace, t: Translate): s
   }
   const own = NAMES[key];
   if (own) return t(own);
-  const [, stem = "", number = ""] = /^(.*?)(\d+)$/.exec(key) ?? [];
+  const [, stem = "", number = ""] = /^(\D*)(\d+)$/.exec(key) ?? [];
   const numbered = NUMBERED[stem];
   return numbered ? t(numbered, { number }) : name;
 }

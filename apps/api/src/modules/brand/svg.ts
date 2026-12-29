@@ -16,7 +16,7 @@ const ELEMENTS = new Set([
   ...["feTile", "feTurbulence"],
 ]);
 
-const OWN_REFERENCE = /url\(\s*(["']?)#[^"')]*\1\s*\)/gi;
+const OWN_REFERENCE = /url\(\s*(?:#[^\s"'()]*|"#[^"')]*"|'#[^"')]*')\s*\)/gi;
 /** A backslash can spell any of the others. */
 const REACHES_OUT = /url\s*\(|@import|image-set|image\s*\(|src\s*\(|expression|javascript:|\\/i;
 const EMBEDDED_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+$/;
@@ -58,7 +58,8 @@ function viewBoxOf(attributes: Record<string, SaxesAttributeNS>): number[] | nul
   const read = (name: string) => attributes[name]?.value.trim() ?? "";
   const lengths = ["width", "height"].map((name) => /^([\d.]+)(px)?$/.exec(read(name))?.[1]);
   const box = read("viewBox") ? read("viewBox").split(/[\s,]+/) : ["0", "0", ...lengths];
-  const [left = NaN, top = NaN, width = NaN, height = NaN] = box.map(Number);
+  const [left = Number.NaN, top = Number.NaN, width = Number.NaN, height = Number.NaN] =
+    box.map(Number);
   const isDrawable = box.length === 4 && [left, top, width, height].every(Number.isFinite);
   return isDrawable && width > 0 && height > 0 ? [left, top, width, height] : null;
 }
