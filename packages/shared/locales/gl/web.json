@@ -1551,6 +1551,7 @@
   "campaignPiecePreviewIncomplete": "Completa os datos obrigatorios para ver a peza.",
   "campaignBrandMissing": "A marca desta edición non ten: {names}.",
   "campaignCompanyLogo": "Sube en Empresas o logo de: {names}.",
+  "campaignCompanyLogoUnreadable": "Non se pode ler o logo de: {names}. Súbeo en PNG, ou en SVG cos textos convertidos a trazados.",
   "campaignCompanyLimit": "Caben {limit} logos como máximo.",
   "campaignPiecePreviewUnavailable": "O xerador non está dispoñible agora mesmo.",
   "campaignPiecePreviewUpdating": "Actualizando…",

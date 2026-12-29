@@ -31,7 +31,7 @@ import {
 import { readBrandColors } from "../brand/colors.js";
 import { readBrandFonts } from "../brand/files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
-import { companiesOf } from "./companies.js";
+import { companiesOf, readCompanyLogos } from "./companies.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
 import { assertBrandComplete } from "./render-brand.js";
@@ -143,7 +143,7 @@ async function assertWithinLimit(
 }
 
 async function withCompanies(
-  client: PoolClient,
+  client: Queryable,
   { template, content }: CampaignPieceVersion,
   files: readonly FileKey[],
 ): Promise<WantedFile[]> {
@@ -154,6 +154,23 @@ async function withCompanies(
     wanted.push({ ...file, companies: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
   }
   return wanted;
+}
+
+/** Before the campaign is locked, because it reads the files from storage (#2207). */
+async function assertLogosReadable(
+  actorId: number,
+  { id: campaignId, pieceId, number }: PieceVersionParams,
+  files: readonly FileKey[],
+): Promise<void> {
+  await getCampaign(actorId, campaignId);
+  await findPiece(pool, campaignId, pieceId);
+  const { template, content } = await findVersion(pool, pieceId, number);
+  templateOfVersion(template);
+  for (const { language, format } of files) {
+    const piece = { templateId: template.id, format };
+    const companies = await companiesOf(pool, piece, content[language] ?? {});
+    await readCompanyLogos(template.id, companies ?? []);
+  }
 }
 
 /**
@@ -253,6 +270,7 @@ export async function requestRenders(
   const files: FileKey[] = languages.flatMap((language) =>
     formats.flatMap((format) => outputs.map((output) => ({ language, format, output }))),
   );
+  await assertLogosReadable(actorId, { id: campaignId, pieceId, number }, files);
   const { items, added } = await withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
     await assertEditionOpen(client);
