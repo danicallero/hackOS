@@ -13,6 +13,7 @@ import { hidesPlace, type Places, readPlaces } from "./places.js";
 import { queuePositionsSql } from "./positions.js";
 import { FURTHEST_ENTRY_SQL, queueTeamStatusesSql } from "./progress.js";
 import { RESTING_TEAMS_SQL } from "./rest.js";
+import { revealedToTeamSql } from "./revealed.js";
 import { ROOM_COLUMNS_SQL } from "./room-columns.js";
 import { roomTextsOf } from "./room-texts.js";
 import type { QueueEntryRow } from "./types.js";
@@ -662,6 +663,7 @@ async function publicRoomHosts(roomIds: number[]) {
     room_id: number;
     enterprise_name: string | null;
     challenges: string[];
+    has_hidden: boolean;
   }>(
     `SELECT rm.id AS room_id, e.name AS enterprise_name,
             ARRAY(SELECT c.title
@@ -669,7 +671,12 @@ async function publicRoomHosts(roomIds: number[]) {
                     JOIN challenges c ON c.id = qgc.challenge_id
                    WHERE qgc.queue_group_id = rm.queue_group_id
                      AND c.visibility = 'visible' AND c.is_test_account = false
-                   ORDER BY c.id) AS challenges
+                   ORDER BY c.id) AS challenges,
+            EXISTS (SELECT 1
+                      FROM queue_group_challenges qgc
+                      JOIN challenges c ON c.id = qgc.challenge_id
+                     WHERE qgc.queue_group_id = rm.queue_group_id
+                       AND c.visibility <> 'visible') AS has_hidden
        FROM rooms rm
        LEFT JOIN enterprises e ON e.id = rm.enterprise_id AND e.visibility = 'visible'
       WHERE rm.id = ANY($1::int[])`,
@@ -678,7 +685,10 @@ async function publicRoomHosts(roomIds: number[]) {
   return new Map(
     rows.map((row) => [
       Number(row.room_id),
-      { enterprise_name: row.enterprise_name, challenges: row.challenges },
+      {
+        host: { enterprise_name: row.enterprise_name, challenges: row.challenges },
+        hasHidden: row.has_hidden,
+      },
     ]),
   );
 }
@@ -723,6 +733,11 @@ export async function publicRoomViews() {
   const idle = (view: (typeof views)[number]) =>
     hides(view) && !view.active && view.called.length === 0;
   const hosts = await publicRoomHosts(realRoomIds);
+  /** H45: the queue takes its name from its challenges, so it is only told once all are public. */
+  const queueTitle = (view: (typeof views)[number]) => {
+    const known = hosts.get(Number(view.room.id));
+    return known?.hasHidden ? known.host.challenges.join(", ") : view.challenge?.title;
+  };
   return views.map((view) => ({
     room: {
       id: view.room.id,
@@ -731,13 +746,13 @@ export async function publicRoomViews() {
     state: { is_paused: view.state?.is_paused ?? true },
     /** Judging has not reached this room: the wall shows where it is and who sits there. */
     idle: idle(view),
-    host: hosts.get(Number(view.room.id)) ?? null,
+    host: hosts.get(Number(view.room.id))?.host ?? null,
     challenge:
-      view.challenge && !idle(view)
+      view.challenge && queueTitle(view) && !idle(view)
         ? {
             id: view.challenge.id,
-            title: view.challenge.title,
-            enterprise_name: view.challenge.enterprise_name,
+            title: queueTitle(view),
+            enterprise_name: hosts.get(Number(view.room.id))?.host.enterprise_name ?? null,
             // H46: the TV clusters rooms by queue group.
             queue_group_id: view.challenge.queue_group_id,
           }
@@ -860,6 +875,7 @@ const hasMyQueueItemsSql = (userRef: string) => `${participantQueueScopeSql(user
         WHERE qe.status NOT IN ('cancelled', 'disqualified')
           AND r.is_test_account = v.is_test_account
           AND c.is_test_account = v.is_test_account
+          AND ${revealedToTeamSql("c", "qe")}
      ) AS exists`;
 
 /** H55 */
@@ -897,6 +913,7 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
         WHERE qe.status NOT IN ('cancelled', 'disqualified')
           AND repo.is_test_account = v.is_test_account
           AND challenge.is_test_account = v.is_test_account
+          AND ${revealedToTeamSql("challenge", "qe")}
         ORDER BY qe.repo_id, qgc.queue_group_id,
                  CASE qe.status
                    WHEN 'presenting' THEN 0 WHEN 'in_room' THEN 1 WHEN 'called' THEN 2
@@ -907,7 +924,14 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
      ), resting AS (
        ${RESTING_TEAMS_SQL}
      )
-     SELECT qe.*, ${QUEUE_GROUP_LABEL_SQL} AS challenge_title, r.name AS repo_name,
+     SELECT qe.*, r.name AS repo_name,
+            -- H45: a shared queue is named after its challenges, so a hidden one keeps its name back.
+            CASE WHEN EXISTS (
+              SELECT 1 FROM queue_group_challenges sibling
+                JOIN challenges secret ON secret.id = sibling.challenge_id
+               WHERE sibling.queue_group_id = mine.queue_key
+                 AND secret.visibility <> 'visible' AND NOT secret.is_test_account
+            ) THEN c.title ELSE ${QUEUE_GROUP_LABEL_SQL} END AS challenge_title,
             ar.id AS called_room_id, ar.name AS called_room_name, ar.location AS called_room_location,
             ar.name_i18n AS called_room_name_i18n, ar.location_i18n AS called_room_location_i18n,
             p.position AS queue_position, p.call_rank, rest.rest_ends_at,

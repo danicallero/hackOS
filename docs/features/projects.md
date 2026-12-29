@@ -76,6 +76,9 @@ when submitting.
   event. The limit is 10 invitations for each inviter every 10 minutes, and one a minute for each recipient.
 - Accepting locks the project and checks the maximum size of the team.
 - Mandatory challenges are added automatically and cannot be withdrawn (H17).
+- A team does not see its hidden challenges, mandatory ones included, until they are revealed or it is told to come
+  to present (H45). `revealedToTeamSql` (`queue/revealed.ts`) is the rule for projects, queues and the data export.
+  Staff see all of them, and companies those they judge.
 - Creating a project needs access to the event and an open window. `canCreate` in `GET /api/me/projects` says so,
   and clients only give a reason when the public dates prove it (`projectCreationHold`).
 - Staff create projects for other people and are never added to the team. They may leave answers empty.

@@ -321,7 +321,7 @@ describe("GitHub webhook and ranking", () => {
 });
 
 describe("challenge ranking on the TV board", () => {
-  it("counts a multi-challenge project in each challenge and skips mandatory ones (H18)", async () => {
+  it("counts a multi-challenge project in each challenge and skips mandatory and hidden ones (H18, H45)", async () => {
     const server = await getApp();
     await pool.query(
       `UPDATE editions
@@ -338,19 +338,21 @@ describe("challenge ranking on the TV board", () => {
       enterprises[0].id,
       ownerId,
     ]);
-    const challenge = async (title: string, mandatory: boolean) =>
+    const challenge = async (title: string, mandatory: boolean, visibility = "visible") =>
       (
         await pool.query(
-          `INSERT INTO challenges (enterprise_id, title, mandatory) VALUES ($1, $2, $3) RETURNING id`,
-          [enterprises[0].id, title, mandatory],
+          `INSERT INTO challenges (enterprise_id, title, mandatory, visibility)
+           VALUES ($1, $2, $3, $4) RETURNING id`,
+          [enterprises[0].id, title, mandatory, visibility],
         )
       ).rows[0].id as number;
     const sponsorA = await challenge("Sponsor A", false);
     const sponsorB = await challenge("Sponsor B", false);
     const everyone = await challenge("Everyone", true);
+    const secret = await challenge("Unrevealed", false, "hidden");
     const repo = await project("Multi");
     await link(repo, 300);
-    for (const id of [sponsorA, sponsorB, everyone])
+    for (const id of [sponsorA, sponsorB, everyone, secret])
       await pool.query(`INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2)`, [
         repo,
         id,

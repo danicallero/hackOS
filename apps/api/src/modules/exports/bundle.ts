@@ -2,6 +2,7 @@ import { pool, type Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, getEffectiveCapabilities } from "../../lib/capabilities.js";
 import { photoContentType } from "../../lib/profile-files.js";
 import { NotFoundError } from "../../runtime/errors.js";
+import { revealedToTeamSql } from "../queue/revealed.js";
 
 /**
  * H54: rows the subject touched only AS STAFF on someone else's data are deliberately excluded.
@@ -67,7 +68,8 @@ export async function buildExportBundle(
 
   const judgingParticipation = (
     await db.query(
-      `SELECT qe.id AS queue_entry_id, qe.challenge_id, c.title AS challenge_title,
+      `SELECT qe.id AS queue_entry_id, qe.challenge_id,
+              CASE WHEN ${revealedToTeamSql("c", "qe")} THEN c.title END AS challenge_title,
               r.id AS repo_id, r.name AS repo_name, qe.status, qe.completed_at,
               ar.scores, ar.notes AS review_notes, ar.status AS review_status
          FROM submissions s

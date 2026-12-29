@@ -8,6 +8,7 @@ export async function createChallenge(
     title: string;
     judgingPanelCriteria: unknown;
     eventKey: string;
+    visibility: "visible" | "hidden";
   }> = {},
 ): Promise<number> {
   const ownerId = await createUser();
@@ -21,12 +22,13 @@ export async function createChallenge(
     ownerId,
   ]);
   const { rows } = await pool.query(
-    `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria)
-     VALUES ($1, $2, $3) RETURNING id`,
+    `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria, visibility)
+     VALUES ($1, $2, $3, $4) RETURNING id`,
     [
       enterprise.rows[0].id,
       overrides.title ?? `Challenge ${crypto.randomUUID().slice(0, 8)}`,
       overrides.judgingPanelCriteria ? JSON.stringify(overrides.judgingPanelCriteria) : null,
+      overrides.visibility ?? "visible",
     ],
   );
   return rows[0].id;
@@ -50,8 +52,8 @@ export async function createEnterpriseChallenges(
   const challengeIds: number[] = [];
   for (let i = 0; i < count; i++) {
     const { rows } = await pool.query(
-      `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria)
-       VALUES ($1, $2, $3) RETURNING id`,
+      `INSERT INTO challenges (enterprise_id, title, judging_panel_criteria, visibility)
+       VALUES ($1, $2, $3, 'visible') RETURNING id`,
       [
         enterpriseId,
         `Challenge ${i + 1} ${crypto.randomUUID().slice(0, 8)}`,

@@ -24,6 +24,7 @@ import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/se
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
 import { hidesPlace, readPlaces } from "../queue/places.js";
 import { queuePositionsSql } from "../queue/positions.js";
+import { revealedToTeamSql } from "../queue/revealed.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
 import { readJudgingWishes } from "./judging-wish.js";
 import {
@@ -373,10 +374,12 @@ export async function nativeProjects(
 ) {
   if (!ids.length) return [];
   let inspectable = new Set<number>();
+  let judged = new Set<number>();
   if (userId !== null) {
     try {
       const scope = await repositoryAccessForUser(userId);
       inspectable = new Set(scope.fullAccess ? ids : await repositoryIdsForScope(scope));
+      judged = new Set(scope.challengeIds);
       if (scope.fullAccess && !gallery) staff = true;
     } catch (error) {
       if (!(error instanceof ForbiddenError)) throw error;
@@ -395,7 +398,7 @@ export async function nativeProjects(
         [ids],
       ),
       pool.query(
-        `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,c.is_test_account AS synthetic,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
+        `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,${revealedToTeamSql("c", "qe")} AS revealed,qe.status,c.is_test_account AS synthetic,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
         [ids],
       ),
       pool.query(
@@ -425,8 +428,11 @@ export async function nativeProjects(
     const member = ownMember || staff;
     const privateView = member && !gallery;
     const ownChallenges = challenges.rows
-      .filter((challenge) => challenge.repo_id === id)
-      .map(({ synthetic, ...challenge }) =>
+      .filter(
+        (challenge) =>
+          challenge.repo_id === id && (staff || challenge.revealed || judged.has(challenge.id)),
+      )
+      .map(({ synthetic, revealed: _revealed, ...challenge }) =>
         !staff &&
         !inspectable.has(id) &&
         hidesPlace(places, { status: challenge.status, eventKey, synthetic })

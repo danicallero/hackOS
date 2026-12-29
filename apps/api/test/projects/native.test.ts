@@ -89,6 +89,27 @@ describe("Native creation and correction (H19-H21)", () => {
     expect(r.statusCode).toBe(404);
     expect((await pool.query(`SELECT count(*)::int AS n FROM repos`)).rows[0].n).toBe(0);
   });
+  it("keeps a hidden mandatory challenge from the team until it is revealed (H45)", async () => {
+    await pool.query(
+      `UPDATE challenges SET visibility='hidden', mandatory=true, title='Unrevealed' WHERE id=$1`,
+      [challengeId],
+    );
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/me/projects",
+      headers: asUser(participant),
+      payload: { name: "Draft" },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const { id } = created.json();
+    const read = async (url: string, userId: number) =>
+      (await app.inject({ method: "GET", url, headers: asUser(userId) })).body;
+    for (const url of ["/api/me/projects", `/api/me/projects/${id}`])
+      expect(await read(url, participant)).not.toContain("Unrevealed");
+    expect(await read(`/api/repos/${id}`, staff)).toContain("Unrevealed");
+    await pool.query(`UPDATE challenges SET visibility='visible' WHERE id=$1`, [challengeId]);
+    expect(await read(`/api/me/projects/${id}`, participant)).toContain("Unrevealed");
+  });
   it("staff creation writes roster, intent and one queue history per challenge atomically", async () => {
     const create = () =>
       app.inject({

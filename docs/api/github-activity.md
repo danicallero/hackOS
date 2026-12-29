@@ -60,6 +60,6 @@ hacking counts, or during the event if that has no hours.
 - **Names.** The public ranking uses the name of whoever shares their public profile, with the surname only
   if they show it, and otherwise the GitHub username. A hidden surname never travels in the answer, and
   there are no photos. A change takes up to 30 seconds to reach the screens.
-- A project in several challenges counts in each one. Mandatory challenges are left out.
+- A project in several challenges counts in each one. Mandatory and hidden challenges (H45) are left out.
 - Test projects never appear.
 - Lines are not counted, and empty or massive commits are not detected.
