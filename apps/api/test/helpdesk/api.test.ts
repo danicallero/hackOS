@@ -302,8 +302,8 @@ describe("H61 helper profile", () => {
     expect(rows[0]).toMatchObject({
       actor_id: staff,
       source: "admin",
-      before: { intervals: 1 },
-      after: { intervals: 1 },
+      before: intervals(5 * 60_000),
+      after: intervals(15 * 60_000),
       changed_fields: ["intervals"],
     });
     expect(rows[0].last_edited_at).not.toBeNull();

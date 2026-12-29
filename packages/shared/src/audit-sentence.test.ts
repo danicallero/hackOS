@@ -24,6 +24,7 @@ const reader = (language: string, names: AuditNames = {}): AuditReader => ({
   words: LANGUAGES[language]!,
   names,
   date: (iso) => iso.slice(11, 16),
+  period: (startsAt, endsAt) => `${startsAt.slice(11, 16)}–${endsAt.slice(11, 16)}`,
   number: String,
   list: (items) => joinNames(language, items),
   capability: () => "Leer el registro",
@@ -330,6 +331,144 @@ describe("audit sentences (H53)", () => {
       auditSentenceText(auditSentence(row, reader("es", names), people.slice(0, count)));
     expect(text(2)).toBe("Ana López añadió a Pau y Marta al rol");
     expect(text(4)).toBe("Ana López añadió a Pau, Marta y 2 más al rol");
+  });
+});
+
+describe("sentences that say what was done (H53)", () => {
+  const discord = (action: string, side: object) =>
+    say(
+      { entity_type: "user", entity_id: "7", action, ...side, changed_fields: ["discordRole"] },
+      {
+        "user:7": { name: "Pau" },
+      },
+    );
+
+  it("names the Discord role, and says less when an old entry hid it", () => {
+    expect(discord("discord_role_given", { after: { discordRole: "Mentor" } })).toBe(
+      "Pau recibió el rol Mentor en Discord",
+    );
+    expect(discord("discord_role_taken", { before: { discordRole: "Mentor" } })).toBe(
+      "Pau perdió el rol Mentor en Discord",
+    );
+    expect(discord("discord_role_given", { after: { discordRole: "[private]" } })).toBe(
+      "Pau recibió un rol en Discord",
+    );
+  });
+
+  it("says which Discord roles were paired, also in the entries that kept them as a text", () => {
+    const row = { entity_type: "discord_settings", entity_id: "server", action: "updated" };
+    const pair = (name: string) => ({ hackosRole: name, discordRole: `${name}s` });
+    const settings = "Ana López cambió los ajustes de Discord: roles de hackOS y de Discord";
+    const change = (before: unknown, after: unknown) =>
+      say({ ...row, before: { discordRolePairs: before }, after: { discordRolePairs: after } });
+    expect(change([pair("Mentor")], [pair("Hacker")])).toBe(
+      `${settings}, añadió Hacker → Hackers, quitó Mentor → Mentors`,
+    );
+    expect(change("Mentor: Mentors", "Mentor: Mentors, Hacker: Hackers")).toBe(
+      `${settings}, añadió Hacker → Hackers`,
+    );
+    expect(change(null, "Mentor: Mentors")).toBe(`${settings}, añadió Mentor → Mentors`);
+    expect(change([], ["Mentor", "Hacker", "Sponsor", "Staff"].map(pair))).toBe(
+      `${settings}, añadió Mentor → Mentors, Hacker → Hackers y 2 más`,
+    );
+  });
+
+  it("says which hours changed without naming them twice", () => {
+    const day = (from: string, to: string) => ({
+      startsAt: `2026-03-01T${from}:00.000Z`,
+      endsAt: `2026-03-01T${to}:00.000Z`,
+    });
+    const desk = { entity_type: "helpdesk_schedule", entity_id: "1", action: "replaced" };
+    const hours = {
+      before: { windows: [day("10:00", "14:00")], eventAccessOnly: false, configured: true },
+      after: { windows: [day("10:00", "18:00")], eventAccessOnly: false, configured: true },
+      changed_fields: ["windows"],
+    };
+    expect(say({ ...desk, ...hours })).toBe(
+      "Ana López cambió el horario de ayuda: añadió 10:00–18:00, quitó 10:00–14:00",
+    );
+    expect(say({ ...desk, ...hours }, {}, "en")).toBe(
+      "Ana López changed the help desk hours: added 10:00–18:00, removed 10:00–14:00",
+    );
+    const both = { ...hours, after: { ...hours.after, eventAccessOnly: true } };
+    expect(say({ ...desk, ...both }, {}, "en")).toMatch(
+      /hours: added 10:00–18:00, removed 10:00–14:00; \S/,
+    );
+    const helper = {
+      entity_type: "helper_profile",
+      entity_id: "7",
+      action: "availability_updated",
+    };
+    const names = { "user:7": { name: "Pau" } };
+    const old = { ...helper, changed_fields: ["intervals"], before: { intervals: 1 } };
+    for (const intervals of [1, 2])
+      expect(say({ ...old, after: { intervals } }, names)).toBe(
+        "Ana López cambió cuándo puede ayudar Pau",
+      );
+  });
+
+  it("names the roles that came with a place", () => {
+    const row = {
+      entity_type: "application_response",
+      action: "confirmed",
+      subject_user_id: 1,
+      about: { application: { kind: "application", id: "3" } as const },
+      before: { status: "accepted" },
+      after: { status: "confirmed", grantedRoleIds: [5, 6] },
+    };
+    const names = {
+      "application:3": { name: "Mentor" },
+      "role:5": { name: "Mentor" },
+      "role:6": { name: "Staff" },
+    };
+    expect(say(row, names)).toBe(
+      "Ana López confirmó su plaza en Mentor: roles que recibió, Mentor y Staff",
+    );
+  });
+
+  it("gives the number of the batch that was finished, deleted or chosen", () => {
+    const names = { "application:2": { name: "Mentor" } };
+    const wave = (action: string) =>
+      say(
+        {
+          entity_type: "application",
+          action,
+          before: { active_decision_wave: 2 },
+          after: { active_decision_wave: 3 },
+        },
+        names,
+        "en",
+      );
+    expect(wave("decision_wave_completed")).toBe(
+      "Ana López finished batch 2 of decisions for Mentor",
+    );
+    expect(wave("decision_wave_deleted")).toBe("Ana López deleted batch 2 of decisions for Mentor");
+    expect(wave("decision_wave_created")).toBe("Ana López created batch 3 of decisions for Mentor");
+  });
+
+  it("never follows a creation with the private fields it holds", () => {
+    const hidden = { name: "[private]", discordRole: "[private]", eventKey: "[private]" };
+    const said = PAIRS.filter(
+      ([, action]) => !/(?:^|[._])(?:update|updated|profile_update)$/.test(action),
+    )
+      .map(([entity_type, action]) =>
+        say({ entity_type, action, after: hidden, changed_fields: Object.keys(hidden) }),
+      )
+      .filter((text) => text.includes("privado"));
+    expect(said).toEqual([]);
+  });
+
+  it.each(Object.keys(LANGUAGES))("never repeats the name of a field in %s", (language) => {
+    const label = LANGUAGES[language]!.fields.scannable.toLowerCase();
+    const row = {
+      entity_type: "enterprise",
+      action: "stand.scannable_changed",
+      before: { scannable: false },
+      after: { scannable: true },
+    };
+    const text = say(row, {}, language).toLowerCase();
+    expect(text.split(label)).toHaveLength(2);
+    expect(text).toMatch(/: \S+ .+/);
   });
 });
 
