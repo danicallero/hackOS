@@ -1,5 +1,10 @@
 "use client";
 
+import type { OnboardingStep } from "@hackos/shared/onboarding";
+import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
+import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
+import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
@@ -14,8 +19,15 @@ import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
-import { useLocale } from "@/lib/i18n";
-import { forPerson, hasPendingOnboarding, ONBOARDING_PATH, readOnboarding } from "@/lib/onboarding";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import {
+  forPerson,
+  hasPendingOnboarding,
+  ONBOARDING_PATH,
+  type OnboardingState,
+  openSteps,
+  readOnboarding,
+} from "@/lib/onboarding";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import { isConfirmExpiredError, useTokenAction } from "../lib";
@@ -34,6 +46,14 @@ interface ConfirmResult {
 
 const TOKEN_KEY = "confirmation-link-token";
 const INTENT_KEY = "confirmation-link-intent";
+
+/** H15: what the person gets from each step, in the order that matters to them. */
+const REASONS: { step: OnboardingStep; text: MessageKey; icon: typeof UsersIcon }[] = [
+  { step: "networking", text: "confirmReasonProfile", icon: UsersIcon },
+  { step: "dietary", text: "confirmReasonFood", icon: ForkKnifeIcon },
+  { step: "rsvp", text: "confirmReasonActivities", icon: CalendarCheckIcon },
+  { step: "share", text: "confirmReasonShare", icon: ShareNetworkIcon },
+];
 
 type SessionNotice = "none" | "other_account";
 
@@ -77,6 +97,7 @@ function ConfirmInner() {
   const [checkError, setCheckError] = useState<unknown>(null);
   const [unavailable, setUnavailable] = useState<"declined" | "expired" | null>(null);
   const [confirmableToken, setConfirmableToken] = useState<string | null>(null);
+  const [journey, setJourney] = useState<OnboardingState | "loading" | null>("loading");
   const userId = me?.id;
   const profileLocked = me?.profileLocked ?? false;
   const dietaryLocked = me?.dietaryLocked ?? false;
@@ -148,6 +169,28 @@ function ConfirmInner() {
       }
     })();
   }, [state, sessionStatus, me, result, refresh]);
+
+  // H15: another account's steps would not be the holder's, so then nothing is read.
+  const holderId = state === "done" ? result?.user_id : undefined;
+  useEffect(() => {
+    if (holderId === undefined) return;
+    if (userId !== holderId) {
+      setJourney(null);
+      return;
+    }
+    const controller = new AbortController();
+    readOnboarding(controller.signal)
+      .then((read) => {
+        if (!controller.signal.aborted)
+          setJourney(forPerson(read, { profileLocked, dietaryLocked }));
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted) return;
+        console.warn("[confirm] onboarding not read", cause);
+        setJourney(null);
+      });
+    return () => controller.abort();
+  }, [holderId, userId, profileLocked, dietaryLocked]);
 
   const goToApp = useCallback(async () => {
     setNavigating(true);
@@ -266,7 +309,12 @@ function ConfirmInner() {
     );
   }
 
+  if (journey === "loading") return <ConfirmLoadingCard />;
+
   const alreadyDone = result?.already_confirmed;
+  const open = new Set(openSteps(journey).map(({ step }) => step));
+  const reasons = REASONS.filter(({ step }) => open.has(step));
+  const journeyLeft = journey === null || open.size > 0;
   const holderName = result?.holder_name || result?.masked_email;
   const confirmation = (
     <AuthCard
@@ -290,6 +338,33 @@ function ConfirmInner() {
         </Alert>
       )}
       {sessionError && <ContextualError message={t("confirmSignOutFailed")} />}
+      {journeyLeft && (
+        <section className="grid items-center gap-(--space-within-section) border-b pb-6 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="space-y-4">
+            <h2 className="type-section-title text-balance">{t("onboardingIntroTitle")}</h2>
+            {reasons.length > 0 && (
+              <ul className="space-y-2 text-sm">
+                {reasons.map(({ step, text, icon: ReasonIcon }) => (
+                  <li key={step} className="flex gap-3">
+                    <ReasonIcon aria-hidden="true" className="size-5 shrink-0" />
+                    <span className="text-pretty">{t(text)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              disabled={navigating}
+              loading={navigating}
+              onClick={() => void goToApp()}
+            >
+              {t("onboardingStart")}
+            </Button>
+          </div>
+          {(journey === null || open.has("share")) && <ShareCardPreview />}
+        </section>
+      )}
       {result?.ticket_token && (
         <div className="grid items-center gap-(--space-within-section) sm:grid-cols-[minmax(0,1fr)_240px]">
           <section className="space-y-4">
@@ -315,22 +390,6 @@ function ConfirmInner() {
           />
         </div>
       )}
-      {/* H15 */}
-      <section className="grid items-center gap-(--space-within-section) border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="space-y-3">
-          <h2 className="type-section-title text-balance">{t("confirmOnboardingTitle")}</h2>
-          <Button
-            type="button"
-            className="w-full sm:w-auto"
-            disabled={navigating}
-            loading={navigating}
-            onClick={() => void goToApp()}
-          >
-            {t("completeYourProfile")}
-          </Button>
-        </div>
-        <ShareCardPreview />
-      </section>
     </AuthCard>
   );
   return confirmation;
