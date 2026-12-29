@@ -94,7 +94,7 @@ To go back to an old version, read it and save its content as a new one.
 
 Each language is a complete input for the template: text fields and images, both
 by name. The format and the output (PNG or MP4) belong to a render, not to the
-content. `collaborators`, optional, is a list of company ids
+content. `companies`, optional, is a list of company ids
 ([collaborators](#collaborators-2207)).
 
 The API stores this without knowing the templates. It checks only general limits:
@@ -257,15 +257,15 @@ A template with `maxCollaborators` draws the logos of the edition's collaborator
 companies of that `kind`. Nobody uploads them again.
 
 - **Which ones.** The visible ones, in the order of the public site. A hidden one is never drawn,
-  because its reveal may be scheduled (H45). `collaborators` in a language of the piece leaves only
+  because its reveal may be scheduled (H45). `companies` in a language of the piece leaves only
   the companies with those ids, and `[]` leaves none.
-- **The logo** is the one for light backgrounds (`logo_url`). `readLogo` (`collaborator-logo.ts`)
+- **The logo** is the one for light backgrounds (`logo_url`). `readLogo` (`company-logo.ts`)
   opens it from its bytes, cleans an SVG as the brand does and cuts its empty margins, so that each
   logo gets the same room. An SVG with words is refused, because the API has no fonts to draw them:
   they have to be outlines.
 - **What stops the piece.** A collaborator without a logo, or with one that cannot be read or is not
-  in our storage, answers 409 `campaign_collaborator_logo` with their names. More than fit answer
-  409 `campaign_collaborator_limit`. A render that waits fails with the same reasons.
+  in our storage, answers 409 `campaign_company_logo` with their names. More than fit answer
+  409 `campaign_company_limit`. A render that waits fails with the same reasons.
 - `link-preview` has no row of logos, so it asks for none.
 
 ### Asking twice
@@ -941,8 +941,8 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
 | `campaign_brand_missing` | 409 | The edition's brand has no file in `slots`, which the piece uses |
-| `campaign_collaborator_logo` | 409 | The logo of the companies in `collaborators` is missing or cannot be read; `reason` says which |
-| `campaign_collaborator_limit` | 409 | The piece draws more than `limit` collaborators |
+| `campaign_company_logo` | 409 | The logo of the companies in `companies` is missing or cannot be read; `reason` says which |
+| `campaign_company_limit` | 409 | The piece draws more than `limit` logos |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
 | `campaign_template_changed` | 409 | The template has another version since the piece was saved; `currentVersion` |
 | `campaign_render_limit` | 409 | The person already has 84 renders pending |

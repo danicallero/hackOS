@@ -6,7 +6,7 @@ import { pool } from "../../db/pool.js";
 import { BadRequestError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { readBrandColors } from "../brand/colors.js";
 import { readPieceBrand } from "../brand/files.js";
-import { collaboratorsOf, readCollaboratorLogos } from "./collaborators.js";
+import { companiesOf, readCompanyLogos } from "./companies.js";
 import { findPiece } from "./pieces.js";
 import { assertBrandComplete } from "./render-brand.js";
 import { drawingProblems, refuseProblems } from "./render-check.js";
@@ -41,8 +41,8 @@ export async function previewPiece(
   const { fields } = variant;
   const drawn = { format, fields, images: Object.keys(variant.images) };
   await assertBrandComplete(pool, template.id, [drawn]);
-  const collaborators = await collaboratorsOf(pool, { templateId, format }, variant);
-  const logos = await readCollaboratorLogos(templateId, collaborators ?? []);
+  const companies = await companiesOf(pool, { templateId, format }, variant);
+  const logos = await readCompanyLogos(templateId, companies ?? []);
   const confirmedPublic = campaignRevealedFacts(template, fields);
   try {
     return await previewRemotely(

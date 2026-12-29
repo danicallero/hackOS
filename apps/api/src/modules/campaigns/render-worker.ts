@@ -16,7 +16,7 @@ import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import { readBrandColors } from "../brand/colors.js";
 import { emptyBrandSlots, readPieceBrand } from "../brand/files.js";
-import { collaboratorsOf, readCollaboratorLogos } from "./collaborators.js";
+import { companiesOf, readCompanyLogos } from "./companies.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
 import {
@@ -122,10 +122,10 @@ async function logosFor(
   variant: CampaignPieceVariant,
 ) {
   try {
-    const collaborators = await collaboratorsOf(pool, { templateId: template.id, format }, variant);
+    const companies = await companiesOf(pool, { templateId: template.id, format }, variant);
     return {
-      logos: await readCollaboratorLogos(template.id, collaborators ?? []),
-      collaborators: collaborators?.map(({ logoUrl }) => logoUrl) ?? null,
+      logos: await readCompanyLogos(template.id, companies ?? []),
+      companies: companies?.map(({ logoUrl }) => logoUrl) ?? null,
     };
   } catch (error) {
     if (!(error instanceof ConflictError)) throw error;
@@ -136,13 +136,13 @@ async function logosFor(
 
 async function jobFor(
   task: TaskRow,
-): Promise<{ job: CampaignRenderJob; collaborators: string[] | null }> {
+): Promise<{ job: CampaignRenderJob; companies: string[] | null }> {
   const template = templateFor(task);
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);
   const { language: locale, format, output } = task;
   const { fields, images } = variant;
-  const { logos, collaborators } = await logosFor(template, task, variant);
+  const { logos, companies } = await logosFor(template, task, variant);
   const job = {
     request: {
       ...{ template: template.id, format, locale, output, fields },
@@ -152,7 +152,7 @@ async function jobFor(
     colors: await readBrandColors(pool),
     brand: await brandFor(template, { format, fields, images: Object.keys(images) }),
   };
-  return { job, collaborators };
+  return { job, companies };
 }
 
 /** Holds a render while it is made, and calls `onLost` as soon as it is someone else's. */
@@ -237,7 +237,7 @@ async function runRender(lease: RenderLease, stopping?: AbortSignal): Promise<bo
   const keeper = new LeaseKeeper(lease, () => lost.abort());
   try {
     const task = await readTask(lease);
-    const { job, collaborators } = await jobFor(task);
+    const { job, companies } = await jobFor(task);
     await renderRemotely(job, {
       signal: AbortSignal.any([lost.signal, ...(stopping ? [stopping] : [])]),
       onProgress: (percent) => keeper.report(percent),
@@ -248,7 +248,7 @@ async function runRender(lease: RenderLease, stopping?: AbortSignal): Promise<bo
             "The render worker has another version of the template",
           );
         }
-        await storeRender(lease, task, { ...made, collaborators }, bytes);
+        await storeRender(lease, task, { ...made, companies }, bytes);
       },
     });
     await keeper.stop();

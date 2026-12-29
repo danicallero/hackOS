@@ -1,44 +1,44 @@
 import type { CampaignFormatId } from "@hackos/shared/campaign-render";
 import { campaignCollaboratorLimit } from "@hackos/shared/campaign-template-brand";
 import { campaignCollaboratorImages, campaignTemplate } from "@hackos/shared/campaign-templates";
-import type { CampaignCollaboratorProblem, CampaignPieceVariant } from "@hackos/shared/campaigns";
+import type { CampaignCompanyProblem, CampaignPieceVariant } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
 import { getObjectIfPresent, storageKeyOf } from "../../lib/storage.js";
 import { ConflictError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { listPublicSponsors } from "../sponsors/service.js";
-import { readLogo } from "./collaborator-logo.js";
+import { readLogo } from "./company-logo.js";
 
-/** What is needed to draw one collaborator. */
-export interface DrawnCollaborator {
+/** What is needed to draw one company. */
+export interface DrawnCompany {
   id: number;
   name: string;
   logoUrl: string;
 }
 
-const refuseLogos = (collaborators: CampaignCollaboratorProblem[]) =>
-  new ConflictError("The logo of a collaborator is missing or cannot be read", {
-    code: ERROR_REASONS.CAMPAIGN_COLLABORATOR_LOGO,
-    collaborators,
+const refuseLogos = (companies: CampaignCompanyProblem[]) =>
+  new ConflictError("The logo of a company is missing or cannot be read", {
+    code: ERROR_REASONS.CAMPAIGN_COMPANY_LOGO,
+    companies,
   });
 
 /**
- * #2207: the collaborators a piece draws, in the order of the public page. A hidden one is never
+ * #2207: the companies a piece draws, in the order of the public page. A hidden one is never
  * drawn, because its reveal may be scheduled (H45). Null for a piece that draws none by design.
  */
-export async function collaboratorsOf(
+export async function companiesOf(
   db: Queryable,
   { templateId, format }: { templateId: string; format: CampaignFormatId },
-  { collaborators: chosen }: Pick<CampaignPieceVariant, "collaborators">,
-): Promise<DrawnCollaborator[] | null> {
+  { companies: chosen }: Pick<CampaignPieceVariant, "companies">,
+): Promise<DrawnCompany[] | null> {
   const limit = campaignCollaboratorLimit(templateId, format);
   if (limit === 0) return null;
   const visible = (await listPublicSponsors("collaborator", db)).filter(
     ({ enterpriseId }) => chosen?.includes(enterpriseId) ?? true,
   );
   if (visible.length > limit) {
-    throw new ConflictError("Too many collaborators for this piece", {
-      code: ERROR_REASONS.CAMPAIGN_COLLABORATOR_LIMIT,
+    throw new ConflictError("Too many companies for this piece", {
+      code: ERROR_REASONS.CAMPAIGN_COMPANY_LIMIT,
       limit,
     });
   }
@@ -47,7 +47,7 @@ export async function collaboratorsOf(
   if (missing.length > 0) {
     throw refuseLogos(missing.map(({ id, name }) => ({ id, name, reason: "missing" })));
   }
-  return drawn as DrawnCollaborator[];
+  return drawn as DrawnCompany[];
 }
 
 /** Of the logos read last. A preview asks for them at each pause while someone writes. */
@@ -63,7 +63,7 @@ function logoKeyOf(url: string): string | null {
 }
 
 /** Every upload has its own key, so what one holds never changes. */
-async function logoOf({ logoUrl }: DrawnCollaborator): Promise<Buffer | null> {
+async function logoOf({ logoUrl }: DrawnCompany): Promise<Buffer | null> {
   const key = logoKeyOf(logoUrl);
   if (!key) return null;
   const reading = recent.get(key) ?? readStoredLogo(key);
@@ -88,18 +88,18 @@ async function readStoredLogo(key: string): Promise<Buffer | null> {
 }
 
 /** The logos in base64, by the name the template gives to each. */
-export async function readCollaboratorLogos(
+export async function readCompanyLogos(
   templateId: string,
-  collaborators: readonly DrawnCollaborator[],
+  companies: readonly DrawnCompany[],
 ): Promise<Record<string, string>> {
   const template = campaignTemplate(templateId);
   const names = template ? campaignCollaboratorImages(template) : [];
   const images: Record<string, string> = {};
-  const unreadable: CampaignCollaboratorProblem[] = [];
-  for (const [index, collaborator] of collaborators.entries()) {
-    const logo = await logoOf(collaborator);
+  const unreadable: CampaignCompanyProblem[] = [];
+  for (const [index, company] of companies.entries()) {
+    const logo = await logoOf(company);
     if (logo) images[names[index] as string] = logo.toString("base64");
-    else unreadable.push({ id: collaborator.id, name: collaborator.name, reason: "unreadable" });
+    else unreadable.push({ id: company.id, name: company.name, reason: "unreadable" });
   }
   if (unreadable.length > 0) throw refuseLogos(unreadable);
   return images;

@@ -502,7 +502,7 @@ describe("restarts and races (H53, #1420)", () => {
       ...{ language: "es", format: "square", output: "png" },
     };
     const file = resultOf({ request: {} } as never) as unknown as MadeFile;
-    const made = { ...file, collaborators: null };
+    const made = { ...file, companies: null };
     await expect(storeRender(lost, task, made, (async function* () {})())).rejects.toThrow(
       RenderLost,
     );

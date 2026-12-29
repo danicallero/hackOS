@@ -101,9 +101,9 @@ describe("the collaborators of a piece (#2207)", () => {
     const first = await collaborator("First", { position: 1 });
     await collaborator("Left out", { position: 2, logo: null });
     const last = await collaborator("Last", { position: 3 });
-    const chosen = poster({ collaborators: [last, first, 999_999] });
+    const chosen = poster({ companies: [last, first, 999_999] });
     expect(Object.keys(await drawnLogos(headers, piece, chosen))).toHaveLength(2);
-    expect(await drawnLogos(headers, piece, poster({ collaborators: [] }))).toEqual({});
+    expect(await drawnLogos(headers, piece, poster({ companies: [] }))).toEqual({});
   });
 
   it("says whose logo is missing or cannot be read, and queues nothing", async () => {
@@ -112,8 +112,8 @@ describe("the collaborators of a piece (#2207)", () => {
     const refused = await ask(headers, piece);
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.details).toEqual({
-      code: "campaign_collaborator_logo",
-      collaborators: [{ id: missing, name: "No logo", reason: "missing" }],
+      code: "campaign_company_logo",
+      companies: [{ id: missing, name: "No logo", reason: "missing" }],
     });
     expect((await pool.query("SELECT id FROM campaign_renders")).rows).toEqual([]);
 
@@ -128,7 +128,7 @@ describe("the collaborators of a piece (#2207)", () => {
     ];
     const res = await preview(headers, piece);
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.details.collaborators).toMatchObject(
+    expect(res.json().error.details.companies).toMatchObject(
       ids.map((id) => ({ id, reason: "unreadable" })),
     );
     expect(server().jobs).toEqual([]);
@@ -148,8 +148,8 @@ describe("the collaborators of a piece (#2207)", () => {
     for (let index = 0; index < 13; index += 1) ids.push(await collaborator(`C${index}`));
     const res = await ask(headers, piece);
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.details).toEqual({ code: "campaign_collaborator_limit", limit: 12 });
-    const some = poster({ collaborators: ids.slice(0, 12) });
+    expect(res.json().error.details).toEqual({ code: "campaign_company_limit", limit: 12 });
+    const some = poster({ companies: ids.slice(0, 12) });
     expect(Object.keys(await drawnLogos(headers, piece, some))).toHaveLength(12);
   });
 
@@ -186,7 +186,7 @@ describe("the collaborators of a piece (#2207)", () => {
     await pool.query("UPDATE enterprises SET logo_url = NULL");
     await work();
     expect(await read(headers, `/${id}/renders/${render?.id}`)).toMatchObject({
-      ...{ status: "failed", error: "campaign_collaborator_logo" },
+      ...{ status: "failed", error: "campaign_company_logo" },
     });
     expect(server().jobs).toEqual([]);
     setRenderConfig();
@@ -195,7 +195,7 @@ describe("the collaborators of a piece (#2207)", () => {
 
 describe("a logo of Empresas in a piece (#2207)", () => {
   const readLogo = async (bytes: Buffer) => {
-    const { readLogo } = await import("../../src/modules/campaigns/collaborator-logo.js");
+    const { readLogo } = await import("../../src/modules/campaigns/company-logo.js");
     const logo = await readLogo(bytes);
     return logo && (await sharp(logo).metadata());
   };

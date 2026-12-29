@@ -1,5 +1,5 @@
 import { brandSlot } from "@hackos/shared/brand";
-import type { CampaignCollaboratorProblem } from "@hackos/shared/campaigns";
+import type { CampaignCompanyProblem } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
@@ -20,16 +20,16 @@ export function campaignRenderErrorText(error: unknown, t: Translate, fallback: 
       return t("campaignBrandMissing", { names });
     }
   }
-  if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_COLLABORATOR_LOGO) {
-    const { collaborators = [] } = (error as ApiError).details as {
-      collaborators?: CampaignCollaboratorProblem[];
+  if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_COMPANY_LOGO) {
+    const { companies = [] } = (error as ApiError).details as {
+      companies?: CampaignCompanyProblem[];
     };
-    const names = collaborators.map(({ name }) => name).join(", ");
-    if (names) return t("campaignCollaboratorLogo", { names });
+    const names = companies.map(({ name }) => name).join(", ");
+    if (names) return t("campaignCompanyLogo", { names });
   }
-  if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_COLLABORATOR_LIMIT) {
+  if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_COMPANY_LIMIT) {
     const { limit } = (error as ApiError).details as { limit?: number };
-    if (limit) return t("campaignCollaboratorLimit", { limit });
+    if (limit) return t("campaignCompanyLimit", { limit });
   }
   return apiErrorText(error, t, fallback);
 }

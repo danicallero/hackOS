@@ -31,7 +31,7 @@ import {
 import { readBrandColors } from "../brand/colors.js";
 import { readBrandFonts } from "../brand/files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
-import { collaboratorsOf } from "./collaborators.js";
+import { companiesOf } from "./companies.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
 import { assertBrandComplete } from "./render-brand.js";
@@ -116,8 +116,8 @@ export async function assertEditionOpen(db: Queryable): Promise<void> {
 }
 
 type FileKey = Pick<CampaignRender, "language" | "format" | "output">;
-/** `collaborators` are the addresses of the logos it is drawn with: a new logo has another. */
-type WantedFile = FileKey & { collaborators: string[] | null };
+/** `companies` are the addresses of the logos it is drawn with: a new logo has another. */
+type WantedFile = FileKey & { companies: string[] | null };
 
 const isSame = (a: FileKey, b: FileKey) =>
   a.language === b.language && a.format === b.format && a.output === b.output;
@@ -142,7 +142,7 @@ async function assertWithinLimit(
   }
 }
 
-async function withCollaborators(
+async function withCompanies(
   client: PoolClient,
   { template, content }: CampaignPieceVersion,
   files: readonly FileKey[],
@@ -150,8 +150,8 @@ async function withCollaborators(
   const wanted: WantedFile[] = [];
   for (const file of files) {
     const piece = { templateId: template.id, format: file.format };
-    const drawn = await collaboratorsOf(client, piece, content[file.language] ?? {});
-    wanted.push({ ...file, collaborators: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
+    const drawn = await companiesOf(client, piece, content[file.language] ?? {});
+    wanted.push({ ...file, companies: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
   }
   return wanted;
 }
@@ -186,16 +186,16 @@ async function findReusable(
       ),
     ],
   );
-  const { rows: made } = await client.query<{ id: number; collaborators: string[] | null }>(
-    `SELECT id, made_with->'collaborators' AS collaborators FROM campaign_renders
+  const { rows: made } = await client.query<{ id: number; companies: string[] | null }>(
+    `SELECT id, made_with->'companies' AS companies FROM campaign_renders
       WHERE id = ANY($1::int[]) AND made_with IS NOT NULL`,
     [rows.map(({ id }) => id)],
   );
-  const drawnWith = new Map(made.map(({ id, collaborators }) => [id, collaborators]));
+  const drawnWith = new Map(made.map(({ id, companies }) => [id, companies]));
   return rows.map(present).filter((render) => {
     const file = wanted.find((one) => isSame(one, render));
     const isPending = !drawnWith.has(render.id);
-    return isPending || isDeepStrictEqual(drawnWith.get(render.id), file?.collaborators ?? null);
+    return isPending || isDeepStrictEqual(drawnWith.get(render.id), file?.companies ?? null);
   });
 }
 
@@ -268,7 +268,7 @@ export async function requestRenders(
         return formats.map((format) => ({ format, fields, images: Object.keys(images) }));
       }),
     );
-    const wanted = await withCollaborators(client, version, files);
+    const wanted = await withCompanies(client, version, files);
     const versionId = await versionIdOf(client, pieceId, number);
     const reusable = await findReusable(client, campaignId, versionId, wanted);
     const added = await insertRenders(

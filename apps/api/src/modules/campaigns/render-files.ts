@@ -74,7 +74,7 @@ async function lockOwnRender(
 export async function storeRender(
   lease: RenderLease,
   task: RenderTask,
-  made: MadeFile & { collaborators: string[] | null },
+  made: MadeFile & { companies: string[] | null },
   bytes: AsyncIterable<Buffer>,
 ): Promise<void> {
   const { campaignId } = task;
@@ -87,10 +87,10 @@ export async function storeRender(
       ...{ campaignId, facts, storageKey, createdBy },
       origin: "generated",
     });
-    const { brand, colors, fonts, assets, engine, collaborators } = made;
+    const { brand, colors, fonts, assets, engine, companies } = made;
     const madeWith = {
       ...{ brand, colors, fonts, assets, engine },
-      ...(collaborators && { collaborators }),
+      ...(companies && { companies }),
     };
     await completeRender(client, lease, { assetId, madeWith });
     return { value: undefined, isNew: true };

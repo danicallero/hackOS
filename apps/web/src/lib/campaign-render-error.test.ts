@@ -8,19 +8,17 @@ const text = (details: Record<string, unknown>) =>
   campaignRenderErrorText(new ApiError(409, "conflict", "Refused", details), t, "fallback");
 
 describe("campaignRenderErrorText (#2207)", () => {
-  it("names the collaborators whose logo cannot be drawn", () => {
-    const collaborators = [
+  it("names the companies whose logo cannot be drawn", () => {
+    const companies = [
       { id: 1, name: "Acme", reason: "missing" },
       { id: 2, name: "Nimbora", reason: "unreadable" },
     ];
-    expect(text({ code: "campaign_collaborator_logo", collaborators })).toBe(
-      "campaignCollaboratorLogo Acme, Nimbora",
+    expect(text({ code: "campaign_company_logo", companies })).toBe(
+      "campaignCompanyLogo Acme, Nimbora",
     );
   });
 
-  it("says how many collaborators fit", () => {
-    expect(text({ code: "campaign_collaborator_limit", limit: 12 })).toBe(
-      "campaignCollaboratorLimit 12",
-    );
+  it("says how many companies fit", () => {
+    expect(text({ code: "campaign_company_limit", limit: 12 })).toBe("campaignCompanyLimit 12");
   });
 });
