@@ -1600,6 +1600,23 @@ for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
       ts.forEachChild(node, (child) => visit(child, inside));
     })(source, false);
   }
+// The browser tests start at a fixed time: one that read the real one failed when its dates passed.
+const browserTests = "e2e/browser";
+const realClockOwners = new Set(["clock.ts", "progress-reporter.ts"]);
+for (const name of readdirSync(browserTests)) {
+  if (!name.endsWith(".ts") || realClockOwners.has(name)) continue;
+  const file = join(browserTests, name);
+  const text = readFileSync(file, "utf8");
+  const report = (index, message) =>
+    violations.push(`${file}:${text.slice(0, index).split("\n").length}: ${message}`);
+  for (const match of text.matchAll(/\bDate\.now\(\)|\bnew Date\(\s*\)/g))
+    report(match.index, "real time in a browser test (use now from ./clock)");
+  for (const match of text.matchAll(/\.newContext\(/g))
+    report(match.index, "a context at the real time (use newContext from ./clock)");
+  if (name === "fixtures.ts") continue;
+  for (const match of text.matchAll(/import \{[^}]*\btest\b[^}]*\} from "@playwright\/test"/g))
+    report(match.index, "a test at the real time (import test from ./fixtures)");
+}
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

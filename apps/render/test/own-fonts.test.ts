@@ -14,6 +14,7 @@ import { writeStandInArt } from "./stand-in-art.js";
 
 const repo = findWorkspaceRoot(import.meta.dirname);
 const ARIMO = join(repo, "apps/api/assets/fonts/Arimo_700Bold.ttf");
+const ARIMO_REGULAR = join(repo, "apps/api/assets/fonts/Arimo_400Regular.ttf");
 const MONO = join(repo, "apps/mobile/assets/fonts/SpaceMono-Regular.ttf");
 
 const stageWith = (files: Record<string, string>) => new BrandStage(HACKUDC_2027, { repo, files });
@@ -40,7 +41,7 @@ describe("the typefaces of an edition (#2138)", () => {
     const faces = facesOf(stageWith({}));
     expect(faces.map(({ weight }) => weight)).toEqual([400, 700, 400, 600, 700, 800, 900]);
     expect(faces.some(({ file, isMoved }) => isMoved || !file?.endsWith(".woff2"))).toBe(false);
-    expect(await readOwnFonts({})).toEqual({ hashes: {}, widths: {} });
+    expect(await readOwnFonts({})).toEqual({ hashes: {}, advances: {} });
   });
 
   it("uses its title font alone, and the nearest text font for each weight", () => {
@@ -58,22 +59,35 @@ describe("the typefaces of an edition (#2138)", () => {
   });
 
   it("measures the texts with them, and with the ones of hackOS again afterwards", async () => {
-    const { widths } = await readOwnFonts({ "fonts.title": ARIMO, "fonts.textBold": MONO });
+    const { advances } = await readOwnFonts({ "fonts.title": ARIMO, "fonts.textBold": MONO });
     const [arimo, mono] = [await open(ARIMO), await open(MONO)];
     const text = "Registration 2027";
     const before = textWidth("arvoBold", text);
-    measuredWith(widths, () => {
+    measuredWith(advances, () => {
       expect(textWidth("arvoBold", text)).toBeCloseTo(drawnWidth(arimo, text), 5);
       for (const font of ["interRegular", "interBlack"] as MeasuredFont[]) {
         expect(textWidth(font, text)).toBeCloseTo(drawnWidth(mono, text), 5);
       }
     });
     expect(() =>
-      measuredWith(widths, () => {
+      measuredWith(advances, () => {
         throw new Error("a template failed");
       }),
     ).toThrow("a template failed");
     expect(textWidth("arvoBold", text)).toBe(before);
+  });
+
+  it("measures an accented letter or an opening mark that is wider than the plain one", async () => {
+    const { advances } = await readOwnFonts({ "fonts.title": ARIMO_REGULAR });
+    const arimo = await open(ARIMO_REGULAR);
+    const text = "¿Física aquí? ¡Sí!";
+    const plain = "oFisica aqui? !Si!";
+    expect(drawnWidth(arimo, text)).toBeGreaterThan(drawnWidth(arimo, plain));
+    measuredWith(advances, () => {
+      expect(textWidth("arvoBold", text)).toBeCloseTo(drawnWidth(arimo, text), 5);
+      expect(textWidth("arvoBold", text.normalize("NFD"))).toBe(textWidth("arvoBold", text));
+      expect(textWidth("arvoBold", "字")).toBe(1);
+    });
   });
 
   it("puts them on the lines of the fonts they replace", async () => {

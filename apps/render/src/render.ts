@@ -136,7 +136,7 @@ export async function composePiece(
   const format = campaignOutputFormat(CAMPAIGN_FORMATS[request.format], request.output);
   const stage = new BrandStage(brand, brandRoots, colors);
   const fonts = await readOwnFonts(brandRoots.files);
-  const composed = measuredWith(fonts.widths, () =>
+  const composed = measuredWith(fonts.advances, () =>
     template.compose({
       formatId: request.format,
       format,
