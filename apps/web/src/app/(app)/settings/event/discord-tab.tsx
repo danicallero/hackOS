@@ -27,7 +27,7 @@ import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { ConfigForm } from "./config-form";
 import { SettingsLoadState } from "./settings-load-state";
@@ -43,7 +43,6 @@ type Draft = {
 };
 
 const NO_ROLES: DiscordRoleSettings = {
-  sponsorRoleId: null,
   pairs: [],
 };
 
@@ -52,7 +51,6 @@ const roleOf = ({ pairs }: DiscordRoleSettings, hackosRoleId: number) =>
 
 const isSame = (a: Draft, b: Draft) =>
   a.serverId === b.serverId &&
-  a.roles.sponsorRoleId === b.roles.sponsorRoleId &&
   a.roles.pairs.length === b.roles.pairs.length &&
   a.roles.pairs.every(
     ({ hackosRoleId, discordRoleId }) => roleOf(b.roles, hackosRoleId) === discordRoleId,
@@ -208,31 +206,22 @@ function Roles({
 }) {
   const { t } = useLocale();
   const isReady = !inviteUrl && !needsSecret && !missingRedirect;
-  const cannotGive = !roles.some((role) => canGiveDiscordRole(role, "team"));
+  const cannotGive = !roles.some((role) => canGiveDiscordRole(role));
   const pair = (hackosRoleId: number, discordRoleId: string | null) => {
     const others = chosen.pairs.filter((one) => one.hackosRoleId !== hackosRoleId);
     const pairs = discordRoleId ? [...others, { hackosRoleId, discordRoleId }] : others;
-    onChange({ ...chosen, pairs });
+    onChange({ pairs });
   };
   const shared = { bot, roles, disabled: !isReady };
   return (
     <div className="space-y-3">
       <RowGroup title={t("discordRoles")}>
-        <RoleChoice
-          {...shared}
-          id="discord-sponsor-role"
-          label={t("discordSponsorRole")}
-          to="sponsors"
-          value={chosen.sponsorRoleId}
-          onChange={(sponsorRoleId) => onChange({ ...chosen, sponsorRoleId })}
-        />
         {hackosRoles.map(({ id, name }) => (
           <RoleChoice
             key={id}
             {...shared}
             id={`discord-role-${id}`}
             label={name}
-            to="team"
             value={roleOf(chosen, id)}
             onChange={(discordRoleId) => pair(id, discordRoleId)}
           />
@@ -257,19 +246,9 @@ function Roles({
   );
 }
 
-const PROBLEMS: Record<
-  NonNullable<DiscordRoleOption["problem"]>,
-  { inList: MessageKey; chosen: MessageKey }
-> = {
-  above_bot: { inList: "discordRoleOptionAboveBot", chosen: "discordRoleAboveBot" },
-  administrator: { inList: "discordRoleOptionAdministrator", chosen: "discordRoleAdministrator" },
-  powerful: { inList: "discordRoleOptionPowerful", chosen: "discordRolePowerful" },
-};
-
 function RoleChoice({
   id,
   label,
-  to,
   bot,
   roles,
   value,
@@ -278,7 +257,6 @@ function RoleChoice({
 }: {
   id: string;
   label: string;
-  to: "sponsors" | "team";
   bot: string;
   roles: readonly DiscordRoleOption[];
   value: string | null;
@@ -287,12 +265,12 @@ function RoleChoice({
 }) {
   const { t } = useLocale();
   const saved = roles.find((role) => role.id === value);
-  const problemOf = (role: DiscordRoleOption) =>
-    role.problem && !canGiveDiscordRole(role, to) ? PROBLEMS[role.problem] : null;
-  const problem = saved && problemOf(saved);
-  const stopped = problem ? t(problem.chosen, { role: saved.name, bot }) : undefined;
+  const stopped =
+    saved && !canGiveDiscordRole(saved)
+      ? t("discordRoleAboveBot", { role: saved.name, bot })
+      : undefined;
   const isGone = value !== null && !saved;
-  const isAdministrator = !problem && saved?.problem === "administrator";
+  const isAdministrator = saved?.problem === "administrator";
   return (
     <FieldRow
       id={id}
@@ -310,15 +288,14 @@ function RoleChoice({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE}>{t("discordRoleNone")}</SelectItem>
-          {roles.map((role) => {
-            const reason = problemOf(role);
-            return (
-              <SelectItem key={role.id} value={role.id} disabled={reason !== null}>
-                <RoleDot color={role.color} />
-                {reason ? `${role.name} (${t(reason.inList)})` : role.name}
-              </SelectItem>
-            );
-          })}
+          {roles.map((role) => (
+            <SelectItem key={role.id} value={role.id} disabled={!canGiveDiscordRole(role)}>
+              <RoleDot color={role.color} />
+              {canGiveDiscordRole(role)
+                ? role.name
+                : `${role.name} (${t("discordRoleOptionAboveBot")})`}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </FieldRow>

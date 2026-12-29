@@ -151,8 +151,11 @@ describe("/queue (H38)", () => {
     fake.botPermissions |= PERMISSIONS.manageRoles;
     fake.redirects = [`${config.WEB_URL}/discord-role`];
     config.DISCORD_CLIENT_SECRET = FAKE_SECRET;
+    const { rows } = await pool.query(
+      "INSERT INTO roles (name, position) VALUES ('Team', 1) RETURNING id",
+    );
     await writeRolePairs(pool, FAKE_GUILD.id, [
-      { id: role, hackosRoleId: null, name: "Sponsor", color: null },
+      { id: role, hackosRoleId: rows[0].id, name: "Sponsor", color: null },
     ]);
     await judgingStartsIn(-60);
     return () => {
