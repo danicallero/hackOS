@@ -3,6 +3,7 @@
 import { toActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
+import { currentAndNext } from "@hackos/shared/schedule-now";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
@@ -25,7 +26,6 @@ import {
 import { ActivityDetail } from "@/components/public/activity-detail";
 import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { CompanyMarks, SpeakerStack } from "@/components/public/schedule-links";
-import { currentAndNext } from "@/components/public/schedule-now";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useNow } from "@/hooks/use-now";

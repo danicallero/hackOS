@@ -28,10 +28,10 @@ const API = "/api/me/discord";
 const SERVER = "https://discord.com/channels/1/2";
 const NOBODY = {
   ...{ isAvailable: true, canLink: true, username: null, profileUrl: null },
-  ...{ serverUrl: SERVER, roles: [] },
+  ...{ asked: null, serverUrl: SERVER, roles: [] },
 };
 const linked = (status: string) => ({
-  ...{ isAvailable: true, username: "al", serverUrl: SERVER },
+  ...{ isAvailable: true, username: "al", asked: null, serverUrl: SERVER },
   roles: [{ id: "41", name: "Mentors", color: "#3498db", status }],
 });
 
@@ -56,6 +56,18 @@ describe("the role in Discord", () => {
     await act(async () => root.unmount());
     container.remove();
     vi.resetAllMocks();
+  });
+
+  it("goes back to the queue for who came for it, also after the bot has answered (H38)", async () => {
+    const nothing = { ...linked("given"), roles: [] };
+    get.mockResolvedValue({ ...nothing, serverUrl: "https://discord.com/channels/1" });
+    post.mockResolvedValue({ ...nothing, serverUrl: "https://discord.com/channels/1" });
+    post.mockResolvedValueOnce({ ...nothing, asked: "queue" });
+    await open("?code=abc&state=xyz");
+    expect(text()).toContain("discordLinkedDone");
+    expect(text()).toContain("discordQueueReady");
+    expect(text()).not.toContain("discordRoleNothing");
+    expect(container.querySelector(`a[href="${SERVER}"]`)).not.toBeNull();
   });
 
   it("asks to sign in first and comes back here", async () => {

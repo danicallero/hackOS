@@ -28,7 +28,7 @@ const roleOptions = {
     { id: 7, name: "Organization" },
     { id: 8, name: "Mentor" },
   ],
-  ...{ inviteUrl: null, needsSecret: false, missingRedirect: null },
+  ...{ inviteUrl: null, needsSecret: false, missingRedirect: null, answersCommands: true },
 };
 const get = vi.mocked(api.get);
 const put = vi.mocked(api.put);
@@ -154,6 +154,15 @@ describe("DiscordTab", () => {
       expect(section.container.querySelector("a[href='https://discord.com/more']")).not.toBeNull();
       expect(text()).toContain("discordNeedsSecret");
       expect(text()).toContain("https://hackos/x");
+    });
+
+    it("says that the commands do not work while Discord cannot call hackOS", async () => {
+      load();
+      await render();
+      expect(text()).not.toContain("discordCannotCall");
+      load({ roleOptions: { ...roleOptions, answersCommands: false } });
+      await act(async () => window.dispatchEvent(new Event("focus")));
+      expect(text()).toContain("discordCannotCall");
     });
 
     it("goes away with the server", async () => {

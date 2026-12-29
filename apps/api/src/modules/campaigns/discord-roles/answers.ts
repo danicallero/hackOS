@@ -4,23 +4,26 @@ import { pool } from "../../../db/pool.js";
 import { translateEmail } from "../../../lib/i18n.js";
 import { getQueue, registerWorker } from "../../../lib/queues.js";
 import { valkey } from "../../../lib/valkey.js";
+import { ONLY_FOR_WHO_ASKED } from "../discord-commands/messages.js";
+import { queueAnswer } from "../discord-commands/queue.js";
 import { createDiscordApi } from "../social/discord-api.js";
 import { discordBot } from "../social/index.js";
 import { SocialProviderError } from "../social/provider.js";
-import { readHeldRoles, settleAccount } from "./given.js";
+import { readHeldRoles, readLinkedUser, settleAccount } from "./given.js";
 
 const QUEUE = "discord-answers";
 /** Discord accepts changes to an answer for this long. */
 const ANSWER_SECONDS = 15 * 60;
-const ONLY_FOR_WHO_ASKED = 1 << 6;
 
-/** Somebody who used the command and still waits for their role. */
-interface Asked {
+/** Somebody who used a command and still waits for its answer. */
+export interface Asked {
   applicationId: string;
   /** Lets hackOS write in that answer, and in nothing else. */
   token: string;
   channelId: string | null;
   language: Language;
+  /** Missing in the ones of the previous release, which only had `/role`. */
+  command?: "role" | "queue";
   /** The roles that they had then. */
   had: string[];
 }
@@ -81,16 +84,20 @@ async function privateAnswer(discordUserId: string, language: Language) {
   return message(text, shown.find(({ color }) => color)?.color ?? null);
 }
 
-/** Finishes the answer to the command, and tells the channel about a role that is new. */
+/** Finishes the answer to a command, and tells the channel about a role that is new. */
 export async function answerAsked(discordUserId: string): Promise<void> {
   const asked = await readAsked(discordUserId);
   if (!asked || !config.DISCORD_BOT_TOKEN) return;
-  const { applicationId, token, language, had } = asked;
+  const { applicationId, token, language, had, command } = asked;
   await settleAccount(discordUserId);
+  const userId = command === "queue" ? await readLinkedUser(discordUserId) : null;
+  if (command === "queue" && !userId) return;
   const api = createDiscordApi(discordBot());
   const answers = `/webhooks/${applicationId}/${token}`;
   await api.change("finish answer", "PATCH", `${answers}/messages/@original`, {
-    ...(await privateAnswer(discordUserId, language)),
+    ...(userId
+      ? await queueAnswer(userId, language)
+      : await privateAnswer(discordUserId, language)),
     flags: ONLY_FOR_WHO_ASKED,
   });
   const fresh = (await confirmedRoles(discordUserId)).filter(({ roleId }) => !had.includes(roleId));

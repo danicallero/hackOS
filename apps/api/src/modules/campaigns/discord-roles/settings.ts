@@ -6,7 +6,6 @@ import type {
 import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { config } from "../../../config.js";
 import { pool, type Queryable } from "../../../db/pool.js";
-import { translateEmail } from "../../../lib/i18n.js";
 import { REVIEW_FIXTURE_ROLES } from "../../access/review-fixture-roles.js";
 import { type DiscordApi, type DiscordRole, discordAnswers } from "../social/discord-api.js";
 import {
@@ -86,7 +85,12 @@ export async function refreshRoleNames(api: DiscordApi, guildId: string): Promis
 }
 
 /** Where the command leads, and where Discord sends the person back after they sign in there. */
-export const discordPageUrl = () => `${withoutTrailingSlashes(config.WEB_URL)}/discord-role`;
+export const DISCORD_PAGE = "/discord-role";
+export const discordPageUrl = () => `${withoutTrailingSlashes(config.WEB_URL)}${DISCORD_PAGE}`;
+
+/** Where Discord tells hackOS that somebody used a command. */
+export const interactionsUrl = () =>
+  `${withoutTrailingSlashes(config.BETTER_AUTH_URL)}/api/discord/interactions`;
 
 export const readApplication = (api: DiscordApi) =>
   api.read("read application", discordAnswers.application, "/applications/@me");
@@ -128,11 +132,8 @@ export async function readRoleOptions(
   guildId: string,
   inviteUrl: (permissions: bigint) => string,
 ): Promise<NonNullable<DiscordServerSettings["roleOptions"]>> {
-  const [bot, { redirect_uris: redirects }, hackosRoles] = await Promise.all([
-    readBot(api, guildId),
-    readApplication(api),
-    readHackosRoles(),
-  ]);
+  const [bot, { redirect_uris: redirects, interactions_endpoint_url: endpoint }, hackosRoles] =
+    await Promise.all([readBot(api, guildId), readApplication(api), readHackosRoles()]);
   const highest = bot.serverRoles.filter(({ id }) => bot.roleIds.has(id)).sort(byRank)[0];
   const pageUrl = discordPageUrl();
   return {
@@ -148,44 +149,7 @@ export async function readRoleOptions(
       ? null
       : inviteUrl(BOT_PERMISSIONS | MANAGE_ROLES),
     needsSecret: !config.DISCORD_CLIENT_SECRET,
+    answersCommands: endpoint === interactionsUrl(),
     missingRedirect: redirects.includes(pageUrl) ? null : pageUrl,
   };
 }
-
-/** https://docs.discord.com/developers/interactions/application-commands */
-export const COMMAND = "role";
-const inSpanish = <T>(text: T) => ({ "es-ES": text, "es-419": text });
-const command = () => ({
-  ...{ type: 1, name: COMMAND, name_localizations: inSpanish("rol") },
-  description: translateEmail("discord.roleCommand", "en", {}),
-  description_localizations: inSpanish(translateEmail("discord.roleCommand", "es", {})),
-});
-
-/** Where Discord tells hackOS that somebody used the command. */
-const interactionsUrl = () =>
-  `${withoutTrailingSlashes(config.BETTER_AUTH_URL)}/api/discord/interactions`;
-
-/** Discord calls that address before it accepts it, so an unreachable hackOS is found out here. */
-export async function putCommand(api: DiscordApi, guildId: string): Promise<void> {
-  const application = await readApplication(api);
-  const url = interactionsUrl();
-  if (application.interactions_endpoint_url !== url) {
-    await api.change("set interactions address", "PATCH", "/applications/@me", {
-      interactions_endpoint_url: url,
-    });
-  }
-  await setCommands(api, application.id, guildId, [command()]);
-}
-
-export async function removeCommand(api: DiscordApi, guildId: string): Promise<void> {
-  const { id } = await readApplication(api);
-  await setCommands(api, id, guildId, []);
-}
-
-const setCommands = (api: DiscordApi, applicationId: string, guildId: string, list: object[]) =>
-  api.change(
-    "set commands",
-    "PUT",
-    `/applications/${applicationId}/guilds/${guildId}/commands`,
-    list,
-  );

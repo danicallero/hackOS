@@ -3,10 +3,10 @@
 import { toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { currentAndNext } from "@hackos/shared/schedule-now";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageSection } from "@/components/common/page-section";
 import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
-import { currentAndNext } from "@/components/public/schedule-now";
 import { PUBLIC_REFRESH_JITTER_MS } from "@/hooks/refresh-jitter";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";

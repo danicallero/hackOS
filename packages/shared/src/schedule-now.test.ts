@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { PublicScheduleItem } from "@/lib/logistics";
-import { currentAndNext } from "./schedule-now";
+import { currentAndNext } from "./schedule-now.js";
 
 const at = (hour: number) => new Date(Date.UTC(2027, 1, 20, hour)).toISOString();
-const item = (id: number, from: number, to: number) =>
-  ({ id, startsAt: at(from), endsAt: at(to) }) as PublicScheduleItem;
-const ids = (items: PublicScheduleItem[], hour: number) => {
+const item = (id: number, from: number, to: number) => ({ id, startsAt: at(from), endsAt: at(to) });
+const ids = (items: ReturnType<typeof item>[], hour: number) => {
   const { live, next } = currentAndNext(items, Date.parse(at(hour)));
   return [live.map((entry) => entry.id), next.map((entry) => entry.id)];
 };
