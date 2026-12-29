@@ -66,6 +66,22 @@ export function coherenceProblems(page: Page): Promise<string[]> {
       )
         problems.push(`"${text(element)}" in capitals`);
 
+    const isField = (element: Element) =>
+      drawn(element) &&
+      element.querySelectorAll("label").length === 1 &&
+      element.querySelector("input:not([type=checkbox], [type=radio]), textarea, [role=combobox]");
+    for (const parent of new Set(
+      visible("label").map((label) => label.closest("div")?.parentElement),
+    ))
+      for (const field of parent ? [...parent.children].filter(isField) : []) {
+        const { paddingTop, borderTopWidth } = getComputedStyle(field);
+        const uneven = [...(parent?.children ?? [])].some(
+          (other) => isField(other) && getComputedStyle(other).paddingTop !== paddingTop,
+        );
+        if (uneven && paddingTop !== "0px" && borderTopWidth === "0px")
+          problems.push(`the field "${text(field.querySelector("label") ?? field)}" set apart`);
+      }
+
     const header = main.querySelector("[data-slot=page-header]");
     const views = header?.querySelector("[data-slot=underline-nav]");
     if (header && views) {

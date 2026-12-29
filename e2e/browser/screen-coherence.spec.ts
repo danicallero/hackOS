@@ -91,7 +91,8 @@ test("each rule catches the mistake it is for", async ({ page }) => {
       <div data-slot="empty-state"><svg width="40" height="40"></svg>No stands</div>
       <h2>Team</h2><h2>Team</h2>
       <div>Pending <span data-slot="count-chip">0</span></div>
-      <label for="name">Name</label><input id="name" placeholder="Name">
+      <section><div><label for="name">Name</label><input id="name" placeholder="Name"></div>
+      <div style="padding-top:20px"><label for="notes">Notes</label><textarea id="notes"></textarea></div></section>
       <input type="search" placeholder="Search companies…">
       <p style="text-transform:uppercase">Overview</p></main>`;
   });
@@ -104,6 +105,7 @@ test("each rule catches the mistake it is for", async ({ page }) => {
     'a placeholder that repeats its label, "Name"',
     'an ellipsis in the search "Search companies…"',
     '"Overview" in capitals',
+    'the field "Notes" set apart',
     "the content starts 32 px below the views",
   ]);
 });

@@ -328,6 +328,7 @@ view with data, on a desktop and on a phone, and fails on them:
 - A count of zero in a `CountChip`. No number is the zero.
 - A placeholder with the words of its label, or a search that ends in "…".
 - Text in capitals.
+- A field with another gap than the fields beside it.
 - Content that does not start 16 px below the views.
 
 A new `page.tsx` is checked by itself, and fails until it has recorded data

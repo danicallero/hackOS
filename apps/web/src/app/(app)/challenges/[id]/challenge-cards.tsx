@@ -462,7 +462,7 @@ function NotesField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="space-y-2 pt-5">
+    <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Textarea
         id={id}
