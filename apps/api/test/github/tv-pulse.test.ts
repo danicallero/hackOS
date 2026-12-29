@@ -161,7 +161,8 @@ describe("GET /api/tv/github", () => {
       await createUser({ name: "Owner" }),
     ]);
     const { rows } = await pool.query(
-      `INSERT INTO challenges (enterprise_id, title, mandatory) VALUES ($1, 'Reto', false) RETURNING id`,
+      `INSERT INTO challenges (enterprise_id, title, mandatory, visibility)
+       VALUES ($1, 'Reto', false, 'visible') RETURNING id`,
       [enterprise[0].id],
     );
     await pool.query(`INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2)`, [

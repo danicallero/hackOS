@@ -65,7 +65,8 @@ placement take turns every 30 s by the clock, so all the screens show the same o
 - `/api/tv/stream` only says that something changed (`data.changed`, empty). The screen then reads the
   public routes again. The events with data (`tv.mode.changed`, the queue ones) stay on the signed-in
   streams. See [realtime](../api/realtime.md).
-- `/api/tv/rooms` has rooms, challenges and team states. It never has members, emails or project links.
+- `/api/tv/rooms` has rooms, challenges and team states. It never has members, emails or project links, and
+  a hidden challenge or company is never named, even while it is being judged (H45).
 - After a failed load, the screen tries again every 10 s.
 
 ## Language

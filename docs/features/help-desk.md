@@ -42,7 +42,7 @@ they want; the name, photo, headline and bio are never copied.
 |---|---|
 | No category | A generalist: any request matches |
 | Some categories | Requests about any of them |
-| `challengeIds` | Only requests about those challenges, in notices, inbox and claims. Any visible challenge, and the hidden ones of their own company |
+| `challengeIds` | Only requests about those challenges, in notices, inbox and claims. Any visible challenge, and the hidden ones of their own company, which nobody else sees in their profile (H45) |
 | `ownChallengesOnly` (company representatives) | Every challenge of their company, also those added later. It wins over `challengeIds`. While the company has none, no requests arrive. It stops applying when they no longer represent a company |
 
 ### Hours (H62)
