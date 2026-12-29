@@ -37,7 +37,7 @@ export interface CampaignTemplateSpec {
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 5,
+    version: 6,
     maxCollaborators: 12,
     requiredFields: ["headline"],
     optionalFields: [

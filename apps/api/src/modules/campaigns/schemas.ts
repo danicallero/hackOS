@@ -136,6 +136,7 @@ const variant = z
       .record(inputName, z.number().int().positive().max(MAX_INT4))
       .refine(withinNames, tooManyNames)
       .default({}),
+    collaborators: z.array(z.number().int().positive().max(MAX_INT4)).max(MAX_NAMES).optional(),
   })
   .strict();
 

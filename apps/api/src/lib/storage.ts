@@ -283,7 +283,11 @@ export async function deleteObject(key: string): Promise<void> {
   }
 }
 
-function publicUrl(key: string): string {
-  const base = config.S3_PUBLIC_URL ?? `${config.S3_ENDPOINT}/${config.S3_BUCKET}`;
-  return `${base.replace(/\/$/, "")}/${key}`;
-}
+const publicBase = () =>
+  `${(config.S3_PUBLIC_URL ?? `${config.S3_ENDPOINT}/${config.S3_BUCKET}`).replace(/\/$/, "")}/`;
+
+const publicUrl = (key: string): string => `${publicBase()}${key}`;
+
+/** The key of an address `putObject` gave; null for one of anywhere else. */
+export const storageKeyOf = (url: string): string | null =>
+  url.startsWith(publicBase()) ? url.slice(publicBase().length) : null;

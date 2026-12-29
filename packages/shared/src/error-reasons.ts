@@ -246,6 +246,10 @@ export const ERROR_REASONS = {
   CAMPAIGN_RENDER_INVALID: "campaign_render_invalid",
   /** 409: `details.slots` says which files of the brand the piece uses and the edition lacks (#2138). */
   CAMPAIGN_BRAND_MISSING: "campaign_brand_missing",
+  /** 409: `details.collaborators` says whose logo is missing or cannot be read (#2207). */
+  CAMPAIGN_COLLABORATOR_LOGO: "campaign_collaborator_logo",
+  /** 409: the piece would have more than `details.limit` collaborators (#2207). */
+  CAMPAIGN_COLLABORATOR_LIMIT: "campaign_collaborator_limit",
   /** 404: no such render in this campaign (#1420). */
   CAMPAIGN_RENDER_NOT_FOUND: "campaign_render_not_found",
   /** 409: it already ended, so there is nothing to cancel (#1420). */

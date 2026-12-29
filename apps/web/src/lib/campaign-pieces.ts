@@ -181,6 +181,7 @@ function comparable(variant: CampaignPieceVariant | undefined) {
         .filter(([, text]) => text.trim() !== "")
         .sort(byName),
       Object.entries(variant.images).sort(byName),
+      variant.collaborators ?? null,
     ]
   );
 }

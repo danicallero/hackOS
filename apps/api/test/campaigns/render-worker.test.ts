@@ -501,7 +501,8 @@ describe("restarts and races (H53, #1420)", () => {
       ...{ id: renderId, campaignId: id, pieceName: "Aviso", version: 1 },
       ...{ language: "es", format: "square", output: "png" },
     };
-    const made = resultOf({ request: {} } as never) as unknown as MadeFile;
+    const file = resultOf({ request: {} } as never) as unknown as MadeFile;
+    const made = { ...file, collaborators: null };
     await expect(storeRender(lost, task, made, (async function* () {})())).rejects.toThrow(
       RenderLost,
     );

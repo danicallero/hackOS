@@ -1,6 +1,6 @@
 import { BRAND_SEQUENCES, BRAND_SLOTS } from "@hackos/shared/brand";
 import type { CampaignFormatId } from "@hackos/shared/campaign-render";
-import type { CampaignTemplateId } from "@hackos/shared/campaign-templates";
+import { type CampaignTemplateId, campaignTemplate } from "@hackos/shared/campaign-templates";
 
 /** What decides which drawings a template puts in a piece. */
 export interface CampaignBrandUse {
@@ -48,7 +48,7 @@ function announcementSlots(piece: CampaignBrandUse): string[] {
   const pointsAtSomething = isFilled(piece, "cta") || isFilled(piece, "qr");
   return [
     ...["characters.emilia", "illustrations.streetlight", LOGO],
-    ...["partners.amtega", "partners.gpul", "partners.mlh", "partners.udc"],
+    ...["partners.gpul", "partners.mlh"],
     ...(pointsAtSomething && piece.format !== "story" ? ["characters.shrimp"] : []),
   ];
 }
@@ -99,3 +99,7 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
 export function campaignBrandSlots(templateId: string, piece: CampaignBrandUse): string[] {
   return Object.hasOwn(SLOTS, templateId) ? SLOTS[templateId as CampaignTemplateId](piece) : [];
 }
+
+/** #2207: how many logos of collaborators a piece draws at most; none in a link preview. */
+export const campaignCollaboratorLimit = (templateId: string, format: CampaignFormatId): number =>
+  format === "link-preview" ? 0 : (campaignTemplate(templateId)?.maxCollaborators ?? 0);

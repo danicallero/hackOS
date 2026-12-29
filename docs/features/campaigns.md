@@ -94,7 +94,8 @@ To go back to an old version, read it and save its content as a new one.
 
 Each language is a complete input for the template: text fields and images, both
 by name. The format and the output (PNG or MP4) belong to a render, not to the
-content.
+content. `collaborators`, optional, is a list of company ids
+([collaborators](#collaborators-2207)).
 
 The API stores this without knowing the templates. It checks only general limits:
 at least one language, up to 30 names of each kind per language, names of 64
@@ -250,13 +251,30 @@ the piece uses, in any of the formats asked for, the answer is `campaign_brand_m
 slots, and the page names them. A render whose file is deleted while it waits fails with the same
 reason.
 
+### Collaborators (#2207)
+
+A template with `maxCollaborators` draws the logos of the edition's collaborators, which are its
+companies of that `kind`. Nobody uploads them again.
+
+- **Which ones.** The visible ones, in the order of the public site. A hidden one is never drawn,
+  because its reveal may be scheduled (H45). `collaborators` in a language of the piece leaves only
+  the companies with those ids, and `[]` leaves none.
+- **The logo** is the one for light backgrounds (`logo_url`). `readLogo` (`collaborator-logo.ts`)
+  opens it from its bytes, cleans an SVG as the brand does and cuts its empty margins, so that each
+  logo gets the same room.
+- **What stops the piece.** A collaborator without a logo, or with one that cannot be read or is not
+  in our storage, answers 409 `campaign_collaborator_logo` with their names. More than fit answer
+  409 `campaign_collaborator_limit`. A render that waits fails with the same reasons.
+- `link-preview` has no row of logos, so it asks for none.
+
 ### Asking twice
 
 Asking for a file that is queued or running returns the same render, whoever asks. So does
 asking for one that is already made while its asset is active: the version never changes
 and the template version is the same, so a new file would show the same thing and take
 minutes of the only render worker. The exception is a file drawn with a brand file that is not the
-one there now (`made_with` keeps the SHA-256 of each): asking makes a new one, and the old one
+one there now (`made_with` keeps the SHA-256 of each), or with other collaborators or logos (it keeps
+the address of each logo, and every upload has a new one): asking makes a new one, and the old one
 stays. To make any other again, archive or delete its asset first. A failed or canceled render is made again by asking.
 
 ### The worker
@@ -279,7 +297,7 @@ stays. To make any other again, archive or delete its asset first. A failed or c
   Each try has its own key in the folder of its render. A worker that dies in between can leave
   one there without a row, so whoever takes the lost render empties the folder first. If the
   render was canceled in that same minute, the file goes when the campaign is deleted. The asset has `origin` `generated` and keeps the author.
-  `made_with` keeps the brand files with their hashes and the engine version.
+  `made_with` keeps the brand files with their hashes, the logos and the engine version.
 - **Turns.** The next render is of whoever was served longest ago, so a long list delays the
   others by one render each. A person can have 84 pending, two pieces in everything.
 
@@ -922,6 +940,8 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
 | `campaign_brand_missing` | 409 | The edition's brand has no file in `slots`, which the piece uses |
+| `campaign_collaborator_logo` | 409 | The logo of the companies in `collaborators` is missing or cannot be read; `reason` says which |
+| `campaign_collaborator_limit` | 409 | The piece draws more than `limit` collaborators |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
 | `campaign_template_changed` | 409 | The template has another version since the piece was saved; `currentVersion` |
 | `campaign_render_limit` | 409 | The person already has 84 renders pending |

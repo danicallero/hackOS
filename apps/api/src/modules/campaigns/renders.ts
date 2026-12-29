@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   CAMPAIGN_PUBLIC_FACTS,
   type CampaignFormatId,
@@ -9,6 +10,7 @@ import {
   CAMPAIGN_RENDER_MAX_PENDING,
   type CampaignAsset,
   type CampaignPieceContent,
+  type CampaignPieceVersion,
   type CampaignRender,
   type CampaignRenderPage,
   type CampaignRenderStatus,
@@ -29,6 +31,7 @@ import {
 import { readBrandColors } from "../brand/colors.js";
 import { readBrandFonts } from "../brand/files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
+import { collaboratorsOf } from "./collaborators.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
 import { assertBrandComplete } from "./render-brand.js";
@@ -113,6 +116,8 @@ export async function assertEditionOpen(db: Queryable): Promise<void> {
 }
 
 type FileKey = Pick<CampaignRender, "language" | "format" | "output">;
+/** `collaborators` are the addresses of the logos it is drawn with: a new logo has another. */
+type WantedFile = FileKey & { collaborators: string[] | null };
 
 const isSame = (a: FileKey, b: FileKey) =>
   a.language === b.language && a.format === b.format && a.output === b.output;
@@ -137,6 +142,20 @@ async function assertWithinLimit(
   }
 }
 
+async function withCollaborators(
+  client: PoolClient,
+  { template, content }: CampaignPieceVersion,
+  files: readonly FileKey[],
+): Promise<WantedFile[]> {
+  const wanted: WantedFile[] = [];
+  for (const file of files) {
+    const piece = { templateId: template.id, format: file.format };
+    const drawn = await collaboratorsOf(client, piece, content[file.language] ?? {});
+    wanted.push({ ...file, collaborators: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
+  }
+  return wanted;
+}
+
 /**
  * Pending, or finished with a file nobody has archived or deleted and drawn with the brand as it
  * is now (#2138): asking again gives the same.
@@ -145,6 +164,7 @@ async function findReusable(
   client: PoolClient,
   campaignId: number,
   versionId: number,
+  wanted: readonly WantedFile[],
 ): Promise<CampaignRender[]> {
   const { rows } = await client.query<RenderRow>(
     `${SELECT_RENDER} AND r.version_id = $2
@@ -166,7 +186,17 @@ async function findReusable(
       ),
     ],
   );
-  return rows.map(present);
+  const { rows: made } = await client.query<{ id: number; collaborators: string[] | null }>(
+    `SELECT id, made_with->'collaborators' AS collaborators FROM campaign_renders
+      WHERE id = ANY($1::int[]) AND made_with IS NOT NULL`,
+    [rows.map(({ id }) => id)],
+  );
+  const drawnWith = new Map(made.map(({ id, collaborators }) => [id, collaborators]));
+  return rows.map(present).filter((render) => {
+    const file = wanted.find((one) => isSame(one, render));
+    const isPending = !drawnWith.has(render.id);
+    return isPending || isDeepStrictEqual(drawnWith.get(render.id), file?.collaborators ?? null);
+  });
 }
 
 async function insertRenders(
@@ -220,7 +250,7 @@ export async function requestRenders(
   { languages, formats, outputs }: RequestRendersInput,
 ): Promise<{ items: CampaignRender[] }> {
   assertRenderConfigured();
-  const wanted: FileKey[] = languages.flatMap((language) =>
+  const files: FileKey[] = languages.flatMap((language) =>
     formats.flatMap((format) => outputs.map((output) => ({ language, format, output }))),
   );
   const { items, added } = await withTransaction(async (client) => {
@@ -238,8 +268,9 @@ export async function requestRenders(
         return formats.map((format) => ({ format, fields, images: Object.keys(images) }));
       }),
     );
+    const wanted = await withCollaborators(client, version, files);
     const versionId = await versionIdOf(client, pieceId, number);
-    const reusable = await findReusable(client, campaignId, versionId);
+    const reusable = await findReusable(client, campaignId, versionId, wanted);
     const added = await insertRenders(
       client,
       actorId,
