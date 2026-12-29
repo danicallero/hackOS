@@ -27,6 +27,7 @@ export default defineConfig({
           environment: "node",
           include: ["src/**/*.test.ts"],
           exclude: browserTests,
+          setupFiles: ["./test/clock.ts"],
         },
       },
       {
@@ -35,7 +36,7 @@ export default defineConfig({
           name: "browser",
           environment: "jsdom",
           include: browserTests,
-          setupFiles: ["./test/setup.ts"],
+          setupFiles: ["./test/clock.ts", "./test/setup.ts"],
         },
       },
     ],
