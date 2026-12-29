@@ -108,19 +108,28 @@ describe("an edition's typefaces (#2138, H53)", () => {
       cut,
     };
     for (const [name, bytes] of Object.entries(refused)) {
-      expect([name, readFont(bytes)]).toEqual([name, { problem: "unsupported" }]);
+      expect([name, await readFont(bytes)]).toEqual([name, { problem: "unsupported" }]);
     }
     for (const tag of ["OS/2", "cmap", "head", "hhea", "hmtx", "maxp", "name", "post"]) {
       const bytes = renamedTable(arimo, tag, "xxxx");
-      expect([tag, readFont(bytes)]).toEqual([tag, { problem: "unsupported" }]);
+      expect([tag, await readFont(bytes)]).toEqual([tag, { problem: "unsupported" }]);
     }
     const { res } = await put(TITLE, refused.variable);
     expect([res.statusCode, reason(res)]).toEqual([400, "brand_font_unsupported"]);
-  });
+    // Each font starts a process of its own.
+  }, 60_000);
 
-  it("stops reading a font whose glyphs would keep the server busy for hours", () => {
-    expect(readFont(nestedGlyphs(arimo))).toEqual({ problem: "unsupported" });
-    expect(readFont(arimo)).toEqual({ mimeType: "font/ttf" });
+  it("stops reading a font that would take hours, and answers others meanwhile", async () => {
+    let longestWait = 0;
+    let last = performance.now();
+    const clock = setInterval(() => {
+      longestWait = Math.max(longestWait, performance.now() - last);
+      last = performance.now();
+    }, 10);
+    const readings = await Promise.all([readFont(nestedGlyphs(arimo)), readFont(arimo)]);
+    clearInterval(clock);
+    expect(readings).toEqual([{ problem: "unsupported" }, { mimeType: "font/ttf" }]);
+    expect(longestWait).toBeLessThan(1000);
   });
 
   it("says which characters a font lacks", async () => {

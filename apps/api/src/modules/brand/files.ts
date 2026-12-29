@@ -146,8 +146,8 @@ function assertFits(slot: BrandSlot, drawing: Drawing): void {
   });
 }
 
-function readTypeface(bytes: Buffer): ReadFile {
-  const font = readFont(bytes);
+async function readTypeface(bytes: Buffer): Promise<ReadFile> {
+  const font = await readFont(bytes);
   if ("mimeType" in font) return { mimeType: font.mimeType, width: null, height: null, bytes };
   if ("missing" in font) {
     throw new BadRequestError("The font lacks characters", {
