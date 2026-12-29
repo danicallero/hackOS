@@ -44,13 +44,10 @@ const ENTITLED = `
          max(p.role_name) AS role_name, max(p.role_color) AS role_color, bool_or(p.is_on) AS is_on
     FROM discord_accounts a JOIN users u ON u.id = a.user_id AND ${liveUserSql("u")}
     JOIN discord_role_pairs p ON p.event_key = current_edition()
-   WHERE CASE WHEN p.hackos_role_id IS NULL THEN EXISTS (
-       SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
-        WHERE s.user_id = a.user_id AND e.event_key = current_edition())
-     ELSE EXISTS (
-       SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-        WHERE ur.user_id = a.user_id AND ur.role_id = p.hackos_role_id
-          AND (ur.event_key IS NULL OR ur.event_key = current_edition())) END
+   WHERE EXISTS (
+     SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+      WHERE ur.user_id = a.user_id AND ur.role_id = p.hackos_role_id
+        AND (ur.event_key IS NULL OR ur.event_key = current_edition()))
    GROUP BY a.discord_user_id, a.user_id, p.guild_id, p.role_id`;
 
 /** Turning one off gives no more, but who has it keeps it while it corresponds. */

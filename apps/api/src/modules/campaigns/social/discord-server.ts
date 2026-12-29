@@ -68,8 +68,8 @@ const refuse = (code: ErrorReason, message: string) => new BadRequestError(messa
 
 function assertCanGive({ roles }: ServerChoice, options: RoleOptions): void {
   if (!givesRoles(roles)) return;
-  const canGive = (roleId: string, to: "sponsors" | "team") =>
-    options?.roles.some((role) => role.id === roleId && canGiveDiscordRole(role, to));
+  const canGive = (roleId: string) =>
+    options?.roles.some((role) => role.id === roleId && canGiveDiscordRole(role));
   const isReady =
     options && !options.inviteUrl && !options.needsSecret && options.missingRedirect === null;
   const isRepeated =
@@ -77,10 +77,9 @@ function assertCanGive({ roles }: ServerChoice, options: RoleOptions): void {
   if (
     isReady &&
     !isRepeated &&
-    (!roles.sponsorRoleId || canGive(roles.sponsorRoleId, "sponsors")) &&
     roles.pairs.every(
       ({ hackosRoleId, discordRoleId }) =>
-        canGive(discordRoleId, "team") && options.hackosRoles.some(({ id }) => id === hackosRoleId),
+        canGive(discordRoleId) && options.hackosRoles.some(({ id }) => id === hackosRoleId),
     )
   )
     return;
@@ -127,7 +126,6 @@ export async function chooseDiscordServer(
   const chosen: ServerChoice = {
     serverId,
     roles: {
-      ...roles,
       pairs: roles.pairs.toSorted((left, right) => left.hackosRoleId - right.hackosRoleId),
     },
   };
@@ -139,11 +137,7 @@ export async function chooseDiscordServer(
   const isRepeated = isSame(found, chosen);
   if (isRepeated && !serverId) return { ...chosen, bot, roleOptions };
   assertCanGive(chosen, roleOptions);
-  const { sponsorRoleId, pairs } = chosen.roles;
-  const given = [
-    ...(sponsorRoleId ? [{ hackosRoleId: null, discordRoleId: sponsorRoleId }] : []),
-    ...pairs,
-  ].flatMap(({ hackosRoleId, discordRoleId }) =>
+  const given = chosen.roles.pairs.flatMap(({ hackosRoleId, discordRoleId }) =>
     (roleOptions?.roles ?? [])
       .filter(({ id }) => id === discordRoleId)
       .map(({ id, name, color }) => ({ hackosRoleId, id, name, color })),
@@ -153,7 +147,6 @@ export async function chooseDiscordServer(
     list?.find((one) => one.id === id)?.name ?? id;
   const named = (choice: ServerChoice) => ({
     discordServer: nameOf(bot?.servers, choice.serverId),
-    discordSponsorRole: nameOf(roleOptions?.roles, choice.roles.sponsorRoleId),
     discordRolePairs:
       choice.roles.pairs
         .map(({ hackosRoleId, discordRoleId }) => {

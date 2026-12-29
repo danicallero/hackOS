@@ -16,7 +16,7 @@ vi.mock("@/lib/i18n", () => import("./notifications-test-harness"));
 
 const SERVER = { id: "100000000000000001", name: "Example Hackathon" };
 const bot = { name: "example-bot", inviteUrl: "https://discord.com/invite-bot", servers: [SERVER] };
-const NO_ROLES = { sponsorRoleId: null, pairs: [] };
+const NO_ROLES = { pairs: [] };
 const OFF = { bot, roles: NO_ROLES, roleOptions: null };
 const roleOptions = {
   roles: [
@@ -27,6 +27,7 @@ const roleOptions = {
   hackosRoles: [
     { id: 7, name: "Organization" },
     { id: 8, name: "Mentor" },
+    { id: 9, name: "Sponsor" },
   ],
   ...{ inviteUrl: null, needsSecret: false, missingRedirect: null, answersCommands: true },
 };
@@ -111,13 +112,13 @@ describe("DiscordTab", () => {
     const load = (changes: object = {}) =>
       get.mockResolvedValue({ ...OFF, serverId: SERVER.id, roleOptions, ...changes });
     const field = (id: string) => section.container.querySelector(id) as HTMLButtonElement;
-    const SPONSOR = "#discord-sponsor-role";
+    const SPONSOR = "#discord-role-9";
     const TEAM = "#discord-role-7";
 
     it("pairs each role of hackOS with one of Discord", async () => {
       load();
       await render();
-      const user = await choose("Sponsor", SPONSOR);
+      const user = await choose("Team", SPONSOR);
       await choose("Team", TEAM);
       expect(text()).toContain("discordRoleGivesAdministrator");
       await choose("Sponsor", "#discord-role-8");
@@ -125,7 +126,12 @@ describe("DiscordTab", () => {
       await act(async () => user.click(button("saveChanges")));
       expect(put).toHaveBeenCalledWith("/api/campaigns/discord", {
         serverId: SERVER.id,
-        roles: { sponsorRoleId: "41", pairs: [{ hackosRoleId: 8, discordRoleId: "41" }] },
+        roles: {
+          pairs: [
+            { hackosRoleId: 9, discordRoleId: "42" },
+            { hackosRoleId: 8, discordRoleId: "41" },
+          ],
+        },
       });
     });
 
@@ -135,12 +141,19 @@ describe("DiscordTab", () => {
       await act(async () => userEvent.setup().click(field(SPONSOR)));
       const disabled = [...document.querySelectorAll("[role=option][aria-disabled=true]")];
       expect(disabled.map((option) => option.textContent)).toEqual([
-        ...["Boss (discordRoleOptionAboveBot)", "Team (discordRoleOptionAdministrator)"],
+        "Boss (discordRoleOptionAboveBot)",
       ]);
     });
 
     it("says why the chosen role stopped working, or that it is gone", async () => {
-      load({ roles: { sponsorRoleId: "40", pairs: [{ hackosRoleId: 7, discordRoleId: "99" }] } });
+      load({
+        roles: {
+          pairs: [
+            { hackosRoleId: 9, discordRoleId: "40" },
+            { hackosRoleId: 7, discordRoleId: "99" },
+          ],
+        },
+      });
       await render();
       expect(text()).toContain("discordRoleAboveBot");
       expect(text()).toContain("discordRoleGone");
@@ -166,7 +179,7 @@ describe("DiscordTab", () => {
     });
 
     it("goes away with the server", async () => {
-      load({ roles: { ...NO_ROLES, sponsorRoleId: "41" } });
+      load({ roles: { pairs: [{ hackosRoleId: 9, discordRoleId: "41" }] } });
       await render();
       const user = await choose("discordServerNone");
       expect(field(SPONSOR)).toBeNull();
