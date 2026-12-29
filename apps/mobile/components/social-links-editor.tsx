@@ -150,6 +150,7 @@ function KindLabel({ text }: { text: string }) {
 
 const OPEN = "open";
 const RELINK = "relink";
+const UNLINK = "unlink";
 const VISIBILITY = "visibility";
 
 const SHOWN = { github: "showGithub", discord: "showDiscord" } as const;
@@ -157,7 +158,7 @@ type ShownAccounts = Pick<NetworkingDraft, (typeof SHOWN)[AccountLinkKind]>;
 
 /** #934, #935 */
 function AccountRow({
-  account: { kind, linked, linking, onLink },
+  account: { kind, linked, busy, onLink, onUnlink },
   shown,
   onShown,
   rowStyle,
@@ -175,7 +176,7 @@ function AccountRow({
     return (
       <PressableFeedback
         accessibilityRole="button"
-        disabled={linking}
+        disabled={busy}
         onPress={() => onLink(false)}
         style={rowStyle}
       >
@@ -196,26 +197,33 @@ function AccountRow({
             id: OPEN,
             title: t("networkingAccountOpen", { network }),
             image: "arrow.up.right",
-            attributes: { disabled: linking },
+            attributes: { disabled: busy },
           },
           {
             id: VISIBILITY,
             title: t(shown ? "networkingAccountHide" : "networkingAccountShow"),
             image: shown ? "eye.slash" : "eye",
-            attributes: { disabled: linking },
+            attributes: { disabled: busy },
           },
           {
             id: RELINK,
             title: t("githubLinkAnother"),
             image: "arrow.triangle.2.circlepath",
-            attributes: { disabled: linking },
+            attributes: { disabled: busy },
+          },
+          {
+            id: UNLINK,
+            title: t("networkingAccountUnlink", { network }),
+            image: "trash",
+            attributes: { destructive: true, disabled: busy },
           },
         ]}
         onPressAction={({ nativeEvent }) => {
-          if (linking) return;
+          if (busy) return;
           if (nativeEvent.event === OPEN) void Linking.openURL(linked.url);
           else if (nativeEvent.event === VISIBILITY) onShown(!shown);
           else if (nativeEvent.event === RELINK) onLink(true);
+          else if (nativeEvent.event === UNLINK) onUnlink();
         }}
       >
         <View
@@ -297,7 +305,7 @@ export function SocialLinksEditor({
                 onKind={(kind) =>
                   onChange(links.map((row, i) => (i === index ? retype(row, kind) : row)))
                 }
-                accounts={accounts.filter(({ linked, linking }) => !linked && !linking)}
+                accounts={accounts.filter(({ linked, busy }) => !linked && !busy)}
                 onLinkAccount={(account) => {
                   // The row was only a way in: the account is linked, not typed.
                   if (!link.url.trim()) onChange(links.filter((_, i) => i !== index));

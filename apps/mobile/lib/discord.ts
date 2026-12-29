@@ -10,6 +10,11 @@ export function fetchDiscordAccount(): Promise<DiscordAccountStatus> {
   return apiFetch<DiscordAccountStatus>(PATH);
 }
 
+/** H43: takes away the roles it gave in Discord too. */
+export function unlinkDiscordAccount(): Promise<DiscordAccountStatus> {
+  return apiMutation<DiscordAccountStatus>(PATH, undefined, "DELETE");
+}
+
 /** H43, #935: resolves false when they closed the browser or did not accept in Discord. */
 export async function linkDiscordAccount(): Promise<boolean> {
   const returnTo: DiscordReturn = "app";

@@ -67,7 +67,7 @@ application the person can give a first answer, and then only staff change it.
   nothing.
 - **Links:** up to six. LinkedIn, X and Instagram show the user name while the full address is stored
   (`@hackos/shared/social-links`). GitHub and Discord are the linked accounts, do not count, and are linked in the
-  browser, which returns to the app (`lib/browser-sign-in.ts`).
+  browser, which returns to the app (`lib/browser-sign-in.ts`). Their menu also changes the account or unlinks it.
 - **CV:** one from the application always wins and is read-only here. Without it the phone uploads a PDF of 5 MB at most,
   replaces it or removes it.
 

@@ -119,7 +119,7 @@ export default function NetworkingProfileScreen() {
   }, []);
 
   const linked = useLinkedAccounts({
-    onDiscordLinked: () => patchDraft({ showDiscord: false }),
+    onDiscordChanged: () => patchDraft({ showDiscord: false }),
   });
 
   const focused = useIsFocused();
@@ -127,7 +127,7 @@ export default function NetworkingProfileScreen() {
     name: "profile-visibility",
     userId: me?.id,
     ready: draft !== null,
-    interrupted: !focused || explaining || previewing || cvBusy !== null || linked.linking,
+    interrupted: !focused || explaining || previewing || cvBusy !== null || linked.busy,
   });
 
   const markUnsaved = useCallback((value: boolean) => {

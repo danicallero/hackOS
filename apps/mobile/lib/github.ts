@@ -84,3 +84,8 @@ export async function linkGithubAccount(selectAccount: boolean): Promise<boolean
   });
   return true;
 }
+
+/** #934 */
+export function unlinkGithubAccount(): Promise<unknown> {
+  return apiMutation("/api/me/github", undefined, "DELETE");
+}

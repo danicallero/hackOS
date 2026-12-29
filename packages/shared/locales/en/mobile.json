@@ -657,6 +657,8 @@
   "networkingAccountHide": "Hide on my profile",
   "networkingAccountShow": "Show on my profile",
   "networkingAccountLinkError": "Couldn't link {network}.",
+  "networkingAccountUnlink": "Unlink {network}",
+  "networkingAccountUnlinkError": "Couldn't unlink {network}.",
   "networkingTitle": "Networking profile",
   "networkingPreview": "Preview",
   "networkingTourEyeTitle": "You choose what people see",

@@ -218,13 +218,17 @@ const mockFetchGithubAccount = jest.fn();
 const mockLinkGithubAccount = jest.fn();
 const mockFetchDiscordAccount = jest.fn();
 const mockLinkDiscordAccount = jest.fn();
+const mockUnlinkDiscordAccount = jest.fn();
+const mockUnlinkGithubAccount = jest.fn();
 jest.mock("@/lib/discord", () => ({
   fetchDiscordAccount: () => mockFetchDiscordAccount(),
   linkDiscordAccount: () => mockLinkDiscordAccount(),
+  unlinkDiscordAccount: () => mockUnlinkDiscordAccount(),
 }));
 jest.mock("@/lib/github", () => ({
   fetchGithubAccount: () => mockFetchGithubAccount(),
   linkGithubAccount: (selectAccount: boolean) => mockLinkGithubAccount(selectAccount),
+  unlinkGithubAccount: () => mockUnlinkGithubAccount(),
 }));
 
 import { IMMERSIVE_HEADER_BAND } from "@/components/form-card";
@@ -293,6 +297,8 @@ beforeEach(() => {
   mockLinkGithubAccount.mockReset();
   mockFetchDiscordAccount.mockReset().mockResolvedValue({ canLink: false, username: null });
   mockLinkDiscordAccount.mockReset();
+  mockUnlinkDiscordAccount.mockReset();
+  mockUnlinkGithubAccount.mockReset();
   mockPush.mockReset();
   mockBack.mockReset();
   mockPickDocument.mockReset();
@@ -440,6 +446,35 @@ describe("NetworkingProfileScreen", () => {
     mockFetchDiscordAccount.mockResolvedValue({ canLink: true, username: "lovelace", profileUrl });
     await fireEvent.press(screen.getByRole("menuitem", { name: "githubLinkAnother" }));
     expect(opacityOf(await screen.findByText("lovelace"))).toBe(0.4);
+  });
+
+  it("unlinks Discord, which can be linked again, and stops showing it (#935)", async () => {
+    const profileUrl = "https://discord.com/users/500000000000000001";
+    mockFetchGithubAccount.mockResolvedValue({ configured: false, login: null });
+    mockFetchDiscordAccount.mockResolvedValue({ canLink: true, username: "ada", profileUrl });
+    mockUnlinkDiscordAccount.mockResolvedValue({ canLink: true, username: null });
+    const visible = { ...shared, showDiscord: true };
+    mockApiFetch.mockResolvedValueOnce(visible).mockResolvedValueOnce(visible);
+    await renderMobile(<NetworkingProfileScreen />);
+    await screen.findByText("ada");
+    mockFetchDiscordAccount.mockResolvedValue({ canLink: true, username: null });
+    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingAccountUnlink" }));
+    expect(await screen.findByRole("button", { name: "networkingAccountLink" })).toBeTruthy();
+    expect(screen.queryByText("ada")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("publicProfileHeadlineWork"), "Compilers");
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).showDiscord).toBe(false);
+  });
+
+  it("keeps the account when unlinking GitHub fails (#934)", async () => {
+    mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
+    mockUnlinkGithubAccount.mockRejectedValue(new Error("offline"));
+    mockApiFetch.mockResolvedValueOnce(shared);
+    await renderMobile(<NetworkingProfileScreen />);
+    await screen.findByText("ada");
+    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingAccountUnlink" }));
+    await waitFor(() => expect(mockUnlinkGithubAccount).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("ada")).toBeTruthy();
   });
 
   it("links GitHub from a new row's network menu (#934)", async () => {

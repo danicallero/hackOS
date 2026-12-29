@@ -657,6 +657,8 @@
   "networkingAccountHide": "Ocultar no meu perfil",
   "networkingAccountShow": "Amosar no meu perfil",
   "networkingAccountLinkError": "Non se puido vincular {network}.",
+  "networkingAccountUnlink": "Desvincular {network}",
+  "networkingAccountUnlinkError": "Non se puido desvincular {network}.",
   "networkingTitle": "Perfil de networking",
   "networkingPreview": "Vista previa",
   "networkingTourEyeTitle": "Ti elixes o que se ve",
