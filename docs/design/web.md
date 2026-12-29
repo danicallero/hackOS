@@ -466,7 +466,7 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
 
 - The browser never validates: every `<form>` has `noValidate`. A required field is marked with
   `required` on its `Label`, `FormLabel` or `FieldRow`; required is what the zod or API schema
-  refuses. In an `AuthCard` one CSS rule hides the marks while every visible field is required.
+  refuses and can be left blank, so a `Select` that always holds a value has no mark. In an `AuthCard` one CSS rule hides the marks while every visible field is required.
   `pnpm check:forms` guards both.
 - Uncommon or technical settings go behind "More options"; internal keys are generated from the
   primary label, never asked for.
@@ -474,6 +474,7 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
   application form).
 - An optional date whose absence has a meaning ("opens immediately", "never closes") gets an
   explicit checkbox (`DateTimeInput`'s `nullOption`), never a hint to leave it blank.
+  The date shows only while the box is unchecked.
 
 ### Persistent actions and save feedback
 

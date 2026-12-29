@@ -226,7 +226,6 @@ export function RequestTable({
   // H65: queue order, oldest first.
   return (
     <SplitView
-      ruled={false}
       label={t("helpDeskAllRequests")}
       storageKey={`help-desk-${audience}`}
       items={held.items}

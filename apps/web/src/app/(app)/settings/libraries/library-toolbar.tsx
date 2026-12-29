@@ -18,7 +18,10 @@ export function LibraryToolbar({
   onSearchChange: (value: string) => void;
   searchLabel: string;
   count: number;
-  /** Omitted when the catalog is not created here (helpers add categories). */
+  /**
+   * Omitted when the catalog is not created here (helpers add categories). Only where the list is
+   * cards: a table has its own "+" under the last row (docs/design/ui-standard.md §3).
+   */
   add?: { label: string; onClick: () => void };
   selection?: { count: number; onMerge: () => void; onClear: () => void };
 }) {
@@ -40,7 +43,7 @@ export function LibraryToolbar({
       }}
       actions={
         add && (
-          <Button type="button" className="shrink-0" onClick={add.onClick}>
+          <Button type="button" className="shrink-0 @3xl:hidden" onClick={add.onClick}>
             <PlusIcon aria-hidden="true" />
             <span aria-hidden="true" className="@min-[32rem]:hidden">
               {t("addAction")}

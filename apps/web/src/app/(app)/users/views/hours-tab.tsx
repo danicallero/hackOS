@@ -74,7 +74,7 @@ export function HoursTab({
   return (
     <div className="space-y-4">
       <ListToolbar
-        search={{ label: t("filterUsers"), value: query, onValueChange: setQuery }}
+        search={{ label: t("searchUsers"), value: query, onValueChange: setQuery }}
         actions={
           <div className="flex items-center gap-2">
             <Label htmlFor="min-hours" className="text-muted-foreground">

@@ -249,7 +249,7 @@ export function PublicScheduleView() {
             renderToolbar={(controls) => (
               <ListToolbar
                 search={{
-                  label: t("search"),
+                  label: t("searchSchedulePlaceholder"),
                   placeholder: t("searchSchedulePlaceholder"),
                   value: search,
                   onValueChange: setSearch,

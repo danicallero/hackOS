@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChartPanel } from "@/components/common/chart-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { StatsChart, type StatsChartType } from "@/components/common/stats-chart";
@@ -227,7 +227,7 @@ export function DuringPanel({
                   </MobileRow>
                 )}
               />
-              {hasData({ rows: charts.hourly, chartType: hourlyChart }) ? (
+              {hasData({ rows: charts.hourly, chartType: hourlyChart }) && (
                 <ChartCard
                   title={t("hourlyFlow")}
                   rows={charts.hourly}
@@ -235,8 +235,6 @@ export function DuringPanel({
                   onChartTypeChange={setHourlyChart}
                   state={<Freshness kind={freshness} />}
                 />
-              ) : (
-                <NoDataYet />
               )}
             </div>
           ),
@@ -264,12 +262,12 @@ export function DuringPanel({
           ),
           activities:
             !stats.loading && !error && (data?.activities.length ?? 0) === 0 ? (
-              <EmptyState inline art="scan" title={t("noActivityScansYet")} />
+              <EmptyLine>{t("noActivityScansYet")}</EmptyLine>
             ) : (
               <DataTable
                 label={t("activities")}
                 columns={activityColumns}
-                empty={{ title: t("noActivityScansYet"), art: "scan" }}
+                empty={{ title: t("noActivityScansYet") }}
                 data={data?.activities ?? []}
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}

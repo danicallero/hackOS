@@ -126,7 +126,9 @@ describe("PublicScheduleView attendance filter", () => {
   it("searches schedule text without case or accent sensitivity", async () => {
     await render();
     const user = userEvent.setup();
-    const search = container.querySelector<HTMLInputElement>('input[aria-label="search"]')!;
+    const search = container.querySelector<HTMLInputElement>(
+      'input[aria-label="searchSchedulePlaceholder"]',
+    )!;
     await act(async () => user.type(search, "JOSE nunez"));
     expect(titles()).toEqual(["Opening"]);
     await act(async () => user.clear(search));

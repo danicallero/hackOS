@@ -120,7 +120,7 @@ export function ChartPanel({
               </>
             )}
             {(canSwitch || canFilter) && canExport && <DropdownMenuSeparator />}
-            {canExport && <DropdownMenuItem onSelect={onExport}>{t("exportCsv")}</DropdownMenuItem>}
+            {canExport && <DropdownMenuItem onSelect={onExport}>{t("export")}</DropdownMenuItem>}
           </MoreMenu>
         )}
       </div>

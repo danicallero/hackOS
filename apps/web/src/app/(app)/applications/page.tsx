@@ -15,7 +15,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import { IconButton } from "@/components/ui/icon-button";
-import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
@@ -140,11 +140,11 @@ export default function ApplicationsPage() {
           canManage ? (
             <LinkIconButton
               size={isMobile ? "icon" : "default"}
-              label={t("newForm")}
+              label={t("createForm")}
               href="/applications/new"
             >
               <PlusIcon aria-hidden="true" />
-              {!isMobile && t("newForm")}
+              {!isMobile && t("createForm")}
             </LinkIconButton>
           ) : undefined
         }
@@ -222,12 +222,6 @@ export default function ApplicationsPage() {
           empty={{
             title: t("noApplicationFormsYet"),
             art: "list",
-            action: canManage ? (
-              <LinkButton variant="outline" href="/applications/new">
-                <PlusIcon aria-hidden="true" />
-                {t("newForm")}
-              </LinkButton>
-            ) : undefined,
           }}
         />
       </div>

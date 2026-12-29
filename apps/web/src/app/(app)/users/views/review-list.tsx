@@ -160,7 +160,7 @@ export function ReviewList({
           toolbar={
             <ListToolbar
               search={{
-                label: t("filterUsers"),
+                label: t("searchUsers"),
                 value: search.value,
                 onValueChange: search.setValue,
               }}

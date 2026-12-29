@@ -54,8 +54,8 @@ export function EntityCombobox<T>({
       onOpenChange={setOpen}
       label={selected ? getLabel(selected) : null}
       current={value || noneLabel || null}
-      placeholder={placeholder ?? noneLabel ?? t("typeToFilterEllipsis")}
-      searchPlaceholder={searchPlaceholder ?? t("typeToFilterEllipsis")}
+      placeholder={placeholder ?? noneLabel ?? t("notSet")}
+      searchPlaceholder={searchPlaceholder ?? t("genericSearchPlaceholder")}
       empty={emptyText ?? t("noMatchingResultsPeriod")}
       clientFilter
       disabled={disabled}

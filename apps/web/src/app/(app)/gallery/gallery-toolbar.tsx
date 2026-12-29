@@ -60,7 +60,7 @@ export function GalleryToolbar({
   return (
     <div aria-busy={pending}>
       <ListToolbar
-        search={{ label: t("search"), value, onValueChange: type }}
+        search={{ label: t("searchProjectsPlaceholder"), value, onValueChange: type }}
         filters={[
           {
             id: "challenge",

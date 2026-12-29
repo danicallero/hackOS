@@ -20,9 +20,12 @@ const LABELS = new Set([
   "Field",
   "MultilingualInput",
   "RadioGroup",
+  "RsvpAudienceRows",
 ]);
 const CONTROLS =
   /^(?:Input|Textarea|SelectTrigger|Checkbox|DateTimeInput|EntityCombobox|MultiSelect|UserPicker|PasswordInput|LibraryPicker|HoursInput)$/;
+const FIELDS = /^(?:Input|Textarea|DateTimeInput)$/;
+const accountFields = "apps/web/src/components/auth/auth-fields.tsx";
 const REQUIRED_TEXT = /^(?!wholeNumberRequired$)(?:required|\w+(?:Required|Missing))$/;
 
 const files = (dir) =>
@@ -58,6 +61,12 @@ function elementsIn(node) {
   walk(node, (child) => isElement(child) && found.push(child));
   return found;
 }
+
+/** A select without a placeholder always holds a value, so it cannot be skipped. */
+const alwaysFilled = (elements) => {
+  const values = elements.filter((child) => tagOf(child) === "SelectValue");
+  return values.length > 0 && values.every((child) => !attribute(child, "placeholder"));
+};
 
 /** Names of the `z.object` properties that refuse an empty form value. */
 function requiredKeys(source) {
@@ -115,12 +124,25 @@ for (const path of roots.flatMap(files)) {
     if (!marked && announced) report(label, "its control is required: add required to the label");
   }
 
+  // The account cards hide every mark only while all their fields carry one.
+  if (path !== accountFields)
+    for (const [index, element] of elements.entries()) {
+      if (!LABELS.has(tagOf(element)) || !has(element, "required")) continue;
+      const next = elements.findIndex(
+        (child, position) =>
+          position > index && (LABELS.has(tagOf(child)) || FIELDS.test(tagOf(child))),
+      );
+      if (alwaysFilled(elements.slice(index, next < 0 ? undefined : next)))
+        report(element, "a select that always holds a value has no required mark");
+    }
+
   const keys = requiredKeys(source);
   for (const element of elements) {
     if (tagOf(element) !== "FormField" || !ts.isJsxSelfClosingElement(element)) continue;
     const name = text(element, "name")?.replace(/^"|"$/g, "");
     if (!keys.has(name)) continue;
     const marks = elementsIn(element).filter((child) => LABELS.has(tagOf(child)));
+    if (alwaysFilled(elementsIn(element))) continue;
     if (marks.length > 0 && !marks.some((child) => has(child, "required")))
       report(element, `the schema requires "${name}": add required to its label`);
   }

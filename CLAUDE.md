@@ -86,6 +86,14 @@ conflict, that file wins. Hard invariants live in `docs/product/rules.md`.
     change. `docs/` keeps only what a page cannot show: how it is built, tokens
     wiring and tests. If the two disagree, `/design-system` wins; fix the doc.
 
+14. **A screen is judged composed, never by its parts.** Before finishing any visible change, open the
+    whole page with data, empty and on a phone, and read it from top to bottom: every label, button,
+    count and gap has to earn its place next to the others. Before adding one, look for what already
+    says or does it on that screen. When something looks off, fix the shared layout or component; a
+    margin, a reserved height or an optional prop that only fixes your page is a patch.
+    `e2e/browser/screen-coherence.spec.ts` checks every page (`docs/design/ui-standard.md` § Coherence).
+    A new rule about the interface comes with the check that enforces it, or says why it cannot have one.
+
 ## Brand assets are not open-licensed
 
 The code is AGPL, but the HackUDC/GPUL brand and artwork (logos, hexagon,

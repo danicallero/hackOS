@@ -73,10 +73,18 @@ function styleCounts(text, file) {
   return count;
 }
 
+// The wallet pass prints the holder's name in capitals, as the pass of the phone does (H28).
+const CAPITALS = new Set(["components/wallet-immersive.tsx"]);
+const failures = [];
+
 const counts = {};
 for (const dir of ["app", "components", "lib"]) {
   for (const file of walk(join(root, dir))) {
     const text = readFileSync(file, "utf8");
+    if (/textTransform: "uppercase"/.test(text) && !CAPITALS.has(relative(root, file)))
+      failures.push(
+        `${relative(root, file)}: text in capitals (docs/design/README.md § Shared rules)`,
+      );
     const entry = Object.fromEntries(
       Object.entries(rules).map(([key, re]) => [key, (text.match(re) ?? []).length]),
     );
@@ -92,7 +100,6 @@ if (process.argv.includes("--update")) {
 }
 
 const baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
-const failures = [];
 for (const [file, entry] of Object.entries(counts)) {
   for (const key of Object.keys(entry)) {
     const allowed = baseline[file]?.[key] ?? 0;

@@ -202,7 +202,11 @@ export function IntolerancesManager() {
         onSearchChange={setSearch}
         searchLabel={t("searchIntolerances")}
         count={filteredEntries.length}
-        add={{ label: t("addIntolerance"), onClick: () => setEditing(null) }}
+        add={
+          filteredEntries.length > 0
+            ? { label: t("addIntolerance"), onClick: () => setEditing(null) }
+            : undefined
+        }
       />
       <Form {...form}>
         <LibraryTable

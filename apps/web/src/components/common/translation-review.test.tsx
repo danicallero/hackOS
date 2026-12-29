@@ -99,7 +99,7 @@ describe("translation review (H50)", () => {
     }
     await act(async () => root.render(<Form />));
     await act(async () => userEvent.type(getByRole(container, "textbox"), "a"));
-    await click("translateText");
+    await click("translateText, Title");
     const english = { name: "Title (englishTag)" };
     await act(async () => userEvent.type(getByRole(document.body, "textbox", english), " all"));
     await click("approveTranslation Title (galicianTag)");
@@ -107,7 +107,7 @@ describe("translation review (H50)", () => {
     await click("cancel");
     expect(queryByRole(document.body, "dialog")).toBeNull();
 
-    await click("translateText");
+    await click("translateText, Title");
     const reopened = getByRole(document.body, "textbox", english) as HTMLTextAreaElement;
     expect(reopened.value).toBe("Hello all");
     expect(api.post).toHaveBeenCalledTimes(2);
@@ -136,9 +136,9 @@ describe("translation review (H50)", () => {
       );
     }
     await act(async () => root.render(<Form />));
-    expect(queryByRole(container, "button", { name: "translateText" })).toBeNull();
+    expect(queryByRole(container, "button", { name: "translateText, Title" })).toBeNull();
     await act(async () => userEvent.type(getByRole(container, "textbox"), " all"));
-    await click("translateText");
+    await click("translateText, Title");
     expect(api.post).toHaveBeenCalledWith("/api/translations/suggest", {
       texts: [
         {
@@ -160,7 +160,7 @@ describe("translation review (H50)", () => {
     );
     await click("approveAllTranslations 1");
     expect(value).toEqual({ es: "Hola a todos", gl: "Ola", en: "Hello all" });
-    expect(queryByRole(container, "button", { name: "translateText" })).toBeNull();
+    expect(queryByRole(container, "button", { name: "translateText, Title" })).toBeNull();
   });
 
   it("keeps the draft when an approval fails", async () => {

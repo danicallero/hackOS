@@ -72,7 +72,7 @@ export function NewProjectModal({
       onSave={() => void create()}
       pending={!valid}
       sheetTint={activityTint(AMBIENT_KIND)}
-      title={t("projectNewTitle")}
+      title={t("createProject")}
     >
       <Section>
         <TitleInput

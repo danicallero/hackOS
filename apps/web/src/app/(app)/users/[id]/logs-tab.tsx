@@ -79,8 +79,8 @@ export function LogsTab({ userId }: { userId: number }) {
       <ListToolbar
         search={{
           id: "user-audit-search",
-          label: t("auditSearch"),
-          placeholder: t("auditSearch"),
+          label: t("searchList"),
+          placeholder: t("searchList"),
           value: search,
           onValueChange: (value) => {
             setSearch(value);

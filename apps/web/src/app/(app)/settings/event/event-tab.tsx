@@ -209,7 +209,6 @@ export function EventTab({
                 <FieldRow
                   id="event-timezone"
                   label={t("timezoneLabel")}
-                  required
                   error={fieldState.error?.message}
                 >
                   <TimezonePicker
@@ -233,7 +232,7 @@ export function EventTab({
                 control={form.control}
                 name={name}
                 render={({ field }) => (
-                  <FieldRow id={id} label={t(labelKey)} required>
+                  <FieldRow id={id} label={t(labelKey)}>
                     <Select value={field.value} onValueChange={audienceChange(field.onChange)}>
                       <SelectTrigger id={id} className="w-full">
                         <SelectValue />

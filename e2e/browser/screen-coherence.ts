@@ -1,0 +1,94 @@
+import type { Page } from "@playwright/test";
+
+/**
+ * What a screen says twice, or shows without need (docs/design/ui-standard.md § Coherence, H55).
+ * It reads what is drawn, not the source: each part is right alone and they clash once composed.
+ */
+export function coherenceProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const main = document.querySelector("main") ?? document.body;
+    const drawn = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.width > 1 && box.height > 1 && getComputedStyle(element).visibility !== "hidden";
+    };
+    const visible = (selector: string) =>
+      [...main.querySelectorAll(selector)].filter(
+        (element) => drawn(element) && !element.closest(".sr-only"),
+      );
+    const text = (element: Element) => (element.textContent ?? "").replace(/\s+/g, " ").trim();
+    const repeated = (names: string[]) => [
+      ...new Set(names.filter((name, index) => name && names.indexOf(name) !== index)),
+    ];
+
+    const oncePerRow = "li, tr, article, nav, [role=row], [role=group], [role=radiogroup]";
+    const actions = visible("button, a[data-slot=button]").filter(
+      (element) => !element.closest(oncePerRow),
+    );
+    for (const name of repeated(
+      actions.map((element) => element.getAttribute("aria-label") ?? text(element)),
+    ))
+      problems.push(`two buttons named "${name}"`);
+
+    const headings = visible("h1, h2, h3").filter((heading) => !heading.closest("li, article"));
+    for (const name of repeated(headings.map(text))) problems.push(`the heading "${name}" twice`);
+    const view = main.querySelector("[data-slot=underline-nav] [aria-current=page]");
+    for (const heading of headings)
+      if (view && heading.tagName !== "H1" && text(heading) === text(view))
+        problems.push(`the heading "${text(heading)}" repeats the open view`);
+
+    for (const chip of visible("[data-slot=count-chip]"))
+      if (text(chip) === "0")
+        problems.push(`a count of zero in "${text(chip.parentElement ?? chip)}"`);
+
+    const drawings = visible("[data-slot=empty-state] > svg").map((art) =>
+      text(art.parentElement ?? art),
+    );
+    if (drawings.length > 1)
+      problems.push(`empty-state drawings together: ${drawings.join(" / ")}`);
+
+    for (const field of visible("input, textarea") as (HTMLInputElement | HTMLTextAreaElement)[]) {
+      const label = [...(field.labels ?? [])].find(
+        (candidate) => drawn(candidate) && !candidate.closest(".sr-only"),
+      );
+      if (label && field.placeholder && text(label) === field.placeholder)
+        problems.push(`a placeholder that repeats its label, "${field.placeholder}"`);
+      if (field.type === "search" && /(…|\.{3})$/.test(field.placeholder))
+        problems.push(`an ellipsis in the search "${field.placeholder}"`);
+    }
+
+    for (const element of visible("*"))
+      if (
+        getComputedStyle(element).textTransform === "uppercase" &&
+        [...element.childNodes].some(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        )
+      )
+        problems.push(`"${text(element)}" in capitals`);
+
+    const header = main.querySelector("[data-slot=page-header]");
+    const views = header?.querySelector("[data-slot=underline-nav]");
+    if (header && views) {
+      const end = views.getBoundingClientRect().bottom;
+      const gaps = visible("*")
+        .filter((element) => {
+          if (header.contains(element) || element.contains(header)) return false;
+          const style = getComputedStyle(element);
+          const paints =
+            style.borderTopWidth !== "0px" ||
+            style.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+            [...element.childNodes].some(
+              (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+            );
+          return paints || element.matches("li, tr, [data-slot=empty-state]");
+        })
+        .map((element) => Math.round(element.getBoundingClientRect().top - end))
+        .filter((gap) => gap >= 0);
+      const gap = Math.min(...gaps);
+      // A heading and a table header start 16 px below too, plus the room above their text.
+      if (gaps.length > 0 && (gap < 16 || gap > 24))
+        problems.push(`the content starts ${gap} px below the views`);
+    }
+    return problems;
+  });
+}

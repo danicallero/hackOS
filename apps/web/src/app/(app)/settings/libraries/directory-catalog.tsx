@@ -138,7 +138,6 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         onSearchChange={setSearch}
         searchLabel={t(copy.search)}
         count={held.items.length}
-        add={{ label: t(copy.add), onClick: openCreate }}
         selection={merge.toolbar}
       />
       <LibraryDuplicates duplicates={merge.duplicates} listed={!loading && !loadError} />

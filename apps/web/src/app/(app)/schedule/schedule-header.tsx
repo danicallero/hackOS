@@ -38,9 +38,7 @@ export function ScheduleHeader({
           {t("slotClaimLimit")}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem onSelect={() => setDialog("export")}>
-        {t("exportCsvAction")}
-      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => setDialog("export")}>{t("export")}</DropdownMenuItem>
     </MoreMenu>
   );
   const create = canEdit && (

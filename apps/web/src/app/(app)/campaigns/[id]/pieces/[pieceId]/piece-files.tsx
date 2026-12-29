@@ -9,7 +9,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine } from "@/components/common/empty-state";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
@@ -202,7 +202,7 @@ export function PieceFiles({
       <SectionRecords
         query={{ data: live.data?.items ?? null, error: live.error, refetch: live.refetch }}
         failure={t("couldNotLoadCampaignFiles")}
-        empty={<EmptyState art="folder" title={t("noCampaignFiles")} />}
+        empty={<EmptyLine>{t("noCampaignFiles")}</EmptyLine>}
       >
         {(items) => (
           <RowList>

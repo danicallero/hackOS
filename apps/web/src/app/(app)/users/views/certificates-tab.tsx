@@ -189,7 +189,7 @@ export function AttendanceCertificatesTab() {
           },
         ]}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2">
             {(canExport || canExportActivities) && (
               <SplitButton
                 loading={exporting}
@@ -219,7 +219,7 @@ export function AttendanceCertificatesTab() {
                 }
               >
                 <DownloadSimpleIcon aria-hidden="true" />
-                {t(canExport ? "exportCsv" : "activityAttendanceExport")}
+                {t(canExport ? "export" : "activityAttendanceExport")}
               </SplitButton>
             )}
             <IssueCertificatePanel onIssued={roster.reload} />

@@ -3,6 +3,7 @@
 import { ContextualError } from "@/components/common/contextual-error";
 import { ChoiceRow } from "@/components/common/form-rows";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { RequiredMark } from "@/components/ui/label";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -37,10 +38,12 @@ export function AudienceRolesStatus({
 /** H59: holding any chosen role is enough to be asked. */
 export function RsvpAudienceRows({
   id,
+  required = false,
   value,
   onChange,
 }: {
   id: string;
+  required?: boolean;
   value: number[];
   onChange: (roleIds: number[]) => void;
 }) {
@@ -48,7 +51,10 @@ export function RsvpAudienceRows({
   const audienceRoles = useAudienceRoles();
   return (
     <fieldset id={id} className="contents">
-      <legend className="sr-only">{t("rsvpAudience")}</legend>
+      <legend className="sr-only">
+        {t("rsvpAudience")}
+        {required && <RequiredMark />}
+      </legend>
       <AudienceRolesStatus audienceRoles={audienceRoles} />
       {audienceRoles.roles.map((role) => (
         <ChoiceRow

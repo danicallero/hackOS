@@ -91,7 +91,7 @@ export function CreatePiecePanel({
       onOpenChange={onOpenChange}
       pending={pending}
       icon={ImageSquareIcon}
-      title={t("newCampaignPiece")}
+      title={t("createCampaignPiece")}
       footer={
         <SubmitButton form={id} pending={pending}>
           {t("createCampaignPiece")}

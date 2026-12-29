@@ -87,7 +87,7 @@ export function CreateCampaignPanel({
       onOpenChange={onOpenChange}
       pending={isSubmitting}
       icon={BroadcastIcon}
-      title={t("newCampaign")}
+      title={t("createCampaign")}
       footer={
         <SubmitButton form={FORM_ID} pending={isSubmitting}>
           {t("createCampaign")}

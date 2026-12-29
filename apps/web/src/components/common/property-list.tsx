@@ -38,12 +38,12 @@ import { cn } from "@/lib/utils";
 /** docs/design/ui-standard.md §1, T2 */
 const FOLDED_ROWS = 3;
 
-export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
+export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5 pointer-coarse:py-3";
 
 /** Bleeds 6px so the value stays on the column's text edge in every state. */
 export const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
 export const VALUE_CONTROL = cn(
-  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm hover:bg-row-hover",
+  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 pointer-coarse:py-3 text-left text-sm hover:bg-row-hover",
   VALUE_BLEED,
 );
 

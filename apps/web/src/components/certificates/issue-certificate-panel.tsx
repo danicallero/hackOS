@@ -344,11 +344,9 @@ function IssueForm({
             )}
             <div className="grid items-start gap-x-4 gap-y-(--space-within-section) sm:grid-cols-2">
               <div className="grid content-start gap-2">
-                <Label htmlFor="issue-certificate-language" required>
-                  {t("language")}
-                </Label>
+                <Label htmlFor="issue-certificate-language">{t("language")}</Label>
                 <Select value={locale} onValueChange={(v) => setLocale(v as Language)}>
-                  <SelectTrigger id="issue-certificate-language" aria-required className="w-full">
+                  <SelectTrigger id="issue-certificate-language" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

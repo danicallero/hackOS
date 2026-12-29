@@ -58,7 +58,7 @@ export function OpenSessions({
     <section className="space-y-3">
       <h2 className="type-section-title">{t("openSessions")}</h2>
       <ListToolbar
-        search={{ label: t("filterUsers"), value: search.value, onValueChange: search.setValue }}
+        search={{ label: t("searchUsers"), value: search.value, onValueChange: search.setValue }}
       />
       <DataTable
         label={t("openSessions")}
@@ -77,7 +77,7 @@ export function OpenSessions({
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
         error={sessionsError}
-        empty={{ title: t("noOpenSessions"), art: "clock" }}
+        empty={{ title: t("noOpenSessions") }}
       />
     </section>
   );

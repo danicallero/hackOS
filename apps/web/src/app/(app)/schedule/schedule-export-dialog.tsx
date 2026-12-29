@@ -54,7 +54,7 @@ export function ScheduleExportDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t("exportCsvAction")}
+      title={t("export")}
       icon={FileCsvIcon}
       size="sm"
       footer={

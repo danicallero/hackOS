@@ -122,7 +122,6 @@ export function SplitView<T>({
   selectedKey,
   onSelectedKeyChange,
   toolbar,
-  ruled = true,
   empty,
   storageKey,
 }: {
@@ -136,8 +135,6 @@ export function SplitView<T>({
   selectedKey: string | null;
   onSelectedKeyChange: (key: string | null) => void;
   toolbar?: ReactNode;
-  /** Off under a view navigation that already draws one. */
-  ruled?: boolean;
   empty: ReactNode;
   storageKey: string;
 }) {
@@ -253,10 +250,10 @@ export function SplitView<T>({
     return (
       <div
         data-slot="split-view"
-        className={cn("min-w-0", ruled && (toolbar ? "md:border-t" : "border-t"))}
+        className="min-w-0"
         style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
       >
-        {toolbar && <div className="pb-3 md:w-(--split-list-width) md:py-3 md:pr-4">{toolbar}</div>}
+        {toolbar && <div className="pb-3 md:w-(--split-list-width) md:pr-4">{toolbar}</div>}
         {empty}
       </div>
     );
@@ -267,12 +264,12 @@ export function SplitView<T>({
   return (
     <div
       data-slot="split-view"
-      className={cn("flex min-w-0 items-start", ruled && (toolbar ? "md:border-t" : "border-t"))}
+      className="flex min-w-0 items-start"
       style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
     >
       {showList && (
         <div className="min-w-0 max-md:w-full md:sticky md:top-(--sticky-top-offset) md:w-(--split-list-width) md:shrink-0">
-          {toolbar && <div className="pb-3 md:py-3 md:pr-4">{toolbar}</div>}
+          {toolbar && <div className="pb-3 md:pr-4">{toolbar}</div>}
           <ul
             ref={listRef}
             aria-label={label}
@@ -323,7 +320,7 @@ export function SplitView<T>({
         </div>
       )}
       {showDetail && (
-        <div ref={detailRef} tabIndex={-1} className="min-w-0 flex-1 py-4 outline-none md:pl-5">
+        <div ref={detailRef} tabIndex={-1} className="min-w-0 flex-1 pb-4 outline-none md:pl-5">
           {isMobile && (
             <IconButton
               label={t("splitViewBack")}

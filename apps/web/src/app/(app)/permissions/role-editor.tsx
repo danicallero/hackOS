@@ -224,10 +224,11 @@ export function RoleEditor({
           />
         ) : (
           <div className="divide-border divide-y border-y">
-            {groups.map((group) => (
+            {groups.map((group, index) => (
               <CapabilityGroup
                 key={group.label}
                 label={t(group.label)}
+                explains={index === 0}
                 capabilities={group.capabilities}
                 caps={caps}
                 inheritedFrom={isProtected ? undefined : inheritedFrom}
@@ -417,6 +418,7 @@ function LockedNote() {
 
 function CapabilityGroup({
   label,
+  explains,
   capabilities,
   caps,
   inheritedFrom,
@@ -424,6 +426,8 @@ function CapabilityGroup({
   onChange,
 }: {
   label: string;
+  /** The rule is the same in every group, so only the first one says it. */
+  explains: boolean;
   capabilities: readonly string[];
   caps: CapabilityStateMap;
   inheritedFrom?: (cap: string) => string | undefined;
@@ -436,7 +440,9 @@ function CapabilityGroup({
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger
         trailing={
-          <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
+          explains ? (
+            <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
+          ) : undefined
         }
       >
         {label}

@@ -83,7 +83,7 @@ export default function NewApplicationFormPage() {
 
   return (
     <PageLayout width="reading">
-      <PageHeader title={t("newApplicationForm")} />
+      <PageHeader title={t("createForm")} />
 
       <Form {...form}>
         <form noValidate onSubmit={form.handleSubmit(onCreate)}>

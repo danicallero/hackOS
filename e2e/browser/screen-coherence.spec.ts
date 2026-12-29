@@ -1,0 +1,99 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, shellUser, test } from "./fixtures";
+import { coherenceProblems } from "./screen-coherence";
+
+type Recorded = { paths: string[]; responses: Record<string, { status: number; body: unknown }> };
+const HERE = dirname(fileURLToPath(import.meta.url));
+const recorded: Recorded = JSON.parse(readFileSync(resolve(HERE, "screens.json"), "utf8"));
+const APP = resolve(HERE, "../../apps/web/src/app/(app)");
+const RECORD = "record it: docs/testing/ui-testing.md § Every screen, checked as drawn";
+
+const pages = readdirSync(APP, { recursive: true })
+  .map(String)
+  .filter((file) => /(^|\/)page\.tsx$/.test(file))
+  .map((file) => `/${file.replace(/\/?page\.tsx$/, "").replace(/\([^)]*\)\//g, "")}`)
+  .sort();
+const pathsOf = (pattern: string) => {
+  const route = new RegExp(`^${pattern.replace(/\[[^\]]+\]/g, "[^/]+")}$`);
+  return recorded.paths.filter((path) => route.test(path.split("?")[0]));
+};
+
+/** docs/design/ui-standard.md § Coherence (H55). A new page.tsx is checked without being listed here. */
+for (const pattern of pages)
+  test(`${pattern} says each thing once`, async ({ page }) => {
+    const paths = pathsOf(pattern);
+    expect(paths.length, `${pattern} has no recorded data; ${RECORD}`).toBeGreaterThan(0);
+    test.setTimeout(20_000 + paths.length * 10_000);
+    const unknown = new Set<string>();
+    await page.addInitScript(() => {
+      localStorage.setItem("hackos-language", "en");
+      localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+    });
+    await page.route("**/api/**", (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/realtime/stream") return;
+      const answer = recorded.responses[url.pathname + url.search];
+      if (answer) return route.fulfill({ status: answer.status, json: answer.body });
+      if (route.request().method() === "GET") unknown.add(url.pathname + url.search);
+      return route.fulfill({ status: 404, json: { error: { code: "not_found", message: "" } } });
+    });
+    for (const path of paths) {
+      await page.goto(path);
+      await expect(page.locator("main h1:visible").first()).toBeVisible();
+      await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(() => coherenceProblems(page), { message: `${path} at ${width} px` })
+          .toEqual([]);
+      }
+    }
+    expect([...unknown], `requests without a recorded answer; ${RECORD}`).toEqual([]);
+  });
+
+test("each rule catches the mistake it is for", async ({ page }) => {
+  await page.goto("/design-system?view=button");
+  await expect(page.locator("main h1:visible").first()).toBeVisible();
+  await page.evaluate(() => {
+    const nav =
+      '<nav data-slot="underline-nav" style="height:40px"><a aria-current="page">Stands</a></nav>';
+    document.body.innerHTML = `<main>
+      <header data-slot="page-header"><h1>Companies</h1><button>Create company</button>${nav}</header>
+      <h2 style="margin-top:32px">Stands</h2>
+      <div data-slot="empty-state"><svg width="40" height="40"></svg>No companies</div>
+      <div><button>Create company</button></div>
+      <div data-slot="empty-state"><svg width="40" height="40"></svg>No stands</div>
+      <h2>Team</h2><h2>Team</h2>
+      <div>Pending <span data-slot="count-chip">0</span></div>
+      <label for="name">Name</label><input id="name" placeholder="Name">
+      <input type="search" placeholder="Search companies…">
+      <p style="text-transform:uppercase">Overview</p></main>`;
+  });
+  expect(await coherenceProblems(page)).toEqual([
+    'two buttons named "Create company"',
+    'the heading "Team" twice',
+    'the heading "Stands" repeats the open view',
+    'a count of zero in "Pending 0"',
+    "empty-state drawings together: No companies / No stands",
+    'a placeholder that repeats its label, "Name"',
+    'an ellipsis in the search "Search companies…"',
+    '"Overview" in capitals',
+    "the content starts 32 px below the views",
+  ]);
+});
+
+test("a checkbox starts on the text edge of its column", async ({ page }) => {
+  await page.route("**/api/me", (route) => route.fulfill({ json: shellUser }));
+  await page.goto("/design-system?view=checkbox");
+  const box = page.locator('main [data-slot="checkbox"]').first();
+  await expect(box).toBeVisible();
+  const offset = await box.evaluate((element) => {
+    const line = element.parentElement as HTMLElement;
+    const drawn = Number.parseFloat(getComputedStyle(element, "::before").width);
+    const target = element.getBoundingClientRect();
+    return target.left + (target.width - drawn) / 2 - line.getBoundingClientRect().left;
+  });
+  expect(offset).toBeCloseTo(0, 0);
+});

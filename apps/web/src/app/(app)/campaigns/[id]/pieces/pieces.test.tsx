@@ -223,7 +223,7 @@ describe("pieces of a campaign (#1420)", () => {
     let finish = (_created: CampaignPieceDetail) => {};
     post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
     await open(<CampaignPage />);
-    await press("newCampaignPiece");
+    await press("createCampaignPiece");
     await press("createCampaignPiece");
     expect(getAllByRole(document.body, "alert")).toHaveLength(2);
     expect(post).not.toHaveBeenCalled();
@@ -270,7 +270,7 @@ describe("pieces of a campaign (#1420)", () => {
     stored.pieces = listOf(piece());
     await open(<CampaignPage />);
     shows("Example Labs");
-    noButton("newCampaignPiece");
+    noButton("createCampaignPiece");
     noButton(/rowActionsAria/);
   });
 });

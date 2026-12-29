@@ -58,7 +58,7 @@ import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { PositionEditor } from "./position-editor";
 import { QueueChallenges, QueueTimes } from "./queue-times";
-import { WaitingCapacity } from "./waiting-capacity";
+import { SharedWaitingCapacity, WaitingCapacity } from "./waiting-capacity";
 
 /** The API lands anything past the end on the last place. */
 const LAST_POSITION = 1_000_000_000;
@@ -413,22 +413,22 @@ export default function QueueDetailPage() {
               )}
             </div>
           </PageSection>
+          <PageSection prominent title={t("queueDetails")}>
+            <PropertyList title={t("queueDetails")} fold={false} className={QUEUE_PROPERTIES}>
+              <TextProperty
+                label={t("name")}
+                value={meta?.displayName ?? queue.group.display_name}
+                required
+                maxLength={120}
+                onSave={rename}
+              />
+              {meta && <QueueTimes queue={meta} onSaved={load} />}
+              {meta && <SharedWaitingCapacity queue={meta} onSave={saveCapacity} />}
+            </PropertyList>
+          </PageSection>
           {meta && (
-            <>
-              <QueueTimes queue={meta} onSaved={load} />
-              <WaitingCapacity queue={meta} onSave={saveCapacity} onSaveRoom={saveRoomCapacity} />
-            </>
+            <WaitingCapacity queue={meta} onSave={saveCapacity} onSaveRoom={saveRoomCapacity} />
           )}
-
-          <PropertyList title={t("queueDetails")} className={QUEUE_PROPERTIES}>
-            <TextProperty
-              label={t("queueName")}
-              value={meta?.displayName ?? queue.group.display_name}
-              required
-              maxLength={120}
-              onSave={rename}
-            />
-          </PropertyList>
         </div>
       </div>
 

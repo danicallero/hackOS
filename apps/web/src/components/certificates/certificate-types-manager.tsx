@@ -543,7 +543,7 @@ function SelectRow({
   options: readonly (readonly [value: string, label: string])[];
 }) {
   return (
-    <FieldRow id={id} label={label} required>
+    <FieldRow id={id} label={label}>
       <Select bare value={value} disabled={disabled} onValueChange={onChange}>
         <SelectTrigger id={id}>
           <SelectValue />

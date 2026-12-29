@@ -370,8 +370,8 @@ export function EditCard({
                         value={criteria.value}
                         onChange={criteria.set}
                       />
+                      {notes}
                     </div>
-                    {notes}
                   </EditorSection>
 
                   <EditorSection title={t("prizesLabel")}>
@@ -605,7 +605,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   }
 
   return (
-    <EditorSection title={t("winnersTitle")} description={t("winnersDesc")}>
+    <EditorSection title={t("winnersTitle")}>
       {loadError ? (
         <LoadFailure title={t("couldNotLoadWinners")} error={loadError} onRetry={load} />
       ) : loading ? (

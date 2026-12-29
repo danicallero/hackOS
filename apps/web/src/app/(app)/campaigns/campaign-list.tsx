@@ -14,15 +14,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { useCampaignStatus } from "./use-campaign-status";
 
-export function CampaignList({
-  status,
-  canWrite,
-  createAction,
-}: {
-  status: CampaignStatus;
-  canWrite: boolean;
-  createAction?: React.ReactNode;
-}) {
+export function CampaignList({ status, canWrite }: { status: CampaignStatus; canWrite: boolean }) {
   const { t, language } = useLocale();
   const stateKey = `campaigns-${status}`;
   const [offset, setOffset] = usePersistedState(`${stateKey}:offset`, 0);
@@ -96,7 +88,7 @@ export function CampaignList({
         empty={
           archived
             ? { title: t("noArchivedCampaigns"), art: "folder" }
-            : { title: t("noActiveCampaigns"), art: "megaphone", action: createAction }
+            : { title: t("noActiveCampaigns"), art: "megaphone" }
         }
         renderMobileRow={(campaign) => (
           <MobileLinkRow

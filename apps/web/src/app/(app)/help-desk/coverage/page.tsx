@@ -60,16 +60,16 @@ export default function CoveragePage() {
     <PageLayout width="workspace">
       <HelpDeskSectionHeader
         meta={
-          <div className="min-h-5">
-            {report && (
-              <CountFacts
-                items={KINDS.map(([kind, label]) => ({
-                  label: t(label),
-                  count: report.totals.byKind[kind],
-                }))}
-              />
-            )}
-          </div>
+          !report ? (
+            <div className="min-h-5" />
+          ) : KINDS.some(([kind]) => report.totals.byKind[kind] > 0) ? (
+            <CountFacts
+              items={KINDS.map(([kind, label]) => ({
+                label: t(label),
+                count: report.totals.byKind[kind],
+              }))}
+            />
+          ) : null
         }
       />
       {resource.stale ? (

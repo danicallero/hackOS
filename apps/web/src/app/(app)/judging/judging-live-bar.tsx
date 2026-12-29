@@ -169,9 +169,7 @@ export function JudgingHeaderActions({
         {canExport && challengeId && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-muted-foreground">
-              {t("judgingMenuExport")}
-            </DropdownMenuLabel>
+            <DropdownMenuLabel className="text-muted-foreground">{t("export")}</DropdownMenuLabel>
             <DropdownMenuItem asChild>
               <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
             </DropdownMenuItem>

@@ -169,8 +169,7 @@ export default function ReportsPage() {
           toolbar={
             <ListToolbar
               search={{
-                label: t("searchTable"),
-                placeholder: t("filterPlaceholder"),
+                label: t("searchList"),
                 value: query,
                 onValueChange: setQuery,
               }}

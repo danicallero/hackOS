@@ -449,14 +449,12 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           <div className="space-y-4">
             {add.companies.length > 1 && (
               <div className="space-y-(--space-related)">
-                <Label htmlFor={`${id}-draft-company`} required>
-                  {table.companyLabel}
-                </Label>
+                <Label htmlFor={`${id}-draft-company`}>{table.companyLabel}</Label>
                 <Select
                   value={String(draft.enterpriseId)}
                   onValueChange={(value) => setDraft({ ...draft, enterpriseId: Number(value) })}
                 >
-                  <SelectTrigger id={`${id}-draft-company`} aria-required className="w-full">
+                  <SelectTrigger id={`${id}-draft-company`} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

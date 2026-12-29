@@ -56,6 +56,24 @@ When it fails in CI, the summary says which tests failed or only passed on the s
 record the first one. It also lists the ten slowest specs, and warns when a part takes longer than
 `BROWSER_BUDGET_MINUTES`.
 
+## Every screen, checked as drawn
+
+`screen-coherence.spec.ts` opens every page of the web app and each of its views with the answers saved in
+`e2e/browser/screens.json`, and fails when a screen says something twice or starts at another height
+([the rules](../design/ui-standard.md#coherence)). It finds the pages by itself, so a new one fails with
+"has no recorded data", and a page that asks for something new with "requests without a recorded answer".
+
+For one new request, add its answer to `screens.json` by hand. For a new page, record again with the local
+app running on [the demo data](#demo-data-for-local-screenshots), and with a campaign that has a piece, a help
+request and an account in a project:
+
+```sh
+RECORD_EMAIL=you@example.com RECORD_PASSWORD=... pnpm record:screens
+```
+
+It only records from `localhost`, and leaves out tokens and addresses. Read the diff before committing it:
+it must have invented people only.
+
 ## Demo data for local screenshots
 
 On a local database that you can lose:

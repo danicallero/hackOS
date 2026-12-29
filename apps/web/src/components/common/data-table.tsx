@@ -12,7 +12,7 @@ import {
   editableTableControlProps,
 } from "@/components/common/editable-table-grid";
 import type { EmptyArtKind } from "@/components/common/empty-art";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { Pager } from "@/components/common/range-pager";
@@ -264,7 +264,8 @@ export interface DataTableProps<T> {
     title: string;
     description?: string;
     action?: React.ReactNode;
-    art: EmptyArtKind;
+    /** Left out in a section that shares the screen with others: one drawing per screen. */
+    art?: EmptyArtKind;
   };
   filteredEmpty?: {
     active: boolean;
@@ -679,6 +680,8 @@ export function DataTable<T>({
           </Button>
         }
       />
+    ) : empty.art === undefined ? (
+      <EmptyLine>{empty.title}</EmptyLine>
     ) : (
       <EmptyState
         art={empty.art}

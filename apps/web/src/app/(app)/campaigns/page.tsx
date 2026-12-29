@@ -38,7 +38,7 @@ export default function CampaignsPage() {
           canWrite && (
             <Button onClick={openCreate}>
               <PlusIcon aria-hidden="true" />
-              {t("newCampaign")}
+              {t("createCampaign")}
             </Button>
           )
         }
@@ -52,19 +52,7 @@ export default function CampaignsPage() {
           />
         }
       />
-      <CampaignList
-        key={status}
-        status={status}
-        canWrite={canWrite}
-        createAction={
-          canWrite && (
-            <Button variant="outline" onClick={openCreate}>
-              <PlusIcon aria-hidden="true" />
-              {t("createCampaign")}
-            </Button>
-          )
-        }
-      />
+      <CampaignList key={status} status={status} canWrite={canWrite} />
       {canWrite && <CreateCampaignPanel open={createOpen} onOpenChange={setCreateOpen} />}
     </PageLayout>
   );

@@ -3,41 +3,24 @@
 import Link from "next/link";
 import { MobileFacts } from "@/components/common/mobile-row";
 import { PageSection } from "@/components/common/page-section";
-import { Property, PropertyList } from "@/components/common/property-list";
+import { Property } from "@/components/common/property-list";
 import { TrackTiming } from "@/components/projects/track-timing";
-import {
-  ChallengeTimes,
-  QUEUE_PROPERTIES,
-  useConfiguredTimes,
-} from "@/components/queue/queue-times";
+import { ChallengeTimes, useConfiguredTimes } from "@/components/queue/queue-times";
 import { useLocale } from "@/lib/i18n";
 import type { QueueGroup } from "@/lib/queue";
 
 /** H39, H46: the times belong to each challenge, so a shared queue only shows what it applies. */
 export function QueueTimes({ queue, onSaved }: { queue: QueueGroup; onSaved: () => void }) {
-  const { t } = useLocale();
   const configured = useConfiguredTimes();
-  const title = t("queueTimesTitle");
-  return (
-    <PageSection prominent title={title}>
-      <PropertyList title={title} fold={false} className={QUEUE_PROPERTIES}>
-        {queue.shared
-          ? configured(queue, { shared: true }).map(({ id, label, value, hint }) => (
-              <Property key={id} label={label} hint={hint}>
-                {value}
-              </Property>
-            ))
-          : queue.challenges.map((challenge) => (
-              <ChallengeTimes
-                key={challenge.id}
-                challengeId={challenge.id}
-                times={queue}
-                onSaved={onSaved}
-              />
-            ))}
-      </PropertyList>
-    </PageSection>
-  );
+  if (queue.shared)
+    return configured(queue, { shared: true }).map(({ id, label, value, hint }) => (
+      <Property key={id} label={label} hint={hint}>
+        {value}
+      </Property>
+    ));
+  return queue.challenges.map((challenge) => (
+    <ChallengeTimes key={challenge.id} challengeId={challenge.id} times={queue} onSaved={onSaved} />
+  ));
 }
 
 /** In a shared queue each challenge has its own times, edited here. */

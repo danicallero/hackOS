@@ -9,7 +9,6 @@ import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 const env = vi.hoisted(() => ({
   caps: [] as string[],
   eligible: true,
-  available: true,
   path: "/help-desk",
   search: "tab=claims",
 }));
@@ -39,17 +38,6 @@ vi.mock("@/hooks/use-helpdesk-schedule", () => ({
 vi.mock("@/app/(app)/help-desk/requests/request-help-action", () => ({
   RequestHelpAction: () => null,
 }));
-vi.mock("@/components/help-desk/shared", () => ({
-  loadHelpers: vi.fn(),
-  useHelpdesk: () => ({
-    data: {
-      helpers: [
-        { availableNow: env.available, scheduledNow: false },
-        { availableNow: false, scheduledNow: true },
-      ],
-    },
-  }),
-}));
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {
   Object.assign(env, {
@@ -59,7 +47,6 @@ beforeEach(() => {
       CAPABILITIES.HELPDESK_COVERAGE,
     ],
     eligible: true,
-    available: true,
     path: "/help-desk",
     search: "tab=claims",
   });
@@ -89,13 +76,6 @@ it("shows helping, own requests and the team as one row of views (H63-H66)", asy
   env.search = "";
   await act(async () => root.render(<HelpDeskSectionHeader />));
   expect(current()).toContain("helpDeskHelpers");
-});
-it("counts helpers on their view only when none is available (H65)", async () => {
-  env.available = false;
-  await act(async () => root.render(<HelpDeskSectionHeader />));
-  expect(
-    getByRole(container, "link", { name: "helpDeskHelpers helpDeskAvailableCount 0" }),
-  ).toBeTruthy();
 });
 it("names the only request view plainly for someone who cannot help (H64)", async () => {
   env.caps = [CAPABILITIES.HELPDESK_REQUEST];

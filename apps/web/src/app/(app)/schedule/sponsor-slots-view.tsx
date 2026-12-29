@@ -5,7 +5,7 @@ import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useEffect, useRef } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
@@ -163,7 +163,7 @@ export function SponsorScheduleTab({
         }
       >
         {slots.length === 0 ? (
-          <EmptyState art="clock" title={t("sponsorNoHours")} />
+          <EmptyLine>{t("sponsorNoHours")}</EmptyLine>
         ) : (
           <SponsorHours
             slots={slots}

@@ -291,11 +291,11 @@ export function SponsorTalkPanel({
 
         <RowGroup>
           <Row icon={SparkleIcon} className="justify-between">
-            <Label htmlFor="talk-type" required className="font-normal">
+            <Label htmlFor="talk-type" className="font-normal">
               {t("colType")}
             </Label>
             <Select bare value={values.type} onValueChange={(type) => set({ type })}>
-              <SelectTrigger id="talk-type" aria-required>
+              <SelectTrigger id="talk-type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -218,16 +218,7 @@ function PermissionsPageContent() {
           <SkeletonRows rows={5} meta trailing framed />
         </SkeletonRegion>
       ) : roles.length === 0 ? (
-        <EmptyState
-          art="contacts"
-          title={t("noRolesYetTitle")}
-          action={
-            <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
-              <PlusIcon aria-hidden="true" />
-              {t("createRole")}
-            </Button>
-          }
-        />
+        <EmptyState art="contacts" title={t("noRolesYetTitle")} />
       ) : (
         <RoleList roles={roles} users={data.users} onReorder={data.reorder} />
       )}

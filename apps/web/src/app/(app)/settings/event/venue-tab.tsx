@@ -1,15 +1,14 @@
 "use client";
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { Controller, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PasswordInput } from "@/components/common/password-input";
 import { AnnotatedSection } from "@/components/common/settings-layout";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { NewTabNote } from "@/components/ui/new-tab-note";
-import { Surface } from "@/components/ui/surface";
 import { parseCoordinate, parseCoordinatePair } from "@/lib/coords";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { EventConfig } from "@/lib/types";
@@ -44,44 +43,19 @@ function fromConfig(cfg: EventConfig): Values {
   };
 }
 
-function VenuePreview({
-  name,
-  lat,
-  lon,
-}: {
-  name: string;
-  lat: number | null;
-  lon: number | null;
-}) {
+function VenueMapLink({ lat, lon }: { lat: number; lon: number }) {
   const { t } = useLocale();
-  const hasPin = lat !== null && lon !== null;
-
   return (
-    <Surface>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2">
-          <MapPinIcon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-          <div>
-            <p className="type-row-title">{name || t("venueNameUnset")}</p>
-            <p className="text-muted-foreground text-sm tabular-nums">
-              {hasPin ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : t("venuePinUnset")}
-            </p>
-          </div>
-        </div>
-        {hasPin && (
-          <a
-            href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary inline-flex shrink-0 items-center gap-1 text-sm hover:underline"
-          >
-            {t("openInMap")}
-            <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
-            <NewTabNote />
-          </a>
-        )}
-      </div>
-    </Surface>
+    <a
+      href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-(--target-min) items-center gap-1 text-sm underline underline-offset-4"
+    >
+      {t("openInMap")}
+      <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
+      <NewTabNote />
+    </a>
   );
 }
 
@@ -198,8 +172,10 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
               </FieldRow>
             ))}
           </RowGroup>
-          <p className="px-4 text-muted-foreground text-sm">{t("coordsFormatsHint")}</p>
-          <VenuePreview name={(values.venueName ?? "").trim()} lat={previewLat} lon={previewLon} />
+          <Hint>{t("coordsFormatsHint")}</Hint>
+          {previewLat !== null && previewLon !== null && (
+            <VenueMapLink lat={previewLat} lon={previewLon} />
+          )}
         </div>
       </AnnotatedSection>
       <AnnotatedSection title={t("venueWifiSectionTitle")}>

@@ -173,6 +173,13 @@ pnpm --filter @hackos/mobile typecheck # mobile type check (if you changed mobil
 pnpm --filter @hackos/mobile test  # mobile screen tests (if you changed mobile code)
 ```
 
+If your change alters what a web screen looks like, run the check of the composed screens too
+(`CLAUDE.md` convention 14):
+
+```sh
+pnpm test:ui:browser screen-coherence.spec.ts --project=chromium
+```
+
 If your change alters what a screen looks like (mobile or web), also run it and
 post screenshots of the changed states in a PR comment; reviewers must be able
 to see the change without building it. Recipe and gotchas:
