@@ -61,7 +61,7 @@ it("sends heartbeats with the last sequence", async () => {
 });
 
 it("answers a heartbeat that Discord asks for without waiting for its turn", async () => {
-  vi.spyOn(Math, "random").mockReturnValue(0.9);
+  fake.heartbeatMs = 24 * 60 * 60_000;
   start();
   await isOnline();
   fake.say(0, {}, { s: 7, t: "ANYTHING" });
@@ -145,7 +145,6 @@ it("waits longer after each failure, up to a limit", async () => {
 });
 
 it("forgets the failures only after a session that lasts", async () => {
-  vi.spyOn(Math, "random").mockReturnValue(1);
   start({ backoffMs: 50, maxBackoffMs: 10_000, stableMs: 0 });
   for (const times of [1, 2, 3, 4]) {
     await isOnline(times);
