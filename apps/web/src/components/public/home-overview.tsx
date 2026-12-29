@@ -1,7 +1,7 @@
 "use client";
 
 import { ClockCountdownIcon } from "@phosphor-icons/react/dist/csr/ClockCountdown";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { ChallengeCard } from "@/components/public/challenge-card";
 import { SponsorGrid } from "@/components/public/sponsor-grid";
@@ -78,7 +78,7 @@ export function HomeOverview({
           {sponsors.length ? (
             <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-2" />
           ) : (
-            <EmptyState art="stand" inline title={t("sponsorsPending")} />
+            <EmptyLine>{t("sponsorsPending")}</EmptyLine>
           )}
         </PageSection>
       </div>

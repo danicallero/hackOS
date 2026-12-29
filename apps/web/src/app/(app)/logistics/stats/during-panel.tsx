@@ -210,7 +210,7 @@ export function DuringPanel({
                 getRowId={(row) => row.role}
                 loading={stats.loading}
                 error={error}
-                empty={{ title: t("noAttendanceData"), art: "chart" }}
+                empty={{ title: t("noAttendanceData") }}
                 renderMobileRow={(row) => (
                   <MobileRow title={roleName(row.role)} name={roleName(row.role)}>
                     <span>

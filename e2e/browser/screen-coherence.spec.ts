@@ -20,9 +20,30 @@ const pathsOf = (pattern: string) => {
   return recorded.paths.filter((path) => route.test(path.split("?")[0]));
 };
 
+/** The account and the event stay, or the page has nobody to draw for. */
+const KEPT = /^\/api\/(?:me|auth|event|public\/event|editions|onboarding)(?:\/|$)/;
+/** The same answer from an event where nobody has added anything yet. */
+function emptied(body: unknown): unknown {
+  if (Array.isArray(body)) return [];
+  if (body === null || typeof body !== "object") return body;
+  return Object.fromEntries(
+    Object.entries(body).map(([key, value]) => {
+      if (Array.isArray(value)) return [key, []];
+      return [key, key === "total" ? 0 : value];
+    }),
+  );
+}
+
 /** docs/design/ui-standard.md § Coherence (H55). A new page.tsx is checked without being listed here. */
-for (const pattern of pages)
-  test(`${pattern} says each thing once`, async ({ page }) => {
+const cases = pages.flatMap((pattern) => [
+  { pattern, empty: false },
+  // A record is never empty; a list is, on its first day.
+  ...(pattern.includes("[") ? [] : [{ pattern, empty: true }]),
+]);
+for (const { pattern, empty } of cases)
+  test(`${pattern} says each thing once${empty ? ", with nothing in it" : ""}`, async ({
+    page,
+  }) => {
     const paths = pathsOf(pattern);
     expect(paths.length, `${pattern} has no recorded data; ${RECORD}`).toBeGreaterThan(0);
     test.setTimeout(20_000 + paths.length * 10_000);
@@ -35,7 +56,10 @@ for (const pattern of pages)
       const url = new URL(route.request().url());
       if (url.pathname === "/api/realtime/stream") return;
       const answer = recorded.responses[url.pathname + url.search];
-      if (answer) return route.fulfill({ status: answer.status, json: answer.body });
+      if (answer) {
+        const json = empty && !KEPT.test(url.pathname) ? emptied(answer.body) : answer.body;
+        return route.fulfill({ status: answer.status, json });
+      }
       if (route.request().method() === "GET") unknown.add(url.pathname + url.search);
       return route.fulfill({ status: 404, json: { error: { code: "not_found", message: "" } } });
     });
@@ -50,7 +74,7 @@ for (const pattern of pages)
           .toEqual([]);
       }
     }
-    expect([...unknown], `requests without a recorded answer; ${RECORD}`).toEqual([]);
+    if (!empty) expect([...unknown], `requests without a recorded answer; ${RECORD}`).toEqual([]);
   });
 
 test("each rule catches the mistake it is for", async ({ page }) => {
