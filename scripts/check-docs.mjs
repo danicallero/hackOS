@@ -67,7 +67,7 @@ function anchors(file) {
 const failures = [];
 
 /** docs/product is read-only, and licences and legal texts keep their own wording. */
-const OWN_WORDING = /^docs\/product\/|LICENSE|OFL/;
+const OWN_WORDING = /(?:^docs\/product\/)|LICENSE|OFL/;
 /** The PDF titles use the dash as a separator. */
 const API_TEXT = /^apps\/api\/src\/(?!modules\/certificates\/admission-letter).*\.ts$/;
 function checkTone(file, text) {
