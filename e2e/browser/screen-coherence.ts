@@ -45,7 +45,7 @@ export function coherenceProblems(page: Page): Promise<string[]> {
     for (const state of empties)
       if (empties.length > 1 && Number.parseFloat(getComputedStyle(state).minHeight) > 0)
         problems.push(`"${text(state)}" as tall as a page, in a section`);
-    for (const art of repeated(empties.map((state) => state.getAttribute("data-art") ?? "")))
+    for (const art of repeated(empties.map((state) => state.getAttribute("data-empty-art") ?? "")))
       problems.push(`the drawing "${art}" twice`);
 
     for (const field of visible("input, textarea") as (HTMLInputElement | HTMLTextAreaElement)[]) {
