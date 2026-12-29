@@ -663,13 +663,8 @@ function facts(fields: Record<string, string>, layout: PosterLayout): string {
 /** From the card's left edge to the logos of the collaborators, and from them to its right edge. */
 const COLLABORATORS = { left: 243, right: 40 };
 
-function collaboratorsOf({ images, brand: { library } }: TemplateInput): BrandAsset[] {
-  const given = campaignCollaboratorImages(CAMPAIGN_TEMPLATES.announcement).flatMap(
-    (name) => images[name] ?? [],
-  );
-  if (given.length > 0) return given;
-  return ["udc", "amtega"].map((name) => need(library.partners, name, library));
-}
+const collaboratorsOf = ({ images }: TemplateInput): BrandAsset[] =>
+  campaignCollaboratorImages(CAMPAIGN_TEMPLATES.announcement).flatMap((name) => images[name] ?? []);
 
 /** A JPEG has no transparency: multiplied, its white background takes the color of the card. */
 const isOpaque = ({ source }: BrandAsset) => source.from === "input" && source.type === "jpg";
@@ -686,8 +681,8 @@ function footer(input: TemplateInput, layout: PosterLayout): string {
       ? `<span class="label" style="left:${px(x)};top:${px(top + 10)};font-size:${px(fitSize("interSemibold", text, { max: LABEL_SIZE, room }))}">${escapeHtml(text)}</span>`
       : "";
   const organizer = label(fields.organizer, left + 61, 122);
-  const partners = label(fields.partners, left + 243, 340);
   const logos = collaboratorsOf(input);
+  const partners = logos.length > 0 ? label(fields.partners, left + 243, 340) : "";
   const room = {
     left: left + COLLABORATORS.left,
     top: top + 38,

@@ -346,7 +346,7 @@ describe("announcement template", () => {
     expect(brand.sources().some((source) => source.includes("shrimp"))).toBe(false);
   });
 
-  it("uses the poster's lockup, cast and partner logos", () => {
+  it("uses the poster's lockup and cast, and the logos of GPUL and MLH", () => {
     const { brand } = compose("screen");
     const art = brand.sources().filter((source) => !source.endsWith(".woff2"));
     expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
@@ -354,14 +354,12 @@ describe("announcement template", () => {
       "brand:characters.shrimp",
       "brand:illustrations.streetlight",
       "brand:logos.horizontal-cream",
-      "brand:partners.amtega",
       "brand:partners.gpul",
       "brand:partners.mlh",
-      "brand:partners.udc",
     ]);
   });
 
-  it("draws the collaborators it is given in place of the ones of the brand (#2207)", () => {
+  it("draws the collaborators it is given, by their number (#2207)", () => {
     const { html, brand } = compose("screen", fields, {
       collaborator10: logo("collaborator10"),
       collaborator2: logo("collaborator2"),
@@ -373,9 +371,13 @@ describe("announcement template", () => {
       "input:collaborator2",
       "input:collaborator10",
     ]);
-    expect(sources).not.toContain("brand:partners.udc");
-    expect(sources).not.toContain("brand:partners.amtega");
     expect(html.match(/id="collaborator-\d"/g)).toHaveLength(3);
+  });
+
+  it("leaves the label out when there are no collaborators", () => {
+    const { html } = compose("screen");
+    expect(html).toContain("Organiza:");
+    expect(html).not.toContain("Colabora:");
   });
 
   it("blends the white of a JPEG logo into the card, and only that", () => {

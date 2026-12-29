@@ -74,7 +74,6 @@ The files of HackUDC 2027 come from:
 | `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `gpul-cream.svg` | The mark on the laptop of the share images of hackudc.com |
-| `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
 
 `pnpm --filter @hackos/render brand:check --brand <folder>` checks that a folder has a file for
 every slot, with its proportions. The render tests check the repo files on every run. Templates
@@ -151,8 +150,8 @@ fields are accepted and not drawn there.
   `collaborator12` in that order. `logoRow` (`src/blocks/logo-row.ts`) keeps their proportions and
   gives them about the same surface, on one row or two, whichever draws the smallest larger. A JPEG has no
   transparency, so it is multiplied with the card and its white background does not show. Without
-  any, the row has UDC and AMTEGA from the brand. They are not in the form of a piece: its author
-  does not upload them.
+  any, the row only has GPUL and MLH. They are not in the form of a piece: the API takes them
+  from the companies of the edition ([campaigns](./campaigns.md#collaborators-2207)).
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From

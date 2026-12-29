@@ -95,8 +95,8 @@ export const HACKUDC_2027: BrandLibrary = {
     emiliaBeacon: sequenceOf("emiliaBeacon"),
   },
   /**
-   * As on the 2027 registration poster: GPUL organizes, UDC and AMTEGA collaborate, and the
-   * MLH 2027 season badge from hackudc.com. UDC and AMTEGA are cut from the poster's SVG.
+   * GPUL, which organizes, and the MLH 2027 season badge, both from hackudc.com. The logos of the
+   * collaborators come with each piece (#2207).
    * `gpulCream` is the mark on the laptop of the published share images.
    */
   partners: slotsOf("partners"),

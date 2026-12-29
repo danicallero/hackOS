@@ -79,8 +79,6 @@ const SHAPES: Record<BrandGroup, Record<string, Shape>> = {
   partners: {
     gpul: ["gpul", 414, 417],
     gpulCream: ["gpul-cream", 157.11, 150.94],
-    udc: ["udc", 255, 46.5],
-    amtega: ["amtega", 264, 64.5],
     mlh: ["mlh", 392.79, 688],
   },
 };

@@ -46,6 +46,16 @@ export interface CampaignPage {
 export interface CampaignPieceVariant {
   fields: Record<string, string>;
   images: Record<string, number>;
+  /** #2207: ids of the companies to draw, from Empresas. Without it, all the visible ones. */
+  companies?: number[];
+}
+
+/** #2207: a company whose logo stops a piece from being drawn. */
+export interface CampaignCompanyProblem {
+  id: number;
+  name: string;
+  /** `unreadable`: it is not a file hackOS keeps, or not a drawing it can open safely. */
+  reason: "missing" | "unreadable";
 }
 
 export type CampaignPieceContent = Partial<Record<Language, CampaignPieceVariant>>;

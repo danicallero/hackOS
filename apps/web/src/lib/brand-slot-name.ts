@@ -38,8 +38,6 @@ const NAMES: Record<string, MessageKey> = {
   "illustrations.compassRose": "brandCompassRose",
   "partners.gpul": "brandGpul",
   "partners.gpulCream": "brandGpulCream",
-  "partners.udc": "brandUdc",
-  "partners.amtega": "brandAmtega",
   "partners.mlh": "brandMlh",
 };
 

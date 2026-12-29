@@ -92,7 +92,7 @@ describe("the brand of an edition (#2138)", () => {
   it("shows every slot, with the file of the edition being viewed", async () => {
     files.set("characters.emiliaWave", stored("characters.emiliaWave"));
     await open();
-    expect(dom.container.querySelectorAll("li")).toHaveLength(54);
+    expect(dom.container.querySelectorAll("li")).toHaveLength(52);
     expect(button("brandReplaceNamed brandEmiliaWave")).toBeTruthy();
     expect(button("brandUploadNamed brandLogoHorizontal brandLogoNavy")).toBeTruthy();
     expect(getByText(dom.container, "brandUploadedOf 1 17")).toBeTruthy();
