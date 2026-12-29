@@ -35,6 +35,8 @@ function inspect(bytes: Buffer): FontReading {
       // Every space is empty; a letter without an outline is one the font does not draw.
       return character !== " " && !(bbox.width > 0);
     });
+    // Browsers read every glyph of an OTF to load it, and a text can have any character.
+    for (let id = 0; id < font.numGlyphs; id++) void font.getGlyph(id).bbox;
     return missing.length > 0 ? { missing: missing.join(" ") } : { mimeType };
   } catch {
     return { problem: "unsupported" };

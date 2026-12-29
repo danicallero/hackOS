@@ -47,8 +47,9 @@ empty weight uses.
   drawn in another typeface with the widths of this one.
 - Read in under five seconds and 128 MB. Glyphs that draw other glyphs can make a small file take
   hours, so `font-process.ts` reads it in a process of its own that is stopped at the limit. A
-  thread is not enough: one that runs out of memory can end the API. Each API process reads one font
-  at a time and answers everybody else meanwhile.
+  thread is not enough: one that runs out of memory can end the API. Each API process reads one
+  font at a time and answers everybody else meanwhile. It reads every glyph: a browser does
+  too when it loads an OTF, and a text can have any character.
 
 The file is stored as it came, and only `readFont` (`apps/api/src/modules/brand/font.ts`) opens it
 in the API. The organization needs a license to use the typeface in its images.

@@ -32,6 +32,11 @@ export interface OwnFonts {
   advances: Partial<FontAdvances>;
 }
 
+/** The library's types leave out the tables. The last width is for every glyph after it. */
+interface FontWidths {
+  hmtx: { metrics: { length: number; get(index: number): { advance: number } } };
+}
+
 function advancesOf(slot: string, bytes: Uint8Array): Advances {
   const reading = <T>(read: () => T): T => {
     try {
@@ -41,11 +46,14 @@ function advancesOf(slot: string, bytes: Uint8Array): Advances {
     }
   };
   const font = reading(() => fontkit.create(bytes));
+  const { metrics } = reading(() => (font as unknown as FontWidths).hmtx);
   return (char) =>
     reading(() => {
       const code = char.codePointAt(0) as number;
       if (!font.hasGlyphForCodePoint(code)) return null;
-      return font.glyphForCodePoint(code).advanceWidth / font.unitsPerEm;
+      const { id } = font.glyphForCodePoint(code);
+      // `advanceWidth` draws the glyph of an OTF, which can take all the memory.
+      return metrics.get(Math.min(id, metrics.length - 1)).advance / font.unitsPerEm;
     });
 }
 
