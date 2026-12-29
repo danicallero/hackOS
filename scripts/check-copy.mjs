@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+import { extname, posix } from "node:path";
 import ts from "typescript";
 
 /**
@@ -206,7 +206,7 @@ function walk(dir, out = []) {
     // A test coverage report sits next to package.json; elsewhere "coverage" is a page.
     if (SKIP_DIRS.has(entry) || (entry === "coverage" && entries.includes("package.json")))
       continue;
-    const path = join(dir, entry);
+    const path = posix.join(dir, entry);
     const stat = statSync(path);
     if (stat.isDirectory()) walk(path, out);
     else if (SOURCE_EXTS.has(extname(entry))) out.push(path);

@@ -14,6 +14,11 @@ export interface CampaignTemplateSpec {
   /** Images the request must or can bring; none when left out. */
   requiredImages?: readonly string[];
   optionalImages?: readonly string[];
+  /**
+   * #2207: how many logos of the edition's collaborators it draws at most. Their images are not
+   * the author's to give, so they are not in `optionalImages`.
+   */
+  maxCollaborators?: number;
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
   /** Fields that choose between set values instead of showing words. */
@@ -32,7 +37,8 @@ export interface CampaignTemplateSpec {
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 4,
+    version: 5,
+    maxCollaborators: 12,
     requiredFields: ["headline"],
     optionalFields: [
       "edition",
@@ -359,6 +365,10 @@ export function campaignFieldProblems(
       .filter((problem) => problem !== null),
   ];
 }
+
+/** The names of the images with the logos of the collaborators, in the order they are drawn. */
+export const campaignCollaboratorImages = ({ maxCollaborators = 0 }: CampaignTemplateSpec) =>
+  Array.from({ length: maxCollaborators }, (_, index) => `collaborator${index + 1}`);
 
 export function campaignImageProblems(
   { requiredImages = [], optionalImages = [] }: CampaignTemplateSpec,
