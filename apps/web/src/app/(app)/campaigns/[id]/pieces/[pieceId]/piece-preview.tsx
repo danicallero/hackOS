@@ -27,10 +27,12 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { campaignRenderErrorText } from "@/lib/campaign-render-error";
+import { campaignRenderErrorText, isCompanyLogoError } from "@/lib/campaign-render-error";
 import { formatName } from "@/lib/campaign-template-copy";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { CompanyLogoError } from "./company-logo-error";
+import { imagesOfPieceCompanies, usePieceCompanies } from "./use-piece-companies";
 import { type ShownPiece, usePiecePreview } from "./use-piece-preview";
 
 /** Tall formats leave the form in sight. */
@@ -48,17 +50,22 @@ function failureText(error: unknown, t: Translate): string {
   }
 }
 
-/** Blank texts are not sent, as when the piece is saved. */
+/**
+ * Blank texts are not sent, as when the piece is saved. `fromCompanies` are the images that
+ * companies fill.
+ */
 function drawable(
   template: CampaignTemplateSpec,
-  { fields, images }: CampaignPieceVariant,
+  { fields, images, companies }: CampaignPieceVariant,
+  fromCompanies: readonly string[],
 ): CampaignPieceVariant | null {
   const written = Object.fromEntries(Object.entries(fields).filter(([, text]) => text.trim()));
   const problems = [
     ...campaignFieldProblems(template, written),
     ...campaignImageProblems(template, Object.keys(images)),
-  ];
-  return problems.length === 0 ? { fields: written, images } : null;
+  ].filter(({ name, reason }) => reason !== "missing" || !fromCompanies.includes(name));
+  if (problems.length > 0) return null;
+  return { fields: written, images, ...(companies && { companies }) };
 }
 
 export function PiecePreview({
@@ -74,9 +81,18 @@ export function PiecePreview({
 }) {
   const { t } = useLocale();
   const [format, setFormat] = useState<CampaignFormatId>("square");
-  const ready = drawable(template, variant);
+  const { companies, loading, reload } = usePieceCompanies(template);
+  const fromCompanies = imagesOfPieceCompanies(template, variant, companies);
+  const ready = loading ? null : drawable(template, variant, fromCompanies);
   const preview = usePiecePreview(piece, { language, format, variant: ready });
-  const { piece: shown, isCurrent, updating, error, retry } = preview;
+  const { piece: shown, isCurrent, error } = preview;
+  const updating = loading || preview.updating;
+  const isLogo = isCompanyLogoError(error);
+
+  function retry() {
+    if (isLogo) void reload();
+    preview.retry();
+  }
   return (
     <PageSection
       prominent
@@ -99,8 +115,9 @@ export function PiecePreview({
       <div className="space-y-3">
         {error !== null && (
           <ContextualError
-            message={failureText(error, t)}
-            error={error}
+            message={isLogo ? <CompanyLogoError error={error} /> : failureText(error, t)}
+            // A logo is put right in Empresas, and then the same piece can be drawn.
+            error={isLogo ? undefined : error}
             onRetry={retry}
             // A retry hides this message until it fails again.
             retrying={false}
@@ -120,7 +137,7 @@ export function PiecePreview({
           )
         )}
         <p role="status" className="type-meta empty:hidden">
-          {shown && !ready && t("campaignPiecePreviewIncomplete")}
+          {shown && !ready && !loading && t("campaignPiecePreviewIncomplete")}
           {shown && updating && t("campaignPiecePreviewUpdating")}
         </p>
       </div>

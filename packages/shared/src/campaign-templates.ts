@@ -393,6 +393,31 @@ export function campaignFieldProblems(
 export const campaignCompanyImages = ({ companies }: CampaignTemplateSpec): readonly string[] =>
   companies?.images ?? [];
 
+/**
+ * #2207: whether a piece takes its logos from Empresas. Not when its template has no place for
+ * them, its author uploaded the logos, or has still to choose.
+ */
+export function takesCampaignCompanies(
+  { companies: place }: CampaignTemplateSpec,
+  { companies: chosen, images }: { companies?: readonly number[]; images: object },
+): boolean {
+  const isUploaded = place?.images.some((name) => Object.hasOwn(images, name));
+  return place !== undefined && !isUploaded && (place.byDefault === "all" || chosen !== undefined);
+}
+
+/** Of the companies given, in their order, the ones that piece draws. */
+export const chosenCampaignCompanies = <
+  Company extends { enterpriseId: number; kind?: "sponsor" | "collaborator" },
+>(
+  { companies: place }: CampaignTemplateSpec,
+  chosen: readonly number[] | undefined,
+  companies: readonly Company[],
+): Company[] =>
+  companies.filter(
+    ({ enterpriseId, kind }) =>
+      kind !== undefined && place?.kinds.includes(kind) && (chosen?.includes(enterpriseId) ?? true),
+  );
+
 export function campaignImageProblems(
   { requiredImages = [], optionalImages = [] }: CampaignTemplateSpec,
   names: readonly string[],

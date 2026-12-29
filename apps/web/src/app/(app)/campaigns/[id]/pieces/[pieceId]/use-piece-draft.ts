@@ -57,6 +57,28 @@ export function usePieceDraft(latest: CampaignPieceVersion) {
     );
   }
 
+  /** The logos of one language all at once: from the campaign's images or from Empresas (#2207). */
+  function setLogos(
+    language: Language,
+    names: readonly string[],
+    { images, companies }: Pick<CampaignPieceVariant, "images" | "companies">,
+  ) {
+    setVariant(language, ({ companies: _replaced, ...own }) => ({
+      ...own,
+      images: {
+        ...Object.fromEntries(Object.entries(own.images).filter(([name]) => !names.includes(name))),
+        ...images,
+      },
+      ...(companies && { companies }),
+    }));
+    setProblems((current) =>
+      current.filter(
+        ({ language: other, part, name }) =>
+          other !== language || part !== "image" || name === null || !names.includes(name),
+      ),
+    );
+  }
+
   return {
     content: draft.content,
     dirty,
@@ -67,6 +89,7 @@ export function usePieceDraft(latest: CampaignPieceVersion) {
     problems,
     setProblems,
     setInput,
+    setLogos,
     addLanguage(language: Language, copied: CampaignPieceVariant = EMPTY_VARIANT) {
       languageUndo.forget();
       setVariant(language, () => copied);

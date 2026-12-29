@@ -1,12 +1,17 @@
 "use client";
 
-import { campaignTemplate } from "@hackos/shared/campaign-templates";
+import {
+  campaignTemplate,
+  chosenCampaignCompanies,
+  takesCampaignCompanies,
+} from "@hackos/shared/campaign-templates";
 import type { CampaignPieceVariant } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { fieldName, imageName, valueName } from "@/lib/campaign-template-copy";
 import { useLocale } from "@/lib/i18n";
 import { CampaignImage } from "../../campaign-image";
+import { usePieceCompanies } from "./use-piece-companies";
 
 /** `item1Detail` says more about `item1`, so they are read together. */
 const subjectOf = (name: string, names: readonly string[]) =>
@@ -38,6 +43,24 @@ export function inputNames(templateId: string, variant: CampaignPieceVariant | u
   };
 }
 
+/** Null when the piece takes no logo from Empresas. */
+function useCompanyNames(templateId: string, variant: CampaignPieceVariant): string | null {
+  const { t } = useLocale();
+  const template = campaignTemplate(templateId);
+  const { companies, error } = usePieceCompanies(template);
+  if (!template || !takesCampaignCompanies(template, variant)) return null;
+  if (!variant.companies) return t("campaignCompaniesAll");
+  if (!companies) return error === null ? null : t("couldNotLoadEnterprises");
+  const chosen = chosenCampaignCompanies(template, variant.companies, companies);
+  const hidden = variant.companies.length - chosen.length;
+  const names = chosen.map(({ name }) => name).join(", ");
+  return (
+    [names, hidden > 0 && t("campaignCompaniesHidden", { count: hidden })]
+      .filter(Boolean)
+      .join(". ") || null
+  );
+}
+
 /** One language of a version, to read. */
 export function PieceContent({
   campaignId,
@@ -56,7 +79,8 @@ export function PieceContent({
   const names = inputNames(templateId, variant);
   const fields = [...names.fields, ...names.oldFields].filter((name) => variant.fields[name]);
   const images = [...names.images, ...names.oldImages].filter((name) => variant.images[name]);
-  if (fields.length + images.length === 0) {
+  const companies = useCompanyNames(templateId, variant);
+  if (fields.length + images.length === 0 && companies === null) {
     return <p className="text-sm text-muted-foreground">{t("campaignPieceLanguageEmpty")}</p>;
   }
   return (
@@ -66,6 +90,7 @@ export function PieceContent({
           <span lang={language}>{valueName(templateId, name, variant.fields[name] ?? "", t)}</span>
         </Property>
       ))}
+      {companies && <Property label={t("companies")}>{companies}</Property>}
       {images.map((name) => (
         <Property key={`image-${name}`} label={imageName(name, t)}>
           <CampaignImage
