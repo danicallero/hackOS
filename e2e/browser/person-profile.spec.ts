@@ -115,7 +115,10 @@ test("company representative profile and return navigation", async ({ page }, in
         present: true,
         topics: [],
         challenges: [],
-        availability: [],
+        availability: [
+          { startsAt: "2027-02-26T20:00:00.000Z", endsAt: "2027-02-26T22:00:00.000Z" },
+          { startsAt: "2027-02-27T11:00:00.000Z", endsAt: "2027-02-27T13:00:00.000Z" },
+        ],
       },
     }),
   );
@@ -124,6 +127,29 @@ test("company representative profile and return navigation", async ({ page }, in
   await expect(role).toBeVisible();
   // H63
   await expect(page.locator('a[href="/companies/7"]')).toBeVisible();
+  const schedule = page.getByRole("region", { name: "Planned availability" });
+  await expect(schedule.getByText("09:00 PM–11:00 PM")).toBeVisible();
+  await expect(schedule.getByText("12:00 PM–02:00 PM")).toBeVisible();
+  const middle = async (target: typeof role) => {
+    const box = await target.boundingBox();
+    return box ? box.x + box.width / 2 : Number.NaN;
+  };
+  for (const width of [1920, 1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await middle(schedule)) - (await middle(page.getByRole("heading", { level: 1 }))),
+        ),
+      )
+      .toBeLessThan(1);
+    expect(
+      await schedule
+        .locator("p")
+        .evaluateAll((lines) => lines.every((line) => line.scrollWidth <= line.clientWidth)),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: info.outputPath("helper-role.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("helper-role-narrow.png"), fullPage: true });

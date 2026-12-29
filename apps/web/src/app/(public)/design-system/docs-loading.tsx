@@ -98,6 +98,7 @@ function SkeletonParts() {
       <MatrixRow label="SkeletonIdentity">
         <div className="w-full">
           <SkeletonIdentity />
+          <SkeletonIdentity centered avatar="size-24" lines={2} />
         </div>
       </MatrixRow>
       <MatrixRow label="SkeletonTile">
@@ -203,6 +204,7 @@ export const SKELETON_DOC: ComponentDoc = {
     booleanProp("SkeletonSection prominent", "dsPropSkeletonSectionProminent"),
     prop("SkeletonIdentity avatar", "string", "dsPropSkeletonIdentity", '"size-16"'),
     prop("SkeletonIdentity lines", "2 | 3", "dsPropSkeletonIdentityLines", "3"),
+    booleanProp("SkeletonIdentity centered", "dsPropSkeletonIdentityCentered"),
     requiredProp("SkeletonTile avatar", "string", "dsPropSkeletonIdentity"),
     prop("SkeletonProperties rows", "number", "dsPropSkeletonPropertiesRows", "5"),
     prop("SkeletonForm fields", "number", "dsPropSkeletonFormFields", "3"),

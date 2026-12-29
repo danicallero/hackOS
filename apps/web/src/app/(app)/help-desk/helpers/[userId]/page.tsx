@@ -1,13 +1,7 @@
 "use client";
 import { useParams, useSearchParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
-import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
-import {
-  SkeletonIdentity,
-  SkeletonProperties,
-  SkeletonRegion,
-} from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useHelpdesk } from "@/components/help-desk/shared";
 import { isNotFoundError } from "@/lib/api";
@@ -15,7 +9,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import type { DirectoryEntry } from "@/lib/directory";
 import type { HelperDetail } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import { PersonProfile } from "../../../people/[userId]/person-detail";
+import { PersonProfile, PersonProfileSkeleton } from "../../../people/[userId]/person-detail";
 import { requestListSource } from "../../navigation";
 
 /** H63: browsing creates no contact. */
@@ -54,14 +48,7 @@ export default function HelperPage() {
         />
       );
     }
-    return (
-      <PageLayout width="reading">
-        <SkeletonRegion>
-          <SkeletonIdentity />
-          <SkeletonProperties rows={4} />
-        </SkeletonRegion>
-      </PageLayout>
-    );
+    return <PersonProfileSkeleton />;
   }
   return (
     <PersonProfile

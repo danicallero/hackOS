@@ -54,7 +54,7 @@ Code: `app/(app)/help-desk/` (pages), `components/help-desk/` (categories, avail
 
 A helper's availability and the opening hours share the day timeline (`availability-timeline.tsx`): drag to
 create, move or resize. The dialog with dates is its keyboard alternative. Everything is in the event's time
-zone and every change saves the whole set at once; when saving fails, the saved hours and the edit both stay.
+zone, each day writes its hours under its name, and every change saves the whole set at once; when saving fails, the saved hours and the edit both stay.
 
 | | Availability | Opening hours |
 | --- | --- | --- |

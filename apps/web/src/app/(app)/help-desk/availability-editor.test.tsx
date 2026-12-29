@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
+import { AvailabilityTimeline } from "@/components/help-desk/availability-timeline";
 import { saveAvailability } from "@/hooks/use-own-helper-profile";
 import { api } from "@/lib/api";
 import { setEventTimeZone } from "@/lib/event-time";
@@ -39,6 +40,26 @@ setupMountedRoot((mountedRoot, mountedContainer) => {
   root = mountedRoot;
   container = mountedContainer;
 });
+describe("hours of each day (H62, H63)", () => {
+  it("writes what each day has of a night, and a whole day in words", async () => {
+    await act(async () =>
+      root.render(
+        <AvailabilityTimeline
+          readOnly
+          intervals={[
+            { startsAt: "2027-02-26T22:00:00.000Z", endsAt: "2027-02-27T02:00:00.000Z" },
+            { startsAt: "2027-02-28T00:00:00.000Z", endsAt: "2027-03-01T00:00:00.000Z" },
+          ]}
+        />,
+      ),
+    );
+    const hours = [...container.querySelectorAll("section")].map((day) =>
+      [...day.querySelectorAll("p")].map((line) => line.textContent),
+    );
+    expect(hours).toEqual([["10:00 PM–12:00 AM"], ["12:00 AM–02:00 AM"], ["helpDeskAllDay"]]);
+  });
+});
+
 describe("availability replacement (H62)", () => {
   it("edits in one replacement, retains the old schedule on failure, then retries the same draft", async () => {
     vi.mocked(api.put).mockRejectedValueOnce(new Error("Offline"));
@@ -255,7 +276,8 @@ describe("availability replacement (H62)", () => {
     expect(api.put).toHaveBeenCalledWith(
       ...saving([{ startsAt: iso(27, 21), endsAt: iso(28, 3) }]),
     );
-    expect(container.textContent).toContain("09:00 PM–03:00 AM");
+    expect(container.textContent).toContain("09:00 PM–12:00 AM");
+    expect(container.textContent).toContain("12:00 AM–03:00 AM");
   });
 
   it("keeps a new stretch from starting before hacking does", async () => {

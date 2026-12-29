@@ -56,7 +56,7 @@ Common to all:
   arrow and the page's actions share a bar above the identity
   (`e2e/browser/record-header.spec.ts`).
 - **Person profile.** One centred column: photo, name, one line, facts, bio, links with
-  their network's symbol (`SocialLinks`), then its sections.
+  their network's symbol (`SocialLinks`), then its sections (`RecordLayout centered`).
 - **Sibling views.** One `UnderlineNav` under the title is the only view switcher. A
   segmented control only changes the representation of the same data (Table | Calendar)
   and sits at the toolbar's end.
