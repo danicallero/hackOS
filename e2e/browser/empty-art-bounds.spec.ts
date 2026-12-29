@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { EMILIA_BOX } from "../../packages/shared/src/mascot-art";
+import { expect, test } from "./fixtures";
 
 // H55: a drawing that overhangs its filter region, or the box the app draws it in, renders cut off.
 test("every empty-state drawing fits inside its filter regions and the app's box", async ({
