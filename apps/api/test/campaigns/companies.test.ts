@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { putObject } from "../../src/lib/storage.js";
 import { useTestApp } from "../helpers.js";
+import { campaignFiles } from "./files.js";
 import { type Headers, ONE_PNG, renderWorld, work } from "./render-fixtures.js";
 import { type Answer, setRenderConfig } from "./render-server.js";
 
 const getApp = useTestApp();
 const { ask, asked, call, producerWithPiece, read, server } = renderWorld(getApp);
+const { uploaded } = campaignFiles(getApp);
 
 const draws: Answer = (res) =>
   res
@@ -190,6 +192,97 @@ describe("the collaborators of a piece (#2207)", () => {
     });
     expect(server().jobs).toEqual([]);
     setRenderConfig();
+  });
+});
+
+describe("the templates of sponsors (#2207)", () => {
+  const fields = { headline: "Gracias" };
+  const thanks = (changes: Partial<CampaignPieceVariant> = {}) =>
+    producerWithPiece({
+      ...{ template: "sponsors", content: { es: { fields, images: {}, ...changes } } },
+    });
+  const welcome = (companies?: number[]): CampaignPieceVariant => ({
+    ...{ fields: { headline: "Hola", sponsor: "Acme" }, images: {} },
+    ...(companies && { companies }),
+  });
+  const welcomePiece = () => producerWithPiece({ template: "sponsor", content: { es: welcome() } });
+  const problems = (res: Awaited<ReturnType<typeof ask>>) => {
+    expect(res.statusCode, res.body).toBe(400);
+    return res
+      .json()
+      .error.details.problems.map(({ name, reason }: { name: string; reason: string }) => [
+        name,
+        reason,
+      ]);
+  };
+
+  it("thanks every visible sponsor, and no collaborator", async () => {
+    const { headers, piece } = await thanks();
+    for (const name of ["One", "Two", "Three"]) await collaborator(name, { kind: "sponsor" });
+    await collaborator("Hidden", { kind: "sponsor", visibility: "hidden" });
+    await collaborator("Collaborator");
+    const variant = { fields, images: {} };
+    const logos = await drawnLogos(headers, piece, variant);
+    expect(Object.keys(logos)).toEqual(["logo1", "logo2", "logo3"]);
+    server().next(draws);
+    const small = await preview(headers, piece, variant, "link-preview");
+    expect(small.statusCode, small.body).toBe(200);
+    const { images } = server().jobs.at(-1) as { images: object };
+    expect(Object.keys(images)).toHaveLength(3);
+    expect((await ask(headers, piece)).statusCode).toBe(202);
+  });
+
+  it("still needs two logos, from Empresas or uploaded", async () => {
+    const { headers, piece } = await thanks();
+    await collaborator("Alone", { kind: "sponsor" });
+    expect(problems(await ask(headers, piece))).toEqual([["logo2", "missing"]]);
+  });
+
+  it("uses the uploaded logos when there are any", async () => {
+    const { headers, id, piece } = await thanks();
+    for (const name of ["One", "Two"]) await collaborator(name, { kind: "sponsor", logo: null });
+    const { id: logo } = await uploaded(headers, id);
+    const variant = { fields, images: { logo1: logo, logo2: logo } };
+    expect(Object.keys(await drawnLogos(headers, piece, variant))).toEqual(["logo1", "logo2"]);
+  });
+
+  it("takes the logo for dark backgrounds on a dark card, and the normal one without it", async () => {
+    const { headers, piece } = await thanks();
+    const [red, blue] = await Promise.all(
+      ["#c33", "#239"].map((color) => square(color).png().toBuffer()),
+    );
+    const both = await collaborator("Both", { kind: "sponsor", logo: red, position: 1 });
+    await collaborator("Only one", { kind: "sponsor", logo: red, position: 2 });
+    await pool.query("UPDATE enterprises SET logo_negative_url = $2 WHERE id = $1", [
+      ...[both, await logoAddress(blue as Buffer, "image/png")],
+    ]);
+    const dark = { fields: { ...fields, logoSurface: "dark" }, images: {} };
+    const redness = async (variant: CampaignPieceVariant) => {
+      const { logo1, logo2 } = await drawnLogos(headers, piece, variant);
+      const means = [logo1, logo2].map(async (logo) => {
+        const [r, , b] = (await sharp(logo).stats()).channels;
+        return (r?.mean ?? 0) > (b?.mean ?? 0);
+      });
+      return Promise.all(means);
+    };
+    expect(await redness({ fields, images: {} })).toEqual([true, true]);
+    expect(await redness(dark)).toEqual([false, true]);
+  });
+
+  it("welcomes the chosen company, sponsor or collaborator, and never picks one", async () => {
+    const { headers, piece } = await welcomePiece();
+    const sponsor = await collaborator("Acme", { kind: "sponsor" });
+    const other = await collaborator("Friend");
+    const hidden = await collaborator("Secret", { kind: "sponsor", visibility: "hidden" });
+    expect(problems(await ask(headers, piece))).toEqual([["logo", "missing"]]);
+    for (const id of [sponsor, other]) {
+      expect(Object.keys(await drawnLogos(headers, piece, welcome([id])))).toEqual(["logo"]);
+    }
+    expect(problems(await preview(headers, piece, welcome([hidden])))).toEqual([
+      ["logo", "missing"],
+    ]);
+    const two = await preview(headers, piece, welcome([sponsor, other]));
+    expect(two.json().error.details).toEqual({ code: "campaign_company_limit", limit: 1 });
   });
 });
 

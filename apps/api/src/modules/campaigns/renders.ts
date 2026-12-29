@@ -5,12 +5,12 @@ import {
   type CampaignPublicFact,
   type CampaignRenderOutput,
 } from "@hackos/shared/campaign-render";
+import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import { campaignTemplate } from "@hackos/shared/campaign-templates";
 import {
   CAMPAIGN_RENDER_MAX_PENDING,
   type CampaignAsset,
   type CampaignPieceContent,
-  type CampaignPieceVersion,
   type CampaignRender,
   type CampaignRenderPage,
   type CampaignRenderStatus,
@@ -144,13 +144,13 @@ async function assertWithinLimit(
 
 async function withCompanies(
   client: PoolClient,
-  { template, content }: CampaignPieceVersion,
+  { template, content }: { template: CampaignTemplateSpec; content: CampaignPieceContent },
   files: readonly FileKey[],
 ): Promise<WantedFile[]> {
   const wanted: WantedFile[] = [];
   for (const file of files) {
-    const piece = { templateId: template.id, format: file.format };
-    const drawn = await companiesOf(client, piece, content[file.language] ?? {});
+    const { [file.language]: variant = { fields: {}, images: {} } } = content;
+    const drawn = await companiesOf(client, template, file.format, variant);
     wanted.push({ ...file, companies: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
   }
   return wanted;
@@ -268,7 +268,7 @@ export async function requestRenders(
         return formats.map((format) => ({ format, fields, images: Object.keys(images) }));
       }),
     );
-    const wanted = await withCompanies(client, version, files);
+    const wanted = await withCompanies(client, { template, content: version.content }, files);
     const versionId = await versionIdOf(client, pieceId, number);
     const reusable = await findReusable(client, campaignId, versionId, wanted);
     const added = await insertRenders(

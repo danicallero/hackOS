@@ -41,8 +41,8 @@ export async function previewPiece(
   const { fields } = variant;
   const drawn = { format, fields, images: Object.keys(variant.images) };
   await assertBrandComplete(pool, template.id, [drawn]);
-  const companies = await companiesOf(pool, { templateId, format }, variant);
-  const logos = await readCompanyLogos(templateId, companies ?? []);
+  const companies = await companiesOf(pool, template, format, variant);
+  const logos = await readCompanyLogos(template, companies ?? []);
   const confirmedPublic = campaignRevealedFacts(template, fields);
   try {
     return await previewRemotely(

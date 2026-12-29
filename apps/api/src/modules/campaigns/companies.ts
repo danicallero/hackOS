@@ -1,6 +1,8 @@
 import type { CampaignFormatId } from "@hackos/shared/campaign-render";
-import { campaignCollaboratorLimit } from "@hackos/shared/campaign-template-brand";
-import { campaignCollaboratorImages, campaignTemplate } from "@hackos/shared/campaign-templates";
+import {
+  type CampaignTemplateSpec,
+  campaignCompanyImages,
+} from "@hackos/shared/campaign-templates";
 import type { CampaignCompanyProblem, CampaignPieceVariant } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
@@ -22,27 +24,58 @@ const refuseLogos = (companies: CampaignCompanyProblem[]) =>
     companies,
   });
 
+type Variant = Pick<CampaignPieceVariant, "companies" | "fields" | "images">;
+
 /**
- * #2207: the companies a piece draws, in the order of the public page. A hidden one is never
- * drawn, because its reveal may be scheduled (H45). Null for a piece that draws none by design.
+ * #2207: the companies a piece takes its logos from, in the order of the public page. A hidden one
+ * is never drawn, because its reveal may be scheduled (H45). Null when it takes none: its template
+ * has no place for them, its author uploaded the logos, or has still to choose.
  */
+async function chosenCompanies(
+  db: Queryable,
+  { companies: place }: CampaignTemplateSpec,
+  { companies: chosen, fields, images }: Variant,
+) {
+  const isUploaded = place?.images.some((name) => Object.hasOwn(images, name));
+  if (!place || isUploaded || (place.byDefault === "none" && !chosen)) return null;
+  const visible = (await listPublicSponsors(undefined, db)).filter(
+    ({ enterpriseId, kind }) =>
+      place.kinds.includes(kind) && (chosen?.includes(enterpriseId) ?? true),
+  );
+  const isDark = fields.logoSurface === "dark";
+  return visible.map(({ enterpriseId: id, name, logoUrl, logoNegativeUrl }) => ({
+    ...{ id, name },
+    logoUrl: isDark ? logoNegativeUrl : logoUrl,
+  }));
+}
+
+/** The images that the companies fill, so nobody is asked to upload them. */
+export async function imagesOfCompanies(
+  db: Queryable,
+  template: CampaignTemplateSpec,
+  variant: Variant,
+): Promise<string[]> {
+  const companies = await chosenCompanies(db, template, variant);
+  return campaignCompanyImages(template).slice(0, companies?.length ?? 0);
+}
+
+/** The same companies, once it is known that all of them fit and have a logo. */
 export async function companiesOf(
   db: Queryable,
-  { templateId, format }: { templateId: string; format: CampaignFormatId },
-  { companies: chosen }: Pick<CampaignPieceVariant, "companies">,
+  template: CampaignTemplateSpec,
+  format: CampaignFormatId,
+  variant: Variant,
 ): Promise<DrawnCompany[] | null> {
-  const limit = campaignCollaboratorLimit(templateId, format);
-  if (limit === 0) return null;
-  const visible = (await listPublicSponsors("collaborator", db)).filter(
-    ({ enterpriseId }) => chosen?.includes(enterpriseId) ?? true,
-  );
-  if (visible.length > limit) {
+  if (template.companies?.notIn?.includes(format)) return null;
+  const drawn = await chosenCompanies(db, template, variant);
+  if (!drawn) return null;
+  const limit = campaignCompanyImages(template).length;
+  if (drawn.length > limit) {
     throw new ConflictError("Too many companies for this piece", {
       code: ERROR_REASONS.CAMPAIGN_COMPANY_LIMIT,
       limit,
     });
   }
-  const drawn = visible.map(({ enterpriseId: id, name, logoUrl }) => ({ id, name, logoUrl }));
   const missing = drawn.filter(({ logoUrl }) => !logoUrl);
   if (missing.length > 0) {
     throw refuseLogos(missing.map(({ id, name }) => ({ id, name, reason: "missing" })));
@@ -89,11 +122,10 @@ async function readStoredLogo(key: string): Promise<Buffer | null> {
 
 /** The logos in base64, by the name the template gives to each. */
 export async function readCompanyLogos(
-  templateId: string,
+  template: CampaignTemplateSpec,
   companies: readonly DrawnCompany[],
 ): Promise<Record<string, string>> {
-  const template = campaignTemplate(templateId);
-  const names = template ? campaignCollaboratorImages(template) : [];
+  const names = campaignCompanyImages(template);
   const images: Record<string, string> = {};
   const unreadable: CampaignCompanyProblem[] = [];
   for (const [index, company] of companies.entries()) {
