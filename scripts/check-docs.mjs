@@ -70,6 +70,11 @@ for (const file of tracked.filter((f) => f.endsWith(".md") && !unchecked.test(f)
     failures.push(`${file}: over ${MAX_BYTES / 1000} kB, split it`);
   }
   const prose = withoutCode(text);
+  // A merge that keeps both versions of a section leaves its heading twice.
+  const sections = [...prose.matchAll(/^## (.*)$/gm)].map(([, heading]) => heading.trim());
+  for (const heading of new Set(sections.filter((name, at) => sections.indexOf(name) !== at))) {
+    failures.push(`${file}: section "${heading}" is repeated`);
+  }
   for (const [, target, anchor] of prose.matchAll(/\]\(([^)#\s]*)(?:#([^)\s]*))?\)/g)) {
     if (/^[a-z]+:/.test(target)) continue;
     const path = target ? normalize(join(dirname(file), target)) : file;
