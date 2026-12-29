@@ -1013,6 +1013,9 @@ describe("logos from Empresas (#2207)", () => {
     await open(<CampaignPiecePage />);
     expect(isTicked(/^Beta.*campaignCompanyNoLogo/)).toBe(true);
     shows("campaignCompaniesHidden 1");
+    await choose("checkbox", /^Beta/);
+    await save();
+    expect(sent()?.companies).toEqual([1, 9]);
   });
 
   it("asks for the companies that are missing where they are chosen", async () => {

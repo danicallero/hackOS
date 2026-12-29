@@ -167,7 +167,7 @@ function CompanyChoice({
   };
   const hidden = (chosen ?? []).filter(
     (company) => !companies.some(({ enterpriseId }) => enterpriseId === company),
-  ).length;
+  );
   return (
     <div className="grid gap-2">
       {companies.length === 0 ? (
@@ -178,9 +178,16 @@ function CompanyChoice({
       ) : place.images.length === 1 ? (
         <OneCompany {...field} chosen={chosen?.[0]} onChange={(company) => onChange([company])} />
       ) : (
-        <SomeCompanies {...field} chosen={chosen} onChange={onChange} />
+        <SomeCompanies
+          {...field}
+          chosen={chosen}
+          // A hidden company can be made visible again, and nobody has taken it out.
+          onChange={(next) => onChange(next && [...next, ...hidden])}
+        />
       )}
-      {hidden > 0 && <p className="type-meta">{t("campaignCompaniesHidden", { count: hidden })}</p>}
+      {hidden.length > 0 && (
+        <p className="type-meta">{t("campaignCompaniesHidden", { count: hidden.length })}</p>
+      )}
     </div>
   );
 }
