@@ -246,9 +246,12 @@ export function ColourPage() {
           {group.id === "charts" && <ChartRules />}
         </DocSection>
       ))}
-      <DocSection id="pairs" title="dsColourPairsTitle">
-        <ContrastPairs />
-      </DocSection>
+      {/* With the groups, never before: a link here would land where the section was without them. */}
+      {groups.length > 0 && (
+        <DocSection id="pairs" title="dsColourPairsTitle">
+          <ContrastPairs />
+        </DocSection>
+      )}
     </div>
   );
 }

@@ -69,7 +69,7 @@ export interface NavItem {
 /**
  * A work destination grouped by domain (audit §3.2: "coherent additive
  * workspaces" instead of a flat, globally-weighted destination list). Each
- * workspace is additive — a participant who also judges keeps their personal
+ * workspace is additive: a participant who also judges keeps their personal
  * queue and gains the Live judging workspace; nothing is removed to make
  * room for it (H55).
  */

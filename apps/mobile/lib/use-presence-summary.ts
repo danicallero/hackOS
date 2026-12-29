@@ -63,7 +63,7 @@ export function usePresenceSummary({
   }, [load, refreshKey]);
 
   // The profile screen stays mounted while "Add event" (a separate pushed
-  // screen) saves a signal — reload on focus so returning here doesn't show
+  // screen) saves a signal; reload on focus so returning here doesn't show
   // a stale guaranteed-hours stat or an already-resolved divergence.
   useFocusEffect(
     useCallback(() => {

@@ -2394,7 +2394,7 @@ describe("staff user routes (H7)", () => {
     ).toBe(true);
   });
 
-  it("DELETE /api/users/:id — superadmin only, blocks self, removes a fresh account", async () => {
+  it("DELETE /api/users/:id: superadmin only, blocks self, removes a fresh account", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities(["*"]);
     const staff = await createUserWithCapabilities([CAPABILITIES.USERS_WRITE]);
@@ -2609,7 +2609,7 @@ describe("staff user routes (H7)", () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it("PATCH /api/users/:id/email — USERS_WRITE updates primary email, rejects collisions, audited (M5.1)", async () => {
+  it("PATCH /api/users/:id/email: USERS_WRITE updates primary email, rejects collisions, audited (M5.1)", async () => {
     const a = await getApp();
     const editor = await createUserWithCapabilities([CAPABILITIES.USERS_WRITE]);
     const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
@@ -2770,7 +2770,7 @@ describe("staff user routes (H7)", () => {
     ).toBe(200);
   });
 
-  it("POST /api/users/:id/anonymize — scrubs PII, revokes access, blocks self, ADMIN_ALL (M5.3/H54)", async () => {
+  it("POST /api/users/:id/anonymize: scrubs PII, revokes access, blocks self, ADMIN_ALL (M5.3/H54)", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities(["*"]);
     const staff = await createUserWithCapabilities([CAPABILITIES.USERS_WRITE]);

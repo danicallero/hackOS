@@ -283,7 +283,7 @@ describe("merged N>1 group", () => {
 
     // The next team joining via the OTHER challenge queues behind it, rather
     // than restarting at 1 in a queue of its own. The back of the queue is a
-    // rank over the whole group, not "highest position seen + 1" — the seeded
+    // rank over the whole group, not "highest position seen + 1"; the seeded
     // 7 is a gap the dense ordering closes, not a number to count from.
     expect(await nextBottomPosition(pool, second)).toBe(2);
   });

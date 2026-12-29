@@ -21,7 +21,7 @@ export interface PresenceDivergence {
 
 /**
  * The door-only quick register (H24) only ever sees `time_logs`, never
- * activity/meal check-ins — so it can suggest "log an entry" for someone
+ * activity/meal check-ins, so it can suggest "log an entry" for someone
  * who's demonstrably already inside (an activity opened a certainty window
  * with no door `in` behind it), or stay silent about a past session that
  * timed out uncredited because its exit was never scanned. Surface both so
@@ -32,8 +32,8 @@ export function detectPresenceDivergence(
   windows: CertaintyWindowFull[],
   doorDirection: "in" | "out",
 ): PresenceDivergence {
-  // Only relevant when the door register is about to suggest "log an entry"
-  // — i.e. door ground truth currently shows nobody's inside.
+  // Only relevant when the door register is about to suggest "log an entry",
+  // i.e. door ground truth currently shows nobody's inside.
   if (doorDirection !== "in") return { primaryOverride: null, secondary: null };
 
   const latest = windows.at(-1) ?? null;
@@ -46,11 +46,11 @@ export function detectPresenceDivergence(
     };
   }
 
-  // The in→in conflict has its own dedicated banner/fix flow — only offer
+  // The in→in conflict has its own dedicated banner/fix flow; only offer
   // this shortcut for a plain forgotten-exit timeout. A conflict always sits
   // on the window *before* the one it invalidates (the second `in` opens a
   // fresh window of its own), so an unresolved conflict anywhere in the
-  // history — not just on `latest` — must still suppress this shortcut.
+  // history, not just on `latest`, must still suppress this shortcut.
   if (latest.status === "invalid" && !windows.some((window) => window.conflict)) {
     return {
       primaryOverride: null,

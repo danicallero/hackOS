@@ -258,7 +258,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Published schedule, audience-aware",
         description:
-          "H47/H48/H59 schedule feed, including requiresScan and the linked activityId for scanner navigation. Everyone else (including anonymous callers) sees the items without audience plus those naming a role they hold; holders of the Sponsor role also get the coordinators (owners) and contactNote (never the staff-only notes) on the items tagged with it. Non-staff responses expose only the audience tags that apply to that caller, keeping client-side audience filters within the caller's actual access. Staff (a caller holding `schedule:read` or `schedule:manage`; any other capability, such as an attendee's own `queue:status`, does not count) is unconditionally exempt from both the audience filter *and* the visibility/publishAt one — the full run-of-show including drafts and items scheduled to reveal later, each with its notes, coordinators (owners)/contactNote, and its own `visibility` so a staff client can tell a draft apart from a live item (H59 follow-up: previewing a draft on the run-of-show shouldn't require publishing it first).",
+          "H47/H48/H59 schedule feed, including requiresScan and the linked activityId for scanner navigation. Everyone else (including anonymous callers) sees the items without audience plus those naming a role they hold; holders of the Sponsor role also get the coordinators (owners) and contactNote (never the staff-only notes) on the items tagged with it. Non-staff responses expose only the audience tags that apply to that caller, keeping client-side audience filters within the caller's actual access. Staff (a caller holding `schedule:read` or `schedule:manage`; any other capability, such as an attendee's own `queue:status`, does not count) is unconditionally exempt from both the audience filter *and* the visibility/publishAt one: the full run-of-show including drafts and items scheduled to reveal later, each with its notes, coordinators (owners)/contactNote, and its own `visibility` so a staff client can tell a draft apart from a live item (H59 follow-up: previewing a draft on the run-of-show shouldn't require publishing it first).",
         response: { 200: z.object({ items: z.array(publicActivitySchema) }) },
       },
     },
@@ -301,7 +301,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: logisticsPeopleQuery,
         summary: "People roster for the logistics people finder",
         description:
-          "Unlike /api/logistics/people/search (query-required), this lists the active roster — id, `photoUrl` (null without a photo), name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) (H22-H24). Without `limit` it returns every active person, never truncated, as `{ items }`. With `limit` (1-200, plus `offset`) it returns that page as `{ items, total }`, ordered by surname, name, id, where `total` counts the roster matching `q` (case- and accent-insensitive match on name, surname, email, DNI or current badge id). `q` also narrows the unpaged list. Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
+          "Unlike /api/logistics/people/search (query-required), this lists the active roster: id, `photoUrl` (null without a photo), name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) (H22-H24). Without `limit` it returns every active person, never truncated, as `{ items }`. With `limit` (1-200, plus `offset`) it returns that page as `{ items, total }`, ordered by surname, name, id, where `total` counts the roster matching `q` (case- and accent-insensitive match on name, surname, email, DNI or current badge id). `q` also narrows the unpaged list. Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
       },
     },
     async (req) => {
@@ -323,7 +323,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: lookupBody,
         description:
-          "Resolve an entrance-ticket QR token to the full person card staff needs to accredit (H22): identity fields (name, DNI, email, shirt size), intolerances, notes, confirmed-spot history, current badge if already accredited, and hasEventAccess (H43) — whether this ticket's owner currently holds real role-derived event access; false means the historical ticket token still exists (permanent, docs/product/rules.md invariant 7) but check-in will be refused. Read-only.",
+          "Resolve an entrance-ticket QR token to the full person card staff needs to accredit (H22): identity fields (name, DNI, email, shirt size), intolerances, notes, confirmed-spot history, current badge if already accredited, and hasEventAccess (H43): whether this ticket's owner currently holds real role-derived event access; false means the historical ticket token still exists (permanent, docs/product/rules.md invariant 7) but check-in will be refused. Read-only.",
       },
     },
     async (req) => lookupByTicket(req.body.ticketToken, actor(req.userId)),
@@ -337,7 +337,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: lookupUserBody,
         description:
-          "Same person card as /api/accreditation/lookup but keyed by user id — used after a search hit or a deep link from the user profile (H22). Read-only.",
+          "Same person card as /api/accreditation/lookup but keyed by user id, used after a search hit or a deep link from the user profile (H22). Read-only.",
       },
     },
     async (req) => lookupByUserId(req.body.userId, actor(req.userId)),
@@ -351,7 +351,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         body: checkInBody,
         description:
-          "Assign a badge to the ticket's owner and log the check-in (H22). Idempotency-key replays are safe; 409 if the badge belongs to someone else, the badge id is actually a ticket token, or the person is already accredited (use /api/accreditation/rotate to replace a badge); 403 if the ticket's owner no longer holds event access (H43) — the tickets row is permanent, so a stale/captured QR does not itself expire, but check-in still checks live event access. Rate limited per staff user (#538, docs/api/rate-limiting.md).",
+          "Assign a badge to the ticket's owner and log the check-in (H22). Idempotency-key replays are safe; 409 if the badge belongs to someone else, the badge id is actually a ticket token, or the person is already accredited (use /api/accreditation/rotate to replace a badge); 403 if the ticket's owner no longer holds event access (H43); the tickets row is permanent, so a stale/captured QR does not itself expire, but check-in still checks live event access. Rate limited per staff user (#538, docs/api/rate-limiting.md).",
       },
     },
     async (req) =>
@@ -558,7 +558,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: userHoursExportQuery,
         summary: "Export one participant's presence hours as CSV",
         description:
-          "Same shape as GET /api/presence/hours/export.csv but scoped to a single participant (H24/H54) — used from that person's profile page. Requires logistics:stats.",
+          "Same shape as GET /api/presence/hours/export.csv but scoped to a single participant (H24/H54), used from that person's profile page. Requires logistics:stats.",
       },
     },
     async (req, reply) => {
@@ -594,7 +594,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           "Unified presence view (H24): every door/activity signal in order, the derived " +
           "certainty windows (secured/provisional/invalid, plus a `conflict` flag on windows " +
           "invalidated by an illegal in→in sequence), the effective certainty-window duration, " +
-          "and `conflicts[]` — pairs of consecutive door entries with no exit/activity between " +
+          "and `conflicts[]`, pairs of consecutive door entries with no exit/activity between " +
           "them, with the log ids and time bounds needed to insert the missing signal. " +
           "`activities[]` lists the activities a manual activity signal can point at: the " +
           "scannable set (meals + `requires_scan`), plus any activity this person already " +
@@ -762,7 +762,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Scan ranking across all staff",
         description:
-          "Every staff member who performed at least one scan, with their accreditation/presence/activity counts and a total, busiest first. Admin-facing (LOGISTICS_STATS) — this is the cross-staff view, unlike /api/me/logistics/stats.",
+          "Every staff member who performed at least one scan, with their accreditation/presence/activity counts and a total, busiest first. Admin-facing (LOGISTICS_STATS): this is the cross-staff view, unlike /api/me/logistics/stats.",
         response: { 200: staffScanRankingResponse },
       },
     },
@@ -947,7 +947,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         body: scheduleTranslateBody,
         summary: "Auto-translate schedule content (released apps)",
         description:
-          "Kept for released app versions; current clients use `/api/translations/suggest`. Machine-translates a title+description into each of targetLanguages via the configured provider, auto-detecting the source language — content-scoped (no id) so both the create and edit forms can call it before the item is saved. Doesn't persist; the caller saves the result via PUT /api/schedule/:id/translations. Only request targets that are actually still blank — this never overwrites a locale that already has translated text (H50 extension).",
+          "Kept for released app versions; current clients use `/api/translations/suggest`. Machine-translates a title+description into each of targetLanguages via the configured provider, auto-detecting the source language; content-scoped (no id) so both the create and edit forms can call it before the item is saved. Doesn't persist; the caller saves the result via PUT /api/schedule/:id/translations. Only request targets that are actually still blank; this never overwrites a locale that already has translated text (H50 extension).",
       },
     },
     async (req) =>
@@ -970,7 +970,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         body: scheduleTranslationsBody,
         summary: "Manually edit a schedule item's translations",
         description:
-          "Saves hand-edited title/description text for one or more locales, merged in independently — editing English doesn't touch a machine-translated Galician entry (H50 extension).",
+          "Saves hand-edited title/description text for one or more locales, merged in independently; editing English doesn't touch a machine-translated Galician entry (H50 extension).",
       },
     },
     async (req) =>
@@ -1006,7 +1006,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         body: scheduleBulkPublishAtBody,
         summary: "Bulk-schedule a reveal time for several hidden items",
         description:
-          "Sets publishAt on every listed item at once (H59) — the table's 'schedule for' bulk action. publishAt: null clears scheduling back to manual-only.",
+          "Sets publishAt on every listed item at once (H59): the table's 'schedule for' bulk action. publishAt: null clears scheduling back to manual-only.",
       },
     },
     async (req) => setScheduleBulkPublishAt(actor(req.userId), req.body.ids, req.body.publishAt),
@@ -1023,7 +1023,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: scheduleOwnerCandidatesQuery,
         summary: "Search schedule owner candidates",
         description:
-          "Case- and accent-insensitive account name and email search for a SCHEDULE_MANAGE holder assigning a schedule item's responsible person(s) (H59) — deliberately not gated by the broader USERS_READ. `photoUrl` is null without a readable photo.",
+          "Case- and accent-insensitive account name and email search for a SCHEDULE_MANAGE holder assigning a schedule item's responsible person(s) (H59), deliberately not gated by the broader USERS_READ. `photoUrl` is null without a readable photo.",
       },
     },
     async (req) => {
@@ -1045,7 +1045,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         params: scheduleIdParam,
         summary: "List a schedule item's responsible person(s)",
         description:
-          "H59: who's responsible for a schedule item. Each row is either a real hackOS account (userId, name/surname/email) or a free-text name with no login (freeTextName) — never both.",
+          "H59: who's responsible for a schedule item. Each row is either a real hackOS account (userId, name/surname/email) or a free-text name with no login (freeTextName), never both.",
       },
     },
     async (req) => ({ owners: await listScheduleOwners(req.params.id) }),
@@ -1061,7 +1061,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         body: scheduleOwnerBody,
         summary: "Assign a responsible person to a schedule item",
         description:
-          "H59: assigns either a real hackOS account (userId) or a free-text name with no login (freeTextName) as responsible for a schedule item — exactly one of the two. 409 if that account is already an owner; free-text names allow duplicates (no account identity to dedupe on).",
+          "H59: assigns either a real hackOS account (userId) or a free-text name with no login (freeTextName) as responsible for a schedule item: exactly one of the two. 409 if that account is already an owner; free-text names allow duplicates (no account identity to dedupe on).",
       },
     },
     async (req, reply) => {
@@ -1084,7 +1084,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         params: scheduleOwnerParams,
         summary: "Remove a responsible person from a schedule item",
         description:
-          "H59: unassigns one owner row by its own id (not by userId — a free-text owner has none).",
+          "H59: unassigns one owner row by its own id (not by userId; a free-text owner has none).",
       },
     },
     async (req, reply) => {
@@ -1278,7 +1278,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: walletAccessQuery,
         summary: "Apple Wallet pass via a scoped token",
         description:
-          "Downloads the .pkpass for the user named by a scoped wallet token (issue #369) — the credential returned after confirmation when the resulting roles grant event access (H28). No session is required, created or read: the token alone decides whose pass this is, must match `purpose`, and expires after an hour. 401 if it is unknown, expired, or minted for a different purpose; live ticket entitlement is checked again when the pass is built.",
+          "Downloads the .pkpass for the user named by a scoped wallet token (issue #369), the credential returned after confirmation when the resulting roles grant event access (H28). No session is required, created or read: the token alone decides whose pass this is, must match `purpose`, and expires after an hour. 401 if it is unknown, expired, or minted for a different purpose; live ticket entitlement is checked again when the pass is built.",
       },
     },
     async (req, reply) => {

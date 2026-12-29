@@ -52,7 +52,7 @@ services:
 
   # One-shot provisioner: create the bucket and set access. Only the enterprises/
   # prefix (sponsor logos) is public; uploads/ (application files) stay private
-  # and are served via the API's presigned-download route. Idempotent — safe to
+  # and are served via the API's presigned-download route. Idempotent, safe to
   # re-run on every `up`, so a fresh deploy self-provisions with no manual `mc`.
   minio-init:
     image: quay.io/minio/mc:latest

@@ -390,7 +390,7 @@ export async function registerApiDocs(app: FastifyInstance, version: string): Pr
         description:
           "Hackathon management API. Routes are grouped by domain below; " +
           "each schema is the single source of truth for both validation and " +
-          "this document — see CLAUDE.md's documentation-sync rule before " +
+          "this document; see CLAUDE.md's documentation-sync rule before " +
           "adding a route without a summary/description.",
       },
       servers: [{ url: config.BETTER_AUTH_URL, description: "This deployment" }],
@@ -429,9 +429,9 @@ export async function registerApiDocs(app: FastifyInstance, version: string): Pr
       if (!("summary" in schema)) schema.summary = `${method} ${transformed.url}`;
       if (!("description" in schema)) {
         // Flags routes that shipped without a hand-written description, so
-        // it's obvious in /documentation rather than silently blank — fix by
+        // it's obvious in /documentation rather than silently blank; fix by
         // adding `description` to the route's schema (CLAUDE.md doc rule).
-        schema.description = "No description yet — add one to this route's schema.";
+        schema.description = "No description yet. Add one to this route's schema.";
       }
       const policy = input.route?.config?.routeAccessPolicy;
       if (policy) {

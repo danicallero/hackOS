@@ -3,12 +3,7 @@
 import { SAMPLE_LOGO_SIDE } from "@hackos/shared/mascot-art";
 import type { CSSProperties } from "react";
 import { Part } from "@/components/common/emilia";
-import {
-  EmptyArt,
-  type EmptyArtKind,
-  emptyArtVariants,
-  Sketch,
-} from "@/components/common/empty-art";
+import { EmptyArt, type EmptyArtKind, Sketch } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -143,22 +138,47 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
   ],
 };
 
-/** The drawings a kind takes turns with share its name, so the name is written once. */
-function ArtSample({ kind }: { kind: EmptyArtKind }) {
-  const count = emptyArtVariants(kind);
+const drawingsOf = (kind: EmptyArtKind): readonly string[] =>
+  BRAND_ARTWORK?.emptyArtNames[kind] ?? [kind];
+
+/** Situations share drawings: each is shown under the one it is named after, or the first to use it. */
+function drawingsShownBy(kind: EmptyArtKind) {
+  const kinds = ART_GROUPS.flatMap((group) => group.kinds);
+  return drawingsOf(kind).flatMap((name, variant) => {
+    const home =
+      kinds.find((other) => other === name) ??
+      kinds.find((other) => drawingsOf(other).includes(name));
+    return home === kind ? [{ name, variant }] : [];
+  });
+}
+
+function ArtSample({ kind, name, variant }: { kind: EmptyArtKind; name: string; variant: number }) {
   return (
-    <li className="flex min-w-0 flex-col gap-1 text-center text-xs">
-      <ul className="flex flex-wrap justify-center gap-2">
-        {Array.from({ length: count }, (_, variant) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
-          <li key={variant} data-art={kind}>
-            <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
-          </li>
-        ))}
-      </ul>
-      <p className={cn(count > 1 && "border-t pt-1")}>
-        <Code>{kind}</Code>
-      </p>
+    <li
+      id={`art-${name}`}
+      data-art={name}
+      className="flex scroll-mt-6 flex-col items-center gap-1 text-xs"
+    >
+      <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
+      <Code>{name}</Code>
+    </li>
+  );
+}
+
+/** Only for a situation that is not simply the drawing of its own name. */
+function ArtTurns({ kind }: { kind: EmptyArtKind }) {
+  const { t } = useLocale();
+  const names = drawingsOf(kind);
+  if (names.length === 1 && names[0] === kind) return null;
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-2">
+      <Code>{kind}</Code>
+      <span>{t(names.length > 1 ? "dsArtTurns" : "dsArtUses")}</span>
+      {names.map((name) => (
+        <a key={name} href={`#art-${name}`} className="underline underline-offset-4">
+          <Code>{name}</Code>
+        </a>
+      ))}
     </li>
   );
 }
@@ -206,8 +226,15 @@ export function IllustrationsPage() {
         <DocSection key={group.id} id={group.id} title={group.title}>
           {group.use && <p className="max-w-prose text-pretty">{t(group.use)}</p>}
           <ul className="flex flex-wrap gap-6 pt-4">
+            {group.kinds.flatMap((kind) =>
+              drawingsShownBy(kind).map((drawing) => (
+                <ArtSample key={drawing.name} kind={kind} {...drawing} />
+              )),
+            )}
+          </ul>
+          <ul className="space-y-1 text-sm empty:hidden">
             {group.kinds.map((kind) => (
-              <ArtSample key={kind} kind={kind} />
+              <ArtTurns key={kind} kind={kind} />
             ))}
           </ul>
         </DocSection>

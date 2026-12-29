@@ -142,7 +142,7 @@ describe("merging challenges into a shared queue", () => {
     const body = (await merge(enterpriseId, challengeIds, "Shared")).json();
     expect(body.rooms.map((r: { id: number }) => r.id).sort()).toEqual([roomA, roomB].sort());
 
-    // The FK is ON DELETE CASCADE — a room left pointing at a dropped group
+    // The FK is ON DELETE CASCADE; a room left pointing at a dropped group
     // would have silently lost its assignment.
     const { rows } = await pool.query(
       `SELECT count(*)::int AS n FROM rooms WHERE id = ANY($1::int[]) AND queue_group_id IS NOT NULL`,
@@ -190,7 +190,7 @@ describe("merging challenges into a shared queue", () => {
     const entryId = await enqueueRepo(challengeIds[0]!, repoId, 1);
     await pool.query(`UPDATE queue_entries SET status = 'called' WHERE id = $1`, [entryId]);
 
-    // A queue that exists, and is being called from, is still configurable —
+    // A queue that exists, and is being called from, is still configurable:
     // organizers merge in the last minutes before the first team is judged.
     const res = await merge(enterpriseId, challengeIds, "Still in time");
     expect(res.statusCode).toBe(201);
@@ -330,7 +330,7 @@ describe("the all-queues listing", () => {
       url: "/api/queue/groups",
       headers: asUser(adminId),
     });
-    // Three queue_entries rows, two teams — the same dedupe the queue itself
+    // Three queue_entries rows, two teams: the same dedupe the queue itself
     // applies, so the admin's count matches what judges will be called.
     expect((res.json().groups as Array<{ teams: number }>)[0]!.teams).toBe(2);
   });
@@ -386,7 +386,7 @@ describe("reading a queue in order", () => {
       room_name: string | null;
     }>;
 
-    // Three teams, not four rows — the team queued for both challenges is one
+    // Three teams, not four rows: the team queued for both challenges is one
     // line, exactly as it is one call.
     expect(entries.map((e) => e.repo_name)).toEqual([
       "Team Presenting",
@@ -449,7 +449,7 @@ describe("judging-form merge", () => {
   it("folds duplicate questions together and keeps the rest", async () => {
     const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2, [
       [scale("innovation", "Innovation"), scale("impact", "Impact")],
-      // Same question, different casing/spacing/key — one merged question.
+      // Same question, different casing/spacing/key: one merged question.
       [scale("innovacion", "  innovation "), scale("demo", "Demo quality")],
     ]);
     const res = await merge(enterpriseId, challengeIds, "Shared");
@@ -523,7 +523,7 @@ describe("judging-form merge", () => {
     await merge(enterpriseId, challengeIds, "Shared");
 
     // A team queued for the SECOND challenge can be scored on a question that
-    // only ever belonged to the first — one form, not two.
+    // only ever belonged to the first: one form, not two.
     const { repoId } = await createRepoWithTeam();
     const entryId = await enqueueRepo(challengeIds[1]!, repoId, 1);
     const review = await saveEvaluation(entryId, adminId, { scores: { innovation: 7 } });

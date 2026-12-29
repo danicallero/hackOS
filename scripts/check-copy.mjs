@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import ts from "typescript";
+import { AI_TONE_RE } from "./ai-tone.mjs";
 
 /**
  * Guards the copy rules TypeScript cannot see (docs/design/README.md § Copy and localization, #196, #459).
@@ -40,18 +41,6 @@ function gluesUnit(node) {
     ts.isPropertyAssignment(property) && /^(?:--|animation|transition)/.test(property.name.text)
   );
 }
-// Stock phrases of generated text, in es, gl and en (/design-system, Writing, "AI tone").
-const AI_TONE_RE = new RegExp(
-  [
-    "(?<!\\p{L})(?:crucial(?:es|ly)?|pivotal|seamless(?:ly)?|effortless(?:ly)?|cutting-edge|delve)(?!\\p{L})",
-    "(?<!\\p{L})(?:cabe destacar|en el mundo actual|no mundo actual|de vanguardia|de vangarda)(?!\\p{L})",
-    "\\b(?:it's|it is|is) not (?:just|only)\\b[^.]*, (?:it's|it is|but)\\b",
-    "(?<!\\p{L})no es s[oó]lo(?!\\p{L})[^.]*, (?:es|sino)(?!\\p{L})",
-    "(?<!\\p{L})non é só(?!\\p{L})[^.]*, (?:é|senón)(?!\\p{L})",
-    "\u2014",
-  ].join("|"),
-  "iu",
-);
 /** The Writing page quotes what to avoid. */
 const AI_TONE_EXAMPLES = /^dsWriteAi\w+Dont$/;
 const SQL_RE = /\b(?:SELECT|FROM|JOIN|INSERT|UPDATE|DELETE|WHERE|WITH|AND|ON)\b/;
@@ -198,12 +187,12 @@ for (const ns of NAMESPACES) {
 
     if (isPlausiblyUntranslated(values.en, values.es, 15)) {
       failures.push(
-        `${ns}/${key} — es matches en verbatim (looks untranslated): ${JSON.stringify(values.en)}`,
+        `${ns}/${key}: es matches en verbatim (looks untranslated): ${JSON.stringify(values.en)}`,
       );
     }
     if (isPlausiblyUntranslated(values.en, values.gl, 15)) {
       failures.push(
-        `${ns}/${key} — gl matches en verbatim (looks untranslated): ${JSON.stringify(values.en)}`,
+        `${ns}/${key}: gl matches en verbatim (looks untranslated): ${JSON.stringify(values.en)}`,
       );
     }
   }
@@ -403,8 +392,8 @@ for (const key of namespaceKeys.web) {
   }
 }
 
-// Schedule/activity categories (H26, H48, H51) live in one registry —
-// packages/shared/src/activity-kinds.ts — and their labels are looked up with
+// Schedule/activity categories (H26, H48, H51) live in one registry,
+// packages/shared/src/activity-kinds.ts, and their labels are looked up with
 // *derived* keys (`type<Pascal>` in common, `kind<Pascal>` in web), which the
 // static t("...") scan above can't see. This is the net that keeps adding a
 // category honest: the three locales must exist before the category ships.
@@ -416,7 +405,7 @@ const registryBody = registrySrc.slice(
 );
 const kinds = [...registryBody.matchAll(/^\s{2}([a-zA-Z][a-zA-Z0-9_]*):\s*\{/gm)].map((m) => m[1]);
 if (kinds.length === 0) {
-  failures.push(`${KIND_REGISTRY}: could not read any activity kinds — did the registry move?`);
+  failures.push(`${KIND_REGISTRY}: could not read any activity kinds. Did the registry move?`);
 }
 for (const kind of kinds) {
   const pascal = kind.charAt(0).toUpperCase() + kind.slice(1);

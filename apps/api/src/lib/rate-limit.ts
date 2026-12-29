@@ -108,7 +108,7 @@ export function rateLimitGuard(
     const result = await consumeRateLimit(bucket, keyOf(req), rule);
     if (!result.allowed) {
       throw new TooManyRequestsError(
-        "Too many requests — try again later.",
+        "Too many requests. Try again later.",
         result.retryAfterSeconds,
       );
     }

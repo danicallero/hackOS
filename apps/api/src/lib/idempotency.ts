@@ -6,9 +6,9 @@ import { pool } from "../db/pool.js";
 import { ConflictError } from "../runtime/errors.js";
 
 /**
- * Idempotency contract (docs/product/rules.md §2). Critical mutations —
- * scanner flows (H22, H25, H26), queue transitions, spot confirmation —
- * accept an `Idempotency-Key` header. Same key + same request target/body replays
+ * Idempotency contract (docs/product/rules.md §2). Critical mutations
+ * accept an `Idempotency-Key` header: scanner flows (H22, H25, H26), queue
+ * transitions and spot confirmation. Same key + same request target/body replays
  * the stored response instead of re-executing; same key with a DIFFERENT
  * body is a 409; a concurrent in-flight duplicate is a 409 with retry hint.
  * A 5xx response is never replayed: it is a transient failure, not a stable
@@ -16,7 +16,7 @@ import { ConflictError } from "../runtime/errors.js";
  * `idempotencyOnSend`) and the same key/body can retry (#534).
  *
  * Usage: add `preHandler: idempotencyGuard` to the route and wrap the
- * handler result normally — the onSend hook persists the response.
+ * handler result normally; the onSend hook persists the response.
  * Keys are scoped per (key, method+url, user); the request hash also includes
  * route parameters so target-bearing admin routes cannot cross-replay.
  */
@@ -26,7 +26,7 @@ const STALE_IN_FLIGHT_MS = 30_000;
 /**
  * Retention (#994, H54 data minimization). Completed rows are kept
  * IDEMPOTENCY_RETENTION_DAYS (shared with the mobile scanner, which stops
- * replaying queued scans after SCANNER_REPLAY_MAX_AGE_DAYS) — then purged.
+ * replaying queued scans after SCANNER_REPLAY_MAX_AGE_DAYS), then purged.
  * NULL-response rows (never completed, or the H54 pending-removal marker) are
  * kept 1 day, far past STALE_IN_FLIGHT_MS, so a reclaim is always possible.
  */
@@ -223,7 +223,7 @@ export async function idempotencyOnSend(
         );
       } else {
         // A 5xx or rate-limit response is transient, not a stable outcome
-        // (issue #534) — persisting it would replay the same error forever,
+        // (issue #534); persisting it would replay the same error forever,
         // and mobile's offline scan queue reuses the scan id as the key, so
         // this is exactly the H22/H25/H26 recovery path. Release the
         // record instead so the same key/body can retry and actually

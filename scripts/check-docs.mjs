@@ -2,6 +2,7 @@
 // Keeps the docs agents read true and small.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize } from "node:path";
+import { AI_TONE_RE } from "./ai-tone.mjs";
 
 const MAX_BYTES = 80_000;
 const unchecked = /^(apps\/api\/db\/|\.claude\/reflections\/)/;
@@ -64,6 +65,22 @@ function anchors(file) {
 }
 
 const failures = [];
+
+/** docs/product is read-only, and licences and legal texts keep their own wording. */
+const OWN_WORDING = /^docs\/product\/|LICENSE|OFL/;
+/** The PDF titles use the dash as a separator. */
+const API_TEXT = /^apps\/api\/src\/(?!modules\/certificates\/admission-letter).*\.ts$/;
+function checkTone(file, text) {
+  text.split("\n").forEach((line, index) => {
+    if (AI_TONE_RE.test(line.replace(/`[^`]*`|"[^"]{1,3}"/g, "")))
+      failures.push(`${file}:${index + 1}: sounds generated: ${line.trim()}`);
+  });
+}
+for (const file of tracked) {
+  if (OWN_WORDING.test(file)) continue;
+  if (file.endsWith(".md")) checkTone(file, withoutCode(readFileSync(file, "utf8")));
+  else if (API_TEXT.test(file)) checkTone(file, readFileSync(file, "utf8"));
+}
 for (const file of tracked.filter((f) => f.endsWith(".md") && !unchecked.test(f))) {
   const text = readFileSync(file, "utf8");
   if (statSync(file).size > MAX_BYTES) {

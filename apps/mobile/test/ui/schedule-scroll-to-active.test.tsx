@@ -3,13 +3,13 @@ import { screen, waitFor } from "@testing-library/react-native";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 
 /**
- * #374 — the schedule opens on "what's happening now", not on day 1.
+ * #374: the schedule opens on "what's happening now", not on day 1.
  *
  * Three separate defects used to make this never fire on device, and each of
  * them is asserted here:
  *  1. `scrollToLocation`'s itemIndex counts the section header as 0, so the raw
  *     `section.data` index landed one card too high.
- *  2. `onScrollToIndexFailed` only re-issued the same doomed call — the list
+ *  2. `onScrollToIndexFailed` only re-issued the same doomed call: the list
  *     never moves, so it never measures new rows. It must jump to the estimated
  *     offset first.
  *  3. "tabPress" is emitted by the parent tab navigator, so the listener has
@@ -109,7 +109,7 @@ import { renderMobile } from "./render";
 const preferences = { channels: ["push"], mandatoryCategories: [], overrides: [] };
 
 // Fixed at local noon so the yesterday/today section split can't flip
-// depending on what time of day the suite happens to run — the screen itself
+// depending on what time of day the suite happens to run; the screen itself
 // reads Date.now() for "today", so it has to see the same fixed instant the
 // fixture below is built from.
 const FIXED_NOW = new Date(2026, 0, 15, 12, 0, 0).getTime();

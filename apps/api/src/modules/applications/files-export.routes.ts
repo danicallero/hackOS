@@ -123,7 +123,7 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Bulk-export a file field's uploads as a zip",
         description:
-          "Streams every uploaded file for a template field of kind 'file' as a zip, one entry per applicant named '<email><ext>' (H56). `scope=shared` restricts the export to responses where the applicant consented to share that file with sponsors — only valid for fields the organizer marked shareable_with_sponsors. Any upload missing from storage is skipped rather than failing the whole export; when that happens the response carries an `x-export-file-failures` header (JSON: `{ total, items: [{ responseId, userId, email }] }`, capped at 50 items) and each failure is recorded in the audit log against its response, so staff can find and fix the affected applications.",
+          "Streams every uploaded file for a template field of kind 'file' as a zip, one entry per applicant named '<email><ext>' (H56). `scope=shared` restricts the export to responses where the applicant consented to share that file with sponsors, only valid for fields the organizer marked shareable_with_sponsors. Any upload missing from storage is skipped rather than failing the whole export; when that happens the response carries an `x-export-file-failures` header (JSON: `{ total, items: [{ responseId, userId, email }] }`, capped at 50 items) and each failure is recorded in the audit log against its response, so staff can find and fix the affected applications.",
         params: exportParamsSchema,
         querystring: exportQuerySchema,
       },

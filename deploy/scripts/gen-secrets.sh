@@ -16,7 +16,7 @@ rand() {
 }
 
 cat <<EOF
-# Generated $(date -u +%Y-%m-%dT%H:%M:%SZ) — unique to this instance.
+# Generated $(date -u +%Y-%m-%dT%H:%M:%SZ), unique to this instance.
 BETTER_AUTH_SECRET=$(openssl rand -base64 32 | tr -d '\n')
 
 POSTGRES_PASSWORD=$(rand 24)

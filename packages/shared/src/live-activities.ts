@@ -1,7 +1,7 @@
 /**
  * Live Activity / Live Update contract (#966; H38 queue, H25/H26 staff
- * activities). The API builds these states — one builder feeds both the
- * read endpoint and the pushes — and the mobile app only renders them, on iOS
+ * activities). The API builds these states (one builder feeds both the
+ * read endpoint and the pushes) and the mobile app only renders them, on iOS
  * as ActivityKit Live Activities (`expo-widgets`) and on Android as promoted
  * ongoing notifications (`modules/live-updates`).
  *
@@ -77,7 +77,7 @@ export interface LiveActivitySettings {
   kinds: LiveActivityKindSetting[];
   /**
    * Every assignable (non-deleted) role, highest position first, with the
-   * same raw `name` `GET /api/roles` returns — so the settings UI can render
+   * same raw `name` `GET /api/roles` returns, so the settings UI can render
    * role checkboxes without the roles-manager capability.
    */
   roles: { id: number; name: string }[];
@@ -167,7 +167,7 @@ export interface QueueLiveLabels {
   moreQueues: string | null;
   minutes: string;
   called?: string;
-  /** "Estimating…" — active placeholder while the ETA is unknown, never an empty value. */
+  /** "Estimating…": active placeholder while the ETA is unknown, never an empty value. */
   estimating?: string;
   /** "Very soon": the wait of a team that is next (`etaMinutes` 0). Optional: added after v1. */
   soon?: string;
@@ -207,7 +207,7 @@ export interface QueueLiveProps {
   challengeTitle: string;
   /** Null once called. */
   position: number | null;
-  /** Estimate, not a deadline — rendered as `~N min`, never a ticking timer. Null once called. */
+  /** Estimate, not a deadline; rendered as `~N min`, never a ticking timer. Null once called. */
   etaMinutes: number | null;
   /** Only set once called (H29): the concrete room the team must go to. */
   roomName: string | null;
@@ -389,10 +389,10 @@ export interface ActivityLiveLabels {
   startsIn: string;
   scanned: string;
   scan: string;
-  /** "Ends in" — labels the live countdown to the end. Optional: added after v1 shipped. */
+  /** "Ends in": labels the live countdown to the end. Optional: added after v1 shipped. */
   endsIn?: string;
   /**
-   * "Live" — marks the activity as running, once it starts (`phase: live`, or
+   * "Live": marks the activity as running, once it starts (`phase: live`, or
    * an upcoming state iOS marks stale at `startsAt`). Optional (post-v1).
    */
   live?: string;
@@ -414,7 +414,7 @@ export interface ActivityLiveProps {
   phase: ActivityLivePhase;
   activityId: number;
   name: string;
-  /** Activity category (`meal`, `talk`, …) — picks the SF Symbol / Android icon. */
+  /** Activity category (`meal`, `talk`, …); picks the SF Symbol / Android icon. */
   category: string;
   location: string | null;
   /** ISO timestamps from the linked schedule row. */
@@ -459,14 +459,14 @@ export function attendeeActivityLiveActivitySubject(scheduleId: number): string 
 export type AttendeeActivityLivePhase = "upcoming" | "live";
 
 export interface AttendeeActivityLiveLabels {
-  /** "Starts in" — labels the countdown while upcoming. */
+  /** "Starts in": labels the countdown while upcoming. */
   startsIn: string;
-  /** "Now" — marks the item as running on app builds without `live`. */
+  /** "Now": marks the item as running on app builds without `live`. */
   now: string;
-  /** "Ends in" — labels the countdown to the end while live. */
+  /** "Ends in": labels the countdown to the end while live. */
   endsIn: string;
   /**
-   * "Live" — the running badge (compact, minimal, Lock Screen), once it
+   * "Live": the running badge (compact, minimal, Lock Screen), once it
    * starts (`phase: live`, or an upcoming state iOS marks stale at
    * `startsAt`). Optional (post-v1); renderers fall back to `now`.
    */
@@ -490,7 +490,7 @@ export interface AttendeeActivityLiveProps {
   scheduleId: number;
   /** Localized title (requested language, English, then the authored title). */
   name: string;
-  /** Schedule category (`meal`, `talk`, …) — picks the SF Symbol / Android icon. */
+  /** Schedule category (`meal`, `talk`, …); picks the SF Symbol / Android icon. */
   category: string;
   location: string | null;
   /** ISO instants; devices tick both countdowns locally. */
@@ -530,7 +530,7 @@ export type DeadlineLivePhase = "open" | "closing" | "submitted";
 
 export interface DeadlineLiveLabels {
   title: string;
-  /** "Closes in" — labels the countdown. */
+  /** "Closes in": labels the countdown. */
   closesIn: string;
   submitted: string;
   /** "Still a draft". */
@@ -554,7 +554,7 @@ export interface DeadlineLiveProps {
   /**
    * The participant's hackOS project status: `submitted` when every project
    * or work group they belong to is submitted, `draft` when one is not, null
-   * when they have no project — render no status then, never "not submitted".
+   * when they have no project; render no status then, never "not submitted".
    */
   submission: "submitted" | "draft" | null;
   /** Name of the project the status refers to (the unsubmitted one first), or null. */
@@ -584,12 +584,12 @@ export interface DeadlineLiveProps {
 export const ACCREDITATION_LIVE_ACTIVITY_SUBJECT = "accreditation";
 
 export interface AccreditationLiveLabels {
-  /** "Accreditation" — the title. */
+  /** "Accreditation": the title. */
   title: string;
   accredited: string;
-  /** "Inside" — labels the presence estimate. */
+  /** "Inside": labels the presence estimate. */
   inside: string;
-  /** "Last 10 min" — labels `recentArrivals`. */
+  /** "Last 10 min": labels `recentArrivals`. */
   lastTenMinutes: string;
   scan: string;
   /** "of 600 people"; null without anyone eligible. Optional (post-v1), as `timeLeft`. */
@@ -608,7 +608,7 @@ export interface AccreditationLiveProps extends Partial<CountdownFlags> {
   phase: "live";
   /** People with a badge assigned (H22). */
   accredited: number;
-  /** People with event access — the denominator of the progress ring. */
+  /** People with event access: the denominator of the progress ring. */
   eligible: number;
   /** H24 presence estimate; null for a review-fixture operator. */
   inside: number | null;
@@ -700,7 +700,7 @@ export function liveActivityStaleDate(props: LiveActivityProps, now: Date | numb
  * readers; `rank` orders the whole set.
  */
 export interface MyLiveActivities {
-  /** False outside the judging window — the queue activity must not exist. */
+  /** False outside the judging window; the queue activity must not exist. */
   judgingWindowOpen: boolean;
   queue: QueueLiveProps | null;
   activities: ActivityLiveProps[];

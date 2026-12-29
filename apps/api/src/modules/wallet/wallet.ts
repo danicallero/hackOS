@@ -241,7 +241,7 @@ async function signManifest(manifestJson: string): Promise<Buffer> {
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") {
         throw new ServiceUnavailableError(
-          "openssl binary not found — install openssl in the runtime image to sign Apple passes",
+          "openssl binary not found. Install openssl in the runtime image to sign Apple passes",
         );
       }
       throw err;

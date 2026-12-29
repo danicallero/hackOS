@@ -1,4 +1,4 @@
-// GENERATED FILE — do not edit manually.
+// GENERATED FILE. Do not edit manually.
 // Refresh with: pnpm schema:dump
 // Source: the public schema after applying apps/api/db/migrations/*.sql.
 // This is a human-facing ERD snapshot, not an executable migration.

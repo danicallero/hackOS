@@ -1,5 +1,6 @@
 import {
   EMILIA_ART,
+  EMILIA_ART_NAMES,
   EMILIA_FRIENDS,
   EMILIA_STANDING,
   type MascotArtKind,
@@ -17,6 +18,8 @@ export interface BrandArtwork {
   mascotFriends: typeof EMILIA_FRIENDS;
   /** The mascot on the empty-state kinds it draws, as SVG markup of that set. */
   emptyArt: Record<MascotArtKind, readonly string[]>;
+  /** What each of those drawings is called, in the same order. */
+  emptyArtNames: Record<MascotArtKind, readonly string[]>;
   /** The logos of made-up companies. */
   sampleLogos: typeof SAMPLE_LOGOS;
 }
@@ -25,6 +28,7 @@ export const BRAND_ARTWORK: BrandArtwork | null = {
   mascot: EMILIA_STANDING,
   mascotFriends: EMILIA_FRIENDS,
   emptyArt: EMILIA_ART,
+  emptyArtNames: EMILIA_ART_NAMES,
   sampleLogos: SAMPLE_LOGOS,
 };
 

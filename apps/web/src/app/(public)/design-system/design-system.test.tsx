@@ -48,6 +48,7 @@ const { COMPONENT_DOCS, relatedOf, viewOf } = await import("./doc-views");
 const { controlOf } = await import("./doc-kit");
 const { PATTERNS } = await import("./pattern-pages");
 const { ART_GROUPS } = await import("./foundation-pages");
+const { EMILIA_DRAWINGS } = await import("@hackos/shared/mascot-art");
 const { EMPTY_ART_KINDS } = await import("@/components/common/empty-art");
 
 // H72
@@ -110,13 +111,19 @@ describe("design-system reference", () => {
     expect([...grouped].sort()).toEqual([...EMPTY_ART_KINDS].sort());
   });
 
-  it("names each illustration once, however many drawings it has", async () => {
+  it("shows every drawing once, under its own name", async () => {
     const host = document.createElement("div");
     const root = createRoot(host);
     await act(async () => root.render(viewOf("illustrations")?.body));
-    const names = [...host.querySelectorAll("code")].map((name) => name.textContent);
-    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
-    expect(host.querySelectorAll('[data-art="lost"]').length).toBeGreaterThan(1);
+    const shown = [...host.querySelectorAll("[data-art]")].map((art) =>
+      art.getAttribute("data-art"),
+    );
+    expect(shown.sort()).toEqual(Object.keys(EMILIA_DRAWINGS).sort());
+    expect(new Set(Object.values(EMILIA_DRAWINGS)).size).toBe(shown.length);
+    const broken = [...host.querySelectorAll('a[href^="#art-"]')].filter(
+      (link) => !host.querySelector(link.getAttribute("href") ?? ""),
+    );
+    expect(broken).toEqual([]);
     await act(async () => root.unmount());
   });
 

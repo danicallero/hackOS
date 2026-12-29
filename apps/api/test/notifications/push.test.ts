@@ -361,7 +361,7 @@ describe("push channel", () => {
 
     await drainOutboxOnce();
 
-    // Delivered to at least one device — row is done, not queued for a retry
+    // Delivered to at least one device; row is done, not queued for a retry
     // that would resend the same push to the token that already got it.
     expect((await getOutboxRow(id)).status).toBe("sent");
     expect(fetchMock).toHaveBeenCalledTimes(1);

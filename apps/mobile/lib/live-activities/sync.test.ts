@@ -1,6 +1,6 @@
 /**
  * #966 (H38, H25/H26): foreground Live Activity orchestration against a fake
- * platform host — sign-out ordering, stale reconciles, registration retries
+ * platform host: sign-out ordering, stale reconciles, registration retries
  * and APIs that predate the module.
  */
 import type { MyLiveActivities, QueueLiveProps } from "@hackos/shared/live-activities";

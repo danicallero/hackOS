@@ -2,7 +2,7 @@
 #   docker build -f apps/web/Dockerfile -t hackos-web .
 #
 # The web frontend is a STANDALONE Next.js server. It is deployed as its own
-# service behind Caddy — it is never served by, or routed together with, the
+# service behind Caddy; it is never served by, or routed together with, the
 # API.
 #
 # The image is environment-neutral. Each running container serves
@@ -24,7 +24,7 @@ COPY packages ./packages
 COPY apps/web/package.json ./apps/web/
 RUN --mount=type=cache,id=pnpm-store-web,target=/root/.local/share/pnpm/store/v10 \
     pnpm install --frozen-lockfile --filter @hackos/web...
-# Copy only what's needed for the build — skip tests, .next cache, etc.
+# Copy only what's needed for the build; skip tests, .next cache, etc.
 COPY apps/web/next.config.ts apps/web/tsconfig.json apps/web/postcss.config.mjs apps/web/components.json ./apps/web/
 COPY apps/web/src ./apps/web/src
 COPY apps/web/public ./apps/web/public

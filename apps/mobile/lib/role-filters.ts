@@ -17,7 +17,7 @@ export type RoleFilterIcon =
   | "graduationcap";
 
 export interface RoleFilterOption {
-  /** Never null — a person with no visible role never gets its own filter row. */
+  /** Never null: a person with no visible role never gets its own filter row. */
   value: string;
   label: string;
   icon: RoleFilterIcon;
@@ -38,7 +38,7 @@ export function iconForRole(role: string | null): RoleFilterIcon {
 }
 
 /**
- * Display text for a `ScannerPerson.role` value (H8 — badge_category
+ * Display text for a `ScannerPerson.role` value (H8, badge_category
  * retired): a real role name is shown as-is, untranslated; null (no visible
  * role) falls back to the translated "Unassigned" label.
  */
@@ -48,7 +48,7 @@ export const ROLE_FILTER_ALL_ICON: "person.2" = "person.2";
 
 /**
  * Builds the filter option list from whichever roles are present on the
- * given roster right now — one row per distinct `role` value, alphabetized.
+ * given roster right now: one row per distinct `role` value, alphabetized.
  * A null (unassigned) role never gets its own filter row (nobody
  * deliberately filters for "nobody's set them up yet"), same as before
  * badge_category retirement.

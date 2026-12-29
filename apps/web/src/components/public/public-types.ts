@@ -37,7 +37,7 @@ export interface PublicAnnouncement {
   screenPlacement: "none" | "fullscreen" | "embedded";
 }
 
-/** GET /api/public/applications item — an open form applicants can apply to. */
+/** GET /api/public/applications item: an open form applicants can apply to. */
 export interface PublicApplicationForm {
   id: number;
   name: string;

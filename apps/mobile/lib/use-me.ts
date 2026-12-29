@@ -166,7 +166,7 @@ export function useMe(enabled = true) {
       activeController.current = controller;
       // Only block on a loading state when there's nothing to show yet. A
       // foreground refresh (e.g. iOS Control Center briefly marking the app
-      // inactive) must not flip this back to true once `me` is populated —
+      // inactive) must not flip this back to true once `me` is populated:
       // callers like the tab layout unmount their navigator while loading,
       // which would flash the app back to its default tab on every transition.
       if (!hasData.current && !sessionSettled.current) setLoading(true);
@@ -181,7 +181,7 @@ export function useMe(enabled = true) {
         sessionSettled.current = true;
         // A foreground or event-driven revalidation frequently returns the
         // same profile. Preserve the snapshot reference in that case so every
-        // context consumer — including live native fields — does not re-render
+        // context consumer, including live native fields, does not re-render
         // for data that did not actually change. Changed labels, capabilities,
         // and account state still publish the new authoritative snapshot.
         if (!sameProfile(meRef.current, data)) {
@@ -235,7 +235,7 @@ export function useMe(enabled = true) {
           return null;
         } else if (!hasData.current) {
           // The server couldn't be confirmed as rejecting the session (network
-          // failure, timeout, 5xx) — fall back to the last known profile
+          // failure, timeout, 5xx); fall back to the last known profile
           // instead of leaving the app stuck behind a "verifying session" gate.
           const cached = cacheKey ? await readCachedValue<Me>(cacheKey) : null;
           if (currentRequest !== requestId.current) return null;
@@ -298,7 +298,7 @@ export function useMe(enabled = true) {
   }, [enabled, offline, refetch]);
 
   // Memoized so MeProvider's context value stays referentially stable across
-  // renders that don't change any of these fields — otherwise every consumer
+  // renders that don't change any of these fields; otherwise every consumer
   // of useMeContext() re-renders on each revalidation (e.g. iOS briefly
   // marking the app inactive), regardless of whether its own data changed.
   return useMemo(

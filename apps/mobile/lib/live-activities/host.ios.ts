@@ -19,7 +19,7 @@ import { readLiveActivityState, updateLiveActivityState } from "./store";
 
 /**
  * iOS ActivityKit renderer (#966). Importing the widget modules registers
- * every layout with the widget extension at launch — required before APNs
+ * every layout with the widget extension at launch, required before APNs
  * can push-to-start an activity the app never started itself.
  */
 type AnyInstance = LiveActivity<LiveActivityProps>;

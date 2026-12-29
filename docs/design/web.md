@@ -501,7 +501,8 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
   the bar (`@container`). `e2e/browser/phone-action-bars.spec.ts` checks it in the three languages.
 - The cookie notice floats over the viewport and publishes its height as `--cookie-notice-inset` on
   `<html>`. Anything sticky or floating at the bottom edge adds it to its offset, so a primary
-  action is never hidden behind the notice (#1179).
+  action is never hidden behind the notice (#1179). A frame as tall as the window uses
+  `frame-window` instead of `h-dvh`: the page would scroll by the height of the notice.
 
 ## Empty, error and status
 
@@ -511,7 +512,8 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
 
 **Drawings**
 
-- The kinds are those of `EMILIA_ART` (`packages/shared/src/mascot-art.ts`), one set for the web and
+- `EMILIA_DRAWINGS` (`packages/shared/src/mascot-art.ts`) names each drawing by what it shows, and
+  `EMILIA_ART_NAMES` lists the ones each situation takes turns with. They are one set for the web and
   the app: add a drawing there, never a web-only one. A deployment without a mascot gets the line art
   of `empty-art.tsx` and `empty-icons.ts`; mascot drawings are reached only through
   `brand-artwork.ts`.

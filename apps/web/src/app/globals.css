@@ -168,6 +168,11 @@
   syntax: "*";
   inherits: false;
 }
+/* H55: a frame as tall as the window. The page reserves the cookie notice's height below it, so without this it scrolls away. */
+@utility frame-window {
+  height: calc(100dvh - var(--cookie-notice-inset, 0px));
+  min-height: 0;
+}
 @utility edge-fade {
   --edge-fade: 1.5rem;
   scroll-padding-inline: var(--edge-fade);

@@ -441,7 +441,7 @@ export function ActivityRow({
 }
 
 /**
- * A staff-only item has no visibility to report — staff sees it, nobody else
- * does, and that's already spelled out in the Audience column — so the status
+ * A staff-only item has no visibility to report; staff sees it, nobody else
+ * does, and that's already spelled out in the Audience column, so the status
  * column stays empty for it rather than repeating "Staff only" on every row.
  */

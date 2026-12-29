@@ -87,7 +87,8 @@ and every app must have that key.
 `pnpm check:copy` (in `pnpm lint`) rejects a key missing in one language, a key nothing uses, a text repeated
 in both apps' files, story ids (`H29`) and capability keys (`queue:admin`) in copy, a middot between parts, a
 dash standing in for a missing value, "enterprise" for "company", a unit glued to its number, and stock
-phrases of generated text (`/design-system`, Writing, AI tone).
+phrases of generated text (`/design-system`, Writing, AI tone). `pnpm check:docs` rejects the same phrases
+in the docs and in the API's descriptions and errors.
 
 **Settled names.** One name per concept, in every surface:
 

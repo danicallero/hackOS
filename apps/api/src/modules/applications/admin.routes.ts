@@ -447,7 +447,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List open application forms",
         description:
-          "Anonymous read of every application form whose window is open (H11), OR the caller is authenticated and already invited or holds a late submission permit for the form (H10) — the bypass an admin/review capability would otherwise gate. `closed` summarizes (no template) the forms whose window has ended and that the caller cannot apply to.",
+          "Anonymous read of every application form whose window is open (H11), OR the caller is authenticated and already invited or holds a late submission permit for the form (H10), the bypass an admin/review capability would otherwise gate. `closed` summarizes (no template) the forms whose window has ended and that the caller cannot apply to.",
       },
     },
     async (req) => {
@@ -563,7 +563,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Get one application form",
         description:
-          "Staff read of a single form regardless of window state (H11), including its edition key and attendance classification. Includes `waitlist_enabled` (H11) and `has_confirmed_responses` (H8) — true once any response reached confirmed, meaning further `grants_role_ids` edits only affect future confirmations, not past ones. `roles_kept_on_delete` lists each role people got from this form and would keep if it were deleted, with how many (`people`).",
+          "Staff read of a single form regardless of window state (H11), including its edition key and attendance classification. Includes `waitlist_enabled` (H11) and `has_confirmed_responses` (H8), true once any response reached confirmed, meaning further `grants_role_ids` edits only affect future confirmations, not past ones. `roles_kept_on_delete` lists each role people got from this form and would keep if it were deleted, with how many (`people`).",
         params: idParamSchema,
       },
     },
@@ -584,7 +584,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Create an application form",
         description:
-          "Defines a current-edition application form (H11): its attendance_kind (participant, mentor or staff), template, optional named sections that group template fields under a title/description, ungrouped fields positioned after a section with `after_section_key` (mutually exclusive with `section_key`, and both must reference a defined section), open/close window, capacity, confirmation window, whether it asks for a shirt size and/or dietary restrictions (H12, both off by default), the waitlist (`waitlist_enabled`: new submissions join it instead of applying for a place; a closed window still closes the form completely), and an optional `grants_role_ids` (H8) list of roles granted alongside ticket issuance when a response is confirmed. `grants_role_ids` is also the answer to 'what kind of application is this' — the legacy static `type` classification is retired; a returned form instead carries `granted_role_name`, derived live from the name of its highest-position granted role. Configuring a role into `grants_role_ids` is gated exactly like directly assigning that role (H8): the actor's highest assigned-role position must sit strictly above every requested role's position, and (unless they hold the wildcard) they must already possess every capability that role's own rows explicitly allow.",
+          "Defines a current-edition application form (H11): its attendance_kind (participant, mentor or staff), template, optional named sections that group template fields under a title/description, ungrouped fields positioned after a section with `after_section_key` (mutually exclusive with `section_key`, and both must reference a defined section), open/close window, capacity, confirmation window, whether it asks for a shirt size and/or dietary restrictions (H12, both off by default), the waitlist (`waitlist_enabled`: new submissions join it instead of applying for a place; a closed window still closes the form completely), and an optional `grants_role_ids` (H8) list of roles granted alongside ticket issuance when a response is confirmed. `grants_role_ids` is also the answer to 'what kind of application is this'; the legacy static `type` classification is retired; a returned form instead carries `granted_role_name`, derived live from the name of its highest-position granted role. Configuring a role into `grants_role_ids` is gated exactly like directly assigning that role (H8): the actor's highest assigned-role position must sit strictly above every requested role's position, and (unless they hold the wildcard) they must already possess every capability that role's own rows explicitly allow.",
         body: createApplicationSchema,
       },
     },

@@ -13,7 +13,7 @@ Most rules in this repo already have a canonical home and don't belong here:
   the rest of `docs/`
 
 Only add a file here for a policy that is real (promoted from a repeated,
-confirmed reflection — not invented ahead of time) and that genuinely has
+confirmed reflection, not invented ahead of time) and that genuinely has
 nowhere else to live. If it fits a section of `CLAUDE.md` or a `docs/*.md`
 file, put it there instead and skip this directory.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Open an explicit main -> staging release PR.
-# N/A — deployment workflow hardening.
+# N/A: deployment workflow hardening.
 #
 # This deliberately never pushes a protected branch or rewrites a branch ref.
 # Staging-only commits remain visible in the PR and must be resolved there.

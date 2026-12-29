@@ -364,7 +364,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       schema: {
         summary: "My projects (H19/H20): team roster, challenges and queue status.",
         description:
-          "Projects the caller is an ACTIVE member of (a pending invite doesn't count — see GET .../invites), with team members, challenge lineup and live queue positions. Teammate emails come back as null — only the caller's own address is included. `canCreate` reflects the event's H19 policy AND the caller's own eligibility (admitted participant) AND whether the hacking window is currently open; it no longer requires the caller to have zero projects, since self-service now allows more than one.",
+          "Projects the caller is an ACTIVE member of (a pending invite doesn't count; see GET .../invites), with team members, challenge lineup and live queue positions. Teammate emails come back as null; only the caller's own address is included. `canCreate` reflects the event's H19 policy AND the caller's own eligibility (admitted participant) AND whether the hacking window is currently open; it no longer requires the caller to have zero projects, since self-service now allows more than one.",
       },
     },
     async (req) => ({
@@ -379,9 +379,9 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       ...access({ kind: "authenticated" }),
       preHandler: [requireAuth, idempotencyGuard],
       schema: {
-        summary: "Create my own project (H19) — policy, eligibility and window gated.",
+        summary: "Create my own project (H19): policy, eligibility and window gated.",
         description:
-          "403 unless event settings enable participant project creation, the caller is an admitted participant, and the event's hacking window is open. A participant may now belong to more than one project — there is no longer a 409 for already belonging to one. The caller becomes the first team member; chosen (publicly visible) challenges enqueue the team at the bottom of their queues. Audited; idempotent via Idempotency-Key.",
+          "403 unless event settings enable participant project creation, the caller is an admitted participant, and the event's hacking window is open. A participant may now belong to more than one project; there is no longer a 409 for already belonging to one. The caller becomes the first team member; chosen (publicly visible) challenges enqueue the team at the bottom of their queues. Audited; idempotent via Idempotency-Key.",
         body: createMyProjectBodySchema,
       },
     },
@@ -399,7 +399,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       schema: {
         params: repoIdParamsSchema,
         body: updateRepoBodySchema,
-        summary: "Edit my own project (H19/H20) — active members only.",
+        summary: "Edit my own project (H19/H20), active members only.",
         description:
           "Updates only the fields present in the body. 403 if the caller isn't an active member of this project or the hacking window is closed. A body with only `presentationTimingPreference`, the wish for the judging time, is also accepted after submitting and outside the window, from the moment set in the queue settings (409, `judging_wish_not_open`) until the project has a place in the queues (409, `judging_wish_closed`). Audited (source: participant).",
       },
@@ -496,7 +496,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
         params: repoIdParamsSchema,
         summary: "Leave my own project (H19/H20).",
         description:
-          "Removes the caller from the project's active roster. 409 if the caller is the last remaining member — delete the project instead. 403 if not a member, or outside the hacking window.",
+          "Removes the caller from the project's active roster. 409 if the caller is the last remaining member; delete the project instead. 403 if not a member, or outside the hacking window.",
       },
     },
     async (req) => leaveMyProject(req.userId as number, req.params.id),
@@ -509,7 +509,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       preHandler: [requireAuth, idempotencyGuard],
       schema: {
         params: repoIdParamsSchema,
-        summary: "Delete my own project (H19/H20) — sole member only.",
+        summary: "Delete my own project (H19/H20), sole member only.",
         description:
           "Deletes the project outright, including its queue entries, judging data and roster. Only allowed when the caller is the project's sole remaining active member and judging has not started; 409 otherwise. 403 outside the hacking window.",
       },

@@ -254,7 +254,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
         summary: "Bring back dismissed Live Activities",
         description:
           "The app was opened: releases every Live Activity the user dismissed on this device " +
-          "(`deviceId`), so the ones still relevant are shown again — the app starts them " +
+          "(`deviceId`), so the ones still relevant are shown again; the app starts them " +
           "locally from `GET /api/me/live-activities?deviceId=`, which no longer leaves them " +
           "out. Only an explicit app open does this; background pushes keep honoring a " +
           "dismissal until its phase changes. Idempotent: a repeat finds nothing left to " +

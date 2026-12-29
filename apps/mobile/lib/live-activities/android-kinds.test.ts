@@ -1,8 +1,8 @@
 /**
  * #966 (H59 attendee, H19 deadline, H22 accreditation): the Android Live
- * Update mapping of the newer kinds — both renderings (promoted title/text/
+ * Update mapping of the newer kinds: both renderings (promoted title/text/
  * chip/bar and the custom card), missing labels, the deadline's closing
- * alert, rank as the sort key — and the Android host posting them.
+ * alert, rank as the sort key, and the Android host posting them.
  */
 import {
   type AccreditationLiveProps,

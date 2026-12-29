@@ -18,7 +18,7 @@ import { toError } from "./to-error";
 const MAX_AUTO_RETRIES = 3;
 /**
  * Status codes that are NOT a verdict on the request itself (expired
- * session, request already in flight, rate limiting) — see the matching
+ * session, request already in flight, rate limiting); see the matching
  * list in scanner-sync.ts's replayPendingScans. Everything else in the 4xx
  * range is the server rejecting the sync outright (e.g. a conflict), and
  * retrying it unchanged on the next 15s tick would just reproduce it.
@@ -35,8 +35,8 @@ export interface ScannerSyncError {
 /**
  * A sync error that is specifically an HTTP 409 conflict (two devices/operators
  * made conflicting edits). Only this case keeps the "server rejected the sync"
- * banner with its manual-retry action; everything else — the network being
- * down, a timeout, or any other server status — degrades to cached on-device
+ * banner with its manual-retry action; everything else (the network being
+ * down, a timeout, or any other server status) degrades to cached on-device
  * data behind the offline banner instead.
  */
 export function isSyncConflict(error: ScannerSyncError): boolean {
@@ -89,7 +89,7 @@ class ScannerSyncStore {
   private intervalHandle: ReturnType<typeof setInterval> | null = null;
   private appStateSubscription: { remove(): void } | null = null;
   private consecutiveFailures = 0;
-  // Read by the interval/AppState listener only — a manual retry (calling
+  // Read by the interval/AppState listener only; a manual retry (calling
   // `sync()` directly, e.g. from a "retry" button) always goes through
   // regardless of this flag.
   private autoRetryPaused = false;
@@ -188,7 +188,7 @@ class ScannerSyncStore {
   /**
    * Manual, one-at-a-time discard for a scan the operator has given up
    * retrying (typically after logging it by hand in the web admin panel).
-   * Never invoked automatically — there is no attempt-count threshold that
+   * Never invoked automatically: there is no attempt-count threshold that
    * deletes a scan on its own, since a queued scan is the only record of
    * that transaction until it's acknowledged by the server.
    */
@@ -226,7 +226,7 @@ class ScannerSyncStore {
     void this.refreshLocal();
     void this.sync().catch(() => undefined);
     this.intervalHandle = setInterval(() => {
-      // Pausing auto-retry only skips the network attempt — local state
+      // Pausing auto-retry only skips the network attempt; local state
       // (the queue, including scans enqueued from another screen sharing
       // this same store) still needs to keep refreshing, or a paused screen
       // goes stale and stops showing newly queued scans at all until a
@@ -284,8 +284,8 @@ export function useScannerSync() {
   }, [store]);
 
   // Memoized so callers passing these fields down to memoized children (or
-  // into effect/callback dependency arrays) don't see a new object — and
-  // therefore new fallback no-op functions below — on every unrelated
+  // into effect/callback dependency arrays) don't see a new object, and
+  // therefore new fallback no-op functions below, on every unrelated
   // re-render of the calling component.
   return useMemo(
     () => ({

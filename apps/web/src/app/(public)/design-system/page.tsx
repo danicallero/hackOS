@@ -29,7 +29,7 @@ import { designSystemHref } from "./samples";
 /** Specimens use synthetic data; nothing here reads or changes application data. */
 export default function DesignSystemPage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh lg:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-background lg:frame-window lg:overflow-hidden">
       <PublicTopBar wide />
       <main
         id={MAIN_CONTENT_ID}

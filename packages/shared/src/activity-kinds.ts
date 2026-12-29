@@ -2,10 +2,10 @@
  * Single source of truth for schedule/activity categories (H26, H48, H51).
  *
  * **Adding a category is one entry here plus three translations.** Every
- * surface derives from this table — the web schedule (labels, filters, form),
+ * surface derives from this table: the web schedule (labels, filters, form),
  * the inbox reminder kinds, the mobile schedule/filter/notification screens,
  * the scanner activity rows mirrored off a schedule item, and the API's
- * validation of `schedule.type` — so nothing can drift out of sync:
+ * validation of `schedule.type`, so nothing can drift out of sync:
  *
  * - the two i18n keys are *derived* from the id (`type<Pascal>` in
  *   common.json, `kind<Pascal>` in web.json) and typed as template literals,

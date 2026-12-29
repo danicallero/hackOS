@@ -17,7 +17,7 @@ export function highestVisibleRoleNameSql(userRef: string): string {
 
 /**
  * H8's actual "public role" concept: the user's highest-position role among
- * their assigned roles that is marked `is_visible` — or null if they hold no
+ * their assigned roles that is marked `is_visible`, or null if they hold no
  * visible role at all. Every consumer that used to switch on the fixed
  * DerivedRole enum (or its badge_category successor) now resolves through
  * this (or its thin wrapper getHighestVisibleRoleName below) instead of
@@ -146,7 +146,7 @@ export async function assignAttendeeRole(
   const targetRoleId = targetRows[0]?.id as number | undefined;
   if (!targetRoleId) {
     throw new ConflictError(
-      `The default ${category} role is missing or deleted — restore it before classifying attendees`,
+      `The default ${category} role is missing or deleted; restore it before classifying attendees`,
       { category },
     );
   }

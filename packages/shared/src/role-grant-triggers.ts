@@ -1,12 +1,12 @@
 /**
  * Trigger-event catalog (H8): the fixed, developer-defined vocabulary of
  * "things that can happen" that an admin-configured `role_grant_rules` row
- * may react to. Mirrors CAPABILITIES's own doc comment and rationale —
+ * may react to. Mirrors CAPABILITIES's own doc comment and rationale:
  * adding a new automatic-grant scenario here (and wiring exactly one
  * `applyRoleGrantRule` call at the domain event that should fire it,
  * apps/api/src/modules/access/role-grants.ts) is the one place a developer
  * needs to touch; from then on an admin can freely configure which role(s)
- * that event grants/revokes — globally or scoped to one enterprise — with no
+ * that event grants/revokes, globally or scoped to one enterprise, with no
  * further code changes. Never construct a trigger-event string inline:
  * import it from here, same discipline as CAPABILITIES/EVENTS.
  */

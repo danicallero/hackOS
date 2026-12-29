@@ -45,7 +45,7 @@ import { isSyncConflict, useScannerSync } from "./use-scanner";
 const mockSynchronizeScanner = synchronizeScanner as jest.Mock;
 
 // Real AppState is backed by a native module the test environment can't
-// drive directly, so intercept just `addEventListener` — same approach as
+// drive directly, so intercept just `addEventListener`; same approach as
 // use-me.test.ts's "inactive -> active" simulation.
 let appStateListeners: Set<(state: string) => void>;
 
@@ -88,7 +88,7 @@ describe("useScannerSync (shared store across mounted screens)", () => {
     const first = await renderHook(() => useScannerSync());
     const second = await renderHook(() => useScannerSync());
 
-    // Only the shared store's own startup sync should have fired — not one
+    // Only the shared store's own startup sync should have fired, not one
     // per hook instance.
     expect(mockSynchronizeScanner).toHaveBeenCalledTimes(1);
 
@@ -182,7 +182,7 @@ describe("useScannerSync (shared store across mounted screens)", () => {
       jest.advanceTimersByTime(30_000);
       await Promise.resolve();
     });
-    // Nothing left observing this operator — the timer must have stopped.
+    // Nothing left observing this operator; the timer must have stopped.
     expect(mockSynchronizeScanner).not.toHaveBeenCalled();
   });
 

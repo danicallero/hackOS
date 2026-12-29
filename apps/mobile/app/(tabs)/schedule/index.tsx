@@ -114,7 +114,7 @@ interface ScheduleSection {
 const SECTION_HEADER_HEIGHT = 34;
 const DATE_FADE = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
-// Size + placement of the floating "add" button — the list's own bottom
+// Size + placement of the floating "add" button; the list's own bottom
 // padding reserves this much space so its last card never renders behind it.
 const FAB_SIZE = 52;
 const FAB_MARGIN = 24;
@@ -373,7 +373,7 @@ export default function ScheduleScreen() {
 
   // scrollToLocation is a silent no-op whenever the target sits past the list's
   // highest *measured* row: these cards are variable-height so there's no
-  // getItemLayout, and VirtualizedList only measures what it has rendered —
+  // getItemLayout, and VirtualizedList only measures what it has rendered:
   // initially just initialNumToRender rows at offset 0. Retrying alone never
   // fixes that, because a list that never moves never measures anything new.
   // So jump to the estimated offset first (that drags the render window over

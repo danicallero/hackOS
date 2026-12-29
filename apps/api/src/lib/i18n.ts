@@ -9,10 +9,10 @@ import i18next, { type i18n as I18nInstance } from "i18next";
 
 /**
  * Standalone i18next instance for email/push rendering (H7, H52). No React
- * binding — this runs in the notification dispatcher/worker, not a browser.
+ * binding; this runs in the notification dispatcher/worker, not a browser.
  * `escapeValue: false` because HTML-escaping happens downstream, once, on
  * the fully-interpolated string (see templates.ts renderBodyHtml/
- * brandWrapHtml) — escaping here too would double-escape entities.
+ * brandWrapHtml); escaping here too would double-escape entities.
  */
 export const emailI18n: I18nInstance = i18next.createInstance();
 

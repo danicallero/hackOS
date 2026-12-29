@@ -15,7 +15,7 @@ import { MAIN_CONTENT_ID } from "@/lib/main-content";
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthGuard>
-      <SidebarProvider className="xl:has-data-judging-page:h-svh xl:has-data-judging-page:overflow-hidden">
+      <SidebarProvider className="xl:has-data-judging-page:frame-window xl:has-data-judging-page:overflow-hidden">
         <SkipLink />
         <AppSidebar />
         <SidebarInset className="group/shell min-h-0 min-w-0 bg-background xl:has-data-judging-page:overflow-hidden">
