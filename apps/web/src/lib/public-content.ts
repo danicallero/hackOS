@@ -7,6 +7,7 @@ import { readServerState } from "./server-state";
 // Read by many unrelated components; the shared cache gives one request instead of one per mount (#1227).
 export const PUBLIC_EVENT_KEY = ["public", "event"] as const;
 export const PUBLIC_CHALLENGES_KEY = ["public", "challenges"] as const;
+export const PUBLIC_SPONSORS_KEY = ["public", "sponsors"] as const;
 export const PUBLIC_APPLICATIONS_KEY = ["public", "applications"] as const;
 
 // Every reader shares these keys and fetchers: one URL under two keys is two requests.
@@ -15,6 +16,9 @@ export const fetchPublicEvent = (signal?: AbortSignal) =>
 
 export const fetchPublicChallenges = <T>(signal?: AbortSignal) =>
   api.get<{ items: T[] }>("/api/public/challenges", { signal });
+
+export const fetchPublicSponsors = <T>(signal?: AbortSignal) =>
+  api.get<{ items: T[] }>("/api/public/sponsors", { signal });
 
 /** H11: listed without its template. */
 export interface ClosedApplication {
@@ -40,9 +44,7 @@ export const getPublicApplications = <T>() =>
   readServerState(PUBLIC_APPLICATIONS_KEY, fetchPublicApplications<T>);
 
 export const getPublicSponsors = <T>() =>
-  readServerState(["public", "sponsors"], (signal) =>
-    api.get<{ items: T[] }>("/api/public/sponsors", { signal }),
-  );
+  readServerState(PUBLIC_SPONSORS_KEY, fetchPublicSponsors<T>);
 
 /** One URL shared by the TV display and the public page. */
 export const fetchPublicAnnouncements = <T>(signal?: AbortSignal) =>

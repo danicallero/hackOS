@@ -275,6 +275,16 @@ A template can take logos from the companies of the edition, so nobody uploads t
 - **What stops the piece.** A company without a logo, or with one that cannot be read or is not
   in our storage, answers 409 `campaign_company_logo` with their names. More than fit answer
   409 `campaign_company_limit`. A render that waits fails with the same reasons.
+- **In the editor** (`piece-companies.tsx`). A template that takes several shows them as checkboxes,
+  all ticked until one is left out; with all of them ticked again nothing is saved in `companies`, so
+  a company made visible later comes in by itself. A chosen company that is now hidden is counted
+  under the list and stays chosen. The welcome of one company picks it from a list.
+  Where logos can also be uploaded, the author says where they come from, and changing it keeps what
+  each side had until they leave the page. `sponsors` with uploads saves `companies: []`, or it would
+  draw the companies again when the last upload is removed. The preview and the panel that asks for
+  files take whoever has `sponsors:manage` to the company whose logo stops the piece.
+  Which companies a piece takes is decided in `campaign-templates.ts` (`takesCampaignCompanies`,
+  `chosenCampaignCompanies`), for the API and the page alike.
 
 ### Asking twice
 

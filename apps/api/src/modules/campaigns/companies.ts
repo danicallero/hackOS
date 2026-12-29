@@ -2,6 +2,8 @@ import type { CampaignFormatId } from "@hackos/shared/campaign-render";
 import {
   type CampaignTemplateSpec,
   campaignCompanyImages,
+  chosenCampaignCompanies,
+  takesCampaignCompanies,
 } from "@hackos/shared/campaign-templates";
 import type { CampaignCompanyProblem, CampaignPieceVariant } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
@@ -28,25 +30,18 @@ type Variant = Pick<CampaignPieceVariant, "companies" | "fields" | "images">;
 
 /**
  * #2207: the companies a piece takes its logos from, in the order of the public page. A hidden one
- * is never drawn, because its reveal may be scheduled (H45). Null when it takes none: its template
- * has no place for them, its author uploaded the logos, or has still to choose.
+ * is never drawn, because its reveal may be scheduled (H45). Null when it takes none.
  */
-async function chosenCompanies(
-  db: Queryable,
-  { companies: place }: CampaignTemplateSpec,
-  { companies: chosen, fields, images }: Variant,
-) {
-  const isUploaded = place?.images.some((name) => Object.hasOwn(images, name));
-  if (!place || isUploaded || (place.byDefault === "none" && !chosen)) return null;
-  const visible = (await listPublicSponsors(undefined, db)).filter(
-    ({ enterpriseId, kind }) =>
-      place.kinds.includes(kind) && (chosen?.includes(enterpriseId) ?? true),
+async function chosenCompanies(db: Queryable, template: CampaignTemplateSpec, variant: Variant) {
+  if (!takesCampaignCompanies(template, variant)) return null;
+  const visible = await listPublicSponsors(undefined, db);
+  const isDark = variant.fields.logoSurface === "dark";
+  return chosenCampaignCompanies(template, variant.companies, visible).map(
+    ({ enterpriseId: id, name, logoUrl, logoNegativeUrl }) => ({
+      ...{ id, name },
+      logoUrl: isDark ? logoNegativeUrl : logoUrl,
+    }),
   );
-  const isDark = fields.logoSurface === "dark";
-  return visible.map(({ enterpriseId: id, name, logoUrl, logoNegativeUrl }) => ({
-    ...{ id, name },
-    logoUrl: isDark ? logoNegativeUrl : logoUrl,
-  }));
 }
 
 /** The images that the companies fill, so nobody is asked to upload them. */

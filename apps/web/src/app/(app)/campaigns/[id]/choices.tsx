@@ -2,28 +2,46 @@
 
 import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
+import { RequiredMark } from "@/components/ui/label";
 
 export function Choices<Option extends string>({
+  id: ownId,
   legend,
   options,
   chosen,
   disabled,
   label,
   detail,
+  required = false,
+  error,
   onChange,
 }: {
+  /** Where the page takes the person when there is a problem. */
+  id?: string;
   legend: string;
   options: readonly Option[];
   chosen: readonly Option[];
   disabled: boolean;
-  label: (option: Option) => string;
+  label: (option: Option) => React.ReactNode;
   detail?: (option: Option) => string;
+  required?: boolean;
+  error?: string;
   onChange: (chosen: Option[]) => void;
 }) {
   const id = useId();
   return (
-    <fieldset disabled={disabled}>
-      <legend className="type-label mb-1">{legend}</legend>
+    <fieldset
+      id={ownId}
+      tabIndex={ownId ? -1 : undefined}
+      disabled={disabled}
+      aria-describedby={error ? `${id}-error` : undefined}
+      className="min-w-0"
+    >
+      <legend className="type-label mb-1">
+        {legend}
+        {required && <RequiredMark />}
+      </legend>
       {options.map((option) => (
         <label
           key={option}
@@ -46,6 +64,7 @@ export function Choices<Option extends string>({
           {detail && <span className="tabular-nums type-meta">{detail(option)}</span>}
         </label>
       ))}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </fieldset>
   );
 }
