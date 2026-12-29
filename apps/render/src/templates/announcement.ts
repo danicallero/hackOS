@@ -1,5 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
+import { CAMPAIGN_TEMPLATES, campaignCollaboratorImages } from "@hackos/shared/campaign-templates";
+import { logoRow } from "../blocks/logo-row.js";
 import { EASE_OUT, ENTRANCES, exitAndKeyframes, POP } from "../blocks/motion.js";
 import {
   ADDRESS_CSS,
@@ -27,6 +28,7 @@ import {
 } from "../blocks/poster.js";
 import { qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
+import type { BrandAsset } from "../brand/library.js";
 import { shade } from "../brand/shades.js";
 import { isLinkPreview, linkPreviewPiece, type Piece } from "./announcement-link-preview.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
@@ -658,12 +660,24 @@ function facts(fields: Record<string, string>, layout: PosterLayout): string {
   return `<ul id="facts" class="in cols-${layout.facts.columns}" style="${at(layout.facts)}">${items.join("")}</ul>`;
 }
 
+/** From the card's left edge to the logos of the collaborators, and from them to its right edge. */
+const COLLABORATORS = { left: 243, right: 40 };
+
+function collaboratorsOf({ images, brand: { library } }: TemplateInput): BrandAsset[] {
+  const given = campaignCollaboratorImages(CAMPAIGN_TEMPLATES.announcement).flatMap(
+    (name) => images[name] ?? [],
+  );
+  if (given.length > 0) return given;
+  return ["udc", "amtega"].map((name) => need(library.partners, name, library));
+}
+
+/** A JPEG has no transparency: multiplied, its white background takes the color of the card. */
+const isOpaque = ({ source }: BrandAsset) => source.from === "input" && source.type === "jpg";
+
 function footer(input: TemplateInput, layout: PosterLayout): string {
   const { brand, fields } = input;
   const { library } = brand;
   const f = layout.footer;
-  const partner = (name: string, box: Box) =>
-    img(brand, need(library.partners, name, library), box, name);
   const top = f.top;
   const left = f.left;
   // The organizer's label ends before the divider and the partners' before the card's edge.
@@ -673,12 +687,23 @@ function footer(input: TemplateInput, layout: PosterLayout): string {
       : "";
   const organizer = label(fields.organizer, left + 61, 122);
   const partners = label(fields.partners, left + 243, 340);
+  const logos = collaboratorsOf(input);
+  const room = {
+    left: left + COLLABORATORS.left,
+    top: top + 38,
+    width: f.width - COLLABORATORS.left - COLLABORATORS.right,
+    height: 80,
+  };
+  const row = logoRow(logos, room).map((box, index) => {
+    const logo = logos[index] as BrandAsset;
+    return img(brand, logo, box, `collaborator-${index}`, isOpaque(logo) ? "art opaque" : "art");
+  });
+  const gpul = need(library.partners, "gpul", library);
   return `<div id="footer" class="card in" style="${at(f)}"></div>
       ${organizer}${partners}
-      ${partner("gpul", { left: left + 61, top: top + 38, width: 75, height: 76 })}
+      ${img(brand, gpul, { left: left + 61, top: top + 38, width: 75, height: 76 }, "gpul")}
       <div id="divider" style="left:${px(left + 193)};top:${px(top + 21)};height:${px(84)}"></div>
-      ${partner("udc", { left: left + 236, top: top + 47, width: 340, height: 62 })}
-      ${partner("amtega", { left: left + 622, top: top + 35, width: 352, height: 86 })}`;
+      ${row.join("\n      ")}`;
 }
 
 function scene(input: TemplateInput, layout: PosterLayout): string {
@@ -813,6 +838,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
         transform: scale(${layout.scale}); transform-origin: 0 0; color: ${c.ink}; font-family: Inter, sans-serif; }
       #stage > * { position: absolute; }
       .art { display: block; }
+      .opaque { mix-blend-mode: multiply; }
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
       .card { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 40px; }
       #footer { border-radius: 30px; }

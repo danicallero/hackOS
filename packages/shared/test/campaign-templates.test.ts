@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CAMPAIGN_TEMPLATES,
+  campaignCollaboratorImages,
   campaignFieldProblems,
   campaignImageProblems,
   campaignRevealedFacts,
@@ -47,6 +48,15 @@ describe("campaign template declarations (#1420)", () => {
     expect(campaignImageProblems(sponsor, ["photo"])).toEqual([
       { name: "photo", reason: "unknown" },
       { name: "logo", reason: "missing" },
+    ]);
+  });
+
+  it("does not let an author give the logos of the collaborators (#2207)", () => {
+    const { announcement } = CAMPAIGN_TEMPLATES;
+    expect(campaignCollaboratorImages(announcement)).toHaveLength(12);
+    expect(campaignCollaboratorImages(sponsor)).toEqual([]);
+    expect(campaignImageProblems(announcement, ["collaborator1"])).toEqual([
+      { name: "collaborator1", reason: "unknown" },
     ]);
   });
 

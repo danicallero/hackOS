@@ -109,7 +109,7 @@ The registration piece, a copy of the 2027 registration poster @gpul_ published
 (`cartel-registro-16x9.svg`): the cream lockup on navy with the red edition tag, the
 headline in a speech bubble with its sparks, the facts with icons, the QR code with the
 shrimp on its card, Emilia on the red streetlight, the web address with its round stamp,
-the organizer and partner row (GPUL, UDC, AMTEGA) and the MLH 2027 badge. It uses the
+the organizer and collaborator row and the MLH 2027 badge. It uses the
 poster's own ink, `#141244`, and sky gradient. One template covers every registration state
 (waitlist, open, acceptances, last places), because only the words change.
 
@@ -122,7 +122,7 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
 | `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out, and a `story` never has them: it is read on the phone that would have to scan it |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
-| `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
+| `organizer`, `partners` | 16, 16 | The labels over GPUL and over the collaborators |
 
 A field over its maximum is refused before the engine starts, like an unknown one; a field
 left out is not drawn. The text is the request's, in its language; the template adds no
@@ -147,6 +147,12 @@ fields are accepted and not drawn there.
   the words larger, with the facts in one column: the screen docks its QR card beside the last
   ones, and the story gives that place to Emilia on a larger streetlight. The bubble's tail
   points at whoever is speaking: the shrimp, or Emilia where there is none.
+- **Collaborators (#2207).** Up to 12 logos (`maxCollaborators`), the images `collaborator1` to
+  `collaborator12` in that order. `logoRow` (`src/blocks/logo-row.ts`) keeps their proportions and
+  gives them about the same surface, on one row or two, whichever draws the smallest larger. A JPEG has no
+  transparency, so it is multiplied with the card and its white background does not show. Without
+  any, the row has UDC and AMTEGA from the brand. They are not in the form of a piece: its author
+  does not upload them.
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
