@@ -5,7 +5,7 @@ import {
   waitFor as waitForSoon,
   within,
 } from "@testing-library/react-native";
-import { Alert, StyleSheet } from "react-native";
+import { Alert, Linking, StyleSheet } from "react-native";
 
 /** Edits save themselves a moment after the last one. */
 const waitFor = (check: () => void) => waitForSoon(check, { timeout: 4000 });
@@ -216,6 +216,12 @@ jest.mock("@/components/profile-photo-menu", () => {
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 const mockFetchGithubAccount = jest.fn();
 const mockLinkGithubAccount = jest.fn();
+const mockFetchDiscordAccount = jest.fn();
+const mockLinkDiscordAccount = jest.fn();
+jest.mock("@/lib/discord", () => ({
+  fetchDiscordAccount: () => mockFetchDiscordAccount(),
+  linkDiscordAccount: () => mockLinkDiscordAccount(),
+}));
 jest.mock("@/lib/github", () => ({
   fetchGithubAccount: () => mockFetchGithubAccount(),
   linkGithubAccount: (selectAccount: boolean) => mockLinkGithubAccount(selectAccount),
@@ -233,6 +239,7 @@ const profile = {
   showPhoto: false,
   showProject: true,
   showGithub: true,
+  showDiscord: false,
   headline: null,
   locationNote: null,
   bio: null,
@@ -284,6 +291,8 @@ beforeEach(() => {
   mockApiFetch.mockReset();
   mockFetchGithubAccount.mockReset().mockResolvedValue({ configured: true, login: null });
   mockLinkGithubAccount.mockReset();
+  mockFetchDiscordAccount.mockReset().mockResolvedValue({ canLink: false, username: null });
+  mockLinkDiscordAccount.mockReset();
   mockPush.mockReset();
   mockBack.mockReset();
   mockPickDocument.mockReset();
@@ -376,7 +385,7 @@ describe("NetworkingProfileScreen", () => {
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("publicProfileHeadlineWork");
     expect(await screen.findByText("ada")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("switch", { name: /^networkingShowGithub, / }));
+    await fireEvent.press(screen.getByRole("switch", { name: /^GitHub, / }));
     expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).showGithub).toBe(false);
@@ -388,7 +397,7 @@ describe("NetworkingProfileScreen", () => {
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("publicProfileHeadlineWork");
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingGithubLink" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "networkingAccountLink" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
     expect(await screen.findByRole("button", { name: "GitHub, ada" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("menuitem", { name: "githubLinkAnother" }));
@@ -401,10 +410,36 @@ describe("NetworkingProfileScreen", () => {
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("publicProfileHeadlineWork");
     expect(await screen.findByText("ada")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingGithubHide" }));
+    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingAccountHide" }));
     expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
-    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingGithubShow" }));
+    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingAccountShow" }));
     expect(opacityOf(screen.getByText("ada"))).toBe(1);
+  });
+
+  it("links Discord, hidden until its eye opens, and opens it there (#935)", async () => {
+    const profileUrl = "https://discord.com/users/500000000000000001";
+    mockFetchGithubAccount.mockResolvedValue({ configured: false, login: null });
+    mockFetchDiscordAccount.mockResolvedValue({ canLink: true, username: null });
+    mockLinkDiscordAccount.mockResolvedValue(true);
+    mockApiFetch.mockResolvedValueOnce(shared).mockResolvedValueOnce(shared);
+    await renderMobile(<NetworkingProfileScreen />);
+    await screen.findByLabelText("publicProfileHeadlineWork");
+    mockFetchDiscordAccount.mockResolvedValue({ canLink: true, username: "ada", profileUrl });
+    await fireEvent.press(await screen.findByRole("button", { name: "networkingAccountLink" }));
+    expect(await screen.findByRole("button", { name: "Discord, ada" })).toBeTruthy();
+    expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
+
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingAccountOpen" }));
+    expect(open).toHaveBeenCalledWith(profileUrl);
+    await fireEvent.press(screen.getByRole("menuitem", { name: "networkingAccountShow" }));
+    expect(opacityOf(screen.getByText("ada"))).toBe(1);
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).showDiscord).toBe(true);
+
+    mockFetchDiscordAccount.mockResolvedValue({ canLink: true, username: "lovelace", profileUrl });
+    await fireEvent.press(screen.getByRole("menuitem", { name: "githubLinkAnother" }));
+    expect(opacityOf(await screen.findByText("lovelace"))).toBe(0.4);
   });
 
   it("links GitHub from a new row's network menu (#934)", async () => {
@@ -425,11 +460,11 @@ describe("NetworkingProfileScreen", () => {
     mockLinkGithubAccount.mockRejectedValue(new Error("denied"));
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("publicProfileHeadlineWork");
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingGithubLink" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "networkingAccountLink" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "networkingGithubLink" }).props.accessibilityState
+        screen.getByRole("button", { name: "networkingAccountLink" }).props.accessibilityState
           ?.disabled,
       ).toBeFalsy(),
     );

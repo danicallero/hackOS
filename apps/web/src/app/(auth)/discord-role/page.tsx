@@ -1,12 +1,18 @@
 "use client";
 
-import type { DiscordAccountStatus, DiscordRoleKind } from "@hackos/shared/campaigns";
+import type { DiscordAccountStatus } from "@hackos/shared/campaigns";
+import { discordReturnOf } from "@hackos/shared/discord-link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyArt } from "@/components/common/empty-art";
+import { RoleDot } from "@/components/common/role-dot";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Hint } from "@/components/ui/hint";
 import { LinkButton } from "@/components/ui/link-button";
+import { discordReturnPath, openDiscordLink } from "@/lib/account-link";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -53,11 +59,16 @@ const readRoles = async () => {
     : now;
 };
 
+const hasEveryRole = ({ roles }: DiscordAccountStatus) =>
+  roles.length > 0 && roles.every(({ status }) => status === "given");
+
 function MyRoles() {
   const { t } = useLocale();
+  const router = useRouter();
   const [account, setAccount] = useState<DiscordAccountStatus>();
   const [error, setError] = useState<{ message: string; cause?: unknown }>();
   const [pending, setPending] = useState(false);
+  const [isCelebrating, setIsCelebrating] = useState(false);
   const hasStarted = useRef(false);
 
   const fail = useCallback(
@@ -69,18 +80,40 @@ function MyRoles() {
   const load = useCallback(async () => {
     setPending(true);
     setError(undefined);
+    const returnTo = discordReturnOf(new URLSearchParams(window.location.search).get("state"));
     const answer = takeAnswer();
+    // The app takes its own answers before this page opens (proxy.ts).
+    if (answer && returnTo && returnTo !== "app") {
+      const result =
+        answer === "cancelled"
+          ? answer
+          : await api.post(API, answer).then(
+              () => "linked" as const,
+              () => "failed" as const,
+            );
+      router.replace(discordReturnPath(returnTo, result));
+      return;
+    }
     if (answer === "cancelled") setError({ message: t("discordRoleCancelled") });
+    let isLinked = false;
     try {
       if (answer && answer !== "cancelled") {
-        await api.post(API, answer).catch((failure) => fail(failure, "couldNotLinkDiscord"));
+        isLinked = await api.post(API, answer).then(
+          () => true,
+          (failure) => {
+            fail(failure, "couldNotLinkDiscord");
+            return false;
+          },
+        );
       }
-      setAccount(await readRoles());
+      const now = await readRoles();
+      setAccount(now);
+      setIsCelebrating(isLinked && hasEveryRole(now));
     } catch (failure) {
       fail(failure, "couldNotGetDiscordRole");
     }
     setPending(false);
-  }, [t, fail]);
+  }, [t, fail, router]);
 
   useEffect(() => {
     if (hasStarted.current) return;
@@ -92,8 +125,7 @@ function MyRoles() {
     setPending(true);
     setError(undefined);
     try {
-      const { url } = await api.post<{ url: string }>(`${API}/connect`);
-      window.location.assign(url);
+      await openDiscordLink();
     } catch (failure) {
       fail(failure, "couldNotLinkDiscord");
       setPending(false);
@@ -101,14 +133,28 @@ function MyRoles() {
   }
 
   if (!account && !error) return <AuthLoading />;
-  const { isAvailable = false, username = null } = account ?? {};
+  const { isAvailable = false, username = null, serverUrl = null, roles = [] } = account ?? {};
   const isClosed = account && !isAvailable;
+  const isDone = account !== undefined && hasEveryRole(account);
+  const doneTitle = t("discordRoleDone", { count: roles.length });
   return (
     <AuthCard
-      title={t("discordRoleTitle")}
+      title={isDone ? doneTitle : t("discordRoleTitle")}
       description={username ? `@${username}` : undefined}
       contentClassName="space-y-(--space-within-section)"
     >
+      {isCelebrating && (
+        <Celebration
+          title={doneTitle}
+          description={roles.map(({ name }) => name).join(", ")}
+          onDone={() => setIsCelebrating(false)}
+        />
+      )}
+      {isDone && (
+        <div className="flex justify-center">
+          <EmptyArt kind="party" />
+        </div>
+      )}
       {error && (
         <ContextualError
           message={error.message}
@@ -117,32 +163,29 @@ function MyRoles() {
           retrying={pending}
         />
       )}
-      {isClosed && <Hint>{t("apiError_discord_roles_closed")}</Hint>}
+      {isClosed && <Hint>{t("discordRolesClosed")}</Hint>}
       {account && username && <RoleList {...account} />}
       {isAvailable && !username && <Hint>{t("discordRoleConnectDesc")}</Hint>}
-      {isAvailable && (
-        <SubmitButton
-          className="w-full"
-          variant={username ? "outline" : undefined}
-          pending={pending}
-          onClick={connect}
-        >
-          {t(username ? "discordRoleConnectOther" : "discordRoleConnect")}
-        </SubmitButton>
-      )}
-      {!pending && (username || !isAvailable) && (
-        <LinkButton className="w-full" variant="ghost" href="/">
-          {t("backHome")}
-        </LinkButton>
-      )}
+      <div className="space-y-2">
+        {username && serverUrl && (
+          <LinkButton className="w-full" href={serverUrl}>
+            {t("discordRoleBack")}
+          </LinkButton>
+        )}
+        {isAvailable && !username && (
+          <SubmitButton className="w-full" pending={pending} onClick={connect}>
+            {t("discordRoleConnect")}
+          </SubmitButton>
+        )}
+        {!pending && !isAvailable && (
+          <LinkButton className="w-full" variant="ghost" href="/">
+            {t("backHome")}
+          </LinkButton>
+        )}
+      </div>
     </AuthCard>
   );
 }
-
-const KINDS: Record<DiscordRoleKind, MessageKey> = {
-  sponsor: "discordRoleKind_sponsor",
-  organizer: "discordRoleKind_organizer",
-};
 
 const STATUSES: Record<DiscordAccountStatus["roles"][number]["status"], MessageKey> = {
   given: "discordRoleStatus_given",
@@ -150,15 +193,24 @@ const STATUSES: Record<DiscordAccountStatus["roles"][number]["status"], MessageK
   outside: "discordRoleStatus_outside",
 };
 
-function RoleList({ isAvailable, roles }: DiscordAccountStatus) {
+function RoleList(account: DiscordAccountStatus) {
   const { t } = useLocale();
+  const { isAvailable, roles } = account;
+  const isDone = hasEveryRole(account);
   if (roles.length > 0) {
     return (
       <ul className="divide-y divide-border border-y border-border">
-        {roles.map(({ kind, status }) => (
-          <li key={kind} className="flex items-baseline justify-between gap-4 py-3">
-            <span className="type-label">{t(KINDS[kind])}</span>
-            <span className="text-right text-sm text-muted-foreground">{t(STATUSES[status])}</span>
+        {roles.map(({ id, name, color, status }) => (
+          <li key={id} className="flex items-baseline justify-between gap-4 py-3">
+            <span className="type-label flex items-center gap-2">
+              <RoleDot color={color} />
+              {name}
+            </span>
+            {!isDone && (
+              <span className="text-right text-sm text-muted-foreground">
+                {t(STATUSES[status])}
+              </span>
+            )}
           </li>
         ))}
       </ul>

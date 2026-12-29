@@ -205,7 +205,7 @@
   "apiError_discord_roles_refused": "El bot no puede dar esos roles. Elígelos otra vez.",
   "apiError_discord_cannot_reach": "Discord no llega a este hackOS. Necesita una dirección pública con HTTPS.",
   "apiError_discord_link_failed": "Discord no ha confirmado tu cuenta. Vuelve a intentarlo.",
-  "apiError_discord_roles_closed": "Este evento no está dando roles en Discord ahora mismo.",
+  "apiError_discord_link_unavailable": "No se puede vincular una cuenta de Discord ahora mismo.",
   "apiError_campaign_piece_not_found": "Esta pieza ya no existe.",
   "apiError_campaign_piece_version_not_found": "Esta versión no existe.",
   "apiError_campaign_piece_archived": "Esta pieza está archivada. Restáurala para hacer cambios.",

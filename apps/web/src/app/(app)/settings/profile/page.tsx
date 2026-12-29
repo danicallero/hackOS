@@ -12,7 +12,7 @@ import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { WalletSection } from "@/components/profile/wallet-section";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useSectionDirty } from "@/hooks/use-section-dirty";
-import { useGithubReturn } from "@/lib/github-link";
+import { useAccountLinkReturn } from "@/lib/account-link";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import type { Me } from "@/lib/types";
@@ -51,7 +51,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
   const searchParams = useSearchParams();
   const helper = useOwnHelperProfile();
   const tabs = visibleProfileTabs(me, isPureApplicant, helper.data?.eligible === true);
-  useGithubReturn();
+  useAccountLinkReturn();
   // The URL is the only source of truth, so there is nothing to write back (R003).
   const tab = searchParams.get("tab");
   const requested = (tab && LEGACY_TABS[tab]) ?? tab;

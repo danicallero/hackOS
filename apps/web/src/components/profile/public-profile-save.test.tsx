@@ -14,6 +14,7 @@ it("sends the edited public profile and leaves the bio editable when saving fail
     showPhoto: true,
     showProject: false,
     showGithub: false,
+    showDiscord: false,
     headline: null,
     bio: null,
     locationNote: null,
@@ -23,6 +24,7 @@ it("sends the edited public profile and leaves the bio editable when saving fail
   const route = "PUT /api/me/public-profile";
   screen.net.reply("GET /api/me/public-profile", { ...profile, cv: null });
   screen.net.reply("GET /api/me/github", { configured: false, login: null });
+  screen.net.reply("GET /api/me/discord", { canLink: false, username: null });
   screen.net.reply(route, () => apiFailure(422, "rejected"));
 
   await screen.open(<PublicProfileCard />);

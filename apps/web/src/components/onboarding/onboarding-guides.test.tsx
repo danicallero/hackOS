@@ -81,6 +81,7 @@ async function get(path: string) {
   if (path === "/api/me/public-profile") return structuredClone(profile);
   if (path === "/api/me/helper-profile") return structuredClone(helper);
   if (path === "/api/me/github") return { configured: true, login: null };
+  if (path === "/api/me/discord") return { canLink: true, username: null, profileUrl: null };
   if (path === "/api/me/onboarding") return { eventKey: "test", revision: 1, steps };
   throw new Error(`unexpected GET ${path}`);
 }
@@ -195,6 +196,7 @@ beforeEach(() => {
     showPhoto: false,
     showProject: false,
     showGithub: true,
+    showDiscord: false,
     headline: null,
     bio: null,
     locationNote: "Mesa 4",

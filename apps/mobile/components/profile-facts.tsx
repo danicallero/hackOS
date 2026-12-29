@@ -71,7 +71,7 @@ export function IdentityButtons({
         <Item
           key={`${link.kind}-${link.url}`}
           role="link"
-          label={`${socialLabel(link, t)}, ${displayUrl(link.url)}`}
+          label={`${socialLabel(link, t)}, ${link.name ?? displayUrl(link.url)}`}
           busy={false}
           onPress={() => void Linking.openURL(link.url)}
         >

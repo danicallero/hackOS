@@ -1,4 +1,4 @@
-import { socialUrlOf } from "@hackos/shared/social-links";
+import { isAccountLink, socialUrlOf } from "@hackos/shared/social-links";
 import { z } from "zod";
 
 const CONTROL_CHARACTERS = /\p{Cc}/u;
@@ -24,7 +24,15 @@ export const bioText = z
   .transform((value) => (value === "" ? null : value))
   .nullable();
 
-export const SOCIAL_KINDS = ["linkedin", "github", "x", "instagram", "website", "other"] as const;
+export const SOCIAL_KINDS = [
+  "linkedin",
+  "github",
+  "discord",
+  "x",
+  "instagram",
+  "website",
+  "other",
+] as const;
 export const SOCIALS_MAX = 6;
 
 const socialUrl = z
@@ -42,17 +50,19 @@ const socialUrl = z
   });
 
 export const socialLink = z.object({ kind: z.enum(SOCIAL_KINDS), url: socialUrl });
-export type SocialLink = z.infer<typeof socialLink>;
+export type SocialLink = z.infer<typeof socialLink> & {
+  /** What a reader sees when the address says nothing, as Discord's. */
+  name?: string;
+};
 
-// The GitHub link comes only from the linked account (POST /api/me/github/authorize), so it cannot
-// be typed in.
+// Linked accounts come only from signing in to them, so they cannot be typed in.
 const socials = z
   .array(socialLink)
   .max(SOCIALS_MAX)
   .refine((links) => new Set(links.map((link) => link.url)).size === links.length, {
     message: "Each link may appear only once",
   })
-  .transform((links) => links.filter((link) => link.kind !== "github"));
+  .transform((links) => links.filter((link) => !isAccountLink(link.kind)));
 
 export const publicProfileBody = z.object({
   directoryVisible: z.boolean(),
@@ -61,6 +71,8 @@ export const publicProfileBody = z.object({
   showProject: z.boolean(),
   // #935: older clients omit it; the stored setting is kept (new profiles default to visible).
   showGithub: z.boolean().optional(),
+  // #935: also kept when omitted, but new profiles default to hidden.
+  showDiscord: z.boolean().optional(),
   headline: publicText(80),
   locationNote: publicText(60),
   // #935: omitted keeps the stored value, so older clients replace only what they know.

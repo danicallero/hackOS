@@ -5,6 +5,7 @@ import { pool } from "./db/pool.js";
 import { startWorkers, stopQueues } from "./lib/queues.js";
 import { drainAndClose } from "./lib/shutdown.js";
 import { closeValkey } from "./lib/valkey.js";
+import { startDiscordPresence } from "./modules/campaigns/social/index.js";
 import { captureProcessCrashes } from "./runtime/logging.js";
 
 // Keep direct `node dist/server.js` launches safe as well as Compose launches:
@@ -13,8 +14,10 @@ captureProcessCrashes();
 await migrate();
 const app = await buildApp();
 
+let stopDiscordPresence = async () => {};
 if (config.workersInline) {
   startWorkers();
+  stopDiscordPresence = startDiscordPresence();
 }
 
 await app.listen({ port: config.PORT, host: config.HOST });
@@ -41,6 +44,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
         sseSpreadMs: config.SSE_DRAIN_SPREAD_MS,
       }),
     );
+    await step("discord", stopDiscordPresence);
     await step("queues", stopQueues);
     await step("valkey", closeValkey);
     await step("postgres", () => pool.end());

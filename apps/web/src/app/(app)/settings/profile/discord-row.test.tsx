@@ -9,7 +9,7 @@ import { DiscordRow } from "./discord-row";
 // H43, #2155
 
 vi.mock("@/lib/api", () => ({
-  api: { get: vi.fn(), delete: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {},
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -20,7 +20,7 @@ vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) })
 
 const get = vi.mocked(api.get);
 const remove = vi.mocked(api.delete);
-const NOBODY = { isAvailable: true, username: null, roles: [] };
+const NOBODY = { isAvailable: true, canLink: true, username: null, profileUrl: null, roles: [] };
 
 describe("Discord in the profile", () => {
   let container: HTMLUListElement;
@@ -47,8 +47,17 @@ describe("Discord in the profile", () => {
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/discord-role");
   });
 
+  it("goes straight to Discord and back while the event gives no roles (#935)", async () => {
+    vi.mocked(api.post).mockRejectedValue(new Error("offline"));
+    await render({ ...NOBODY, isAvailable: false });
+    expect(container.querySelector("a")).toBeNull();
+    await act(async () => container.querySelector("button")?.click());
+    expect(api.post).toHaveBeenCalledWith("/api/me/discord/connect", { returnTo: "account" });
+    expect(toast.error).toHaveBeenCalledWith("couldNotLinkDiscord", expect.anything());
+  });
+
   it("unlinks it, also when the event gives no roles any more", async () => {
-    remove.mockResolvedValue({ ...NOBODY, isAvailable: false });
+    remove.mockResolvedValue({ ...NOBODY, isAvailable: false, canLink: false });
     await render({ ...NOBODY, isAvailable: false, username: "al" });
     expect(container.textContent).toContain("discordLinkedAs");
     await unlink();
@@ -65,7 +74,7 @@ describe("Discord in the profile", () => {
   });
 
   it("is not there when there is nothing to do", async () => {
-    await render({ ...NOBODY, isAvailable: false });
+    await render({ ...NOBODY, isAvailable: false, canLink: false });
     expect(container.textContent).toBe("");
   });
 });

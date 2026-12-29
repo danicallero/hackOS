@@ -1,4 +1,6 @@
+import { DISCORD_PROFILE_URL } from "@hackos/shared/discord-link";
 import type { I18nText } from "@hackos/shared/questions";
+import { ACCOUNT_LINK_KINDS, isAccountLink } from "@hackos/shared/social-links";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -167,9 +169,11 @@ const DISPLAY_NAME_JOIN = `
            ) AS display_name
   ) e`;
 
+const ACCOUNT_KINDS_SQL = ACCOUNT_LINK_KINDS.map((kind) => `'${kind}'`).join(", ");
+
 /**
- * The GitHub link is the linked account, never typed text. `profiles` is the stored table or the
- * owner's unsaved preview.
+ * The GitHub and Discord links are the linked accounts, never typed text. `profiles` is the stored
+ * table or the owner's unsaved preview.
  */
 function entrySql(profiles: string, mentorOnly = false): string {
   return `
@@ -181,11 +185,16 @@ function entrySql(profiles: string, mentorOnly = false): string {
          p.location_note,
          ${highestVisibleRoleNameSql("u.id")} AS role_name,
          COALESCE((SELECT jsonb_agg(s) FROM jsonb_array_elements(p.socials) s
-                    WHERE s->>'kind' <> 'github'), '[]'::jsonb)
+                    WHERE s->>'kind' NOT IN (${ACCOUNT_KINDS_SQL})), '[]'::jsonb)
          || COALESCE((SELECT jsonb_build_array(
                         jsonb_build_object('kind', 'github', 'url', 'https://github.com/' || ga.login))
                         FROM github_accounts ga
-                       WHERE ga.user_id = u.id AND p.show_github AND ${!mentorOnly}), '[]'::jsonb) AS socials,
+                       WHERE ga.user_id = u.id AND p.show_github AND ${!mentorOnly}), '[]'::jsonb)
+         || COALESCE((SELECT jsonb_build_array(
+                        jsonb_build_object('kind', 'discord', 'name', '@' || da.username,
+                                           'url', '${DISCORD_PROFILE_URL}' || da.discord_user_id))
+                        FROM discord_accounts da
+                       WHERE da.user_id = u.id AND p.show_discord AND ${!mentorOnly}), '[]'::jsonb) AS socials,
          (p.share_cv AND COALESCE(fcv.key, p.cv_key) IS NOT NULL) AS has_cv,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('kind', 'project', 'id', sr.id, 'name', sr.name, 'challengeIds',
@@ -261,7 +270,7 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
     bio: row.bio,
     locationNote: row.location_note,
     roleName: row.role_name,
-    socials: row.socials.map(({ kind, url }) => ({ kind, url })),
+    socials: row.socials.map(({ kind, url, name }) => ({ kind, url, ...(name && { name }) })),
     cvUrl: row.has_cv ? cvPath : null,
     projects,
     project: projects[0] ?? null,
@@ -290,7 +299,8 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
  * (surname initial) and expertise.
  */
 const MENTOR_ONLY_PROFILE = `(SELECT user_id, false AS directory_visible, false AS show_surname,
-    false AS show_photo, false AS show_project, false AS show_github, NULL::text AS headline, NULL::text AS bio,
+    false AS show_photo, false AS show_project, false AS show_github,
+    false AS show_discord, NULL::text AS headline, NULL::text AS bio,
     NULL::text AS location_note, '[]'::jsonb AS socials, false AS share_cv, NULL::text AS cv_key
     FROM mentor_profiles WHERE published) p`;
 
@@ -475,6 +485,7 @@ interface ProfileRow {
   show_photo: boolean;
   show_project: boolean;
   show_github: boolean;
+  show_discord: boolean;
   headline: string | null;
   bio: string | null;
   location_note: string | null;
@@ -493,6 +504,7 @@ const DEFAULT_PROFILE: ProfileRow = {
   show_photo: false,
   show_project: true,
   show_github: true,
+  show_discord: false,
   headline: null,
   bio: null,
   location_note: null,
@@ -515,9 +527,9 @@ async function preview(db: Queryable, userId: number, profile: ProfileRow, cvPat
   const { rows } = await db.query<EntryRow>(
     `WITH p AS (
        SELECT $1::int AS user_id, $2::boolean AS show_surname, $3::boolean AS show_photo,
-              $4::boolean AS show_project, $5::boolean AS show_github, $6::text AS headline,
-              $7::text AS location_note, $8::text AS bio, $9::jsonb AS socials,
-              $10::boolean AS share_cv, $11::text AS cv_key
+              $4::boolean AS show_project, $5::boolean AS show_github,
+              $6::boolean AS show_discord, $7::text AS headline, $8::text AS location_note,
+              $9::text AS bio, $10::jsonb AS socials, $11::boolean AS share_cv, $12::text AS cv_key
      )
      ${entrySql("p")} WHERE u.id = $1`,
     [
@@ -526,6 +538,7 @@ async function preview(db: Queryable, userId: number, profile: ProfileRow, cvPat
       profile.show_photo,
       profile.show_project,
       profile.show_github,
+      profile.show_discord,
       profile.headline,
       profile.location_note,
       profile.bio,
@@ -551,11 +564,12 @@ async function presentProfile(
     showPhoto: profile.show_photo,
     showProject: profile.show_project,
     showGithub: profile.show_github,
+    showDiscord: profile.show_discord,
     headline: profile.headline,
     bio: profile.bio,
     locationNote: profile.location_note,
     socials: profile.socials
-      .filter(({ kind }) => kind !== "github")
+      .filter(({ kind }) => !isAccountLink(kind))
       .map(({ kind, url }) => ({ kind, url })),
     shareCv: profile.share_cv,
     cv: formCv
@@ -577,8 +591,8 @@ async function presentProfile(
   };
 }
 
-const PROFILE_COLUMNS = `directory_visible, show_surname, show_photo, show_project, show_github, headline, bio,
-  location_note, socials, share_cv, cv_key, cv_filename, cv_uploaded_at, consented_at, onboarding_completed_at`;
+const PROFILE_COLUMNS = `directory_visible, show_surname, show_photo, show_project, show_github, show_discord,
+  headline, bio, location_note, socials, share_cv, cv_key, cv_filename, cv_uploaded_at, consented_at, onboarding_completed_at`;
 
 async function readProfile(db: Queryable, userId: number, lock = false): Promise<ProfileRow> {
   const { rows } = await db.query<ProfileRow>(
@@ -624,6 +638,7 @@ const FIELD_COLUMNS = {
   showPhoto: "show_photo",
   showProject: "show_project",
   showGithub: "show_github",
+  showDiscord: "show_discord",
   headline: "headline",
   bio: "bio",
   locationNote: "location_note",
@@ -643,6 +658,7 @@ const SHARING_FIELDS = [
   "showPhoto",
   "showProject",
   "showGithub",
+  "showDiscord",
   "shareCv",
 ] as const;
 
@@ -731,15 +747,16 @@ export async function updatePublicProfile(
     }
     const { rows } = await db.query<ProfileRow>(
       `INSERT INTO user_public_profiles
-         (user_id, directory_visible, show_surname, show_photo, show_project, show_github, headline,
-          location_note, bio, socials, share_cv, consented_at, onboarding_completed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, CASE WHEN $2 THEN now() END, CASE WHEN $12 THEN now() END)
+         (user_id, directory_visible, show_surname, show_photo, show_project, show_github,
+          show_discord, headline, location_note, bio, socials, share_cv, consented_at, onboarding_completed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, CASE WHEN $2 THEN now() END, CASE WHEN $13 THEN now() END)
        ON CONFLICT (user_id) DO UPDATE SET
          directory_visible = EXCLUDED.directory_visible,
          show_surname = EXCLUDED.show_surname,
          show_photo = EXCLUDED.show_photo,
          show_project = EXCLUDED.show_project,
          show_github = EXCLUDED.show_github,
+         show_discord = EXCLUDED.show_discord,
          headline = EXCLUDED.headline,
          location_note = EXCLUDED.location_note,
          bio = EXCLUDED.bio,
@@ -758,6 +775,7 @@ export async function updatePublicProfile(
         next.showPhoto,
         next.showProject,
         next.showGithub,
+        next.showDiscord,
         next.headline,
         next.locationNote,
         next.bio,
@@ -916,7 +934,7 @@ export async function moderatePublicProfile(actorId: number, userId: number, rea
     await db.query(
       `UPDATE user_public_profiles
           SET directory_visible = false, headline = NULL, location_note = NULL, bio = NULL,
-              socials = '[]'::jsonb, share_cv = false
+              socials = '[]'::jsonb, share_cv = false, show_discord = false
         WHERE user_id = $1`,
       [userId],
     );

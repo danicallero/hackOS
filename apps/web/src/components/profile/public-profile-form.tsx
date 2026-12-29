@@ -2,6 +2,7 @@
 import { OWN_CV_PATH } from "@hackos/shared/guided-profile";
 import {
   handleOf,
+  isAccountLink,
   SOCIAL_HANDLE_PREFIX,
   savedSocials,
   urlForHandle,
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Surface } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
+import type { LinkedAccount } from "@/hooks/use-linked-accounts";
 import {
   type DirectoryEntry,
   SOCIAL_KINDS,
@@ -52,6 +54,7 @@ export interface Settings {
   showPhoto: boolean;
   showProject: boolean;
   showGithub: boolean;
+  showDiscord: boolean;
   headline: string;
   locationNote: string;
   bio: string;
@@ -66,6 +69,7 @@ export interface PublicProfile {
   showProject: boolean;
   /** Missing only in responses from older servers; links stayed visible by default. */
   showGithub?: boolean;
+  showDiscord: boolean;
   headline: string | null;
   bio: string | null;
   locationNote: string | null;
@@ -89,6 +93,7 @@ export function settingsFrom(profile: PublicProfile): Settings {
     showPhoto: profile.showPhoto,
     showProject: profile.showProject,
     showGithub: profile.showGithub ?? true,
+    showDiscord: profile.showDiscord,
     headline: profile.headline ?? "",
     locationNote: profile.locationNote ?? "",
     bio: profile.bio ?? "",
@@ -168,13 +173,13 @@ export function ProfileTextFields({
   settings,
   onChange,
   className,
-  github,
+  accounts,
   participant = true,
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
-  github?: GithubLink;
+  accounts?: readonly LinkedAccount[];
   /** Participants are asked what they study; everyone else what they do. */
   participant?: boolean;
 }) {
@@ -199,9 +204,9 @@ export function ProfileTextFields({
       <LinksEditor
         links={settings.socials}
         onChange={(socials) => onChange({ socials })}
-        github={github}
-        showGithub={settings.showGithub}
-        onShowGithubChange={(showGithub) => onChange({ showGithub })}
+        accounts={accounts}
+        shown={settings}
+        onShownChange={onChange}
       />
     </>
   );
@@ -295,57 +300,49 @@ export function BioField({
   );
 }
 
-export interface GithubAccountStatus {
-  configured: boolean;
-  login: string | null;
-}
+const LINK_KINDS = SOCIAL_KINDS.filter((kind) => !isAccountLink(kind));
 
-export interface GithubLink {
-  status: GithubAccountStatus | null;
-  linking: boolean;
-  onLink: () => void;
-}
+type ShownAccounts = Pick<Settings, "showGithub" | "showDiscord">;
 
-/** GitHub comes from the linked GitHub account, not from a typed address. */
-const LINK_KINDS = SOCIAL_KINDS.filter((kind) => kind !== "github");
+const ACCOUNTS = {
+  github: { shown: "showGithub", show: "publicProfileShowGithub", link: "githubLinkAccount" },
+  discord: { shown: "showDiscord", show: "publicProfileShowDiscord", link: "discordLinkAccount" },
+} as const;
 
-function GithubAccountRow({
-  status,
-  showGithub,
-  onShowGithubChange,
-  linking,
-  onLink,
+function AccountRow({
+  account: { kind, linked, linking, onLink },
+  shown,
+  onShownChange,
 }: {
-  status: GithubAccountStatus;
-  showGithub: boolean;
-  onShowGithubChange: (showGithub: boolean) => void;
-  linking: boolean;
-  onLink: () => void;
+  account: LinkedAccount;
+  shown: ShownAccounts;
+  onShownChange: (patch: Partial<ShownAccounts>) => void;
 }) {
   const { t } = useLocale();
-  const login = status.login;
+  const Icon = SOCIAL_ICON[kind];
+  const labels = ACCOUNTS[kind];
   return (
-    <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-y py-2">
-      <SOCIAL_ICON.github aria-hidden="true" className="size-5 shrink-0" />
+    <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2">
+      <Icon aria-hidden="true" className="size-5 shrink-0" />
       <div className="min-w-0 flex-1 text-sm">
-        <p className="font-medium">{t("socialGithub")}</p>
-        {login && (
+        <p className="font-medium">{t(SOCIAL_LABEL[kind])}</p>
+        {linked && (
           <a
-            href={`https://github.com/${login}`}
+            href={linked.url}
             target="_blank"
             rel="noopener noreferrer"
             className="relative text-muted-foreground block truncate underline-offset-4 hover:underline"
           >
-            @{login}
+            @{linked.name}
             <NewTabNote />
           </a>
         )}
       </div>
-      {login ? (
+      {linked ? (
         <CheckboxRow
-          label={t("publicProfileShowGithub")}
-          checked={showGithub}
-          onCheckedChange={onShowGithubChange}
+          label={t(labels.show)}
+          checked={shown[labels.shown]}
+          onCheckedChange={(value) => onShownChange({ [labels.shown]: value })}
         />
       ) : (
         <Button
@@ -355,10 +352,10 @@ function GithubAccountRow({
           loading={linking}
           onClick={onLink}
         >
-          {t("githubLinkAccount")}
+          {t(labels.link)}
         </Button>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -373,9 +370,9 @@ export function LinksEditor({
   maximum = SOCIALS_MAX,
   invalid = [],
   labelHidden = false,
-  github,
-  showGithub,
-  onShowGithubChange,
+  accounts = [],
+  shown,
+  onShownChange,
 }: {
   links: EditableLink[];
   onChange: (links: EditableLink[]) => void;
@@ -384,9 +381,9 @@ export function LinksEditor({
   /** Rows the server would refuse. */
   invalid?: readonly string[];
   labelHidden?: boolean;
-  github?: GithubLink;
-  showGithub: boolean;
-  onShowGithubChange: (showGithub: boolean) => void;
+  accounts?: readonly LinkedAccount[];
+  shown: ShownAccounts;
+  onShownChange: (patch: Partial<ShownAccounts>) => void;
 }) {
   const { t } = useLocale();
   const headingId = useId();
@@ -402,14 +399,17 @@ export function LinksEditor({
           {links.length}/{SOCIALS_MAX}
         </span>
       </div>
-      {github?.status?.configured && (
-        <GithubAccountRow
-          status={github.status}
-          showGithub={showGithub}
-          onShowGithubChange={onShowGithubChange}
-          linking={github.linking}
-          onLink={github.onLink}
-        />
+      {accounts.length > 0 && (
+        <ul className="divide-y divide-border border-y border-border">
+          {accounts.map((account) => (
+            <AccountRow
+              key={account.kind}
+              account={account}
+              shown={shown}
+              onShownChange={onShownChange}
+            />
+          ))}
+        </ul>
       )}
       {links.length > 0 && (
         <ul className="space-y-2">

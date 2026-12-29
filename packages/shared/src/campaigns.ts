@@ -783,8 +783,8 @@ export interface DiscordServerSettings {
   /** Of the server that is saved. Null without one or if the bot is not there. */
   roleOptions: {
     roles: DiscordRoleOption[];
-    /** The roles of hackOS that can make somebody an organizer. */
-    organizerFrom: { id: number; name: string }[];
+    /** The roles of hackOS that can have one in Discord. */
+    hackosRoles: { id: number; name: string }[];
     /** Only while the bot cannot manage roles: invites it again with that permission too. */
     inviteUrl: string | null;
     /** `DISCORD_CLIENT_SECRET` is not set. */
@@ -794,39 +794,47 @@ export interface DiscordServerSettings {
   } | null;
 }
 
-export type DiscordRoleKind = "sponsor" | "organizer";
-
-/** Which role of the server each one gets (H43). Null while hackOS does not give it. */
+/** Which role of the server each one gets (H43). */
 export interface DiscordRoleSettings {
+  /** Who represents a company of the edition. Null while hackOS does not give it. */
   sponsorRoleId: string | null;
-  organizerRoleId: string | null;
-  /** Holding one of these roles of hackOS (H8) makes somebody an organizer in Discord. */
-  organizerFrom: number[];
+  /** Holding a role of hackOS (H8) gives its role in Discord. Two can give the same one. */
+  pairs: { hackosRoleId: number; discordRoleId: string }[];
 }
 
 export interface DiscordRoleOption {
   id: string;
   name: string;
+  /** `#rrggbb`, or null for a role without a color. */
+  color: string | null;
   /**
-   * Why hackOS does not give it: it is above the one of the bot, or it can do everything. A
-   * `powerful` one can manage part of the server, so only organizers get it.
+   * `above_bot`: Discord does not let the bot give it. The other two can manage all of the server or
+   * part of it, so sponsors never get them.
    */
   problem: "above_bot" | "administrator" | "powerful" | null;
 }
 
 export const canGiveDiscordRole = (
   { problem }: Pick<DiscordRoleOption, "problem">,
-  kind: DiscordRoleKind,
-): boolean => problem === null || (kind === "organizer" && problem === "powerful");
+  to: "sponsors" | "team",
+): boolean => problem === null || (to === "team" && problem !== "above_bot");
 
 /** Somebody's Discord account and the roles that correspond to them in the edition's server (H43). */
 export interface DiscordAccountStatus {
   /** False while the edition gives no roles. */
   isAvailable: boolean;
+  /** Whether they can link an account, also while the edition gives no roles. */
+  canLink: boolean;
   /** Null while they have not linked one. */
   username: string | null;
+  /** Opens their profile in Discord. Null while they have not linked one. */
+  profileUrl: string | null;
+  /** The event's server, in the channel where they used the command if it was a moment ago. */
+  serverUrl: string | null;
   roles: {
-    kind: DiscordRoleKind;
+    id: string;
+    name: string;
+    color: DiscordRoleOption["color"];
     /** `outside`: they are not in the server. `pending`: Discord could not, and hackOS tries again. */
     status: "given" | "pending" | "outside";
   }[];

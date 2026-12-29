@@ -3,6 +3,7 @@ import { config } from "../../../config.js";
 import { pool, type Queryable } from "../../../db/pool.js";
 import { createDiscordProvider } from "./discord.js";
 import type { DiscordSettings } from "./discord-api.js";
+import { stayOnline } from "./discord-gateway.js";
 import {
   type ConfigurationProblem,
   type SocialProvider,
@@ -53,6 +54,10 @@ export const discordBot = (): DiscordSettings => ({
   token: required("DISCORD_BOT_TOKEN"),
   webUrl: config.WEB_URL,
 });
+
+/** Shows the bot as online until the returned function is called (#1420). */
+export const startDiscordPresence = (): (() => Promise<void>) =>
+  config.DISCORD_BOT_TOKEN ? stayOnline(discordBot()) : async () => undefined;
 
 /** Discord calls a server a guild. */
 export async function readDiscordGuild(db: Queryable): Promise<string | null> {

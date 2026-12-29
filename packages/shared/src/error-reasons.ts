@@ -327,7 +327,7 @@ export const ERROR_REASONS = {
   /** 400: Discord did not confirm the account, or it took too long (H43, #1420). */
   DISCORD_LINK_FAILED: "discord_link_failed",
   /** 409: the edition gives no roles in Discord (H43, #1420). */
-  DISCORD_ROLES_CLOSED: "discord_roles_closed",
+  DISCORD_LINK_UNAVAILABLE: "discord_link_unavailable",
   /** Why a post was not published, only in a publication's `error` (#1420). */
   SOCIAL_CHANNEL_DISCONNECTED: "social_channel_disconnected",
   SOCIAL_CONTENT_REJECTED: "social_content_rejected",

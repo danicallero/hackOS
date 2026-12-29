@@ -877,6 +877,42 @@ Table discord_given_roles {
   }
 }
 
+Table discord_held_roles {
+  attempts integer [not null, default: `0`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  discord_user_id text [not null]
+  event_key text [not null, default: `current_edition()`]
+  guild_id text [not null]
+  id integer [pk, increment, not null]
+  is_confirmed boolean [not null, default: `false`]
+  is_held boolean [not null, default: `false`]
+  is_outside boolean [not null, default: `false`]
+  leased_until "timestamp with time zone"
+  next_try_at "timestamp with time zone" [not null, default: `now()`]
+  role_id text [not null]
+  role_name text [not null]
+  user_id integer
+
+  indexes {
+  (event_key, discord_user_id, guild_id, role_id) [unique]
+  }
+}
+
+Table discord_role_pairs {
+  event_key text [not null, default: `current_edition()`]
+  guild_id text [not null]
+  hackos_role_id integer
+  id integer [pk, increment, not null]
+  is_on boolean [not null, default: `true`]
+  role_color text
+  role_id text [not null]
+  role_name text [not null]
+
+  indexes {
+  (event_key, hackos_role_id) [unique]
+  }
+}
+
 Table discord_settings {
   event_key text [pk, not null, default: `current_edition()`]
   guild_id text
@@ -2081,6 +2117,7 @@ Table user_public_profiles {
   location_note text
   onboarding_completed_at "timestamp with time zone"
   share_cv boolean [not null, default: `false`, note: '#935: readers may download cv_key only while this and directory_visible are true.']
+  show_discord boolean [not null, default: `false`, note: '#935: expose the linked Discord account to profile readers.']
   show_github boolean [not null, default: `true`, note: '#935: expose the linked GitHub account URL to profile readers.']
   show_photo boolean [not null, default: `false`]
   show_project boolean [not null, default: `true`]
@@ -2399,6 +2436,10 @@ Ref: diary_entries.target_user_id > users.id
 Ref: discord_accounts.user_id > users.id
 Ref: discord_given_roles.event_key > editions.event_key
 Ref: discord_given_roles.user_id > users.id
+Ref: discord_held_roles.event_key > editions.event_key
+Ref: discord_held_roles.user_id > users.id
+Ref: discord_role_pairs.event_key > editions.event_key
+Ref: discord_role_pairs.hackos_role_id > roles.id
 Ref: discord_settings.event_key > editions.event_key
 Ref: edition_brand_colors.event_key > editions.event_key
 Ref: edition_brand_files.event_key > editions.event_key

@@ -41,6 +41,7 @@ interface FakeRole {
   position: number;
   mentionable: boolean;
   managed: boolean;
+  color: number;
 }
 
 interface FakePerson {
@@ -50,6 +51,7 @@ interface FakePerson {
 
 const role = (id: string, name: string, changes: Partial<FakeRole> = {}): FakeRole => ({
   ...{ id, name, permissions: "0", position: 1, mentionable: false, managed: false },
+  color: 0,
   ...changes,
 });
 
@@ -104,6 +106,8 @@ export class FakeDiscord {
   members = new Map<string, Set<string>>();
   interactionsUrl: string | null = null;
   redirects: string[] = [];
+  /** What the bot wrote after a command, by the token of its answer. */
+  answers: { token: string; isPrivate: boolean; text: string; color?: number }[] = [];
   /** Of the server, by name. */
   commands: string[] = [];
   /** What Discord hands to the page after somebody signs in, and whose account it is. */
@@ -146,7 +150,7 @@ export class FakeDiscord {
   reset(): void {
     Object.assign(this, { guilds: [FAKE_GUILD], channels: [], messages: [], threads: [] });
     Object.assign(this, { roles: [], people: [], members: new Map(), interactionsUrl: null });
-    Object.assign(this, { redirects: [], commands: [], signedIn: new Map() });
+    Object.assign(this, { redirects: [], answers: [], commands: [], signedIn: new Map() });
     this.received = [];
     this.faults = [];
     this.botPermissions = view | send | attach | history;
@@ -242,6 +246,15 @@ export class FakeDiscord {
     const fault = this.takeFault(route);
     if (fault === "cut") return "cut";
     if (fault && fault !== "publish_then_cut") return fault;
+    if (/^(PATCH|POST) \/webhooks\//.test(route)) {
+      const { embeds } = JSON.parse(String(await buffer(req)));
+      const [, , , token = ""] = route.split("/");
+      const isPrivate = route.startsWith("PATCH");
+      this.answers.push({
+        ...{ token, isPrivate, text: embeds[0].description, color: embeds[0].color },
+      });
+      return { status: 200, body: {} };
+    }
     if (route.startsWith("POST ")) {
       const [, , channelId = "", what] = route.split("/");
       const answer = await this.create(channelId, what === "threads", req);

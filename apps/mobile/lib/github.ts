@@ -1,6 +1,6 @@
-import * as WebBrowser from "expo-web-browser";
 import { apiFetch } from "@/lib/api";
 import { apiMutation } from "@/lib/api-mutation";
+import { signInWithBrowser } from "@/lib/browser-sign-in";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { jsonBody } from "@/lib/json-body";
 
@@ -40,12 +40,9 @@ export async function authorizeGithubForProject(
   });
   // Installing the App first returns here without a session, so loop until it is authorized.
   for (let step = 0; step < 3; step += 1) {
-    const result = await WebBrowser.openAuthSessionAsync(url, APP_CALLBACK_URL);
-    if (result.type !== "success") return false;
-    const params = new URL(result.url).searchParams;
-    const code = params.get("code");
-    const state = params.get("state");
-    if (!code || !state) return false;
+    const answer = await signInWithBrowser(url, APP_CALLBACK_URL);
+    if (!answer) return false;
+    const { code, state, params } = answer;
     const installationId = params.get("installation_id");
     const outcome = await apiMutation<CompleteOutcome>("/api/me/github/complete", {
       code,
@@ -78,12 +75,9 @@ export async function linkGithubAccount(selectAccount: boolean): Promise<boolean
     method: "POST",
     ...jsonBody({ app: true, selectAccount }),
   });
-  const result = await WebBrowser.openAuthSessionAsync(url, APP_CALLBACK_URL);
-  if (result.type !== "success") return false;
-  const params = new URL(result.url).searchParams;
-  const code = params.get("code");
-  const state = params.get("state");
-  if (!code || !state) return false;
+  const answer = await signInWithBrowser(url, APP_CALLBACK_URL);
+  if (!answer) return false;
+  const { code, state } = answer;
   await apiFetch<CompleteOutcome>("/api/me/github/complete", {
     method: "POST",
     ...jsonBody({ code, state }, { "Idempotency-Key": createIdempotencyKey() }),
