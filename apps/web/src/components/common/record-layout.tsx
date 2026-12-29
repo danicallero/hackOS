@@ -54,6 +54,7 @@ export function RecordLayout({
   aside,
   children,
   wide = false,
+  centered = false,
   backdrop,
   beside = "section",
 }: {
@@ -63,6 +64,8 @@ export function RecordLayout({
   aside?: ReactNode;
   children: ReactNode;
   wide?: boolean;
+  /** One narrow column on the axis of a centred header, as in a person's profile. */
+  centered?: boolean;
   backdrop?: HeroBackdropProps;
   /** What the main column opens with, so the side column's rule meets its line. */
   beside?: Beside;
@@ -103,7 +106,9 @@ export function RecordLayout({
           <div
             className={cn(
               "min-w-0 space-y-(--page-section-gap)",
-              !aside && !wide && "max-w-(--page-width-record)",
+              centered
+                ? "mx-auto w-full max-w-xl"
+                : !aside && !wide && "max-w-(--page-width-record)",
             )}
           >
             {children}

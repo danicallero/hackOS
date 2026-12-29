@@ -910,6 +910,23 @@ function RecordFieldsGuideline({ complete }: { complete: boolean }) {
   );
 }
 
+function CenteredRecordGuideline({ centered }: { centered: boolean }) {
+  const { t } = useLocale();
+  const person = SAMPLE_PEOPLE[1];
+  return (
+    <div className="w-full space-y-3">
+      <p className="text-center type-subheading">{person.name}</p>
+      <div className={cn("w-3/5", centered && "mx-auto")}>
+        <PageSection title={t("projects")}>
+          <RowList>
+            <PageRow href={null} title="Open Campus" />
+          </RowList>
+        </PageSection>
+      </div>
+    </div>
+  );
+}
+
 export const RECORD_LAYOUT_DOC: ComponentDoc = {
   purpose: "dsDocRecordLayoutPurpose",
   usage: "dsDocRecordLayoutUsage",
@@ -930,6 +947,7 @@ export const RECORD_LAYOUT_DOC: ComponentDoc = {
     prop("aside", "ReactNode", "dsPropRecordLayoutAside"),
     requiredProp("children", "ReactNode", "dsPropRecordLayoutChildren"),
     booleanProp("wide", "dsPropRecordLayoutWide"),
+    booleanProp("centered", "dsPropRecordLayoutCentered"),
     prop("backdrop", "{ color?, ambient? }", "dsPropRecordLayoutBackdrop"),
     requiredProp("KeyFacts children", "ReactNode", "dsPropRecordLayoutFacts"),
     prop("KeyFacts className", "string", "dsPropClassName"),
@@ -943,6 +961,10 @@ export const RECORD_LAYOUT_DOC: ComponentDoc = {
     {
       do: { text: "dsDocRecordLayoutDo2", demo: <RecordFieldsGuideline complete /> },
       dont: { text: "dsDocRecordLayoutDont2", demo: <RecordFieldsGuideline complete={false} /> },
+    },
+    {
+      do: { text: "dsDocRecordLayoutDo3", demo: <CenteredRecordGuideline centered /> },
+      dont: { text: "dsDocRecordLayoutDont3", demo: <CenteredRecordGuideline centered={false} /> },
     },
   ],
   related: [
@@ -2330,12 +2352,26 @@ function TimeGridDemo({
   );
 }
 
-function TimeGridRowsDemo() {
+function TimeGridRowsDemo({ hours = "label" }: { hours?: "label" | "block" }) {
   const { t } = useLocale();
   const axis = timeAxis([{ from: 6 * 60, to: 24 * 60 }], 60, "horizontal");
   return (
     <TimeGridRows
-      resources={useTalkDays()}
+      className="w-full"
+      resources={useTalkDays().map(({ key, label }) => ({
+        key,
+        label: (
+          <div className="min-w-0">
+            <p className="type-subheading">{label}</p>
+            {hours === "label" &&
+              TALKS.filter((talk) => talk.day === key).map((talk) => (
+                <p key={talk.title} className="type-meta tabular-nums">
+                  {`${clock(talk.start)}–${clock(talk.end)}`}
+                </p>
+              ))}
+          </div>
+        ),
+      }))}
       axis={axis}
       now={NOW}
       renderResource={(resource) =>
@@ -2344,9 +2380,11 @@ function TimeGridRowsDemo() {
             <span
               role="img"
               aria-label={`${t(talk.title)}, ${clock(talk.start)} - ${clock(talk.end)}`}
-              className="absolute inset-y-1 rounded-control bg-chart-1"
+              className="absolute inset-y-1 content-center truncate rounded-mark bg-chart-1 px-2 text-background type-label"
               style={axis.place(talk.start, talk.end)}
-            />
+            >
+              {hours === "block" && `${clock(talk.start)}–${clock(talk.end)}`}
+            </span>
           </HoverHint>
         ))
       }
@@ -2376,11 +2414,7 @@ export const TIME_GRID_DOC: ComponentDoc = {
       label: "TimeGridRows",
       title: "dsVariantTimeGridRows",
       text: "dsDocTimeGridRows",
-      demo: (
-        <div className="w-full">
-          <TimeGridRowsDemo />
-        </div>
-      ),
+      demo: <TimeGridRowsDemo />,
     },
   ],
   props: [
@@ -2427,6 +2461,12 @@ export const TIME_GRID_DOC: ComponentDoc = {
           </div>
         ),
       },
+    },
+    {
+      rule: "dsRuleTimeGridHours",
+      why: "dsRuleTimeGridHoursWhy",
+      do: { text: "dsDocTimeGridDo3", demo: <TimeGridRowsDemo /> },
+      dont: { text: "dsDocTimeGridDont3", demo: <TimeGridRowsDemo hours="block" /> },
     },
   ],
   related: ["data-table", "chart-panel"],

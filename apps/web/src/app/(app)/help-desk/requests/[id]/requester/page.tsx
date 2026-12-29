@@ -1,18 +1,12 @@
 "use client";
 import { useParams, useSearchParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
-import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
-import {
-  SkeletonIdentity,
-  SkeletonProperties,
-  SkeletonRegion,
-} from "@/components/common/skeletons";
 import { useHelpdesk } from "@/components/help-desk/shared";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { HelpRequest } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import { PersonProfile } from "../../../../people/[userId]/person-detail";
+import { PersonProfile, PersonProfileSkeleton } from "../../../../people/[userId]/person-detail";
 import { requestListSource } from "../../../navigation";
 
 /** H64 */
@@ -42,14 +36,7 @@ export default function RequesterPage() {
         />
       );
     }
-    return (
-      <PageLayout width="reading">
-        <SkeletonRegion>
-          <SkeletonIdentity />
-          <SkeletonProperties rows={4} />
-        </SkeletonRegion>
-      </PageLayout>
-    );
+    return <PersonProfileSkeleton />;
   }
   return <PersonProfile entry={profile} context={back} />;
 }
