@@ -34,6 +34,32 @@ Table `discord_settings` (migration `1062_discord.sql`), one row per edition. `G
 /api/campaigns/discord` read and change it with `event:manage`, and it is audited. Only a server where the
 bot is can be chosen. Without one, or without the token, Discord does not appear among the channels.
 
+## Commands
+
+The bot puts them in the server that the edition has chosen. Discord shows their names in Spanish to who uses it in
+Spanish. It has no Galician.
+
+| Command | What it answers | Who sees it | When it is there |
+|---|---|---|---|
+| `/schedule`, `/horario` (H47) | What is on now and everything that starts next | The channel | Always |
+| `/challenge`, `/reto` (H45) | A challenge, its company and its prizes. Discord offers the list while the person writes | The channel | Always |
+| `/queue`, `/cola` (H38) | The turns of the person: step, place, wait and room, the same as in the web and the app | Only that person | While roles are given |
+| `/role`, `/rol` (H43) | [Gives the person their roles](#roles-for-sponsors-and-the-team-h43) | Only that person, and the channel if a role is new | While roles are given |
+
+- **What the channel sees** is what anybody can see without an account. An activity for some roles only is not in
+  `/schedule`, whoever asks (H59).
+- **`/queue` needs a linked account**, and accounts are linked while the edition gives roles. Without one the answer has
+  the same link as `/role`, and it changes by itself when they link it in the next 15 minutes.
+- **The language** is the one of the person's Discord, and the times are the ones of the event.
+
+Discord has to be able to call hackOS: `BETTER_AUTH_URL` is public and has HTTPS. hackOS tells Discord the address and
+adds the commands by itself, each time the settings are saved and every hour, in case the bot was invited again or the
+address changed. If Discord cannot call it, the settings say that the commands do not work (`answersCommands`).
+Campaigns are published all the same, but no role can be turned on: `discord_cannot_reach`.
+
+Discord signs every call with the key of the bot's application (Ed25519). `POST /api/discord/interactions` answers 401 to
+one without that signature or more than five minutes old. The code is in `campaigns/discord-commands/`.
+
 ## Roles for sponsors and the team (H43)
 
 Optional, in the same settings: which role of the server company representatives get, and which one goes with each role
@@ -91,7 +117,7 @@ The settings say what is missing, and it cannot be turned on until then.
 | The bot's role is above the ones it gives | Someone with Manage Roles moves it, in the roles of the server |
 | `DISCORD_CLIENT_SECRET` | In Discord's developer portal: the application of the bot, OAuth2, Client Secret |
 | The address of the page | In the same place, Redirects: `WEB_URL` followed by `/discord-role` |
-| Discord can call hackOS | `BETTER_AUTH_URL` is public and has HTTPS. hackOS tells Discord the address and adds the command by itself, and does it again every hour and each time the settings are saved, in case the bot was invited again or the address changed. Discord checks it then: `discord_cannot_reach` if it fails |
+| Discord can call hackOS | As for every [command](#commands). `discord_cannot_reach` if it cannot |
 
 The list of roles says which ones cannot be chosen and why. Nobody can get a role that is above the bot. A role of
 hackOS can give any other, also one that is administrator, and the settings warn about it: whoever can give that role in
@@ -99,8 +125,7 @@ hackOS then decides who runs the server. Company representatives never get a rol
 part of the server (kick, ban, time out, mute, deafen or move people in voice, notify everyone, or manage channels,
 messages, threads, nicknames, roles or webhooks), because each company chooses who represents it.
 
-Discord signs every call with the key of the bot's application (Ed25519). `POST /api/discord/interactions` answers 401 to
-one without that signature or more than five minutes old. Discord waits three seconds
+Discord waits three seconds
 for the answer, so the queue `discord-answers` gives the roles and finishes it. For that hackOS keeps the token of the
 answer in Valkey for 15 minutes, the time that Discord accepts it.
 
@@ -114,7 +139,7 @@ so the worker keeps that connection open only for this. It starts with the worke
 The connection asks for no events (`intents: 0`), so it needs no privileged intent and hackOS ignores the few that
 arrive. **Commands still arrive by HTTP.** Discord sends them one way or the other, never both, and
 [an Interactions Endpoint URL chooses HTTP](https://docs.discord.com/developers/interactions/overview#preparing-for-interactions).
-hackOS sets that address when it adds `/role`.
+hackOS sets that address when it adds the [commands](#commands).
 
 | What happens | What the worker does |
 |---|---|

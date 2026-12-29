@@ -789,6 +789,8 @@ export interface DiscordServerSettings {
     inviteUrl: string | null;
     /** `DISCORD_CLIENT_SECRET` is not set. */
     needsSecret: boolean;
+    /** False while Discord cannot call this hackOS: the commands do not work. */
+    answersCommands: boolean;
     /** The address that Discord's portal does not have yet, or null when it has it. */
     missingRedirect: string | null;
   } | null;
@@ -825,6 +827,8 @@ export interface DiscordAccountStatus {
   isAvailable: boolean;
   /** Null while they have not linked one. */
   username: string | null;
+  /** The command that they used a moment ago and that waits for them to link it. */
+  asked: "role" | "queue" | null;
   /** The event's server, in the channel where they used the command if it was a moment ago. */
   serverUrl: string | null;
   roles: {

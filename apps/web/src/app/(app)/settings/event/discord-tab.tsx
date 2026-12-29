@@ -124,6 +124,9 @@ export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
                 }))
               }
             />
+            {data.roleOptions && !data.roleOptions.answersCommands && (
+              <Hint>{t("discordCannotCall")}</Hint>
+            )}
             {data.bot && data.roleOptions && draft.serverId === data.serverId && (
               <Roles
                 bot={data.bot.name}

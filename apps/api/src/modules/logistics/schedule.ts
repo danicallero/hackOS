@@ -21,6 +21,7 @@ import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { photoUrl } from "../../lib/profile-files.js";
+import { sharedCache } from "../../lib/shared-cache.js";
 import { broadcast } from "../../lib/sse.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { REVIEW_FIXTURE_ROLES } from "../access/review-fixture-roles.js";
@@ -1353,6 +1354,16 @@ export async function listScheduleForAudiences(
       },
       sponsorRoleId,
     ),
+  );
+}
+
+/** One query serves every caller with the same audiences. */
+export function readScheduleFor(caller: CallerScheduleAudience): Promise<AudienceScheduleItem[]> {
+  const audienceKey = caller.isStaff
+    ? "staff"
+    : [...caller.audiences].sort((a, b) => a.localeCompare(b)).join(",");
+  return sharedCache("content", `activities:${audienceKey}`, 15, () =>
+    listScheduleForAudiences(caller),
   );
 }
 

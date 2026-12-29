@@ -9,6 +9,7 @@
     "./review-detail": "./src/review-detail.ts",
     "./scan-log": "./src/scan-log.ts",
     "./url": "./src/url.ts",
+    "./schedule-now": "./src/schedule-now.ts",
     "./translation": "./src/translation.ts",
     "./misfiled-text": "./src/misfiled-text.ts",
     "./activity-kinds": "./src/activity-kinds.ts",

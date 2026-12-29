@@ -22,7 +22,6 @@ import {
   type RouteAccessPolicy,
   routeAccessOption as routeAccess,
 } from "../../lib/route-policy.js";
-import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
 import { ForbiddenError, UnauthorizedError } from "../../runtime/errors.js";
 import { SCANNER_ROSTER_CAPABILITIES } from "../access/scanner-roster.js";
@@ -78,9 +77,9 @@ import {
   getUserLanguage,
   listAudienceRoles,
   listSchedule,
-  listScheduleForAudiences,
   listScheduleOwnerCandidates,
   listScheduleOwners,
+  readScheduleFor,
   removeScheduleOwner,
   saveScheduleTranslations,
   setScheduleBulkPublishAt,
@@ -265,15 +264,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     },
     async (req) => {
       const caller = await callerScheduleAudiences(getRequestAuthorizationContext(req));
-      // One query serves every caller with the same audience set.
-      const audienceKey = caller.isStaff
-        ? "staff"
-        : [...caller.audiences].sort((a, b) => a.localeCompare(b)).join(",");
-      return {
-        items: await sharedCache("content", `activities:${audienceKey}`, 15, () =>
-          listScheduleForAudiences(caller),
-        ),
-      };
+      return { items: await readScheduleFor(caller) };
     },
   );
 

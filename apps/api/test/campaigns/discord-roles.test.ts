@@ -7,7 +7,7 @@ import { pool, withTransaction } from "../../src/db/pool.js";
 import { withClosedEditionWrites } from "../../src/lib/edition.js";
 import { answerAsked } from "../../src/modules/campaigns/discord-roles/answers.js";
 import {
-  keepDiscordCommand,
+  keepDiscordCommands,
   processDiscordRoles,
 } from "../../src/modules/campaigns/discord-roles/given.js";
 import { signState } from "../../src/modules/campaigns/discord-roles/oauth.js";
@@ -19,7 +19,7 @@ import {
   makeCurrentEdition,
   useTestApp,
 } from "../helpers.js";
-import { useFakeDiscord } from "./discord-fixtures.js";
+import { receiveFromDiscord, useFakeDiscord } from "./discord-fixtures.js";
 import { FAKE_GUILD, FAKE_SECRET, PERMISSIONS } from "./fake-discord.js";
 
 const getApp = useTestApp();
@@ -31,6 +31,9 @@ const OTHER = "400000000000000003";
 const ALICE = { id: "500000000000000001", username: "alice" };
 const BOB = { id: "500000000000000002", username: "bob" };
 const PAGE = `${config.WEB_URL}/discord-role`;
+
+const FOR_ANYBODY = ["schedule", "challenge"];
+const ALL_COMMANDS = [...FOR_ANYBODY, "role", "queue"];
 
 let team: number;
 
@@ -132,17 +135,8 @@ describe("the command in Discord (H43, #1420)", () => {
     member: { user: ALICE },
   };
 
-  async function receive(body: object, signed: { at?: number; as?: object } = {}) {
-    const timestamp = String(Math.floor(signed.at ?? Date.now() / 1000));
-    return (await getApp()).inject({
-      ...{ method: "POST", url: "/api/discord/interactions", payload: JSON.stringify(body) },
-      headers: {
-        "content-type": "application/json",
-        "x-signature-timestamp": timestamp,
-        "x-signature-ed25519": fake.sign(timestamp, JSON.stringify(signed.as ?? body)),
-      },
-    });
-  }
+  const receive = (body: object, signed?: Parameters<typeof receiveFromDiscord>[3]) =>
+    receiveFromDiscord(getApp, fake, body, signed);
 
   it("answers Discord's own check", async () => {
     expect((await receive({ type: 1 })).json()).toEqual({ type: 1 });
@@ -241,7 +235,7 @@ describe("linking the Discord account (H43, #2155)", () => {
     await represent(userId);
     const before = (await call(userId, "GET")).json();
     expect(before).toEqual({
-      ...{ isAvailable: true, username: null, roles: [] },
+      ...{ isAvailable: true, username: null, asked: null, roles: [] },
       serverUrl: `https://discord.com/channels/${FAKE_GUILD.id}`,
     });
     const { username, roles } = (await link(userId)).json();
@@ -530,7 +524,7 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
 
   it("puts the command in the server, tells Discord where to call and audits it (H53)", async () => {
     expect((await save(roles())).json()).toMatchObject({ roles: roles() });
-    expect(fake.commands).toEqual(["role"]);
+    expect(fake.commands).toEqual(ALL_COMMANDS);
     expect(fake.interactionsUrl).toBe(`${config.BETTER_AUTH_URL}/api/discord/interactions`);
     await save(roles());
     const { rows } = await pool.query(
@@ -545,16 +539,18 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
       },
     ]);
     await save(OFF);
+    expect(fake.commands).toEqual(FOR_ANYBODY);
+    await save(OFF, null);
     expect(fake.commands).toEqual([]);
   });
 
   it("puts the command back when the bot was invited again, without another trace (H53)", async () => {
     await save(roles());
-    const recover = [() => save(roles()), keepDiscordCommand];
+    const recover = [() => save(roles()), keepDiscordCommands];
     for (const again of recover) {
       Object.assign(fake, { commands: [], interactionsUrl: null });
       await again();
-      expect(fake.commands).toEqual(["role"]);
+      expect(fake.commands).toEqual(ALL_COMMANDS);
       expect(fake.interactionsUrl).toBe(`${config.BETTER_AUTH_URL}/api/discord/interactions`);
     }
     const { rowCount } = await pool.query(
@@ -562,14 +558,14 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     );
     expect(rowCount).toBe(1);
     await save(OFF);
-    await keepDiscordCommand();
-    expect(fake.commands).toEqual([]);
+    await keepDiscordCommands();
+    expect(fake.commands).toEqual(FOR_ANYBODY);
   });
 
   it("takes the new name and color of a role that changed in Discord", async () => {
     await save(roles());
     Object.assign(fake.roles[0] ?? {}, { name: "Companies", color: 0x00ff7f });
-    await keepDiscordCommand();
+    await keepDiscordCommands();
     const { rows } = await pool.query(
       "SELECT role_name, role_color FROM discord_role_pairs WHERE hackos_role_id IS NULL",
     );
@@ -649,9 +645,23 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     expect((await read()).roles).toEqual(OFF);
   });
 
+  it("still takes the server for campaigns then, and says that the commands do not work", async () => {
+    await save(OFF, null);
+    fake.interactionsUrl = null;
+    fake.failNext("PATCH /applications/@me", { status: 400, body: { message: "Invalid" } });
+    const saved = await save(OFF);
+    expect(saved.json()).toMatchObject({
+      ...{ serverId: FAKE_GUILD.id, roleOptions: { answersCommands: false } },
+    });
+    expect((await read()).roleOptions.answersCommands).toBe(false);
+    await keepDiscordCommands();
+    expect(fake.commands).toEqual(FOR_ANYBODY);
+    expect((await read()).roleOptions.answersCommands).toBe(true);
+  });
+
   it("leaves the command as the settings that won when two people save at once", async () => {
     await Promise.all([save(roles()), save({ ...OFF, sponsorRoleId: OTHER })]);
     expect((await read()).roles.sponsorRoleId).not.toBeNull();
-    expect(fake.commands).toEqual(["role"]);
+    expect(fake.commands).toEqual(ALL_COMMANDS);
   });
 });

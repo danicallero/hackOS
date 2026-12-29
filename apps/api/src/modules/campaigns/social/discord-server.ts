@@ -6,13 +6,12 @@ import { pool, type Queryable, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { lockEventSettings } from "../../../lib/event-info.js";
 import { BadRequestError, ConflictError } from "../../../runtime/errors.js";
+import { putCommands, removeCommands } from "../discord-commands/registered.js";
 import {
   type DiscordEditionSettings,
   givesRoles,
-  putCommand,
   readDiscordSettings,
   readRoleOptions,
-  removeCommand,
   writeRolePairs,
 } from "../discord-roles/settings.js";
 import { socialUnavailable } from "./channels.js";
@@ -88,23 +87,24 @@ function assertCanGive({ roles }: ServerChoice, options: RoleOptions): void {
   throw refuse(ERROR_REASONS.DISCORD_ROLES_REFUSED, "The bot cannot give those roles");
 }
 
-/** The command is in the server while the edition gives roles there. */
-async function moveCommand(from: ServerChoice, to: ServerChoice): Promise<void> {
-  if (!config.DISCORD_BOT_TOKEN) return;
+/**
+ * The commands are in the chosen server. Whether Discord can call this hackOS: campaigns are
+ * published without that, but nobody could get a role.
+ */
+async function moveCommands(from: ServerChoice, to: ServerChoice): Promise<boolean> {
+  if (!config.DISCORD_BOT_TOKEN) return false;
   const api = createDiscordApi(discordBot());
-  if (to.serverId && givesRoles(to.roles)) {
-    await putCommand(api, to.serverId).catch((error) => {
-      throw error instanceof SocialProviderError && error.code === "content_rejected"
-        ? refuse(ERROR_REASONS.DISCORD_CANNOT_REACH, "Discord cannot reach this hackOS")
-        : error;
-    });
-    if (from.serverId === to.serverId) return;
+  const canCall =
+    to.serverId !== null && (await putCommands(api, to.serverId, givesRoles(to.roles)));
+  if (!canCall && givesRoles(to.roles)) {
+    throw refuse(ERROR_REASONS.DISCORD_CANNOT_REACH, "Discord cannot reach this hackOS");
   }
-  if (!from.serverId || !givesRoles(from.roles)) return;
-  await removeCommand(api, from.serverId).catch((error) => {
-    // `api` logs it. A command that stays says that the event gives no roles.
+  if (!from.serverId || from.serverId === to.serverId) return canCall;
+  await removeCommands(api, from.serverId).catch((error) => {
+    // `api` logs it. A command that stays says that it does not work there.
     if (!(error instanceof SocialProviderError)) throw error;
   });
+  return canCall;
 }
 
 /** The columns with roles belong to the previous release, and a CHECK ties them to the server. */
@@ -136,9 +136,8 @@ export async function chooseDiscordServer(
     throw refuse(ERROR_REASONS.DISCORD_SERVER_UNKNOWN, "The bot is not in that Discord server");
   }
   const found = choiceOf(await readDiscordSettings(pool));
-  const result = { ...chosen, bot, roleOptions };
   const isRepeated = isSame(found, chosen);
-  if (isRepeated && !givesRoles(chosen.roles)) return result;
+  if (isRepeated && !serverId) return { ...chosen, bot, roleOptions };
   assertCanGive(chosen, roleOptions);
   const { sponsorRoleId, pairs } = chosen.roles;
   const given = [
@@ -149,7 +148,7 @@ export async function chooseDiscordServer(
       .filter(({ id }) => id === discordRoleId)
       .map(({ id, name, color }) => ({ hackosRoleId, id, name, color })),
   );
-  await asking(() => moveCommand(found, chosen));
+  const answersCommands = await asking(() => moveCommands(found, chosen));
   const nameOf = (list: readonly { id: string; name: string }[] | undefined, id: string | null) =>
     list?.find((one) => one.id === id)?.name ?? id;
   const named = (choice: ServerChoice) => ({
@@ -181,8 +180,8 @@ export async function chooseDiscordServer(
       after: named(chosen),
     });
   }).catch(async (error) => {
-    await moveCommand(chosen, choiceOf(await readDiscordSettings(pool)));
+    await moveCommands(chosen, choiceOf(await readDiscordSettings(pool)));
     throw error;
   });
-  return result;
+  return { ...chosen, bot, roleOptions: roleOptions && { ...roleOptions, answersCommands } };
 }
