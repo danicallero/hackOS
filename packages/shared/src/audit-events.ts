@@ -43,6 +43,8 @@ export const AUDIT_EVENTS = {
       "promotional_mail.stopped",
       "discord_linked",
       "discord_unlinked",
+      "discord_role_given",
+      "discord_role_taken",
       "discord_sponsor_role_given",
       "discord_sponsor_role_taken",
       "discord_organizer_role_given",

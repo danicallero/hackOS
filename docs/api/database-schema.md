@@ -552,9 +552,11 @@ erDiagram
 | `campaign_scheduled_sends` | A time chosen to send an email, with the number of people confirmed | campaigns; a worker |
 | `edition_brand_colors` | A color an edition chose for its brand; the templates have a default for the rest | brand |
 | `edition_brand_files` | The logo, drawing or typeface an edition has in one slot of its brand. The file is in private storage | brand |
-| `discord_settings` | The Discord server where an edition publishes, and which roles sponsors and organizers get there | campaigns |
+| `discord_settings` | The Discord server where an edition publishes. Its columns with roles belong to the previous release | campaigns |
 | `discord_accounts` | The Discord account of a person, proved by signing in there | campaigns |
-| `discord_given_roles` | A role that hackOS gave to a Discord account in an edition, or has to give | campaigns; a worker |
+| `discord_role_pairs` | Which role of the server goes with each role of hackOS, and with company representatives | campaigns |
+| `discord_held_roles` | A role that hackOS gave to a Discord account in an edition, or has to give | campaigns; a worker |
+| `discord_given_roles` | The same, written by the previous release. To be dropped in the next one | nobody |
 | `campaign_publications` | One attempt to publish a post, with the exact content sent to the network | campaigns; a worker |
 | `campaign_publication_corrections` | A new text for a post that is already out, and whether the network confirmed it | campaigns |
 

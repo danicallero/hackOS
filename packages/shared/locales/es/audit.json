@@ -29,7 +29,9 @@
       "discord_sponsor_role_given": "{person} recibió el rol de sponsor en Discord",
       "discord_sponsor_role_taken": "{person} perdió el rol de sponsor en Discord",
       "discord_organizer_role_given": "{person} recibió el rol de organizador en Discord",
-      "discord_organizer_role_taken": "{person} perdió el rol de organizador en Discord"
+      "discord_organizer_role_taken": "{person} perdió el rol de organizador en Discord",
+      "discord_role_given": "{person} recibió un rol en Discord",
+      "discord_role_taken": "{person} perdió un rol en Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
@@ -1121,7 +1123,9 @@
     "promotionalMail": "Correo promocional",
     "discordSponsorRole": "Rol de sponsor en Discord",
     "discordOrganizerRole": "Rol de organizador en Discord",
-    "discordOrganizerFrom": "Quién recibe el rol de organizador"
+    "discordOrganizerFrom": "Quién recibe el rol de organizador",
+    "discordRolePairs": "Roles de hackOS y de Discord",
+    "discordRole": "Rol de Discord"
   },
   "values": {
     "draft": "borrador",

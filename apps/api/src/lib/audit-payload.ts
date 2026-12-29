@@ -212,6 +212,7 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   edition: ["name"],
   discord_settings: [
     ...["discordServer", "discordSponsorRole", "discordOrganizerRole", "discordOrganizerFrom"],
+    "discordRolePairs",
   ],
   brand_colors: [...BRAND_COLORS],
   brand_file: ["sha256"],

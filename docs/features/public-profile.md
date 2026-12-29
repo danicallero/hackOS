@@ -58,7 +58,7 @@ capabilities, presence, teammates or storage keys. Notes on some fields:
 - Discord shows the username and opens `https://discord.com/users/<id>`, the person's profile in Discord itself. Its
   apps for iOS and Android claim that address, so there it opens the app; on a computer it opens Discord in the browser.
   `show_discord` starts off, and goes off again when the account is unlinked or replaced: people also link it for a
-  [role](./campaigns/discord.md#roles-for-sponsors-and-organizers-h43), and that never publishes it.
+  [role](./campaigns/discord.md#roles-for-sponsors-and-the-team-h43), and that never publishes it.
 - Challenges leave out canceled and disqualified queue entries, and what is not published.
 - Activities and companies are always shown, because they are public already.
 - `project` is only for older app versions; use `projects`.

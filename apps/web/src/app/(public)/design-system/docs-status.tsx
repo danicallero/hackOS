@@ -14,6 +14,7 @@ import { PartOfTotal } from "@/components/common/part-of-total";
 import { PublicationCell, VisibilityBadge } from "@/components/common/publication-status";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
+import { RoleDot } from "@/components/common/role-dot";
 import { ContainedStatusContext, RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { WinnerBadge, WinnerMedal } from "@/components/common/winner-badge";
@@ -110,6 +111,10 @@ function BadgeVariants() {
       </MatrixRow>
       <MatrixRow label="WinnerBadge">
         <WinnerBadge challenge={t("designSystemSampleChallenge")} />
+      </MatrixRow>
+      <MatrixRow label="RoleDot">
+        <RoleDot color="var(--success)" />
+        <RoleDot color={null} />
       </MatrixRow>
       <MatrixRow label="WinnerMedal">
         <WinnerMedal className="size-6" />
@@ -319,6 +324,7 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       "dsPropReviewStatusStatus",
     ),
     prop("ReviewStatusBadge score", "number | null", "dsPropReviewStatusScore"),
+    requiredProp("RoleDot color", "string | null", "dsPropRoleDotColor"),
     requiredProp("WinnerBadge challenge", "string", "dsPropWinnerBadgeChallenge"),
     requiredProp(
       "VisibilityBadge visibility",

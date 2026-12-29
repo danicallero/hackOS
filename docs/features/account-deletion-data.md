@@ -87,7 +87,7 @@ Update this file when a table gains a reference to a person or a field that can 
 | `campaign_renders`, `campaign_publication_corrections` | Who asked, or corrected, is cleared. A pending render is still made |
 | `campaign_publications`, `campaign_scheduled_sends` | Who asked is cleared. One that waits does not go out: at its time it fails |
 | `campaign_sends`, `campaign_send_recipients` | Who started the send, the account of the recipient and the id and key of their message are cleared, so a later report about it is ignored. The row stays as a number. Someone still waiting is left out |
-| `discord_accounts`, `discord_given_roles` | Deleted in every edition (H43). A role still given in the current one stays without its owner until the worker takes it away in Discord, and is then deleted |
+| `discord_accounts`, `discord_held_roles`, `discord_given_roles` | Deleted in every edition (H43). A role still given in the current one stays without its owner until the worker takes it away in Discord, and is then deleted |
 | Campaigns of a store review account | Deleted whole, with the files under `campaigns/<id>/` |
 | `event_email_reminders` | `created_by` cleared |
 | `data_subject_requests` | Person, reason, storage key and error cleared; the exported files deleted |

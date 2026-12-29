@@ -25,9 +25,14 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
 const API = "/api/me/discord";
-const NOBODY = { isAvailable: true, canLink: true, username: null, profileUrl: null, roles: [] };
+const SERVER = "https://discord.com/channels/1/2";
+const NOBODY = {
+  ...{ isAvailable: true, canLink: true, username: null, profileUrl: null },
+  ...{ serverUrl: SERVER, roles: [] },
+};
 const linked = (status: string) => ({
-  ...{ isAvailable: true, username: "al", roles: [{ kind: "sponsor", status }] },
+  ...{ isAvailable: true, username: "al", serverUrl: SERVER },
+  roles: [{ id: "41", name: "Mentors", color: "#3498db", status }],
 });
 
 describe("the role in Discord", () => {
@@ -77,8 +82,11 @@ describe("the role in Discord", () => {
     await open("?code=c&state=s");
     expect(post).toHaveBeenCalledWith(API, { code: "c", state: "s" });
     expect(window.location.search).toBe("");
+    expect(document.querySelector(".celebration")?.textContent).toContain("Mentors");
     expect(text()).toContain("@al");
-    expect(text()).toContain("discordRoleStatus_given");
+    expect(text()).toContain("Mentors");
+    expect(text()).toContain("discordRoleDone");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe(SERVER);
   });
 
   it.each([
@@ -99,7 +107,9 @@ describe("the role in Discord", () => {
     post.mockResolvedValue(linked(status));
     await open();
     expect(post.mock.calls).toEqual([[`${API}/check`]]);
-    expect(text()).toContain(`discordRoleStatus_${status}`);
+    expect(text()?.includes(`discordRoleStatus_${status}`)).toBe(status !== "given");
+    expect(text()?.includes("discordRoleDone")).toBe(status === "given");
+    expect(document.querySelector(".celebration")).toBeNull();
   });
 
   it("says that nothing corresponds", async () => {

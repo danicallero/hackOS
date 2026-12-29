@@ -6,11 +6,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { config } from "../../src/config.js";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import { withClosedEditionWrites } from "../../src/lib/edition.js";
+import { answerAsked } from "../../src/modules/campaigns/discord-roles/answers.js";
 import {
   keepDiscordCommand,
   processDiscordRoles,
 } from "../../src/modules/campaigns/discord-roles/given.js";
 import { signState } from "../../src/modules/campaigns/discord-roles/oauth.js";
+import { writeRolePairs } from "../../src/modules/campaigns/discord-roles/settings.js";
 import {
   asUser,
   createUser,
@@ -56,7 +58,7 @@ const link = (userId: number, account = ALICE) =>
   call(userId, "POST", "", { payload: signIn(userId, account) });
 
 const settle = async () => {
-  await pool.query("UPDATE discord_given_roles SET next_try_at = now()");
+  await pool.query("UPDATE discord_held_roles SET next_try_at = now()");
   await processDiscordRoles();
 };
 
@@ -80,11 +82,23 @@ async function createOrganizer(): Promise<number> {
   return id;
 }
 
-const choose = (sponsor: string | null, organizer: string | null = null) =>
-  pool.query(
-    "UPDATE discord_settings SET sponsor_role_id = $1, organizer_role_id = $2, organizer_from = $3",
-    [sponsor, organizer, organizer ? [team] : []],
+const NAMES: Record<string, string> = {
+  ...{ [SPONSOR]: "Sponsor", [ORGANIZER]: "Organizer", [OTHER]: "Company" },
+};
+
+const choose = (sponsor: string | null, organizer: string | null = null, guild = FAKE_GUILD.id) =>
+  writeRolePairs(
+    pool,
+    guild,
+    [
+      { id: sponsor, hackosRoleId: null },
+      { id: organizer, hackosRoleId: team },
+    ].flatMap(({ id, hackosRoleId }) =>
+      id ? [{ id, hackosRoleId, name: NAMES[id] ?? id, color: "#3498db" }] : [],
+    ),
   );
+
+const has = (id: string, status = "given") => ({ id, name: NAMES[id], color: "#3498db", status });
 
 const audited = async () =>
   (
@@ -151,6 +165,61 @@ describe("the command in Discord (H43, #1420)", () => {
     expect(unsigned.statusCode).toBe(401);
   });
 
+  const waiting = {
+    ...{ ...used, application_id: "900000000000000001", token: "answer-token" },
+    channel_id: "300000000000000001",
+  };
+  const ASKED = { token: "answer-token", color: 0x3498db };
+  const mine = { ...ASKED, isPrivate: true, text: `¡Listo! Ya tienes el rol <@&${SPONSOR}>.` };
+  const news = {
+    ...{ ...ASKED, isPrivate: false },
+    text: `🎉 <@${ALICE.id}> ya tiene el rol <@&${SPONSOR}>`,
+  };
+
+  it("changes its answer and tells the channel once they link their account", async () => {
+    const userId = await createSponsor();
+    expect((await receive(waiting)).json().data.components).toHaveLength(1);
+    const { serverUrl } = (await link(userId)).json();
+    expect(serverUrl).toBe(`https://discord.com/channels/${FAKE_GUILD.id}/${waiting.channel_id}`);
+    await Promise.all([answerAsked(ALICE.id), answerAsked(ALICE.id)]);
+    expect(fake.answers.filter(({ isPrivate }) => !isPrivate)).toEqual([news]);
+    expect(fake.answers).toContainEqual(mine);
+  });
+
+  it("gives the role without leaving Discord when the account is linked", async () => {
+    const userId = await createUser();
+    await link(userId);
+    await represent(userId);
+    expect((await receive(waiting)).json()).toEqual({ type: 5, data: { flags: 64 } });
+    await answerAsked(ALICE.id);
+    expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
+    expect(fake.answers).toEqual([mine, news]);
+  });
+
+  it("tells the channel nothing when the role is not new or there is none", async () => {
+    await link(await createSponsor());
+    await receive(waiting);
+    await answerAsked(ALICE.id);
+    expect(fake.answers).toEqual([mine]);
+    await link(await createUser(), BOB);
+    await receive({ ...waiting, member: { user: BOB } });
+    await answerAsked(BOB.id);
+    expect(fake.answers).toHaveLength(2);
+    expect(fake.answers[1]).toMatchObject({ isPrivate: true });
+    expect(fake.answers[1]?.text).toContain("aún no te corresponde");
+  });
+
+  it("says that the role is on its way when Discord refuses it", async () => {
+    const userId = await createUser();
+    await link(userId);
+    await represent(userId);
+    await receive(waiting);
+    fake.failNext("PUT /guilds", { status: 403, body: { message: "Missing Permissions" } });
+    await answerAsked(ALICE.id);
+    expect(fake.answers).toHaveLength(1);
+    expect(fake.answers[0]?.text).toContain("Seguimos intentándolo");
+  });
+
   it("gives no link for another server, another command or while it is off", async () => {
     const linksOf = async (body: object) => (await receive(body)).json().data.components;
     expect(await linksOf({ ...used, guild_id: "100000000000000099" })).toEqual([]);
@@ -174,20 +243,16 @@ describe("linking the Discord account (H43, #2155)", () => {
     const before = (await call(userId, "GET")).json();
     expect(before).toEqual({
       ...{ isAvailable: true, canLink: true, username: null, profileUrl: null, roles: [] },
+      serverUrl: `https://discord.com/channels/${FAKE_GUILD.id}`,
     });
     const { username, profileUrl, roles } = (await link(userId)).json();
     expect(username).toBe("alice");
     expect(profileUrl).toBe(`https://discord.com/users/${ALICE.id}`);
     expect(roles).toHaveLength(2);
-    expect(roles).toEqual(
-      expect.arrayContaining([
-        { kind: "sponsor", status: "given" },
-        { kind: "organizer", status: "given" },
-      ]),
-    );
+    expect(roles).toEqual(expect.arrayContaining([has(SPONSOR), has(ORGANIZER)]));
     expect(fake.rolesOf(ALICE.id).sort()).toEqual([SPONSOR, ORGANIZER]);
     expect((await audited()).sort()).toEqual([
-      ...["discord_linked", "discord_organizer_role_given", "discord_sponsor_role_given"],
+      ...["discord_linked", "discord_role_given", "discord_role_given"],
     ]);
   });
 
@@ -242,8 +307,8 @@ describe("linking the Discord account (H43, #2155)", () => {
     expect((await call(second, "GET")).json().username).toBe("alice");
     expect(fake.rolesOf(ALICE.id)).toEqual([]);
     expect(await audited()).toEqual([
-      ...["discord_linked", "discord_sponsor_role_given"],
-      ...["discord_unlinked", "discord_linked", "discord_sponsor_role_taken"],
+      ...["discord_linked", "discord_role_given"],
+      ...["discord_unlinked", "discord_linked", "discord_role_taken"],
     ]);
   });
 
@@ -266,14 +331,14 @@ describe("linking the Discord account (H43, #2155)", () => {
     const userId = await createSponsor();
     await link(userId);
     await choose(null);
-    expect((await call(userId, "DELETE")).json()).toEqual({
+    expect((await call(userId, "DELETE")).json()).toMatchObject({
       ...{ isAvailable: false, canLink: true, username: null, profileUrl: null, roles: [] },
     });
     expect(fake.rolesOf(ALICE.id)).toEqual([]);
     expect((await call(userId, "DELETE")).statusCode).toBe(200);
     expect(await audited()).toEqual([
-      ...["discord_linked", "discord_sponsor_role_given"],
-      ...["discord_unlinked", "discord_sponsor_role_taken"],
+      ...["discord_linked", "discord_role_given"],
+      ...["discord_unlinked", "discord_role_taken"],
     ]);
   });
 
@@ -351,15 +416,26 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     await settle();
     await settle();
     expect(fake.rolesOf(ALICE.id)).toEqual([]);
-    expect((await audited()).slice(-2)).toEqual([
-      ...["discord_sponsor_role_taken", "discord_organizer_role_taken"],
-    ]);
+    expect((await audited()).slice(-2)).toEqual([...["discord_role_taken", "discord_role_taken"]]);
+  });
+
+  it("keeps a role that two roles of hackOS give until neither corresponds", async () => {
+    const userId = await createOrganizer();
+    await represent(userId);
+    await choose(SPONSOR, SPONSOR);
+    await link(userId);
+    await pool.query("DELETE FROM sponsors WHERE user_id = $1", [userId]);
+    await settle();
+    expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
+    await pool.query("DELETE FROM user_roles WHERE user_id = $1", [userId]);
+    await settle();
+    expect(fake.rolesOf(ALICE.id)).toEqual([]);
   });
 
   it("tries again by itself when Discord does not answer", async () => {
     const userId = await createSponsor();
     fake.failNext("PUT /guilds", { status: 503 });
-    expect((await link(userId)).json().roles).toEqual([{ kind: "sponsor", status: "pending" }]);
+    expect((await link(userId)).json().roles).toEqual([has(SPONSOR, "pending")]);
     await processDiscordRoles();
     expect(fake.rolesOf(ALICE.id)).toEqual([]);
     await settle();
@@ -369,7 +445,7 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
   it("takes away a role whose answer was lost, if it stops corresponding meanwhile", async () => {
     const userId = await createSponsor();
     fake.failNext("PUT /guilds", "publish_then_cut");
-    expect((await link(userId)).json().roles).toEqual([{ kind: "sponsor", status: "pending" }]);
+    expect((await link(userId)).json().roles).toEqual([has(SPONSOR, "pending")]);
     expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
     await call(userId, "DELETE");
     expect(fake.rolesOf(ALICE.id)).toEqual([]);
@@ -379,26 +455,26 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
   it("does not remember a role that Discord refused to give", async () => {
     const userId = await createSponsor();
     fake.failNext("PUT /guilds", { status: 403, body: { message: "Missing Permissions" } });
-    expect((await link(userId)).json().roles).toEqual([{ kind: "sponsor", status: "pending" }]);
-    const { rows } = await pool.query("SELECT role_id, attempts FROM discord_given_roles");
-    expect(rows).toEqual([{ role_id: null, attempts: 1 }]);
+    expect((await link(userId)).json().roles).toEqual([has(SPONSOR, "pending")]);
+    const { rows } = await pool.query("SELECT is_held, attempts FROM discord_held_roles");
+    expect(rows).toEqual([{ is_held: false, attempts: 1 }]);
   });
 
   it("says when they are not in the server, and gives it when they come", async () => {
     const userId = await createSponsor();
     fake.people = [];
-    expect((await link(userId)).json().roles).toEqual([{ kind: "sponsor", status: "outside" }]);
+    expect((await link(userId)).json().roles).toEqual([has(SPONSOR, "outside")]);
     fake.addPerson(ALICE.id, ALICE.username);
-    expect(await check(userId)).toEqual([{ kind: "sponsor", status: "given" }]);
+    expect(await check(userId)).toEqual([has(SPONSOR)]);
   });
 
   it("gives again what somebody took away by hand, without another trace", async () => {
     const userId = await createSponsor();
     await link(userId);
     fake.members.clear();
-    expect(await check(userId)).toEqual([{ kind: "sponsor", status: "given" }]);
+    expect(await check(userId)).toEqual([has(SPONSOR)]);
     expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
-    expect(await audited()).toEqual(["discord_linked", "discord_sponsor_role_given"]);
+    expect(await audited()).toEqual(["discord_linked", "discord_role_given"]);
   });
 
   it("changes the role of everybody when the edition chooses another", async () => {
@@ -414,18 +490,17 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     await choose(null);
     await settle();
     expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
-    expect(await check(userId)).toEqual([{ kind: "sponsor", status: "given" }]);
+    expect(await check(userId)).toEqual([has(SPONSOR)]);
   });
 
   it("forgets a role of a server that the bot has left, and gives the new one", async () => {
     await link(await createSponsor());
     const next = { id: "100000000000000002", name: "Next" };
     fake.guilds = [next];
-    await pool.query("UPDATE discord_settings SET guild_id = $1, sponsor_role_id = $2", [
-      ...[next.id, OTHER],
-    ]);
+    await pool.query("UPDATE discord_settings SET guild_id = $1", [next.id]);
+    await choose(OTHER, null, next.id);
     await settle();
-    const { rows } = await pool.query("SELECT guild_id, role_id FROM discord_given_roles");
+    const { rows } = await pool.query("SELECT guild_id, role_id FROM discord_held_roles");
     expect(rows).toEqual([{ guild_id: next.id, role_id: OTHER }]);
   });
 
@@ -455,7 +530,7 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     await withTransaction((client) =>
       withClosedEditionWrites(client, () => scrubRelationships(client, { id: userId } as never)),
     );
-    expect((await pool.query("SELECT 1 FROM discord_given_roles")).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM discord_held_roles")).rowCount).toBe(0);
     await pool.query("UPDATE editions SET status = 'active', closed_at = NULL WHERE is_current");
   });
 
@@ -467,16 +542,16 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     expect((await pool.query("SELECT 1 FROM discord_accounts")).rowCount).toBe(0);
     await settle();
     expect(fake.rolesOf(ALICE.id)).toEqual([]);
-    expect((await pool.query("SELECT 1 FROM discord_given_roles")).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM discord_held_roles")).rowCount).toBe(0);
   });
 });
 
 describe("choosing the roles in the settings (H43, #2155)", () => {
   let organizer: number;
   const roles = () => ({
-    ...{ sponsorRoleId: SPONSOR, organizerRoleId: ORGANIZER, organizerFrom: [team] },
+    ...{ sponsorRoleId: SPONSOR, pairs: [{ hackosRoleId: team, discordRoleId: ORGANIZER }] },
   });
-  const OFF = { sponsorRoleId: null, organizerRoleId: null, organizerFrom: [] };
+  const OFF = { sponsorRoleId: null, pairs: [] };
   const save = async (chosen: object, serverId: string | null = FAKE_GUILD.id) =>
     (await getApp()).inject({
       ...{ method: "PUT", url: "/api/campaigns/discord", headers: asUser(organizer) },
@@ -508,7 +583,7 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
       {
         after: {
           ...{ discordServer: FAKE_GUILD.name, discordSponsorRole: "Sponsor" },
-          ...{ discordOrganizerRole: "Organizer", discordOrganizerFrom: "Team" },
+          discordRolePairs: "Team: Organizer",
         },
       },
     ]);
@@ -532,6 +607,16 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     await save(OFF);
     await keepDiscordCommand();
     expect(fake.commands).toEqual([]);
+  });
+
+  it("takes the new name and color of a role that changed in Discord", async () => {
+    await save(roles());
+    Object.assign(fake.roles[0] ?? {}, { name: "Companies", color: 0x00ff7f });
+    await keepDiscordCommand();
+    const { rows } = await pool.query(
+      "SELECT role_name, role_color FROM discord_role_pairs WHERE hackos_role_id IS NULL",
+    );
+    expect(rows).toEqual([{ role_name: "Companies", role_color: "#00ff7f" }]);
   });
 
   it.each([
@@ -565,9 +650,11 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
       ["Helper", "powerful"],
       ["Admin", "administrator"],
     ]);
-    expect(roleOptions.organizerFrom).toContainEqual({ id: team, name: "Team" });
-    const { statusCode } = await save({ ...roles(), organizerRoleId: "400000000000000004" });
-    expect(statusCode).toBe(200);
+    expect(roleOptions.hackosRoles).toContainEqual({ id: team, name: "Team" });
+    for (const discordRoleId of ["400000000000000004", "200000000000000009"]) {
+      const pairs = [{ hackosRoleId: team, discordRoleId }];
+      expect((await save({ ...roles(), pairs })).statusCode).toBe(200);
+    }
   });
 
   it("refuses what cannot work", async () => {
@@ -577,11 +664,10 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
       { sponsorRoleId: "400000000000000004" },
       { sponsorRoleId: "400000000000000006" },
       { sponsorRoleId: FAKE_GUILD.id },
-      { sponsorRoleId: ORGANIZER },
-      { organizerRoleId: "200000000000000009" },
-      { organizerFrom: [] },
-      { organizerFrom: [999999] },
-      { organizerRoleId: null },
+      { sponsorRoleId: "200000000000000009" },
+      { pairs: [{ hackosRoleId: team, discordRoleId: "400000000000000006" }] },
+      { pairs: [{ hackosRoleId: 999999, discordRoleId: ORGANIZER }] },
+      { pairs: [...roles().pairs, { hackosRoleId: team, discordRoleId: OTHER }] },
     ];
     for (const change of refused) {
       expect(codeOf(await save({ ...roles(), ...change }))).toBe("discord_roles_refused");

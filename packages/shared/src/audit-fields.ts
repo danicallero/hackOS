@@ -277,6 +277,8 @@ export const AUDIT_FIELDS = {
   discordSponsorRole: "text",
   discordOrganizerRole: "text",
   discordOrganizerFrom: "text",
+  discordRolePairs: "text",
+  discordRole: "text",
   presenceAutoEntryAt: "date",
   presenceCertaintyWindowMinutes: "minutes",
   judgingStartsAt: "date",

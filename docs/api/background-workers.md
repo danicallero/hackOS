@@ -60,7 +60,8 @@ schedule. Those that act on an event do nothing while its edition is closed.
 | `live-activities` | 20 s | Starts, updates and ends Live Activities. A queue or schedule change runs it earlier ([latency](../features/live-activities.md)) |
 | `applications-expirer` | 60 s | Expires places without confirmation and sends their reminders (H15), resumes account removals left halfway by a duplicate, and deletes old Wallet tokens (#369) and [idempotency keys](./idempotency-matrix.md#retention) (#994) |
 | `presence-event-end-closer` | 60 s | After the event, records the exit of whoever is still inside and finishes the account removals that waited for it (H24, H54). An automatic exit outside the certainty window adds no hours |
-| `discord-roles` | 60 s | Gives and takes the [roles in Discord](../features/campaigns/discord.md#roles-for-sponsors-and-organizers-h43) of the current edition (H43). Every hour it also puts the command `/role` in the server again |
+| `discord-answers` | When somebody uses `/role`, or links their account after it | Gives their [roles in Discord](../features/campaigns/discord.md#roles-for-sponsors-and-the-team-h43) and finishes the answer of the bot (H43). Three tries |
+| `discord-roles` | 60 s | Gives and takes the [roles in Discord](../features/campaigns/discord.md#roles-for-sponsors-and-the-team-h43) of the current edition (H43). Every hour it also puts the command `/role` in the server again and reads the names of the roles |
 | `lifecycle-reminders` | 10 min | Up to three emails, five days apart, to people who did not verify their account or did not finish an application (H1, H12) |
 | `rsvp-reminders` | 10 min | One message per person with the RSVPs that close within 24 hours |
 | `expired-sessions-purger` | 24 h | Deletes sessions that expired over 7 days ago, and with them their push tokens |

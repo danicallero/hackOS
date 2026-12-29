@@ -266,9 +266,16 @@
     }
   },
   "discord": {
-    "roleCommand": "Consigue tu rol de sponsor u organizador",
+    "roleCommand": "Consigue tu rol del evento",
     "roleAnswer": "Entra en hackOS y vincula tu cuenta de Discord para conseguir tu rol.",
     "openHackos": "Abrir hackOS",
-    "rolesClosed": "Este evento no está dando roles ahora mismo."
+    "rolesClosed": "Este evento no está dando roles ahora mismo.",
+    "roleGiven_one": "¡Listo! Ya tienes el rol {{roles}}.",
+    "roleGiven_other": "¡Listo! Ya tienes los roles {{roles}}.",
+    "rolePending_one": "Discord todavía no nos deja darte el rol {{roles}}. Seguimos intentándolo.",
+    "rolePending_other": "Discord todavía no nos deja darte los roles {{roles}}. Seguimos intentándolo.",
+    "roleNothing": "Tu cuenta ya está vinculada, pero aún no te corresponde ningún rol. Pide al equipo que te añada en hackOS y te llegará solo.",
+    "roleNews_one": "🎉 {{person}} ya tiene el rol {{roles}}",
+    "roleNews_other": "🎉 {{person}} ya tiene los roles {{roles}}"
   }
 }

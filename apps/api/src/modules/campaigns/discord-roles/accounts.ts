@@ -9,7 +9,8 @@ import { isSyntheticOperator } from "../../../lib/fixture-subject-scope.js";
 import { ConflictError } from "../../../runtime/errors.js";
 import { socialUnavailable } from "../social/channels.js";
 import { SocialProviderError } from "../social/provider.js";
-import { isEditionOpen, readGivenRoles, settleAccount, wantedOf } from "./given.js";
+import { answerAgain, readAsked } from "./answers.js";
+import { isEditionOpen, readHeldRoles, settleAccount } from "./given.js";
 import { authorizeUrl, type DiscordIdentity, identify } from "./oauth.js";
 import { givesRoles, readDiscordSettings } from "./settings.js";
 
@@ -27,6 +28,14 @@ async function readAccount(userId: number): Promise<DiscordIdentity | null> {
   return rows[0] ?? null;
 }
 
+export async function isLinked(discordUserId: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    "SELECT 1 FROM discord_accounts WHERE discord_user_id = $1",
+    [discordUserId],
+  );
+  return rowCount === 1;
+}
+
 export async function getDiscordAccount(userId: number): Promise<DiscordAccountStatus> {
   const [isLinkable, isOpen, account, settings] = await Promise.all([
     canLink(userId),
@@ -34,16 +43,22 @@ export async function getDiscordAccount(userId: number): Promise<DiscordAccountS
     readAccount(userId),
     readDiscordSettings(pool),
   ]);
-  const rows = account ? await readGivenRoles(pool, account.id) : [];
+  const [rows, asked] = account
+    ? await Promise.all([readHeldRoles(pool, account.id), readAsked(account.id)])
+    : [[], null];
+  const { guildId } = settings;
   return {
     isAvailable: isLinkable && isOpen && givesRoles(settings.roles),
     canLink: isLinkable,
     username: account?.username ?? null,
     profileUrl: account && `${DISCORD_PROFILE_URL}${account.id}`,
+    serverUrl:
+      guildId &&
+      ["https://discord.com/channels", guildId, asked?.channelId].filter(Boolean).join("/"),
     roles: rows
-      .filter((row) => wantedOf(row, settings))
-      .map(({ kind, isConfirmed, isOutside }) => ({
-        kind,
+      .filter(({ isWanted }) => isWanted)
+      .map(({ roleId, name, color, isConfirmed, isOutside }) => ({
+        ...{ id: roleId, name, color },
         status: isConfirmed ? "given" : isOutside ? "outside" : "pending",
       })),
   };
@@ -122,7 +137,9 @@ export async function linkDiscordAccount(
   const previous = await withTransaction((client) => writeAccount(client, userId, identity));
   if (previous) await settleAccount(previous);
   await settleAccount(identity.id);
-  return getDiscordAccount(userId);
+  const status = await getDiscordAccount(userId);
+  await answerAgain(identity.id);
+  return status;
 }
 
 export async function checkDiscordRoles(userId: number): Promise<DiscordAccountStatus> {

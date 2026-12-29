@@ -10,6 +10,8 @@ import { socialUnavailable } from "../social/channels.js";
 import { createDiscordApi } from "../social/discord-api.js";
 import { discordBot } from "../social/index.js";
 import { SocialProviderError } from "../social/provider.js";
+import { isLinked } from "./accounts.js";
+import { answerAgain, rememberAsked } from "./answers.js";
 import {
   COMMAND,
   discordPageUrl,
@@ -60,10 +62,17 @@ const ONLY_FOR_WHO_ASKED = 1 << 6;
 
 const interaction = z.object({
   type: z.number(),
+  application_id: z.string().optional(),
+  token: z.string().optional(),
   guild_id: z.string().optional(),
+  channel_id: z.string().optional(),
+  member: z.object({ user: z.object({ id: z.string() }) }).optional(),
   locale: z.string().default("en"),
   data: z.object({ name: z.string().optional() }).optional(),
 });
+
+/** Discord says that the bot is thinking until the worker finishes the answer. */
+const FINISHED_LATER = { type: 5, data: { flags: ONLY_FOR_WHO_ASKED } };
 
 const answer = (content: string, components: object[] = []) => ({
   type: 4,
@@ -78,6 +87,15 @@ async function answerTo(received: z.infer<typeof interaction>): Promise<object> 
   const isOurs = received.type === USED_COMMAND && received.data?.name === COMMAND;
   if (!isOurs || !guildId || guildId !== received.guild_id || !givesRoles(roles)) {
     return answer(say("rolesClosed"));
+  }
+  const discordUserId = received.member?.user.id;
+  const { application_id: applicationId, token, channel_id: channelId = null } = received;
+  if (discordUserId && applicationId && token) {
+    await rememberAsked(discordUserId, { applicationId, token, channelId, language });
+    if (await isLinked(discordUserId)) {
+      await answerAgain(discordUserId);
+      return FINISHED_LATER;
+    }
   }
   const link = { type: 2, style: 5, label: say("openHackos"), url: discordPageUrl() };
   return answer(say("roleAnswer"), [{ type: 1, components: [link] }]);
@@ -97,7 +115,7 @@ export async function registerDiscordInteractions(app: FastifyInstance): Promise
         schema: {
           summary: "Discord interactions",
           description:
-            "Discord says that somebody used the command of the bot. The Ed25519 signature over the raw body is the only credential: 401 when it is not valid or is more than 5 minutes old, 413 over 64 KB, and 503 without `DISCORD_BOT_TOKEN` or when Discord does not give its key. The answer, which only that person sees, has a link to `/discord-role`: it is the same for everybody, so it proves nothing about who opens it. Stores nothing (H43, #1420).",
+            "Discord says that somebody used the command of the bot. The Ed25519 signature over the raw body is the only credential: 401 when it is not valid or is more than 5 minutes old, 413 over 64 KB, and 503 without `DISCORD_BOT_TOKEN` or when Discord does not give its key. Only that person sees the answer. With a linked account hackOS checks their roles and finishes it in a moment. Otherwise it has a link to `/discord-role`, which is the same for everybody, so it proves nothing about who opens it, and the answer changes when they link their account in the next 15 minutes. The channel is told about a role that is new. The token of the answer is kept for those 15 minutes (H43, #1420).",
         },
       },
       async (req) => {
