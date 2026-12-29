@@ -1,3 +1,4 @@
+import { now } from "./clock";
 import { expect, test } from "./fixtures";
 import { emitRealtime, stubRealtimeStream } from "./realtime-stub";
 
@@ -94,7 +95,7 @@ test("propagates an external judging transition without a page reload", async ({
         topic: "queue",
         type: "queue.entry.status_changed",
         id: "fixture-transition",
-        at: new Date().toISOString(),
+        at: new Date(now()).toISOString(),
         data: { entryId: 501 },
       }),
     )

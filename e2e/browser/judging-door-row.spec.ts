@@ -1,3 +1,4 @@
+import { now } from "./clock";
 import { expect, shellUser, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
@@ -9,8 +10,7 @@ const team = (id: number, minutesAtDoor: number | null) => ({
   position: id,
   status: minutesAtDoor === null ? "waiting" : "called",
   assigned_room_id: 7,
-  called_at:
-    minutesAtDoor === null ? null : new Date(Date.now() - minutesAtDoor * 60_000).toISOString(),
+  called_at: minutesAtDoor === null ? null : new Date(now() - minutesAtDoor * 60_000).toISOString(),
 });
 
 // H29, H36, #1884

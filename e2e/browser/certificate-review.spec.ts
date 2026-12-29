@@ -1,5 +1,6 @@
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
+import { now } from "./clock";
 import { expect, shellUser, test } from "./fixtures";
 
 // #1083
@@ -106,7 +107,7 @@ test("reviews the full timeline and awards certified hours without changing meas
           certifiedHours: 27.5,
           reason: "Reviewed dinner and midnight workshop",
           approvedBy: 1,
-          approvedAt: new Date().toISOString(),
+          approvedAt: new Date(now()).toISOString(),
         },
       };
       body = eligibility;

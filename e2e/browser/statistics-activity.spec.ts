@@ -1,4 +1,5 @@
 import { EVENTS } from "../../packages/shared/src/events";
+import { now } from "./clock";
 import { expect, test } from "./fixtures";
 import { emitRealtime, stubRealtimeStream } from "./realtime-stub";
 import { shirtSizeResults, stubStatistics } from "./statistics-stub";
@@ -65,7 +66,7 @@ test("application charts stay in Before while During shows live meal coverage", 
           topic: "logistics",
           type: EVENTS.LOGISTICS_ACTIVITY_SCAN,
           id: "1",
-          at: new Date().toISOString(),
+          at: new Date(now()).toISOString(),
           data: {},
         }),
       )

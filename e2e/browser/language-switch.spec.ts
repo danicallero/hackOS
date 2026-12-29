@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
+import { newContext } from "./clock";
 import { expect, shellUser, test } from "./fixtures";
 
 const activity = {
@@ -111,7 +112,7 @@ test("a language picked in the sidebar reaches the schedule and stays with the a
   await page.reload();
   await expectEnglish(page);
 
-  const elsewhere = await browser.newContext({ locale: "es-ES" });
+  const elsewhere = await newContext(browser, { locale: "es-ES" });
   await serve(elsewhere, account);
   const other = await elsewhere.newPage();
   await other.goto("/schedule");
