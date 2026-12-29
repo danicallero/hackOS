@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { createDiscordApi, type DiscordSettings, discordAnswers } from "./discord-api.js";
@@ -101,7 +102,7 @@ async function keepConnected(
     if (ending.wasStable) failures = 0;
     const backoff = Math.min(timing.maxBackoffMs, timing.backoffMs * 2 ** failures);
     failures += 1;
-    const delay = Math.max(ending.waitMs ?? 0, backoff * (0.5 + Math.random() / 2));
+    const delay = Math.max(ending.waitMs ?? 0, randomInt(backoff / 2, backoff));
     console.warn(`[discord] ${ending.cause}, connecting again in ${Math.ceil(delay / 1000)} s`);
     await sleep(delay, undefined, { signal });
   }
@@ -185,7 +186,7 @@ function hold(
 
     const greet = (intervalMs: number) => {
       clearTimeout(timer);
-      timer = setTimeout(() => beat(intervalMs), intervalMs * Math.random());
+      timer = setTimeout(() => beat(intervalMs), randomInt(Math.ceil(intervalMs)));
       if (session) return send(OP.resume, { token, session_id: session.id, seq: sequence });
       send(OP.identify, {
         token,

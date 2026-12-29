@@ -133,13 +133,12 @@ it("does not try again with a token that Discord refuses", async () => {
 });
 
 it("waits longer after each failure, up to a limit", async () => {
-  vi.spyOn(Math, "random").mockReturnValue(1);
   fake.closeNext = Array(5).fill(4000);
   start({ backoffMs: 50, maxBackoffMs: 200 });
   await isOnline();
   const waits = fake.asked.slice(1).map((at, index) => at - (fake.asked[index] ?? 0));
   expect(waits).toHaveLength(5);
-  for (const [index, atLeast] of [50, 100, 200, 200, 200].entries()) {
+  for (const [index, atLeast] of [25, 50, 100, 100, 100].entries()) {
     expect(waits[index]).toBeGreaterThanOrEqual(atLeast - 5);
   }
   expect(waits.at(-1)).toBeLessThan(400);
