@@ -33,6 +33,8 @@ pnpm test:ui:browser button-states.spec.ts --project=chromium
   pass. For a time relative to today use `now()`, and for a second browser `newContext()`, both from that
   file. `pnpm check:patterns` rejects the real time. The server of Next.js does keep the real one.
   The web tests of Vitest start then too (`apps/web/test/clock.ts`).
+- **Wait for motion with `motionEnds`** (`e2e/browser/fixtures.ts`), never with `animation.finished`: a
+  render that cancels the animation rejects it and the test fails now and then.
 - **Wait for what you see, never for a time.** Before opening something else, wait until the menu closes and
   returns the focus: it can close what opens next.
 - **To measure positions**, wait for the content and for `document.fonts.ready`, and ask for reduced

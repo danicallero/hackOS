@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, motionEnds, test } from "./fixtures";
 import { openSponsorTalks } from "./sponsor-talks-stub";
 
 const companies = Array.from({ length: 8 }, (_, i) => ({
@@ -148,8 +148,8 @@ for (const width of [390, 1280]) {
       await expect(list).toBeVisible();
       // Taken now, since hydration can replace the field.
       const trigger = await field.elementHandle();
-      measured[view] = await list.evaluate(async (node, control) => {
-        await Promise.all(control!.getAnimations().map((animation) => animation.finished));
+      await motionEnds(trigger!);
+      measured[view] = await list.evaluate((node, control) => {
         const box = node.getBoundingClientRect();
         const anchor = control!.getBoundingClientRect();
         const caret = control!.querySelector("svg")!.getBoundingClientRect();

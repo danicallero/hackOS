@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, motionEnds, shellUser, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
 const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 64 64"><rect width="64" height="64" fill="#7c9cb5"/><path d="M8 64c0-15 10-22 24-22s24 7 24 22z" fill="#334155"/><circle cx="32" cy="26" r="13" fill="#e8b591"/></svg>`;
@@ -32,10 +32,7 @@ test("a judge enlarges a member's photo with the pointer or the keyboard (H36)",
   const { trigger, large } = await openJudging(page);
   await expect(page.getByRole("button", { name: /^Enlarge photo of Grace/ })).toHaveCount(0);
   // The panel slides in as it opens; measured before that ends, the photo seems to move.
-  await trigger.evaluate((node) => {
-    const entrance = node.closest("[data-enter]")?.getAnimations() ?? [];
-    return Promise.all(entrance.map((animation) => animation.finished));
-  });
+  await motionEnds(page);
   const place = await trigger.boundingBox();
   await trigger.hover();
   await expect(large).toBeVisible();
