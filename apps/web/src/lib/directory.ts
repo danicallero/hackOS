@@ -4,13 +4,23 @@ import type { MessageKey } from "./i18n";
 
 /** #934, #935, docs/features/public-profile.md. */
 
-export const SOCIAL_KINDS = ["linkedin", "github", "x", "instagram", "website", "other"] as const;
+export const SOCIAL_KINDS = [
+  "linkedin",
+  "github",
+  "discord",
+  "x",
+  "instagram",
+  "website",
+  "other",
+] as const;
 export type SocialKind = (typeof SOCIAL_KINDS)[number];
 export const SOCIALS_MAX = 6;
 
 export interface SocialLink {
   kind: SocialKind;
   url: string;
+  /** Shown instead of an address that says nothing, as Discord's. */
+  name?: string;
 }
 
 export interface DirectoryEntry {
@@ -60,6 +70,7 @@ export function personCompanies(entry: Pick<DirectoryEntry, "enterprises">) {
 export const SOCIAL_LABEL: Record<SocialKind, MessageKey> = {
   linkedin: "socialLinkedin",
   github: "socialGithub",
+  discord: "socialDiscord",
   x: "socialX",
   instagram: "socialInstagram",
   website: "socialWebsite",

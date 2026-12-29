@@ -13,6 +13,7 @@ test("fills in the profile one page at a time and shares it only at the end", as
     showPhoto: false,
     showProject: true,
     showGithub: true,
+    showDiscord: false,
     socials: [],
     headline: null,
     bio: null,

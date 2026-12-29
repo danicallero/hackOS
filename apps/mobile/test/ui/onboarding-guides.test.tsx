@@ -98,6 +98,8 @@ function answer(path: string, init?: { method?: string; body?: string }) {
     case "/api/me/mentor-profile":
       if (body) mentorPublished = body.published;
       return { eligible: true, published: mentorPublished };
+    case "/api/me/discord":
+      return { canLink: false, username: null };
     case "/api/me/github":
       return { configured: false, login: null };
     default:
@@ -127,6 +129,7 @@ beforeEach(() => {
     showPhoto: false,
     showProject: true,
     showGithub: true,
+    showDiscord: false,
     headline: null,
     locationNote: "Row 4",
     bio: null,

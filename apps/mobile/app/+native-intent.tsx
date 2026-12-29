@@ -7,9 +7,9 @@ import { liveActivityRedirectPath } from "@/lib/live-activities/model";
  */
 const SCREENLESS_LINKS: [RegExp, string][] = [
   [/^(?:hackos:)?\/*project\/?(?:[?#].*)?$/i, "/queue"],
-  // The GitHub link return (H18): the in-app browser session consumes it on iOS;
+  // The return of a GitHub (H18) or Discord (H43) link: the in-app browser session consumes it on iOS;
   // elsewhere it must not land on an unknown route.
-  [/^(?:hackos:)?\/*github-callback\/?(?:[?#].*)?$/i, "/queue"],
+  [/^(?:hackos:)?\/*(?:github|discord)-callback\/?(?:[?#].*)?$/i, "/queue"],
 ];
 
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {

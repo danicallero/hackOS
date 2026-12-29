@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { DiscordReturn } from "@hackos/shared/discord-link";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { z } from "zod";
 import { config } from "../../../config.js";
@@ -32,8 +33,8 @@ function signature(payload: string): Buffer {
   return createHmac("sha256", key).update(payload).digest();
 }
 
-export function signState(userId: number, now = Date.now()): string {
-  const state = JSON.stringify({ userId, expiresAt: now + VALID_MS });
+export function signState(userId: number, now = Date.now(), returnTo?: DiscordReturn): string {
+  const state = JSON.stringify({ userId, expiresAt: now + VALID_MS, returnTo });
   const payload = Buffer.from(state).toString("base64url");
   return `${payload}.${signature(payload).toString("base64url")}`;
 }
@@ -60,11 +61,11 @@ async function readClient(): Promise<{ client_id: string; client_secret: string 
   return { client_id: id, client_secret: secret };
 }
 
-export async function authorizeUrl(userId: number): Promise<string> {
+export async function authorizeUrl(userId: number, returnTo?: DiscordReturn): Promise<string> {
   const { client_id } = await readClient();
   const query = new URLSearchParams({
     ...{ client_id, response_type: "code", scope: "identify" },
-    ...{ redirect_uri: discordPageUrl(), state: signState(userId) },
+    ...{ redirect_uri: discordPageUrl(), state: signState(userId, Date.now(), returnTo) },
   });
   return `${AUTHORIZE_URL}?${query}`;
 }

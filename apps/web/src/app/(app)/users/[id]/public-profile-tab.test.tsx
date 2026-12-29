@@ -62,6 +62,7 @@ function profile(): PublicProfile {
     showSurname: false,
     showPhoto: false,
     showProject: true,
+    showDiscord: false,
     headline: "Stored headline",
     bio: "Stored bio",
     locationNote: null,

@@ -7,7 +7,14 @@ import { editionHeaders } from "./edition";
 import { API_URL } from "./env";
 import type { MessageKey } from "./i18n";
 
-export type SocialKind = "linkedin" | "github" | "x" | "instagram" | "website" | "other";
+export type SocialKind =
+  | "linkedin"
+  | "github"
+  | "discord"
+  | "x"
+  | "instagram"
+  | "website"
+  | "other";
 
 /** One opted-in person, exactly as `GET /api/directory/:userId` returns it (#934, #935). */
 export interface DirectoryEntry {
@@ -19,7 +26,8 @@ export interface DirectoryEntry {
   locationNote: string | null;
   /** Highest visible role of the person (H8). */
   roleName?: string | null;
-  socials: { kind: SocialKind; url: string }[];
+  /** `name` stands for an address that says nothing, as Discord's. */
+  socials: { kind: SocialKind; url: string; name?: string }[];
   cvUrl: string | null;
   /** `challengeIds` is absent from older servers. */
   projects: { kind: "project"; id: number; name: string; challengeIds?: number[] }[];
@@ -126,20 +134,20 @@ export function filterDiaryEntries(
   );
 }
 
-const SOCIAL_NAMES: Partial<Record<SocialKind, string>> = {
+export const SOCIAL_NAMES = {
   linkedin: "LinkedIn",
   github: "GitHub",
+  discord: "Discord",
   x: "X",
   instagram: "Instagram",
-};
+} as const satisfies Partial<Record<SocialKind, string>>;
 
 /** Brand names stay untranslated; a generic link shows its host. */
 export function socialLabel(
   link: { kind: SocialKind; url: string },
   t: (key: MessageKey) => string,
 ): string {
-  const brand = SOCIAL_NAMES[link.kind];
-  if (brand) return brand;
+  if (link.kind in SOCIAL_NAMES) return SOCIAL_NAMES[link.kind as keyof typeof SOCIAL_NAMES];
   if (link.kind === "website") return t("directoryWebsite");
   // The row shows the full link below, so the label is just the site.
   return displayUrl(link.url).split("/")[0] ?? link.url;

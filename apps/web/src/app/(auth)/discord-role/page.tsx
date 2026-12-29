@@ -1,6 +1,8 @@
 "use client";
 
 import type { DiscordAccountStatus } from "@hackos/shared/campaigns";
+import { discordReturnOf } from "@hackos/shared/discord-link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { Celebration } from "@/components/common/celebration";
@@ -10,6 +12,7 @@ import { RoleDot } from "@/components/common/role-dot";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Hint } from "@/components/ui/hint";
 import { LinkButton } from "@/components/ui/link-button";
+import { discordReturnPath, openDiscordLink } from "@/lib/account-link";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -61,6 +64,7 @@ const hasEveryRole = ({ roles }: DiscordAccountStatus) =>
 
 function MyRoles() {
   const { t } = useLocale();
+  const router = useRouter();
   const [account, setAccount] = useState<DiscordAccountStatus>();
   const [error, setError] = useState<{ message: string; cause?: unknown }>();
   const [pending, setPending] = useState(false);
@@ -76,7 +80,20 @@ function MyRoles() {
   const load = useCallback(async () => {
     setPending(true);
     setError(undefined);
+    const returnTo = discordReturnOf(new URLSearchParams(window.location.search).get("state"));
     const answer = takeAnswer();
+    // The app takes its own answers before this page opens (proxy.ts).
+    if (answer && returnTo && returnTo !== "app") {
+      const result =
+        answer === "cancelled"
+          ? answer
+          : await api.post(API, answer).then(
+              () => "linked" as const,
+              () => "failed" as const,
+            );
+      router.replace(discordReturnPath(returnTo, result));
+      return;
+    }
     if (answer === "cancelled") setError({ message: t("discordRoleCancelled") });
     let isLinked = false;
     try {
@@ -96,7 +113,7 @@ function MyRoles() {
       fail(failure, "couldNotGetDiscordRole");
     }
     setPending(false);
-  }, [t, fail]);
+  }, [t, fail, router]);
 
   useEffect(() => {
     if (hasStarted.current) return;
@@ -108,8 +125,7 @@ function MyRoles() {
     setPending(true);
     setError(undefined);
     try {
-      const { url } = await api.post<{ url: string }>(`${API}/connect`);
-      window.location.assign(url);
+      await openDiscordLink();
     } catch (failure) {
       fail(failure, "couldNotLinkDiscord");
       setPending(false);
@@ -147,7 +163,7 @@ function MyRoles() {
           retrying={pending}
         />
       )}
-      {isClosed && <Hint>{t("apiError_discord_roles_closed")}</Hint>}
+      {isClosed && <Hint>{t("discordRolesClosed")}</Hint>}
       {account && username && <RoleList {...account} />}
       {isAvailable && !username && <Hint>{t("discordRoleConnectDesc")}</Hint>}
       <div className="space-y-2">

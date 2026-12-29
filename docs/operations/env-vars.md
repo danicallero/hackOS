@@ -197,7 +197,7 @@ API and worker receive them, except the first and the last. Everything here is o
 | `ZERNIO_PROFILE_ID` | empty | Profile of this environment. In Zernio it must be named exactly like `WEB_DOMAIN`, or hackOS refuses to publish, so the values of production do nothing in staging ([provider](../features/campaigns/social-provider.md)) |
 | `ZERNIO_WEBHOOK_SECRET` | empty | Secret. Needs the two above |
 | `DISCORD_BOT_TOKEN` | empty | Secret. The bot of this environment. With it the worker keeps the bot online. Without it, campaigns do not offer Discord ([setup](../features/campaigns/discord.md)) |
-| `DISCORD_CLIENT_SECRET` | empty | Secret, of the same application. Without it, sponsors and organizers get no roles (H43) |
+| `DISCORD_CLIENT_SECRET` | empty | Secret, of the same application. Without it, nobody can link a Discord account, for the roles or for the public profile (H43) |
 | `RENDER_TIMEOUT_SECONDS` | `300` | Longest render, from 1 to 3600. Only for `render` |
 
 `ZERNIO_API_URL` and `DISCORD_API_URL` point to a fake provider in development. Compose does not pass

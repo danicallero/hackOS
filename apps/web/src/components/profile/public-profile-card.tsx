@@ -16,7 +16,6 @@ import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
   BIO_MAX,
-  type GithubAccountStatus,
   ProfileTextFields,
   ProfileVisibilityFields,
   type PublicProfile,
@@ -27,14 +26,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Hint } from "@/components/ui/hint";
+import { useLinkedAccounts } from "@/hooks/use-linked-accounts";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
-import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
-import { openGithubLink } from "@/lib/github-link";
 import { useLocale } from "@/lib/i18n";
 import { attendsAsParticipant } from "@/lib/onboarding";
 import { useSessionContext } from "@/lib/session";
@@ -121,15 +119,18 @@ export function PublicProfileCard({
   const settings = edits ?? stored;
   const dirty = Boolean(stored && settings && !sameSettings(settings, stored, helperPublished));
   const fieldsOpen = Boolean(settings?.directoryVisible || helperPublished);
-  const githubStatus = useServerResource<GithubAccountStatus>(
-    ["me-github"],
-    (signal) => api.get<GithubAccountStatus>("/api/me/github", { signal }),
-    { enabled: fieldsOpen },
-  );
-  // Linking GitHub leaves the page: edits wait in this tab's storage for the return.
-  const [linking, setLinking] = useState(false);
-  const draftKey = me ? `github-link:profile:${me.id}` : null;
-  useUnsavedChangesGuard(dirty && !linking);
+  // Linking an account leaves the page: edits wait in this tab's storage for the return.
+  const draftKey = me ? `account-link:profile:${me.id}` : null;
+  const { accounts, isLeaving } = useLinkedAccounts({
+    enabled: fieldsOpen,
+    returnTo: "public-profile",
+    onLeave: () => {
+      if (!draftKey) return undefined;
+      sessionStorage.setItem(draftKey, JSON.stringify({ edits }));
+      return () => sessionStorage.removeItem(draftKey);
+    },
+  });
+  useUnsavedChangesGuard(dirty && !isLeaving);
 
   useEffect(() => {
     if (!draftKey) return;
@@ -138,13 +139,6 @@ export function PublicProfileCard({
     sessionStorage.removeItem(draftKey);
     setEdits((JSON.parse(draft) as { edits: Settings | null }).edits);
   }, [draftKey]);
-
-  // Back from GitHub can restore this page from the browser's cache, still "leaving".
-  useEffect(() => {
-    const restore = (event: PageTransitionEvent) => event.persisted && setLinking(false);
-    window.addEventListener("pageshow", restore);
-    return () => window.removeEventListener("pageshow", restore);
-  }, []);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -232,19 +226,6 @@ export function PublicProfileCard({
     }
   }
 
-  async function linkGithub() {
-    if (!draftKey) return;
-    setLinking(true);
-    sessionStorage.setItem(draftKey, JSON.stringify({ edits }));
-    try {
-      await openGithubLink("public-profile");
-    } catch (err) {
-      sessionStorage.removeItem(draftKey);
-      setLinking(false);
-      toast.error(apiErrorText(err, t, t("githubLinkFailed")), { compactTitle: "GitHub" });
-    }
-  }
-
   return (
     <form noValidate id={formId} className="@container min-w-0" onSubmit={onSubmit}>
       <div className="space-y-(--space-within-section)">
@@ -295,11 +276,7 @@ export function PublicProfileCard({
                 participant={participant}
                 settings={settings}
                 onChange={update}
-                github={{
-                  status: githubStatus.data ?? null,
-                  linking,
-                  onLink: () => void linkGithub(),
-                }}
+                accounts={accounts}
                 className="grid items-start gap-4 @xl:grid-cols-2"
               />
               {/* H56: only applicants' CVs reach sponsors. */}
