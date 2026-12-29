@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 /** Read in the page: on a slow machine the celebration can end before another call arrives. */
 async function elapsedAfter(page: Page, click: () => Promise<void>) {

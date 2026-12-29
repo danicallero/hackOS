@@ -1,3 +1,4 @@
+import { now } from "./clock";
 import { expect, shellUser, test } from "./fixtures";
 
 const svg = (width: number, height: number) =>
@@ -39,8 +40,8 @@ for (const width of [1440, 390]) {
           json: {
             name: "Test event",
             timezone: "Europe/Madrid",
-            hackingStartsAt: new Date(Date.now() + 66 * 86_400_000 + 1_586_000).toISOString(),
-            hackingEndsAt: new Date(Date.now() + 68 * 86_400_000).toISOString(),
+            hackingStartsAt: new Date(now() + 66 * 86_400_000 + 1_586_000).toISOString(),
+            hackingEndsAt: new Date(now() + 68 * 86_400_000).toISOString(),
             showStartCountdown: true,
             judgingStartsAt: null,
             judgingEndsAt: null,

@@ -1,6 +1,7 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { UI_TEST_IDS } from "../../packages/shared/src/ui-test-ids";
+import { pinClock, restartClock } from "./clock";
 
 /** H1-H5 */
 export class SignInPage {
@@ -58,6 +59,11 @@ type UiFixtures = {
 };
 
 export const test = base.extend<UiFixtures>({
+  context: async ({ context }, use) => {
+    restartClock();
+    await pinClock(context);
+    await use(context);
+  },
   page: async ({ page }, use) => {
     // An attendee who finished onboarding; scenarios override this route, catch-alls call route.fallback().
     await page.route("**/api/me/public-profile", (route) =>

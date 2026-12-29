@@ -1,4 +1,5 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
+import { now } from "./clock";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
@@ -15,7 +16,7 @@ test("review modal honours the standard view, view all and personal choices", as
     capabilities: [CAPABILITIES.APPLICATIONS_MANAGE, CAPABILITIES.APPLICATIONS_REVIEW],
   };
   const label = (text: string) => ({ en: text, es: text, gl: text });
-  const birthYear = new Date().getFullYear() - 22;
+  const birthYear = new Date(now()).getFullYear() - 22;
   const application = {
     id: 1,
     name: "Participant form",

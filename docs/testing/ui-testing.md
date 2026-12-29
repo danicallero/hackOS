@@ -29,6 +29,9 @@ pnpm test:ui:browser button-states.spec.ts --project=chromium
 - A test that answers `**/api/**` has to keep `/api/realtime/stream` open and leave
   `/api/me/public-profile` to the fixture (`route.fallback()`). Otherwise the page reconnects all the time,
   or opens the onboarding.
+- **Every test starts at the same time**, in December 2026 (`e2e/browser/clock.ts`), so its dates never
+  pass. For a time relative to today use `now()`, and for a second browser `newContext()`, both from that
+  file. `pnpm check:patterns` rejects the real time. The server of Next.js does keep the real one.
 - **Wait for what you see, never for a time.** Before opening something else, wait until the menu closes and
   returns the focus: it can close what opens next.
 - **To measure positions**, wait for the content and for `document.fonts.ready`, and ask for reduced
