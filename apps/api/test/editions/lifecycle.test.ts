@@ -332,6 +332,8 @@ describe("edition lifecycle (H8, H53)", () => {
       hackingEndsAt: `${day}T19:00:00.000Z`,
       projectDraftsOpenAt: `${day}T09:30:00.000Z`,
       projectSubmissionsCloseAt: `${day}T18:00:00.000Z`,
+      helpersStartAt: `${day}T10:00:00.000Z`,
+      helpersEndAt: `${day}T17:00:00.000Z`,
       projectGalleryOpensAt: `${day}T19:30:00.000Z`,
       presenceAutoEntryAt: `${day}T08:30:00.000Z`,
       ...own,
@@ -410,6 +412,8 @@ describe("edition lifecycle (H8, H53)", () => {
       passBackFields: [],
       eventStartsAt: null,
       hackingStartsAt: null,
+      helpersStartAt: null,
+      helpersEndAt: null,
       showStartCountdown: false,
     });
     await call("PUT", "/api/event", second);

@@ -147,13 +147,12 @@ export async function chooseDiscordServer(
     list?.find((one) => one.id === id)?.name ?? id;
   const named = (choice: ServerChoice) => ({
     discordServer: nameOf(bot?.servers, choice.serverId),
-    discordRolePairs:
-      choice.roles.pairs
-        .map(({ hackosRoleId, discordRoleId }) => {
-          const from = roleOptions?.hackosRoles.find(({ id }) => id === hackosRoleId)?.name;
-          return `${from ?? hackosRoleId}: ${nameOf(roleOptions?.roles, discordRoleId)}`;
-        })
-        .join(", ") || null,
+    discordRolePairs: choice.roles.pairs.map(({ hackosRoleId, discordRoleId }) => ({
+      hackosRole:
+        roleOptions?.hackosRoles.find(({ id }) => id === hackosRoleId)?.name ??
+        String(hackosRoleId),
+      discordRole: nameOf(roleOptions?.roles, discordRoleId),
+    })),
   });
   await withTransaction(async (client) => {
     await lockEventSettings(client);

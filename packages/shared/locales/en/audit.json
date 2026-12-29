@@ -30,8 +30,8 @@
       "discord_sponsor_role_taken": "{person} lost the sponsor role in Discord",
       "discord_organizer_role_given": "{person} got the organizer role in Discord",
       "discord_organizer_role_taken": "{person} lost the organizer role in Discord",
-      "discord_role_given": "{person} got a role in Discord",
-      "discord_role_taken": "{person} lost a role in Discord"
+      "discord_role_given": "{person} got the role {value} in Discord",
+      "discord_role_taken": "{person} lost the role {value} in Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} took down content from the public profile of {person}",
@@ -104,9 +104,9 @@
       "updated": "{actor} edited the form {application}",
       "deleted": "{actor} deleted the form {application}",
       "decision_wave_activated": "{actor} opened batch {value} of decisions for {application}",
-      "decision_wave_completed": "{actor} finished a batch of decisions for {application}",
+      "decision_wave_completed": "{actor} finished batch {value} of decisions for {application}",
       "decision_wave_created": "{actor} created batch {value} of decisions for {application}",
-      "decision_wave_deleted": "{actor} deleted a batch of decisions for {application}"
+      "decision_wave_deleted": "{actor} deleted batch {value} of decisions for {application}"
     },
     "application_response": {
       "confirmed": "{actor} confirmed the place of {person} in {application}",
@@ -115,7 +115,7 @@
       "decided_rejected": "{actor} rejected the application of {person} for {application}, not sent yet",
       "decision_resent": "{actor} sent {person} the decision on {application} again",
       "decision_sent": "{actor} sent {person} the decision on {application}: {value}",
-      "decision_wave_moved": "{actor} moved the decision of {person} in {application} to another batch",
+      "decision_wave_moved": "{actor} moved the decision of {person} in {application} to batch {value}",
       "draft_deleted": "{actor} deleted the draft of {person} for {application}",
       "duplicate_merged": "{actor} merged two applications of {person} for {application}",
       "edited": "{actor} edited the answers of {person} in {application}",
@@ -713,7 +713,9 @@
   },
   "bare": {
     "user": {
-      "attendee_role_set": "{actor} changed the attendance role of {person}"
+      "attendee_role_set": "{actor} changed the attendance role of {person}",
+      "discord_role_given": "{person} got a role in Discord",
+      "discord_role_taken": "{person} lost a role in Discord"
     },
     "invite": {
       "create": "{actor} invited someone",
@@ -724,10 +726,13 @@
     },
     "application": {
       "decision_wave_activated": "{actor} opened a batch of decisions for {application}",
-      "decision_wave_created": "{actor} created a batch of decisions for {application}"
+      "decision_wave_created": "{actor} created a batch of decisions for {application}",
+      "decision_wave_completed": "{actor} finished a batch of decisions for {application}",
+      "decision_wave_deleted": "{actor} deleted a batch of decisions for {application}"
     },
     "application_response": {
-      "decision_sent": "{actor} sent {person} the decision on {application}"
+      "decision_sent": "{actor} sent {person} the decision on {application}",
+      "decision_wave_moved": "{actor} moved the decision of {person} in {application} to another batch"
     },
     "presence": {
       "manual_time_log": "{actor} logged an entry or exit of {person}",
@@ -833,7 +838,9 @@
     "change": "{field}, from {before} to {after}",
     "set": "{field}, {after}",
     "cleared": "{field}, was {before}",
-    "more": "{names} and {count} more"
+    "more": "{names} and {count} more",
+    "added": "added {names}",
+    "removed": "removed {names}"
   },
   "fields": {
     "name": "Name",
@@ -1007,8 +1014,6 @@
     "intervals": "Hours",
     "windows": "Hours",
     "eventAccessOnly": "Only with event access",
-    "open": "Open",
-    "configured": "With hours",
     "ownChallengesOnly": "Only their challenges",
     "names": "Names",
     "moved": "Records changed",
@@ -1055,6 +1060,8 @@
     "showStartCountdown": "Countdown to the start",
     "projectDraftsOpenAt": "Projects open",
     "projectSubmissionsCloseAt": "Submissions close",
+    "helpersStartAt": "Support team starts",
+    "helpersEndAt": "Support team ends",
     "projectDraftVisibility": "Who sees the drafts",
     "projectGalleryOpensAt": "Gallery opens",
     "projectGalleryAudience": "Who sees the gallery",

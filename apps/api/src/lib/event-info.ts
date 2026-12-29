@@ -39,6 +39,8 @@ export interface EventSettings {
   helpdesk_event_access_only: boolean;
   project_drafts_open_at: Date | null;
   project_submissions_close_at: Date | null;
+  helpers_start_at: Date | null;
+  helpers_end_at: Date | null;
   project_draft_visibility: "team_only" | "attendees" | "public";
   project_gallery_opens_at: Date | null;
   project_gallery_audience: "staff" | "attendees" | "public";

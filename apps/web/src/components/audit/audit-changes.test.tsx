@@ -21,6 +21,7 @@ const reader: AuditReader = {
   words: AUDIT_WORDS.es,
   names: {},
   date: (iso) => iso.slice(0, 10),
+  period: (startsAt, endsAt) => `${startsAt}/${endsAt}`,
   number: String,
   list: (items) => items.join(", "),
   capability: (key) => key,

@@ -267,15 +267,20 @@ export function SkeletonCardGrid({ className }: { className?: string }) {
 export function SkeletonIdentity({
   avatar = "size-16",
   lines = 3,
+  centered = false,
 }: {
   /** Pass the real avatar's size classes. */
   avatar?: string;
   lines?: 2 | 3;
+  /** The lines go under the avatar, as in a person's profile. */
+  centered?: boolean;
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className={cn("flex gap-3", centered ? "flex-col items-center" : "items-start")}>
       <Skeleton className={cn("shrink-0 rounded-full", avatar)} />
-      <div className="flex-1 space-y-2 pt-1">
+      <div
+        className={cn("space-y-2 pt-1", centered ? "flex w-full flex-col items-center" : "flex-1")}
+      >
         {lines === 3 && <Skeleton className="h-3 w-24" />}
         <Skeleton className="h-7 w-56 max-w-full" />
         <Skeleton className="h-4 w-40 max-w-full" />

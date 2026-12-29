@@ -1,5 +1,5 @@
 import { type AuditRef, auditAbout, auditThings } from "@hackos/shared/audit-about";
-import { auditShownChanges } from "@hackos/shared/audit-sentence";
+import { auditQuoted, auditShownChanges } from "@hackos/shared/audit-sentence";
 import type { AuditRow } from "./notifications";
 
 /** Consecutive entries that differ only in the person they are about. */
@@ -23,6 +23,7 @@ function groupKey(row: AuditRow): string {
     row.action,
     about,
     things,
+    auditQuoted(row),
     changes,
   ]);
 }

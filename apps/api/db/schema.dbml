@@ -966,6 +966,8 @@ Table edition_settings {
   hacking_ends_at "timestamp with time zone"
   hacking_starts_at "timestamp with time zone"
   helpdesk_event_access_only boolean
+  helpers_end_at "timestamp with time zone"
+  helpers_start_at "timestamp with time zone"
   is_current boolean
   meal_plan_cutoff_hours integer
   name text
@@ -1012,6 +1014,8 @@ Table editions {
   hacking_ends_at "timestamp with time zone"
   hacking_starts_at "timestamp with time zone"
   helpdesk_event_access_only boolean [not null, default: `true`]
+  helpers_end_at "timestamp with time zone"
+  helpers_start_at "timestamp with time zone"
   is_current boolean [not null, default: `false`, note: 'The edition the installation is running. At most one.']
   meal_plan_cutoff_hours integer [not null, default: `24`, note: '#933: meal plans lock this many hours before each meal starts.']
   name text [not null]

@@ -2,9 +2,9 @@ import type { AccountLinkKind } from "@hackos/shared/social-links";
 import { useState } from "react";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { SOCIAL_NAMES } from "@/lib/directory";
-import { fetchDiscordAccount, linkDiscordAccount } from "@/lib/discord";
-import { fetchGithubAccount, linkGithubAccount } from "@/lib/github";
-import { useLocale } from "@/lib/i18n";
+import { fetchDiscordAccount, linkDiscordAccount, unlinkDiscordAccount } from "@/lib/discord";
+import { fetchGithubAccount, linkGithubAccount, unlinkGithubAccount } from "@/lib/github";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
 import { useRead } from "@/lib/use-read";
 
@@ -15,7 +15,9 @@ export interface LinkedAccount {
   linked: { name: string; url: string } | null;
   /** `selectAccount` lets them pick another account. */
   onLink: (selectAccount: boolean) => void;
-  linking: boolean;
+  onUnlink: () => void;
+  /** While it is being linked or unlinked. */
+  busy: boolean;
 }
 
 /** Null while the person can neither link one nor has one. */
@@ -37,53 +39,59 @@ function useAccount(
   kind: AccountLinkKind,
   read: () => Promise<Found>,
   link: (selectAccount: boolean) => Promise<boolean>,
-  onLinked?: () => void,
+  unlink: () => Promise<unknown>,
+  onChanged?: () => void,
 ) {
   const { t } = useLocale();
   const [found, setFound] = useState<Found>(null);
-  const [linking, setLinking] = useState(false);
+  const [busy, setBusy] = useState(false);
   const { error, retry } = useRead(read, setFound);
 
-  async function onLink(selectAccount: boolean) {
-    setLinking(true);
+  /** `change` resolves false when they gave up. */
+  async function run(change: () => Promise<unknown>, failure: MessageKey) {
+    setBusy(true);
     try {
-      if (!(await link(selectAccount))) return;
-      onLinked?.();
+      if ((await change()) === false) return;
+      onChanged?.();
       await retry();
     } catch (cause) {
-      const message = t("networkingAccountLinkError", { network: SOCIAL_NAMES[kind] });
+      const message = t(failure, { network: SOCIAL_NAMES[kind] });
       showFailure(cause, apiErrorText(cause, t, message), () => {
-        void onLink(selectAccount);
+        void run(change, failure);
       });
     } finally {
-      setLinking(false);
+      setBusy(false);
     }
   }
+  const onLink = (selectAccount: boolean) =>
+    void run(() => link(selectAccount), "networkingAccountLinkError");
+  const onUnlink = () => void run(unlink, "networkingAccountUnlinkError");
 
   const account: LinkedAccount | null = found && {
     ...found,
     kind,
-    linking,
-    onLink: (selectAccount) => void onLink(selectAccount),
+    busy,
+    onLink,
+    onUnlink,
   };
-  return { account, linking, error, retry };
+  return { account, busy, error, retry };
 }
 
 /** Read on their own because the card omits them while hidden. */
 export function useLinkedAccounts({
-  onDiscordLinked,
+  onDiscordChanged,
 }: {
-  /** The server hides a newly linked Discord, so an open form must not show it again (#935). */
-  onDiscordLinked: () => void;
+  /** The server hides a Discord just linked or unlinked, so an open form must not show it again (#935). */
+  onDiscordChanged: () => void;
 }) {
   const every = [
-    useAccount("github", readGithub, linkGithubAccount),
-    useAccount("discord", readDiscord, linkDiscordAccount, onDiscordLinked),
+    useAccount("github", readGithub, linkGithubAccount, unlinkGithubAccount),
+    useAccount("discord", readDiscord, linkDiscordAccount, unlinkDiscordAccount, onDiscordChanged),
   ];
   const failed = every.filter(({ error }) => error);
   return {
     accounts: every.flatMap(({ account }) => account ?? []),
-    linking: every.some(({ linking }) => linking),
+    busy: every.some(({ busy }) => busy),
     error: failed[0]?.error,
     retry: () => {
       for (const { retry } of failed) void retry();

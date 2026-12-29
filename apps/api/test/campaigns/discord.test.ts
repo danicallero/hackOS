@@ -447,7 +447,7 @@ describe("the Discord server of an edition (#1420)", () => {
     await choose(FAKE_GUILD.id);
     expect((await call("GET")).json().serverId).toBe(FAKE_GUILD.id);
     expect(await audits()).toHaveLength(1);
-    const noRoles = { discordRolePairs: null };
+    const noRoles = { discordRolePairs: [] };
     expect((await audits())[0]).toEqual({
       actor_id: organizer,
       before: { discordServer: null, ...noRoles },

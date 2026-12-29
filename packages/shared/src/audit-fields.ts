@@ -12,6 +12,8 @@ export type AuditFieldType =
   | "list"
   | "capabilities"
   | "steps"
+  | "periods"
+  | "pairs"
   | AuditRefKind
   | `${AuditRefKind}[]`;
 
@@ -212,11 +214,9 @@ export const AUDIT_FIELDS = {
   badgeId: "text",
   timesEaten: "number",
   takenOffline: "bool",
-  intervals: "private",
-  windows: "private",
+  intervals: "periods",
+  windows: "periods",
   eventAccessOnly: "bool",
-  open: "bool",
-  configured: "bool",
   ownChallengesOnly: "bool",
   names: "list",
   moved: "number",
@@ -263,6 +263,8 @@ export const AUDIT_FIELDS = {
   showStartCountdown: "bool",
   projectDraftsOpenAt: "date",
   projectSubmissionsCloseAt: "date",
+  helpersStartAt: "date",
+  helpersEndAt: "date",
   projectDraftVisibility: "enum",
   projectGalleryOpensAt: "date",
   projectGalleryAudience: "enum",
@@ -277,7 +279,7 @@ export const AUDIT_FIELDS = {
   discordSponsorRole: "text",
   discordOrganizerRole: "text",
   discordOrganizerFrom: "text",
-  discordRolePairs: "text",
+  discordRolePairs: "pairs",
   discordRole: "text",
   presenceAutoEntryAt: "date",
   presenceCertaintyWindowMinutes: "minutes",

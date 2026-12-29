@@ -4,6 +4,7 @@ import {
   type EventDates,
   eventDateOrderIssues,
   projectCreationHold,
+  resolveHelperWindow,
 } from "./event-dates.js";
 
 const unset = Object.fromEntries(EVENT_DATE_FIELDS.map((field) => [field, null])) as EventDates;
@@ -39,6 +40,34 @@ describe("event date order (H17, H39, H47, H52)", () => {
     expect(issues({ hackingStartsAt: 4, hackingEndsAt: 9, projectSubmissionsCloseAt: 2 })).toEqual([
       { earlier: "projectDraftsOpenAt", later: "projectSubmissionsCloseAt" },
     ]);
+  });
+});
+
+describe("when the support team can be there (H62)", () => {
+  const none = {
+    helpersStartAt: null,
+    helpersEndAt: null,
+    hackingStartsAt: null,
+    hackingEndsAt: null,
+    eventStartsAt: 1,
+    eventEndsAt: 9,
+  };
+  const hacking = { ...none, hackingStartsAt: 3, hackingEndsAt: 7 };
+
+  it("follows the hacking, else the event, each end on its own", () => {
+    expect(resolveHelperWindow(none)).toEqual({ startsAt: 1, endsAt: 9 });
+    expect(resolveHelperWindow(hacking)).toEqual({ startsAt: 3, endsAt: 7 });
+    expect(resolveHelperWindow({ ...hacking, helpersEndAt: 8 })).toEqual({
+      startsAt: 3,
+      endsAt: 8,
+    });
+  });
+
+  it("names the pair when an own date passes the one that follows", () => {
+    expect(issues({ ...hacking, helpersStartAt: 7 })).toEqual([
+      { earlier: "helpersStartAt", later: "helpersEndAt" },
+    ]);
+    expect(issues({ ...hacking, helpersStartAt: 2, helpersEndAt: 12 })).toEqual([]);
   });
 });
 

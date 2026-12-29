@@ -37,6 +37,8 @@ const empty: EventDatesConfig = {
   hackingEndsAt: null,
   projectDraftsOpenAt: null,
   projectSubmissionsCloseAt: null,
+  helpersStartAt: null,
+  helpersEndAt: null,
   projectGalleryOpensAt: null,
   judgingStartsAt: null,
   judgingEndsAt: null,
@@ -147,8 +149,10 @@ describe("event dates (H17, H47, H49)", () => {
       "presenceAutoEntryAt",
       "hackingStartsAt",
       "projectDraftsOpenAt",
+      "helpersStartAt",
       "hackingEndsAt",
       "projectSubmissionsCloseAt",
+      "helpersEndAt",
       "judgingStartsAt",
       "judgingEndsAt",
       "projectGalleryOpensAt",
@@ -211,7 +215,29 @@ describe("event dates (H17, H47, H49)", () => {
   });
 });
 
-describe("dates that follow another (H17, H24)", () => {
+describe("dates that follow another (H17, H24, H62)", () => {
+  it("gives the support team a date of its own", async () => {
+    await render(filled);
+    expect(row("helpersStartAt").textContent).toContain("whenHackingStarts");
+    await toggle("helpersEndAt");
+    await choose("chooseDateAndTime");
+    await type(input("time"), "12:00");
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledExactlyOnceWith("/api/event/dates", {
+      helpersEndAt: "2027-02-28T11:00:00.000Z",
+    });
+  });
+
+  it("sends an own support team date as unset once it follows the hacking again (H62)", async () => {
+    await render({ ...filled, helpersEndAt: "2027-02-28T11:00:00.000Z" });
+    await toggle("helpersEndAt");
+    await choose("whenHackingEnds");
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledExactlyOnceWith("/api/event/dates", {
+      helpersEndAt: null,
+    });
+  });
+
   it("moves with the date it follows, and only that one is sent", async () => {
     await render(filled);
     await toggle("hackingEndsAt");

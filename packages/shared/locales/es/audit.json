@@ -30,8 +30,8 @@
       "discord_sponsor_role_taken": "{person} perdió el rol de sponsor en Discord",
       "discord_organizer_role_given": "{person} recibió el rol de organizador en Discord",
       "discord_organizer_role_taken": "{person} perdió el rol de organizador en Discord",
-      "discord_role_given": "{person} recibió un rol en Discord",
-      "discord_role_taken": "{person} perdió un rol en Discord"
+      "discord_role_given": "{person} recibió el rol {value} en Discord",
+      "discord_role_taken": "{person} perdió el rol {value} en Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
@@ -104,9 +104,9 @@
       "updated": "{actor} editó el formulario {application}",
       "deleted": "{actor} eliminó el formulario {application}",
       "decision_wave_activated": "{actor} abrió la tanda {value} de decisiones de {application}",
-      "decision_wave_completed": "{actor} terminó una tanda de decisiones de {application}",
+      "decision_wave_completed": "{actor} terminó la tanda {value} de decisiones de {application}",
       "decision_wave_created": "{actor} creó la tanda {value} de decisiones de {application}",
-      "decision_wave_deleted": "{actor} eliminó una tanda de decisiones de {application}"
+      "decision_wave_deleted": "{actor} eliminó la tanda {value} de decisiones de {application}"
     },
     "application_response": {
       "confirmed": "{actor} confirmó la plaza de {person} en {application}",
@@ -115,7 +115,7 @@
       "decided_rejected": "{actor} rechazó la solicitud de {person} para {application}, sin avisar todavía",
       "decision_resent": "{actor} volvió a enviar a {person} la decisión sobre {application}",
       "decision_sent": "{actor} envió a {person} la decisión sobre {application}: {value}",
-      "decision_wave_moved": "{actor} cambió de tanda la decisión de {person} en {application}",
+      "decision_wave_moved": "{actor} pasó la decisión de {person} en {application} a la tanda {value}",
       "draft_deleted": "{actor} eliminó el borrador de {person} para {application}",
       "duplicate_merged": "{actor} juntó dos solicitudes de {person} para {application}",
       "edited": "{actor} editó las respuestas de {person} en {application}",
@@ -713,7 +713,9 @@
   },
   "bare": {
     "user": {
-      "attendee_role_set": "{actor} cambió el rol de asistencia de {person}"
+      "attendee_role_set": "{actor} cambió el rol de asistencia de {person}",
+      "discord_role_given": "{person} recibió un rol en Discord",
+      "discord_role_taken": "{person} perdió un rol en Discord"
     },
     "invite": {
       "create": "{actor} invitó a una persona",
@@ -724,10 +726,13 @@
     },
     "application": {
       "decision_wave_activated": "{actor} abrió una tanda de decisiones de {application}",
-      "decision_wave_created": "{actor} creó una tanda de decisiones de {application}"
+      "decision_wave_created": "{actor} creó una tanda de decisiones de {application}",
+      "decision_wave_completed": "{actor} terminó una tanda de decisiones de {application}",
+      "decision_wave_deleted": "{actor} eliminó una tanda de decisiones de {application}"
     },
     "application_response": {
-      "decision_sent": "{actor} envió a {person} la decisión sobre {application}"
+      "decision_sent": "{actor} envió a {person} la decisión sobre {application}",
+      "decision_wave_moved": "{actor} cambió de tanda la decisión de {person} en {application}"
     },
     "presence": {
       "manual_time_log": "{actor} anotó una entrada o salida de {person}",
@@ -833,7 +838,9 @@
     "change": "{field}, de {before} a {after}",
     "set": "{field}, {after}",
     "cleared": "{field}, antes {before}",
-    "more": "{names} y {count} más"
+    "more": "{names} y {count} más",
+    "added": "añadió {names}",
+    "removed": "quitó {names}"
   },
   "fields": {
     "name": "Nombre",
@@ -1007,8 +1014,6 @@
     "intervals": "Horas",
     "windows": "Horario",
     "eventAccessOnly": "Solo con acceso al evento",
-    "open": "Abierto",
-    "configured": "Con horario",
     "ownChallengesOnly": "Solo sus retos",
     "names": "Nombres",
     "moved": "Fichas que cambiaron",
@@ -1055,6 +1060,8 @@
     "showStartCountdown": "Cuenta atrás para empezar",
     "projectDraftsOpenAt": "Apertura de proyectos",
     "projectSubmissionsCloseAt": "Cierre de entregas",
+    "helpersStartAt": "Inicio del equipo de apoyo",
+    "helpersEndAt": "Fin del equipo de apoyo",
     "projectDraftVisibility": "Quién ve los borradores",
     "projectGalleryOpensAt": "Apertura de la galería",
     "projectGalleryAudience": "Quién ve la galería",

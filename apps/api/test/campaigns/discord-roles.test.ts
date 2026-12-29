@@ -252,6 +252,10 @@ describe("linking the Discord account (H43, #2155)", () => {
     expect((await audited()).sort()).toEqual([
       ...["discord_linked", "discord_role_given", "discord_role_given"],
     ]);
+    const { rows: given } = await pool.query(
+      "SELECT after FROM audit_log WHERE action = 'discord_role_given' ORDER BY after->>'discordRole'",
+    );
+    expect(given.map(({ after }) => after.discordRole)).toEqual(["Organizer", "Sponsor"]);
   });
 
   it("gives nothing to who is neither, until they are", async () => {
@@ -593,7 +597,10 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
       {
         after: {
           discordServer: FAKE_GUILD.name,
-          discordRolePairs: "Team: Organizer, Companies: Sponsor",
+          discordRolePairs: [
+            { hackosRole: "Team", discordRole: "Organizer" },
+            { hackosRole: "Companies", discordRole: "Sponsor" },
+          ],
         },
       },
     ]);

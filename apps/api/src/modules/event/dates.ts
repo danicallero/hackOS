@@ -4,7 +4,7 @@ import {
   type EventDateField,
   type EventDates,
   eventDateOrderIssues,
-  resolveProjectDates,
+  resolveFollowingDates,
 } from "@hackos/shared/event-dates";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { FastifyInstance } from "fastify";
@@ -74,6 +74,8 @@ async function readEventDates(db: Queryable, withApplications: boolean) {
     hackingEndsAt: config.hacking_ends_at,
     projectDraftsOpenAt: config.project_drafts_open_at,
     projectSubmissionsCloseAt: config.project_submissions_close_at,
+    helpersStartAt: config.helpers_start_at,
+    helpersEndAt: config.helpers_end_at,
     projectGalleryOpensAt: config.project_gallery_opens_at,
     judgingStartsAt: judging.judging_starts_at,
     judgingEndsAt: judging.judging_ends_at,
@@ -104,7 +106,7 @@ function assertDateOrder(before: EventDates, patch: EventDatesBody): void {
     const value = patch[field];
     if (value !== undefined) after[field] = value?.getTime() ?? null;
   }
-  const [was, is] = [resolveProjectDates(before), resolveProjectDates(after)];
+  const [was, is] = [resolveFollowingDates(before), resolveFollowingDates(after)];
   const issue = eventDateOrderIssues(after).find(
     ({ earlier, later }) => was[earlier] !== is[earlier] || was[later] !== is[later],
   );
@@ -146,7 +148,7 @@ export function registerEventDatesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read every event date",
         description:
-          "The event's calendar in one read: doors open and end, common entry time, hacking and judging windows, project phases, gallery opening, pre-event email and, for `applications:manage`, each application form's window (empty otherwise). `projectDraftsOpenAt` and `projectSubmissionsCloseAt` are null while they follow the hacking window.",
+          "The event's calendar in one read: doors open and end, common entry time, hacking and judging windows, project phases, the dates between which the support team can state its hours, gallery opening, pre-event email and, for `applications:manage`, each application form's window (empty otherwise). `projectDraftsOpenAt` and `projectSubmissionsCloseAt` are null while they follow the hacking window, and so are `helpersStartAt` and `helpersEndAt`.",
       },
     },
     async (req) =>
@@ -167,7 +169,7 @@ export function registerEventDatesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Save event dates together",
         description:
-          "Saves any subset of the event's dates, the start countdown switch and application windows in one transaction: either all of them are stored and audited or none is. Omitted fields keep their value; null clears. Each field needs its owner's capability (`event:manage`, `presence:manage` for the entry time, `queue:admin` for judging, `applications:manage` for application windows) and a 403 names the missing ones. A 400 names the pair (`later`, `earlier`) when an end is not after its start, project submissions do not close after creation opens, or the email is not before the event starts.",
+          "Saves any subset of the event's dates, the start countdown switch and application windows in one transaction: either all of them are stored and audited or none is. Omitted fields keep their value; null clears. Each field needs its owner's capability (`event:manage`, `presence:manage` for the entry time, `queue:admin` for judging, `applications:manage` for application windows) and a 403 names the missing ones. A 400 names the pair (`later`, `earlier`) when an end is not after its start, project submissions do not close after creation opens, the support team does not end after it starts, or the email is not before the event starts.",
         body: eventDatesBody,
       },
     },

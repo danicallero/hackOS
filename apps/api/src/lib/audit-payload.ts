@@ -1,4 +1,6 @@
 /** H53: retain operational facts, not a second copy of private/free-form content. */
+import { auditFieldName } from "@hackos/shared/audit-about";
+import { AUDIT_FIELDS } from "@hackos/shared/audit-fields";
 import { BRAND_COLORS } from "@hackos/shared/brand-colors";
 import { intrinsicAuditExecutor } from "./audit-actor.js";
 
@@ -6,7 +8,7 @@ const PRIVATE_VALUE = "[private]";
 const PRIVATE_KEY =
   /password|secret|token|credential|email|phone|surname|first.?name|last.?name|\bname\b|notes?|message|description|headline|bio|address|location|diet|intolerance|birthday|birth_date|dni|photo|avatar|cv|url|storage.?key|deviceLibraryIdentifier|badge.?id|serialNumber|googleObjectId|translations|template|criteria|answers|responses|payload|body|title|subject|items/i;
 const SAFE_TEXT_KEY =
-  /^(audit_audience|status|statuses|state|capability|kind|type|mode|platform|visibility|source|decision|role|purpose|method|format|language|primaryLanguage|languages|tvLanguage|slot|variant|position|target|triggerEvent|fieldKey|field_key|dimension|retention_mode|retentionMode|panel_key|scope|attendance_policy|attendancePolicy|identity_policy|identityPolicy|demo_requirement|demoRequirement|edit_session_id|last_edited_at|wifiSsid|wifi_ssid|timezone|step|seed)$/;
+  /^(audit_audience|status|statuses|state|capability|kind|type|mode|platform|visibility|source|decision|role|purpose|method|format|language|primaryLanguage|languages|tvLanguage|slot|variant|position|target|triggerEvent|fieldKey|field_key|dimension|retention_mode|retentionMode|panel_key|scope|attendance_policy|attendancePolicy|identity_policy|identityPolicy|demo_requirement|demoRequirement|edit_session_id|last_edited_at|wifiSsid|wifi_ssid|timezone|step|seed|audiences|channels|kinds|shirtSizes|shirt_sizes|backgroundColor|foregroundColor|labelColor)$/;
 const FIELD_LIST_KEY =
   /^(fields|changed_fields|changedFields|retainedFields|retainedRoles|fixtureKeys)$/;
 // H53: operational identifiers are evidence, not secret authentication material.
@@ -138,7 +140,14 @@ function isPrivateByKey(value: unknown, key: string): boolean {
   return PRIVATE_KEY.test(key) && !countLike;
 }
 
+/** A value of a fixed list, never something a person wrote. */
+function isListedValue(value: string, key: string): boolean {
+  const type = (AUDIT_FIELDS as Record<string, string>)[auditFieldName(key)];
+  return type === "enum" && /^[A-Za-z][\w.-]{0,39}$/.test(value);
+}
+
 function isSafeString(value: string, key: string): boolean {
+  if (isListedValue(value, key)) return true;
   return SAFE_TEXT_KEY.test(key) || TIME_KEY.test(key) || SAFE_STRING_VALUES.has(value);
 }
 
@@ -181,6 +190,8 @@ export function presentAuditRow(row: Record<string, unknown>): Record<string, un
 
 /** H53: public event content is distinct from private subject data. */
 const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
+  // The name of a role of the server, not of a person.
+  user: ["discordRole"],
   wallet_operation: ["translations"],
   announcement: ["title", "body", "translations"],
   schedule: [

@@ -1,5 +1,5 @@
 "use client";
-import { endOfEventDay, instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
+import { instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
 import {
   availabilityWithin,
   MAX_AVAILABILITY_INTERVALS,
@@ -19,11 +19,13 @@ import {
 } from "@/components/help-desk/schedule";
 import { Button } from "@/components/ui/button";
 import { apiErrorText } from "@/lib/api-error-text";
-import { formatDurationMinutes } from "@/lib/datetime";
+import { formatDurationMinutes, formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import type { AvailabilityInterval, MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+
+const PREFILL_MS = 2 * 3_600_000;
 
 /** H62 */
 export function AvailabilityEditor({
@@ -37,7 +39,7 @@ export function AvailabilityEditor({
   /** The page's own title already asks for the hours. */
   guided?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const [adding, setAdding] = useState(false);
   const [dayPrefill, setDayPrefill] = useState<AvailabilityInterval | null>(null);
@@ -66,16 +68,20 @@ export function AvailabilityEditor({
   const rejectDrag = (problem: string) =>
     toast.warning(problem, { compactTitle: t("toastAvailability"), duration: 5_000 });
   const window = profile.suggestedInterval;
-  const stated = availabilityWithin(profile.availability, window, zone);
-  const startsAllowed = (interval: AvailabilityInterval) =>
-    !window || Date.parse(interval.startsAt) >= Date.parse(window.startsAt);
-  const notAfter = window ? endOfEventDay(window.endsAt, zone) : null;
-  const endsAllowed = (interval: AvailabilityInterval) =>
-    !notAfter || Date.parse(interval.endsAt) <= Date.parse(notAfter);
-  const plannedDays = window ? hackingDays(window, zone) : [];
+  const stated = availabilityWithin(profile.availability, window);
+  function outsideWindow(interval: AvailabilityInterval): string | null {
+    if (!window) return null;
+    const at = (iso: string) => formatEventDate(iso, language, "dayMonthTime", zone);
+    if (Date.parse(interval.startsAt) < Date.parse(window.startsAt))
+      return t("helpDeskIntervalTooEarly", { date: at(window.startsAt) });
+    if (Date.parse(interval.endsAt) > Date.parse(window.endsAt))
+      return t("helpDeskIntervalTooLate", { date: at(window.endsAt) });
+    return null;
+  }
+  const plannedDays = window ? windowDays(window, zone) : [];
   function place(interval: AvailabilityInterval, others: AvailabilityInterval[]) {
-    if (!startsAllowed(interval)) return rejectDrag(t("helpDeskIntervalBeforeHacking"));
-    if (!endsAllowed(interval)) return rejectDrag(t("helpDeskIntervalAfterLastDay"));
+    const outside = outsideWindow(interval);
+    if (outside) return rejectDrag(outside);
     const merged = mergeInterval(others, interval);
     const touched = merged.find(
       (item) =>
@@ -92,12 +98,13 @@ export function AvailabilityEditor({
     const clock = instantToWallClock(window.startsAt, zone).slice(10, 16);
     const startsAt = wallClockToInstant(`${day}${clock}`, zone);
     if (!startsAt) return null;
-    const start = Date.parse(startsAt);
-    const end = Math.min(
-      Date.parse(notAfter ?? window.endsAt),
-      Math.max(start + 3_600_000, Math.min(start + 2 * 3_600_000, Date.parse(window.endsAt))),
+    const closes = Date.parse(window.endsAt);
+    const start = Math.max(
+      Date.parse(window.startsAt),
+      Math.min(Date.parse(startsAt), closes - PREFILL_MS),
     );
-    return { startsAt, endsAt: new Date(end).toISOString() };
+    const end = Math.min(closes, start + PREFILL_MS);
+    return { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
   }
 
   return (
@@ -163,8 +170,7 @@ export function AvailabilityEditor({
           existing={stated.filter((item) => item.startsAt !== editing?.startsAt)}
           suggested={editing ?? dayPrefill ?? profile.suggestedInterval}
           editing={!!editing}
-          notBefore={window?.startsAt}
-          notAfter={notAfter}
+          outside={outsideWindow}
           pending={pending}
           error={error}
           onClose={() => setAdding(false)}
@@ -193,25 +199,25 @@ export function AvailabilityEditor({
 }
 
 /** Stored out-of-window intervals must not add lines. */
-function hackingDays(window: AvailabilityInterval, zone: string): string[] {
-  return daysFrom(eventDay(window.startsAt, zone), eventDay(window.endsAt, zone));
+function windowDays(window: AvailabilityInterval, zone: string): string[] {
+  // A window that ends at midnight has nothing left of the day that starts then.
+  const lastInstant = new Date(Date.parse(window.endsAt) - 1).toISOString();
+  return daysFrom(eventDay(window.startsAt, zone), eventDay(lastInstant, zone));
 }
 
 function AddIntervalDialog({
   existing,
   suggested,
   editing,
-  notBefore,
-  notAfter,
+  outside,
   pending,
   error,
   onClose,
   onAdd,
   onRemove,
 }: {
-  /** H62 */
-  notBefore?: string;
-  notAfter?: string | null;
+  /** H62: why the hours are out of the window; null inside it. */
+  outside: (interval: AvailabilityInterval) => string | null;
   existing: AvailabilityInterval[];
   editing: boolean;
   suggested: AvailabilityInterval | null | undefined;
@@ -238,11 +244,8 @@ function AddIntervalDialog({
       initial={initial}
       incompleteMessage={t("helpDeskIntervalIncomplete")}
       validate={(interval) => {
-        if (notBefore && Date.parse(interval.startsAt) < Date.parse(notBefore)) {
-          return t("helpDeskIntervalBeforeHacking");
-        }
-        if (notAfter && Date.parse(interval.endsAt) > Date.parse(notAfter))
-          return t("helpDeskIntervalAfterLastDay");
+        const reason = outside(interval);
+        if (reason) return reason;
         const problem = intervalProblem(interval, existing);
         return problem === "overlap"
           ? t("helpDeskIntervalOverlap")

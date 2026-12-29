@@ -10,7 +10,8 @@ Code: `components/onboarding/` (`onboarding-flow.tsx`), `components/journey/`, `
 
 - **New account from an invitation:** `/verify-email?pending=1&next=/onboarding`, with Resend and Do it later.
   A verified address skips it.
-- **Confirmed place (H15):** the confirmation page from the email offers the journey; from My applications it
+- **Confirmed place (H15):** the confirmation page from the email offers the journey
+  before the ticket, with what the person gets from the steps they have left (nothing left, only the ticket); from My applications it
   opens at once when steps are left (`onboardingAfterConfirm`).
 - **Each sign-in session:** `OnboardingEntry` offers it on the first page while a step is pending or put off.
   That page travels as `?next=`, so leaving returns to it. A failed read is ignored.

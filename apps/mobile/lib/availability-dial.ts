@@ -62,10 +62,8 @@ export function dialDays(
   zone: string = getEventTimeZone(),
 ): DialDay[] {
   const opens = window ? Date.parse(window.startsAt) : Number.NEGATIVE_INFINITY;
-  const closes = window
-    ? Date.parse(endOfEventDay(window.endsAt, zone) ?? window.endsAt)
-    : Number.POSITIVE_INFINITY;
-  const stated = availabilityWithin(intervals, window, zone).map(({ startsAt, endsAt }) => ({
+  const closes = window ? Date.parse(window.endsAt) : Number.POSITIVE_INFINITY;
+  const stated = availabilityWithin(intervals, window).map(({ startsAt, endsAt }) => ({
     start: Date.parse(startsAt),
     end: Date.parse(endsAt),
   }));

@@ -47,12 +47,13 @@ fields the caller cannot change:
 
 ## Event dates
 
-Three windows are separate on purpose:
+Four windows are separate on purpose:
 
 | Window | Drives |
 |---|---|
 | `starts_at`, `ends_at`: doors open and event over | The date and expiry of the Wallet pass |
 | `hacking_starts_at`, `hacking_ends_at` | The countdown, and the project phases while those have no date of their own |
+| `helpers_start_at`, `helpers_end_at` | The hours the support team can state (H62). Each follows the hacking until it has a date of its own |
 | Judging, in `queue_settings` | The rooms (H39). `queue:admin` |
 
 `PATCH /api/event/dates` takes any subset of the event dates, the judging window and, with
@@ -62,7 +63,7 @@ one transaction, with an audit row per owner, or nothing. It accepts `Idempotenc
 The order rules are in `packages/shared/src/event-dates.ts`, used by the API and the form:
 
 - The event, hacking and judging end after they start, project submissions close after
-  creation opens, an application window closes after it opens, and the reminder email goes
+  creation opens, the support team ends after it starts, an application window closes after it opens, and the reminder email goes
   out before the event starts. A 400 names the pair.
 - Only the pairs a request changes are checked, so an older conflict does not block
   someone who cannot fix it.

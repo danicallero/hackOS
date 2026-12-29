@@ -75,6 +75,8 @@ describe("event dates (H17, H39, H47)", () => {
       ...IN_ORDER,
       projectDraftsOpenAt: null,
       projectSubmissionsCloseAt: null,
+      helpersStartAt: null,
+      helpersEndAt: null,
       applications: [{ id: formId, name: "Participantes", ...WINDOW }],
     });
     expect((await read(manager)).json()).toEqual(res.json());
@@ -101,6 +103,18 @@ describe("event dates (H17, H39, H47)", () => {
     expect(await audited()).toEqual([]);
   });
 
+  it("stores the support team's own dates and goes back to following the hacking (H62)", async () => {
+    const manager = await createUserWithCapabilities(ALL);
+    await patch(manager, IN_ORDER);
+    const own = {
+      helpersStartAt: "2027-02-26T18:00:00.000Z",
+      helpersEndAt: "2027-02-28T07:00:00.000Z",
+    };
+    expect((await patch(manager, own)).json()).toMatchObject({ ...IN_ORDER, ...own });
+    const cleared = { helpersStartAt: null, helpersEndAt: null };
+    expect((await patch(manager, cleared)).json()).toMatchObject(cleared);
+  });
+
   it("keeps omitted dates and clears the ones sent as null", async () => {
     const manager = await createUserWithCapabilities(ALL);
     await patch(manager, IN_ORDER);
@@ -117,6 +131,7 @@ describe("event dates (H17, H39, H47)", () => {
       "projectSubmissionsCloseAt",
       { projectSubmissionsCloseAt: "2027-02-26T19:00:00Z" },
     ],
+    ["helpersStartAt", "helpersEndAt", { helpersEndAt: "2027-02-26T19:00:00Z" }],
   ])("refuses %s after %s, naming the pair", async (earlier, later, change) => {
     const manager = await createUserWithCapabilities(ALL);
     await patch(manager, IN_ORDER);

@@ -1,4 +1,5 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
+import { resolveHelperWindow } from "@hackos/shared/event-dates";
 import { i18nTextSchema } from "@hackos/shared/questions";
 import {
   PASS_FIELD_LABEL_KEYS,
@@ -52,6 +53,8 @@ const EVENT_SETTINGS_CAPABILITIES: Record<string, Capability> = {
   eventKey: CAPABILITIES.EVENT_MANAGE,
   projectDraftsOpenAt: CAPABILITIES.EVENT_MANAGE,
   projectSubmissionsCloseAt: CAPABILITIES.EVENT_MANAGE,
+  helpersStartAt: CAPABILITIES.EVENT_MANAGE,
+  helpersEndAt: CAPABILITIES.EVENT_MANAGE,
   projectDraftVisibility: CAPABILITIES.EVENT_MANAGE,
   projectGalleryOpensAt: CAPABILITIES.EVENT_MANAGE,
   projectGalleryAudience: CAPABILITIES.EVENT_MANAGE,
@@ -159,6 +162,9 @@ const eventConfigBody = z
     showStartCountdown: z.boolean().optional(),
     projectDraftsOpenAt: z.coerce.date().nullable().optional(),
     projectSubmissionsCloseAt: z.coerce.date().nullable().optional(),
+    // H62
+    helpersStartAt: z.coerce.date().nullable().optional(),
+    helpersEndAt: z.coerce.date().nullable().optional(),
     projectDraftVisibility: z.enum(["team_only", "attendees", "public"]).optional(),
     projectGalleryOpensAt: z.coerce.date().nullable().optional(),
     projectGalleryAudience: z.enum(["staff", "attendees", "public"]).optional(),
@@ -211,6 +217,8 @@ const SETTING_COLUMNS = {
   showStartCountdown: "show_start_countdown",
   projectDraftsOpenAt: "project_drafts_open_at",
   projectSubmissionsCloseAt: "project_submissions_close_at",
+  helpersStartAt: "helpers_start_at",
+  helpersEndAt: "helpers_end_at",
   projectDraftVisibility: "project_draft_visibility",
   projectGalleryOpensAt: "project_gallery_opens_at",
   projectGalleryAudience: "project_gallery_audience",
@@ -306,6 +314,9 @@ function toPublic(
     // H19
     projectDraftsOpenAt: row.project_drafts_open_at,
     projectSubmissionsCloseAt: row.project_submissions_close_at,
+    // H62
+    helpersStartAt: row.helpers_start_at,
+    helpersEndAt: row.helpers_end_at,
     projectDraftVisibility: row.project_draft_visibility,
     projectGalleryOpensAt: row.project_gallery_opens_at,
     projectGalleryAudience: row.project_gallery_audience,
@@ -405,6 +416,18 @@ export async function saveEventConfig(
   const submissionsCloseAt = next.project_submissions_close_at ?? next.hacking_ends_at;
   if (draftsOpenAt && submissionsCloseAt && submissionsCloseAt < draftsOpenAt)
     throw new BadRequestError("Project submission close must follow draft opening");
+  if (next.helpers_start_at || next.helpers_end_at) {
+    const window = resolveHelperWindow({
+      helpersStartAt: next.helpers_start_at,
+      helpersEndAt: next.helpers_end_at,
+      hackingStartsAt: next.hacking_starts_at,
+      hackingEndsAt: next.hacking_ends_at,
+      eventStartsAt: next.event_starts_at,
+      eventEndsAt: next.event_ends_at,
+    });
+    if (window.startsAt && window.endsAt && window.endsAt <= window.startsAt)
+      throw new BadRequestError("helpersEndAt must be after helpersStartAt");
+  }
   await saveEventSettings(client, patch);
   const row = await readEventSettings(client, "current");
   if (b.eventReminderScheduledAt !== undefined)
