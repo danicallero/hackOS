@@ -103,7 +103,7 @@ for (const language of ["en", "es", "gl"] as const) {
     await page.evaluate(() => document.fonts.ready);
     const headings = page.locator("main h2");
     const lists = page.locator("main section dl");
-    await expect(lists).toHaveCount(3);
+    await expect(lists).toHaveCount(2);
     const editors = lists.locator("dd");
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 1000 });

@@ -168,8 +168,7 @@ Toolbar buttons are outline, never primary.
   beside Select all, never in the toolbar.
 - Creating in an editable table happens in the table: a "+" under it, always in view, and
   the header's create action append an empty row (`TableAddRow`, `TableDraftRow`). Phones
-  keep a panel, because the row does not fit. The toolbar never repeats the action; a list of
-  cards, which has no "+", keeps it there (`LibraryToolbar` `add`).
+  keep a panel, because the row does not fit. The toolbar never repeats the action.
 - Paging is one row, with no footer while the rows fit one page.
 
 #### In-place editing
