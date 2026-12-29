@@ -823,8 +823,12 @@ export const canGiveDiscordRole = (
 export interface DiscordAccountStatus {
   /** False while the edition gives no roles. */
   isAvailable: boolean;
+  /** Whether they can link an account, also while the edition gives no roles. */
+  canLink: boolean;
   /** Null while they have not linked one. */
   username: string | null;
+  /** Opens their profile in Discord. Null while they have not linked one. */
+  profileUrl: string | null;
   roles: {
     kind: DiscordRoleKind;
     /** `outside`: they are not in the server. `pending`: Discord could not, and hackOS tries again. */

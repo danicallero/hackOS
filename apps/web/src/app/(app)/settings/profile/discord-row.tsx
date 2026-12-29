@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { openDiscordLink } from "@/lib/account-link";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export function DiscordRow() {
     api.get<DiscordAccountStatus>(PATH, { signal }),
   );
   const [busy, setBusy] = useState(false);
-  if (!data || !(data.isAvailable || data.username)) return null;
+  if (!data || !(data.canLink || data.username)) return null;
 
   async function unlink() {
     setBusy(true);
@@ -31,6 +32,16 @@ export function DiscordRow() {
       toast.error(apiErrorText(error, t, t("couldNotUnlinkDiscord")), { compactTitle: "Discord" });
     }
     setBusy(false);
+  }
+
+  async function link() {
+    setBusy(true);
+    try {
+      await openDiscordLink("account");
+    } catch (error) {
+      toast.error(apiErrorText(error, t, t("couldNotLinkDiscord")), { compactTitle: "Discord" });
+      setBusy(false);
+    }
   }
 
   return (
@@ -46,10 +57,14 @@ export function DiscordRow() {
         <Button variant="outline" disabled={busy} onClick={unlink}>
           {t("discordUnlink")}
         </Button>
-      ) : (
+      ) : data.isAvailable ? (
         <LinkButton variant="outline" href="/discord-role">
           {t("discordLink")}
         </LinkButton>
+      ) : (
+        <Button variant="outline" disabled={busy} onClick={link}>
+          {t("discordLink")}
+        </Button>
       )}
     </li>
   );

@@ -1,6 +1,7 @@
 import "./env.js";
 import { randomUUID } from "node:crypto";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { discordReturnOf } from "@hackos/shared/discord-link";
 import { beforeEach, describe, expect, it } from "vitest";
 import { config } from "../../src/config.js";
 import { pool, withTransaction } from "../../src/db/pool.js";
@@ -171,9 +172,12 @@ describe("linking the Discord account (H43, #2155)", () => {
     const userId = await createOrganizer();
     await represent(userId);
     const before = (await call(userId, "GET")).json();
-    expect(before).toEqual({ isAvailable: true, username: null, roles: [] });
-    const { username, roles } = (await link(userId)).json();
+    expect(before).toEqual({
+      ...{ isAvailable: true, canLink: true, username: null, profileUrl: null, roles: [] },
+    });
+    const { username, profileUrl, roles } = (await link(userId)).json();
     expect(username).toBe("alice");
+    expect(profileUrl).toBe(`https://discord.com/users/${ALICE.id}`);
     expect(roles).toHaveLength(2);
     expect(roles).toEqual(
       expect.arrayContaining([
@@ -263,7 +267,7 @@ describe("linking the Discord account (H43, #2155)", () => {
     await link(userId);
     await choose(null);
     expect((await call(userId, "DELETE")).json()).toEqual({
-      ...{ isAvailable: false, username: null, roles: [] },
+      ...{ isAvailable: false, canLink: true, username: null, profileUrl: null, roles: [] },
     });
     expect(fake.rolesOf(ALICE.id)).toEqual([]);
     expect((await call(userId, "DELETE")).statusCode).toBe(200);
@@ -273,13 +277,54 @@ describe("linking the Discord account (H43, #2155)", () => {
     ]);
   });
 
-  it("is closed while the edition gives no roles, and for a review account", async () => {
+  it("also links while the edition gives no roles, and gives none (#935)", async () => {
+    const userId = await createSponsor();
+    await choose(null);
+    expect((await call(userId, "GET")).json()).toMatchObject({ isAvailable: false, canLink: true });
+    expect((await call(userId, "POST", "/connect")).statusCode).toBe(200);
+    expect((await link(userId)).json()).toMatchObject({ username: "alice", roles: [] });
+    expect(fake.rolesOf(ALICE.id)).toEqual([]);
+  });
+
+  it("is closed for a review account, and without the secret", async () => {
     const [userId, reviewer] = [await createSponsor(), await createSponsor()];
     await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [reviewer]);
-    expect((await call(reviewer, "GET")).json().isAvailable).toBe(false);
-    expect(codeOf(await link(reviewer))).toBe("discord_roles_closed");
-    await choose(null);
-    expect(codeOf(await call(userId, "POST", "/connect"))).toBe("discord_roles_closed");
+    expect((await call(reviewer, "GET")).json()).toMatchObject({
+      ...{ isAvailable: false, canLink: false },
+    });
+    expect(codeOf(await link(reviewer))).toBe("discord_link_unavailable");
+    config.DISCORD_CLIENT_SECRET = undefined;
+    expect((await call(userId, "GET")).json().canLink).toBe(false);
+    expect(codeOf(await call(userId, "POST", "/connect"))).toBe("discord_link_unavailable");
+  });
+
+  it("takes the place to go on to in the state, and only one it knows (#935)", async () => {
+    const userId = await createUser();
+    const start = (returnTo: string) => call(userId, "POST", "/connect", { payload: { returnTo } });
+    const { url } = (await start("app")).json();
+    expect(discordReturnOf(new URL(url).searchParams.get("state"))).toBe("app");
+    expect((await start("https://example.com")).statusCode).toBe(400);
+  });
+
+  it("starts hidden on the public profile, also when it replaces one that was shown (#935)", async () => {
+    const userId = await createUser();
+    const isShown = async () =>
+      (
+        await pool.query("SELECT show_discord FROM user_public_profiles WHERE user_id = $1", [
+          userId,
+        ])
+      ).rows[0].show_discord;
+    await link(userId, ALICE);
+    await pool.query("INSERT INTO user_public_profiles (user_id, show_discord) VALUES ($1, true)", [
+      userId,
+    ]);
+    await link(userId, ALICE);
+    expect(await isShown()).toBe(true);
+    await link(userId, BOB);
+    expect(await isShown()).toBe(false);
+    await pool.query("UPDATE user_public_profiles SET show_discord = true");
+    await call(userId, "DELETE");
+    expect(await isShown()).toBe(false);
   });
 
   it("replays the same request without asking Discord again", async () => {

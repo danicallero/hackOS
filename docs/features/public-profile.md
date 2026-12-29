@@ -16,7 +16,7 @@ Code: `apps/api/src/modules/directory/` (the module and its routes keep that nam
   is not a test one.
 - Turning it off keeps the text and the switches for later.
 - By default the card shows the initial of the surname and no photo, and does show the
-  project and the linked GitHub account.
+  project and the linked GitHub account. The linked Discord account stays hidden until the person shows it.
 - Adding a photo from the public profile editor turns on "show my photo" in the same
   transaction (`POST /api/me/photo?showOnProfile=true`). Uploads from anywhere else do not,
   and none of them shares the profile.
@@ -54,7 +54,11 @@ leaves the module**: no email, DNI, badge, diet, university, size, application s
 capabilities, presence, teammates or storage keys. Notes on some fields:
 
 - The role is the highest visible one, the same as on the badge.
-- GitHub is the linked account, never typed text. Hiding it does not unlink it.
+- GitHub and Discord are the linked accounts, never typed text. Hiding one does not unlink it.
+- Discord shows the username and opens `https://discord.com/users/<id>`, the person's profile in Discord itself. Its
+  apps for iOS and Android claim that address, so there it opens the app; on a computer it opens Discord in the browser.
+  `show_discord` starts off, and goes off again when the account is unlinked or replaced: people also link it for a
+  [role](./campaigns/discord.md#roles-for-sponsors-and-organizers-h43), and that never publishes it.
 - Challenges leave out canceled and disqualified queue entries, and what is not published.
 - Activities and companies are always shown, because they are public already.
 - `project` is only for older app versions; use `projects`.

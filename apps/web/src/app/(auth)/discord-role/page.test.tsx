@@ -7,7 +7,8 @@ import DiscordRolePage from "./page";
 // H43, #2155
 
 const session = vi.hoisted(() => ({ me: null as object | null, status: "authenticated" }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/i18n", () => {
   const t = (key: string) => key;
   return { useLocale: () => ({ t }) };
@@ -24,7 +25,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
 const API = "/api/me/discord";
-const NOBODY = { isAvailable: true, username: null, roles: [] };
+const NOBODY = { isAvailable: true, canLink: true, username: null, profileUrl: null, roles: [] };
 const linked = (status: string) => ({
   ...{ isAvailable: true, username: "al", roles: [{ kind: "sponsor", status }] },
 });
@@ -66,7 +67,7 @@ describe("the role in Discord", () => {
       new ApiError(503, "x", "x", { code: "social_provider_unavailable" }),
     );
     await act(async () => container.querySelector("button")?.click());
-    expect(post).toHaveBeenCalledWith(`${API}/connect`);
+    expect(post).toHaveBeenCalledWith(`${API}/connect`, { returnTo: undefined });
     expect(text()).toContain("apiError_social_provider_unavailable");
   });
 
@@ -78,6 +79,19 @@ describe("the role in Discord", () => {
     expect(window.location.search).toBe("");
     expect(text()).toContain("@al");
     expect(text()).toContain("discordRoleStatus_given");
+  });
+
+  it.each([
+    ["linked", "code=c", () => post.mockResolvedValue(linked("given"))],
+    ["failed", "code=c", () => post.mockRejectedValue(new Error("down"))],
+    ["cancelled", "error=access_denied", () => undefined],
+  ])("goes back to the profile that started it: %s (#935)", async (result, query, prepare) => {
+    prepare();
+    const state = `${btoa(JSON.stringify({ returnTo: "public-profile" }))}.mac`;
+    await open(`?${query}&state=${state}`);
+    expect(post.mock.calls).toEqual(result === "cancelled" ? [] : [[API, { code: "c", state }]]);
+    expect(router.replace.mock.calls).toEqual([[`/settings/profile?tab=public&discord=${result}`]]);
+    expect(get).not.toHaveBeenCalled();
   });
 
   it.each(["given", "pending", "outside"])("checks again on every visit: %s", async (status) => {
@@ -121,7 +135,7 @@ describe("the role in Discord", () => {
   it("offers nothing while the event gives no roles", async () => {
     get.mockResolvedValue({ ...NOBODY, isAvailable: false });
     await open();
-    expect(text()).toContain("apiError_discord_roles_closed");
+    expect(text()).toContain("discordRolesClosed");
     expect(container.querySelector("button")).toBeNull();
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/");
   });

@@ -61,8 +61,8 @@ what sharing publishes are in `packages/shared/src/guided-profile.ts`, and the t
   will see.
 - While nobody can see the profile, each page saves its answer hidden. Once somebody can (it is shared, or the
   help desk profile is published), a save would show at once, so the answers wait for the last button. The
-  GitHub account and a photo already on show are saved apart, so they are not offered then.
-- What is typed waits in `sessionStorage`, so a reload or the trip to GitHub does not lose it. Signing in or
+  GitHub or Discord account and a photo already on show are saved apart, so they are not offered then.
+- What is typed waits in `sessionStorage`, so a reload or the trip to GitHub or Discord does not lose it. Signing in or
   out clears it.
 - Not now, Leave it as it is and the last button read the server first. If the profile changed in another tab
   or on the phone, nothing is decided and the page says so. Not now never hides a profile shared elsewhere.

@@ -15,7 +15,7 @@ import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/Identifi
 import { MonitorIcon } from "@phosphor-icons/react/dist/csr/Monitor";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { overLimit } from "@/components/common/character-count";
 import { JourneyCard, JourneyPoints } from "@/components/journey/journey-stage";
 import {
@@ -32,7 +32,6 @@ import {
   BIO_MAX,
   BioField,
   blankLink,
-  type GithubAccountStatus,
   HeadlineField,
   LinksEditor,
   ProfileVisibilityFields,
@@ -42,18 +41,15 @@ import {
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { useGuidedProfile } from "@/hooks/use-guided-profile";
-import { useServerResource } from "@/hooks/use-server-resource";
+import { useLinkedAccounts } from "@/hooks/use-linked-accounts";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import type { DirectoryEntry } from "@/lib/directory";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
-import { openGithubLink } from "@/lib/github-link";
 import type { MyHelperProfile } from "@/lib/help-desk";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { attendsAsParticipant, keepGuidePlace } from "@/lib/onboarding";
 import { expireServerStatePrefix } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
-import { toast } from "@/lib/toast";
 
 const FACT_ICON = {
   contacts: UsersIcon,
@@ -339,7 +335,7 @@ export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepPr
             draft={draft}
             invalid={invalidLinks}
             // The account link is saved apart, so it would show at once on a profile others see.
-            withGithub={!seen}
+            withAccounts={!seen}
             onChange={(change) => {
               setInvalidLinks([]);
               patch(change);
@@ -382,40 +378,24 @@ const QUESTIONS = {
 function LinkQuestion({
   draft,
   invalid,
-  withGithub,
+  withAccounts,
   onChange,
 }: {
   draft: Settings;
   invalid: string[];
-  withGithub: boolean;
+  withAccounts: boolean;
   onChange: (change: Partial<Settings>) => void;
 }) {
-  const { t } = useLocale();
   const { me } = useSessionContext();
-  const [linking, setLinking] = useState(false);
-  const github = useServerResource<GithubAccountStatus>(
-    ["me-github"],
-    (signal) => api.get<GithubAccountStatus>("/api/me/github", { signal }),
-    { enabled: withGithub },
-  );
-  // Back from GitHub can restore this page from the browser's cache, still "leaving".
-  useEffect(() => {
-    const restore = (event: PageTransitionEvent) => event.persisted && setLinking(false);
-    window.addEventListener("pageshow", restore);
-    return () => window.removeEventListener("pageshow", restore);
-  }, []);
-
-  async function link() {
-    setLinking(true);
-    // GitHub returns to the step alone, which opens on the page kept here.
-    if (me) keepGuidePlace(me.id, "networking", "link");
-    try {
-      await openGithubLink("onboarding");
-    } catch (cause) {
-      setLinking(false);
-      toast.error(apiErrorText(cause, t, t("githubLinkFailed")), { compactTitle: "GitHub" });
-    }
-  }
+  const { accounts } = useLinkedAccounts({
+    enabled: withAccounts,
+    returnTo: "onboarding",
+    onLeave: () => {
+      // The link returns to the step alone, which opens on the page kept here.
+      if (me) keepGuidePlace(me.id, "networking", "link");
+      return undefined;
+    },
+  });
 
   return (
     <LinksEditor
@@ -424,11 +404,9 @@ function LinkQuestion({
       onChange={(socials) => onChange({ socials })}
       maximum={1}
       invalid={invalid}
-      github={
-        withGithub ? { status: github.data ?? null, linking, onLink: () => void link() } : undefined
-      }
-      showGithub={draft.showGithub}
-      onShowGithubChange={(showGithub) => onChange({ showGithub })}
+      accounts={withAccounts ? accounts : []}
+      shown={draft}
+      onShownChange={onChange}
     />
   );
 }

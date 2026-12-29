@@ -19,6 +19,7 @@ describe("isDestinationLink", () => {
     "https://os.hackudc.com/",
     "hackos://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081",
     "hackos://github-callback?status=linked",
+    "hackos://discord-callback?code=c&state=s",
   ])("treats %p as a plain opening", (link) => {
     expect(isDestinationLink(link)).toBe(false);
   });

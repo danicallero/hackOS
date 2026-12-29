@@ -60,14 +60,14 @@ application the person can give a first answer, and then only staff change it.
 - An invalid or repeated link is marked and left out without holding back the rest.
 - **Sharing** is one switch. Turning it on asks first, with the full notice; turning it off never asks; a failure puts it
   back.
-- **The eyes** hide the surname, the photo, the project and challenges, GitHub or the CV from whoever scans the person.
+- **The eyes** hide the surname, the photo, the project and challenges, GitHub, Discord or the CV from whoever scans the person.
   Something hidden stays on the editor in grey. Adding a photo here opens its eye at once (`?showOnProfile=true`); the
   avatar of Account never changes it.
 - **Preview** opens the pending card in the screen a scan opens (`PersonProfileScreen` with `preview`), which writes
   nothing.
 - **Links:** up to six. LinkedIn, X and Instagram show the user name while the full address is stored
-  (`@hackos/shared/social-links`). GitHub is the linked account, does not count, and is linked with the same browser flow
-  as projects.
+  (`@hackos/shared/social-links`). GitHub and Discord are the linked accounts, do not count, and are linked in the
+  browser, which returns to the app (`lib/browser-sign-in.ts`).
 - **CV:** one from the application always wins and is read-only here. Without it the phone uploads a PDF of 5 MB at most,
   replaces it or removes it.
 

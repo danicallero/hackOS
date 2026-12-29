@@ -43,15 +43,22 @@ export function socialUrlOf(input: string): string | null {
   }
 }
 
+/** Networks whose link is the account the person linked, never an address they typed. */
+export const ACCOUNT_LINK_KINDS = ["github", "discord"] as const;
+export type AccountLinkKind = (typeof ACCOUNT_LINK_KINDS)[number];
+
+export const isAccountLink = (kind: string): kind is AccountLinkKind =>
+  ACCOUNT_LINK_KINDS.some((account) => account === kind);
+
 interface TypedLink<Kind extends string = string> {
   kind: Kind;
   url: string;
 }
 
-/** What a save sends: GitHub comes from the linked account, and an empty row is only a field. */
+/** What a save sends: linked accounts are not typed, and an empty row is only a field. */
 export function savedSocials<Kind extends string>(links: readonly TypedLink<Kind>[]) {
   return links
-    .filter((link) => link.kind !== "github" && link.url.trim())
+    .filter((link) => !isAccountLink(link.kind) && link.url.trim())
     .map(({ kind, url }) => ({ kind, url: url.trim() }));
 }
 
@@ -59,7 +66,7 @@ export function savedSocials<Kind extends string>(links: readonly TypedLink<Kind
 export function invalidSocialIds(links: readonly (TypedLink & { id: string })[]): string[] {
   const seen = new Set<string>();
   return links.flatMap((link) => {
-    if (link.kind === "github" || !link.url.trim()) return [];
+    if (isAccountLink(link.kind) || !link.url.trim()) return [];
     const url = socialUrlOf(link.url);
     if (url === null || seen.has(url)) return [link.id];
     seen.add(url);

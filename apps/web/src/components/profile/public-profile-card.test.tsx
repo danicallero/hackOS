@@ -32,7 +32,7 @@ vi.mock("@/lib/api", () => ({
       super(message);
     }
   },
-  api: { get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+  api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
   apiUpload: vi.fn(),
 }));
 vi.mock("@/lib/i18n", () => {
@@ -82,6 +82,7 @@ import {
 } from "@/components/profile/public-profile-card";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { API_URL } from "@/lib/env";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { showErrorToast, toast } from "@/lib/toast";
 
 function profile(overrides: Record<string, unknown> = {}, preview: Partial<DirectoryEntry> = {}) {
@@ -91,6 +92,7 @@ function profile(overrides: Record<string, unknown> = {}, preview: Partial<Direc
     showPhoto: false,
     showProject: true,
     showGithub: true,
+    showDiscord: false,
     headline: null,
     bio: null,
     locationNote: null,
@@ -202,6 +204,45 @@ describe("PublicProfileCard", () => {
     );
   });
 
+  it("links Discord keeping the edits, and shows it only when they choose to (#935)", async () => {
+    resetServerStateForTests();
+    let discord = { canLink: true, username: null as string | null, profileUrl: "" };
+    vi.mocked(api.get).mockImplementation(async (path: string) =>
+      path === "/api/me/discord" ? discord : profile({ directoryVisible: true }),
+    );
+    vi.mocked(api.post).mockRejectedValue(new Error("down"));
+    await render(<PublicProfileCard />);
+    const user = userEvent.setup();
+    const link = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "discordLinkAccount",
+    );
+    await act(async () => user.click(link as HTMLButtonElement));
+    expect(api.post).toHaveBeenCalledWith("/api/me/discord/connect", {
+      returnTo: "public-profile",
+    });
+    expect(toast.error).toHaveBeenCalledWith("couldNotLinkDiscord", { compactTitle: "Discord" });
+    expect(sessionStorage).toHaveLength(0);
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    resetServerStateForTests();
+    const profileUrl = "https://discord.com/users/500000000000000001";
+    discord = { canLink: true, username: "maria", profileUrl };
+    await render(<PublicProfileCard />);
+    expect(container.querySelector(`a[href='${profileUrl}']`)?.textContent).toContain("@maria");
+    const show = byLabel("publicProfileShowDiscord") as HTMLButtonElement;
+    expect(show.getAttribute("aria-checked")).toBe("false");
+    await act(async () => user.click(show));
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true, showDiscord: true }));
+    await save();
+    expect(api.put).toHaveBeenCalledWith(
+      "/api/me/public-profile",
+      expect.objectContaining({ showDiscord: true }),
+      expect.anything(),
+    );
+    resetServerStateForTests();
+  });
+
   it("enables the fields once opted in", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     await render(<PublicProfileCard />);
@@ -235,6 +276,7 @@ describe("PublicProfileCard", () => {
         showPhoto: false,
         showProject: true,
         showGithub: true,
+        showDiscord: false,
         headline: "Rust",
         locationNote: null,
         bio: null,

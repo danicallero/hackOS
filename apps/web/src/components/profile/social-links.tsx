@@ -1,6 +1,7 @@
 "use client";
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { DiscordLogoIcon } from "@phosphor-icons/react/dist/csr/DiscordLogo";
 import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { GlobeIcon } from "@phosphor-icons/react/dist/csr/Globe";
 import { InstagramLogoIcon } from "@phosphor-icons/react/dist/csr/InstagramLogo";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 export const SOCIAL_ICON: Record<SocialKind, PhosphorIcon> = {
   linkedin: LinkedinLogoIcon,
   github: GithubLogoIcon,
+  discord: DiscordLogoIcon,
   x: XLogoIcon,
   instagram: InstagramLogoIcon,
   website: GlobeIcon,
@@ -39,7 +41,7 @@ export function SocialLinks({ links, className }: { links: SocialLink[]; classNa
             >
               <Icon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
               <span className="sr-only">{t(SOCIAL_LABEL[link.kind])}: </span>
-              <span className="min-w-0 truncate">{socialLinkText(link.url)}</span>
+              <span className="min-w-0 truncate">{link.name ?? socialLinkText(link.url)}</span>
               <NewTabNote />
             </a>
           </li>

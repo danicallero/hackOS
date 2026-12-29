@@ -58,6 +58,7 @@ for (const entry of ["/settings/profile?tab=public", "/onboarding?step=share"]) 
             showPhoto: true,
             showProject: true,
             showGithub: true,
+            showDiscord: false,
             socials: [],
             headline: null,
             bio: null,

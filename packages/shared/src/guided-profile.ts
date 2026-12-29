@@ -1,4 +1,4 @@
-import { savedSocials } from "@hackos/shared/social-links";
+import { isAccountLink, savedSocials } from "@hackos/shared/social-links";
 
 /**
  * H55, H61: the pages the onboarding asks one at a time, on web and phone. The first is whether to
@@ -16,7 +16,7 @@ export const SHARE_FIELDS = {
   name: ["showSurname", "showPhoto", "showProject"],
   headline: ["headline"],
   bio: ["bio"],
-  link: ["socials", "showGithub"],
+  link: ["socials", "showGithub", "showDiscord"],
   preview: [],
 } as const satisfies Record<SharePart, readonly string[]>;
 
@@ -67,6 +67,7 @@ interface CardDraft<Kind extends string> {
   showPhoto: boolean;
   showProject: boolean;
   showGithub: boolean;
+  showDiscord: boolean;
   shareCv: boolean | null;
   headline: string;
   bio: string;
@@ -91,6 +92,7 @@ export function previewWithDraft<
   draft: CardDraft<Kind>,
   me: (Person & { image: string | null }) | null,
 ) {
+  const shown = { github: draft.showGithub, discord: draft.showDiscord };
   return {
     ...preview,
     displayName: (me && publicName(me, draft.showSurname)) || preview.displayName,
@@ -100,7 +102,7 @@ export function previewWithDraft<
     locationNote: draft.locationNote.trim() || null,
     cvUrl: draft.shareCv ? OWN_CV_PATH : null,
     socials: [
-      ...preview.socials.filter((link) => link.kind === "github" && draft.showGithub),
+      ...preview.socials.filter(({ kind }) => isAccountLink(kind) && shown[kind]),
       ...savedSocials(draft.socials),
     ],
     ...(draft.showProject ? {} : { projects: [], challenges: [] }),

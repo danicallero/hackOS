@@ -7,7 +7,7 @@ import { jsonBody } from "./json-body";
 /**
  * The public profile other attendees read after scanning the owner's badge
  * (#934, #935), as GET/PUT /api/me/public-profile. Social links share the
- * same save as the text and visibility choices; GitHub stays account-managed.
+ * same save as the text and visibility choices; GitHub and Discord stay account-managed.
  */
 export interface NetworkingProfile {
   directoryVisible: boolean;
@@ -15,6 +15,7 @@ export interface NetworkingProfile {
   showPhoto: boolean;
   showProject: boolean;
   showGithub: boolean;
+  showDiscord: boolean;
   socials: DirectoryEntry["socials"];
   headline: string | null;
   locationNote: string | null;
@@ -35,6 +36,7 @@ export interface NetworkingDraft {
   showPhoto: boolean;
   showProject: boolean;
   showGithub: boolean;
+  showDiscord: boolean;
   socials: (DirectoryEntry["socials"][number] & { id: string })[];
   headline: string;
   locationNote: string;
@@ -68,6 +70,7 @@ export function draftFromProfile(profile: NetworkingProfile): NetworkingDraft {
     showPhoto: profile.showPhoto,
     showProject: profile.showProject,
     showGithub: profile.showGithub,
+    showDiscord: profile.showDiscord,
     socials: profile.socials.map((link) => ({ ...link, id: createIdempotencyKey() })),
     headline: profile.headline ?? "",
     locationNote: profile.locationNote ?? "",
@@ -103,6 +106,7 @@ function putNetworkingProfile(
         showPhoto: draft.showPhoto,
         showProject: draft.showProject,
         showGithub: draft.showGithub,
+        showDiscord: draft.showDiscord,
         headline: draft.headline.trim() || null,
         locationNote: draft.locationNote.trim() || null,
         bio: draft.bio.trim() || null,

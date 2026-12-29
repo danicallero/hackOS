@@ -151,8 +151,8 @@ export async function buildExportBundle(
   const publicProfile =
     (
       await db.query(
-        `SELECT directory_visible, show_surname, show_photo, show_project, headline,
-                location_note, bio, socials, share_cv, cv_filename, cv_uploaded_at,
+        `SELECT directory_visible, show_surname, show_photo, show_project, show_github,
+                show_discord, headline, location_note, bio, socials, share_cv, cv_filename, cv_uploaded_at,
                 consented_at, created_at, updated_at
            FROM user_public_profiles WHERE user_id = $1`,
         [subjectUserId],

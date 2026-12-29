@@ -1,4 +1,9 @@
-import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/social-links";
+import {
+  type AccountLinkKind,
+  handleOf,
+  SOCIAL_HANDLE_PREFIX,
+  urlForHandle,
+} from "@hackos/shared/social-links";
 import { useRef } from "react";
 import { Linking, Text, View } from "react-native";
 import { type AppMenuAction, MenuView } from "@/components/app-menu";
@@ -14,10 +19,11 @@ import {
   socialGlyphAsset,
 } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
-import { type SocialKind, socialLabel } from "@/lib/directory";
+import { SOCIAL_NAMES, type SocialKind, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { type NetworkingDraft, SOCIALS_MAX } from "@/lib/networking-profile";
+import type { LinkedAccount } from "@/lib/use-linked-accounts";
 import { CHEVRON_SIZE, colors, MIN_TARGET, space, type } from "@/theme";
 
 const KINDS = ["linkedin", "x", "instagram", "website", "other"] as const;
@@ -49,15 +55,17 @@ function KindMenu({
   index,
   label,
   onKind,
-  onLinkGithub,
+  accounts,
+  onLinkAccount,
   onRemove,
 }: {
   link: Link;
   index: number;
   label: (kind: SocialKind) => string;
   onKind: (kind: Kind) => void;
-  /** GitHub is an account link, not a typed address. */
-  onLinkGithub?: () => void;
+  /** The ones to link, which are not typed addresses. */
+  accounts: readonly LinkedAccount[];
+  onLinkAccount: (account: LinkedAccount) => void;
   onRemove: () => void;
 }) {
   const { t } = useLocale();
@@ -82,16 +90,14 @@ function KindMenu({
                 state: kind === link.kind ? "on" : "off",
               }),
             ),
-            ...(onLinkGithub
-              ? [
-                  {
-                    id: LINK_GITHUB,
-                    title: "GitHub",
-                    assetImage: socialGlyphAsset("github"),
-                    glyph: <SocialGlyph kind="github" size={20} color={ink.label as string} />,
-                  },
-                ]
-              : []),
+            ...accounts.map(
+              ({ kind }): AppMenuAction => ({
+                id: kind,
+                title: label(kind),
+                assetImage: socialGlyphAsset(kind),
+                glyph: <SocialGlyph kind={kind} size={20} color={ink.label as string} />,
+              }),
+            ),
           ],
         },
         {
@@ -103,7 +109,8 @@ function KindMenu({
       ]}
       onPressAction={({ nativeEvent }) => {
         if (nativeEvent.event === REMOVE) return onRemove();
-        if (nativeEvent.event === LINK_GITHUB) return onLinkGithub?.();
+        const account = accounts.find((one) => one.kind === nativeEvent.event);
+        if (account) return onLinkAccount(account);
         const kind = KINDS.find((value) => value === nativeEvent.event);
         if (kind) onKind(kind);
       }}
@@ -144,73 +151,77 @@ function KindLabel({ text }: { text: string }) {
 const OPEN = "open";
 const RELINK = "relink";
 const VISIBILITY = "visibility";
-const LINK_GITHUB = "github";
 
-export interface GithubProps {
-  configured: boolean;
-  login: string | null;
-  /** `showGithub`, part of the pending change. */
-  shown: boolean;
-  onShown: (shown: boolean) => void;
-  /** `selectAccount` lets them pick another account. */
-  onLink: (selectAccount: boolean) => void;
-  linking: boolean;
-}
+const SHOWN = { github: "showGithub", discord: "showDiscord" } as const;
+type ShownAccounts = Pick<NetworkingDraft, (typeof SHOWN)[AccountLinkKind]>;
 
 /** #934, #935 */
-function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object }) {
+function AccountRow({
+  account: { kind, linked, linking, onLink },
+  shown,
+  onShown,
+  rowStyle,
+}: {
+  account: LinkedAccount;
+  /** `showGithub` or `showDiscord`, part of the pending change. */
+  shown: boolean;
+  onShown: (shown: boolean) => void;
+  rowStyle: object;
+}) {
   const { t } = useLocale();
   const ink = useInk();
-  const { login } = github;
-  if (!login) {
+  const network = SOCIAL_NAMES[kind];
+  if (!linked) {
     return (
       <PressableFeedback
         accessibilityRole="button"
-        disabled={github.linking}
-        onPress={() => github.onLink(false)}
+        disabled={linking}
+        onPress={() => onLink(false)}
         style={rowStyle}
       >
-        <SocialTile kind="github" />
-        <Text style={{ ...type.body, color: ink.action }}>{t("networkingGithubLink")}</Text>
+        <SocialTile kind={kind} />
+        <Text style={{ ...type.body, color: ink.action }}>
+          {t("networkingAccountLink", { network })}
+        </Text>
       </PressableFeedback>
     );
   }
   return (
     <View style={rowStyle}>
       <MenuView
-        accessibilityLabel={`GitHub, ${login}`}
+        accessibilityLabel={`${network}, ${linked.name}`}
         shouldOpenOnLongPress={false}
         actions={[
           {
             id: OPEN,
-            title: t("networkingGithubOpen"),
+            title: t("networkingAccountOpen", { network }),
             image: "arrow.up.right",
-            attributes: { disabled: github.linking },
+            attributes: { disabled: linking },
           },
           {
             id: VISIBILITY,
-            title: t(github.shown ? "networkingGithubHide" : "networkingGithubShow"),
-            image: github.shown ? "eye.slash" : "eye",
-            attributes: { disabled: github.linking },
+            title: t(shown ? "networkingAccountHide" : "networkingAccountShow"),
+            image: shown ? "eye.slash" : "eye",
+            attributes: { disabled: linking },
           },
           {
             id: RELINK,
             title: t("githubLinkAnother"),
             image: "arrow.triangle.2.circlepath",
-            attributes: { disabled: github.linking },
+            attributes: { disabled: linking },
           },
         ]}
         onPressAction={({ nativeEvent }) => {
-          if (github.linking) return;
-          if (nativeEvent.event === OPEN) void Linking.openURL(`https://github.com/${login}`);
-          else if (nativeEvent.event === VISIBILITY) github.onShown(!github.shown);
-          else if (nativeEvent.event === RELINK) github.onLink(true);
+          if (linking) return;
+          if (nativeEvent.event === OPEN) void Linking.openURL(linked.url);
+          else if (nativeEvent.event === VISIBILITY) onShown(!shown);
+          else if (nativeEvent.event === RELINK) onLink(true);
         }}
       >
         <View
           accessible
           accessibilityRole="button"
-          accessibilityLabel={`GitHub, ${login}`}
+          accessibilityLabel={`${network}, ${linked.name}`}
           style={{
             alignItems: "center",
             flexDirection: "row",
@@ -218,8 +229,8 @@ function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object
             minHeight: MIN_TARGET,
           }}
         >
-          <SocialTile kind="github" />
-          <KindLabel text="GitHub" />
+          <SocialTile kind={kind} />
+          <KindLabel text={network} />
         </View>
       </MenuView>
       <Text
@@ -228,16 +239,12 @@ function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object
           ...type.body,
           color: ink.label,
           flex: 1,
-          opacity: github.shown ? 1 : 0.4,
+          opacity: shown ? 1 : 0.4,
         }}
       >
-        {login}
+        {linked.name}
       </Text>
-      <VisibilityToggle
-        visible={github.shown}
-        label={t("networkingShowGithub")}
-        onChange={github.onShown}
-      />
+      <VisibilityToggle visible={shown} label={network} onChange={onShown} />
     </View>
   );
 }
@@ -246,14 +253,18 @@ function GithubRow({ github, rowStyle }: { github: GithubProps; rowStyle: object
 export function SocialLinksEditor({
   links,
   invalid,
-  github,
+  accounts = [],
+  shown,
+  onShown,
   maximum = SOCIALS_MAX,
   onChange,
 }: {
   links: NetworkingDraft["socials"];
   /** Rows whose address cannot be saved as it is. */
   invalid: string[];
-  github?: GithubProps;
+  accounts?: readonly LinkedAccount[];
+  shown: ShownAccounts;
+  onShown: (change: Partial<ShownAccounts>) => void;
   /** Stops offering another link; the ones already there stay. */
   maximum?: number;
   onChange: (links: NetworkingDraft["socials"]) => void;
@@ -286,15 +297,12 @@ export function SocialLinksEditor({
                 onKind={(kind) =>
                   onChange(links.map((row, i) => (i === index ? retype(row, kind) : row)))
                 }
-                onLinkGithub={
-                  github?.configured && !github.login && !github.linking
-                    ? () => {
-                        // The row was only a way in: GitHub is the account link, not a typed address.
-                        if (!link.url.trim()) onChange(links.filter((_, i) => i !== index));
-                        github.onLink(false);
-                      }
-                    : undefined
-                }
+                accounts={accounts.filter(({ linked, linking }) => !linked && !linking)}
+                onLinkAccount={(account) => {
+                  // The row was only a way in: the account is linked, not typed.
+                  if (!link.url.trim()) onChange(links.filter((_, i) => i !== index));
+                  account.onLink(false);
+                }}
                 onRemove={() => onChange(links.filter((_, i) => i !== index))}
               />
               <InkTextInput
@@ -345,17 +353,20 @@ export function SocialLinksEditor({
           </View>
         );
       })}
-      {github?.login || github?.configured ? (
-        <>
-          {links.length > 0 ? <Separator inset={PROFILE_ROW_INSET} /> : null}
-          <GithubRow github={github} rowStyle={rowStyle} />
-        </>
-      ) : null}
+      {accounts.map((account, index) => (
+        <View key={account.kind}>
+          {links.length + index > 0 ? <Separator inset={PROFILE_ROW_INSET} /> : null}
+          <AccountRow
+            account={account}
+            shown={shown[SHOWN[account.kind]]}
+            onShown={(value) => onShown({ [SHOWN[account.kind]]: value })}
+            rowStyle={rowStyle}
+          />
+        </View>
+      ))}
       {links.length < maximum ? (
         <>
-          {links.length > 0 || github?.login || github?.configured ? (
-            <Separator inset={PROFILE_ROW_INSET} />
-          ) : null}
+          {links.length + accounts.length > 0 ? <Separator inset={PROFILE_ROW_INSET} /> : null}
           <PressableFeedback
             accessibilityRole="button"
             onPress={() => {

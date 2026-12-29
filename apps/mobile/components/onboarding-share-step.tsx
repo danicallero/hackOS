@@ -51,9 +51,9 @@ import {
 } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { iconForRole } from "@/lib/role-filters";
-import { useGithubLink } from "@/lib/use-github-link";
 import { useGuidedProfile } from "@/lib/use-guided-profile";
 import { useKeyboardOpen } from "@/lib/use-keyboard-open";
+import { useLinkedAccounts } from "@/lib/use-linked-accounts";
 import type { PublicProfilePhoto } from "@/lib/use-profile-photo";
 import { space } from "@/theme";
 
@@ -352,7 +352,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
             draft={draft}
             invalid={invalidLinks}
             // The account link is saved apart, so it would show at once on a profile others see.
-            withGithub={!seen}
+            withAccounts={!seen}
             onChange={(change) => {
               setInvalidLinks([]);
               profile.patch(change);
@@ -477,35 +477,29 @@ function NameSwitches({
 function LinkQuestion({
   draft,
   invalid,
-  withGithub,
+  withAccounts,
   onChange,
 }: {
   draft: NetworkingDraft;
   invalid: string[];
-  withGithub: boolean;
+  withAccounts: boolean;
   onChange: (change: Partial<NetworkingDraft>) => void;
 }) {
-  const github = useGithubLink();
+  const linked = useLinkedAccounts({
+    onDiscordLinked: () => onChange({ showDiscord: false }),
+  });
   return (
     <>
-      {withGithub && github.error ? (
-        <RequestFeedback error={github.error} onRetry={() => void github.retry()} />
+      {withAccounts && linked.error ? (
+        <RequestFeedback error={linked.error} onRetry={linked.retry} />
       ) : null}
       <SocialLinksEditor
         links={draft.socials}
         invalid={invalid}
         maximum={1}
-        github={
-          withGithub && github.account
-            ? {
-                ...github.account,
-                shown: draft.showGithub,
-                onShown: (showGithub) => onChange({ showGithub }),
-                onLink: (selectAccount) => void github.link(selectAccount),
-                linking: github.linking,
-              }
-            : undefined
-        }
+        accounts={withAccounts ? linked.accounts : []}
+        shown={draft}
+        onShown={onChange}
         onChange={(socials) => onChange({ socials })}
       />
     </>
