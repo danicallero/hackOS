@@ -142,7 +142,7 @@ export function ScrollBarTitle({
   progress,
   padded = false,
   bandProgress = progress,
-  pinnedAt = 0,
+  systemEdge = false,
   floatingBack = false,
   besideBarItems = false,
   column,
@@ -174,8 +174,8 @@ export function ScrollBarTitle({
   padded?: boolean;
   /** How much of the band shows, when it comes before the title. */
   bandProgress?: SharedValue<number>;
-  /** Where headers pinned under the bar start: the band stops there, so it never covers them. */
-  pinnedAt?: number;
+  /** Headers pinned under the bar carry the system's edge down with them, so no band covers them. */
+  systemEdge?: boolean;
 } & BarTitlePlace) {
   const top = useBarTitleTop({ besideBarItems, floatingBack });
   const side = useSideInsets();
@@ -234,24 +234,7 @@ export function ScrollBarTitle({
         >
           <TopEdgeBlur strong height={height} backdrop={backdrop} />
         </Animated.View>
-      ) : pinnedAt > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          testID="edge-backdrop"
-          style={[
-            {
-              backgroundColor: colors.background,
-              height: pinnedAt,
-              left: 0,
-              position: "absolute",
-              right: 0,
-              top: 0,
-              zIndex: zIndex.band,
-            },
-            band,
-          ]}
-        />
-      ) : (
+      ) : systemEdge && !barInColumn ? null : (
         <View
           pointerEvents="none"
           style={{
