@@ -95,7 +95,7 @@ To go back to an old version, read it and save its content as a new one.
 Each language is a complete input for the template: text fields and images, both
 by name. The format and the output (PNG or MP4) belong to a render, not to the
 content. `companies`, optional, is a list of company ids
-([collaborators](#collaborators-2207)).
+([logos of companies](#logos-of-companies-2207)).
 
 The API stores this without knowing the templates. It checks only general limits:
 at least one language, up to 30 names of each kind per language, names of 64
@@ -251,22 +251,30 @@ the piece uses, in any of the formats asked for, the answer is `campaign_brand_m
 slots, and the page names them. A render whose file is deleted while it waits fails with the same
 reason.
 
-### Collaborators (#2207)
+### Logos of companies (#2207)
 
-A template with `maxCollaborators` draws the logos of the edition's collaborators, which are its
-companies of that `kind`. Nobody uploads them again.
+A template can take logos from the companies of the edition, so nobody uploads them again. Its
+`companies` in `packages/shared/src/campaign-templates.ts` says of which `kind` and for which images:
+
+| Template | Takes | Until someone chooses | Uploading them instead |
+|---|---|---|---|
+| `announcement` | Up to 12 collaborators; none in `link-preview` | All the visible ones | No |
+| `sponsors` | From 2 to 12 sponsors | All the visible ones | Yes |
+| `sponsor` | One sponsor or collaborator | None: `logo` is missing | Yes |
 
 - **Which ones.** The visible ones, in the order of the public site. A hidden one is never drawn,
-  because its reveal may be scheduled (H45). `companies` in a language of the piece leaves only
-  the companies with those ids, and `[]` leaves none.
-- **The logo** is the one for light backgrounds (`logo_url`). `readLogo` (`company-logo.ts`)
+  because its reveal may be scheduled (H45): to prepare its welcome, upload the logo. `companies` in
+  a language of the piece leaves only the companies with those ids, and `[]` leaves none.
+- **Uploaded logos win.** With one of those images uploaded to the campaign, the piece takes nothing
+  from the companies.
+- **The logo** is the normal one (`logo_url`), or with `logoSurface` `dark` the one for dark
+  backgrounds, and the normal one when the company has no other. `readLogo` (`company-logo.ts`)
   opens it from its bytes, cleans an SVG as the brand does and cuts its empty margins, so that each
   logo gets the same room. An SVG with words is refused, because the API has no fonts to draw them:
   they have to be outlines.
-- **What stops the piece.** A collaborator without a logo, or with one that cannot be read or is not
+- **What stops the piece.** A company without a logo, or with one that cannot be read or is not
   in our storage, answers 409 `campaign_company_logo` with their names. More than fit answer
   409 `campaign_company_limit`. A render that waits fails with the same reasons.
-- `link-preview` has no row of logos, so it asks for none.
 
 ### Asking twice
 
@@ -274,7 +282,7 @@ Asking for a file that is queued or running returns the same render, whoever ask
 asking for one that is already made while its asset is active: the version never changes
 and the template version is the same, so a new file would show the same thing and take
 minutes of the only render worker. The exception is a file drawn with a brand file that is not the
-one there now (`made_with` keeps the SHA-256 of each), or with other collaborators or logos (it keeps
+one there now (`made_with` keeps the SHA-256 of each), or with other companies or logos (it keeps
 the address of each logo, and every upload has a new one): asking makes a new one, and the old one
 stays. To make any other again, archive or delete its asset first. A failed or canceled render is made again by asking.
 

@@ -1,5 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import { CAMPAIGN_TEMPLATES, campaignCollaboratorImages } from "@hackos/shared/campaign-templates";
+import { CAMPAIGN_TEMPLATES, campaignCompanyImages } from "@hackos/shared/campaign-templates";
 import { logoRow } from "../blocks/logo-row.js";
 import { EASE_OUT, ENTRANCES, exitAndKeyframes, POP } from "../blocks/motion.js";
 import {
@@ -664,7 +664,7 @@ function facts(fields: Record<string, string>, layout: PosterLayout): string {
 const COLLABORATORS = { left: 243, right: 40 };
 
 const collaboratorsOf = ({ images }: TemplateInput): BrandAsset[] =>
-  campaignCollaboratorImages(CAMPAIGN_TEMPLATES.announcement).flatMap((name) => images[name] ?? []);
+  campaignCompanyImages(CAMPAIGN_TEMPLATES.announcement).flatMap((name) => images[name] ?? []);
 
 /** A JPEG has no transparency: multiplied, its white background takes the color of the card. */
 const isOpaque = ({ source }: BrandAsset) => source.from === "input" && source.type === "jpg";

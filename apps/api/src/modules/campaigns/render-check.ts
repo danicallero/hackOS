@@ -16,6 +16,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import type { Queryable } from "../../db/pool.js";
 import { BadRequestError, ConflictError } from "../../runtime/errors.js";
+import { imagesOfCompanies } from "./companies.js";
 import { unpublishedFields } from "./public-results.js";
 
 type Problem = Omit<CampaignRenderProblem, "language">;
@@ -80,11 +81,11 @@ interface Checked {
 export async function variantProblems(
   db: Queryable,
   { campaignId, template }: Checked,
-  { fields, images }: CampaignPieceVariant,
+  variant: CampaignPieceVariant,
 ): Promise<Problem[]> {
-  const unpublished = await unpublishedFields(db, template, fields);
+  const unpublished = await unpublishedFields(db, template, variant.fields);
   return [
-    ...(await drawingProblems(db, { campaignId, template }, { fields, images })),
+    ...(await drawingProblems(db, { campaignId, template }, variant)),
     ...unpublished
       .filter(({ fact }) => fact === "member-names")
       .map(({ name }) => ({ part: "field" as const, name, reason: "not_public" as const })),
@@ -95,14 +96,18 @@ export async function variantProblems(
 export async function drawingProblems(
   db: Queryable,
   { campaignId, template }: Checked,
-  { fields, images }: CampaignPieceVariant,
+  variant: CampaignPieceVariant,
 ): Promise<Problem[]> {
+  const { fields, images } = variant;
+  const { requiredImages = [] } = template;
+  const given = await imagesOfCompanies(db, template, variant);
+  const names = [...Object.keys(images), ...given.filter((name) => requiredImages.includes(name))];
   return [
     ...campaignFieldProblems(template, fields).map((problem) => ({
       part: "field" as const,
       ...problem,
     })),
-    ...campaignImageProblems(template, Object.keys(images)).map((problem) => ({
+    ...campaignImageProblems(template, names).map((problem) => ({
       part: "image" as const,
       ...problem,
     })),

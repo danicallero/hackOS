@@ -13,7 +13,7 @@ import {
 } from "@hackos/shared/campaign-render";
 import {
   type CampaignInputProblem,
-  campaignCollaboratorImages,
+  campaignCompanyImages,
   campaignFieldProblems,
   campaignImageProblems,
   campaignRevealedFacts,
@@ -319,10 +319,7 @@ async function readImages(
   template: CampaignTemplate,
   paths: Readonly<Record<string, string>>,
 ): Promise<Record<string, BrandAsset>> {
-  const optionalImages = [
-    ...(template.optionalImages ?? []),
-    ...campaignCollaboratorImages(template),
-  ];
+  const optionalImages = [...(template.optionalImages ?? []), ...campaignCompanyImages(template)];
   const problems = campaignImageProblems({ ...template, optionalImages }, Object.keys(paths));
   refuse(template, "image", problems);
   try {

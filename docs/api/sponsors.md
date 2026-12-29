@@ -12,7 +12,8 @@ all works for a company is in [sponsors](../features/sponsors.md), and hours and
   /api/enterprises/reorder` only takes companies of the same priority, or moves them all to the
   `priority` it receives.
 - `kind`, sponsor or collaborator, is a label for people. The pieces of a campaign draw the logos of the
-  visible collaborators ([campaigns](../features/campaigns.md#collaborators-2207)).
+  visible companies of the kinds their template takes
+  ([campaigns](../features/campaigns.md#logos-of-companies-2207)).
 - `description` keeps the first translation with text (en, es, gl), for older clients. Edit
   `descriptionI18n`.
 - **The profile** answers 404 for a hidden company, except to its representatives and to `sponsors:manage`.

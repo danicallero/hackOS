@@ -86,8 +86,8 @@ that needs an empty slot answers 409 `campaign_brand_missing` with the slots, an
 them. A file that is already made keeps its image; asking for it again after a color, a typeface or
 one of its brand files changed makes a new one.
 
-The logos of the collaborators are not here: a piece takes them from the companies of the edition
-([campaigns](./campaigns.md#collaborators-2207)).
+The logos of the companies are not here: a piece takes them from the companies of the edition
+([campaigns](./campaigns.md#logos-of-companies-2207)).
 
 ## API
 

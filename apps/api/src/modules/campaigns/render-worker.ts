@@ -122,9 +122,9 @@ async function logosFor(
   variant: CampaignPieceVariant,
 ) {
   try {
-    const companies = await companiesOf(pool, { templateId: template.id, format }, variant);
+    const companies = await companiesOf(pool, template, format, variant);
     return {
-      logos: await readCompanyLogos(template.id, companies ?? []),
+      logos: await readCompanyLogos(template, companies ?? []),
       companies: companies?.map(({ logoUrl }) => logoUrl) ?? null,
     };
   } catch (error) {

@@ -146,12 +146,12 @@ fields are accepted and not drawn there.
   the words larger, with the facts in one column: the screen docks its QR card beside the last
   ones, and the story gives that place to Emilia on a larger streetlight. The bubble's tail
   points at whoever is speaking: the shrimp, or Emilia where there is none.
-- **Collaborators (#2207).** Up to 12 logos (`maxCollaborators`), the images `collaborator1` to
+- **Collaborators (#2207).** Up to 12 logos, the images `collaborator1` to
   `collaborator12` in that order. `logoRow` (`src/blocks/logo-row.ts`) keeps their proportions and
   gives them about the same surface, on one row or two, whichever draws the smallest larger. A JPEG has no
   transparency, so it is multiplied with the card and its white background does not show. Without
   any, the row only has GPUL and MLH. They are not in the form of a piece: the API takes them
-  from the companies of the edition ([campaigns](./campaigns.md#collaborators-2207)).
+  from the companies of the edition ([campaigns](./campaigns.md#logos-of-companies-2207)).
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
@@ -163,7 +163,8 @@ The welcome of one sponsor: the structure of the 2026 posts (a gold folder holdi
 the package as a code tag, a big welcome) in the look of the 2027 poster. The folder's cover
 carries the sponsor's name and its tab the package; the logo is on a sheet that comes out of
 it. The octopus, the crab with the laptop and the scallop are the cast, with A Coruña's
-galleries behind. It takes one image, `logo` (required).
+galleries behind. It takes one image, `logo` (required), uploaded or
+[of a company](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -196,7 +197,8 @@ Thanks to every sponsor at once (H50): the logos fill the piece, one white card 
 same size, in the look of the 2027 poster. Emilia stands on the address card,
 or on the frame when there is none. It takes from two to twelve images, `logo1` to `logo12`: the
 first two are required and they are drawn by their number, so the order of the sponsors is the
-one of the form.
+one of the form. Without any uploaded, they are the logos of [the sponsors of the
+edition](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|

@@ -1,10 +1,26 @@
-import { CAMPAIGN_FIELD_MAX_LENGTH, type CampaignPublicFact } from "@hackos/shared/campaign-render";
+import {
+  CAMPAIGN_FIELD_MAX_LENGTH,
+  type CampaignFormatId,
+  type CampaignPublicFact,
+} from "@hackos/shared/campaign-render";
 
 /**
  * #1420: what each campaign template takes, without how it draws it. The render app adds the
  * composition to these same entries, so the API can check a piece without Chrome, HyperFrames
  * or the templates' HTML, and both sides always agree (docs/features/campaign-render.md § Templates).
  */
+export interface CampaignTemplateCompanies {
+  kinds: readonly ("sponsor" | "collaborator")[];
+  /**
+   * The images they fill, in order. The ones that are also in `requiredImages` or `optionalImages`
+   * can be uploaded to the campaign instead.
+   */
+  images: readonly string[];
+  /** Whether it takes all the visible ones until its author chooses, or waits for the choice. */
+  byDefault: "all" | "none";
+  notIn?: readonly CampaignFormatId[];
+}
+
 export interface CampaignTemplateSpec {
   id: string;
   /** Raise it whenever the output changes, so a stored result can be reproduced. */
@@ -14,11 +30,8 @@ export interface CampaignTemplateSpec {
   /** Images the request must or can bring; none when left out. */
   requiredImages?: readonly string[];
   optionalImages?: readonly string[];
-  /**
-   * #2207: how many logos of the edition's collaborators it draws at most. Their images are not
-   * the author's to give, so they are not in `optionalImages`.
-   */
-  maxCollaborators?: number;
+  /** The images it can take from the logos of Empresas (#2207). */
+  companies?: CampaignTemplateCompanies;
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
   /** Fields that choose between set values instead of showing words. */
@@ -34,11 +47,19 @@ export interface CampaignTemplateSpec {
   fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
 }
 
+const numbered = (name: string, count: number) =>
+  Array.from({ length: count }, (_, index) => `${name}${index + 1}`);
+
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
     version: 6,
-    maxCollaborators: 12,
+    companies: {
+      kinds: ["collaborator"],
+      images: numbered("collaborator", 12),
+      byDefault: "all",
+      notIn: ["link-preview"],
+    },
     requiredFields: ["headline"],
     optionalFields: [
       "edition",
@@ -106,6 +127,7 @@ export const CAMPAIGN_TEMPLATES = {
     requiredFields: ["headline", "sponsor"],
     optionalFields: ["package", "lead", "edition", "logoSurface"],
     requiredImages: ["logo"],
+    companies: { kinds: ["sponsor", "collaborator"], images: ["logo"], byDefault: "none" },
     fieldMaxLength: {
       headline: 40,
       sponsor: 40,
@@ -121,6 +143,7 @@ export const CAMPAIGN_TEMPLATES = {
     requiredFields: ["headline"],
     optionalFields: ["lead", "edition", "infoLabel", "cta", "logoSurface"],
     requiredImages: ["logo1", "logo2"],
+    companies: { kinds: ["sponsor"], images: numbered("logo", 12), byDefault: "all" },
     optionalImages: [
       "logo3",
       "logo4",
@@ -366,9 +389,9 @@ export function campaignFieldProblems(
   ];
 }
 
-/** The names of the images with the logos of the collaborators, in the order they are drawn. */
-export const campaignCollaboratorImages = ({ maxCollaborators = 0 }: CampaignTemplateSpec) =>
-  Array.from({ length: maxCollaborators }, (_, index) => `collaborator${index + 1}`);
+/** The images that take the logos of companies, in the order they are drawn. */
+export const campaignCompanyImages = ({ companies }: CampaignTemplateSpec): readonly string[] =>
+  companies?.images ?? [];
 
 export function campaignImageProblems(
   { requiredImages = [], optionalImages = [] }: CampaignTemplateSpec,

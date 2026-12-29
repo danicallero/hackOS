@@ -46,7 +46,7 @@ export interface CampaignPage {
 export interface CampaignPieceVariant {
   fields: Record<string, string>;
   images: Record<string, number>;
-  /** #2207: ids of the companies to draw, from Empresas. Without it, all the visible ones. */
+  /** #2207: ids of the companies to draw, from Empresas. Without it, what the template says. */
   companies?: number[];
 }
 
