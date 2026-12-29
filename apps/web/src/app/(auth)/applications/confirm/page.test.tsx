@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   actionState: "done" as "done" | "ready",
   linkStatus: "other" as "other" | "confirmed" | "declined" | "expired",
   pending: false,
+  open: ["networking", "share"],
   requestError: null as Error | null,
   submit: vi.fn(),
   refresh: vi.fn(async () => {}),
@@ -43,6 +44,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 vi.mock("@/lib/onboarding", () => ({
   ONBOARDING_PATH: "/onboarding",
   readOnboarding: async () => ({}),
+  openSteps: () => state.open.map((step) => ({ step })),
   forPerson: (value: unknown) => value,
   hasPendingOnboarding: () => state.pending,
 }));
@@ -92,6 +94,7 @@ describe("acceptance confirmation", () => {
     state.actionState = "done";
     state.linkStatus = "other";
     state.pending = false;
+    state.open = ["networking", "share"];
     state.requestError = null;
     sessionStorage.clear();
     state.submit.mockClear();
@@ -113,15 +116,27 @@ describe("acceptance confirmation", () => {
     expect(container.textContent).toContain("Ada Lovelace");
     expect(container.querySelector('[data-testid="ticket-qr"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="wallet-buttons"]')).not.toBeNull();
-    // H15
+    // H15: what is left for this person, before the ticket.
     expect(container.querySelector('[data-testid="share-preview"]')).not.toBeNull();
+    const text = container.textContent ?? "";
+    expect(text).toContain("confirmReasonProfile");
+    expect(text).toContain("confirmReasonShare");
+    expect(text).not.toContain("confirmReasonFood");
+    expect(text.indexOf("onboardingStart")).toBeLessThan(text.indexOf("walletAddTicket"));
     await act(async () => {
       [...container.querySelectorAll("button")]
-        .find((button) => button.textContent === "completeYourProfile")
+        .find((button) => button.textContent === "onboardingStart")
         ?.click();
     });
     expect(state.push).toHaveBeenCalledWith("/onboarding");
     expect(state.signOut).not.toHaveBeenCalled();
+  });
+
+  it("shows only the ticket when nothing is left to do", async () => {
+    state.open = [];
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(container.textContent).not.toContain("onboardingStart");
+    expect(container.querySelector('[data-testid="ticket-qr"]')).not.toBeNull();
   });
 
   it.each([
