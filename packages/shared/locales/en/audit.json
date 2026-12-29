@@ -29,7 +29,9 @@
       "discord_sponsor_role_given": "{person} got the sponsor role in Discord",
       "discord_sponsor_role_taken": "{person} lost the sponsor role in Discord",
       "discord_organizer_role_given": "{person} got the organizer role in Discord",
-      "discord_organizer_role_taken": "{person} lost the organizer role in Discord"
+      "discord_organizer_role_taken": "{person} lost the organizer role in Discord",
+      "discord_role_given": "{person} got a role in Discord",
+      "discord_role_taken": "{person} lost a role in Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} took down content from the public profile of {person}",
@@ -1121,7 +1123,9 @@
     "promotionalMail": "Promotional email",
     "discordSponsorRole": "Sponsor role in Discord",
     "discordOrganizerRole": "Organizer role in Discord",
-    "discordOrganizerFrom": "Who gets the organizer role"
+    "discordOrganizerFrom": "Who gets the organizer role",
+    "discordRolePairs": "hackOS and Discord roles",
+    "discordRole": "Discord role"
   },
   "values": {
     "draft": "draft",

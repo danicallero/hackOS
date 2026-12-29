@@ -213,7 +213,7 @@ export async function buildExportBundle(
       [subjectUserId],
     ),
     db.query(
-      `SELECT event_key, discord_user_id, kind, created_at FROM discord_given_roles
+      `SELECT event_key, discord_user_id, role_name, created_at FROM discord_held_roles
         WHERE user_id = $1 AND is_confirmed ORDER BY id`,
       [subjectUserId],
     ),

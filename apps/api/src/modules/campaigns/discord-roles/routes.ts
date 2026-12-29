@@ -22,9 +22,10 @@ const limit = rateLimitGuard("discord-account", { windowSeconds: 60, max: 20 }, 
 const status = z.object({
   isAvailable: z.boolean(),
   username: z.string().nullable(),
+  serverUrl: z.string().nullable(),
   roles: z.array(
     z.object({
-      kind: z.enum(["sponsor", "organizer"]),
+      ...{ id: z.string(), name: z.string(), color: z.string().nullable() },
       status: z.enum(["given", "pending", "outside"]),
     }),
   ),
@@ -42,7 +43,7 @@ export async function registerDiscordRoleRoutes(app: FastifyInstance): Promise<v
         response: { 200: status },
         summary: "My Discord account and its roles",
         description:
-          "The caller's linked Discord account (`username`, null without one) and the roles that correspond to them in the edition's server: `sponsor` for who represents a company, `organizer` for who holds one of the roles of hackOS chosen in the settings. `outside` means that they are not in the server yet, and `pending` that Discord could not give it and hackOS tries again. `isAvailable` is false while the edition gives no roles, and then no account can be linked. Discord is not asked (H43, #1420).",
+          "The caller's linked Discord account (`username`, null without one) and the roles of the edition's server that correspond to them, because they represent a company or hold a role of hackOS that is paired with one in the settings. `serverUrl` opens that server, in the channel where they used the command if it was in the last 15 minutes. `outside` means that they are not in the server yet, and `pending` that Discord could not give it and hackOS tries again. `isAvailable` is false while the edition gives no roles, and then no account can be linked. Discord is not asked (H43, #1420).",
       },
     },
     async (req) => getDiscordAccount(actorOf(req)),

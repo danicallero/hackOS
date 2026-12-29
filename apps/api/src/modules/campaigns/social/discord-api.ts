@@ -62,6 +62,7 @@ export const discordAnswers = {
     z.object({
       ...{ id, name: z.string(), permissions: z.string(), position: z.number() },
       mentionable: z.boolean(),
+      color: z.number().default(0),
       /** Of a bot or of an integration. */
       managed: z.boolean(),
     }),
@@ -190,8 +191,8 @@ export function createDiscordApi(settings: DiscordSettings) {
       await ask("correct post", "outcome_unknown", correction);
     },
 
-    /** For what ends the same when it is asked twice. */
-    async change(operation: string, method: "PUT" | "PATCH", path: string, body = {}) {
+    /** For what ends the same when it is asked twice, or does no harm. */
+    async change(operation: string, method: "PUT" | "PATCH" | "POST", path: string, body = {}) {
       const change = { method, path, body: JSON.stringify(body), timeoutMs };
       await ask(operation, "provider_unavailable", change);
     },

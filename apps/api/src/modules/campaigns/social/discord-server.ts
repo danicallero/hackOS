@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { canGiveDiscordRole, type DiscordServerSettings } from "@hackos/shared/campaigns";
 import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
 import { config } from "../../../config.js";
@@ -12,6 +13,7 @@ import {
   readDiscordSettings,
   readRoleOptions,
   removeCommand,
+  writeRolePairs,
 } from "../discord-roles/settings.js";
 import { socialUnavailable } from "./channels.js";
 import { createDiscordApi, discordAnswers } from "./discord-api.js";
@@ -67,20 +69,20 @@ const refuse = (code: ErrorReason, message: string) => new BadRequestError(messa
 
 function assertCanGive({ roles }: ServerChoice, options: RoleOptions): void {
   if (!givesRoles(roles)) return;
-  const { sponsorRoleId, organizerRoleId, organizerFrom } = roles;
-  const isGiven = (roleId: string | null, kind: "sponsor" | "organizer") =>
-    !roleId || options?.roles.some((role) => role.id === roleId && canGiveDiscordRole(role, kind));
+  const canGive = (roleId: string, to: "sponsors" | "team") =>
+    options?.roles.some((role) => role.id === roleId && canGiveDiscordRole(role, to));
   const isReady =
     options && !options.inviteUrl && !options.needsSecret && options.missingRedirect === null;
-  const isWhole =
-    sponsorRoleId !== organizerRoleId &&
-    (organizerRoleId !== null) === organizerFrom.length > 0 &&
-    organizerFrom.every((id) => options?.organizerFrom.some((role) => role.id === id));
+  const isRepeated =
+    new Set(roles.pairs.map((pair) => pair.hackosRoleId)).size < roles.pairs.length;
   if (
     isReady &&
-    isWhole &&
-    isGiven(sponsorRoleId, "sponsor") &&
-    isGiven(organizerRoleId, "organizer")
+    !isRepeated &&
+    (!roles.sponsorRoleId || canGive(roles.sponsorRoleId, "sponsors")) &&
+    roles.pairs.every(
+      ({ hackosRoleId, discordRoleId }) =>
+        canGive(discordRoleId, "team") && options.hackosRoles.some(({ id }) => id === hackosRoleId),
+    )
   )
     return;
   throw refuse(ERROR_REASONS.DISCORD_ROLES_REFUSED, "The bot cannot give those roles");
@@ -105,18 +107,17 @@ async function moveCommand(from: ServerChoice, to: ServerChoice): Promise<void> 
   });
 }
 
-const save = (client: Queryable, { serverId, roles }: ServerChoice) =>
+/** The columns with roles belong to the previous release, and a CHECK ties them to the server. */
+const saveServer = (client: Queryable, serverId: string | null) =>
   client.query(
-    `INSERT INTO discord_settings (guild_id, sponsor_role_id, organizer_role_id, organizer_from)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO discord_settings (guild_id) VALUES ($1)
      ON CONFLICT (event_key) DO UPDATE
-       SET guild_id = excluded.guild_id, sponsor_role_id = excluded.sponsor_role_id,
-           organizer_role_id = excluded.organizer_role_id, organizer_from = excluded.organizer_from`,
-    [serverId, roles.sponsorRoleId, roles.organizerRoleId, roles.organizerFrom],
+       SET guild_id = excluded.guild_id, sponsor_role_id = NULL, organizer_role_id = NULL,
+           organizer_from = '{}'`,
+    [serverId],
   );
 
-const isSame = (left: ServerChoice, right: ServerChoice) =>
-  JSON.stringify(left) === JSON.stringify(right);
+const isSame = (left: ServerChoice, right: ServerChoice) => isDeepStrictEqual(left, right);
 
 /** #1420, H53: Discord is asked before the transaction, which never waits for it. */
 export async function chooseDiscordServer(
@@ -125,7 +126,10 @@ export async function chooseDiscordServer(
 ): Promise<DiscordServerSettings> {
   const chosen: ServerChoice = {
     serverId,
-    roles: { ...roles, organizerFrom: [...new Set(roles.organizerFrom)].sort((a, b) => a - b) },
+    roles: {
+      ...roles,
+      pairs: roles.pairs.toSorted((left, right) => left.hackosRoleId - right.hackosRoleId),
+    },
   };
   const { bot, roleOptions } = await asking(() => readServer(serverId));
   if (serverId && !bot?.servers.some(({ id }) => id === serverId)) {
@@ -136,16 +140,27 @@ export async function chooseDiscordServer(
   const isRepeated = isSame(found, chosen);
   if (isRepeated && !givesRoles(chosen.roles)) return result;
   assertCanGive(chosen, roleOptions);
+  const { sponsorRoleId, pairs } = chosen.roles;
+  const given = [
+    ...(sponsorRoleId ? [{ hackosRoleId: null, discordRoleId: sponsorRoleId }] : []),
+    ...pairs,
+  ].flatMap(({ hackosRoleId, discordRoleId }) =>
+    (roleOptions?.roles ?? [])
+      .filter(({ id }) => id === discordRoleId)
+      .map(({ id, name, color }) => ({ hackosRoleId, id, name, color })),
+  );
   await asking(() => moveCommand(found, chosen));
   const nameOf = (list: readonly { id: string; name: string }[] | undefined, id: string | null) =>
     list?.find((one) => one.id === id)?.name ?? id;
   const named = (choice: ServerChoice) => ({
     discordServer: nameOf(bot?.servers, choice.serverId),
     discordSponsorRole: nameOf(roleOptions?.roles, choice.roles.sponsorRoleId),
-    discordOrganizerRole: nameOf(roleOptions?.roles, choice.roles.organizerRoleId),
-    discordOrganizerFrom:
-      choice.roles.organizerFrom
-        .map((id) => roleOptions?.organizerFrom.find((role) => role.id === id)?.name ?? id)
+    discordRolePairs:
+      choice.roles.pairs
+        .map(({ hackosRoleId, discordRoleId }) => {
+          const from = roleOptions?.hackosRoles.find(({ id }) => id === hackosRoleId)?.name;
+          return `${from ?? hackosRoleId}: ${nameOf(roleOptions?.roles, discordRoleId)}`;
+        })
         .join(", ") || null,
   });
   await withTransaction(async (client) => {
@@ -155,7 +170,8 @@ export async function chooseDiscordServer(
       throw new ConflictError("Somebody else changed the Discord settings at the same time");
     }
     if (isRepeated) return;
-    await save(client, chosen);
+    await saveServer(client, serverId);
+    await writeRolePairs(client, serverId, given);
     await audit(client, {
       actorId,
       entityType: "discord_settings",
