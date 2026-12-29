@@ -22,7 +22,14 @@
       "secondary_email_verification_requested": "{actor} pediu verificar outro correo",
       "secondary_email_verified": "{actor} verificou outro correo",
       "promotional_mail.allowed": "{actor} permitiu o correo promocional de {person}",
-      "promotional_mail.stopped": "{actor} desactivou o correo promocional de {person}"
+      "promotional_mail.stopped": "{actor} desactivou o correo promocional de {person}",
+      "promotional_mail.address_failed": "O correo promocional de {person} parouse porque o seu enderezo non funciona",
+      "discord_linked": "{actor} vinculou a conta de Discord de {person}",
+      "discord_unlinked": "{actor} desvinculou a conta de Discord de {person}",
+      "discord_sponsor_role_given": "{person} recibiu o rol de sponsor en Discord",
+      "discord_sponsor_role_taken": "{person} perdeu o rol de sponsor en Discord",
+      "discord_organizer_role_given": "{person} recibiu o rol de organizador en Discord",
+      "discord_organizer_role_taken": "{person} perdeu o rol de organizador en Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retirou contido do perfil público de {person}",
@@ -466,6 +473,17 @@
       "tv_mode_changed": "{actor} cambiou o que sae nas pantallas",
       "tv_blocks_changed": "{actor} cambiou os bloques da vista en directo das pantallas"
     },
+    "brand_colors": {
+      "updated": "{actor} cambiou as cores da marca da edición"
+    },
+    "brand_file": {
+      "uploaded": "{actor} subiu unha imaxe á marca da edición",
+      "replaced": "{actor} cambiou unha imaxe da marca da edición",
+      "deleted": "{actor} eliminou unha imaxe da marca da edición"
+    },
+    "discord_settings": {
+      "updated": "{actor} cambiou os axustes de Discord"
+    },
     "translation": {
       "reviewed": "{actor} deu por boas unhas traducións"
     },
@@ -554,6 +572,57 @@
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exportou os códigos dos stands"
+    },
+    "campaign": {
+      "created": "{actor} creou a campaña {thing}",
+      "updated": "{actor} editou a campaña {thing}",
+      "archived": "{actor} arquivou a campaña {thing}",
+      "restored": "{actor} restaurou a campaña {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} creou a peza {thing}",
+      "updated": "{actor} editou a peza {thing}",
+      "version_saved": "{actor} gardou unha versión da peza {thing}",
+      "archived": "{actor} arquivou a peza {thing}",
+      "restored": "{actor} restaurou a peza {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} subiu un ficheiro á campaña {thing}",
+      "generated": "{actor} xerou un ficheiro da campaña {thing}",
+      "archived": "{actor} arquivou un ficheiro da campaña {thing}",
+      "restored": "{actor} restaurou un ficheiro da campaña {thing}",
+      "deleted": "{actor} eliminou un ficheiro da campaña {thing}"
+    },
+    "campaign_render": {
+      "requested": "{actor} pediu un ficheiro da peza {thing}",
+      "canceled": "{actor} cancelou un ficheiro da peza {thing}"
+    },
+    "campaign_delivery": {
+      "created": "{actor} creou a entrega {thing}",
+      "updated": "{actor} editou a entrega {thing}",
+      "approved": "{actor} aprobou a entrega {thing}",
+      "approval_withdrawn": "{actor} retirou a aprobación da entrega {thing}",
+      "canceled": "{actor} cancelou a entrega {thing}",
+      "test_requested": "{actor} enviou unha proba do correo {thing}",
+      "recipients_viewed": "{actor} mirou quen recibe o correo {thing}",
+      "send_started": "{actor} enviou o correo {thing}",
+      "send_stopped": "{actor} detivo o envío do correo {thing}",
+      "send_scheduled": "{actor} programou o correo {thing}",
+      "send_rescheduled": "{actor} cambiou a hora do correo {thing}",
+      "send_schedule_canceled": "{actor} cancelou o envío programado do correo {thing}",
+      "send_schedule_failed": "O envío programado do correo {thing} non saíu",
+      "publication_requested": "{actor} pediu publicar a publicación {thing}",
+      "publication_rescheduled": "{actor} cambiou a hora da publicación {thing}",
+      "publication_canceled": "{actor} cancelou a publicación programada {thing}",
+      "publication_resolved": "{actor} indicou se se publicou a publicación {thing}",
+      "publication_corrected": "{actor} corrixiu o texto da publicación {thing}",
+      "publication_correction_requested": "{actor} pediu corrixir a publicación {thing}",
+      "publication_correction_refused": "A publicación {thing} non se puido corrixir",
+      "publication_correction_unknown": "Non se sabe se a publicación {thing} se corrixiu",
+      "publication_accepted": "A publicación {thing} vai camiño da rede",
+      "publication_published": "A publicación {thing} publicouse",
+      "publication_failed": "A publicación {thing} non se puido publicar",
+      "publication_unknown": "Non se sabe se a publicación {thing} saíu"
     }
   },
   "self": {
@@ -567,7 +636,9 @@
       "account_removal_cancelled": "{actor} cancelou a eliminación da súa conta",
       "removal_pin_requested": "{actor} pediu un código para eliminar a súa conta",
       "promotional_mail.allowed": "{actor} permitiu o correo promocional",
-      "promotional_mail.stopped": "{actor} desactivou o correo promocional"
+      "promotional_mail.stopped": "{actor} desactivou o correo promocional",
+      "discord_linked": "{actor} vinculou a súa conta de Discord",
+      "discord_unlinked": "{actor} desvinculou a súa conta de Discord"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} cambiou a visibilidade do seu perfil público"
@@ -708,7 +779,8 @@
     "event": "Axustes do evento",
     "libraries": "Listas",
     "privacy": "Datos e privacidade",
-    "exports": "Exportacións"
+    "exports": "Exportacións",
+    "campaigns": "Campañas"
   },
   "nouns": {
     "role": "rol",
@@ -986,6 +1058,12 @@
     "projectGalleryAudience": "Quen ve a galería",
     "projectMaxTeamSize": "Persoas por equipo",
     "projectGithubRequired": "GitHub obrigatorio",
+    "dark": "Cor escura",
+    "light": "Cor clara",
+    "sky": "Cor do ceo",
+    "accent": "Cor de acento",
+    "highlight": "Cor de aviso",
+    "discordServer": "Servidor de Discord",
     "presenceAutoEntryAt": "Entrada automática",
     "presenceCertaintyWindowMinutes": "Tempo que se dá por presente",
     "judgingStartsAt": "Comezan as avaliacións",
@@ -1034,7 +1112,16 @@
     "steps": "Pasos",
     "mode": "Vista",
     "languages": "Idiomas",
-    "promotionalMail": "Correo promocional"
+    "campaignId": "Campaña",
+    "objective": "Obxectivo",
+    "pieceId": "Peza",
+    "version": "Versión",
+    "leftOut": "Fóra do envío",
+    "notSent": "Sen enviar",
+    "promotionalMail": "Correo promocional",
+    "discordSponsorRole": "Rol de sponsor en Discord",
+    "discordOrganizerRole": "Rol de organizador en Discord",
+    "discordOrganizerFrom": "Quen recibe o rol de organizador"
   },
   "values": {
     "draft": "borrador",
@@ -1151,7 +1238,10 @@
     "wifi": "wifi",
     "live": "en directo",
     "github": "actividade en GitHub",
-    "connections": "grafo de conexións"
+    "connections": "grafo de conexións",
+    "archived": "arquivado",
+    "queued": "en espera",
+    "canceled": "cancelado"
   },
   "plain": {
     "yes": "si",

@@ -509,7 +509,7 @@ erDiagram
 | Table | One row is | Written by |
 |---|---|---|
 | `notification_outbox` | One message to one person by one channel. The `in_app` rows **are** the inbox | notifications and every module that sends |
-| `notification_preferences` | A channel turned on or off for a category. No row means the default. For promotional email it is also the proof of consent: when and where the person decided | notifications |
+| `notification_preferences` | A channel turned on or off for a category. No row means the default. For promotional email it is also the proof of consent: when and where the person decided, and when their address stopped working | notifications |
 | `push_tokens` | An app installation that can receive push | notifications |
 | `announcements` | A notice by staff, for screens, people or both | notifications |
 | `announcement_recipients` | A person chosen by hand. No rows, roles or diets means everyone | notifications |
@@ -518,6 +518,51 @@ erDiagram
 | `notification_automation_settings` | The only row: activity reminders on or off, and how early | notifications |
 
 Deep dive: [notifications](../features/notifications.md).
+
+## Campaigns
+
+```mermaid
+erDiagram
+  campaigns ||--o{ campaign_pieces : contains
+  campaign_pieces ||--o{ campaign_piece_versions : "is saved in"
+  campaigns ||--o{ campaign_assets : keeps
+  campaign_piece_versions ||--o{ campaign_renders : "is drawn in"
+  campaigns ||--o{ campaign_deliveries : "goes out in"
+  campaign_deliveries ||--o{ campaign_delivery_items : carries
+  campaign_deliveries ||--o| campaign_sends : "is sent in"
+  campaign_sends ||--o{ campaign_send_recipients : reaches
+  campaign_deliveries ||--o{ campaign_publications : "is published in"
+  campaign_publications ||--o{ campaign_publication_corrections : "is corrected by"
+```
+
+| Table | One row is | Written by |
+|---|---|---|
+| `campaigns` | A campaign of one edition: name, objective, `active` or `archived` | campaigns |
+| `campaign_pieces` | A design made from one template, with the number of its latest version | campaigns |
+| `campaign_piece_versions` | The content of a piece in each language at one save. Only its author can change | campaigns |
+| `campaign_assets` | An image or video, `uploaded` or `generated`. The file is in private storage | campaigns |
+| `campaign_renders` | A file asked for from a version, in one language, format and output. It is also the job the render worker leases | campaigns; the render worker |
+| `campaign_deliveries` | What goes out to one destination, `email` or `social`: `draft`, `approved` or `canceled` | campaigns |
+| `campaign_delivery_items` | A file of a delivery, in order, pinned to the version it came from | campaigns |
+| `campaign_delivery_emails` | The subject and body of an email delivery in one language | campaigns |
+| `campaign_delivery_audiences` | Who an email delivery is for, kept as filters and not as people | campaigns |
+| `campaign_delivery_posts` | The network, placement, language and text of a social delivery, with its title and tags in a forum and who it notifies in Discord | campaigns |
+| `campaign_sends` | The only send a delivery can have, and why it stopped | campaigns; a worker |
+| `campaign_send_recipients` | One person of that send and what happened with their message, without name or address | campaigns; a worker |
+| `campaign_scheduled_sends` | A time chosen to send an email, with the number of people confirmed | campaigns; a worker |
+| `edition_brand_colors` | A color an edition chose for its brand; the templates have a default for the rest | brand |
+| `edition_brand_files` | The logo, drawing or typeface an edition has in one slot of its brand. The file is in private storage | brand |
+| `discord_settings` | The Discord server where an edition publishes, and which roles sponsors and organizers get there | campaigns |
+| `discord_accounts` | The Discord account of a person, proved by signing in there | campaigns |
+| `discord_given_roles` | A role that hackOS gave to a Discord account in an edition, or has to give | campaigns; a worker |
+| `campaign_publications` | One attempt to publish a post, with the exact content sent to the network | campaigns; a worker |
+| `campaign_publication_corrections` | A new text for a post that is already out, and whether the network confirmed it | campaigns |
+
+- **Editing an approved delivery takes the approval away.** `revision` counts the
+  edits, and what goes out names the revision that was approved.
+- At most one publication of a delivery is neither `failed` nor `canceled`.
+
+Deep dive: [campaigns](../features/campaigns.md).
 
 ## Live Activities
 

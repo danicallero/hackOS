@@ -84,6 +84,8 @@ It runs in one audited, idempotent transaction. A draft edition cannot be closed
 - `open` and `claimed` help requests become `cancelled`. Current help windows and
   helper availability end now, and future ones are removed.
 - Pending announcement notifications and the pre-event reminder are dropped.
+- Campaigns, their pieces and their deliveries keep their status. Their pending renders are canceled by the
+  worker (#1420).
 - **Nobody is notified**, by push, email or in the app: the event is over.
 
 Reopening only gives back the ability to edit. It revives no notification, request,

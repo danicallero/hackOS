@@ -1296,6 +1296,7 @@ const colourFiles = new Set([
   // Pixels inside a picture, not interface colours.
   "apps/web/src/lib/compress-image.ts",
   "packages/shared/src/mascot-avatars.ts",
+  "packages/shared/src/brand-colors.ts",
   "packages/shared/src/winner-medal.ts",
   "apps/web/src/app/(public)/design-system/sample-images.ts",
 ]);

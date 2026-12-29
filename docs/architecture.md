@@ -9,7 +9,7 @@ each part of the API in its [reference](./api/README.md).
 | `apps/api` | API and background work | Fastify 5, BullMQ, SQL with `pg`, Better Auth |
 | `apps/web` | Web app, public pages and venue screens | Next.js 16 |
 | `apps/mobile` | App for participants and staff | Expo Router |
-| `apps/render` | Renders campaign videos from the command line | HyperFrames |
+| `apps/render` | Renders campaign images and videos, from the command line or as a service | HyperFrames |
 | `packages/shared` | What they share: permissions, events, errors, texts and calculations | TypeScript |
 
 ## Services
@@ -33,7 +33,8 @@ flowchart TB
     proxy --> web & api
     api --> pg & vk & minio
     worker --> pg & vk & minio
-    api & worker --> ext[Email, push, Wallet, GitHub and translation]
+    worker --> render[render, optional]
+    api & worker --> ext[Email, push, Wallet, GitHub, translation, Discord and social networks]
 ```
 
 `deploy/docker-compose.yml` is the same in staging (ARM64) and production (x86_64), with images already
@@ -49,6 +50,7 @@ built.
 | `valkey` | Queues, realtime events, limits and short caches. Without persistence |
 | `minio` | Uploaded files, through S3 |
 | `migrate`, `minio-init`, `metrics-init` | Run once and finish: migrations, storage and a metrics tool |
+| `render` | Optional, off by default. Draws the pieces of the [campaigns](./features/campaign-render.md#render-worker) with Chromium and FFmpeg, one at a time, for whoever has `RENDER_SECRET`. No other credential and no data |
 | `backup-sync` | Only for [backups](./operations/backup-restore.md) |
 
 **One image for `api`, `worker` and `migrate`**, with a different command, so that whoever queues a job and
@@ -64,12 +66,13 @@ its own, with its own project, data and secrets.
 |---|---|---|
 | `private` | The databases, MinIO, `api`, `worker` and what prepares them | None |
 | `egress` | `proxy`, `web`, `api`, `worker` and `backup-sync` | Internet |
+| `render` | `worker` and `render` | None |
 | `edge` | `proxy` and `minio` | An existing tunnel network, optional |
 
 - Postgres and Valkey publish no port. MinIO only publishes S3, never its console.
 - Services call each other by name (`postgres:5432`, `valkey:6379`, `minio:9000`).
-- In MinIO only `enterprises/`, the logos, is public. `uploads/` and `profiles/` are only read through the
-  API, which checks who asks.
+- In MinIO only `enterprises/`, the logos, is public. `uploads/`, `profiles/`, `campaigns/` and `brand/` are
+  only read through the API, which checks who asks.
 - **`api` and `worker` have fixed DNS servers.** Docker copies the host's when it creates the container. If
   they were wrong at that moment, names inside kept working while push and email failed without a clear
   error (H51).
@@ -97,8 +100,8 @@ never in a circle.
 | Layer, highest first | Folders | Owns |
 |---|---|---|
 | Administration | `editions`, `event`, `translation-review` | Configuring or reviewing everything else |
-| Journeys | `account`, `certificates`, `diary`, `exports`, `live-activities`, `onboarding`, `reminders`, `reports`, `statistics` | A screen, job or file made from several domains |
-| Domains | `account-removal`, `applications`, `challenges`, `directory`, `helpdesk`, `logistics`, `projects`, `queue`, `realtime`, `rsvps`, `sponsors` | The rules of the hackathon |
+| Journeys | `account`, `campaigns`, `certificates`, `diary`, `exports`, `live-activities`, `onboarding`, `reminders`, `reports`, `statistics` | A screen, job or file made from several domains |
+| Domains | `account-removal`, `applications`, `brand`, `challenges`, `directory`, `helpdesk`, `logistics`, `projects`, `queue`, `realtime`, `rsvps`, `sponsors` | The rules of the hackathon |
 | Services | `identity`, `notifications`, `translations`, `wallet` | Sign-in, messages, translation and passes |
 | Foundations | `access`, `form-libraries`, `github`, `sponsor-access`, `telemetry` | Permissions and independent pieces |
 | Platform | `src/db`, `src/lib` | No domain rules and no module imports |

@@ -47,6 +47,19 @@ How each part of the product works, whatever the surface.
 | [TV screens](./features/tv-screens.md) | Modes and what decides the one on screen |
 | [Statistics](./features/statistics-dashboard.md) | Panels, how they are counted and who sees them |
 
+**Campaigns (#1420)**
+
+| Document | Read it for |
+|---|---|
+| [Campaigns](./features/campaigns.md) | Campaigns, their pieces and files, who receives an email and how it is sent |
+| [Campaigns on the web](./features/campaigns/web.md) | What each screen does |
+| [Scheduling an email](./features/campaigns/email-schedule.md) | How it goes out at a time, once, and who answers for it |
+| [Social posts](./features/campaigns/social-posts.md) | What is published, what each network refuses and how it goes out |
+| [Social provider](./features/campaigns/social-provider.md) | The service that publishes them and what our code needs from it |
+| [Discord](./features/campaigns/discord.md) | The bot of the event, where it publishes and the roles it gives |
+| [Edition brand](./features/brand.md) | The logos, drawings, colors and typefaces of each edition (#2138) |
+| [Campaign rendering](./features/campaign-render.md) | Images and videos from templates, and the worker that makes them |
+
 **People**
 
 | Document | Read it for |
@@ -63,7 +76,6 @@ How each part of the product works, whatever the surface.
 |---|---|
 | [Translations](./features/translations.md) | How staff content is translated and reviewed |
 | [Reviewer accounts](./features/reviewer-fixtures.md) | Accounts for the App Store and Google Play reviews |
-| [Campaign rendering](./features/campaign-render.md) | Images and videos from templates |
 
 ## API
 

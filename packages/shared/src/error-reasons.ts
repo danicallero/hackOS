@@ -190,6 +190,169 @@ export const ERROR_REASONS = {
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
+  /** 404: the edition has no file in that slot of its brand (#2138). */
+  BRAND_FILE_NOT_FOUND: "brand_file_not_found",
+  /** 400: the bytes are not a PNG or an SVG that can be read (#2138). */
+  BRAND_FILE_UNSUPPORTED: "brand_file_unsupported",
+  /** 400: an SVG that loads something from outside it, or whose styles could (#2138). */
+  BRAND_FILE_REACHES_OUT: "brand_file_reaches_out",
+  /** 400: not the proportions of the slot, which are in `details` (#2138). */
+  BRAND_FILE_PROPORTIONS: "brand_file_proportions",
+  /** 400: a PNG smaller than the slot, whose size is in `details` (#2138). */
+  BRAND_FILE_TOO_SMALL: "brand_file_too_small",
+  /** 400: not a TTF or an OTF that can be read, or a variable one (#2138). */
+  BRAND_FONT_UNSUPPORTED: "brand_font_unsupported",
+  /** 400: the font lacks some characters, which are in `details.characters` (#2138). */
+  BRAND_FONT_INCOMPLETE: "brand_font_incomplete",
+  /** 400: a text in one color over the other would be hard to read; `details.pairs` (#2138). */
+  BRAND_COLORS_UNREADABLE: "brand_colors_unreadable",
+  /** 400: `dark` is not darker than the colors in `details.colors` (#2138). */
+  BRAND_DARK_TOO_LIGHT: "brand_dark_too_light",
+  /** 404: no such campaign in the viewed edition (#1420). */
+  CAMPAIGN_NOT_FOUND: "campaign_not_found",
+  /** 409: an archived campaign is read-only until it is restored (#1420). */
+  CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 404: no such piece in this campaign (#1420). */
+  CAMPAIGN_PIECE_NOT_FOUND: "campaign_piece_not_found",
+  /** 404: the piece never had that version (#1420). */
+  CAMPAIGN_PIECE_VERSION_NOT_FOUND: "campaign_piece_version_not_found",
+  /** 409: an archived piece is read-only until it is restored (#1420). */
+  CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
+  /** 409: someone saved another version since the one being edited (#1420). */
+  CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
+  /** 404: no such image or video in this campaign (#1420). */
+  CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
+  /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
+  CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
+  /** 409: a version of a piece or a delivery uses the file, so it can only be archived (#1420). */
+  CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
+  /** 400: too many files, or too heavy together, for one ZIP (#1420). */
+  CAMPAIGN_DOWNLOAD_LIMIT: "campaign_download_limit",
+  /** 409: the file shows a name its owner does not share now (H18, #1420). */
+  CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
+  /** 409: approving it needs `confirmUnpublishedResult`; it tells a result not public yet (H60). */
+  CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
+  /** 409: this version was written for another version of its template (#1420). */
+  CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
+  /** 400: no template has the id this piece names (#1420). */
+  CAMPAIGN_TEMPLATE_UNKNOWN: "campaign_template_unknown",
+  /** 400: `details.problems` says what to fix, by language and field (#1420). */
+  CAMPAIGN_RENDER_INVALID: "campaign_render_invalid",
+  /** 409: `details.slots` says which files of the brand the piece uses and the edition lacks (#2138). */
+  CAMPAIGN_BRAND_MISSING: "campaign_brand_missing",
+  /** 404: no such render in this campaign (#1420). */
+  CAMPAIGN_RENDER_NOT_FOUND: "campaign_render_not_found",
+  /** 409: it already ended, so there is nothing to cancel (#1420). */
+  CAMPAIGN_RENDER_FINISHED: "campaign_render_finished",
+  /** 409: the caller has too many renders pending, up to `details.limit` (#1420). */
+  CAMPAIGN_RENDER_LIMIT: "campaign_render_limit",
+  /** 503: this deployment has no render worker; `details.missing` names the variables (#1420). */
+  CAMPAIGN_RENDER_NOT_CONFIGURED: "campaign_render_not_configured",
+  /** The next four are the `error` of a render, never an API answer (#1420). */
+  CAMPAIGN_RENDER_UNAVAILABLE: "campaign_render_unavailable",
+  CAMPAIGN_RENDER_FAILED: "campaign_render_failed",
+  CAMPAIGN_RENDER_TIMEOUT: "campaign_render_timeout",
+  CAMPAIGN_RENDER_REFUSED: "campaign_render_refused",
+  /** 404: no such delivery in this campaign (#1420). */
+  CAMPAIGN_DELIVERY_NOT_FOUND: "campaign_delivery_not_found",
+  /** 409: it changed since the caller read it; `details.revision` is the current one (#1420). */
+  CAMPAIGN_DELIVERY_CHANGED: "campaign_delivery_changed",
+  /** 409: a canceled delivery is final (#1420). */
+  CAMPAIGN_DELIVERY_CANCELED: "campaign_delivery_canceled",
+  /** 409: only an approved delivery can go out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
+  /** 400: only a delivery of kind `email` has a subject and a body (H52, #1420). */
+  CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
+  /** 409: `details.problems` says what stops it from going out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: `details.refused` has the positions of the addresses a test cannot go to (H54, #1420). */
+  CAMPAIGN_EMAIL_TEST_RECIPIENT_REFUSED: "campaign_email_test_recipient_refused",
+  /** 409: the images of a test are over `details.maxMb` together (#1420). */
+  CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
+  /** 403: an audience by application state, from someone who cannot read applications (H54, #1420). */
+  CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN: "campaign_audience_application_forbidden",
+  /** 403: people added by hand to an audience, by someone who cannot send (H51, #1420). */
+  CAMPAIGN_AUDIENCE_PEOPLE_FORBIDDEN: "campaign_audience_people_forbidden",
+  /** 403: an audience of past editions, for someone without `campaigns:past-editions` (#2139). */
+  CAMPAIGN_AUDIENCE_EDITIONS_FORBIDDEN: "campaign_audience_editions_forbidden",
+  /** 400: an audience names a form, role, edition or person that cannot be used, listed in `details` (#1420). */
+  CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
+  /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
+  CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
+  /** 409: the send would reach `details.recipients` people, not the confirmed ones (#1420). */
+  CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
+  /** 404: this delivery was never sent (#1420). */
+  CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
+  /** 400: an email delivery has neither a post nor alternative texts (#1420). */
+  CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
+  /** 400: the provider has no such channel, or the caller cannot see it (#1420). */
+  CAMPAIGN_CHANNEL_UNKNOWN: "campaign_channel_unknown",
+  /** 400: the channel is not a forum with those tags (#1420). */
+  CAMPAIGN_FORUM_TAG_UNKNOWN: "campaign_forum_tag_unknown",
+  /** 400: a role the channel cannot notify, or a person who is not in the server (#1420). */
+  CAMPAIGN_MENTION_UNKNOWN: "campaign_mention_unknown",
+  /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
+  CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
+  /** 400: a schedule for a time that is not in the future (#1420). */
+  CAMPAIGN_SCHEDULE_PAST: "campaign_schedule_past",
+  /** 400: a schedule more than `details.maxDays` away (#1420). */
+  CAMPAIGN_SCHEDULE_TOO_FAR: "campaign_schedule_too_far",
+  /** 404: this delivery has no such scheduled send (#1420). */
+  CAMPAIGN_SCHEDULED_SEND_NOT_FOUND: "campaign_scheduled_send_not_found",
+  /** 409: it started, failed or was canceled; `details.status` says which one (#1420). */
+  CAMPAIGN_SEND_NOT_SCHEDULED: "campaign_send_not_scheduled",
+  /** The next two are the `error` of a scheduled send, never an API answer (#1420). */
+  CAMPAIGN_SCHEDULE_MISSED: "campaign_schedule_missed",
+  CAMPAIGN_SCHEDULE_UNAUTHORIZED: "campaign_schedule_unauthorized",
+  /** 503: `details.variable` is not set on this deployment (#1420). */
+  SOCIAL_PROVIDER_NOT_CONFIGURED: "social_provider_not_configured",
+  /** 503: `details.variable` is refused by the provider or belongs to another environment (#1420). */
+  SOCIAL_PROVIDER_REFUSED: "social_provider_refused",
+  /** 503: the social provider is down, asks to wait or answered nonsense (#1420). */
+  SOCIAL_PROVIDER_UNAVAILABLE: "social_provider_unavailable",
+  /** 503: the edition has not chosen its Discord server (#1420). */
+  DISCORD_SERVER_NOT_CHOSEN: "discord_server_not_chosen",
+  /** 400: the bot is not in that server (#1420). */
+  DISCORD_SERVER_UNKNOWN: "discord_server_unknown",
+  /** 400: the bot cannot give those roles, or something is still missing (H43, #1420). */
+  DISCORD_ROLES_REFUSED: "discord_roles_refused",
+  /** 400: Discord called this hackOS at its public address and got no good answer (H43, #1420). */
+  DISCORD_CANNOT_REACH: "discord_cannot_reach",
+  /** 400: Discord did not confirm the account, or it took too long (H43, #1420). */
+  DISCORD_LINK_FAILED: "discord_link_failed",
+  /** 409: the edition gives no roles in Discord (H43, #1420). */
+  DISCORD_ROLES_CLOSED: "discord_roles_closed",
+  /** Why a post was not published, only in a publication's `error` (#1420). */
+  SOCIAL_CHANNEL_DISCONNECTED: "social_channel_disconnected",
+  SOCIAL_CONTENT_REJECTED: "social_content_rejected",
+  SOCIAL_PAYMENT_REQUIRED: "social_payment_required",
+  SOCIAL_RATE_LIMITED: "social_rate_limited",
+  /** 404: no such publication of this delivery (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_FOUND: "campaign_publication_not_found",
+  /** 409: it started, ended or was canceled; `details.status` says which one (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_SCHEDULED: "campaign_publication_not_scheduled",
+  /** 409: a person decides only while it is `unknown`; `details.status` (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_IN_DOUBT: "campaign_publication_not_in_doubt",
+  /** 409: publishing again may duplicate it, and `details.risk` was not accepted (#1420). */
+  CAMPAIGN_PUBLICATION_RISK: "campaign_publication_risk",
+  /** In a publication's `error`: nothing was sent within the window after its time (#1420). */
+  CAMPAIGN_PUBLICATION_MISSED: "campaign_publication_missed",
+  /** In a publication's `error`: whoever chose its time cannot publish any more (H53, #1420). */
+  CAMPAIGN_PUBLICATION_UNAUTHORIZED: "campaign_publication_unauthorized",
+  /** In a publication's `error`: a person said that it was not published (#1420). */
+  CAMPAIGN_PUBLICATION_DECLARED_FAILED: "campaign_publication_declared_failed",
+  /** 409: it is not published, or its network does not let anybody change it (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_CORRECTABLE: "campaign_publication_not_correctable",
+  /** 409: somebody corrected it since the caller looked, or is doing it now (#1420). */
+  CAMPAIGN_PUBLICATION_CORRECTED: "campaign_publication_corrected",
+  /** 409: somebody deleted the post on the network (#1420). */
+  CAMPAIGN_PUBLICATION_GONE: "campaign_publication_gone",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
@@ -236,11 +399,21 @@ export function errorDetailsReason(details: unknown): string | null {
 }
 
 export function errorDetailsValues(details: unknown): Record<string, string> {
-  const { maxMb, certificates } = (details ?? {}) as { maxMb?: unknown; certificates?: unknown };
-  return {
-    ...(typeof maxMb === "number" ? { maxMb: String(maxMb) } : {}),
-    ...(typeof certificates === "string" ? { certificates } : {}),
-  };
+  const values = (details ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    [
+      "maxMb",
+      "maxFiles",
+      "certificates",
+      "variable",
+      "width",
+      "height",
+      "maxDays",
+      "characters",
+    ].flatMap((name) =>
+      ["number", "string"].includes(typeof values[name]) ? [[name, String(values[name])]] : [],
+    ),
+  );
 }
 
 /**

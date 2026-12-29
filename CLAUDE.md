@@ -13,7 +13,7 @@ conflict, that file wins. Hard invariants live in `docs/product/rules.md`.
 - `apps/web` — Next.js 16; conventions in `apps/web/README.md`
   (index of `docs/web/`).
 - `apps/mobile` — Expo Router; `docs/mobile/README.md`, `docs/mobile/release.md`.
-- `apps/render` — campaign render command line (HyperFrames); `docs/features/campaign-render.md`.
+- `apps/render` — campaign render command line (HyperFrames), local template lab and the isolated render worker; `docs/features/campaign-render.md`.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
   event names live in `capabilities.ts` / `events.ts`: add new names THERE, never inline.
 - `docs/product/` — what hackOS must do: user stories and hard rules. Read-only.

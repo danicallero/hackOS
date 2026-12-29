@@ -41,6 +41,15 @@ const VARS: Record<string, Record<string, unknown>> = {
   "helpdesk.released": { helperName: "Ada" },
   "helpdesk.cancelled": { place: "Mesa 12" },
   "helpdesk.resolved": { actorName: "Ada" },
+  "campaign.scheduleFailed": {
+    deliveryName: "Últimas plazas",
+    reasonCode: "campaign_schedule_missed",
+  },
+  "campaign.postNotPublished": {
+    deliveryName: "Últimas plazas",
+    reasonCode: "campaign_publication_missed",
+  },
+  "campaign.postInDoubt": { deliveryName: "Últimas plazas" },
 };
 
 function shortTexts(node: object, path: string[] = []): string[] {

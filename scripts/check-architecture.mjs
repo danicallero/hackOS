@@ -29,6 +29,7 @@ const SCOPES = {
       domains: modules(
         "account-removal",
         "applications",
+        "brand",
         "challenges",
         "directory",
         "helpdesk",
@@ -41,6 +42,7 @@ const SCOPES = {
       ),
       journeys: modules(
         "account",
+        "campaigns",
         "certificates",
         "diary",
         "exports",

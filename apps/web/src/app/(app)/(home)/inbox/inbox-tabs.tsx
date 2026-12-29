@@ -7,13 +7,14 @@ import {
   activityKindPluralKey,
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import {
   channelEnabled,
   emailLocked,
   OPTIONAL_CATEGORIES,
-  OPTIONAL_CATEGORY_LIST,
+  optionalCategories,
   PROMOTIONAL_CATEGORY,
 } from "@hackos/shared/notification-channels";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -53,6 +54,7 @@ import {
   type PreferenceOverride,
   type PreferencesResponse,
 } from "@/lib/notifications";
+import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -64,6 +66,7 @@ const PERSONAL_STREAM = REALTIME_SCOPES.PERSONAL;
 
 function categoryLabelMap(t: Translate): Record<string, string> {
   return {
+    campaigns: t("campaigns"),
     helpdesk: t("helpDeskTitle"),
     queue: t("categoryQueueCalls"),
     challenge: t("challenges"),
@@ -261,6 +264,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
 
 export function PreferencesTab() {
   const { t, language } = useLocale();
+  const sendsCampaigns = useCan(CAPABILITIES.CAMPAIGNS_SEND);
   const channelLabels = channelLabelMap(t);
   const [prefs, setPrefs] = useState<PreferencesResponse | null>(null);
   const [scheduleItems, setScheduleItems] = useState<PublicScheduleItem[]>([]);
@@ -457,7 +461,7 @@ export function PreferencesTab() {
       channels: prefs.channels,
       mandatory: true,
     })),
-    ...OPTIONAL_CATEGORY_LIST.map((category) => ({
+    ...optionalCategories({ sendsCampaigns }).map((category) => ({
       category,
       label: categoryLabel(category, scheduleItems, t, language),
       channels: OPTIONAL_CATEGORIES[category],

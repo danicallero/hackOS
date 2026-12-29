@@ -15,6 +15,16 @@ export function profilePrefix(userId: number): string {
   return `profiles/${userId}/`;
 }
 
+/** #1420: everything a campaign stores, also private, so removing the campaign empties it. */
+export function campaignFilesPrefix(campaignId: number): string {
+  return `campaigns/${campaignId}/`;
+}
+
+/** Every try of a render stores its file here, at an address of its own. */
+export function renderFilesPrefix(campaignId: number, renderId: number): string {
+  return `${campaignFilesPrefix(campaignId)}render-${renderId}/`;
+}
+
 export const UPLOAD_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024;
 
 export function fieldUploadMaxBytes(field: { max_file_size_mb?: number | null }): number {
@@ -102,7 +112,7 @@ export async function deleteReplacedObject(req: FastifyRequest, key: string | nu
   try {
     await deleteObject(key);
   } catch (err) {
-    req.log.warn({ err }, "Could not delete a replaced profile object");
+    req.log.warn({ err }, "Could not delete a replaced object");
   }
 }
 
@@ -113,15 +123,18 @@ export function photoUrl(userId: number, photoKey: string | null): string | null
 }
 
 /** Keep the original name readable but path- and header-safe. */
-export function safePdfFilename(name: string | undefined): string {
-  const base = (name ?? "").split(/[\\/]/).pop() ?? "";
+export function safeFileStem(name: string, extension: RegExp): string {
+  const base = name.split(/[\\/]/).pop() ?? "";
   const cleaned = base
-    .replace(/\.pdf$/i, "")
+    .replace(extension, "")
     .replace(/[^\p{L}\p{N}._ -]+/gu, "-")
     .replace(/^[-. ]+/, "")
-    .trim()
-    .slice(0, 100);
-  return `${cleaned || "cv"}.pdf`;
+    .trim();
+  return [...cleaned].slice(0, 100).join("");
+}
+
+export function safePdfFilename(name: string | undefined): string {
+  return `${safeFileStem(name ?? "", /\.pdf$/i) || "cv"}.pdf`;
 }
 
 /**

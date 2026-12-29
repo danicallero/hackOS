@@ -15,7 +15,7 @@ failure. A story number in a test name proves nothing.
 | Web | `pnpm --filter @hackos/web test` | Vitest: Node for calculations, jsdom for screens |
 | Mobile | `pnpm --filter @hackos/mobile test` | Jest, without a device |
 | Shared | `pnpm --filter @hackos/shared test` | |
-| Campaign render | `pnpm --filter @hackos/render test` | A fake engine, without Chrome or FFmpeg |
+| Campaign render | `pnpm --filter @hackos/render test` | Templates, command line and render worker with a fake engine, without Chrome or FFmpeg |
 | Browser | `pnpm test:ui:browser` | Playwright, with an invented API |
 | Device | `pnpm test:ui:native:build`, `pnpm test:ui:native` | Detox, with a simulator |
 | Repository checks | `node --test scripts/*.test.mjs` | |

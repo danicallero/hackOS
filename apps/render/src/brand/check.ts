@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { BRAND_SLOTS, brandShapeProblem } from "@hackos/shared/brand";
 import {
   type AssetSource,
   type BrandAsset,
@@ -31,35 +32,57 @@ function assetsOf(library: BrandLibrary): BrandAsset[] {
     library.mark,
     ...Object.values(library.characters),
     ...Object.values(library.illustrations),
+    ...Object.values(library.sequences).flat(),
+    ...Object.values(library.partners),
   ];
 }
 
 function fontSources(library: BrandLibrary): AssetSource[] {
-  const { display, text } = library.fonts;
-  return [...display.files, ...text.files].map(({ source }) => source);
+  return Object.values(library.fonts).flatMap(({ files }) => files.map(({ source }) => source));
 }
 
 /**
- * Every file the library names must exist with the size it declares, or a template would
- * stretch it. Files in the brand folder are checked only when that folder is given.
+ * Every file the repo and the packages ship must exist with the size the library declares, or a
+ * template would stretch it.
  */
-export async function checkLibrary(library: BrandLibrary, roots: BrandRoots): Promise<string[]> {
-  const reachable = (source: AssetSource) => source.from !== "brand-dir" || roots.brandDir;
+export async function checkLibrary(library: BrandLibrary, repo: string): Promise<string[]> {
+  const roots: BrandRoots = { repo, files: {} };
   const problems: string[] = [];
-  for (const source of fontSources(library).filter(reachable)) {
-    if (!existsSync(resolveSource(source, roots)))
-      problems.push(`missing ${describeSource(source)}`);
-  }
-  for (const { source, width, height } of assetsOf(library).filter((a) => reachable(a.source))) {
+  const present = (source: AssetSource): string | null => {
+    if (source.from === "brand") return null;
     const path = resolveSource(source, roots);
-    if (!existsSync(path)) {
-      problems.push(`missing ${describeSource(source)}`);
-      continue;
-    }
+    if (path && existsSync(path)) return path;
+    problems.push(`missing ${describeSource(source)}`);
+    return null;
+  };
+  for (const source of fontSources(library)) present(source);
+  for (const { source, width, height } of assetsOf(library)) {
+    const path = present(source);
+    if (!path) continue;
     const actual = await intrinsicSize(path);
     if (Math.abs(actual.width - width) > 0.01 || Math.abs(actual.height - height) > 0.01) {
       problems.push(
         `${describeSource(source)} is ${actual.width}x${actual.height}, the library says ${width}x${height}`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** Whether a folder has a drawing for every slot, as hackOS would take it when uploaded. */
+export async function checkBrandFiles(files: BrandRoots["files"]): Promise<string[]> {
+  const problems: string[] = [];
+  for (const slot of BRAND_SLOTS) {
+    const path = files[slot.key];
+    if (!path) {
+      problems.push(`missing ${slot.key} (a file named ${slot.fileName})`);
+      continue;
+    }
+    const size = await intrinsicSize(path);
+    const mimeType = path.endsWith(".png") ? "image/png" : "image/svg+xml";
+    if (brandShapeProblem(slot, { mimeType, ...size })) {
+      problems.push(
+        `${slot.key} is ${size.width}x${size.height}, its slot is ${slot.width}x${slot.height}`,
       );
     }
   }

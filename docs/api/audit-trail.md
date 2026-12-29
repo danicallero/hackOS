@@ -60,6 +60,24 @@ everybody, is kept as it is. Reading applies the same rule again, so old entries
 - **The same before and after does not mean that nothing changed.** Some entries keep a summary, such as
   `hasPhoto`.
 
+### Campaigns (#1420)
+
+An entry never copies what may not be public yet. It keeps the campaign, the status and:
+
+| About | Also keeps | Never |
+|---|---|---|
+| `campaign` | Names of the changed fields | Its name or objective |
+| `campaign_piece` | Version numbers | The content, which is in the version history |
+| `campaign_asset` | Kind and size | The file name |
+| `campaign_render` | Piece, version, language, format and output | |
+| `campaign_delivery` | Kind, revision, ids of the files, languages changed, and whether the approver confirmed a result that was not public | Its name or text, or the addresses of a test |
+| A send or its list of recipients | Numbers, and why it stopped | Who receives it |
+| A scheduled send | Time, zone, number of recipients, and why it was canceled or failed | |
+| A publication | Its id, its schedule and why it ended | What the provider said |
+
+A spam complaint and an address that bounces for good are recorded on the person, as done by the system.
+Neither says which email it was.
+
 ### Editing many times
 
 Forms that save by themselves would leave hundreds of entries, so these join into one:

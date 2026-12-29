@@ -34,7 +34,7 @@ Handlers throw a subclass of `AppError` (`runtime/errors.ts`) and `lib/error-han
 - What Fastify rejects before the handler, such as malformed JSON, keeps its 4xx and never becomes a 500.
 - An empty body sent as `application/json` counts as no body. A route that needs one still answers 400.
 - `badge_revoked` and `ticket_revoked` also come as the top-level `code`, for apps already installed.
-- Uploads are limited to 5 MB. The `max_file_size_mb` of a form field can only lower it.
+- Uploads are limited to 5 MB, except the videos of a campaign, 100 MB (#1420). The `max_file_size_mb` of a form field can only lower it.
 
 ## Reasons
 

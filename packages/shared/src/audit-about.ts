@@ -87,6 +87,9 @@ const OWN_REF: Record<string, readonly [AuditSlot, AuditRefKind]> = {
   certificate_type: ["thing", "certificateType"],
   help_topic: ["thing", "topic"],
   sponsor_activity: ["thing", "talk"],
+  campaign_delivery: ["thing", "campaignDelivery"],
+  campaign: ["thing", "campaign"],
+  campaign_piece: ["thing", "campaignPiece"],
   university: ["thing", "university"],
   university_degree: ["thing", "degree"],
   food_intolerance: ["thing", "intolerance"],
@@ -121,6 +124,8 @@ const PAYLOAD_REFS: readonly (readonly [AuditSlot, AuditRefKind, readonly string
   ["company", "company", ["enterpriseId"]],
   ["application", "application", ["applicationId"]],
   ["activity", "activity", ["activityId"]],
+  ["thing", "campaignPiece", ["pieceId"]],
+  ["thing", "campaign", ["campaignId"]],
 ];
 
 function byFieldName(value: unknown): AuditData {
@@ -395,6 +400,9 @@ export const AUDIT_HISTORIES = {
   response: ["application_response"],
   settings: [
     "event_config",
+    "discord_settings",
+    "brand_colors",
+    "brand_file",
     "edition",
     "queue_settings",
     "notification_automation_settings",

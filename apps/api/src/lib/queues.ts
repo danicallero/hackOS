@@ -52,6 +52,9 @@ export function registeredQueueNames(): string[] {
 }
 
 export async function stopQueues(): Promise<void> {
+  // Reaches only processors that take the signal: they hand their work back instead of
+  // outliving the grace period of the container (#1420).
+  for (const worker of workers) worker.cancelAllJobs("stopping");
   await Promise.allSettled([
     ...workers.map((w) => w.close()),
     ...[...queues.values()].map((q) => q.close()),

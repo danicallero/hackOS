@@ -13,6 +13,9 @@ process.env.LIVE_ACTIVITY_LEAD_MINUTES = "";
 process.env.LIVE_ACTIVITY_DEADLINE_LEAD_MINUTES = "";
 process.env.LIVE_ACTIVITY_ACCREDITATION_LEAD_MINUTES = "";
 process.env.LIVE_ACTIVITY_ACCREDITATION_TAIL_MINUTES = "";
+// The setup file points them at a closed port, which production refuses (#1420).
+process.env.DISCORD_API_URL = "https://discord.com/api/v10";
+process.env.ZERNIO_API_URL = "https://api.zernio.com/v2";
 const { config } = await import("../src/config.js");
 
 describe("environment config", () => {
@@ -118,6 +121,24 @@ describe("environment config", () => {
     ["a repeated character", "a".repeat(40)],
   ])("refuses to boot production with %s secret (#537)", async (_label, secret) => {
     await expect(bootWith("production", secret)).rejects.toThrow(/BETTER_AUTH_SECRET/);
+  });
+
+  it.each([
+    "DISCORD_API_URL",
+    "ZERNIO_API_URL",
+  ])("refuses to send a social key to another %s in production (#1420)", async (name) => {
+    vi.stubEnv(name, "https://social.example.com/v2");
+    await expect(bootWith("production", strong)).rejects.toThrow(name);
+    vi.unstubAllEnvs();
+  });
+
+  it("leaves social publishing off when Compose passes empty values (#1420)", async () => {
+    vi.stubEnv("ZERNIO_API_KEY", "");
+    vi.stubEnv("ZERNIO_PROFILE_ID", " ");
+    const { config: fresh } = await bootWith("production", strong);
+    expect(fresh.ZERNIO_API_KEY).toBeUndefined();
+    expect(fresh.ZERNIO_PROFILE_ID).toBeUndefined();
+    vi.unstubAllEnvs();
   });
 
   // H53: audit rows and IP rate limits need the client address behind the proxy.

@@ -39,6 +39,7 @@ one answers 400, no session 401 and a missing permission 403.
 | `domain:directory` | Anyone with event access |
 | `domain:helpdesk` | `helpdesk:offer`, `helpdesk:request` or `helpdesk:coverage` |
 | `domain:logistics` | Those of `logistics`, and `intolerances:manage` |
+| `domain:campaigns` | `campaigns:read`. State and progress of renders, never the text of a piece (#1420) |
 | `domain:audit` | `audit:read` |
 | `domain:tv` | `tv:control` |
 | `public-tv`, `public-content` | Any signed-in account |

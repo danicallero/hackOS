@@ -75,12 +75,11 @@ SES suspends accounts above roughly 5 % bounces or 0.1 % complaints.
 
 1. **Account dashboard → Suppression list settings:** turn on account-level suppression for *Bounces*
    and *Complaints*. SES then stops sending to those addresses by itself.
-2. Create a **configuration set** (`hackos-production`) with an *SNS* event destination for *Bounce*
-   and *Complaint*, and subscribe your address to it. The app names the set in every message through
+2. Create a **configuration set** (`hackos-production`). The app names it in every message through
    `MAIL_SES_CONFIGURATION_SET`.
 
-hackOS does not import those events: only the SES suppression list acts on them, and an address that
-bounces is not marked in the database.
+For account and event mail only the SES suppression list acts. hackOS uses the events of
+[campaign email](#9-results-of-the-campaigns) alone.
 
 ## 5. SMTP credentials
 
@@ -121,7 +120,11 @@ In staging, leave `MAIL_AUTH_*`, `MAIL_REPLY_TO` and `MAIL_SES_CONFIGURATION_SET
    `d=updates.hackudc.com` and `DMARC: PASS`.
 3. Trigger an account message (resend the verification) and check that it comes from
    `auth.hackudc.com`.
-4. Try [mail-tester.com](https://www.mail-tester.com) and an `@udc.es` account. UDC mail goes through
+4. Before sending campaigns, repeat step 2 with one. In the `DKIM-Signature` of `d=updates.hackudc.com`, the
+   `h=` list must include `List-Unsubscribe` and `List-Unsubscribe-Post`. hackOS writes both headers and the
+   relay signs. Without them signed, Gmail and Yahoo do not show the one-click unsubscribe button that they ask
+   of bulk senders (RFC 8058).
+5. Try [mail-tester.com](https://www.mail-tester.com) and an `@udc.es` account. UDC mail goes through
    Exchange Online: if it does not arrive, ask their IT service to allow `auth.hackudc.com` and
    `updates.hackudc.com` and to run a *message trace*.
 
@@ -129,9 +132,108 @@ In staging, leave `MAIL_AUTH_*`, `MAIL_REPLY_TO` and `MAIL_SES_CONFIGURATION_SET
 
 - Start with a low volume, because new subdomains have no reputation. Send account mail first and
   leave a few days before a mass message.
+- Campaigns leave at `CAMPAIGN_EMAIL_PER_MINUTE`, 300 by default. Keep it well below the *Maximum send rate*
+  of SES, so that account mail always has room, and raise it little by little.
 - Watch **SES → Reputation metrics** and the DMARC reports.
 - The event reminder (`event.reminder`) is the largest send. See
   [mass messages](./big-event-readiness.md#mass-messages).
+
+## 9. Results of the campaigns
+
+With this, hackOS knows which campaign emails arrived, bounced or ended in a complaint
+([what each number means](../features/campaigns.md#what-the-mail-service-reports)). It is optional: without
+it, a send says that there is no data from the provider. SES publishes the events in an Amazon SNS topic,
+and SNS calls `POST /api/campaigns/email-events`. SNS charges for each message, and the events of every email
+arrive here, not only those of campaigns.
+
+Follow this order. The subscription confirms itself, but only if hackOS already knows the topic:
+
+1. **SNS → Topics → Create topic**, in the region of SES. Type *Standard* (SES does not accept FIFO), name
+   `hackos-production-email-events`. One topic for each environment.
+2. In the **Access policy** of the topic, let only that configuration set publish. Change the account
+   (`123456789012`) and the region:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": { "Service": "ses.amazonaws.com" },
+         "Action": "sns:Publish",
+         "Resource": "arn:aws:sns:eu-north-1:123456789012:hackos-production-email-events",
+         "Condition": {
+           "StringEquals": {
+             "AWS:SourceAccount": "123456789012",
+             "AWS:SourceArn": "arn:aws:ses:eu-north-1:123456789012:configuration-set/hackos-production"
+           }
+         }
+       }
+     ]
+   }
+   ```
+
+3. Ask for SHA-256 signatures, which are not the default. hackOS refuses the other one, SHA-1. In
+   **CloudShell**:
+
+   ```sh
+   aws sns set-topic-attributes --region eu-north-1 \
+     --topic-arn arn:aws:sns:eu-north-1:123456789012:hackos-production-email-events \
+     --attribute-name SignatureVersion --attribute-value 2
+   ```
+
+4. **SES → Configuration sets → `hackos-production` → Event destinations → Add destination.** Select
+   *Rejects*, *Deliveries*, *Hard bounces* and *Complaints*. **Leave out *Opens* and *Clicks***: SES would
+   change the links and add an image to follow people, and hackOS ignores them. Destination *Amazon SNS*, with
+   the topic of step 1.
+5. Set `MAIL_SES_EVENTS_TOPIC_ARN` to the ARN of the topic and
+   [recreate](../../deploy/README.md#change-a-value) `api` and `worker`. It is not a secret.
+6. **SNS → Subscriptions → Create subscription.** Protocol *HTTPS*, endpoint
+   `https://$API_DOMAIN/api/campaigns/email-events`. Leave *Enable raw message delivery* **off**, because it
+   removes the signature. In a few seconds it becomes *Confirmed*. If not, the reason is in the API logs as
+   `Email event refused`: fix it and use *Request confirmation*.
+7. In that subscription, **Edit → Delivery policy (HTTP/S)**, ask for more retries. SNS makes three, in one
+   minute, and an event that is lost does not come back:
+
+   ```json
+   {
+     "healthyRetryPolicy": {
+       "numRetries": 10,
+       "minDelayTarget": 20,
+       "maxDelayTarget": 300,
+       "backoffFunction": "exponential"
+     }
+   }
+   ```
+
+To check it, send one message (**Avisos → Enviar correo**) to `bounce@simulator.amazonses.com`, the
+[SES simulator](https://docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html), which does not
+affect the reputation. The API logs must show a `POST /api/campaigns/email-events` with 202. Then send a
+campaign to your own account: in a few seconds it must count one delivery.
+
+What hackOS does with each event, only if it is from a campaign email:
+
+| SES event | Counts as | Changes |
+|---|---|---|
+| `Delivery` | Delivered | Nothing |
+| `Bounce` `Permanent` | Permanent bounce | That address gets no more promotional email |
+| `Bounce` `Transient` or `Undetermined` | Temporary bounce | Nothing |
+| `Bounce` `Transient` `AutoReply` | Nothing: it is an automatic answer and the email arrived | Nothing |
+| `Complaint` | Complaint | The person no longer consents to promotional email |
+| `Reject` | Refused by SES | Nothing |
+
+Account and event mail never changes because of this. Neither the event nor the address is stored.
+
+An email is matched to its events by the id that SES answers when it accepts it
+([`250 Ok MessageID`](https://docs.aws.amazon.com/ses/latest/dg/troubleshoot-smtp.html)), the
+[`mail.messageId`](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-contents.html) of
+the events. In case SES never answers, each email also carries a random key in the
+[`X-SES-MESSAGE-TAGS`](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-send-email.html) header,
+which SES removes before sending and repeats in the events.
+
+**If somebody fixes their mailbox** after a permanent bounce and keeps the address, they still get no
+promotional email. Take the address off the SES suppression list and clear
+`notification_preferences.address_failed_at` by hand.
 
 ## Gmail's Promotions tab
 

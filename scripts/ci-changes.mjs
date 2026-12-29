@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const SUITES = ["api", "web", "browser", "mobile"];
-const IMAGES = ["api_image", "web_image"];
+const IMAGES = ["api_image", "web_image", "render_image"];
 export const JOBS = [...SUITES, ...IMAGES, "collector"];
 
 // The first rule that matches decides. A path without a rule needs every job, so a new directory
@@ -20,15 +20,16 @@ const RULES = [
   [/^\.dockerignore$/, IMAGES],
 
   // `lint` runs the tests of the shared and render packages.
-  [/^packages\/shared\/test\/|^apps\/render\//, []],
+  [/^packages\/shared\/test\/|^apps\/render\/(src|test)\//, []],
   [/^packages\/shared\/locales\/\w+\/email\.json$/, ["api"]],
   [/^packages\/shared\/locales\/\w+\/(audit|web)\.json$/, ["web", "browser"]],
   [/^packages\/shared\/locales\/\w+\/(ios-permissions|mobile)\.json$/, ["mobile"]],
-  [/^packages\/shared\/locales\/\w+\/common\.json$/, ["web", "browser", "mobile"]],
   [/^packages\/shared\/(assets|locales|src)\//, SUITES],
   [/^packages\//, [...SUITES, ...IMAGES]],
 
   [/^apps\/\w+\/(CLAUDE|README)\.md$/, []],
+
+  [/^apps\/render\//, ["render_image"]],
 
   // The images copy these directories whole and the suites already compile them, so only the
   // files beside them (Dockerfile, package.json, build configuration) can break an image alone.
@@ -37,6 +38,11 @@ const RULES = [
   [/^apps\/api\/(assets|db|scripts|test)\//, ["api"]],
   [/^apps\/api\//, ["api", "api_image"]],
 
+  // The render image copies these brand files of the web app (#1420).
+  [
+    /^apps\/web\/public\/(fonts\/hackudc-2027\/|icons\/brand-mark\.svg$|errors\/emilia-404\.png$)/,
+    ["web", "browser", "web_image", "render_image"],
+  ],
   // The mobile app bundles the badges.
   [/^apps\/web\/public\/wallet-badges\//, ["web", "browser", "mobile", "web_image"]],
   [/^apps\/web\/(test\/|vitest\.config\.ts$|src\/.+\.test\.tsx?$)/, ["web"]],
@@ -65,7 +71,7 @@ export function jobsFor(path) {
 /** The outputs of the `changes` job. No path at all means the diff is wrong: run everything. */
 export function outputs(paths) {
   const needed = new Set(paths.length ? paths.flatMap(jobsFor) : JOBS);
-  const images = ["api", "web"].filter((image) => needed.has(`${image}_image`));
+  const images = ["api", "web", "render"].filter((image) => needed.has(`${image}_image`));
   return {
     ...Object.fromEntries([...SUITES, "collector"].map((job) => [job, String(needed.has(job))])),
     images: JSON.stringify(images),

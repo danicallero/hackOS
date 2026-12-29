@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
-import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { withTransaction } from "../../../db/pool.js";
 import { keyByIp, rateLimitGuard } from "../../../lib/rate-limit.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
-import { broadcast } from "../../../lib/sse.js";
-import { stopPromotionalMail, undoPromotionalStop } from "../promotional-consent.js";
+import {
+  announcePromotionalChoice,
+  stopPromotionalMail,
+  undoPromotionalStop,
+} from "../promotional-consent.js";
 import {
   oneClickUnsubscribeBodySchema,
   unsubscribeBodySchema,
@@ -37,20 +39,10 @@ const oneClickLinkLimit = rateLimitGuard(
       .digest("hex"),
 );
 
-/** The same event a change in the settings sends (H51). */
-async function announceChange(userId: number, changed: boolean): Promise<void> {
-  if (!changed) return;
-  await broadcast(
-    `${SSE_TOPICS.USER_PREFIX}${userId}`,
-    EVENTS.USER_NOTIFICATION_PREFERENCES_CHANGED,
-    {},
-  );
-}
-
 async function stop(token: string, via: "email_link" | "one_click") {
   const userId = readUnsubscribeToken(token);
   const changed = await withTransaction((db) => stopPromotionalMail(db, userId, via));
-  await announceChange(userId, changed);
+  await announcePromotionalChoice(userId, changed);
   return { subscribed: false };
 }
 
@@ -88,7 +80,7 @@ export async function registerUnsubscribeRoutes(app: FastifyInstance): Promise<v
     async (req) => {
       const userId = readUnsubscribeToken(req.body.token);
       const restored = await withTransaction((db) => undoPromotionalStop(db, userId));
-      await announceChange(userId, restored);
+      await announcePromotionalChoice(userId, restored);
       return { subscribed: restored };
     },
   );

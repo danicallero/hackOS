@@ -145,6 +145,30 @@ const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey
     title: "capabilityDescriptionTvControl",
     name: "capabilityNameTvControl",
   },
+  [CAPABILITIES.CAMPAIGNS_READ]: {
+    title: "capabilityDescriptionCampaignsRead",
+    name: "capabilityNameCampaignsRead",
+  },
+  [CAPABILITIES.CAMPAIGNS_WRITE]: {
+    title: "capabilityDescriptionCampaignsWrite",
+    name: "capabilityNameCampaignsWrite",
+  },
+  [CAPABILITIES.CAMPAIGNS_RENDER]: {
+    title: "capabilityDescriptionCampaignsRender",
+    name: "capabilityNameCampaignsRender",
+  },
+  [CAPABILITIES.CAMPAIGNS_APPROVE]: {
+    title: "capabilityDescriptionCampaignsApprove",
+    name: "capabilityNameCampaignsApprove",
+  },
+  [CAPABILITIES.CAMPAIGNS_SEND]: {
+    title: "capabilityDescriptionCampaignsSend",
+    name: "capabilityNameCampaignsSend",
+  },
+  [CAPABILITIES.CAMPAIGNS_PAST_EDITIONS]: {
+    title: "capabilityDescriptionCampaignsPastEditions",
+    name: "capabilityNameCampaignsPastEditions",
+  },
   [CAPABILITIES.EVENT_MANAGE]: {
     title: "capabilityDescriptionEventManage",
     name: "capabilityNameEventManage",
@@ -152,6 +176,10 @@ const CAPABILITY_TEXTS: Record<Capability, { title: MessageKey; name: MessageKey
   [CAPABILITIES.VENUE_MANAGE]: {
     title: "capabilityDescriptionVenueManage",
     name: "capabilityNameVenueManage",
+  },
+  [CAPABILITIES.BRAND_MANAGE]: {
+    title: "capabilityDescriptionBrandManage",
+    name: "capabilityNameBrandManage",
   },
   [CAPABILITIES.WALLET_MANAGE]: {
     title: "capabilityDescriptionWalletManage",
@@ -223,6 +251,12 @@ const CAPABILITY_GROUPS = [
       CAPABILITIES.SCHEDULE_MANAGE,
       CAPABILITIES.ANNOUNCEMENTS_MANAGE,
       CAPABILITIES.TV_CONTROL,
+      CAPABILITIES.CAMPAIGNS_READ,
+      CAPABILITIES.CAMPAIGNS_WRITE,
+      CAPABILITIES.CAMPAIGNS_RENDER,
+      CAPABILITIES.CAMPAIGNS_APPROVE,
+      CAPABILITIES.CAMPAIGNS_SEND,
+      CAPABILITIES.CAMPAIGNS_PAST_EDITIONS,
     ],
   },
   {
@@ -242,6 +276,7 @@ const CAPABILITY_GROUPS = [
     label: "workspaceEventSetup",
     capabilities: [
       CAPABILITIES.EVENT_MANAGE,
+      CAPABILITIES.BRAND_MANAGE,
       CAPABILITIES.WALLET_MANAGE,
       CAPABILITIES.STATISTICS_MANAGE,
     ],

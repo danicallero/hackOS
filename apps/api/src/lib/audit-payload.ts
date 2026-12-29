@@ -1,4 +1,5 @@
 /** H53: retain operational facts, not a second copy of private/free-form content. */
+import { BRAND_COLORS } from "@hackos/shared/brand-colors";
 import { intrinsicAuditExecutor } from "./audit-actor.js";
 
 const PRIVATE_VALUE = "[private]";
@@ -199,6 +200,9 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   sponsor_faq: ["items"],
   application: ["name", "description"],
   event_config: ["name", "tagline", "taglineI18n", "tagline_i18n", "venueName", "venue_name"],
+  // #1420: which channel and placement, by id, and when and how it went, from fixed lists. Neither
+  // the text nor the provider's words get to the audit.
+  campaign_delivery: ["post", "schedule", "reason", "outcome", "acceptedRisk"],
   certificate_type: ["name", "title", "body", "name_i18n", "title_i18n", "body_i18n"],
   form_library: ["name", "names"],
   university: ["name", "names"],
@@ -206,6 +210,11 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   food_intolerance: ["label"],
   role: ["name"],
   edition: ["name"],
+  discord_settings: [
+    ...["discordServer", "discordSponsorRole", "discordOrganizerRole", "discordOrganizerFrom"],
+  ],
+  brand_colors: [...BRAND_COLORS],
+  brand_file: ["sha256"],
   help_topic: ["name", "names"],
   queue_group: ["display_name", "displayName"],
   sponsor_activity: ["title", "title_i18n"],

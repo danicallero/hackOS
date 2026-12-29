@@ -1,7 +1,9 @@
+import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { liveUserSql } from "../../lib/sql-predicates.js";
+import { broadcast } from "../../lib/sse.js";
 
 /**
  * H51, #1420: promotional email is off until the person turns it on, at sign-up or in their
@@ -9,8 +11,8 @@ import { liveUserSql } from "../../lib/sql-predicates.js";
  * row is not consent.
  */
 
-type DecisionOrigin = "settings" | "sign_up" | "email_link" | "one_click";
-type LinkOrigin = Exclude<DecisionOrigin, "settings" | "sign_up">;
+type DecisionOrigin = "settings" | "sign_up" | "email_link" | "one_click" | "complaint";
+type WithdrawalOrigin = Exclude<DecisionOrigin, "settings" | "sign_up">;
 
 const UNDO_MINUTES = 60;
 
@@ -38,16 +40,29 @@ async function auditChoice(
   after: boolean,
   via: DecisionOrigin,
 ): Promise<void> {
+  const isReported = via === "complaint";
   await audit(db, {
-    actorId: userId,
+    actorId: isReported ? null : userId,
     entityType: "user",
     entityId: userId,
     action: after ? "promotional_mail.allowed" : "promotional_mail.stopped",
     ...(via === "settings" || via === "sign_up" ? {} : { source: "email_link" }),
+    // The mail service tells it, from its own address.
+    ...(isReported && { source: "system", ip: null, userAgent: null }),
     before: { promotionalMail: before },
     after: { promotionalMail: after, method: via },
     changedFields: ["promotionalMail"],
   });
+}
+
+/** After the commit: the same event a change in the settings sends. */
+export async function announcePromotionalChoice(userId: number, changed: boolean): Promise<void> {
+  if (!changed) return;
+  await broadcast(
+    `${SSE_TOPICS.USER_PREFIX}${userId}`,
+    EVENTS.USER_NOTIFICATION_PREFERENCES_CHANGED,
+    {},
+  );
 }
 
 /** The caller holds the user's row lock. Repeating a choice keeps its first date and origin. */
@@ -113,10 +128,23 @@ export async function confirmPromotionalMailOfSignUp(userId: number): Promise<vo
 export async function stopPromotionalMail(
   db: Queryable,
   userId: number,
-  via: LinkOrigin,
+  via: WithdrawalOrigin,
 ): Promise<boolean> {
   if (!(await lockActiveUser(db, userId))) return false;
-  return recordChoice(db, userId, false, via);
+  if (await recordChoice(db, userId, false, via)) return true;
+  if (via === "complaint") await sealStop(db, userId);
+  return false;
+}
+
+/** The person had already stopped it. After their complaint, a link must not bring it back. */
+async function sealStop(db: Queryable, userId: number): Promise<void> {
+  const { rowCount } = await db.query(
+    `UPDATE notification_preferences SET decided_via = 'complaint'
+      WHERE user_id = $1 AND category = $2 AND channel = 'email'
+        AND NOT enabled AND decided_via IS DISTINCT FROM 'complaint'`,
+    [userId, PROMOTIONAL_CATEGORY],
+  );
+  if (rowCount) await auditChoice(db, userId, false, false, "complaint");
 }
 
 /**
@@ -141,8 +169,47 @@ export async function undoPromotionalStop(db: Queryable, userId: number): Promis
 }
 
 /**
- * Who of `userIds` can get promotional email now: an active account with a verified address and
- * consent on record. Campaigns call it when they freeze their recipients and again before each send.
+ * H51, #1420: the address refuses mail for good, so no promotional email goes to it again, whatever
+ * account has it. It ends when the account changes to another address (a trigger of migration 1059).
+ * The consent does not change, and neither does any other email.
+ */
+export async function stopMailToAddress(db: Queryable, address: string): Promise<void> {
+  const { rows: people } = await db.query<{ id: number }>(
+    `SELECT id FROM users WHERE lower(btrim(email)) = lower(btrim($1)) ORDER BY id FOR UPDATE`,
+    [address],
+  );
+  const { rows: stopped } = await db.query<{ user_id: number }>(
+    `UPDATE notification_preferences SET address_failed_at = now()
+      WHERE user_id = ANY($1::int[]) AND category = $2 AND address_failed_at IS NULL
+      RETURNING user_id`,
+    [people.map(({ id }) => id), PROMOTIONAL_CATEGORY],
+  );
+  for (const { user_id: userId } of stopped) {
+    await audit(db, {
+      ...{ actorId: null, source: "system", ip: null, userAgent: null },
+      entityType: "user",
+      entityId: userId,
+      action: "promotional_mail.address_failed",
+    });
+  }
+}
+
+/** Inside a query over `users`; the alias is code, never user input. */
+export const promotionalAddressFailedSql = (alias = "u"): string =>
+  `EXISTS (SELECT 1 FROM notification_preferences failed
+    WHERE failed.user_id = ${alias}.id AND failed.category = '${PROMOTIONAL_CATEGORY}'
+      AND failed.address_failed_at IS NOT NULL)`;
+
+/** Inside a query over `users`; the alias is code, never user input. */
+export const promotionalConsentSql = (alias = "u"): string =>
+  `EXISTS (SELECT 1 FROM notification_preferences consent
+    WHERE consent.user_id = ${alias}.id AND consent.category = '${PROMOTIONAL_CATEGORY}'
+      AND consent.channel = 'email' AND consent.enabled)`;
+
+/**
+ * Who of `userIds` can get promotional email now: an active account with a verified address that
+ * takes mail and consent on record. Campaigns call it when they freeze their recipients and again
+ * before each send.
  */
 export async function promotionalMailRecipients(
   db: Queryable,
@@ -151,13 +218,12 @@ export async function promotionalMailRecipients(
   const { rows } = await db.query<{ id: number }>(
     `SELECT u.id
        FROM users u
-       JOIN notification_preferences p
-         ON p.user_id = u.id AND p.category = $2 AND p.channel = 'email'
       WHERE u.id = ANY($1::int[])
         AND ${liveUserSql()}
         AND u.email_verified
-        AND p.enabled`,
-    [userIds, PROMOTIONAL_CATEGORY],
+        AND NOT ${promotionalAddressFailedSql()}
+        AND ${promotionalConsentSql()}`,
+    [userIds],
   );
   return new Set(rows.map((row) => row.id));
 }

@@ -242,6 +242,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "stale-data-notice": STALE_DATA_DOC,
   spinner: SPINNER_DOC,
   progress: PROGRESS_DOC,
+  "upload-button": UPLOAD_BUTTON_DOC,
+  "transfer-list": TRANSFER_LIST_DOC,
   "connection-indicator": CONNECTION_DOC,
   "chart-panel": CHART_PANEL_DOC,
   "more-menu": MORE_MENU_DOC,
@@ -296,6 +298,7 @@ import {
   MULTILINGUAL_INPUT_DOC,
   USER_PICKER_DOC,
 } from "./docs-reference";
+import { TRANSFER_LIST_DOC, UPLOAD_BUTTON_DOC } from "./docs-uploads";
 import { PRINCIPLE_ANCHORS, PrinciplesPage } from "./foundation-principles";
 import { IconsPage } from "./icons-page";
 import { WritingPage } from "./writing-page";

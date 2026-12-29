@@ -40,12 +40,24 @@ variables.
 | Propose a university or a degree | 5 an hour each, one waiting at a time | Person |
 | Propose a help desk category | 20 an hour | Person |
 | Suggest a translation | 30 a minute | Person |
+| Search people for a campaign audience (H51) | 120 a minute | Person |
+| Count a campaign audience | 30 a minute | Person. With the [ranges](../features/campaigns.md), it stops comparing counts to learn about somebody (H54) |
+| See who receives a campaign | 60 a minute | Person |
+| Preview a campaign email; save its text | 30 a minute each | Person. A hostile text can take a second to read |
+| Test a campaign email | 10 an hour, and 30 an hour for each campaign | Person, refused ones included |
+| Preview a campaign piece | 90 a minute | Person |
+| Search people in Discord for a post | 60 a minute | Person |
+| Link, check or unlink the Discord account (H43) | 20 a minute, all together | Person |
 | Check a certificate | 60 a minute | IP |
 | Link to merge two applications | 30 a minute | IP |
 | Unsubscribe page | 30 a minute | IP |
 | One-click unsubscribe (#1420) | 10 a minute for each link, 600 for each IP | Mail providers send them all from a few addresses |
+| Download a certificate of Amazon to check an email event | 10 a minute, then 503 | IP. The events themselves have no limit (#1420) |
 
 Scans of meals and activities have no limit.
+
+The worker counts campaign emails the same way, `CAMPAIGN_EMAIL_PER_MINUTE` for all of them together. Over it
+the messages wait instead of failing, and the metric below counts it with `bucket="campaign-email-pace"`.
 
 - **Why sign-in has two limits (#559).** In the venue everybody shares one IP. The one by account stops an
   attack on someone before it uses up the IP's; the one by IP stops trying many accounts. For the same

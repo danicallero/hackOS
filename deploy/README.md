@@ -22,6 +22,7 @@ GitHub Actions built. A host never builds an image and has no checkout of the re
 | `proxy` | Caddy. Owns the published ports of `api`, `web` and the worker metrics, and balances between replicas |
 | `migrate`, `minio-init`, `metrics-init` | Run once and exit: SQL migrations; bucket, service account and policy; the memory reader |
 | `backup-sync` | S3 client that only `backup.sh` starts |
+| `render` | Optional, off by default. Draws campaign pieces ([below](#render-worker-optional-1420)) |
 
 Other documents: [variables](../docs/operations/env-vars.md),
 [backups and restore](../docs/operations/backup-restore.md),
@@ -34,7 +35,8 @@ Other documents: [variables](../docs/operations/env-vars.md),
 
 Compose creates two bridge networks. `private` has no way out: PostgreSQL and Valkey are only
 there. `egress` gives `api`, `worker` and `web` access to external providers, and is where `proxy`
-finds their replicas (`api-replicas`, `web-replicas`, `worker-replicas`).
+finds their replicas (`api-replicas`, `web-replicas`, `worker-replicas`). `render`, when enabled, is
+on a third one without a way out, which only `worker` shares.
 
 | Service | Container port | Published as | For |
 |---|---:|---|---|
@@ -188,7 +190,8 @@ production ticket. Repairing passes: [Wallet](../docs/features/wallet-passes.md)
 
 Merging is what starts a deployment. `build.yml` runs on every push to `staging` and `main`:
 
-1. It looks at the changed paths. `apps/api` and `deploy/metrics` build `hackos-api`; `apps/web`
+1. It looks at the changed paths. `apps/api`, `apps/render` and `deploy/metrics` build `hackos-api` and
+   `hackos-render`, always together and with the same tag; `apps/web`
    builds `hackos-web`; `packages/shared`, `patches`, the lockfile and the workspace manifests build
    both. Mobile and documentation build nothing.
 2. It builds each image on native `amd64` and `arm64` runners and publishes
@@ -387,6 +390,37 @@ and starts the old release. Without the `rollback` action it refuses.
 back either, it leaves the maintenance screen on and prints the path of the dump. Restore that with
 `pg_restore --clean --if-exists` before starting the services.
 
+## Render worker (optional, #1420)
+
+`render` draws the campaign pieces with Chromium and FFmpeg. What it does, its protocol,
+its limits and why Chrome's own sandbox is off are in
+[campaign rendering](../docs/features/campaign-render.md#render-worker). It is a Compose profile:
+without it, nothing here changes, not even what is pulled.
+
+To enable it on a host:
+
+1. In the environment file set `COMPOSE_PROFILES=render` and
+   `RENDER_WORKER_URL=http://render:3002`, and `RENDER_SECRET`
+   (`openssl rand -base64 32`) where the other secrets are. The API and the worker read
+   the last two; without them, asking for a render answers 503.
+2. Leave 2 GiB of RAM free for it, run `check-env.sh`, and deploy an API release published
+   after this service existed: older ones have no `hackos-render` image.
+3. Upload the brand of each edition in its event settings, section Brand
+   ([edition brand](../docs/features/brand.md)): pieces are drawn with it, and it is in no repo or image.
+
+A deployment updates it last, once the release is recorded, and an API release replaces it.
+If it does not get healthy the deployment says so and still succeeds: the rest of hackOS
+does not depend on it. A render in course when its container is replaced goes back to
+the queue and is made again.
+
+To disable it, stop it first and then empty `COMPOSE_PROFILES` and `RENDER_WORKER_URL`.
+What is queued waits until it is enabled again or someone cancels it:
+
+```sh
+docker compose --env-file /etc/hackos/hackos.env -f /opt/hackos/docker-compose.yml \
+  --profile render rm --stop --force render
+```
+
 ## Service operations
 
 Every deployment installs `/opt/hackos/services.sh`. The first argument is always the environment.
@@ -451,6 +485,34 @@ ssh "$STAGING_USER@$STAGING_HOST" /opt/hackos/services.sh staging logs \
 
 In the menu's log view, `e` prints the commands to copy a remote file. `HACKOS_SSH_TARGET` and
 `HACKOS_SSH_PORT` change the target they use.
+
+## Render worker (optional, #1420)
+
+`render` draws the campaign pieces with Chromium and FFmpeg. Its protocol, its limits and why Chrome's own
+sandbox is off are in [campaign rendering](../docs/features/campaign-render.md#render-worker). It is a
+Compose profile: without it, not even its image is pulled.
+
+To enable it on a host:
+
+1. In the environment file set `COMPOSE_PROFILES=render` and `RENDER_WORKER_URL=http://render:3002`, and
+   `RENDER_SECRET` (`openssl rand -base64 32`) where the other secrets are.
+2. Leave 2 GiB of RAM free for it, run `check-env.sh`, and deploy an API release published after this
+   service existed: older ones have no `hackos-render` image.
+3. Upload the brand of each edition in its event settings, section Brand
+   ([edition brand](../docs/features/brand.md)): pieces are drawn with it, and it is in no repository or image.
+
+A deployment updates it last, once the release is recorded. If it does not get healthy the deployment says
+so and still succeeds, because the rest of hackOS does not depend on it. A render cut off by the change goes
+back to the queue.
+
+To disable it, stop it first and then empty `COMPOSE_PROFILES` and `RENDER_WORKER_URL`. What is queued waits
+until it is enabled again or someone cancels it:
+
+```sh
+docker compose --project-name hackos-production \
+  --env-file /etc/hackos/hackos.env --env-file /opt/hackos/.image-tags \
+  --file /opt/hackos/docker-compose.yml --profile render rm --stop --force render
+```
 
 ## Data and backups
 
