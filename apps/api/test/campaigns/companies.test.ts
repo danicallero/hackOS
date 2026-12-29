@@ -128,11 +128,13 @@ describe("the collaborators of a piece (#2207)", () => {
         logo: await putObject(`campaigns/1/private-${process.pid}`, DRAWN, "image/svg+xml"),
       }),
     ];
-    const res = await preview(headers, piece);
-    expect(res.statusCode).toBe(409);
-    expect(res.json().error.details.companies).toMatchObject(
-      ids.map((id) => ({ id, reason: "unreadable" })),
-    );
+    for (const res of [await preview(headers, piece), await ask(headers, piece)]) {
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.details.companies).toMatchObject(
+        ids.map((id) => ({ id, reason: "unreadable" })),
+      );
+    }
+    expect((await pool.query("SELECT id FROM campaign_renders")).rows).toEqual([]);
     expect(server().jobs).toEqual([]);
   });
 
@@ -320,6 +322,31 @@ describe("a logo of Empresas in a piece (#2207)", () => {
       .png()
       .toBuffer();
     expect(await readLogo(onBlue)).toMatchObject({ format: "jpeg", width: 300, height: 200 });
+  });
+
+  it.each([
+    ["none", ""],
+    ["the one of its view box", 'width="40" height="20"'],
+    ["millimeters", 'width="200mm" height="100mm"'],
+    ["points", 'width="200pt" height="100pt"'],
+    ["inches", 'width="2in" height="1in"'],
+    ["a style", 'style="stroke-width:0;width:200mm;height:100mm"'],
+    ["a percentage", 'width="100%" height="100%"'],
+    ["a large one", 'width="2000" height="1000"'],
+    ["a small one", 'width="20" height="10"'],
+  ])("draws an SVG as large whatever its size: %s", async (_name, size) => {
+    const sized = DRAWN.toString().replace("<svg ", `<svg ${size} `);
+    expect(await readLogo(Buffer.from(sized))).toMatchObject({
+      ...{ format: "png", width: 1000, height: 500 },
+    });
+  });
+
+  it("keeps the color that an SVG gives to all of it", async () => {
+    const plain = '<rect width="40" height="20"/></svg>';
+    const blue = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" style="fill:#00f;width:9mm">${plain}`;
+    const { readLogo: read } = await import("../../src/modules/campaigns/company-logo.js");
+    const { dominant } = await sharp((await read(Buffer.from(blue))) as Buffer).stats();
+    expect(dominant.b).toBeGreaterThan(200);
   });
 
   it("refuses one with words, which the server cannot draw, and an empty one", async () => {

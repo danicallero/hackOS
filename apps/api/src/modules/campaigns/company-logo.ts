@@ -15,6 +15,17 @@ const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
 
 const isGif = (bytes: Buffer) => /^GIF8[79]a$/.test(bytes.toString("latin1", 0, 6));
 
+/**
+ * As large as its view box says: with a size in millimeters or points, twice the density gives four
+ * times the width.
+ */
+const withoutSize = (svg: string) =>
+  svg.replace(/^<svg [^>]*>/, (root) =>
+    root
+      .replace(/ (?:width|height)="[^"]*"/g, "")
+      .replace(/(?<=[";\s])(?:width|height)\s*:[^;"]*/g, ""),
+  );
+
 function open(bytes: Buffer): sharp.Sharp | null {
   if (sniffPhoto(bytes) || isGif(bytes)) return sharp(bytes, { limitInputPixels: MAX_PIXELS });
   const svg = cleanSvg(bytes.toString("utf8"));
@@ -22,7 +33,7 @@ function open(bytes: Buffer): sharp.Sharp | null {
   // The server has no fonts: the words would be missing from the logo without anybody knowing.
   if (svg.bytes.includes("<text")) return null;
   const density = (SVG_DENSITY * SVG_SIDE) / Math.max(svg.width, svg.height);
-  return sharp(svg.bytes, {
+  return sharp(Buffer.from(withoutSize(svg.bytes.toString())), {
     limitInputPixels: MAX_PIXELS,
     density: Math.min(Math.max(density, 1), MAX_DENSITY),
   });
@@ -35,9 +46,9 @@ function open(bytes: Buffer): sharp.Sharp | null {
  * safely.
  */
 export async function readLogo(bytes: Buffer): Promise<Buffer | null> {
-  const image = open(bytes);
-  if (!image) return null;
   try {
+    const image = open(bytes);
+    if (!image) return null;
     const drawn = await image.autoOrient().png().toBuffer();
     const { isOpaque, channels } = await sharp(drawn).stats();
     if (!isOpaque && channels.at(-1)?.max === 0) return null;

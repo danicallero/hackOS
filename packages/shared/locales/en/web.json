@@ -1551,6 +1551,7 @@
   "campaignPiecePreviewIncomplete": "Fill in the required details to see the piece.",
   "campaignBrandMissing": "This edition's brand is missing: {names}.",
   "campaignCompanyLogo": "In Companies, upload the logo of: {names}.",
+  "campaignCompanyLogoUnreadable": "The logo of these companies cannot be read: {names}. Upload it as a PNG, or as an SVG with its text converted to outlines.",
   "campaignCompanyLimit": "There is room for {limit} logos at most.",
   "campaignPiecePreviewUnavailable": "The generator isn't available right now.",
   "campaignPiecePreviewUpdating": "Updating…",

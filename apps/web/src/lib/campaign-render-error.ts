@@ -25,7 +25,9 @@ export function campaignRenderErrorText(error: unknown, t: Translate, fallback: 
       companies?: CampaignCompanyProblem[];
     };
     const names = companies.map(({ name }) => name).join(", ");
-    if (names) return t("campaignCompanyLogo", { names });
+    const isMissing = companies.some(({ reason }) => reason === "missing");
+    if (names)
+      return t(isMissing ? "campaignCompanyLogo" : "campaignCompanyLogoUnreadable", { names });
   }
   if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_COMPANY_LIMIT) {
     const { limit } = (error as ApiError).details as { limit?: number };
