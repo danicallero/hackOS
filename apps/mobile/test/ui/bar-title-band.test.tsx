@@ -3,7 +3,6 @@ import type { ComponentProps } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { ScrollBarTitle } from "@/components/floating-title";
 import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
-import { colors } from "@/theme/colors";
 import { SCREEN_TITLE_CENTER } from "@/theme/screen-title";
 import { renderMobile, testMetrics } from "./render";
 
@@ -108,10 +107,9 @@ describe("the band behind a scrolled title (H18, H61, H55, #1915)", () => {
     expect(title().opacity).toBe(0);
   });
 
-  it("stops the band where dates are pinned under the bar, solid to its end", async () => {
-    await renderTitle(NO_SIDE_REGION, { pinnedAt: 102 });
-    const solid = StyleSheet.flatten(screen.getByTestId("edge-backdrop").props.style);
-    expect(solid).toMatchObject({ backgroundColor: colors.background, height: 102, top: 0 });
-    expect(solid.height).toBeGreaterThanOrEqual(title().bottom);
+  it("leaves the edge to the system where dates are pinned under the bar", async () => {
+    await renderTitle(NO_SIDE_REGION, { systemEdge: true });
+    expect(screen.getByRole("header")).toHaveTextContent("CampusConnect");
+    expect(screen.queryByTestId("edge-backdrop")).toBeNull();
   });
 });

@@ -1,7 +1,6 @@
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import type { ReactNode } from "react";
-import { type ColorValue, Platform, View, type ViewProps } from "react-native";
-import { colors } from "@/theme";
+import { Platform, View, type ViewProps } from "react-native";
 import { zIndex } from "@/theme/tokens";
 
 /** H45: extend UIKit's own edge effect behind a pinned section header. */
@@ -14,7 +13,7 @@ type Props = ViewProps & {
 
 const NativeContainer =
   Platform.OS === "ios" && requireOptionalNativeModule("ScrollEdgeContainer")
-    ? requireNativeView<Props & { ground: ColorValue }>("ScrollEdgeContainer")
+    ? requireNativeView<Props>("ScrollEdgeContainer")
     : View;
 
 /**
@@ -36,14 +35,13 @@ export function ScrollEdgeContainer({
   ...props
 }: Props) {
   return NativeContainer === View ? (
-    <View {...props} style={[style, { backgroundColor: colors.background }]}>
+    <View {...props} style={style}>
       {children}
     </View>
   ) : (
     <NativeContainer
       {...props}
       style={style}
-      ground={colors.background}
       title={title}
       horizontalInset={horizontalInset}
       listShown={listShown}
