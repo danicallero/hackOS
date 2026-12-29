@@ -1,4 +1,4 @@
-import { BRAND_LOGO_COLORS, BRAND_LOGO_LAYOUTS, type BrandSlot } from "@hackos/shared/brand";
+import { BRAND_LOGO_COLORS, BRAND_LOGO_LAYOUTS, type BrandPlace } from "@hackos/shared/brand";
 import type { MessageKey, Translate } from "@/lib/i18n";
 
 const LAYOUTS = {
@@ -16,6 +16,12 @@ const COLORS = {
 } as const satisfies Record<(typeof BRAND_LOGO_COLORS)[number], MessageKey>;
 
 const NAMES: Record<string, MessageKey> = {
+  "fonts.title": "brandFontTitle",
+  "fonts.textRegular": "brandFontTextRegular",
+  "fonts.textSemibold": "brandFontTextSemibold",
+  "fonts.textBold": "brandFontTextBold",
+  "fonts.textExtrabold": "brandFontTextExtrabold",
+  "fonts.textBlack": "brandFontTextBlack",
   "characters.emilia": "brandEmilia",
   "characters.emiliaKick": "brandEmiliaKick",
   "characters.emiliaWave": "brandEmiliaWave",
@@ -44,7 +50,7 @@ const NUMBERED: Record<string, MessageKey> = {
 };
 
 /** What a person calls a slot. */
-export function brandSlotName({ key, group, name }: BrandSlot, t: Translate): string {
+export function brandSlotName({ key, group, name }: BrandPlace, t: Translate): string {
   if (group === "logos") {
     const layout = BRAND_LOGO_LAYOUTS.find((candidate) => name.startsWith(`${candidate}-`));
     const color = BRAND_LOGO_COLORS.find((candidate) => name.endsWith(`-${candidate}`));

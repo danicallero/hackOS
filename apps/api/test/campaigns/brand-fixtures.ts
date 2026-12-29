@@ -46,5 +46,16 @@ export async function fillBrand(edition = "default"): Promise<void> {
   );
 }
 
+/** Gives the edition a stand-in typeface, which nobody opens here. */
+export async function fillFont(slot: string, edition = "default"): Promise<void> {
+  const bytes = standInDrawing(slot);
+  await putObject(keyOf(edition, slot), bytes, "font/ttf");
+  await pool.query(
+    `INSERT INTO edition_brand_files (event_key, slot, mime_type, size_bytes, sha256, storage_key)
+     VALUES ($1, $2, 'font/ttf', 100, $3, $4)`,
+    [edition, slot, createHash("sha256").update(bytes).digest("hex"), keyOf(edition, slot)],
+  );
+}
+
 export const emptySlot = (slot: string) =>
   pool.query("DELETE FROM edition_brand_files WHERE slot = $1", [slot]);

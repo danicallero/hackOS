@@ -901,14 +901,14 @@ Table edition_brand_colors {
 Table edition_brand_files {
   created_at "timestamp with time zone" [not null, default: `now()`]
   event_key text [not null, default: `current_edition()`]
-  height "double precision" [not null]
+  height "double precision"
   mime_type text [not null]
   sha256 text [not null]
   size_bytes integer [not null]
   slot text [not null]
   storage_key text [unique, not null]
   updated_at "timestamp with time zone" [not null, default: `now()`]
-  width "double precision" [not null]
+  width "double precision"
 
   indexes {
   (event_key, slot) [pk]

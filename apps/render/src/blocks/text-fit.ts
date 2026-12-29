@@ -46,24 +46,53 @@ const ADVANCES = {
 } as const;
 
 export type MeasuredFont = keyof typeof ADVANCES;
-
-const widths = Object.fromEntries(
-  Object.entries(ADVANCES).map(([font, list]) => [font, list.split(" ").map(Number)]),
-) as Record<MeasuredFont, number[]>;
+/** The width of a character in ems, or null when the font lists none for it. */
+export type Advances = (char: string) => number | null;
+export type FontAdvances = Record<MeasuredFont, Advances>;
 
 const FIRST = 32;
 
-function charWidth(font: MeasuredFont, char: string): number {
-  const mirrored = { "¡": "!", "¿": "o" }[char] ?? char;
-  // An unknown character counts as a full em, wider than nearly every letter.
-  return (widths[font][(mirrored.codePointAt(0) ?? 0) - FIRST] ?? 1000) / 1000;
+function listed(widths: readonly number[]): Advances {
+  return (char) => {
+    const mirrored = { "¡": "!", "¿": "o" }[char] ?? char;
+    const width = widths[(mirrored.codePointAt(0) ?? 0) - FIRST];
+    return width === undefined ? null : width / 1000;
+  };
 }
 
-/** The text's width as a multiple of the font size. Accents add nothing to their letter. */
+const HACKOS_ADVANCES = Object.fromEntries(
+  Object.entries(ADVANCES).map(([font, list]) => [font, listed(list.split(" ").map(Number))]),
+) as FontAdvances;
+
+let advances = HACKOS_ADVANCES;
+
+/** #2138: measures with the edition's fonts what `compose` writes, which must not be async. */
+export function measuredWith<T>(own: Partial<FontAdvances>, compose: () => T): T {
+  advances = { ...HACKOS_ADVANCES, ...own };
+  try {
+    return compose();
+  } finally {
+    advances = HACKOS_ADVANCES;
+  }
+}
+
+/**
+ * The text's width as a multiple of the font size. In Arvo and Inter an accent adds nothing to its
+ * letter; in an edition's font it can, as in the í of Arial, so each character has its own width.
+ */
 export function textWidth(font: MeasuredFont, text: string, letterSpacing = 0): number {
+  const advance = advances[font];
   let width = 0;
-  for (const char of text.normalize("NFKD").replace(/\p{M}/gu, "")) {
-    width += charWidth(font, char) + letterSpacing;
+  for (const char of text.normalize("NFC")) {
+    const drawn = advance(char);
+    if (drawn !== null) {
+      width += drawn + letterSpacing;
+      continue;
+    }
+    for (const part of char.normalize("NFKD").replace(/\p{M}/gu, "")) {
+      // An unknown character counts as a full em, wider than nearly every letter.
+      width += (advance(part) ?? 1) + letterSpacing;
+    }
   }
   return width;
 }

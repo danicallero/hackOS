@@ -1,4 +1,4 @@
-import { BRAND_FILE_MAX_MB, BRAND_SLOTS, type BrandSlot, brandSlot } from "@hackos/shared/brand";
+import { BRAND_FILE_MAX_MB, BRAND_PLACES, type BrandPlace, brandPlace } from "@hackos/shared/brand";
 import { brandColorChangesSchema } from "@hackos/shared/brand-colors";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
@@ -18,8 +18,8 @@ const canWrite = {
   preHandler: [requireCapability(CAPABILITIES.BRAND_MANAGE), idempotencyGuard],
 };
 
-const slotParams = z.object({ slot: z.enum(BRAND_SLOTS.map(({ key }) => key)) });
-const slotOf = ({ slot }: z.infer<typeof slotParams>) => brandSlot(slot) as BrandSlot;
+const slotParams = z.object({ slot: z.enum(BRAND_PLACES.map(({ key }) => key)) });
+const slotOf = ({ slot }: z.infer<typeof slotParams>) => brandPlace(slot) as BrandPlace;
 
 /** #2138 */
 export function registerBrandModule(app: FastifyInstance): void {
@@ -59,7 +59,7 @@ export function registerBrandModule(app: FastifyInstance): void {
       schema: {
         summary: "List an edition's brand files",
         description:
-          "The logos, characters, illustrations and partner logos the viewed edition has, with their type, size, measures and SHA-256. A slot of the catalogue without a file is left out. Requires brand:manage (#2138).",
+          "The typefaces, logos, characters, illustrations and partner logos the viewed edition has, with their type, size, measures (null for a typeface) and SHA-256. A slot of the catalogue without a file is left out. Requires brand:manage (#2138).",
       },
     },
     async () => listBrandFiles(),
@@ -88,7 +88,7 @@ export function registerBrandModule(app: FastifyInstance): void {
       schema: {
         params: slotParams,
         summary: "Upload or replace a brand file",
-        description: `Multipart upload of one \`file\`, a PNG or an SVG up to ${BRAND_FILE_MAX_MB} MB; its type comes from its bytes. It must have the proportions of the slot (400 \`brand_file_proportions\`), and a PNG also its size (400 \`brand_file_too_small\`), both with \`details.width\` and \`details.height\`. A PNG is stored without metadata and an SVG without scripts or links; one that loads something from outside it, or whose styles could, is refused (400 \`brand_file_reaches_out\`). Pieces made from now on use it; the ones already made do not change. Uploading the same file again changes nothing. A closed edition answers 409. Audited (H53). Requires brand:manage (#2138).`,
+        description: `Multipart upload of one \`file\` up to ${BRAND_FILE_MAX_MB} MB; its type comes from its bytes. A \`fonts.\` slot takes a TTF or an OTF of one weight (400 \`brand_font_unsupported\`) with the characters of Spanish, Galician and English (400 \`brand_font_incomplete\` with \`details.characters\`). The others take a PNG or an SVG. It must have the proportions of the slot (400 \`brand_file_proportions\`), and a PNG also its size (400 \`brand_file_too_small\`), both with \`details.width\` and \`details.height\`. A PNG is stored without metadata and an SVG without scripts or links; one that loads something from outside it, or whose styles could, is refused (400 \`brand_file_reaches_out\`). Pieces made from now on use it; the ones already made do not change. Uploading the same file again changes nothing. A closed edition answers 409. Audited (H53). Requires brand:manage (#2138).`,
       },
     },
     async (req) => putBrandFile(req, req.userId as number, slotOf(req.params)),

@@ -1,6 +1,6 @@
 "use client";
 
-import type { BrandSlot } from "@hackos/shared/brand";
+import type { BrandPlace } from "@hackos/shared/brand";
 import { useEffect, useRef } from "react";
 import { useTransfers } from "@/hooks/use-transfers";
 import { brandFileRefusal, brandFilesApi } from "@/lib/brand-files";
@@ -8,7 +8,7 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 export interface BrandUpload {
-  slot: BrandSlot;
+  slot: BrandPlace;
   file: File;
 }
 
@@ -32,7 +32,7 @@ export function useBrandUploads(onChanged: () => void) {
           name: file.name,
           size: file.size,
           run: async (signal, onProgress) => {
-            const refusal = brandFileRefusal(file);
+            const refusal = brandFileRefusal(slot, file);
             if (refusal) throw refusal;
             try {
               await brandFilesApi.save(slot.key, file, { signal, onProgress });

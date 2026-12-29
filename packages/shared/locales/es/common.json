@@ -185,6 +185,8 @@
   "apiError_queue_capacity_shared": "Esta cola la comparten varios retos: la capacidad de su sala de espera se cambia en la cola.",
   "apiError_room_without_queue": "Esta sala no atiende ninguna cola. Asígnale una primero.",
   "apiError_file_too_large": "El archivo supera el límite de {maxMb} MB.",
+  "apiError_brand_font_unsupported": "Esta tipografía no se puede usar. Sube un TTF u OTF para cada grosor, no una variable.",
+  "apiError_brand_font_incomplete": "A esta tipografía le faltan caracteres: {characters}",
   "apiError_brand_colors_unreadable": "Los textos no se leerían bien con estos colores.",
   "apiError_brand_dark_too_light": "El color oscuro tiene que ser más oscuro que el claro, el cielo y el de avisos.",
   "apiError_brand_file_not_found": "La edición no tiene este archivo.",

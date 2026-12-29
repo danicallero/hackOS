@@ -54,6 +54,7 @@ const madeFile = z.object({
   template: z.object({ id: z.string(), version: z.number().int() }),
   brand: z.string(),
   colors: brandColorsSchema.default({}),
+  fonts: z.record(z.string(), z.string()).default({}),
   assets: z.array(z.object({ source: z.string(), sha256: z.string() })),
   engine: z.object({ name: z.string(), version: z.string() }),
   durationSeconds: z.number().positive().nullable(),

@@ -59,7 +59,7 @@ COPY --from=build /app /app
 # dist/migrate.js can resolve ../db/migrations at runtime (H10, H53).
 COPY --from=build /repo/apps/api/db/migrations /app/db/migrations
 COPY --from=build /repo/apps/api/db/planned-stops /app/db/planned-stops
-RUN test -f /app/db/migrations/0001_hackos_baseline.sql
+RUN test -f /app/db/migrations/0001_hackos_baseline.sql && test -f /app/dist/font-process.js
 WORKDIR /app
 
 COPY --from=memory-build /memory-launch /usr/local/bin/memory-launch

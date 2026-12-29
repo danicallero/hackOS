@@ -17,12 +17,14 @@ import {
   campaignImageProblems,
   campaignRevealedFacts,
 } from "@hackos/shared/campaign-templates";
+import { measuredWith } from "./blocks/text-fit.js";
 import {
   type BrandAsset,
   type BrandLibrary,
   type BrandRoots,
   BrandStage,
 } from "./brand/library.js";
+import { type OwnFonts, readOwnFonts } from "./brand/own-fonts.js";
 import { shadesCss } from "./brand/shades.js";
 import { type EngineJob, EngineStoppedError, type RenderEngine } from "./engine.js";
 import { inputImage } from "./input-image.js";
@@ -102,6 +104,8 @@ export interface ComposedPiece {
   html: string;
   /** The files the HTML links. */
   stage: BrandStage;
+  /** The SHA-256 of each font of the edition, by its slot. */
+  fonts: OwnFonts["hashes"];
 }
 
 /** Checks a request and writes its HTML: what a render plays and the lab shows. */
@@ -131,15 +135,22 @@ export async function composePiece(
 
   const format = campaignOutputFormat(CAMPAIGN_FORMATS[request.format], request.output);
   const stage = new BrandStage(brand, brandRoots, colors);
-  const composed = template.compose({
-    formatId: request.format,
-    format,
-    locale: request.locale,
-    fields: withoutBlanks(request.fields),
-    images,
-    brand: stage,
-  });
-  const html = composed.replace("<style>", () => `<style>\n      ${shadesCss(colors)}`);
+  const fonts = await readOwnFonts(brandRoots.files);
+  const composed = measuredWith(fonts.advances, () =>
+    template.compose({
+      formatId: request.format,
+      format,
+      locale: request.locale,
+      fields: withoutBlanks(request.fields),
+      images,
+      brand: stage,
+    }),
+  );
+  // The measures leave kerning out, and in some fonts it widens a text. The `font` shorthand turns
+  // it on again, so an inherited value is not enough.
+  const kerning =
+    Object.keys(fonts.hashes).length > 0 ? " * { font-kerning: none !important; }" : "";
+  const html = composed.replace("<style>", () => `<style>\n      ${shadesCss(colors)}${kerning}`);
   const missing = stage.missingSlots();
   if (missing.length > 0) {
     throw new RenderRequestError(`The brand has no file for ${missing.join(", ")}`, {
@@ -147,7 +158,7 @@ export async function composePiece(
     });
   }
   stage.checkFiles();
-  return { request, template, html, stage };
+  return { request, template, html, stage, fonts: fonts.hashes };
 }
 
 /** Throws whatever is wrong with the request, without writing or starting anything. */
@@ -155,7 +166,7 @@ export async function prepareRender(
   input: unknown,
   { engine, outPath, timeoutMs, ...options }: RenderOptions,
 ): Promise<PreparedRender> {
-  const { request, template, html, stage } = await composePiece(input, options);
+  const { request, template, html, stage, fonts } = await composePiece(input, options);
   const target = resolve(outPath);
   if (extname(target) !== `.${request.output}`) {
     throw new RenderRequestError(`The output path must end in .${request.output}`);
@@ -198,6 +209,7 @@ export async function prepareRender(
         template: identity,
         brand: options.brand.id,
         colors: options.colors ?? {},
+        fonts,
         assets,
         engine: { name: engine.name, version: engine.version },
         width: format.width,

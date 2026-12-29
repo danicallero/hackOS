@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { emptySlot, fillBrand, standInDrawing } from "./brand-fixtures.js";
+import { emptySlot, fillBrand, fillFont, standInDrawing } from "./brand-fixtures.js";
 import { campaignFiles, mp4 } from "./files.js";
 import { auditRows, reason, whileCampaignIsLocked } from "./fixtures.js";
 import {
@@ -164,6 +164,27 @@ describe("asking for renders (H53, #1420)", () => {
     await work();
     const [same] = await asked(headers, piece);
     expect(same?.id).toBe(again?.id);
+  });
+
+  it("makes a file again once the edition changes its typefaces, and sends them (#2138)", async () => {
+    const { headers, piece, renderId } = await producerWithRender();
+    await work();
+    await fillFont("fonts.title");
+    server().next((res, job) => {
+      const fonts = {
+        "fonts.title": sha256(Buffer.from(job.brand["fonts.title"] ?? "", "base64")),
+      };
+      res.write(line({ type: "rendered", result: resultOf(job, { fonts }) }));
+      res.end(FILE);
+    });
+    const [again] = await asked(headers, piece);
+    expect(again?.id).not.toBe(renderId);
+    await work();
+    const [same] = await asked(headers, piece);
+    expect(same?.id).toBe(again?.id);
+    await emptySlot("fonts.title");
+    const [last] = await asked(headers, piece);
+    expect(last?.id).not.toBe(again?.id);
   });
 
   it("queues nothing when the brand lacks a file of any format it is asked in (#2138)", async () => {

@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { brandPlace } from "@hackos/shared/brand";
 import type { BrandColors } from "@hackos/shared/brand-colors";
 import {
   type CampaignRenderJob,
@@ -39,7 +40,16 @@ export async function storeJob(body: Buffer, dir: string): Promise<StoredJob> {
   return { request, images: paths, brand: await storeBrand(brand, dir), colors };
 }
 
-/** The API took each one as a PNG or an SVG, and cleaned it, when it was uploaded. */
+const OPEN_TYPE = "OTTO";
+
+/** The API checked what each one is, and cleaned the drawings, when it was uploaded. */
+function extensionOf(slot: string, bytes: Buffer): string {
+  if (brandPlace(slot)?.group === "fonts") {
+    return bytes.toString("latin1", 0, OPEN_TYPE.length) === OPEN_TYPE ? "otf" : "ttf";
+  }
+  return imageHeader(bytes)?.type === "png" ? "png" : "svg";
+}
+
 async function storeBrand(
   brand: CampaignRenderJob["brand"],
   dir: string,
@@ -47,8 +57,7 @@ async function storeBrand(
   const paths: Record<string, string> = {};
   for (const [slot, base64] of Object.entries(brand)) {
     const bytes = Buffer.from(base64, "base64");
-    const type = imageHeader(bytes)?.type === "png" ? "png" : "svg";
-    paths[slot] = join(dir, `brand-${slot}.${type}`);
+    paths[slot] = join(dir, `brand-${slot}.${extensionOf(slot, bytes)}`);
     await writeFile(paths[slot], bytes);
   }
   return paths;

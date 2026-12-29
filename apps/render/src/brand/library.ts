@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
-import { brandSlot } from "@hackos/shared/brand";
+import { brandPlace } from "@hackos/shared/brand";
 import {
   BRAND_COLOR_DEFAULTS,
   type BrandColor,
   type BrandColors,
 } from "@hackos/shared/brand-colors";
 import { packageRequire } from "../package-require.js";
+import { ownFontSlot } from "./own-fonts.js";
 
 /**
  * Where a brand file comes from. HackUDC/GPUL art is not AGPL (BRANDING.md), so only what
@@ -33,6 +34,12 @@ export interface BrandAsset {
 
 export interface BrandFont {
   family: string;
+  /**
+   * Of the family's own files, in ems. The font an edition uploads takes them, so its letters
+   * stand where the layouts expect them whatever its own are.
+   */
+  ascent: number;
+  descent: number;
   files: readonly { weight: number; source: AssetSource }[];
 }
 
@@ -96,11 +103,13 @@ export function findWorkspaceRoot(start: string): string {
   return dir;
 }
 
+const percent = (ems: number) => `${Math.round(ems * 10_000) / 100}%`;
+
 function fileNameOf(source: AssetSource, path: string | null): string {
   if (source.from === "input") return `${source.name}.${source.type}`;
   // By its slot: the name of what the edition uploaded can be anything.
   if (source.from === "brand") {
-    return `${brandSlot(source.slot)?.fileName ?? source.slot}${extname(path ?? "")}`;
+    return `${brandPlace(source.slot)?.fileName ?? source.slot}${extname(path ?? "")}`;
   }
   return basename(path ?? "");
 }
@@ -136,14 +145,26 @@ export class BrandStage {
 
   fontFaces(names: readonly (keyof BrandLibrary["fonts"])[] = ["display", "text"]): string {
     return names
-      .map((name) => this.library.fonts[name])
-      .flatMap(({ family, files }) =>
-        files.map(
-          ({ weight, source }) =>
-            `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url("${this.add(source)}"); }`,
-        ),
-      )
+      .flatMap((name) => {
+        const { family, files, ascent, descent } = this.library.fonts[name];
+        return files.map(({ weight, source }) => {
+          const slot = this.ownFont(name, weight);
+          const src = this.add(slot ? { from: "brand", slot } : source);
+          const lines = `ascent-override: ${percent(ascent)}; descent-override: ${percent(descent)}; line-gap-override: 0%;`;
+          return `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url("${src}");${slot ? ` ${lines}` : ""} }`;
+        });
+      })
       .join("\n");
+  }
+
+  /** What people know a font of the piece by: its family, or the name of the edition's file. */
+  fontName(name: keyof BrandLibrary["fonts"], weight: number): string {
+    const slot = this.ownFont(name, weight);
+    return (slot && brandPlace(slot)?.fileName) || this.library.fonts[name].family;
+  }
+
+  private ownFont(name: keyof BrandLibrary["fonts"], weight: number): string | null {
+    return ownFontSlot(this.roots.files, name === "display" ? "title" : "text", weight);
   }
 
   /** What the composition uses so far, in the order it asked for it. */
