@@ -13,6 +13,7 @@ import {
   createRole,
   createUser,
   createUserWithCapabilities,
+  futureWinterStart,
   useTestApp,
 } from "../helpers.js";
 
@@ -150,7 +151,7 @@ describe("scheduled event-access reminder (H45,H52)", () => {
   ])("renders %s locally with official badges and a permanent ticket QR", async (language) => {
     const userId = await createUser({ name: "Ada" });
     await assignRole(userId, await createRole([], { eventAccess: true }));
-    await pool.query("UPDATE editions SET starts_at = '2027-02-19T17:00:00Z' WHERE is_current");
+    await pool.query("UPDATE editions SET starts_at = $1 WHERE is_current", [futureWinterStart()]);
     const mail = await withTransaction((db) =>
       prepareEventReminder(db, userId, language, { template: "event.reminder" }),
     );

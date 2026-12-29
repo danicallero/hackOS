@@ -233,13 +233,14 @@ describe("SMTP via Mailpit (default dev provider)", () => {
 
 describe("event reminder email (H28,H45,H52)", () => {
   it("delivers an embedded ticket image and the official Wallet artwork through SMTP", async () => {
-    const { assignRole, createRole } = await import("../helpers.js");
+    const { assignRole, createRole, futureWinterStart } = await import("../helpers.js");
     const recipient = mailpitRecipient();
     const userId = await createUser({ email: recipient, name: "Ada" });
     await setUserLanguage(userId, "es");
     await assignRole(userId, await createRole([], { eventAccess: true }));
     await pool.query(
-      "UPDATE editions SET name = 'HackUDC 2027', timezone = 'Europe/Madrid', starts_at = '2027-02-19T17:00:00Z', name_is_placeholder = false WHERE is_current",
+      "UPDATE editions SET name = 'HackUDC 2027', timezone = 'Europe/Madrid', starts_at = $1, name_is_placeholder = false WHERE is_current",
+      [futureWinterStart()],
     );
     const id = await enqueueOutbox(
       userId,
