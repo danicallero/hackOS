@@ -825,10 +825,14 @@ export const canGiveDiscordRole = (
 export interface DiscordAccountStatus {
   /** False while the edition gives no roles. */
   isAvailable: boolean;
+  /** Whether they can link an account, also while the edition gives no roles. */
+  canLink: boolean;
   /** Null while they have not linked one. */
   username: string | null;
   /** The command that they used a moment ago and that waits for them to link it. */
   asked: "role" | "queue" | null;
+  /** Opens their profile in Discord. Null while they have not linked one. */
+  profileUrl: string | null;
   /** The event's server, in the channel where they used the command if it was a moment ago. */
   serverUrl: string | null;
   roles: {

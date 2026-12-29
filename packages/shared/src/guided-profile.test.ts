@@ -39,6 +39,7 @@ describe("guided profile (H55)", () => {
       showPhoto: false,
       showProject: false,
       showGithub: false,
+      showDiscord: true,
       shareCv: null,
       headline: " Backend ",
       bio: "",

@@ -41,7 +41,7 @@ const listOf = (canLink: boolean): object[] => [
 
 /**
  * Discord calls that address before it accepts it, so an unreachable hackOS is found out here:
- * false then. `canLink`: a queue belongs to somebody, and accounts are linked while roles are given.
+ * false then. `canLink`: a queue belongs to somebody, and the page of the link is only open while roles are given.
  */
 export async function putCommands(
   api: DiscordApi,

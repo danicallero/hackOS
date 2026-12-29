@@ -4,9 +4,9 @@ import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { openGithubLink } from "@/lib/account-link";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { openGithubLink } from "@/lib/github-link";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 

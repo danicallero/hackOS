@@ -48,7 +48,7 @@ Spanish. It has no Galician.
 
 - **What the channel sees** is what anybody can see without an account. An activity for some roles only is not in
   `/schedule`, whoever asks (H59).
-- **`/queue` needs a linked account**, and accounts are linked while the edition gives roles. Without one the answer has
+- **`/queue` needs a linked account**, and the page that links it from Discord is only open while the edition gives roles. Without one the answer has
   the same link as `/role`, and it changes by itself when they link it in the next 15 minutes.
 - **The language** is the one of the person's Discord, and the times are the ones of the event.
 
@@ -90,7 +90,14 @@ another Discord account. Signing in to Discord (OAuth2, scope `identify`) is the
 the same for everybody. The `state` belongs to the person who started, and lasts 15 minutes. The token of Discord is
 used once and is not stored.
 
-A Discord account goes with one person and the other way round. To change it, they unlink it in their profile. The last person who signs in to it keeps it, so
+**Linking it for the public profile.** The account can also be linked from the editor of the
+[public profile](../public-profile.md), on the web and in the app, and also while the edition gives no roles: only the
+bot and `DISCORD_CLIENT_SECRET` are needed. Discord always returns to `/discord-role`, and the `state` says where that
+page goes on to. When the mobile app started it, `apps/web/src/proxy.ts` passes the answer to
+`hackos://discord-callback` untouched and the app finishes under its own session.
+
+A Discord account goes with one person and the other way round. To change it, they unlink it in their profile. The last
+person who signs in to it keeps it, so
 nobody is left out because they once used the wrong account of hackOS.
 
 ### Keeping it up to date

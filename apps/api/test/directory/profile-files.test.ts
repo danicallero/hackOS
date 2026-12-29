@@ -198,6 +198,38 @@ describe("bio and social links (#935)", () => {
     expect((await get(`/api/directory/${me}`, reader)).json().socials).toEqual([]);
   });
 
+  it("shows the linked Discord account only when its owner chooses to, and opens it there", async () => {
+    const me = await person();
+    await putProfile(me, { ...VISIBLE, socials: [] });
+    await savedByReader(me);
+    const shown = async () => (await get(`/api/directory/${me}`, reader)).json().socials;
+    const discord = {
+      ...{ kind: "discord", name: "@ana", url: "https://discord.com/users/100000000000000001" },
+    };
+    const typed = await putProfile(me, {
+      ...VISIBLE,
+      socials: [{ kind: "discord", url: discord.url }],
+    });
+    expect(typed.json()).toMatchObject({ showDiscord: false, socials: [] });
+    await pool.query(
+      `INSERT INTO discord_accounts (user_id, discord_user_id, username)
+       VALUES ($1, '100000000000000001', 'ana')`,
+      [me],
+    );
+    expect(await shown()).toEqual([]);
+
+    const chosen = await putProfile(me, { ...VISIBLE, showDiscord: true });
+    expect(chosen.json()).toMatchObject({ showDiscord: true, preview: { socials: [discord] } });
+    expect(await shown()).toEqual([discord]);
+    expect((await putProfile(me, VISIBLE)).json().showDiscord).toBe(true);
+
+    await putProfile(me, { ...VISIBLE, showDiscord: false });
+    expect(await shown()).toEqual([]);
+    await putProfile(me, { ...VISIBLE, showDiscord: true });
+    await pool.query(`DELETE FROM discord_accounts WHERE user_id = $1`, [me]);
+    expect(await shown()).toEqual([]);
+  });
+
   it("keeps omitted fields and clears explicit nulls", async () => {
     const me = await person();
     await putProfile(me, {
@@ -269,6 +301,7 @@ describe("bio and social links (#935)", () => {
       ...VISIBLE,
       bio: "Rude",
       socials: [{ kind: "x", url: "https://x.com/ana" }],
+      showDiscord: true,
       shareCv: true,
     });
     const staff = await createUserWithCapabilities([CAPABILITIES.USERS_WRITE]);
@@ -280,10 +313,10 @@ describe("bio and social links (#935)", () => {
     });
     expect(res.statusCode).toBe(204);
     const { rows } = await pool.query(
-      `SELECT bio, socials, share_cv FROM user_public_profiles WHERE user_id = $1`,
+      `SELECT bio, socials, show_discord, share_cv FROM user_public_profiles WHERE user_id = $1`,
       [me],
     );
-    expect(rows[0]).toEqual({ bio: null, socials: [], share_cv: false });
+    expect(rows[0]).toEqual({ bio: null, socials: [], show_discord: false, share_cv: false });
   });
 });
 
@@ -850,17 +883,24 @@ describe("user-management moderation (#935)", () => {
     const owned = { ...VISIBLE, showProject: false, showGithub: false };
     await putProfile(me, owned);
 
-    for (const field of ["showSurname", "showPhoto", "showProject", "showGithub", "shareCv"]) {
+    for (const field of [
+      "showSurname",
+      "showPhoto",
+      "showProject",
+      "showGithub",
+      "showDiscord",
+      "shareCv",
+    ]) {
       const res = await staffPut(staff, me, { ...owned, [field]: true });
       expect(res.statusCode).toBe(409);
       expect(res.json().error.code).toBe("profile_consent_required");
     }
     const { rows } = await pool.query(
-      `SELECT show_surname, show_photo, show_project, show_github, share_cv
+      `SELECT show_surname, show_photo, show_project, show_github, show_discord, share_cv
          FROM user_public_profiles WHERE user_id = $1`,
       [me],
     );
-    expect(Object.values(rows[0])).toEqual([false, false, false, false, false]);
+    expect(Object.values(rows[0])).toEqual([false, false, false, false, false, false]);
 
     await putProfile(me, { ...owned, showSurname: true, shareCv: true });
     const off = await staffPut(staff, me, { ...owned, shareCv: false });

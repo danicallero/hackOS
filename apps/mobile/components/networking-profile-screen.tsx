@@ -49,8 +49,8 @@ import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { showFailure } from "@/lib/show-failure";
 import { toError } from "@/lib/to-error";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
-import { useGithubLink } from "@/lib/use-github-link";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
+import { useLinkedAccounts } from "@/lib/use-linked-accounts";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { CHEVRON_SIZE, colors, pressed, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
@@ -101,14 +101,6 @@ export default function NetworkingProfileScreen() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const cv = useCvViewer();
   const [loadError, setLoadError] = useState<Error | null>(null);
-  const github = useGithubLink();
-  const focused = useIsFocused();
-  const tutorial = useFirstVisitTutorial({
-    name: "profile-visibility",
-    userId: me?.id,
-    ready: draft !== null,
-    interrupted: !focused || explaining || previewing || cvBusy !== null || github.linking,
-  });
   const profileRef = useRef<NetworkingProfile | null>(null);
   // One key per pending change set, so a retried save replays instead of re-applying.
   const idempotencyKey = useRef<string | null>(null);
@@ -125,6 +117,18 @@ export default function NetworkingProfileScreen() {
     latest.current = { ...latest.current, ...patch };
     setDraft(latest.current);
   }, []);
+
+  const linked = useLinkedAccounts({
+    onDiscordLinked: () => patchDraft({ showDiscord: false }),
+  });
+
+  const focused = useIsFocused();
+  const tutorial = useFirstVisitTutorial({
+    name: "profile-visibility",
+    userId: me?.id,
+    ready: draft !== null,
+    interrupted: !focused || explaining || previewing || cvBusy !== null || linked.linking,
+  });
 
   const markUnsaved = useCallback((value: boolean) => {
     unsavedRef.current = value;
@@ -431,22 +435,14 @@ export default function NetworkingProfileScreen() {
         edit={{
           linksEditor: (
             <View style={{ gap: 12 }}>
-              {github.error ? (
-                <RequestFeedback error={github.error} onRetry={github.retry} />
+              {linked.error ? (
+                <RequestFeedback error={linked.error} onRetry={linked.retry} />
               ) : null}
               <SocialLinksEditor
                 links={form.socials}
-                github={
-                  github.account
-                    ? {
-                        ...github.account,
-                        shown: form.showGithub,
-                        onShown: (showGithub) => update({ showGithub }),
-                        onLink: (selectAccount) => void github.link(selectAccount),
-                        linking: github.linking,
-                      }
-                    : undefined
-                }
+                accounts={linked.accounts}
+                shown={form}
+                onShown={update}
                 invalid={invalidLinks}
                 onChange={(socials) => update({ socials })}
               />

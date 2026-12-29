@@ -9,8 +9,9 @@ registerSignOutListener(() => {
   openedSomewhere = false;
 });
 
-/** System links that name no screen: the bare app, the dev client and the GitHub link return. */
-const NOT_A_DESTINATION = /^(?:$|expo-development-client(?:\/|$)|github-callback(?:\/|$))/i;
+/** System links that name no screen: the bare app, the dev client and the return of a linked account. */
+const NOT_A_DESTINATION =
+  /^(?:$|expo-development-client(?:\/|$)|(?:github|discord)-callback(?:\/|$))/i;
 
 export function isDestinationLink(link: string): boolean {
   const [address = ""] = link.trim().split(/[?#]/, 1);
