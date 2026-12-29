@@ -90,18 +90,15 @@ function DesignSystemViews() {
         className="relative min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:-ml-1 lg:overflow-y-auto lg:pr-2 lg:pb-16 lg:pl-1"
       >
         <header className="space-y-2">
-          <p className="type-meta">
-            {lead ? (
+          {lead && (
+            <p className="type-meta">
               <Link href={designSystemHref(lead.id)} className="underline underline-offset-4">
                 {entryName(lead, t)}
               </Link>
-            ) : (
-              t("designSystemTitle")
-            )}
-          </p>
+            </p>
+          )}
           <h1 className="type-page-title">{name}</h1>
           {view?.purpose && <p className="text-muted-foreground">{t(view.purpose)}</p>}
-          {entry.anatomy && <p className="type-meta">{t(entry.anatomy)}</p>}
           {anchors.length > 0 && (
             <nav aria-label={t("designSystemOnThisPage")} className="overflow-x-auto xl:hidden">
               <ul className="flex gap-4 pb-1 text-sm whitespace-nowrap">

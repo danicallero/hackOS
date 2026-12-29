@@ -70,7 +70,7 @@ test("every empty-state drawing fits inside its filter regions and the app's box
               y + stroke <= box.y + box.height
             );
           });
-          const name = item.textContent?.trim();
+          const name = item.getAttribute("data-art");
           const inRegions = [...svg.querySelectorAll("filter")]
             .filter((filter) => {
               const left = filter.x.baseVal.value;

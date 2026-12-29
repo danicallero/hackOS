@@ -40,6 +40,20 @@ function gluesUnit(node) {
     ts.isPropertyAssignment(property) && /^(?:--|animation|transition)/.test(property.name.text)
   );
 }
+// Stock phrases of generated text, in es, gl and en (/design-system, Writing, "AI tone").
+const AI_TONE_RE = new RegExp(
+  [
+    "(?<!\\p{L})(?:crucial(?:es|ly)?|pivotal|seamless(?:ly)?|effortless(?:ly)?|cutting-edge|delve)(?!\\p{L})",
+    "(?<!\\p{L})(?:cabe destacar|en el mundo actual|no mundo actual|de vanguardia|de vangarda)(?!\\p{L})",
+    "\\b(?:it's|it is|is) not (?:just|only)\\b[^.]*, (?:it's|it is|but)\\b",
+    "(?<!\\p{L})no es s[oó]lo(?!\\p{L})[^.]*, (?:es|sino)(?!\\p{L})",
+    "(?<!\\p{L})non é só(?!\\p{L})[^.]*, (?:é|senón)(?!\\p{L})",
+    "\u2014",
+  ].join("|"),
+  "iu",
+);
+/** The Writing page quotes what to avoid. */
+const AI_TONE_EXAMPLES = /^dsWriteAi\w+Dont$/;
 const SQL_RE = /\b(?:SELECT|FROM|JOIN|INSERT|UPDATE|DELETE|WHERE|WITH|AND|ON)\b/;
 /** The API reference describes fields such as `enterpriseId` to developers. */
 function isApiReference(file, node) {
@@ -170,6 +184,9 @@ for (const ns of NAMESPACES) {
         failures.push(
           `${ns}/${key}.${locale} says "enterprise"; write company: ${JSON.stringify(text)}`,
         );
+      }
+      if (AI_TONE_RE.test(text) && !AI_TONE_EXAMPLES.test(key)) {
+        failures.push(`${ns}/${key}.${locale} sounds generated: ${JSON.stringify(text)}`);
       }
       if (STORY_ID_RE.test(text)) {
         failures.push(`${ns}/${key}.${locale} leaks a story identifier: ${JSON.stringify(text)}`);

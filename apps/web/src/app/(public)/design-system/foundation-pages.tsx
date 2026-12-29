@@ -12,6 +12,7 @@ import {
 import { EmptyState } from "@/components/common/empty-state";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { Code, DocSection, DoDont } from "./doc-kit";
 import { ICON_SECTIONS } from "./icons-page";
 import { SAMPLE_PEOPLE } from "./samples";
@@ -34,22 +35,22 @@ export { POSTERS, SIZES, TYPES, TypographyPage } from "./typography-page";
 interface ArtGroup {
   id: string;
   title: MessageKey;
-  use: MessageKey;
+  use?: MessageKey;
   kinds: readonly EmptyArtKind[];
 }
 
 export const ART_GROUPS: readonly ArtGroup[] = [
-  { id: "lost", title: "dsArtLostTitle", use: "dsArtLost", kinds: ["lost"] },
+  { id: "lost", title: "dsArtLostTitle", kinds: ["lost"] },
   { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["locked"] },
   {
     id: "not-loaded",
     title: "dsArtWarningTitle",
     use: "dsArtWarning",
-    kinds: ["unplugged", "robotConfused", "rack"],
+    kinds: ["unplugged"],
   },
   { id: "no-connection", title: "dsArtOfflineTitle", use: "dsArtOffline", kinds: ["noSignal"] },
   { id: "whole-app", title: "dsArtWholeTitle", use: "dsArtWhole", kinds: ["key"] },
-  { id: "no-results", title: "dsArtSearchTitle", use: "dsArtSearch", kinds: ["search"] },
+  { id: "no-results", title: "dsArtSearchTitle", kinds: ["search"] },
   {
     id: "nothing-yet",
     title: "dsArtThingsTitle",
@@ -77,13 +78,11 @@ export const ART_GROUPS: readonly ArtGroup[] = [
   {
     id: "outcome",
     title: "dsArtOutcomeTitle",
-    use: "dsArtOutcome",
     kinds: ["party", "gift", "sad", "goodbye", "done", "trophy", "ship", "blocks"],
   },
   {
     id: "queue",
     title: "dsArtQueueTitle",
-    use: "dsArtQueue",
     kinds: [
       "queue",
       "queueWaiting",
@@ -98,7 +97,7 @@ export const ART_GROUPS: readonly ArtGroup[] = [
     id: "guide",
     title: "dsArtGuideTitle",
     use: "dsArtGuide",
-    kinds: ["hello", "incognito", "robot"],
+    kinds: ["hello", "incognito", "robot", "robotConfused", "rack"],
   },
 ];
 
@@ -144,11 +143,22 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
   ],
 };
 
-function ArtSample({ kind, variant }: { kind: EmptyArtKind; variant: number }) {
+/** The drawings a kind takes turns with share its name, so the name is written once. */
+function ArtSample({ kind }: { kind: EmptyArtKind }) {
+  const count = emptyArtVariants(kind);
   return (
-    <li data-art={kind} className="flex flex-col items-center gap-1 text-xs">
-      <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
-      <Code>{kind}</Code>
+    <li className="flex min-w-0 flex-col gap-1 text-center text-xs">
+      <ul className="flex flex-wrap justify-center gap-2">
+        {Array.from({ length: count }, (_, variant) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
+          <li key={variant} data-art={kind}>
+            <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
+          </li>
+        ))}
+      </ul>
+      <p className={cn(count > 1 && "border-t pt-1")}>
+        <Code>{kind}</Code>
+      </p>
     </li>
   );
 }
@@ -194,14 +204,11 @@ export function IllustrationsPage() {
     <div className="space-y-8">
       {ART_GROUPS.map((group) => (
         <DocSection key={group.id} id={group.id} title={group.title}>
-          <p className="max-w-prose text-pretty">{t(group.use)}</p>
-          <ul className="grid grid-cols-2 gap-6 pt-4 sm:grid-cols-3 lg:grid-cols-5">
-            {group.kinds.flatMap((kind) =>
-              Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
-                <ArtSample key={`${kind}-${variant}`} kind={kind} variant={variant} />
-              )),
-            )}
+          {group.use && <p className="max-w-prose text-pretty">{t(group.use)}</p>}
+          <ul className="flex flex-wrap gap-6 pt-4">
+            {group.kinds.map((kind) => (
+              <ArtSample key={kind} kind={kind} />
+            ))}
           </ul>
         </DocSection>
       ))}

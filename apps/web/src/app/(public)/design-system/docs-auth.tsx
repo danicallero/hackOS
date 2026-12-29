@@ -470,7 +470,6 @@ export const AUTH_FIELDS_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleAuthRule",
-      why: "dsRuleAuthRuleWhy",
       do: { text: "dsDocAuthFieldsDo1", demo: <PasswordRuleFirst /> },
       dont: { text: "dsRuleAuthRuleDont", demo: <PasswordRuleFirst late /> },
     },

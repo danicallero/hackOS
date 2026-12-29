@@ -110,6 +110,16 @@ describe("design-system reference", () => {
     expect([...grouped].sort()).toEqual([...EMPTY_ART_KINDS].sort());
   });
 
+  it("names each illustration once, however many drawings it has", async () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    await act(async () => root.render(viewOf("illustrations")?.body));
+    const names = [...host.querySelectorAll("code")].map((name) => name.textContent);
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+    expect(host.querySelectorAll('[data-art="lost"]').length).toBeGreaterThan(1);
+    await act(async () => root.unmount());
+  });
+
   it("keeps no copy that no page shows", () => {
     const src = resolve(process.cwd(), "src");
     const code = readdirSync(src, { recursive: true, encoding: "utf8" })

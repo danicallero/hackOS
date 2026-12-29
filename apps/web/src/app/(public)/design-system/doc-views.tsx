@@ -304,10 +304,7 @@ import { IconsPage } from "./icons-page";
 import { WritingPage } from "./writing-page";
 
 const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
-  principles: "dsFoundationPrinciplesPurpose",
-  writing: "dsFoundationWritingPurpose",
   colour: "dsFoundationColourPurpose",
-  spacing: "dsFoundationSpacingPurpose",
   radius: "dsFoundationRadiusPurpose",
   shadow: "dsFoundationShadowPurpose",
   "z-index": "dsFoundationZIndexPurpose",

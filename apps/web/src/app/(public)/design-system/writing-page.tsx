@@ -16,6 +16,15 @@ const WORDS = [
   ["dsWordEmail", "dsWordEmailUse", "dsWordEmailAvoid"],
 ] as const satisfies readonly (readonly [MessageKey, MessageKey, MessageKey])[];
 
+const AI_PATTERNS = [
+  ["dsWriteAiContrast", "dsWriteAiContrastDont", "dsWriteAiContrastDo"],
+  ["dsWriteAiHype", "dsWriteAiHypeDont", "dsWriteAiHypeDo"],
+  ["dsWriteAiThree", "dsWriteAiThreeDont", "dsWriteAiThreeDo"],
+  ["dsWriteAiPerson", "dsWriteAiPersonDont", "dsWriteAiPersonDo"],
+  ["dsWriteAiPunch", "dsWriteAiPunchDont", "dsWriteAiPunchDo"],
+  ["dsWriteAiQuestion", "dsWriteAiQuestionDont", "dsWriteAiQuestionDo"],
+] as const satisfies readonly (readonly [MessageKey, MessageKey, MessageKey])[];
+
 type WritingRule = readonly [
   id: string,
   title: MessageKey,
@@ -95,24 +104,40 @@ const ELSEWHERE = [
 export const WRITING_SECTIONS: readonly { id: string; title: MessageKey }[] = [
   { id: "words", title: "designSystemWordsTitle" },
   ...RULES.map(([id, title]) => ({ id, title })),
+  { id: "ai-tone", title: "dsWriteAiTitle" },
   { id: "access", title: "designSystemWordsAccessTitle" },
   { id: "elsewhere", title: "dsWriteMoreTitle" },
 ];
+
+type Phrases = readonly [MessageKey, MessageKey, MessageKey];
+
+function PhraseTable({ columns, rows }: { columns: Phrases; rows: readonly Phrases[] }) {
+  const { t } = useLocale();
+  return (
+    <TokenTable columns={columns}>
+      {rows.map(([name, ...cells]) => (
+        <TableRow key={name}>
+          <TableCell className="align-top font-medium whitespace-normal">{t(name)}</TableCell>
+          {cells.map((cell) => (
+            <TableCell key={cell} className="align-top whitespace-normal">
+              {t(cell)}
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </TokenTable>
+  );
+}
 
 export function WritingPage() {
   const { t } = useLocale();
   return (
     <div className="space-y-8">
       <DocSection id="words" title="designSystemWordsTitle">
-        <TokenTable columns={["dsWordsColWord", "dsWordsColUse", "dsWordsColAvoid"]}>
-          {WORDS.map(([word, use, avoid]) => (
-            <TableRow key={word}>
-              <TableCell className="align-top font-medium">{t(word)}</TableCell>
-              <TableCell className="align-top whitespace-normal">{t(use)}</TableCell>
-              <TableCell className="align-top whitespace-normal">{t(avoid)}</TableCell>
-            </TableRow>
-          ))}
-        </TokenTable>
+        <PhraseTable
+          columns={["dsWordsColWord", "dsWordsColUse", "dsWordsColAvoid"]}
+          rows={WORDS}
+        />
       </DocSection>
       {RULES.map(([id, title, rule, right, wrong, why]) => (
         <DocSection key={id} id={id} title={title}>
@@ -121,6 +146,14 @@ export function WritingPage() {
           <DoDont items={[{ do: { text: right }, dont: { text: wrong } }]} />
         </DocSection>
       ))}
+      <DocSection id="ai-tone" title="dsWriteAiTitle">
+        <p className="max-w-prose text-pretty">{t("dsWriteAi")}</p>
+        <PhraseTable
+          columns={["dsWriteAiColPattern", "dsWordsColAvoid", "dsWriteAiColWrite"]}
+          rows={AI_PATTERNS}
+        />
+        <p className="max-w-prose text-pretty">{t("dsWriteAiDocs")}</p>
+      </DocSection>
       <DocSection id="access" title="designSystemWordsAccessTitle">
         <DoDont
           items={[{ do: { text: "dsWordsAccessDo" }, dont: { text: "dsWordsAccessDont" } }]}

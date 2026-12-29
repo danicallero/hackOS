@@ -614,7 +614,6 @@ export const SURFACE_DOC: ComponentDoc = {
     },
     {
       rule: "dsRuleAppCards",
-      why: "dsRuleAppCardsWhy",
       do: { text: "dsRuleAppCardsDo" },
       dont: { text: "dsRuleAppCardsDont" },
     },

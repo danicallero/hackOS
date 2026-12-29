@@ -76,7 +76,6 @@ export function MessagesSpecimen(): ReactNode {
           items={[
             {
               rule: "dsRuleMessageTense",
-              why: "dsRuleMessageTenseWhy",
               do: {
                 text: "dsRuleMessageTenseDo",
                 demo: (
@@ -94,7 +93,6 @@ export function MessagesSpecimen(): ReactNode {
             },
             {
               rule: "dsRuleMessageWayOut",
-              why: "dsRuleMessageWayOutWhy",
               do: {
                 text: "dsRuleMessageWayOutDo",
                 demo: (
