@@ -486,7 +486,7 @@ function LinkQuestion({
   onChange: (change: Partial<NetworkingDraft>) => void;
 }) {
   const linked = useLinkedAccounts({
-    onDiscordLinked: () => onChange({ showDiscord: false }),
+    onDiscordChanged: () => onChange({ showDiscord: false }),
   });
   return (
     <>
