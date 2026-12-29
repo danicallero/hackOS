@@ -138,6 +138,8 @@ const EVENT_DATES = {
   hackingEndsAt: "2027-02-28T08:00:00.000Z",
   projectDraftsOpenAt: null,
   projectSubmissionsCloseAt: null,
+  helpersStartAt: null,
+  helpersEndAt: null,
   projectGalleryOpensAt: null,
   judgingStartsAt: null,
   judgingEndsAt: null,

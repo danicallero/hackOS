@@ -21,6 +21,7 @@ export const ERROR_REASONS = {
   BADGE_OWNER_MISMATCH: "badge_owner_mismatch",
   /** 400: an availability interval starts before the hacking time (H62). */
   AVAILABILITY_BEFORE_WINDOW: "availability_before_window",
+  AVAILABILITY_AFTER_WINDOW: "availability_after_window",
   /** 409: the scanned ticket was revoked. */
   TICKET_REVOKED: "ticket_revoked",
   /** 409: another judge is the scorer of the room (H36). */

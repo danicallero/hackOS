@@ -254,7 +254,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read my helper profile",
         description:
-          "The caller's help desk profile (H61, H62): `eligible` (holds `helpdesk:offer`, or has an accepted or confirmed application whose granted role carries it, so accepted mentors can prepare before event access), `published`, the shared public-profile `bio`, `topics`, stated `availability`, `suggestedInterval` (hacking window, else event window, else null: what clients prefill for a new interval), `challengeIds` and `challenges` (the challenges the helper limited their alerts and inbox to, named; empty means every request) with `challengeOptions` (every visible challenge they may pick), `company` (the company a sponsor representative belongs to, else null) and `ownChallengesOnly` (only requests about that company's challenges, including ones added later; overrides `challengeIds`), and `preview`: exactly what others get from GET /api/helpdesk/helpers/:userId (the card plus `profile`, the public-profile entry honoring the person's switches), even while unpublished; only `profile.cvUrl` is the owner's own route. Answers any signed-in person; non-helpers get `eligible: false` with empty data.",
+          "The caller's help desk profile (H61, H62): `eligible` (holds `helpdesk:offer`, or has an accepted or confirmed application whose granted role carries it, so accepted mentors can prepare before event access), `published`, the shared public-profile `bio`, `topics`, stated `availability`, `suggestedInterval` (when helpers can be there, and what clients prefill for a new interval: the support team dates of the event, each following the hacking window, else the event window, while unset; null without dates), `challengeIds` and `challenges` (the challenges the helper limited their alerts and inbox to, named; empty means every request) with `challengeOptions` (every visible challenge they may pick), `company` (the company a sponsor representative belongs to, else null) and `ownChallengesOnly` (only requests about that company's challenges, including ones added later; overrides `challengeIds`), and `preview`: exactly what others get from GET /api/helpdesk/helpers/:userId (the card plus `profile`, the public-profile entry honoring the person's switches), even while unpublished; only `profile.cvUrl` is the owner's own route. Answers any signed-in person; non-helpers get `eligible: false` with empty data.",
       },
     },
     async (req) => getMyHelperProfile(req.userId as number),
@@ -286,7 +286,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: availabilityBody,
         summary: "Set my help availability",
         description:
-          "Replaces the caller's stated availability (H62) with up to 30 dated intervals, each ending after it starts and lasting at most 24 hours, without overlaps, none starting before `suggestedInterval.startsAt` or ending after midnight following the last hacking day in the event timezone (falling back to the event dates; no window, no limit) (400 `availability_invalid` / `availability_overlap` / `availability_before_window`). Being scheduled never marks the person as present: venue presence comes only from door scans (H24). 403 `helper_not_eligible` for non-helpers. Not audited: it is their own plan (H53).",
+          "Replaces the caller's stated availability (H62) with up to 30 dated intervals, each ending after it starts and lasting at most 24 hours, without overlaps, all inside `suggestedInterval` (null: no limit) (400 `availability_invalid` / `availability_overlap` / `availability_before_window` / `availability_after_window`). Being scheduled never marks the person as present: venue presence comes only from door scans (H24). 403 `helper_not_eligible` for non-helpers. Not audited: it is their own plan (H53).",
       },
     },
     async (req) => {
@@ -370,7 +370,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read the help desk opening hours",
         description:
-          "When the help desk accepts new help requests (H64): `configured` (false when no window exists: always open), `open` (now inside a window, server clock; always true when not configured), `windows` sorted by start, `nextChangeAt` (the next window start when closed, the end of the current continuous opening when open, null when it never changes) and `suggestedInterval` (hacking window, else event window, else null: what clients prefill for a new window). Any signed-in person may read it, before or without event access. Only creating requests is gated by it.",
+          "When the help desk accepts new help requests (H64): `configured` (false when no window exists: always open), `open` (now inside a window, server clock; always true when not configured), `windows` sorted by start, `nextChangeAt` (the next window start when closed, the end of the current continuous opening when open, null when it never changes) and `suggestedInterval` (when helpers can be there, null without dates: what clients prefill for a new window). Any signed-in person may read it, before or without event access. Only creating requests is gated by it.",
       },
     },
     async () => getSchedule(),

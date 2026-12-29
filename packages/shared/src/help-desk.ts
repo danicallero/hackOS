@@ -2,7 +2,6 @@
  * Help desk client model (H61-H67), shared by web and mobile so both read the
  * same API shapes and apply the same pre-submit checks the API enforces.
  */
-import { endOfEventDay } from "@hackos/shared/event-time";
 
 export interface HelpTopic {
   id: number;
@@ -151,11 +150,10 @@ export function validAvailability(intervals: AvailabilityInterval[]): boolean {
 export function availabilityWithin(
   intervals: AvailabilityInterval[],
   window: AvailabilityInterval | null,
-  timeZone: string,
 ): AvailabilityInterval[] {
   if (!window) return intervals;
   const opens = Date.parse(window.startsAt);
-  const closes = Date.parse(endOfEventDay(window.endsAt, timeZone) ?? window.endsAt);
+  const closes = Date.parse(window.endsAt);
   return intervals.flatMap((item) => {
     const start = Math.max(opens, Date.parse(item.startsAt));
     const end = Math.min(closes, Date.parse(item.endsAt));

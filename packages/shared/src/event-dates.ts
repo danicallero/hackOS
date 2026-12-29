@@ -1,4 +1,4 @@
-// Every date of the event's calendar and the order it must keep (H17, H24, H39, H47, H52).
+// Every date of the event's calendar and the order it must keep (H17, H24, H39, H47, H52, H62).
 // The API enforces it and the settings form shows it before saving.
 
 export const EVENT_DATE_FIELDS = [
@@ -7,8 +7,10 @@ export const EVENT_DATE_FIELDS = [
   "presenceAutoEntryAt",
   "hackingStartsAt",
   "projectDraftsOpenAt",
+  "helpersStartAt",
   "hackingEndsAt",
   "projectSubmissionsCloseAt",
+  "helpersEndAt",
   "judgingStartsAt",
   "judgingEndsAt",
   "projectGalleryOpensAt",
@@ -32,15 +34,39 @@ const ORDERED_PAIRS: readonly DateOrderIssue[] = [
   { earlier: "eventStartsAt", later: "eventEndsAt" },
   { earlier: "hackingStartsAt", later: "hackingEndsAt" },
   { earlier: "projectDraftsOpenAt", later: "projectSubmissionsCloseAt" },
+  { earlier: "helpersStartAt", later: "helpersEndAt" },
   { earlier: "judgingStartsAt", later: "judgingEndsAt" },
 ];
 
-/** Project dates left unset follow the hacking window (H17). */
-export function resolveProjectDates(dates: EventDates): EventDates {
+type HelperWindowField =
+  | "helpersStartAt"
+  | "helpersEndAt"
+  | "hackingStartsAt"
+  | "hackingEndsAt"
+  | "eventStartsAt"
+  | "eventEndsAt";
+
+/** H62: an end left unset follows the hacking, or the event while the hacking has no dates. */
+export function resolveHelperWindow<T>(dates: Record<HelperWindowField, T | null>): {
+  startsAt: T | null;
+  endsAt: T | null;
+} {
+  const hacking = dates.hackingStartsAt !== null && dates.hackingEndsAt !== null;
+  return {
+    startsAt: dates.helpersStartAt ?? (hacking ? dates.hackingStartsAt : dates.eventStartsAt),
+    endsAt: dates.helpersEndAt ?? (hacking ? dates.hackingEndsAt : dates.eventEndsAt),
+  };
+}
+
+/** Dates left unset that follow another one (H17, H62). */
+export function resolveFollowingDates(dates: EventDates): EventDates {
+  const helpers = resolveHelperWindow(dates);
   return {
     ...dates,
     projectDraftsOpenAt: dates.projectDraftsOpenAt ?? dates.hackingStartsAt,
     projectSubmissionsCloseAt: dates.projectSubmissionsCloseAt ?? dates.hackingEndsAt,
+    helpersStartAt: helpers.startsAt,
+    helpersEndAt: helpers.endsAt,
   };
 }
 
@@ -49,12 +75,11 @@ export function isDateOrderBroken(earlier: number | null, later: number | null):
 }
 
 export function eventDateOrderIssues(dates: EventDates): DateOrderIssue[] {
-  const resolved = resolveProjectDates(dates);
-  const followsHacking =
-    dates.projectDraftsOpenAt === null && dates.projectSubmissionsCloseAt === null;
+  const resolved = resolveFollowingDates(dates);
   return ORDERED_PAIRS.filter(({ earlier, later }) => {
-    // Both project dates follow hacking, whose own pair already reports it.
-    if (earlier === "projectDraftsOpenAt" && followsHacking) return false;
+    // When both follow another window, the pair of that window already reports it.
+    const follows = earlier === "projectDraftsOpenAt" || earlier === "helpersStartAt";
+    if (follows && dates[earlier] === null && dates[later] === null) return false;
     return isDateOrderBroken(resolved[earlier], resolved[later]);
   });
 }

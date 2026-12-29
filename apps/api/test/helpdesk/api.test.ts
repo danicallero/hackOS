@@ -1319,7 +1319,7 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
     expect(await visible()).toBe(false);
   });
 
-  it("rejects availability starting before the hacking window (H62)", async () => {
+  it("keeps availability inside the hacking window, or the event's without one (H62)", async () => {
     const id = await createUserWithCapabilities(helperCaps);
     await pool.query(
       `UPDATE editions SET starts_at = '2030-01-01T08:00:00Z',
@@ -1333,9 +1333,10 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
     expect(early.statusCode).toBe(400);
     expect(early.json().error.details.code).toBe("availability_before_window");
     expect((await put("2030-01-01T12:00:00Z", "2030-01-01T14:00:00Z")).statusCode).toBe(200);
-    // Madrid: the final hacking day remains available through local midnight.
-    expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:00:00Z")).statusCode).toBe(200);
-    expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:01:00Z")).statusCode).toBe(400);
+    expect((await put("2030-01-02T08:00:00Z", "2030-01-02T12:00:00Z")).statusCode).toBe(200);
+    const late = await put("2030-01-02T08:00:00Z", "2030-01-02T12:01:00Z");
+    expect(late.statusCode).toBe(400);
+    expect(late.json().error.details.code).toBe("availability_after_window");
     await pool.query(
       `UPDATE editions SET hacking_starts_at = NULL, hacking_ends_at = NULL WHERE is_current`,
     );
@@ -1343,6 +1344,27 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
     expect((await put("2030-01-01T08:00:00Z", "2030-01-01T09:00:00Z")).statusCode).toBe(200);
     await pool.query(`UPDATE editions SET starts_at = NULL, ends_at = NULL WHERE is_current`);
     expect((await put("2020-01-01T07:00:00Z", "2020-01-01T09:00:00Z")).statusCode).toBe(200);
+  });
+
+  it("follows the support team's own dates where they are set (H62)", async () => {
+    const id = await createUserWithCapabilities(helperCaps);
+    await pool.query(
+      `UPDATE editions SET hacking_starts_at = '2030-01-01T12:00:00Z',
+              hacking_ends_at = '2030-01-02T12:00:00Z',
+              helpers_start_at = '2030-01-01T09:00:00Z' WHERE is_current`,
+    );
+    const put = (startsAt: string, endsAt: string) =>
+      call("PUT", "/api/me/helper-profile/availability", id, { intervals: [{ startsAt, endsAt }] });
+    expect((await call("GET", "/api/me/helper-profile", id)).json().suggestedInterval).toEqual({
+      startsAt: "2030-01-01T09:00:00.000Z",
+      endsAt: "2030-01-02T12:00:00.000Z",
+    });
+    expect((await put("2030-01-01T09:00:00Z", "2030-01-01T11:00:00Z")).statusCode).toBe(200);
+    await pool.query(
+      "UPDATE editions SET helpers_end_at = '2030-01-01T10:00:00Z' WHERE is_current",
+    );
+    expect((await put("2030-01-01T09:00:00Z", "2030-01-01T11:00:00Z")).statusCode).toBe(400);
+    expect((await put("2030-01-01T09:00:00Z", "2030-01-01T10:00:00Z")).statusCode).toBe(200);
   });
 
   it("suggests the hacking window, else the event window, else null", async () => {

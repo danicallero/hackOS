@@ -59,7 +59,7 @@ section, and shown in the common [profile page](./profiles.md#the-profile-page-h
   whole stretch. A finger anywhere else scrolls the page.
 - Add section puts one in the free hours with most daylight, up to four a day. Two that touch become one.
 - A stretch over midnight shows on both days and is saved as one, of 24 hours at most.
-- Hours before the hacking cannot be chosen. Without event dates or hours the section is not shown.
+- Hours outside the support team dates of the event cannot be chosen. Without event dates or hours the section is not shown.
 - A screen reader hears the day with its hours, and changes each end as an adjustable value.
 
 ## Support team and coverage (H63, H67)

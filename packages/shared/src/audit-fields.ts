@@ -263,6 +263,8 @@ export const AUDIT_FIELDS = {
   showStartCountdown: "bool",
   projectDraftsOpenAt: "date",
   projectSubmissionsCloseAt: "date",
+  helpersStartAt: "date",
+  helpersEndAt: "date",
   projectDraftVisibility: "enum",
   projectGalleryOpensAt: "date",
   projectGalleryAudience: "enum",
