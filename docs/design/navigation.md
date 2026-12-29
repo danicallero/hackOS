@@ -70,6 +70,7 @@ Each part shows only when its API serves the account, and a tab left empty is dr
 | | Judging (`/judging`) | `queue:operate`, `queue:admin`, `judge:panel` or `isSponsorRep` |
 | Event | Schedule (`/schedule`) | Any capability of one of its [views](#object-views) |
 | | Announcements (`/announcements`) | `announcements:manage` |
+| | Campaigns (`/campaigns`) | `campaigns:read` |
 | | Screens (`/tv/control`) | `tv:control` |
 | Control | Reports (`/reports`) | `users:write` or `projects:edit` |
 | | Audit log (`/audit`) | `audit:read` |
@@ -140,7 +141,7 @@ the first section opens on desktop and the index shows on phones (#932).
 
 | Group | Sections |
 | --- | --- |
-| General | `event`, `editions`: `event:manage`. `dates`: `event:manage`, `presence:manage` or `queue:admin`. `venue`: `venue:manage`. `notifications`: `event:manage` (reminders, Live Activities) or `queue:admin` (judging alerts) |
+| General | `event`, `editions`: `event:manage`. `dates`: `event:manage`, `presence:manage` or `queue:admin`. `venue`: `venue:manage`. `notifications`: `event:manage` (reminders, Live Activities) or `queue:admin` (judging alerts). `brand`: `brand:manage`. `discord`: `event:manage` |
 | Participation | `onboarding`: `event:manage` |
 | Access | `invites`: `invites:manage`. `wallet`: `wallet:manage` |
 | Danger zone | `danger`: the admin wildcard |
@@ -209,6 +210,7 @@ The parent is the list the record belongs to. The ones that are not obvious:
 | --- | --- |
 | `/challenge/:id`, `/companies/:id` | `/event`; the landing for an anonymous visitor to a challenge |
 | `/challenges/:id` | `/challenges` for staff, `/sponsor-logistics?tab=challenges` for representatives |
+| `/campaigns/:id/deliveries/:deliveryId`, `/campaigns/:id/pieces/:pieceId` | `/campaigns/:id` |
 | `/enterprises/:id` | `/enterprises`; none on a representative's only company |
 | `/my-project/:id` | `/my-project?view=all` |
 | `/queue/reviews/:entryId` | `/projects` |

@@ -41,6 +41,7 @@ source of truth and wins over every other doc; read the stories for your area
 | Schedule and public content | H47-H49, H59 | `docs/features/schedule.md` |
 | Notifications and email | H50-H52 | `docs/features/notifications.md`, `docs/features/live-activities.md` |
 | Help desk | H61-H67 | `docs/features/help-desk.md` |
+| Campaigns and edition brand | #1420, #2138 | `docs/features/campaigns.md`, `docs/features/brand.md`, `docs/features/campaign-render.md` |
 | Audit, data export, account deletion | H53, H54 | `docs/api/audit-trail.md`, `docs/features/account-deletion.md` |
 
 Add for the surface you touch. Open index docs first, then only the area file

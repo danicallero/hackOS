@@ -531,7 +531,7 @@ jobs:
             node scripts/ci-changes.mjs | tee -a "$GITHUB_OUTPUT"
 
   # Only for what an image build alone can break (scripts/ci-changes.mjs): the suites compile the
-  # source, and build.yml builds both images after the merge. The Dockerfiles run the compilers
+  # source, and build.yml builds the images after the merge. The Dockerfiles run the compilers
   # themselves, so nothing is installed on the runner.
   build:
     name: image build (${{ matrix.image }})

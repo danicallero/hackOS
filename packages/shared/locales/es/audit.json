@@ -22,7 +22,14 @@
       "secondary_email_verification_requested": "{actor} pidió verificar otro correo",
       "secondary_email_verified": "{actor} verificó otro correo",
       "promotional_mail.allowed": "{actor} permitió el correo promocional de {person}",
-      "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}"
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional de {person}",
+      "promotional_mail.address_failed": "El correo promocional de {person} se paró porque su dirección no funciona",
+      "discord_linked": "{actor} vinculó la cuenta de Discord de {person}",
+      "discord_unlinked": "{actor} desvinculó la cuenta de Discord de {person}",
+      "discord_sponsor_role_given": "{person} recibió el rol de sponsor en Discord",
+      "discord_sponsor_role_taken": "{person} perdió el rol de sponsor en Discord",
+      "discord_organizer_role_given": "{person} recibió el rol de organizador en Discord",
+      "discord_organizer_role_taken": "{person} perdió el rol de organizador en Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retiró contenido del perfil público de {person}",
@@ -466,6 +473,17 @@
       "tv_mode_changed": "{actor} cambió lo que sale en las pantallas",
       "tv_blocks_changed": "{actor} cambió los bloques de la vista en directo de las pantallas"
     },
+    "brand_colors": {
+      "updated": "{actor} cambió los colores de la marca de la edición"
+    },
+    "brand_file": {
+      "uploaded": "{actor} subió una imagen a la marca de la edición",
+      "replaced": "{actor} cambió una imagen de la marca de la edición",
+      "deleted": "{actor} eliminó una imagen de la marca de la edición"
+    },
+    "discord_settings": {
+      "updated": "{actor} cambió los ajustes de Discord"
+    },
     "translation": {
       "reviewed": "{actor} dio por buenas unas traducciones"
     },
@@ -554,6 +572,57 @@
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exportó los códigos de los stands"
+    },
+    "campaign": {
+      "created": "{actor} creó la campaña {thing}",
+      "updated": "{actor} editó la campaña {thing}",
+      "archived": "{actor} archivó la campaña {thing}",
+      "restored": "{actor} restauró la campaña {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} creó la pieza {thing}",
+      "updated": "{actor} editó la pieza {thing}",
+      "version_saved": "{actor} guardó una versión de la pieza {thing}",
+      "archived": "{actor} archivó la pieza {thing}",
+      "restored": "{actor} restauró la pieza {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} subió un archivo a la campaña {thing}",
+      "generated": "{actor} generó un archivo de la campaña {thing}",
+      "archived": "{actor} archivó un archivo de la campaña {thing}",
+      "restored": "{actor} restauró un archivo de la campaña {thing}",
+      "deleted": "{actor} eliminó un archivo de la campaña {thing}"
+    },
+    "campaign_render": {
+      "requested": "{actor} pidió un archivo de la pieza {thing}",
+      "canceled": "{actor} canceló un archivo de la pieza {thing}"
+    },
+    "campaign_delivery": {
+      "created": "{actor} creó la entrega {thing}",
+      "updated": "{actor} editó la entrega {thing}",
+      "approved": "{actor} aprobó la entrega {thing}",
+      "approval_withdrawn": "{actor} retiró la aprobación de la entrega {thing}",
+      "canceled": "{actor} canceló la entrega {thing}",
+      "test_requested": "{actor} envió una prueba del correo {thing}",
+      "recipients_viewed": "{actor} miró quién recibe el correo {thing}",
+      "send_started": "{actor} envió el correo {thing}",
+      "send_stopped": "{actor} detuvo el envío del correo {thing}",
+      "send_scheduled": "{actor} programó el correo {thing}",
+      "send_rescheduled": "{actor} cambió la hora del correo {thing}",
+      "send_schedule_canceled": "{actor} canceló el envío programado del correo {thing}",
+      "send_schedule_failed": "El envío programado del correo {thing} no salió",
+      "publication_requested": "{actor} pidió publicar la publicación {thing}",
+      "publication_rescheduled": "{actor} cambió la hora de la publicación {thing}",
+      "publication_canceled": "{actor} canceló la publicación programada {thing}",
+      "publication_resolved": "{actor} indicó si se publicó la publicación {thing}",
+      "publication_corrected": "{actor} corrigió el texto de la publicación {thing}",
+      "publication_correction_requested": "{actor} pidió corregir la publicación {thing}",
+      "publication_correction_refused": "La publicación {thing} no se pudo corregir",
+      "publication_correction_unknown": "No se sabe si la publicación {thing} se corrigió",
+      "publication_accepted": "La publicación {thing} va camino de la red",
+      "publication_published": "La publicación {thing} se publicó",
+      "publication_failed": "La publicación {thing} no se pudo publicar",
+      "publication_unknown": "No se sabe si la publicación {thing} salió"
     }
   },
   "self": {
@@ -567,7 +636,9 @@
       "account_removal_cancelled": "{actor} canceló la eliminación de su cuenta",
       "removal_pin_requested": "{actor} pidió un código para eliminar su cuenta",
       "promotional_mail.allowed": "{actor} permitió el correo promocional",
-      "promotional_mail.stopped": "{actor} desactivó el correo promocional"
+      "promotional_mail.stopped": "{actor} desactivó el correo promocional",
+      "discord_linked": "{actor} vinculó su cuenta de Discord",
+      "discord_unlinked": "{actor} desvinculó su cuenta de Discord"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} cambió la visibilidad de su perfil público"
@@ -708,7 +779,8 @@
     "event": "Ajustes del evento",
     "libraries": "Listas",
     "privacy": "Datos y privacidad",
-    "exports": "Exportaciones"
+    "exports": "Exportaciones",
+    "campaigns": "Campañas"
   },
   "nouns": {
     "role": "rol",
@@ -986,6 +1058,12 @@
     "projectGalleryAudience": "Quién ve la galería",
     "projectMaxTeamSize": "Personas por equipo",
     "projectGithubRequired": "GitHub obligatorio",
+    "dark": "Color oscuro",
+    "light": "Color claro",
+    "sky": "Color del cielo",
+    "accent": "Color de acento",
+    "highlight": "Color de aviso",
+    "discordServer": "Servidor de Discord",
     "presenceAutoEntryAt": "Entrada automática",
     "presenceCertaintyWindowMinutes": "Tiempo que se da por presente",
     "judgingStartsAt": "Empiezan las evaluaciones",
@@ -1034,7 +1112,16 @@
     "steps": "Pasos",
     "mode": "Vista",
     "languages": "Idiomas",
-    "promotionalMail": "Correo promocional"
+    "campaignId": "Campaña",
+    "objective": "Objetivo",
+    "pieceId": "Pieza",
+    "version": "Versión",
+    "leftOut": "Fuera del envío",
+    "notSent": "Sin enviar",
+    "promotionalMail": "Correo promocional",
+    "discordSponsorRole": "Rol de sponsor en Discord",
+    "discordOrganizerRole": "Rol de organizador en Discord",
+    "discordOrganizerFrom": "Quién recibe el rol de organizador"
   },
   "values": {
     "draft": "borrador",
@@ -1151,7 +1238,10 @@
     "wifi": "wifi",
     "live": "en directo",
     "github": "actividad en GitHub",
-    "connections": "grafo de conexiones"
+    "connections": "grafo de conexiones",
+    "archived": "archivado",
+    "queued": "en espera",
+    "canceled": "cancelado"
   },
   "plain": {
     "yes": "sí",

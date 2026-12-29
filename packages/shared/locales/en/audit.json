@@ -22,7 +22,14 @@
       "secondary_email_verification_requested": "{actor} asked to verify another email address",
       "secondary_email_verified": "{actor} verified another email address",
       "promotional_mail.allowed": "{actor} allowed promotional email for {person}",
-      "promotional_mail.stopped": "{actor} stopped promotional email for {person}"
+      "promotional_mail.stopped": "{actor} stopped promotional email for {person}",
+      "promotional_mail.address_failed": "Promotional email for {person} stopped because the address does not work",
+      "discord_linked": "{actor} linked the Discord account of {person}",
+      "discord_unlinked": "{actor} unlinked the Discord account of {person}",
+      "discord_sponsor_role_given": "{person} got the sponsor role in Discord",
+      "discord_sponsor_role_taken": "{person} lost the sponsor role in Discord",
+      "discord_organizer_role_given": "{person} got the organizer role in Discord",
+      "discord_organizer_role_taken": "{person} lost the organizer role in Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} took down content from the public profile of {person}",
@@ -466,6 +473,17 @@
       "tv_mode_changed": "{actor} changed what the screens show",
       "tv_blocks_changed": "{actor} changed the blocks of the live view on the screens"
     },
+    "brand_colors": {
+      "updated": "{actor} changed the colors of the edition's brand"
+    },
+    "brand_file": {
+      "uploaded": "{actor} uploaded an image to the edition's brand",
+      "replaced": "{actor} changed an image of the edition's brand",
+      "deleted": "{actor} deleted an image of the edition's brand"
+    },
+    "discord_settings": {
+      "updated": "{actor} changed the Discord settings"
+    },
     "translation": {
       "reviewed": "{actor} approved some translations"
     },
@@ -554,6 +572,57 @@
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exported the codes of the stands"
+    },
+    "campaign": {
+      "created": "{actor} created the campaign {thing}",
+      "updated": "{actor} edited the campaign {thing}",
+      "archived": "{actor} archived the campaign {thing}",
+      "restored": "{actor} restored the campaign {thing}"
+    },
+    "campaign_piece": {
+      "created": "{actor} created the piece {thing}",
+      "updated": "{actor} edited the piece {thing}",
+      "version_saved": "{actor} saved a version of the piece {thing}",
+      "archived": "{actor} archived the piece {thing}",
+      "restored": "{actor} restored the piece {thing}"
+    },
+    "campaign_asset": {
+      "uploaded": "{actor} uploaded a file to the campaign {thing}",
+      "generated": "{actor} generated a file of the campaign {thing}",
+      "archived": "{actor} archived a file of the campaign {thing}",
+      "restored": "{actor} restored a file of the campaign {thing}",
+      "deleted": "{actor} deleted a file of the campaign {thing}"
+    },
+    "campaign_render": {
+      "requested": "{actor} asked for a file of the piece {thing}",
+      "canceled": "{actor} canceled a file of the piece {thing}"
+    },
+    "campaign_delivery": {
+      "created": "{actor} created the delivery {thing}",
+      "updated": "{actor} edited the delivery {thing}",
+      "approved": "{actor} approved the delivery {thing}",
+      "approval_withdrawn": "{actor} withdrew the approval of the delivery {thing}",
+      "canceled": "{actor} canceled the delivery {thing}",
+      "test_requested": "{actor} sent a test of the email {thing}",
+      "recipients_viewed": "{actor} looked at who receives the email {thing}",
+      "send_started": "{actor} sent the email {thing}",
+      "send_stopped": "{actor} stopped the send of the email {thing}",
+      "send_scheduled": "{actor} scheduled the email {thing}",
+      "send_rescheduled": "{actor} changed the time of the email {thing}",
+      "send_schedule_canceled": "{actor} canceled the scheduled send of the email {thing}",
+      "send_schedule_failed": "The scheduled send of the email {thing} did not go out",
+      "publication_requested": "{actor} asked to publish the post {thing}",
+      "publication_rescheduled": "{actor} changed the time of the post {thing}",
+      "publication_canceled": "{actor} canceled the scheduled post {thing}",
+      "publication_resolved": "{actor} said whether the post {thing} was published",
+      "publication_corrected": "{actor} corrected the published post {thing}",
+      "publication_correction_requested": "{actor} asked to correct the published post {thing}",
+      "publication_correction_refused": "The post {thing} could not be corrected",
+      "publication_correction_unknown": "It is not known whether the post {thing} was corrected",
+      "publication_accepted": "The post {thing} is on its way to the network",
+      "publication_published": "The post {thing} was published",
+      "publication_failed": "The post {thing} could not be published",
+      "publication_unknown": "It is not known whether the post {thing} was published"
     }
   },
   "self": {
@@ -567,7 +636,9 @@
       "account_removal_cancelled": "{actor} cancelled the deletion of their account",
       "removal_pin_requested": "{actor} asked for a code to delete their account",
       "promotional_mail.allowed": "{actor} allowed promotional email",
-      "promotional_mail.stopped": "{actor} stopped promotional email"
+      "promotional_mail.stopped": "{actor} stopped promotional email",
+      "discord_linked": "{actor} linked their Discord account",
+      "discord_unlinked": "{actor} unlinked their Discord account"
     },
     "user_public_profile": {
       "public_profile.updated": "{actor} changed who can see their public profile"
@@ -708,7 +779,8 @@
     "event": "Event settings",
     "libraries": "Lists",
     "privacy": "Data and privacy",
-    "exports": "Exports"
+    "exports": "Exports",
+    "campaigns": "Campaigns"
   },
   "nouns": {
     "role": "role",
@@ -986,6 +1058,12 @@
     "projectGalleryAudience": "Who sees the gallery",
     "projectMaxTeamSize": "People per team",
     "projectGithubRequired": "GitHub required",
+    "dark": "Dark color",
+    "light": "Light color",
+    "sky": "Sky color",
+    "accent": "Accent color",
+    "highlight": "Notice color",
+    "discordServer": "Discord server",
     "presenceAutoEntryAt": "Automatic sign-in",
     "presenceCertaintyWindowMinutes": "Time someone counts as present",
     "judgingStartsAt": "Judging starts",
@@ -1034,7 +1112,16 @@
     "steps": "Steps",
     "mode": "View",
     "languages": "Languages",
-    "promotionalMail": "Promotional email"
+    "campaignId": "Campaign",
+    "objective": "Objective",
+    "pieceId": "Piece",
+    "version": "Version",
+    "leftOut": "Left out",
+    "notSent": "Not sent",
+    "promotionalMail": "Promotional email",
+    "discordSponsorRole": "Sponsor role in Discord",
+    "discordOrganizerRole": "Organizer role in Discord",
+    "discordOrganizerFrom": "Who gets the organizer role"
   },
   "values": {
     "draft": "draft",
@@ -1151,7 +1238,10 @@
     "wifi": "Wi-Fi",
     "live": "live",
     "github": "GitHub activity",
-    "connections": "connections graph"
+    "connections": "connections graph",
+    "archived": "archived",
+    "queued": "waiting its turn",
+    "canceled": "canceled"
   },
   "plain": {
     "yes": "yes",

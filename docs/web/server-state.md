@@ -86,6 +86,8 @@ load starts in the current edition ([editions](../features/editions.md)).
 
 - `lib/api.ts` sends `X-Edition` only for another edition, and never shares a request in flight across a
   change.
+- `<img>` and `<video>` cannot send the header: a route that serves them accepts `?edition=`
+  (`takesEditionInQuery`), as campaign files do.
 - `setViewedEdition` drops every cached read, and `/api/me` is read again, so capabilities and navigation
   follow the edition.
 - Streams cannot carry the header and stay with the account.

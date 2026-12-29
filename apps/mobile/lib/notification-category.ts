@@ -10,6 +10,7 @@ const TITLE = {
   schedule: "notificationsActivityReminders",
   challenge: "notificationsChallenges",
   helpdesk: "helpDesk",
+  campaigns: "campaigns",
   queue: "queueCalls",
   "queue.staff": "notificationsQueueStaff",
 } as const satisfies Record<NotificationCategory, MessageKey>;

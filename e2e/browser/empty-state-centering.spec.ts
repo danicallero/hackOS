@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // H55: a drawing and its text share the centre of the section, column or panel that holds them.
 test("empty states are centred in their container at every width", async ({ page }) => {

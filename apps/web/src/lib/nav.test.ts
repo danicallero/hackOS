@@ -313,6 +313,13 @@ describe("capability-gated workspace, no association or wildcard", () => {
     expect(WORKSPACES.some((workspace) => workspace.id === "communications")).toBe(false);
   });
 
+  it("exposes campaigns to their readers only (#1420)", () => {
+    const reader = contextFor([CAPABILITIES.CAMPAIGNS_READ]);
+    expect(visibleWorkspaceIds(reader)).toEqual(["programme"]);
+    expect(visibleHrefs(reader)).toEqual(["/campaigns"]);
+    expect(visibleHrefs(contextFor([CAPABILITIES.CAMPAIGNS_WRITE]))).toEqual([]);
+  });
+
   it("holds no work workspace with no capability and no association", () => {
     const ctx = contextFor([]);
     expect(visibleWorkspaceIds(ctx)).toEqual([]);
@@ -501,6 +508,7 @@ describe("quick search sub-destinations (#1182)", () => {
     const hrefs = hrefsFor(contextFor([CAPABILITIES.WALLET_MANAGE]));
     expect(hrefs).toContain("/settings/event?tab=wallet");
     expect(hrefs).not.toContain("/settings/event?tab=venue");
+    expect(hrefs).not.toContain("/settings/event?tab=brand");
     expect(hrefs).not.toContain("/settings/event?tab=danger");
   });
 

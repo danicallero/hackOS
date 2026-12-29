@@ -5,9 +5,11 @@ import { AddressBookIcon } from "@phosphor-icons/react/dist/ssr/AddressBook";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
 import { BooksIcon } from "@phosphor-icons/react/dist/ssr/Books";
 import { BrainIcon } from "@phosphor-icons/react/dist/ssr/Brain";
+import { BroadcastIcon } from "@phosphor-icons/react/dist/ssr/Broadcast";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/ssr/ClipboardText";
+import { DiscordLogoIcon } from "@phosphor-icons/react/dist/ssr/DiscordLogo";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
@@ -20,6 +22,7 @@ import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
 import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package";
+import { PaletteIcon } from "@phosphor-icons/react/dist/ssr/Palette";
 import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
@@ -240,6 +243,9 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   sub("venueSectionTitle", "/settings/event?tab=venue", MapPinIcon, {
     capability: CAPABILITIES.VENUE_MANAGE,
   }),
+  sub("brandSettingsTitle", "/settings/event?tab=brand", PaletteIcon, {
+    capability: CAPABILITIES.BRAND_MANAGE,
+  }),
   sub("datesSettingsTitle", "/settings/event?tab=dates", CalendarDotsIcon, {
     anyCapability: [
       CAPABILITIES.EVENT_MANAGE,
@@ -258,6 +264,9 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   }),
   sub("notificationsAutomationTitle", "/settings/event?tab=notifications", BellIcon, {
     anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.QUEUE_ADMIN],
+  }),
+  sub("discord", "/settings/event?tab=discord", DiscordLogoIcon, {
+    capability: CAPABILITIES.EVENT_MANAGE,
   }),
   sub("dangerZone", "/settings/event?tab=danger", WarningIcon, {
     capability: CAPABILITIES.ADMIN_ALL,
@@ -572,6 +581,12 @@ export const WORKSPACES: Workspace[] = [
         capability: CAPABILITIES.ANNOUNCEMENTS_MANAGE,
       },
       {
+        title: "campaigns",
+        href: "/campaigns",
+        icon: BroadcastIcon,
+        capability: CAPABILITIES.CAMPAIGNS_READ,
+      },
+      {
         title: "tvControl",
         navTitle: "navScreens",
         href: "/tv/control",
@@ -606,6 +621,7 @@ export const WORKSPACES: Workspace[] = [
         anyCapability: [
           CAPABILITIES.EVENT_MANAGE,
           CAPABILITIES.VENUE_MANAGE,
+          CAPABILITIES.BRAND_MANAGE,
           CAPABILITIES.WALLET_MANAGE,
           CAPABILITIES.PRESENCE_MANAGE,
           CAPABILITIES.INVITES_MANAGE,

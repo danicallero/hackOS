@@ -12,7 +12,9 @@ import { SettingsLayout } from "@/components/common/settings-layout";
 import { useSectionDirty } from "@/hooks/use-section-dirty";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
+import { BrandTab } from "./brand-tab";
 import { DatesTab } from "./dates-tab";
+import { DiscordTab } from "./discord-tab";
 import { EditionsTab } from "./editions-tab";
 import { EventConfigProvider } from "./event-config-context";
 import { EventTab } from "./event-tab";
@@ -28,7 +30,7 @@ const GROUPS = [
   {
     id: "general",
     label: "settingsGroupGeneral",
-    categories: ["event", "dates", "venue", "notifications", "editions"],
+    categories: ["event", "dates", "venue", "brand", "notifications", "discord", "editions"],
   },
   { id: "participation", label: "settingsGroupParticipation", categories: ["onboarding"] },
   { id: "access", label: "settingsGroupAccess", categories: ["invites", "wallet"] },
@@ -66,9 +68,11 @@ const SECTIONS: Record<Category, (props: SectionProps) => ReactNode> = {
   editions: () => <EditionsTab />,
   dates: ({ onDirtyChange }) => <DatesTab onDirtyChange={onDirtyChange} />,
   venue: ({ onDirtyChange }) => <VenueTab onDirtyChange={onDirtyChange} />,
+  brand: ({ onDirtyChange }) => <BrandTab onDirtyChange={onDirtyChange} />,
   wallet: ({ onDirtyChange }) => <WalletTab onDirtyChange={onDirtyChange} />,
   invites: () => <InvitesTab />,
   notifications: ({ onDirtyChange }) => <NotificationsTab onDirtyChange={onDirtyChange} />,
+  discord: ({ onDirtyChange }) => <DiscordTab onDirtyChange={onDirtyChange} />,
   onboarding: ({ onDirtyChange }) => <OnboardingTab onDirtyChange={onDirtyChange} />,
   danger: () => <ResetJudgingDataTab />,
 };
@@ -78,6 +82,7 @@ export default function EventSettingsPage() {
   const searchParams = useSearchParams();
   const canEvent = useCan(CAPABILITIES.EVENT_MANAGE);
   const canVenue = useCan(CAPABILITIES.VENUE_MANAGE);
+  const canBrand = useCan(CAPABILITIES.BRAND_MANAGE);
   const canWallet = useCan(CAPABILITIES.WALLET_MANAGE);
   const canPresence = useCan(CAPABILITIES.PRESENCE_MANAGE);
   const canInvites = useCan(CAPABILITIES.INVITES_MANAGE);
@@ -89,9 +94,11 @@ export default function EventSettingsPage() {
     editions: canEvent,
     dates: canEvent || canPresence || canJudging,
     venue: canVenue,
+    brand: canBrand,
     wallet: canWallet,
     invites: canInvites,
     notifications: canEvent || canJudging,
+    discord: canEvent,
     onboarding: canEvent,
     danger: canDanger,
   };
@@ -101,9 +108,11 @@ export default function EventSettingsPage() {
     editions: t("editions"),
     dates: t("datesSettingsTitle"),
     venue: t("venueSectionTitle"),
+    brand: t("brandSettingsTitle"),
     wallet: t("walletPassSectionTitle"),
     invites: t("invitesSectionTitle"),
     notifications: t("notificationsAutomationTitle"),
+    discord: t("discord"),
     onboarding: t("onboardingSettingsTitle"),
     danger: t("dangerZone"),
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import email from "../locales/en/email.json";
-import { OPTIONAL_CATEGORIES, QUEUE_CATEGORY } from "./notification-channels";
+import { OPTIONAL_CATEGORIES, optionalCategories, QUEUE_CATEGORY } from "./notification-channels";
 import { notificationDestination, notificationIds } from "./notification-destinations";
 
 describe("notificationIds (H50, H51)", () => {
@@ -39,6 +39,8 @@ const MY_QUEUE: Sent[3] = ["/(tabs)/queue"];
 const TEAM: Sent[3] = ["/(tabs)/others/team/[entryId]", { entryId: "4", roomId: "3" }];
 const HELP: Sent[3] = ["/help-desk/request/[id]", { id: "9" }];
 const HELP_WEB = "/help-desk/requests/9";
+const DELIVERY = { campaignId: 11, deliveryId: 12 };
+const DELIVERY_WEB = "/campaigns/11/deliveries/12";
 
 /** Every template that reaches an inbox or a phone, as its sender writes it. */
 const SENT: Sent[] = [
@@ -61,6 +63,9 @@ const SENT: Sent[] = [
   ["helpdesk.released", "helpdesk", { requestId: 9 }, HELP, HELP_WEB],
   ["helpdesk.cancelled", "helpdesk", { requestId: 9 }, HELP, HELP_WEB],
   ["helpdesk.resolved", "helpdesk", { requestId: 9 }, HELP, HELP_WEB],
+  ["campaign.scheduleFailed", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
+  ["campaign.postNotPublished", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
+  ["campaign.postInDoubt", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
   ["generic", "announcements", { announcementId: 2 }, READ_HERE, READ_HERE],
 ];
 
@@ -101,6 +106,14 @@ describe("where each notice leads (H50, H51)", () => {
       const [kind = category] = category.split(":");
       expect([...Object.keys(OPTIONAL_CATEGORIES), ...ruled]).toContain(kind);
     }
+  });
+
+  it("offers the notices of campaigns only to whoever sends them (#1420)", () => {
+    const offered = (sendsCampaigns: boolean) => optionalCategories({ sendsCampaigns });
+    expect(offered(true)).toEqual(Object.keys(OPTIONAL_CATEGORIES));
+    expect(offered(true).filter((category) => !offered(false).includes(category))).toEqual([
+      "campaigns",
+    ]);
   });
 
   it("leads a challenge's alert to the challenge", () => {

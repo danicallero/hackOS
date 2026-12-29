@@ -89,3 +89,8 @@ Sponsor managers can set how many representatives a company has
 - Using a link locks the company's row before counting, so only one person gets the last
   seat. Someone who already represents the company takes no new seat.
 - Lowering the limit removes nobody.
+
+## Role in Discord (H43)
+
+Representatives who link their Discord account get the sponsor role of the event's server. It follows
+their `sponsors` rows: see [Discord](./campaigns/discord.md#roles-for-sponsors-and-organizers-h43).

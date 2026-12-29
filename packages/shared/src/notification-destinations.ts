@@ -2,7 +2,9 @@
 const ID_FIELDS = [
   "announcementId",
   "applicationId",
+  "campaignId",
   "challengeId",
+  "deliveryId",
   "entryId",
   "projectId",
   "requestId",
@@ -85,6 +87,10 @@ function webRoute(category: string, template: unknown, ids: NotificationIds): st
       return ids.requestId ? `/help-desk/requests/${ids.requestId}` : null;
     case "challenge":
       return ids.challengeId ? `/challenge/${ids.challengeId}` : null;
+    case "campaigns":
+      return ids.campaignId && ids.deliveryId
+        ? `/campaigns/${ids.campaignId}/deliveries/${ids.deliveryId}`
+        : null;
     case "application":
       return ids.applicationId ? `/my-applications/${ids.applicationId}` : "/my-applications";
     default:

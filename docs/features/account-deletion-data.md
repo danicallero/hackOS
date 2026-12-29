@@ -22,9 +22,9 @@ Update this file when a table gains a reference to a person or a field that can 
 | `user_roles`, `user_role_removals` | The person's rows deleted; `assigned_by` and `removed_by` cleared on others |
 | `user_invite_links` | `created_by` cleared; the link stays |
 | `user_invite_link_redemptions` | Deleted: it holds email, name, address and browser |
-| `notification_preferences` | Deleted with its audit history, consent to promotional email included (#1420). An old unsubscribe link then changes nothing and answers the same |
+| `notification_preferences` | Deleted with its audit history, consent to promotional email and the date its address failed included (#1420). An old unsubscribe link then changes nothing and answers the same |
 | `notification_outbox`, `announcement_reads`, `announcement_recipients`, `activity_rsvp_reminders` | Deleted |
-| `idempotency_keys` | Rows that identify the person deleted. The key of a self-service removal moves to a scope without identity and only says that it finished |
+| `idempotency_keys` | Rows that identify the person deleted, also those with their full name in the answer. The key of a self-service removal moves to a scope without identity and only says that it finished |
 
 ## Applications
 
@@ -83,6 +83,12 @@ Update this file when a table gains a reference to a person or a field that can 
 | `schedule_owners`, `schedule_speakers` | The person's rows deleted; who assigned them is cleared. Their name is never copied to a text |
 | `sponsor_activities`, `schedule.slot_template` | The person is removed from the speakers |
 | `announcements` | The author is cleared |
+| `campaigns`, `campaign_piece_versions`, `campaign_assets`, `campaign_deliveries` | The author, and who approved a delivery, are cleared. The rest belongs to the organization and stays (#1420) |
+| `campaign_renders`, `campaign_publication_corrections` | Who asked, or corrected, is cleared. A pending render is still made |
+| `campaign_publications`, `campaign_scheduled_sends` | Who asked is cleared. One that waits does not go out: at its time it fails |
+| `campaign_sends`, `campaign_send_recipients` | Who started the send, the account of the recipient and the id and key of their message are cleared, so a later report about it is ignored. The row stays as a number. Someone still waiting is left out |
+| `discord_accounts`, `discord_given_roles` | Deleted in every edition (H43). A role still given in the current one stays without its owner until the worker takes it away in Discord, and is then deleted |
+| Campaigns of a store review account | Deleted whole, with the files under `campaigns/<id>/` |
 | `event_email_reminders` | `created_by` cleared |
 | `data_subject_requests` | Person, reason, storage key and error cleared; the exported files deleted |
 | `audit_log` | Rows about the person deleted. Their actions on others stay without actor, reason, request, address or device ([audit trail](../api/audit-trail.md)) |

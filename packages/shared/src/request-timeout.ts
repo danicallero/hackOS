@@ -9,6 +9,8 @@ export const REQUEST_TIMEOUT_MS = {
   write: 45_000,
   /** File uploads and generated downloads on slow venue networks. */
   transfer: 300_000,
+  /** Up to 500 MB, with its progress on screen and a way to cancel it. */
+  bulk: 1_800_000,
 } as const;
 
 /**

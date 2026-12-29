@@ -37,6 +37,9 @@ export const AUDIT_REF_KINDS = [
   "question",
   "library",
   "answer",
+  "campaign",
+  "campaignPiece",
+  "campaignDelivery",
 ] as const;
 export type AuditRefKind = (typeof AUDIT_REF_KINDS)[number];
 
@@ -265,6 +268,15 @@ export const AUDIT_FIELDS = {
   projectGalleryAudience: "enum",
   projectMaxTeamSize: "number",
   projectGithubRequired: "bool",
+  dark: "text",
+  light: "text",
+  sky: "text",
+  accent: "text",
+  highlight: "text",
+  discordServer: "text",
+  discordSponsorRole: "text",
+  discordOrganizerRole: "text",
+  discordOrganizerFrom: "text",
   presenceAutoEntryAt: "date",
   presenceCertaintyWindowMinutes: "minutes",
   judgingStartsAt: "date",
@@ -313,6 +325,12 @@ export const AUDIT_FIELDS = {
   steps: "steps",
   mode: "enum",
   languages: "list",
+  campaignId: "campaign",
+  objective: "long",
+  pieceId: "campaignPiece",
+  version: "number",
+  leftOut: "number",
+  notSent: "number",
   promotionalMail: "bool",
 } as const satisfies Record<string, AuditFieldType>;
 export type AuditField = keyof typeof AUDIT_FIELDS;

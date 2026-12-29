@@ -32,7 +32,7 @@ Ask what would happen if the handler ran twice:
 
 | If it ran twice | Do | Examples |
 |---|---|---|
-| It would create something else, or repeat a message, an audit entry or an event | `idempotencyGuard` | Scans, queue actions, confirming a place, invitations, announcements, creating a project, a role or a form, editing a role or its permissions, issuing certificates |
+| It would create something else, or repeat a message, an audit entry or an event | `idempotencyGuard` | Scans, queue actions, confirming a place, invitations, announcements, creating a project, a role or a form, editing a role or its permissions, issuing certificates, everything that writes in a campaign (except its text preview), the files and colors of the brand (#2138), linking a Discord account (H43) |
 | It would leave the same thing | Nothing | Preferences, profiles, RSVPs, availability, reviews, marking as read |
 | It would find the thing already done, before writing | Nothing | Deleting or restoring a role, deleting a form, withdrawing a link |
 | A lock, a state or a single-use token already picks one winner | Nothing | Better Auth, accepting an invitation, submitting an application, phones registering a pass |
@@ -41,6 +41,9 @@ Ask what would happen if the handler ran twice:
   running it again would repeat the audit entry, the automatic roles and the events.
 - Uploads store the file under a name taken from the key, so a retry overwrites the same file.
 - A Wallet alert also keeps the key in its own row, so a retry cannot spend the quota twice (H28).
+- Campaigns also refuse a repeat with **another** key (#1420). A save, an approval or a second send, schedule
+  or post of the same delivery answers 409, and asking again for a file that is pending or made returns the
+  same one. The social provider gets one key for each attempt.
 
 ## Retention
 

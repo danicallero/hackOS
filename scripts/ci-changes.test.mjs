@@ -10,7 +10,7 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "
   .split("\0")
   .filter((path) => path && existsSync(join(root, path)));
 
-const IMAGES = ["api_image", "web_image"];
+const IMAGES = ["api_image", "web_image", "render_image"];
 /** One real path of each kind and the jobs it needs. */
 const MATRIX = {
   "docs/testing/README.md": [],
@@ -39,6 +39,8 @@ const MATRIX = {
   "apps/mobile/theme/colors.ts": ["mobile", "web"],
   "e2e/mobile/detox.config.cjs": ["mobile"],
   "apps/render/src/cli-args.ts": [],
+  "apps/render/Dockerfile": ["render_image"],
+  "apps/web/public/icons/brand-mark.svg": ["web", "browser", "web_image", "render_image"],
 
   "packages/shared/src/events.ts": SUITES,
   "packages/shared/test/client-models.test.ts": [],
@@ -48,7 +50,7 @@ const MATRIX = {
   "packages/shared/locales/gl/audit.json": ["web", "browser"],
   "packages/shared/locales/gl/mobile.json": ["mobile"],
   "packages/shared/locales/gl/ios-permissions.json": ["mobile"],
-  "packages/shared/locales/gl/common.json": ["web", "browser", "mobile"],
+  "packages/shared/locales/gl/common.json": SUITES,
   "packages/typescript-config/base.json": [...SUITES, ...IMAGES],
 
   "pnpm-lock.yaml": [...SUITES, ...IMAGES],
@@ -103,7 +105,7 @@ test("several paths add up, and an empty diff runs everything", () => {
     browser: "true",
     mobile: "true",
     collector: "true",
-    images: '["api","web"]',
+    images: '["api","web","render"]',
   });
 });
 
@@ -160,17 +162,19 @@ function filesNamed(text, from) {
 
 test("every file an image copies builds it, or is compiled by its suite", () => {
   const compiled = tracked.filter((path) => !/\.test\.tsx?$/.test(path));
-  for (const [app, suite] of Object.entries({ api: "api", web: "browser" })) {
+  for (const [app, suite] of Object.entries({ api: "api", web: "browser", render: "lint" })) {
     const dockerfile = readFileSync(join(root, `apps/${app}/Dockerfile`), "utf8");
     const copied = [...dockerfile.matchAll(/^COPY (?!--)(.+) \S+$/gm)].flatMap((m) =>
       m[1].split(" "),
     );
     assert.ok(copied.includes("pnpm-lock.yaml"));
-    // Both images copy all of `packages/`, although each app reads a part of it.
+    // The images copy all of `packages/`, although each app reads a part of it.
     for (const source of copied.filter((path) => path !== "packages"))
       for (const path of compiled.filter((p) => p === source || p.startsWith(`${source}/`)))
         assert.ok(
-          jobsFor(path).some((job) => job === suite || job === `${app}_image`),
+          jobsFor(path).some((job) => job === suite || job === `${app}_image`) ||
+            // `lint` always runs the tests of the render package.
+            (suite === "lint" && /^apps\/render\/(src|test)\//.test(path)),
           `apps/${app}/Dockerfile copies ${path}`,
         );
   }

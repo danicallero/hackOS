@@ -12,9 +12,13 @@ const inbox = vi.hoisted(() => ({
   markRead: vi.fn(),
   markUnread: vi.fn(),
   remove: vi.fn(),
+  capabilities: [] as string[],
 }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => {
+  const locale = { language: "en", t: (key: string) => key };
+  return { useLocale: () => locale };
+});
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/use-unread-count", () => ({ notifyNotificationsRead: vi.fn() }));
 vi.mock("@/hooks/use-live-query", () => ({
@@ -30,10 +34,21 @@ vi.mock("@/lib/notifications", () => ({
     markInboxRead: inbox.markRead,
     markInboxUnread: inbox.markUnread,
     deleteInbox: inbox.remove,
+    getPreferences: async () => ({
+      ...{ channels: ["in_app", "email", "push"], mandatoryCategories: ["queue"] },
+      ...{ emailOptInCategories: [], hasPushDevice: true, overrides: [] },
+    }),
   },
 }));
 
-import { MessagesTab } from "./inbox-tabs";
+vi.mock("@/lib/logistics", () => ({
+  logisticsApi: { publicSchedule: async () => ({ items: [] }) },
+}));
+vi.mock("@/lib/session", () => ({
+  useCan: (capability: string) => inbox.capabilities.includes(capability),
+}));
+
+import { MessagesTab, PreferencesTab } from "./inbox-tabs";
 
 const message = (id: number, subject: string) => ({
   id,
@@ -131,6 +146,23 @@ describe("Unread inbox (H50)", () => {
     await render(false);
     await actions(user, "markUnread");
     expect(inbox.markUnread).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it("opens the delivery that a notice of campaigns is about (#1420)", async () => {
+    const payload = { subject: "Not published", campaignId: 3, deliveryId: 8 };
+    inbox.items = [{ ...message(1, "Not published"), category: "campaigns", payload }];
+    await render(true);
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/campaigns/3/deliveries/8");
+  });
+
+  it("offers the notices of campaigns only to whoever sends them (H51, #1420)", async () => {
+    await act(async () => root.render(<PreferencesTab />));
+    expect(container.textContent).toContain("helpDeskTitle");
+    expect(container.textContent).not.toContain("campaigns");
+    inbox.capabilities = ["campaigns:send"];
+    await act(async () => root.render(<PreferencesTab key="sender" />));
+    expect(container.textContent).toContain("campaigns");
+    inbox.capabilities = [];
   });
 
   it("removes a deleted message at once", async () => {

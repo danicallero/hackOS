@@ -20,6 +20,7 @@ function mailConfigFromEnv(): MailConfig {
     authFromName: config.MAIL_AUTH_FROM_NAME,
     replyTo: config.MAIL_REPLY_TO,
     sesConfigurationSet: config.MAIL_SES_CONFIGURATION_SET,
+    reportsResults: Boolean(config.MAIL_SES_CONFIGURATION_SET && config.MAIL_SES_EVENTS_TOPIC_ARN),
     smtpHost: config.SMTP_HOST,
     smtpTlsServername: config.SMTP_TLS_SERVERNAME,
     smtpPort: config.SMTP_PORT,
@@ -69,6 +70,18 @@ export async function sendNoticeEmail(
   });
 }
 
+/**
+ * For mail made outside the template catalog; `html` and `text` already have the footer. Returns the
+ * id of the message in what the mail service reports later, or null when it reports nothing.
+ */
+export async function sendRenderedEmail(
+  message: Omit<MailMessage, "from">,
+  template: string | undefined,
+  mail: MailConfig = mailConfigFromEnv(),
+): Promise<string | null> {
+  return sendViaSmtp(mail, { ...message, from: senderFor(mail, template) });
+}
+
 /** H52: the language always comes from users.language, never payload.vars. */
 export async function prepareEmail(
   db: Queryable,
@@ -101,5 +114,7 @@ export async function prepareEmail(
     text: `${rendered.text}\n\n${renderEmailFooter(language)}`,
   };
 
-  return () => sendViaSmtp(mail, message);
+  return async () => {
+    await sendViaSmtp(mail, message);
+  };
 }

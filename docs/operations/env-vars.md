@@ -89,6 +89,7 @@ host.
 | `RATE_LIMIT_SCAN_MAX`, `RATE_LIMIT_SCAN_WINDOW_SECONDS` | `120`, `60` | API | Scans per staff account and window ([rate limiting](../api/rate-limiting.md#scanner-capacity-560)) |
 | `RATE_LIMIT_SNAPSHOT_MAX`, `RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS` | `20`, `60` | API | Scanner snapshots per staff account and window |
 | `NOTIFICATION_OUTBOX_BATCH_SIZE` | `100` | worker | Messages the dispatcher takes per tick, from 1 to 500 |
+| `CAMPAIGN_EMAIL_PER_MINUTE` | `300` | worker | Campaign emails a minute, for all the workers together. Always below what the relay accepts (#1420) |
 
 ## Mobile app
 
@@ -104,7 +105,7 @@ host.
 ## Mail
 
 The API receives only the four sender variables (`MAIL_FROM_*`, `MAIL_AUTH_FROM_*`), to tell
-applicants which address the decision will come from. The rest reach only the worker.
+applicants which address the decision will come from, and `MAIL_SES_EVENTS_TOPIC_ARN`. The rest reach only the worker.
 Production setup: [email with Amazon SES](./email-ses.md).
 
 | Variable | Default | Use |
@@ -114,6 +115,7 @@ Production setup: [email with Amazon SES](./email-ses.md).
 | `MAIL_AUTH_FROM_ADDRESS`, `MAIL_AUTH_FROM_NAME` | `MAIL_FROM_*` | Sender of account and admission mail |
 | `MAIL_REPLY_TO` | empty | `Reply-To` of every message |
 | `MAIL_SES_CONFIGURATION_SET` | empty | Amazon SES configuration set |
+| `MAIL_SES_EVENTS_TOPIC_ARN` | empty | SNS topic where that set publishes deliveries, bounces and complaints. Also for the API, which receives them. Needs `MAIL_SES_CONFIGURATION_SET`. Without it, a campaign says that there is no data from the provider ([setup](./email-ses.md#9-results-of-the-campaigns)) |
 | `SMTP_PORT` | `587` | |
 | `SMTP_SECURE` | `false` | `false` for STARTTLS (587), `true` for TLS from the start (465) |
 | `SMTP_REQUIRE_TLS` | `true` | Refuses a STARTTLS relay that cannot encrypt. No effect with `SMTP_SECURE=true` |
@@ -182,6 +184,25 @@ Only the API receives them.
 | `REVIEW_FIXTURE_PASSWORD` | empty | Secret, at least 8 characters. Password of the store reviewers' accounts |
 | `REVIEW_FIXTURE_DELETION_PIN` | empty | Secret, 6 digits. Removal PIN that only those accounts accept (H54) |
 
+## Campaigns (#1420)
+
+API and worker receive them, except the first and the last. Everything here is optional.
+
+| Variable | Default | Use |
+|---|---|---|
+| `COMPOSE_PROFILES` | empty | `render` starts the [render worker](../../deploy/README.md#render-worker-optional-1420). Without it Compose does not pull its image |
+| `RENDER_WORKER_URL` | empty | `http://render:3002` with that profile. Without it, asking for a render answers `503` |
+| `RENDER_SECRET` | empty | Secret, at least 32 characters. Shared with the render worker. Required with either of the two above |
+| `ZERNIO_API_KEY` | empty | Secret. Publishes on social networks, together with the next one. Without them, nothing is scheduled or published |
+| `ZERNIO_PROFILE_ID` | empty | Profile of this environment. In Zernio it must be named exactly like `WEB_DOMAIN`, or hackOS refuses to publish, so the values of production do nothing in staging ([provider](../features/campaigns/social-provider.md)) |
+| `ZERNIO_WEBHOOK_SECRET` | empty | Secret. Needs the two above |
+| `DISCORD_BOT_TOKEN` | empty | Secret. The bot of this environment. Without it, campaigns do not offer Discord ([setup](../features/campaigns/discord.md)) |
+| `DISCORD_CLIENT_SECRET` | empty | Secret, of the same application. Without it, sponsors and organizers get no roles (H43) |
+| `RENDER_TIMEOUT_SECONDS` | `300` | Longest render, from 1 to 3600. Only for `render` |
+
+`ZERNIO_API_URL` and `DISCORD_API_URL` point to a fake provider in development. Compose does not pass
+them, and in production the API does not start with another address.
+
 ## Backups
 
 Only the host script `backup.sh` reads them. No application container receives them, and
@@ -222,6 +243,6 @@ planned stop keeps `state.json` there, the API answers `503 maintenance_in_progr
 but its health checks and `GET /api/public/maintenance`. Without the variable, as in development,
 the check is off.
 
-`web` receives only `API_DOMAIN`, `WEB_DOMAIN` and `ANDROID_APP_CERT_SHA256`. `migrate` receives only
+`render` receives only `RENDER_SECRET` and `RENDER_TIMEOUT_SECONDS`. `web` receives only `API_DOMAIN`, `WEB_DOMAIN` and `ANDROID_APP_CERT_SHA256`. `migrate` receives only
 `NODE_ENV`, `DATABASE_URL` and `BETTER_AUTH_SECRET`. Memory limits are not variables
 ([capacity](./production-capacity.md)).

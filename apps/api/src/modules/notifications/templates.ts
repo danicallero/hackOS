@@ -1,7 +1,8 @@
+import { EMAIL_COLUMN_WIDTH } from "@hackos/shared/email-document";
 import { LANGS, type Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
 import { excerpt } from "../../lib/excerpt.js";
-import { emailTemplateExists, translateEmail } from "../../lib/i18n.js";
+import { emailTemplateExists, translateEmail, translateErrorCode } from "../../lib/i18n.js";
 
 /**
  * H52. `payload.vars` never chooses the language: it is `payload.language` when set, else
@@ -27,7 +28,7 @@ export interface RenderedPush {
   body: string;
 }
 
-function escapeHtml(str: string): string {
+export function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -58,11 +59,10 @@ function footerTextToHtml(text: string): string {
 // primary action; red stays an accent. One flat surface per scheme, no cards,
 // bands or gradients. Inline hex values work without CSS variables.
 const EMAIL_BRAND_NAME = "hackOS";
-const EMAIL_INK = "#030846";
+export const EMAIL_INK = "#030846";
 const EMAIL_CREAM = "#FAFAFA";
 const EMAIL_MUTED_TEXT = "#484C78"; // ink 72% on cream: secondary text
 const EMAIL_HAIRLINE = "#DCDDE4"; // ink 12% on cream: dividers and frames
-const EMAIL_COLUMN_WIDTH = 520;
 const EMAIL_BUTTON_RADIUS = 8;
 
 // H52: reuse the edition's self-hosted display face where email clients allow
@@ -71,7 +71,7 @@ const EMAIL_FONT_FACES = `
       @font-face { font-family:'Arvo'; font-style:normal; font-weight:400; font-display:swap; src:url(${escapeHtml(`${config.WEB_URL}/fonts/hackudc-2027/arvo-regular.woff2`)}) format('woff2'); }`;
 const EMAIL_FONT_STACK =
   "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const EMAIL_DISPLAY_FONT_STACK = "'Arvo',Georgia,'Times New Roman',serif";
+export const EMAIL_DISPLAY_FONT_STACK = "'Arvo',Georgia,'Times New Roman',serif";
 const EMAIL_MONO_FONT_STACK =
   "ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace";
 
@@ -97,12 +97,13 @@ function headerMarkup(): string {
                 <!--<![endif]-->`;
 }
 
-function brandWrapHtml(
+export function brandWrapHtml(
   subject: string,
   bodyHtml: string,
   preheader: string,
   language: Language,
   heading: string,
+  footerLinkHtml = "",
 ): string {
   return `<!doctype html>
 <html lang="${language}">
@@ -163,7 +164,7 @@ function brandWrapHtml(
             <tr>
               <td class="email-rule email-muted" style="padding:24px 0 0;border-top:1px solid ${EMAIL_HAIRLINE};color:${EMAIL_MUTED_TEXT};font-size:13px;line-height:1.6;text-align:left;">
                 <div style="font-weight:600;margin-bottom:4px;">${EMAIL_BRAND_NAME}</div>
-                <div>${footerTextToHtml(renderEmailFooter(language))}</div>
+                <div>${footerTextToHtml(renderEmailFooter(language))}</div>${footerLinkHtml}
               </td>
             </tr>
           </table>
@@ -178,7 +179,7 @@ function brandWrapHtml(
 const BARE_URL_LINE = /^(https?:\/\/\S+)$/;
 const LABELED_LINK_LINE = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/;
 
-function ctaButton(url: string, label: string): string {
+export function ctaButton(url: string, label: string): string {
   // H15/H52: declining remains a secondary action beside confirmation.
   if (/^https?:\/\/[^/?#]+\/applications\/decline(?:[?#]|$)/.test(url)) {
     return `<table role="presentation" cellpadding="0" cellspacing="0" class="email-btn-secondary" style="margin:8px 0 28px;max-width:100%;">
@@ -321,10 +322,14 @@ function templateOf({ template, vars }: EmailPayload): string | undefined {
 }
 
 /** `etaMinutes` chooses between the texts for one minute and for several (H38). */
-function textVars(vars: Record<string, unknown> = {}): Record<string, unknown> {
-  return vars.etaMinutes === undefined
-    ? vars
-    : { ...vars, count: Math.max(1, Number(vars.etaMinutes)) };
+function textVars(vars: Record<string, unknown> = {}, language: Language): Record<string, unknown> {
+  return {
+    ...vars,
+    ...(vars.etaMinutes !== undefined && { count: Math.max(1, Number(vars.etaMinutes)) }),
+    ...(typeof vars.reasonCode === "string" && {
+      reason: translateErrorCode(vars.reasonCode, language),
+    }),
+  };
 }
 
 function emailTemplateOf(payload: EmailPayload, language: Language): string {
@@ -373,7 +378,7 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
     eventName: config.APPLE_PASS_ORGANIZATION,
     // Decisions queued before the optional rejection reason existed omit it.
     rejectionDetails: "",
-    ...textVars(payload.vars),
+    ...textVars(payload.vars, language),
   };
   if (templateName === "auth.invite") Object.assign(vars, inviteVars(vars, language));
   if (templateName === "project.invite") {
@@ -383,7 +388,7 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
   const heading = emailTemplateExists(`mail.${templateName}.heading`, language)
     ? translateEmail(`mail.${templateName}.heading`, language, vars)
     : subject;
-  const rendered = translateEmail(`mail.${templateName}.body`, language, vars);
+  const rendered = translateEmail(`mail.${templateName}.body`, language, vars).trim();
   const text = rendered.replace(LABELED_LINK, "$1: $2");
   const html = brandWrapHtml(
     subject,
@@ -407,10 +412,10 @@ function pushTemplateOf(payload: EmailPayload, language: Language): string | nul
 export function renderPushTemplate(payload: EmailPayload, language: Language): RenderedPush {
   const template = pushTemplateOf(payload, language);
   if (template) {
-    const vars = textVars(payload.vars);
+    const vars = textVars(payload.vars, language);
     return {
       title: translateEmail(`push.${template}.title`, language, vars),
-      body: translateEmail(`push.${template}.body`, language, vars),
+      body: translateEmail(`push.${template}.body`, language, vars).trim(),
     };
   }
   if (typeof payload.subject !== "string" && typeof payload.body !== "string") {

@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { skipCardHandover } from "./card-handover";
+import { expect, test } from "./fixtures";
 
 const marks = (page: Page) => page.locator("[data-auth-card] [data-slot=required-mark]:visible");
 const required = (page: Page) =>

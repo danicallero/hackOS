@@ -102,6 +102,7 @@ export function notificationText(payload: unknown) {
 const NAMES = [
   "applicationName",
   "challengeName",
+  "deliveryName",
   "eventName",
   "helperName",
   "inviterName",

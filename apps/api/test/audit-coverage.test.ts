@@ -23,6 +23,9 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "POST /api/schedule/translate",
     "POST /api/announcements/translate",
     "POST /api/translations/suggest",
+    "POST /api/campaigns/:id/audience/count",
+    "POST /api/campaigns/:id/deliveries/:deliveryId/email-preview",
+    "POST /api/campaigns/:id/pieces/:pieceId/preview",
   ],
   "a person's own content, drafts and account": [
     "PUT /api/applications/:id/response",
@@ -38,6 +41,7 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
     "PATCH /api/helpdesk/requests/:id",
     "POST /api/helpdesk/requests/:id/cancel",
   ],
+  "only brings forward work that audits what it changes": ["POST /api/campaigns/channels/webhook"],
   "a person's own reading state, preferences and devices": [
     "PATCH /api/me/ui-prefs",
     "PUT /api/me/live-activities/device",
@@ -70,6 +74,10 @@ const NOT_AUDITED: Record<string, readonly string[]> = {
   ],
   "a name for a company's own use": ["PATCH /api/enterprises/:id/stand-tags/:tagId"],
   "audited by the module of each text, out of sight here": ["POST /api/translations/approve"],
+  "only answers with an address": [
+    "POST /api/me/discord/connect",
+    "POST /api/discord/interactions",
+  ],
   "venue screens": ["PATCH /api/tv/mode", "DELETE /api/tv/mode", "PATCH /api/tv/config"],
   "technical reports": ["POST /api/telemetry/refetch-storm", "POST /api/wallet/apple/v1/log"],
 };

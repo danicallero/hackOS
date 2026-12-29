@@ -1,6 +1,8 @@
 {
   "mail": {
     "footer": "Si no esperabas este correo, puedes ignorarlo y no pulsar ningún enlace.\n\nEste mensaje es automático.\nPara contactar con la organización, escribe a {{contactEmail}}.",
+    "unsubscribe": "Dejar de recibir correo promocional",
+    "testSubject": "[Prueba] {{subject}}",
     "event": {
       "reminder": {
         "subject": "Tu entrada para {{eventName}}",
@@ -137,6 +139,20 @@
         "location": "Lugar: {{location}}"
       }
     },
+    "campaign": {
+      "postNotPublished": {
+        "subject": "La publicación «{{deliveryName}}» no ha salido",
+        "body": "{{reason}}\n\nÁbrela en hackOS para publicarla o volver a programarla."
+      },
+      "postInDoubt": {
+        "subject": "No sabemos si «{{deliveryName}}» se ha publicado",
+        "body": "La red social no lo ha confirmado. Mira allí si ha salido e indícalo en hackOS antes de publicarla otra vez."
+      },
+      "scheduleFailed": {
+        "subject": "El correo programado «{{deliveryName}}» no se ha enviado",
+        "body": "{{reason}}\n\nAbre la campaña en hackOS para volver a programarlo o enviarlo ahora."
+      }
+    },
     "rsvp": {
       "reminder": {
         "subject": "Dinos si vienes",
@@ -233,6 +249,26 @@
           "body": "Confirma tu plaza antes del {{deadline}}."
         }
       }
+    },
+    "campaign": {
+      "scheduleFailed": {
+        "title": "No se ha enviado el correo programado «{{deliveryName}}»",
+        "body": "{{reason}}"
+      },
+      "postNotPublished": {
+        "title": "No ha salido la publicación «{{deliveryName}}»",
+        "body": "{{reason}}"
+      },
+      "postInDoubt": {
+        "title": "No sabemos si «{{deliveryName}}» se ha publicado",
+        "body": "Mira en la red social si ha salido e indícalo en hackOS."
+      }
     }
+  },
+  "discord": {
+    "roleCommand": "Consigue tu rol de sponsor u organizador",
+    "roleAnswer": "Entra en hackOS y vincula tu cuenta de Discord para conseguir tu rol.",
+    "openHackos": "Abrir hackOS",
+    "rolesClosed": "Este evento no está dando roles ahora mismo."
   }
 }

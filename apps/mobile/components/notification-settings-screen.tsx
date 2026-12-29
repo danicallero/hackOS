@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
   OPTIONAL_CATEGORIES,
-  OPTIONAL_CATEGORY_LIST,
+  optionalCategories,
   PROMOTIONAL_CATEGORY,
 } from "@hackos/shared/notification-channels";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -159,7 +159,9 @@ export function NotificationSettingsScreen() {
   const groups: Array<{ title: string; categories: NotificationCategory[] }> = [
     {
       title: t("alertsSectionEvent"),
-      categories: OPTIONAL_CATEGORY_LIST,
+      categories: optionalCategories({
+        sendsCampaigns: has(capabilities, CAPABILITIES.CAMPAIGNS_SEND),
+      }),
     },
     {
       title: t("projectJudging"),

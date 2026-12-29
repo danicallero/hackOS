@@ -129,7 +129,10 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
     authClient.$fetch<T>(url, { ...options, signal }),
   );
   // A transport failure has no status and keeps the key for the user's retry.
-  if (intent) settleIntentKey(intent, error ? (error.status ?? null) : 200);
+  if (intent) {
+    const details = (error as { error?: { details?: unknown } } | null)?.error?.details;
+    settleIntentKey(intent, error ? (error.status ?? null) : 200, details);
+  }
   if (error) {
     const envelope = error as {
       error?: { code?: string; message?: string; details?: unknown };

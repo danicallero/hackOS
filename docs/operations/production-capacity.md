@@ -20,6 +20,7 @@ Production runs one container of each service. The limits are fixed in
 | `web` | 1 GiB | 1 GiB | Page rendering |
 | `proxy` | 256 MiB | 256 MiB | Connections |
 | **Total** | **13.25 GiB** | **6.25 GiB** | |
+| `render`, only if enabled | 2 GiB | 1 GiB | One campaign render at a time, with 2 CPUs and 512 processes. What it writes in `/tmp` counts as its memory |
 
 - Swap absorbs a short burst. Sustained swap is a capacity incident: it adds latency and can still
   exhaust the host.
@@ -111,7 +112,8 @@ versioned in the infrastructure repository. Its panels disappear when collection
 | Mail `sent` but nobody received it | Bounces in Mailcow or SES | The relay accepted it; the problem is after it |
 
 In `notification_outbox`, `sent` means that the relay accepted the message, not that it reached the
-mailbox. The application does not know about later bounces.
+mailbox. The application only knows about later bounces in
+[campaign email](../features/campaigns.md#what-the-mail-service-reports).
 
 ### Finding production logs in the existing Grafana
 
