@@ -361,3 +361,8 @@ export async function countQueries(work: () => Promise<unknown>): Promise<number
     spy.mockRestore();
   }
 }
+
+/** 19 February of next year, 18:00 in Spain: always to come, and always in winter time. */
+export function futureWinterStart(): Date {
+  return new Date(Date.UTC(new Date().getUTCFullYear() + 1, 1, 19, 17));
+}
