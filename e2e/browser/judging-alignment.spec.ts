@@ -1,4 +1,5 @@
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
+import { now } from "./clock";
 import { expect, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
@@ -8,8 +9,8 @@ for (const width of [1600, 1280, 1024]) {
     await setupJudging(page, {
       entry: {
         status: "presenting",
-        room_entered_at: new Date(Date.now() - 9 * 60000).toISOString(),
-        presentation_started_at: new Date(Date.now() - 200000).toISOString(),
+        room_entered_at: new Date(now() - 9 * 60000).toISOString(),
+        presentation_started_at: new Date(now() - 200000).toISOString(),
         presentation_total_seconds: 480,
       },
       pitchDeck: false,

@@ -1,10 +1,11 @@
 import type { Page } from "@playwright/test";
+import { now } from "./clock";
 import { expect, test } from "./fixtures";
 
 /** H41, H42: nobody can scroll a wall, so blocks may neither overlap nor leave the screen. */
 
 const HOUR = 3_600_000;
-const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
+const at = (hours: number) => new Date(now() + hours * HOUR).toISOString();
 const MODES = ["live", "rooms", "schedule", "sponsors", "wifi", "github", "connections"] as const;
 
 async function openWall(
