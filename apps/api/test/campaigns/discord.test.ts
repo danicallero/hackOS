@@ -410,7 +410,7 @@ describe("publishing in Discord (#1420)", () => {
 
 describe("the Discord server of an edition (#1420)", () => {
   let organizer: number;
-  const roles = { sponsorRoleId: null, organizerRoleId: null, organizerFrom: [] };
+  const roles = { sponsorRoleId: null, pairs: [] };
   const choose = (serverId: string | null, user?: number) => call("PUT", { serverId, roles }, user);
   const call = async (method: "GET" | "PUT", payload?: object, user = organizer) =>
     (await getApp()).inject({
@@ -448,7 +448,7 @@ describe("the Discord server of an edition (#1420)", () => {
     expect((await call("GET")).json().serverId).toBe(FAKE_GUILD.id);
     expect(await audits()).toHaveLength(1);
     const noRoles = {
-      ...{ discordSponsorRole: null, discordOrganizerRole: null, discordOrganizerFrom: null },
+      ...{ discordSponsorRole: null, discordRolePairs: null },
     };
     expect((await audits())[0]).toEqual({
       actor_id: organizer,
@@ -480,7 +480,7 @@ describe("the Discord server of an edition (#1420)", () => {
     config.DISCORD_BOT_TOKEN = undefined;
     expect((await call("GET")).json()).toEqual({
       ...{ serverId: null, bot: null, roleOptions: null },
-      roles: { sponsorRoleId: null, organizerRoleId: null, organizerFrom: [] },
+      roles: { sponsorRoleId: null, pairs: [] },
     });
     config.DISCORD_BOT_TOKEN = "revoked.token";
     const res = await call("GET");

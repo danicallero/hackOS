@@ -21,8 +21,13 @@ const discordServerBody = z
     roles: z
       .object({
         sponsorRoleId: discordId.nullable(),
-        organizerRoleId: discordId.nullable(),
-        organizerFrom: z.array(z.number().int().positive()).max(50),
+        pairs: z
+          .array(
+            z
+              .object({ hackosRoleId: z.number().int().positive(), discordRoleId: discordId })
+              .strict(),
+          )
+          .max(100),
       })
       .strict(),
   })
@@ -39,7 +44,7 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read the Discord server of the edition",
         description:
-          "Which Discord server campaigns publish in (`serverId`, null when none is chosen) and the deployment's bot: its name, the link that invites it with the permissions it needs, and the servers it is in. `bot` is null without `DISCORD_BOT_TOKEN`. `roles` has the role of the server that sponsors get, the one that organizers get, and the roles of hackOS that make somebody an organizer (H43); null while one is off. `roleOptions` has what can be chosen and what is missing: `problem` says why hackOS does not give a role (`above_bot`, `administrator`, or `powerful`, which only stops the one of the sponsors), `inviteUrl` is there when the bot needs the permission to manage roles, `needsSecret` without `DISCORD_CLIENT_SECRET`, and `missingRedirect` is the address that has to be added in Discord's portal. Discord is asked every time, so a server shows up as soon as someone invites the bot: 503 `social_provider_refused` when it refuses the token and `social_provider_unavailable` when it does not answer. The token is never returned (#1420).",
+          "Which Discord server campaigns publish in (`serverId`, null when none is chosen) and the deployment's bot: its name, the link that invites it with the permissions it needs, and the servers it is in. `bot` is null without `DISCORD_BOT_TOKEN`. `roles` has the role of the server that sponsors get, null while it is off, and in `pairs` the one that each role of hackOS gives (H43). `roleOptions` has what can be chosen and what is missing: `problem` says why hackOS does not give a role (`above_bot`, or `administrator` and `powerful`, which only stop the one of the sponsors), `inviteUrl` is there when the bot needs the permission to manage roles, `needsSecret` without `DISCORD_CLIENT_SECRET`, and `missingRedirect` is the address that has to be added in Discord's portal. Discord is asked every time, so a server shows up as soon as someone invites the bot: 503 `social_provider_refused` when it refuses the token and `social_provider_unavailable` when it does not answer. The token is never returned (#1420).",
       },
     },
     async () => getDiscordServer(),
@@ -54,7 +59,7 @@ export function registerDiscordRoutes(app: FastifyInstance): void {
         body: discordServerBody,
         summary: "Choose the Discord server of the edition",
         description:
-          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. `roles` turns on the roles of sponsors and organizers (H43): the bot adds the command `/role` to the server, again if the same is saved, and takes it away when they are turned off. 400 `discord_roles_refused` for a role with a problem, the same role for both, or something still missing in `roleOptions`, and 400 `discord_cannot_reach` when Discord cannot call this hackOS. Audited (H53, #1420).",
+          "Campaigns publish in the channels of this server from now on; null turns Discord off for the edition. 400 `discord_server_unknown` when the bot is not in it. A post already prepared for a channel of another server cannot go out. `roles` turns on the roles that hackOS gives (H43): the bot adds the command `/role` to the server, again if the same is saved, and takes it away when they are turned off. 400 `discord_roles_refused` for a role with a problem, a role of hackOS that is repeated or does not exist, or something still missing in `roleOptions`, and 400 `discord_cannot_reach` when Discord cannot call this hackOS. Audited (H53, #1420).",
       },
     },
     async (req) => chooseDiscordServer(actorOf(req), req.body),

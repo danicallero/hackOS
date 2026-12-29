@@ -424,15 +424,17 @@ export async function scrubRelationships(
   // What was given stays without its owner until the worker has taken the role away in Discord. A
   // finished edition gives and takes nothing any more.
   await client.query(
-    `DELETE FROM discord_given_roles d USING editions e
-      WHERE d.user_id = $1 AND e.event_key = d.event_key
-        AND (d.role_id IS NULL OR NOT e.is_current OR e.status = 'closed')`,
+    `DELETE FROM discord_held_roles h USING editions e
+      WHERE h.user_id = $1 AND e.event_key = h.event_key
+        AND (NOT h.is_held OR NOT e.is_current OR e.status = 'closed')`,
     [userId],
   );
   await client.query(
-    "UPDATE discord_given_roles SET user_id = NULL, next_try_at = now() WHERE user_id = $1",
+    "UPDATE discord_held_roles SET user_id = NULL, next_try_at = now() WHERE user_id = $1",
     [userId],
   );
+  // Only the previous release writes here (migration 1071).
+  await client.query("DELETE FROM discord_given_roles WHERE user_id = $1", [userId]);
   await client.query(`UPDATE campaign_publications SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);

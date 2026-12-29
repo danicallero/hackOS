@@ -16,15 +16,18 @@ vi.mock("@/lib/i18n", () => import("./notifications-test-harness"));
 
 const SERVER = { id: "100000000000000001", name: "Example Hackathon" };
 const bot = { name: "example-bot", inviteUrl: "https://discord.com/invite-bot", servers: [SERVER] };
-const NO_ROLES = { sponsorRoleId: null, organizerRoleId: null, organizerFrom: [] };
+const NO_ROLES = { sponsorRoleId: null, pairs: [] };
 const OFF = { bot, roles: NO_ROLES, roleOptions: null };
 const roleOptions = {
   roles: [
-    { id: "40", name: "Boss", problem: "above_bot" },
-    { id: "41", name: "Sponsor", problem: null },
-    { id: "42", name: "Team", problem: "powerful" },
+    { id: "40", name: "Boss", color: null, problem: "above_bot" },
+    { id: "41", name: "Sponsor", color: "#3498db", problem: null },
+    { id: "42", name: "Team", color: null, problem: "administrator" },
   ],
-  organizerFrom: [{ id: 7, name: "Organization" }],
+  hackosRoles: [
+    { id: 7, name: "Organization" },
+    { id: 8, name: "Mentor" },
+  ],
   ...{ inviteUrl: null, needsSecret: false, missingRedirect: null },
 };
 const get = vi.mocked(api.get);
@@ -104,26 +107,25 @@ describe("DiscordTab", () => {
     expect(text()).toContain(SERVER.name);
   });
 
-  describe("the roles of sponsors and organizers (H43)", () => {
+  describe("the roles that hackOS gives (H43)", () => {
     const load = (changes: object = {}) =>
       get.mockResolvedValue({ ...OFF, serverId: SERVER.id, roleOptions, ...changes });
     const field = (id: string) => section.container.querySelector(id) as HTMLButtonElement;
     const SPONSOR = "#discord-sponsor-role";
-    const ORGANIZER = "#discord-organizer-role";
+    const TEAM = "#discord-role-7";
 
-    it("chooses both, and asks who is an organizer before saving", async () => {
+    it("pairs each role of hackOS with one of Discord", async () => {
       load();
       await render();
       const user = await choose("Sponsor", SPONSOR);
-      await choose("Team", ORGANIZER);
-      await act(async () => user.click(button("saveChanges")));
-      expect(put).not.toHaveBeenCalled();
-      expect(text()).toContain("fieldRequired");
-      await choose("Organization", "#discord-organizer-from");
+      await choose("Team", TEAM);
+      expect(text()).toContain("discordRoleGivesAdministrator");
+      await choose("Sponsor", "#discord-role-8");
+      await choose("discordRoleNone", TEAM);
       await act(async () => user.click(button("saveChanges")));
       expect(put).toHaveBeenCalledWith("/api/campaigns/discord", {
         serverId: SERVER.id,
-        roles: { sponsorRoleId: "41", organizerRoleId: "42", organizerFrom: [7] },
+        roles: { sponsorRoleId: "41", pairs: [{ hackosRoleId: 8, discordRoleId: "41" }] },
       });
     });
 
@@ -133,24 +135,15 @@ describe("DiscordTab", () => {
       await act(async () => userEvent.setup().click(field(SPONSOR)));
       const disabled = [...document.querySelectorAll("[role=option][aria-disabled=true]")];
       expect(disabled.map((option) => option.textContent)).toEqual([
-        ...["Boss (discordRoleOptionAboveBot)", "Team (discordRoleOptionPowerful)"],
+        ...["Boss (discordRoleOptionAboveBot)", "Team (discordRoleOptionAdministrator)"],
       ]);
     });
 
     it("says why the chosen role stopped working, or that it is gone", async () => {
-      load({ roles: { sponsorRoleId: "40", organizerRoleId: "99", organizerFrom: [7] } });
+      load({ roles: { sponsorRoleId: "40", pairs: [{ hackosRoleId: 7, discordRoleId: "99" }] } });
       await render();
       expect(text()).toContain("discordRoleAboveBot");
       expect(text()).toContain("discordRoleGone");
-    });
-
-    it("does not save the same role for both", async () => {
-      load({ roles: { ...NO_ROLES, sponsorRoleId: "41" } });
-      await render();
-      const user = await choose("Sponsor", ORGANIZER);
-      expect(text()).toContain("discordRoleRepeated");
-      await act(async () => user.click(button("saveChanges")));
-      expect(put).not.toHaveBeenCalled();
     });
 
     it("says everything that is missing before it can be turned on", async () => {
