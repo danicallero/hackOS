@@ -4,6 +4,7 @@ import { pool } from "./db/pool.js";
 import { startMetricsServer } from "./lib/metrics-server.js";
 import { startWorkers, stopQueues } from "./lib/queues.js";
 import { closeValkey } from "./lib/valkey.js";
+import { startDiscordPresence } from "./modules/campaigns/social/index.js";
 import { captureProcessCrashes } from "./runtime/logging.js";
 
 // Importing the module registry has the side effect of registering
@@ -12,6 +13,7 @@ await import("./modules/index.js");
 
 captureProcessCrashes();
 startWorkers();
+const stopDiscordPresence = startDiscordPresence();
 const metricsServer = await startMetricsServer();
 console.log("hackOS worker running");
 
@@ -28,6 +30,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
         console.error(`[worker] shutdown step ${name} failed`, err);
       }
     };
+    await step("discord", stopDiscordPresence);
     // BullMQ's close waits for active jobs, so a rolling deploy retires this
     // worker without abandoning them; Compose's stop_grace_period bounds the
     // wait, and a job interrupted past it is retried after its lock expires

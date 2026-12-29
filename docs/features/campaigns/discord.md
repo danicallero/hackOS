@@ -4,6 +4,8 @@ A bot publishes social deliveries in the text and announcement channels and the 
 Discord server. It is one more network of [Social posts](./social-posts.md): the same approval, schedule and
 rules against duplicates. Everything here is optional.
 
+While the deployment has its token, the bot also [shows as online](#online-all-the-time) in the server.
+
 ## Setting it up
 
 Nothing about an event is in the code. The bot belongs to the deployment and the server to the edition.
@@ -101,6 +103,32 @@ Discord signs every call with the key of the bot's application (Ed25519). `POST 
 one without that signature or more than five minutes old. Discord waits three seconds
 for the answer, so the queue `discord-answers` gives the roles and finishes it. For that hackOS keeps the token of the
 answer in Valkey for 15 minutes, the time that Discord accepts it.
+
+## Online all the time
+
+Discord shows a bot as online only while it holds a connection to its
+[Gateway](https://docs.discord.com/developers/events/gateway), a WebSocket. Everything else hackOS does goes by HTTP,
+so the worker keeps that connection open only for this. It starts with the worker, whenever there is a
+`DISCORD_BOT_TOKEN`, and does not depend on an edition being open or having a server: the bot belongs to the deployment.
+
+The connection asks for no events (`intents: 0`), so it needs no privileged intent and hackOS ignores the few that
+arrive. **Commands still arrive by HTTP.** Discord sends them one way or the other, never both, and
+[an Interactions Endpoint URL chooses HTTP](https://docs.discord.com/developers/interactions/overview#preparing-for-interactions).
+hackOS sets that address when it adds `/role`.
+
+| What happens | What the worker does |
+|---|---|
+| Discord asks to reconnect, the connection is cut or a heartbeat gets no answer | Connects again in 1 to 2 seconds and resumes the same session |
+| The session can no longer be resumed | Starts another |
+| It fails again, or a session lasts less than 10 minutes | Waits twice as long each time, up to 5 minutes, with a random part. If Discord says how long to wait, at least that |
+| Discord refuses the token, or closes with 4004 or 4010 to 4014 | Stops trying and writes `[discord] offline until the next start` in the log. Fix the cause and restart the worker |
+| 100 or fewer of the 1,000 session starts of the day are left | Waits until Discord gives more. When they run out Discord cancels the token |
+
+None of this stops the queues or publishing. Discord counts the starts of the day for the whole bot, so the worker asks
+how many are left before each one: a worker that restarts again and again cannot use them up either.
+
+During a deployment the old and the new worker are both connected for a moment, each with its own session. When a
+worker stops it says goodbye, which ends its session at once, and waits one second at most for the answer.
 
 ## Channels
 

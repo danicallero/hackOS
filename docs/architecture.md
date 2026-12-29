@@ -44,7 +44,7 @@ built.
 |---|---|
 | `proxy` | The only one that publishes the web, the API and the worker metrics. It finds the running copies by itself, so an old and a new one live together during a [deployment](../deploy/README.md#zero-downtime-deploys-1327) |
 | `api` | HTTP and SSE. Keeps nothing of its own |
-| `worker` | [Background work](./api/background-workers.md). Same image; it only serves metrics |
+| `worker` | [Background work](./api/background-workers.md), and the connection that shows the Discord bot as online. Same image; it only serves metrics |
 | `web` | Next.js. It gets public addresses and no secrets, and the browser calls the API directly |
 | `postgres` | All the data |
 | `valkey` | Queues, realtime events, limits and short caches. Without persistence |
