@@ -30,6 +30,31 @@ function renamedTable(font: Buffer, tag: string, name: string): Buffer {
   return copy;
 }
 
+/** The same font with glyphs that each draw the next one twice, so the first draws 2^40 of them. */
+function nestedGlyphs(font: Buffer): Buffer {
+  const copy = Buffer.from(font);
+  const table = (tag: string) => copy.readUInt32BE(entryOf(copy, tag) + 8);
+  const [glyf, loca] = [table("glyf"), table("loca")];
+  const isLong = copy.readInt16BE(table("head") + 50) === 1;
+  const offsetOf = (glyph: number) =>
+    isLong ? copy.readUInt32BE(loca + glyph * 4) : copy.readUInt16BE(loca + glyph * 2) * 2;
+  const capitalA = 36;
+  const bytesUsed = 22;
+  for (let glyph = capitalA; glyph < capitalA + 40; glyph++) {
+    const start = offsetOf(glyph);
+    expect(offsetOf(glyph + 1) - start).toBeGreaterThanOrEqual(bytesUsed);
+    copy.writeInt16BE(-1, glyf + start);
+    // Two components without offset; 0x20 says that another one follows.
+    for (const [index, flags] of [0x22, 0x02].entries()) {
+      const component = glyf + start + 10 + index * 6;
+      copy.writeUInt16BE(flags, component);
+      copy.writeUInt16BE(glyph + 1, component + 2);
+      copy.writeUInt16BE(0, component + 4);
+    }
+  }
+  return copy;
+}
+
 /** The same font with letters only from space to tilde. */
 function asciiOnly(font: Buffer): Buffer {
   const spaceGlyph = 3;
@@ -91,6 +116,11 @@ describe("an edition's typefaces (#2138, H53)", () => {
     }
     const { res } = await put(TITLE, refused.variable);
     expect([res.statusCode, reason(res)]).toEqual([400, "brand_font_unsupported"]);
+  });
+
+  it("stops reading a font whose glyphs would keep the server busy for hours", () => {
+    expect(readFont(nestedGlyphs(arimo))).toEqual({ problem: "unsupported" });
+    expect(readFont(arimo)).toEqual({ mimeType: "font/ttf" });
   });
 
   it("says which characters a font lacks", async () => {

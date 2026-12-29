@@ -45,6 +45,8 @@ empty weight uses.
   letter of another typeface. The answer lists the ones it lacks.
 - Every table a browser asks for. Without one the browser refuses the font, and the piece would be
   drawn in another typeface with the widths of this one.
+- Read in under a second. Glyphs that draw other glyphs can make a small file take hours, and the API
+  answers nobody else meanwhile.
 
 The file is stored as it came, and only `readFont` (`apps/api/src/modules/brand/font.ts`) opens it
 in the API. The organization needs a license to use the typeface in its images.
