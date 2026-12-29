@@ -19,6 +19,8 @@ function open(bytes: Buffer): sharp.Sharp | null {
   if (sniffPhoto(bytes) || isGif(bytes)) return sharp(bytes, { limitInputPixels: MAX_PIXELS });
   const svg = cleanSvg(bytes.toString("utf8"));
   if ("problem" in svg) return null;
+  // The server has no fonts: the words would be missing from the logo without anybody knowing.
+  if (svg.bytes.includes("<text")) return null;
   const density = (SVG_DENSITY * SVG_SIDE) / Math.max(svg.width, svg.height);
   return sharp(svg.bytes, {
     limitInputPixels: MAX_PIXELS,
@@ -37,7 +39,8 @@ export async function readLogo(bytes: Buffer): Promise<Buffer | null> {
   if (!image) return null;
   try {
     const drawn = await image.autoOrient().png().toBuffer();
-    const { isOpaque } = await sharp(drawn).stats();
+    const { isOpaque, channels } = await sharp(drawn).stats();
+    if (!isOpaque && channels.at(-1)?.max === 0) return null;
     const trimmed = await sharp(drawn)
       .trim({ background: isOpaque ? WHITE : CLEAR })
       .toBuffer();

@@ -50,9 +50,36 @@ export async function collaboratorsOf(
   return drawn as DrawnCollaborator[];
 }
 
+/** Of the logos read last. A preview asks for them at each pause while someone writes. */
+const recent = new Map<string, Promise<Buffer | null>>();
+const MAX_RECENT = 24;
+
+/** `logo_url` can be written by hand, so it must not open the private files of others. */
+const LOGO_KEY = /^enterprises\/\d+\/logo-[\w.-]+$/;
+
+function logoKeyOf(url: string): string | null {
+  const key = storageKeyOf(url);
+  return key && LOGO_KEY.test(key) ? key : null;
+}
+
+/** Every upload has its own key, so what one holds never changes. */
 async function logoOf({ logoUrl }: DrawnCollaborator): Promise<Buffer | null> {
-  const key = storageKeyOf(logoUrl);
-  const object = key ? await getObjectIfPresent(key) : null;
+  const key = logoKeyOf(logoUrl);
+  if (!key) return null;
+  const reading = recent.get(key) ?? readStoredLogo(key);
+  recent.delete(key);
+  recent.set(key, reading);
+  for (const oldest of [...recent.keys()].slice(0, -MAX_RECENT)) recent.delete(oldest);
+  const logo = await reading.catch((error: unknown) => {
+    recent.delete(key);
+    throw error;
+  });
+  if (!logo) recent.delete(key);
+  return logo;
+}
+
+async function readStoredLogo(key: string): Promise<Buffer | null> {
+  const object = await getObjectIfPresent(key);
   if (!object?.Body) return null;
   const bytes = await object.Body.transformToByteArray().catch((error: unknown) => {
     throw new ServiceUnavailableError(`A logo was cut halfway: ${String(error)}`);

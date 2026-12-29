@@ -122,6 +122,9 @@ describe("the collaborators of a piece (#2207)", () => {
       await collaborator("Reaches out", { logo: svg('<image href="https://example.com/a.png"/>') }),
       await collaborator("Not an image", { logo: Buffer.from("hello") }),
       await collaborator("Elsewhere", { logo: "https://example.com/logo.png" }),
+      await collaborator("A private file", {
+        logo: await putObject(`campaigns/1/private-${process.pid}`, DRAWN, "image/svg+xml"),
+      }),
     ];
     const res = await preview(headers, piece);
     expect(res.statusCode).toBe(409);
@@ -224,6 +227,11 @@ describe("a logo of Empresas in a piece (#2207)", () => {
       .png()
       .toBuffer();
     expect(await readLogo(onBlue)).toMatchObject({ format: "jpeg", width: 300, height: 200 });
+  });
+
+  it("refuses one with words, which the server cannot draw, and an empty one", async () => {
+    expect(await readLogo(svg('<rect width="9" height="9"/><text y="9">Acme</text>'))).toBeNull();
+    expect(await readLogo(svg(""))).toBeNull();
   });
 
   it("takes a GIF and a WebP", async () => {

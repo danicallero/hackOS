@@ -261,7 +261,8 @@ companies of that `kind`. Nobody uploads them again.
   the companies with those ids, and `[]` leaves none.
 - **The logo** is the one for light backgrounds (`logo_url`). `readLogo` (`collaborator-logo.ts`)
   opens it from its bytes, cleans an SVG as the brand does and cuts its empty margins, so that each
-  logo gets the same room.
+  logo gets the same room. An SVG with words is refused, because the API has no fonts to draw them:
+  they have to be outlines.
 - **What stops the piece.** A collaborator without a logo, or with one that cannot be read or is not
   in our storage, answers 409 `campaign_collaborator_logo` with their names. More than fit answer
   409 `campaign_collaborator_limit`. A render that waits fails with the same reasons.
