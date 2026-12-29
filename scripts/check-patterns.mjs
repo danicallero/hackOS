@@ -1616,6 +1616,8 @@ for (const name of readdirSync(browserTests)) {
   if (name === "fixtures.ts") continue;
   for (const match of text.matchAll(/import \{[^}]*\btest\b[^}]*\} from "@playwright\/test"/g))
     report(match.index, "a test at the real time (import test from ./fixtures)");
+  for (const match of text.matchAll(/\.finished\b|\(\{ finished \}\)/g))
+    report(match.index, "a wait that fails when a render cancels the animation (use motionEnds)");
 }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);

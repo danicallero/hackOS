@@ -1,5 +1,5 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, motionEnds, shellUser, test } from "./fixtures";
 
 // H73
 const enterprise = {
@@ -75,14 +75,7 @@ for (const [state, width] of [
     await page.setViewportSize({ width, height: 900 });
     await openCompany(page, state);
     // Sections rise as they arrive (docs/design/ui-standard.md §5); measure the settled layout.
-    await page.evaluate(() =>
-      Promise.all(
-        document
-          .getAnimations()
-          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-          .map((animation) => animation.finished),
-      ),
-    );
+    await motionEnds(page);
     const rules = await page.evaluate(() =>
       ["Properties", "To do"].map((title) => {
         const heading = [...document.querySelectorAll("main section h2")].find(

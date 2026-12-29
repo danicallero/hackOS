@@ -1,4 +1,10 @@
-import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import {
+  test as base,
+  type ElementHandle,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { UI_TEST_IDS } from "../../packages/shared/src/ui-test-ids";
 import { pinClock, restartClock } from "./clock";
@@ -77,6 +83,27 @@ export const test = base.extend<UiFixtures>({
     await use(new SignInPage(page));
   },
 });
+
+/**
+ * Waits until nothing moves in the page, or in one element. A render can cancel an animation, which
+ * rejects its `finished`, and start another. The ones that never end do not count.
+ */
+export async function motionEnds(target: Page | Locator | ElementHandle<Element>) {
+  const isPage = "goto" in target;
+  const element = isPage ? target.locator("html") : target;
+  await (element as Locator).evaluate(async (node, subtree) => {
+    const moving = () =>
+      node
+        .getAnimations({ subtree })
+        .filter(
+          ({ playState, effect }) =>
+            playState === "running" && effect?.getComputedTiming().endTime !== Infinity,
+        );
+    for (let running = moving(); running.length > 0; running = moving()) {
+      await Promise.allSettled(running.map(({ finished }) => finished));
+    }
+  }, isPage);
+}
 
 /**
  * dnd-kit announces a keyboard drag before it listens for arrows: it attaches that listener in a

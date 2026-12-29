@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import type { JudgingPlannerData, PlanChanges } from "../../packages/shared/src/judging-plan";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, motionEnds, shellUser, test } from "./fixtures";
 import { stubRealtimeStream } from "./realtime-stub";
 
 /** H29, H39, H46: the queues of the event, and a plan that is reviewed before it is applied. */
@@ -257,9 +257,7 @@ for (const theme of ["light", "dark"] as const)
     await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
     const check = async () => {
       // Colours are measured once nothing moves.
-      await page.evaluate(() =>
-        Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
-      );
+      await motionEnds(page);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     };
     await expect(page.locator("[data-plan-answer=ready]")).toBeVisible();
