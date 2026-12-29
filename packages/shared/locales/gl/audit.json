@@ -30,8 +30,8 @@
       "discord_sponsor_role_taken": "{person} perdeu o rol de sponsor en Discord",
       "discord_organizer_role_given": "{person} recibiu o rol de organizador en Discord",
       "discord_organizer_role_taken": "{person} perdeu o rol de organizador en Discord",
-      "discord_role_given": "{person} recibiu un rol en Discord",
-      "discord_role_taken": "{person} perdeu un rol en Discord"
+      "discord_role_given": "{person} recibiu o rol {value} en Discord",
+      "discord_role_taken": "{person} perdeu o rol {value} en Discord"
     },
     "user_public_profile": {
       "public_profile.moderated": "{actor} retirou contido do perfil público de {person}",
@@ -104,9 +104,9 @@
       "updated": "{actor} editou o formulario {application}",
       "deleted": "{actor} eliminou o formulario {application}",
       "decision_wave_activated": "{actor} abriu a quenda {value} de decisións de {application}",
-      "decision_wave_completed": "{actor} rematou unha quenda de decisións de {application}",
+      "decision_wave_completed": "{actor} rematou a quenda {value} de decisións de {application}",
       "decision_wave_created": "{actor} creou a quenda {value} de decisións de {application}",
-      "decision_wave_deleted": "{actor} eliminou unha quenda de decisións de {application}"
+      "decision_wave_deleted": "{actor} eliminou a quenda {value} de decisións de {application}"
     },
     "application_response": {
       "confirmed": "{actor} confirmou a praza de {person} en {application}",
@@ -115,7 +115,7 @@
       "decided_rejected": "{actor} rexeitou a solicitude de {person} para {application}, aínda sen avisar",
       "decision_resent": "{actor} volveu enviarlle a {person} a decisión sobre {application}",
       "decision_sent": "{actor} envioulle a {person} a decisión sobre {application}: {value}",
-      "decision_wave_moved": "{actor} cambiou de quenda a decisión de {person} en {application}",
+      "decision_wave_moved": "{actor} pasou a decisión de {person} en {application} á quenda {value}",
       "draft_deleted": "{actor} eliminou o borrador de {person} para {application}",
       "duplicate_merged": "{actor} xuntou dúas solicitudes de {person} para {application}",
       "edited": "{actor} editou as respostas de {person} en {application}",
@@ -713,7 +713,9 @@
   },
   "bare": {
     "user": {
-      "attendee_role_set": "{actor} cambiou o rol de asistencia de {person}"
+      "attendee_role_set": "{actor} cambiou o rol de asistencia de {person}",
+      "discord_role_given": "{person} recibiu un rol en Discord",
+      "discord_role_taken": "{person} perdeu un rol en Discord"
     },
     "invite": {
       "create": "{actor} convidou a unha persoa",
@@ -724,10 +726,13 @@
     },
     "application": {
       "decision_wave_activated": "{actor} abriu unha quenda de decisións de {application}",
-      "decision_wave_created": "{actor} creou unha quenda de decisións de {application}"
+      "decision_wave_created": "{actor} creou unha quenda de decisións de {application}",
+      "decision_wave_completed": "{actor} rematou unha quenda de decisións de {application}",
+      "decision_wave_deleted": "{actor} eliminou unha quenda de decisións de {application}"
     },
     "application_response": {
-      "decision_sent": "{actor} envioulle a {person} a decisión sobre {application}"
+      "decision_sent": "{actor} envioulle a {person} a decisión sobre {application}",
+      "decision_wave_moved": "{actor} cambiou de quenda a decisión de {person} en {application}"
     },
     "presence": {
       "manual_time_log": "{actor} anotou unha entrada ou saída de {person}",
@@ -833,7 +838,9 @@
     "change": "{field}, de {before} a {after}",
     "set": "{field}, {after}",
     "cleared": "{field}, antes {before}",
-    "more": "{names} e {count} máis"
+    "more": "{names} e {count} máis",
+    "added": "engadiu {names}",
+    "removed": "quitou {names}"
   },
   "fields": {
     "name": "Nome",
@@ -1007,8 +1014,6 @@
     "intervals": "Horas",
     "windows": "Horario",
     "eventAccessOnly": "Só con acceso ao evento",
-    "open": "Aberto",
-    "configured": "Con horario",
     "ownChallengesOnly": "Só os seus retos",
     "names": "Nomes",
     "moved": "Fichas que cambiaron",

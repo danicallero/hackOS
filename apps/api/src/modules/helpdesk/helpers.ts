@@ -657,8 +657,8 @@ export async function replaceMyAvailability(
         entityId: userId,
         action: "availability_updated",
         changedFields: ["intervals"],
-        before: { intervals: before.length },
-        after: { intervals: intervals.length },
+        before: { intervals: before },
+        after: { intervals },
       });
     }
     return true;

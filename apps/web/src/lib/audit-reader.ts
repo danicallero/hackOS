@@ -16,7 +16,7 @@ import es from "@hackos/shared/locales/es/audit.json";
 import gl from "@hackos/shared/locales/gl/audit.json";
 import { useMemo } from "react";
 import { capabilityTitle } from "./capability-presentation";
-import { formatEventDate } from "./datetime";
+import { eventDateFormat, formatEventDate } from "./datetime";
 import { type MessageKey, type Translate, useLocale } from "./i18n";
 import { useSessionContext } from "./session";
 import type { Language } from "./types";
@@ -42,6 +42,8 @@ export function auditReader(names: AuditNames, t: Translate, language: Language)
     words: AUDIT_WORDS[language],
     names,
     date: (iso) => formatEventDate(iso, language, "dateTime"),
+    period: (startsAt, endsAt) =>
+      eventDateFormat(language, "dayMonthTime").formatRange(new Date(startsAt), new Date(endsAt)),
     number: (value) => value.toLocaleString(intlLocales(language)),
     list: (items) => joinNames(language, items),
     capability: (key) => capabilityTitle(key, t),

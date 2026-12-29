@@ -52,8 +52,9 @@ in its list of exceptions with a reason. It proves that a route can audit, not t
 
 **Private content is not copied** (`lib/audit-payload.ts`). States, figures, dates, ids, emails and badge
 codes are kept, because they are the evidence. Free text, answers, notes, names and secrets become
-`[private]`, without a hash. Public content of the event, such as the programme or an announcement for
-everybody, is kept as it is. Reading applies the same rule again, so old entries follow it too.
+`[private]`, without a hash. A field of type `enum` keeps its value, because it comes from a fixed list.
+Public content of the event, such as the programme or an announcement for everybody, is kept as it is.
+Reading applies the same rule again, so old entries follow it too.
 
 - If the snapshots do not show what changed, pass `changedFields`.
 - An entry about nobody on purpose passes `ip: null` and `userAgent: null`.
@@ -119,6 +120,12 @@ page and the text in the lists. Everything is in `packages/shared`:
 2. Write its sentence in the three `locales/*/audit.json`. It has to say everything; if a piece is
    missing, record it where the action happens.
 3. If it stores a new field, add it to `src/audit-fields.ts` with its type and name.
+
+What follows the sentence says what changed, with its values when they are short: a list says what came in
+and what went out. So store the values, never how many there were. The name of a field is left out when the
+sentence already has it, and a creation is not followed by the names of its private fields. A sentence that
+quotes a value takes it from `QUOTED_FIELD` (`src/audit-sentence.ts`) and needs another one in `bare`, for
+the entries that did not record it.
 
 `src/audit-about.ts` finds the names a sentence uses. `audit-sentence.test.ts` builds them all in the
 three languages, and fails if an id or a code is left or if nothing is named (`NAMELESS` has the

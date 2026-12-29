@@ -201,3 +201,24 @@ it("corrects only unambiguous legacy automatic executors and sources (H53)", () 
     }),
   ).toMatchObject({ actor_id: null, source: "web" });
 });
+
+it("keeps the values of a fixed list and the name of a Discord role, never a text (H53)", () => {
+  expect(
+    minimizeAuditSnapshot(
+      {
+        screenPlacement: "ticker",
+        project_gallery_audience: "everyone",
+        attendanceKind: "A sentence that somebody wrote",
+        discordRole: "Mentor",
+        login: "PRIVATE",
+      },
+      "user",
+    ),
+  ).toEqual({
+    screenPlacement: "ticker",
+    project_gallery_audience: "everyone",
+    attendanceKind: "[private]",
+    discordRole: "Mentor",
+    login: "[private]",
+  });
+});

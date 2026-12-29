@@ -203,7 +203,7 @@ export interface AuditChange {
   after: unknown;
 }
 
-const PRIVATE_VALUE = "[private]";
+export const PRIVATE_VALUE = "[private]";
 export const isPrivateValue = (value: unknown) => value === PRIVATE_VALUE;
 
 function stable(value: unknown): string {
@@ -247,6 +247,16 @@ function addStates(side: Side, field: "capabilities" | "steps", value: unknown) 
   }
 }
 
+/** Entries from before the pairs were a list hold "Team: Organizer, Companies: Sponsor". */
+function pairsOf(value: unknown): unknown {
+  if (value === null) return [];
+  if (typeof value !== "string" || isPrivateValue(value)) return value;
+  return value.split(/, (?=[^,]*: )/).map((pair) => {
+    const [hackosRole, ...discordRole] = pair.split(": ");
+    return { hackosRole, discordRole: discordRole.join(": ") };
+  });
+}
+
 function readSide(value: unknown): Side {
   const side: Side = new Map();
   for (const [field, item] of Object.entries(byFieldName(value))) {
@@ -256,8 +266,12 @@ function readSide(value: unknown): Side {
           addTranslations(side, name, { [language]: text });
     } else if (/I18n$/.test(field)) addTranslations(side, field.replace(/I18n$/, ""), item);
     else if (field === "capabilities" || field === "steps") addStates(side, field, item);
-    else if (isField(field))
-      side.set(field, { key: field, field, type: AUDIT_FIELDS[field], value: item });
+    else if (isField(field)) {
+      const type = AUDIT_FIELDS[field];
+      // Old entries kept how many hours there were, which says nothing about which.
+      if (type === "periods" && !Array.isArray(item)) continue;
+      side.set(field, { key: field, field, type, value: type === "pairs" ? pairsOf(item) : item });
+    }
   }
   return side;
 }
@@ -292,6 +306,8 @@ const NOT_REFS: ReadonlySet<string> = new Set([
   "capability",
   "steps",
   "step",
+  "periods",
+  "pairs",
 ]);
 
 /** The other side of an edit, when the entry has both. */
@@ -349,7 +365,7 @@ export function auditChanges(row: AuditFacts): AuditChange[] {
   for (const name of new Set((row.changed_fields ?? []).map(auditFieldName))) {
     const field = name.replace(/I18n$/, "");
     if (!edit && (before.size > 0 || after.size > 0) && !isListed(row, name)) continue;
-    if (!isField(field) || shown.has(field)) continue;
+    if (!isField(field) || shown.has(field) || AUDIT_FIELDS[field] === "periods") continue;
     const sides = [before.get(field), after.get(field)].filter((side) => side !== undefined);
     if (!sides.every((side) => isPrivateValue(side.value))) continue;
     if (field === "capabilities" || field === "steps") continue;
