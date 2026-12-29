@@ -196,7 +196,7 @@ API and worker receive them, except the first and the last. Everything here is o
 | `ZERNIO_API_KEY` | empty | Secret. Publishes on social networks, together with the next one. Without them, nothing is scheduled or published |
 | `ZERNIO_PROFILE_ID` | empty | Profile of this environment. In Zernio it must be named exactly like `WEB_DOMAIN`, or hackOS refuses to publish, so the values of production do nothing in staging ([provider](../features/campaigns/social-provider.md)) |
 | `ZERNIO_WEBHOOK_SECRET` | empty | Secret. Needs the two above |
-| `DISCORD_BOT_TOKEN` | empty | Secret. The bot of this environment. Without it, campaigns do not offer Discord ([setup](../features/campaigns/discord.md)) |
+| `DISCORD_BOT_TOKEN` | empty | Secret. The bot of this environment. With it the worker keeps the bot online. Without it, campaigns do not offer Discord ([setup](../features/campaigns/discord.md)) |
 | `DISCORD_CLIENT_SECRET` | empty | Secret, of the same application. Without it, sponsors and organizers get no roles (H43) |
 | `RENDER_TIMEOUT_SECONDS` | `300` | Longest render, from 1 to 3600. Only for `render` |
 

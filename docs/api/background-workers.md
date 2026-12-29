@@ -81,6 +81,12 @@ schedule. Those that act on an event do nothing while its edition is closed.
 Decisions on many applications at once are not a job: they run in the request, which answers with the
 ones it skipped.
 
+## The connection to Discord
+
+It is not a job. With `DISCORD_BOT_TOKEN`, whoever runs the workers also keeps one WebSocket open so that the bot
+[shows as online](../features/campaigns/discord.md#online-all-the-time) (#1420). It uses no queue, and its failures do not reach
+them.
+
 ## Adding one
 
 1. Call `registerWorker(name, processor)` when the module is imported (`src/lib/queues.ts`). Never create

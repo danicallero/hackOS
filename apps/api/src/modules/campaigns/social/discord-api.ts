@@ -70,6 +70,10 @@ export const discordAnswers = {
   person,
   people: z.array(person),
   created: z.object({ id }),
+  gateway: z.object({
+    url: z.string(),
+    session_start_limit: z.object({ remaining: z.number(), reset_after: z.number() }),
+  }),
   threads: z.object({ threads: z.array(thread), has_more: z.boolean().default(false) }),
   messages: z.array(
     z.object({
