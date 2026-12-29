@@ -95,20 +95,18 @@ function MyRoles() {
       return;
     }
     if (answer === "cancelled") setError({ message: t("discordRoleCancelled") });
-    let isLinked = false;
+    let linked: DiscordAccountStatus | null = null;
     try {
       if (answer && answer !== "cancelled") {
-        isLinked = await api.post(API, answer).then(
-          () => true,
-          (failure) => {
-            fail(failure, "couldNotLinkDiscord");
-            return false;
-          },
-        );
+        linked = await api.post<DiscordAccountStatus>(API, answer).catch((failure) => {
+          fail(failure, "couldNotLinkDiscord");
+          return null;
+        });
       }
       const now = await readRoles();
-      setAccount(now);
-      setIsCelebrating(isLinked && hasEveryRole(now));
+      // The bot answers in a moment and forgets which channel and command it was.
+      setAccount(linked ? { ...now, asked: linked.asked, serverUrl: linked.serverUrl } : now);
+      setIsCelebrating(linked !== null && hasEveryRole(now));
     } catch (failure) {
       fail(failure, "couldNotGetDiscordRole");
     }
@@ -137,9 +135,10 @@ function MyRoles() {
   const isClosed = account && !isAvailable;
   const isDone = account !== undefined && hasEveryRole(account);
   const doneTitle = t("discordRoleDone", { count: roles.length });
+  const isForQueue = username !== null && account?.asked === "queue" && roles.length === 0;
   return (
     <AuthCard
-      title={isDone ? doneTitle : t("discordRoleTitle")}
+      title={isDone ? doneTitle : isForQueue ? t("discordLinkedDone") : t("discordRoleTitle")}
       description={username ? `@${username}` : undefined}
       contentClassName="space-y-(--space-within-section)"
     >
@@ -150,7 +149,7 @@ function MyRoles() {
           onDone={() => setIsCelebrating(false)}
         />
       )}
-      {isDone && (
+      {(isDone || isForQueue) && (
         <div className="flex justify-center">
           <EmptyArt kind="party" />
         </div>
@@ -164,7 +163,8 @@ function MyRoles() {
         />
       )}
       {isClosed && <Hint>{t("discordRolesClosed")}</Hint>}
-      {account && username && <RoleList {...account} />}
+      {isForQueue && <Hint>{t("discordQueueReady")}</Hint>}
+      {account && username && !isForQueue && <RoleList {...account} />}
       {isAvailable && !username && <Hint>{t("discordRoleConnectDesc")}</Hint>}
       <div className="space-y-2">
         {username && serverUrl && (

@@ -28,14 +28,6 @@ async function readAccount(userId: number): Promise<DiscordIdentity | null> {
   return rows[0] ?? null;
 }
 
-export async function isLinked(discordUserId: string): Promise<boolean> {
-  const { rowCount } = await pool.query(
-    "SELECT 1 FROM discord_accounts WHERE discord_user_id = $1",
-    [discordUserId],
-  );
-  return rowCount === 1;
-}
-
 export async function getDiscordAccount(userId: number): Promise<DiscordAccountStatus> {
   const [isLinkable, isOpen, account, settings] = await Promise.all([
     canLink(userId),
@@ -51,6 +43,7 @@ export async function getDiscordAccount(userId: number): Promise<DiscordAccountS
     isAvailable: isLinkable && isOpen && givesRoles(settings.roles),
     canLink: isLinkable,
     username: account?.username ?? null,
+    asked: asked && (asked.command ?? "role"),
     profileUrl: account && `${DISCORD_PROFILE_URL}${account.id}`,
     serverUrl:
       guildId &&

@@ -276,6 +276,27 @@
     "rolePending_other": "Discord won't let us give you the {{roles}} roles yet. We'll keep trying.",
     "roleNothing": "Your account is linked, but you don't have a role yet. Ask the team to add you in hackOS and you'll get it automatically.",
     "roleNews_one": "🎉 {{person}} now has the {{roles}} role",
-    "roleNews_other": "🎉 {{person}} now has the {{roles}} roles"
+    "roleNews_other": "🎉 {{person}} now has the {{roles}} roles",
+    "scheduleCommand": "What is on now and what comes next",
+    "queueCommand": "Your turn in the judging queues",
+    "challengeCommand": "A challenge of the event and its prizes",
+    "challengeOption": "The challenge",
+    "scheduleTitle": "Schedule",
+    "scheduleNow": "Now",
+    "scheduleNext": "Next",
+    "scheduleUntil": "Until {{time}}",
+    "scheduleAt": "At {{time}}",
+    "scheduleOn": "{{day}} at {{time}}",
+    "scheduleNothing": "There is nothing left on the schedule.",
+    "openSchedule": "See the whole schedule",
+    "queueTitle": "Your turn",
+    "queueNothing": "You are not in any queue.",
+    "queueLink": "Sign in to hackOS and link your Discord account to see your turn.",
+    "openProject": "See my project",
+    "challengeCompany": "Company",
+    "challengePrizes": "Prizes",
+    "openChallenge": "See the challenge",
+    "challengeUnknown": "We can't find that challenge. Choose one from the list.",
+    "notHere": "This command doesn't work here."
   }
 }

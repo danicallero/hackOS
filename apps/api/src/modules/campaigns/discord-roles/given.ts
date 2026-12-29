@@ -4,10 +4,11 @@ import { audit } from "../../../lib/audit.js";
 import { getQueue, registerWorker } from "../../../lib/queues.js";
 import { liveUserSql } from "../../../lib/sql-predicates.js";
 import { captureError } from "../../../runtime/logging.js";
+import { putCommands } from "../discord-commands/registered.js";
 import { createDiscordApi, type DiscordApi, discordAnswers } from "../social/discord-api.js";
 import { discordBot } from "../social/index.js";
 import { SocialProviderError } from "../social/provider.js";
-import { givesRoles, putCommand, readDiscordSettings, refreshRoleNames } from "./settings.js";
+import { givesRoles, readDiscordSettings, refreshRoleNames } from "./settings.js";
 
 const QUEUE = "discord-roles";
 const TICK_MS = 60_000;
@@ -43,13 +44,10 @@ const ENTITLED = `
          max(p.role_name) AS role_name, max(p.role_color) AS role_color, bool_or(p.is_on) AS is_on
     FROM discord_accounts a JOIN users u ON u.id = a.user_id AND ${liveUserSql("u")}
     JOIN discord_role_pairs p ON p.event_key = current_edition()
-   WHERE CASE WHEN p.hackos_role_id IS NULL THEN EXISTS (
-       SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
-        WHERE s.user_id = a.user_id AND e.event_key = current_edition())
-     ELSE EXISTS (
-       SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-        WHERE ur.user_id = a.user_id AND ur.role_id = p.hackos_role_id
-          AND (ur.event_key IS NULL OR ur.event_key = current_edition())) END
+   WHERE EXISTS (
+     SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+      WHERE ur.user_id = a.user_id AND ur.role_id = p.hackos_role_id
+        AND (ur.event_key IS NULL OR ur.event_key = current_edition()))
    GROUP BY a.discord_user_id, a.user_id, p.guild_id, p.role_id`;
 
 /** Turning one off gives no more, but who has it keeps it while it corresponds. */
@@ -253,18 +251,30 @@ export async function processDiscordRoles(stopping?: AbortSignal): Promise<void>
   await forgetWhatIsOver();
 }
 
-/** Inviting the bot again, or another address of the API leaves the server without a working command. */
-export async function keepDiscordCommand(): Promise<void> {
+/** Whose account it is, unless they can no longer sign in to hackOS. */
+export async function readLinkedUser(discordUserId: string): Promise<number | null> {
+  const { rows } = await pool.query<{ user_id: number }>(
+    `SELECT d.user_id FROM discord_accounts d
+       JOIN users u ON u.id = d.user_id AND u.account_state = 'active'
+      WHERE d.discord_user_id = $1`,
+    [discordUserId],
+  );
+  return rows[0]?.user_id ?? null;
+}
+
+/** Inviting the bot again, or another address of the API leaves the server without working commands. */
+export async function keepDiscordCommands(): Promise<void> {
   if (!config.DISCORD_BOT_TOKEN || !(await isEditionOpen())) return;
   const { guildId, roles } = await readDiscordSettings(pool);
-  if (!guildId || !givesRoles(roles)) return;
+  if (!guildId) return;
   const api = createDiscordApi(discordBot());
-  await putCommand(api, guildId);
+  // The settings say when Discord cannot call this hackOS.
+  await putCommands(api, guildId, givesRoles(roles));
   await refreshRoleNames(api, guildId);
 }
 
 registerWorker(QUEUE, ({ name }, _token, signal) =>
-  name === COMMAND_JOB ? keepDiscordCommand() : processDiscordRoles(signal),
+  name === COMMAND_JOB ? keepDiscordCommands() : processDiscordRoles(signal),
 );
 
 export async function scheduleDiscordRoles(): Promise<void> {

@@ -8,7 +8,7 @@ import { pool, withTransaction } from "../../src/db/pool.js";
 import { withClosedEditionWrites } from "../../src/lib/edition.js";
 import { answerAsked } from "../../src/modules/campaigns/discord-roles/answers.js";
 import {
-  keepDiscordCommand,
+  keepDiscordCommands,
   processDiscordRoles,
 } from "../../src/modules/campaigns/discord-roles/given.js";
 import { signState } from "../../src/modules/campaigns/discord-roles/oauth.js";
@@ -20,7 +20,7 @@ import {
   makeCurrentEdition,
   useTestApp,
 } from "../helpers.js";
-import { useFakeDiscord } from "./discord-fixtures.js";
+import { receiveFromDiscord, useFakeDiscord } from "./discord-fixtures.js";
 import { FAKE_GUILD, FAKE_SECRET, PERMISSIONS } from "./fake-discord.js";
 
 const getApp = useTestApp();
@@ -33,7 +33,11 @@ const ALICE = { id: "500000000000000001", username: "alice" };
 const BOB = { id: "500000000000000002", username: "bob" };
 const PAGE = `${config.WEB_URL}/discord-role`;
 
+const FOR_ANYBODY = ["schedule", "challenge"];
+const ALL_COMMANDS = [...FOR_ANYBODY, "role", "queue"];
+
 let team: number;
+let sponsors: number;
 
 async function call(
   userId: number,
@@ -63,11 +67,7 @@ const settle = async () => {
 };
 
 async function represent(userId: number): Promise<void> {
-  await pool.query(
-    `WITH e AS (INSERT INTO enterprises (name) VALUES ('Company ' || $1::int) RETURNING id)
-     INSERT INTO sponsors (enterprise_id, user_id) SELECT id, $1::int FROM e`,
-    [userId],
-  );
+  await pool.query("INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)", [userId, sponsors]);
 }
 
 async function createSponsor(): Promise<number> {
@@ -91,7 +91,7 @@ const choose = (sponsor: string | null, organizer: string | null = null, guild =
     pool,
     guild,
     [
-      { id: sponsor, hackosRoleId: null },
+      { id: sponsor, hackosRoleId: sponsors },
       { id: organizer, hackosRoleId: team },
     ].flatMap(({ id, hackosRoleId }) =>
       id ? [{ id, hackosRoleId, name: NAMES[id] ?? id, color: "#3498db" }] : [],
@@ -118,9 +118,9 @@ beforeEach(async () => {
   fake.redirects = [PAGE];
   config.DISCORD_CLIENT_SECRET = FAKE_SECRET;
   const { rows } = await pool.query(
-    "INSERT INTO roles (name, position) VALUES ('Team', 1) RETURNING id",
+    "INSERT INTO roles (name, position) VALUES ('Team', 1), ('Companies', 2) RETURNING id",
   );
-  team = rows[0].id;
+  [team, sponsors] = rows.map(({ id }) => id);
   await choose(SPONSOR, ORGANIZER);
   return () => {
     config.DISCORD_CLIENT_SECRET = undefined;
@@ -133,17 +133,8 @@ describe("the command in Discord (H43, #1420)", () => {
     member: { user: ALICE },
   };
 
-  async function receive(body: object, signed: { at?: number; as?: object } = {}) {
-    const timestamp = String(Math.floor(signed.at ?? Date.now() / 1000));
-    return (await getApp()).inject({
-      ...{ method: "POST", url: "/api/discord/interactions", payload: JSON.stringify(body) },
-      headers: {
-        "content-type": "application/json",
-        "x-signature-timestamp": timestamp,
-        "x-signature-ed25519": fake.sign(timestamp, JSON.stringify(signed.as ?? body)),
-      },
-    });
-  }
+  const receive = (body: object, signed?: Parameters<typeof receiveFromDiscord>[3]) =>
+    receiveFromDiscord(getApp, fake, body, signed);
 
   it("answers Discord's own check", async () => {
     expect((await receive({ type: 1 })).json()).toEqual({ type: 1 });
@@ -242,7 +233,14 @@ describe("linking the Discord account (H43, #2155)", () => {
     await represent(userId);
     const before = (await call(userId, "GET")).json();
     expect(before).toEqual({
-      ...{ isAvailable: true, canLink: true, username: null, profileUrl: null, roles: [] },
+      ...{
+        isAvailable: true,
+        canLink: true,
+        username: null,
+        profileUrl: null,
+        asked: null,
+        roles: [],
+      },
       serverUrl: `https://discord.com/channels/${FAKE_GUILD.id}`,
     });
     const { username, profileUrl, roles } = (await link(userId)).json();
@@ -409,7 +407,10 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     const userId = await createOrganizer();
     await represent(userId);
     await link(userId);
-    await pool.query("DELETE FROM sponsors WHERE user_id = $1", [userId]);
+    await pool.query("DELETE FROM user_roles WHERE user_id = $1 AND role_id = $2", [
+      userId,
+      sponsors,
+    ]);
     await settle();
     expect(fake.rolesOf(ALICE.id)).toEqual([ORGANIZER]);
     await pool.query("DELETE FROM user_roles WHERE user_id = $1", [userId]);
@@ -424,7 +425,10 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
     await represent(userId);
     await choose(SPONSOR, SPONSOR);
     await link(userId);
-    await pool.query("DELETE FROM sponsors WHERE user_id = $1", [userId]);
+    await pool.query("DELETE FROM user_roles WHERE user_id = $1 AND role_id = $2", [
+      userId,
+      sponsors,
+    ]);
     await settle();
     expect(fake.rolesOf(ALICE.id)).toEqual([SPONSOR]);
     await pool.query("DELETE FROM user_roles WHERE user_id = $1", [userId]);
@@ -549,9 +553,15 @@ describe("keeping Discord as hackOS says (H43, #2155)", () => {
 describe("choosing the roles in the settings (H43, #2155)", () => {
   let organizer: number;
   const roles = () => ({
-    ...{ sponsorRoleId: SPONSOR, pairs: [{ hackosRoleId: team, discordRoleId: ORGANIZER }] },
+    pairs: [
+      { hackosRoleId: team, discordRoleId: ORGANIZER },
+      { hackosRoleId: sponsors, discordRoleId: SPONSOR },
+    ],
   });
-  const OFF = { sponsorRoleId: null, pairs: [] };
+  const OFF = { pairs: [] };
+  const only = (discordRoleId: string, hackosRoleId = team) => ({
+    pairs: [{ hackosRoleId, discordRoleId }],
+  });
   const save = async (chosen: object, serverId: string | null = FAKE_GUILD.id) =>
     (await getApp()).inject({
       ...{ method: "PUT", url: "/api/campaigns/discord", headers: asUser(organizer) },
@@ -573,7 +583,7 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
 
   it("puts the command in the server, tells Discord where to call and audits it (H53)", async () => {
     expect((await save(roles())).json()).toMatchObject({ roles: roles() });
-    expect(fake.commands).toEqual(["role"]);
+    expect(fake.commands).toEqual(ALL_COMMANDS);
     expect(fake.interactionsUrl).toBe(`${config.BETTER_AUTH_URL}/api/discord/interactions`);
     await save(roles());
     const { rows } = await pool.query(
@@ -582,22 +592,24 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     expect(rows).toEqual([
       {
         after: {
-          ...{ discordServer: FAKE_GUILD.name, discordSponsorRole: "Sponsor" },
-          discordRolePairs: "Team: Organizer",
+          discordServer: FAKE_GUILD.name,
+          discordRolePairs: "Team: Organizer, Companies: Sponsor",
         },
       },
     ]);
     await save(OFF);
+    expect(fake.commands).toEqual(FOR_ANYBODY);
+    await save(OFF, null);
     expect(fake.commands).toEqual([]);
   });
 
   it("puts the command back when the bot was invited again, without another trace (H53)", async () => {
     await save(roles());
-    const recover = [() => save(roles()), keepDiscordCommand];
+    const recover = [() => save(roles()), keepDiscordCommands];
     for (const again of recover) {
       Object.assign(fake, { commands: [], interactionsUrl: null });
       await again();
-      expect(fake.commands).toEqual(["role"]);
+      expect(fake.commands).toEqual(ALL_COMMANDS);
       expect(fake.interactionsUrl).toBe(`${config.BETTER_AUTH_URL}/api/discord/interactions`);
     }
     const { rowCount } = await pool.query(
@@ -605,30 +617,19 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     );
     expect(rowCount).toBe(1);
     await save(OFF);
-    await keepDiscordCommand();
-    expect(fake.commands).toEqual([]);
+    await keepDiscordCommands();
+    expect(fake.commands).toEqual(FOR_ANYBODY);
   });
 
   it("takes the new name and color of a role that changed in Discord", async () => {
     await save(roles());
     Object.assign(fake.roles[0] ?? {}, { name: "Companies", color: 0x00ff7f });
-    await keepDiscordCommand();
+    await keepDiscordCommands();
     const { rows } = await pool.query(
-      "SELECT role_name, role_color FROM discord_role_pairs WHERE hackos_role_id IS NULL",
+      "SELECT role_name, role_color FROM discord_role_pairs WHERE hackos_role_id = $1",
+      [sponsors],
     );
     expect(rows).toEqual([{ role_name: "Companies", role_color: "#00ff7f" }]);
-  });
-
-  it.each([
-    ["notify everyone", 17n],
-    ["mute people", 22n],
-    ["deafen people", 23n],
-    ["move people", 24n],
-    ["manage threads", 34n],
-  ])("does not let sponsors have a role that can %s", async (_what, bit) => {
-    fake.addRole("400000000000000004", "Helper", { position: 2, permissions: String(1n << bit) });
-    const res = await save({ ...roles(), sponsorRoleId: "400000000000000004" });
-    expect(codeOf(res)).toBe("discord_roles_refused");
   });
 
   it("offers every role with what stops it, the highest first as Discord orders them", async () => {
@@ -647,7 +648,7 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
       ["Sponsor", null],
       ["Organizer", null],
       ["Company", null],
-      ["Helper", "powerful"],
+      ["Helper", null],
       ["Admin", "administrator"],
     ]);
     expect(roleOptions.hackosRoles).toContainEqual({ id: team, name: "Team" });
@@ -657,14 +658,25 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     }
   });
 
+  it("offers the visible roles of hackOS, and a hidden one only while it is paired (H8)", async () => {
+    const offered = async () =>
+      (await read()).roleOptions.hackosRoles
+        .map(({ name }: { name: string }) => name)
+        .filter((name: string) => ["Companies", "Team"].includes(name));
+    expect(await offered()).toEqual(["Companies", "Team"]);
+    await save(only(ORGANIZER));
+    await pool.query("UPDATE roles SET is_visible = false");
+    expect(await offered()).toEqual(["Team"]);
+    expect(codeOf(await save(only(SPONSOR, sponsors)))).toBe("discord_roles_refused");
+    expect((await save(OFF)).statusCode).toBe(200);
+    expect(await offered()).toEqual([]);
+  });
+
   it("refuses what cannot work", async () => {
     fake.addRole("400000000000000004", "Helper", { position: 2, permissions: String(1n << 1n) });
     fake.addRole("400000000000000006", "Above", { position: 99 });
     const refused = [
-      { sponsorRoleId: "400000000000000004" },
-      { sponsorRoleId: "400000000000000006" },
-      { sponsorRoleId: FAKE_GUILD.id },
-      { sponsorRoleId: "200000000000000009" },
+      only(FAKE_GUILD.id),
       { pairs: [{ hackosRoleId: team, discordRoleId: "400000000000000006" }] },
       { pairs: [{ hackosRoleId: 999999, discordRoleId: ORGANIZER }] },
       { pairs: [...roles().pairs, { hackosRoleId: team, discordRoleId: OTHER }] },
@@ -692,9 +704,23 @@ describe("choosing the roles in the settings (H43, #2155)", () => {
     expect((await read()).roles).toEqual(OFF);
   });
 
+  it("still takes the server for campaigns then, and says that the commands do not work", async () => {
+    await save(OFF, null);
+    fake.interactionsUrl = null;
+    fake.failNext("PATCH /applications/@me", { status: 400, body: { message: "Invalid" } });
+    const saved = await save(OFF);
+    expect(saved.json()).toMatchObject({
+      ...{ serverId: FAKE_GUILD.id, roleOptions: { answersCommands: false } },
+    });
+    expect((await read()).roleOptions.answersCommands).toBe(false);
+    await keepDiscordCommands();
+    expect(fake.commands).toEqual(FOR_ANYBODY);
+    expect((await read()).roleOptions.answersCommands).toBe(true);
+  });
+
   it("leaves the command as the settings that won when two people save at once", async () => {
-    await Promise.all([save(roles()), save({ ...OFF, sponsorRoleId: OTHER })]);
-    expect((await read()).roles.sponsorRoleId).not.toBeNull();
-    expect(fake.commands).toEqual(["role"]);
+    await Promise.all([save(roles()), save(only(OTHER))]);
+    expect((await read()).roles.pairs).not.toEqual([]);
+    expect(fake.commands).toEqual(ALL_COMMANDS);
   });
 });

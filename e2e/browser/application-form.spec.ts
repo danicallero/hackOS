@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, motionEnds, shellUser, test } from "./fixtures";
 
 // H12
 
@@ -145,9 +145,7 @@ test("every field that opens a list looks, presses and opens the same way", asyn
       '[data-slot="select-content"][data-state="open"], [data-slot="combobox-content"][data-state="open"]',
     );
     await expect(list).toBeVisible();
-    await list.evaluate((node) =>
-      Promise.all(node.getAnimations().map((animation) => animation.finished)),
-    );
+    await motionEnds(list);
     const opened = await list.boundingBox();
     if (!opened) throw new Error("The list has no box");
     const style = await list.evaluate((node) => {

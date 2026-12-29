@@ -92,5 +92,5 @@ Sponsor managers can set how many representatives a company has
 
 ## Role in Discord (H43)
 
-Representatives who link their Discord account get the sponsor role of the event's server. It follows
-their `sponsors` rows: see [Discord](./campaigns/discord.md#roles-for-sponsors-and-the-team-h43).
+Representatives who link their Discord account get the role of the event's server that is paired with
+Sponsor, like any other role of hackOS: see [Discord](./campaigns/discord.md#roles-h43).

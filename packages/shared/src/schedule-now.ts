@@ -1,7 +1,8 @@
-import type { PublicScheduleItem } from "@/lib/logistics";
-
 /** H47: activities starting together are all next. */
-export function currentAndNext(items: PublicScheduleItem[], now: number) {
+export function currentAndNext<Item extends { startsAt: string; endsAt: string }>(
+  items: Item[],
+  now: number,
+) {
   const live = items.filter(
     (item) => Date.parse(item.startsAt) <= now && now < Date.parse(item.endsAt),
   );

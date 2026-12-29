@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
+import type { useTestApp } from "../helpers.js";
 import { FAKE_GUILD, FAKE_TOKEN, FakeDiscord } from "./fake-discord.js";
 
 export const chooseGuild = (guildId: string | null) =>
@@ -29,4 +30,22 @@ export function useFakeDiscord(): FakeDiscord {
     };
   });
   return fake;
+}
+
+/** What Discord sends when somebody uses a command, signed as it does. */
+export async function receiveFromDiscord(
+  getApp: ReturnType<typeof useTestApp>,
+  fake: FakeDiscord,
+  body: object,
+  { at = Date.now() / 1000, as = body }: { at?: number; as?: object } = {},
+) {
+  const timestamp = String(Math.floor(at));
+  return (await getApp()).inject({
+    ...{ method: "POST", url: "/api/discord/interactions", payload: JSON.stringify(body) },
+    headers: {
+      "content-type": "application/json",
+      "x-signature-timestamp": timestamp,
+      "x-signature-ed25519": fake.sign(timestamp, JSON.stringify(as)),
+    },
+  });
 }

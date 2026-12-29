@@ -6,6 +6,7 @@ import { requireAuth } from "../../../lib/capabilities.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { keyByUser, rateLimitGuard } from "../../../lib/rate-limit.js";
 import { routeAccessOption } from "../../../lib/route-policy.js";
+import { registerDiscordInteractions } from "../discord-commands/interactions.js";
 import { actorOf } from "../route-access.js";
 import {
   checkDiscordRoles,
@@ -14,7 +15,6 @@ import {
   startDiscordLink,
   unlinkDiscordAccount,
 } from "./accounts.js";
-import { registerDiscordInteractions } from "./interactions.js";
 
 const PATH = "/api/me/discord";
 const access = routeAccessOption({ kind: "authenticated" });
@@ -24,6 +24,7 @@ const status = z.object({
   isAvailable: z.boolean(),
   canLink: z.boolean(),
   username: z.string().nullable(),
+  asked: z.enum(["role", "queue"]).nullable(),
   profileUrl: z.string().nullable(),
   serverUrl: z.string().nullable(),
   roles: z.array(
@@ -46,7 +47,7 @@ export async function registerDiscordRoleRoutes(app: FastifyInstance): Promise<v
         response: { 200: status },
         summary: "My Discord account and its roles",
         description:
-          "The caller's linked Discord account (`username` and `profileUrl`, which opens their profile in Discord; null without one) and the roles of the edition's server that correspond to them, because they represent a company or hold a role of hackOS that is paired with one in the settings. `serverUrl` opens that server, in the channel where they used the command if it was in the last 15 minutes. `outside` means that they are not in the server yet, and `pending` that Discord could not give it and hackOS tries again. `isAvailable` is false while the edition gives no roles. `canLink` says whether an account can be linked, which does not depend on the roles: it can also be shown on the public profile. Discord is not asked (H43, #935, #1420).",
+          "The caller's linked Discord account (`username` and `profileUrl`, which opens their profile in Discord; null without one) and the roles of the edition's server that correspond to them, because they represent a company or hold a role of hackOS that is paired with one in the settings. `serverUrl` opens that server, in the channel where they used the command if it was in the last 15 minutes. `asked` is that command, while its answer waits for them to link the account. `outside` means that they are not in the server yet, and `pending` that Discord could not give it and hackOS tries again. `isAvailable` is false while the edition gives no roles. `canLink` says whether an account can be linked, which does not depend on the roles: it can also be shown on the public profile. Discord is not asked (H43, #935, #1420).",
       },
     },
     async (req) => getDiscordAccount(actorOf(req)),

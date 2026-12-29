@@ -276,6 +276,27 @@
     "rolePending_other": "Discord todavía no nos deja darte los roles {{roles}}. Seguimos intentándolo.",
     "roleNothing": "Tu cuenta ya está vinculada, pero aún no te corresponde ningún rol. Pide al equipo que te añada en hackOS y te llegará solo.",
     "roleNews_one": "🎉 {{person}} ya tiene el rol {{roles}}",
-    "roleNews_other": "🎉 {{person}} ya tiene los roles {{roles}}"
+    "roleNews_other": "🎉 {{person}} ya tiene los roles {{roles}}",
+    "scheduleCommand": "Qué hay ahora y qué viene después",
+    "queueCommand": "Tu turno en las colas de evaluación",
+    "challengeCommand": "Un reto del evento y sus premios",
+    "challengeOption": "El reto",
+    "scheduleTitle": "Horario",
+    "scheduleNow": "Ahora",
+    "scheduleNext": "Después",
+    "scheduleUntil": "Hasta las {{time}}",
+    "scheduleAt": "A las {{time}}",
+    "scheduleOn": "El {{day}} a las {{time}}",
+    "scheduleNothing": "No queda nada en el horario.",
+    "openSchedule": "Ver todo el horario",
+    "queueTitle": "Tu turno",
+    "queueNothing": "No estás en ninguna cola.",
+    "queueLink": "Entra en hackOS y vincula tu cuenta de Discord para ver tu turno.",
+    "openProject": "Ver mi proyecto",
+    "challengeCompany": "Empresa",
+    "challengePrizes": "Premios",
+    "openChallenge": "Ver el reto",
+    "challengeUnknown": "No encontramos ese reto. Elige uno de la lista.",
+    "notHere": "Este comando no funciona aquí."
   }
 }

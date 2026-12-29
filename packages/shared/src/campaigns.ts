@@ -783,12 +783,14 @@ export interface DiscordServerSettings {
   /** Of the server that is saved. Null without one or if the bot is not there. */
   roleOptions: {
     roles: DiscordRoleOption[];
-    /** The roles of hackOS that can have one in Discord. */
+    /** The roles of hackOS that can have one in Discord: the visible ones and any already paired. */
     hackosRoles: { id: number; name: string }[];
     /** Only while the bot cannot manage roles: invites it again with that permission too. */
     inviteUrl: string | null;
     /** `DISCORD_CLIENT_SECRET` is not set. */
     needsSecret: boolean;
+    /** False while Discord cannot call this hackOS: the commands do not work. */
+    answersCommands: boolean;
     /** The address that Discord's portal does not have yet, or null when it has it. */
     missingRedirect: string | null;
   } | null;
@@ -796,8 +798,6 @@ export interface DiscordServerSettings {
 
 /** Which role of the server each one gets (H43). */
 export interface DiscordRoleSettings {
-  /** Who represents a company of the edition. Null while hackOS does not give it. */
-  sponsorRoleId: string | null;
   /** Holding a role of hackOS (H8) gives its role in Discord. Two can give the same one. */
   pairs: { hackosRoleId: number; discordRoleId: string }[];
 }
@@ -807,17 +807,12 @@ export interface DiscordRoleOption {
   name: string;
   /** `#rrggbb`, or null for a role without a color. */
   color: string | null;
-  /**
-   * `above_bot`: Discord does not let the bot give it. The other two can manage all of the server or
-   * part of it, so sponsors never get them.
-   */
-  problem: "above_bot" | "administrator" | "powerful" | null;
+  /** `above_bot`: Discord does not let the bot give it. `administrator`: it can, with a warning. */
+  problem: "above_bot" | "administrator" | null;
 }
 
-export const canGiveDiscordRole = (
-  { problem }: Pick<DiscordRoleOption, "problem">,
-  to: "sponsors" | "team",
-): boolean => problem === null || (to === "team" && problem !== "above_bot");
+export const canGiveDiscordRole = ({ problem }: Pick<DiscordRoleOption, "problem">): boolean =>
+  problem !== "above_bot";
 
 /** Somebody's Discord account and the roles that correspond to them in the edition's server (H43). */
 export interface DiscordAccountStatus {
@@ -827,6 +822,8 @@ export interface DiscordAccountStatus {
   canLink: boolean;
   /** Null while they have not linked one. */
   username: string | null;
+  /** The command that they used a moment ago and that waits for them to link it. */
+  asked: "role" | "queue" | null;
   /** Opens their profile in Discord. Null while they have not linked one. */
   profileUrl: string | null;
   /** The event's server, in the channel where they used the command if it was a moment ago. */

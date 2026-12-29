@@ -1,5 +1,5 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, keyboardDragReady, shellUser, test } from "./fixtures";
+import { expect, keyboardDragReady, motionEnds, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
 // H12
@@ -82,11 +82,7 @@ for (const width of [1536, 1920]) {
     const dialog = page.getByRole("dialog", { name: "Avery Applicant" });
     const viewer = page.getByRole("complementary", { name: "Application files" });
     await expect(viewer).toHaveAttribute("data-file-viewer-side", "left");
-    await dialog.evaluate((element) =>
-      Promise.all(
-        element.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
-      ),
-    );
+    await motionEnds(dialog);
     const grip = viewer.getByRole("button", { name: "Move the file viewer to the right" });
     const sourceBounds = await viewer.boundingBox();
     const dialogBounds = await dialog.boundingBox();

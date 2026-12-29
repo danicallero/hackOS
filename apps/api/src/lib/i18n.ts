@@ -57,3 +57,11 @@ export function translateErrorCode(code: string, language: Language): string {
   ensureEmailI18nInitialized();
   return emailI18n.getFixedT(language, "common")(`apiError_${code}`, { defaultValue: "" });
 }
+
+/** The texts that the web and the app share, whose variables are `{name}`. */
+export const translateCommon = (language: Language) => {
+  ensureEmailI18nInitialized();
+  const read = emailI18n.getFixedT(language, "common");
+  return (key: string, vars: Record<string, string> = {}): string =>
+    read(key).replace(/\{(\w+)\}/g, (whole, name: string) => vars[name] ?? whole);
+};
