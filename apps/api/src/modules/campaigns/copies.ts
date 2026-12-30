@@ -3,6 +3,7 @@ import type {
   CampaignDeliveryDetail,
   CampaignEmail,
   CampaignPieceContent,
+  CampaignPieceDetail,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
@@ -16,8 +17,8 @@ import { emailChanges, saveEmail } from "./delivery-emails.js";
 import { insertItems } from "./delivery-items.js";
 import { savePost } from "./delivery-posts.js";
 import { copyFiles, withNewObjects } from "./file-copies.js";
-import { findPiece, findVersion, insertPiece } from "./pieces.js";
-import type { CopyCampaignInput, CreateDeliveryInput } from "./schemas.js";
+import { findPiece, findVersion, getPiece, insertPiece } from "./pieces.js";
+import type { CopyCampaignInput, CreateDeliveryInput, PieceCopyInput } from "./schemas.js";
 import { findCampaign, insertCampaign, lockActiveCampaign } from "./service.js";
 
 type FileIds = ReadonlyMap<number, number>;
@@ -118,6 +119,46 @@ export async function createDeliveryCopy(
   });
 }
 
+async function copyPiece(
+  client: PoolClient,
+  { campaignId: fromId, pieceId }: PieceCopyInput["copyFrom"],
+  { actorId, campaignId, ids }: Omit<Target, "auth">,
+  name?: string,
+): Promise<number> {
+  const piece = await findPiece(client, fromId, pieceId);
+  const { template, content, design } = await findVersion(client, pieceId, piece.latestVersion);
+  return insertPiece(client, actorId, campaignId, {
+    ...{ name: name ?? piece.name, template, design },
+    content: pieceWithCopiedImages(content, ids),
+  });
+}
+
+/** #1420: a new piece with the latest version of another one, of any campaign, templates too. */
+export async function createPieceCopy(
+  actorId: number,
+  campaignId: number,
+  { name, copyFrom }: PieceCopyInput,
+): Promise<CampaignPieceDetail> {
+  const pieceId = await withNewObjects(async (client, objects) => {
+    await lockActiveCampaign(client, actorId, campaignId);
+    await findCampaign(client, actorId, copyFrom.campaignId);
+    const { latestVersion } = await findPiece(client, copyFrom.campaignId, copyFrom.pieceId);
+    const { content } = await findVersion(client, copyFrom.pieceId, latestVersion);
+    const used = Object.values(content).flatMap(({ images }) => Object.values(images));
+    const ids =
+      copyFrom.campaignId === campaignId
+        ? new Map(used.map((id) => [id, id]))
+        : await copyFiles(
+            client,
+            objects,
+            { actorId, campaignId },
+            await findAssets(client, copyFrom.campaignId, [...new Set(used)]),
+          );
+    return copyPiece(client, copyFrom, { actorId, campaignId, ids }, name);
+  });
+  return getPiece(actorId, { id: campaignId, pieceId });
+}
+
 const idsOf = async (db: Queryable, sql: string, campaignId: number): Promise<number[]> => {
   const { rows } = await db.query<{ id: number }>(sql, [campaignId]);
   return rows.map(({ id }) => id);
@@ -157,13 +198,7 @@ export async function copyCampaign(
     const newestFirst = await findAssets(client, fromId, fileIds);
     const ids = await copyFiles(client, objects, { actorId, campaignId }, newestFirst.reverse());
     for (const pieceId of await idsOf(client, ACTIVE.pieces, fromId)) {
-      const piece = await findPiece(client, fromId, pieceId);
-      const version = await findVersion(client, pieceId, piece.latestVersion);
-      await insertPiece(client, actorId, campaignId, {
-        name: piece.name,
-        template: version.template,
-        content: pieceWithCopiedImages(version.content, ids),
-      });
+      await copyPiece(client, { campaignId: fromId, pieceId }, { actorId, campaignId, ids });
     }
     for (const deliveryId of await idsOf(client, ACTIVE.deliveries, fromId)) {
       const source = await findDelivery(client, { id: fromId, deliveryId }, null);

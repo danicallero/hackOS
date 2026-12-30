@@ -85,7 +85,8 @@ describe("what the lab knows of a template", () => {
     const { templates, formats, locales } = (await (
       await fetch(at("/api/catalog"))
     ).json()) as LabCatalog;
-    expect(templates).toEqual([...TEMPLATES.values()].map(describeTemplate));
+    const listed = [...TEMPLATES.values()].filter(({ id }) => id !== "design");
+    expect(templates).toEqual(listed.map(describeTemplate));
     expect(Object.keys(formats)).toHaveLength(CAMPAIGN_FORMAT_IDS.length);
     expect(locales).toHaveLength(3);
     const winners = templates.find(({ id }) => id === "winners");

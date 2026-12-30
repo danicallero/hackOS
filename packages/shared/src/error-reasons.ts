@@ -229,6 +229,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
   /** 409: someone saved another version since the one being edited (#1420). */
   CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
+  /** 400: only a piece of the `design` template has a design, and it always has one (#1420). */
+  CAMPAIGN_PIECE_DESIGN: "campaign_piece_design",
   /** 404: no such image or video in this campaign (#1420). */
   CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
   /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */

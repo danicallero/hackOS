@@ -1,3 +1,4 @@
+import type { CampaignDesign } from "@hackos/shared/campaign-design";
 import type { CampaignFormat, CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import type { Language } from "@hackos/shared/locale";
@@ -10,6 +11,8 @@ export interface TemplateInput {
   fields: Record<string, string>;
   /** The request's images by name; draw them through `brand.use`, like brand art. */
   images: Readonly<Record<string, BrandAsset>>;
+  /** Only for the `design` template, which draws nothing else. */
+  design?: CampaignDesign;
   /** Brand files go through it, so the composition only links copies inside its folder. */
   brand: BrandStage;
 }

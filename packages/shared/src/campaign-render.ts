@@ -1,61 +1,23 @@
 import { BRAND_FILE_MAX_MB, BRAND_PLACES, brandPlace } from "@hackos/shared/brand";
 import { type BrandColors, brandColorsSchema } from "@hackos/shared/brand-colors";
+import { campaignDesignSchema } from "@hackos/shared/campaign-design";
+import { CAMPAIGN_FORMAT_IDS, type CampaignFormat } from "@hackos/shared/campaign-formats";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
+
+export {
+  CAMPAIGN_FORMAT_IDS,
+  CAMPAIGN_FORMATS,
+  type CampaignFormat,
+  type CampaignFormatId,
+  type SafeInsets,
+} from "@hackos/shared/campaign-formats";
 
 /**
  * #1420: the engine-independent render contract. A template, a format, a language and its
  * text fields go in; a PNG or an MP4 comes out. Nothing here names the engine, so the API,
  * the web lab and the command line can share it while HyperFrames stays an adapter.
  */
-
-export interface SafeInsets {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
-
-export interface CampaignFormat {
-  width: number;
-  height: number;
-  /** Pixels kept clear of platform chrome (story header and reply bar, TV overscan). */
-  safe: SafeInsets;
-}
-
-const even = (inset: number): SafeInsets => ({
-  top: inset,
-  right: inset,
-  bottom: inset,
-  left: inset,
-});
-
-/**
- * Story and reel insets follow the area Instagram covers with its header and reply bar;
- * screens keep the 5 % title-safe margin of broadcast displays. A link preview keeps 48 px:
- * apps round its corners, X trims it to 2:1 (13.5 px off the top and the bottom), and a feed
- * shows it about 500 px wide, where 48 px are 20.
- */
-export const CAMPAIGN_FORMATS = {
-  "instagram-post": { width: 1080, height: 1350, safe: even(80) },
-  square: { width: 1080, height: 1080, safe: even(80) },
-  story: { width: 1080, height: 1920, safe: { top: 250, right: 80, bottom: 340, left: 80 } },
-  "x-landscape": { width: 1600, height: 900, safe: { top: 60, right: 80, bottom: 60, left: 80 } },
-  screen: { width: 1920, height: 1080, safe: { top: 54, right: 96, bottom: 54, left: 96 } },
-  "screen-vertical": {
-    width: 1080,
-    height: 1920,
-    safe: { top: 96, right: 54, bottom: 96, left: 54 },
-  },
-  "link-preview": { width: 1200, height: 627, safe: even(48) },
-} as const satisfies Record<string, CampaignFormat>;
-
-export type CampaignFormatId = keyof typeof CAMPAIGN_FORMATS;
-
-export const CAMPAIGN_FORMAT_IDS = Object.keys(CAMPAIGN_FORMATS) as [
-  CampaignFormatId,
-  ...CampaignFormatId[],
-];
 
 export const CAMPAIGN_RENDER_OUTPUTS = ["png", "mp4"] as const;
 
@@ -92,6 +54,8 @@ export const campaignRenderRequestSchema = z.object({
   fields: z
     .record(z.string().regex(/^[a-z][A-Za-z0-9]{0,63}$/), z.string().max(CAMPAIGN_FIELD_MAX_LENGTH))
     .default({}),
+  /** Where everything goes in a piece somebody laid out by hand; its texts are in `fields`. */
+  design: campaignDesignSchema.optional(),
   /**
    * The caller's statement that these facts are already public. The renderer cannot check
    * it: whoever has the database does, before asking for the render.

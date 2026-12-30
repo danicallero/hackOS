@@ -1,4 +1,5 @@
 import { BRAND_SEQUENCES, BRAND_SLOTS } from "@hackos/shared/brand";
+import { type CampaignDesign, campaignDesignSlots } from "@hackos/shared/campaign-design";
 import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { CampaignTemplateId } from "@hackos/shared/campaign-templates";
 
@@ -8,6 +9,7 @@ export interface CampaignBrandUse {
   fields: Readonly<Record<string, string>>;
   /** Names of the images it brings. */
   images: readonly string[];
+  design?: CampaignDesign | null;
 }
 
 const LOGO = "logos.horizontal-cream";
@@ -94,6 +96,7 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
     const character = NOTICE_CHARACTERS[fields.level ?? ""];
     return [WAVES, "illustrations.streetlight", LOGO, ...(character ? [character] : [])];
   },
+  design: ({ design }) => (design ? campaignDesignSlots(design) : []),
   sample: () => [],
   sponsor: () => [
     ...["characters.crabLaptop", "characters.octopus", "characters.scallop"],

@@ -3,13 +3,13 @@ import {
   type CampaignTemplateSpec,
   campaignFieldProblems,
   campaignImageProblems,
-  campaignTemplate,
+  campaignPieceTemplate,
 } from "@hackos/shared/campaign-templates";
 import type {
   CampaignAsset,
   CampaignPieceContent,
   CampaignPieceVariant,
-  CampaignPieceVersionSummary,
+  CampaignPieceVersion,
   CampaignRenderProblem,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
@@ -27,10 +27,10 @@ type ImageAsset = Pick<CampaignAsset, "id" | "kind" | "origin" | "width" | "heig
  * would silently give another image, so the author has to look at it and save it again.
  */
 export function templateOfVersion({
-  id,
-  version,
-}: CampaignPieceVersionSummary["template"]): CampaignTemplateSpec {
-  const template = campaignTemplate(id);
+  template: { id, version },
+  design,
+}: Pick<CampaignPieceVersion, "template" | "design">): CampaignTemplateSpec {
+  const template = campaignPieceTemplate(id, design);
   if (!template) {
     throw new BadRequestError(`Unknown template "${id}"`, {
       code: ERROR_REASONS.CAMPAIGN_TEMPLATE_UNKNOWN,

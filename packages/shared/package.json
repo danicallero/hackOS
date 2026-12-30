@@ -19,6 +19,8 @@
     "./campaign-audience": "./src/campaign-audience.ts",
     "./campaigns": "./src/campaigns.ts",
     "./discord-link": "./src/discord-link.ts",
+    "./campaign-design": "./src/campaign-design.ts",
+    "./campaign-formats": "./src/campaign-formats.ts",
     "./campaign-networks": "./src/campaign-networks.ts",
     "./campaign-render": "./src/campaign-render.ts",
     "./campaign-template-brand": "./src/campaign-template-brand.ts",

@@ -90,6 +90,11 @@ const partsOf = (markup: string) =>
     .map((names) => names.split(" ").at(-1) ?? "")
     .filter((part) => part !== BLINK_CLASS && MASCOT_MOTION[part] !== undefined);
 
+/** A gesture that never ends in the app needs an end here, or the still would catch it halfway. */
+const LONGEST_LOOP_MS = 5000;
+const turnsOf = ({ duration, turns }: PartMotion) =>
+  Number.isFinite(turns) ? turns : Math.max(1, Math.floor(LONGEST_LOOP_MS / duration));
+
 export interface FlatEntry {
   id: string;
   name: string;
@@ -103,8 +108,8 @@ export const gesturesEnd = (library: BrandLibrary, entries: readonly FlatEntry[]
     0,
     ...entries.flatMap(({ name, start }) =>
       partsOf(need(library.flat, name, library)).map((part) => {
-        const { duration, turns, delay = 0 } = MASCOT_MOTION[part] as PartMotion;
-        return start + (delay + duration * turns) / 1000;
+        const motion = MASCOT_MOTION[part] as PartMotion;
+        return start + ((motion.delay ?? 0) + motion.duration * turnsOf(motion)) / 1000;
       }),
     ),
   );
@@ -114,10 +119,10 @@ export function flatMotionCss(library: BrandLibrary, entries: readonly FlatEntry
   const rules = entries.flatMap(({ id, name, start }) =>
     partsOf(need(library.flat, name, library)).map((part) => {
       const motion = MASCOT_MOTION[part] as PartMotion;
-      const { duration, turns, delay = 0, easing, origin = [0, 0] } = motion;
+      const { duration, delay = 0, easing, origin = [0, 0] } = motion;
       const animations = partAnimations(part, motion);
       for (const animation of animations) keyframes.set(animation.name, animation.frames);
-      const timing = `${duration}ms cubic-bezier(${easing.join(", ")}) ${Math.round(start * 1000 + delay)}ms ${turns}`;
+      const timing = `${duration}ms cubic-bezier(${easing.join(", ")}) ${Math.round(start * 1000 + delay)}ms ${turnsOf(motion)}`;
       return `#${id} .${part} { transform-origin: ${origin[0]}px ${origin[1]}px; animation: ${animations.map((each) => `${each.name} ${timing}`).join(", ")}; animation-composition: ${animations.map(({ composition }) => composition).join(", ")}; }`;
     }),
   );

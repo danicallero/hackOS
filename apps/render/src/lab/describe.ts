@@ -1,3 +1,4 @@
+import { CAMPAIGN_DESIGN_TEMPLATE } from "@hackos/shared/campaign-design";
 import {
   CAMPAIGN_FORMATS,
   type CampaignFormat,
@@ -74,8 +75,11 @@ export function describeTemplate(template: CampaignTemplate): LabTemplate {
   };
 }
 
+/** Without `design`, whose form is the editor of hackOS. */
 export const describeCatalog = (templates: Iterable<CampaignTemplate>): LabCatalog => ({
-  templates: [...templates].map(describeTemplate),
+  templates: [...templates]
+    .filter(({ id }) => id !== CAMPAIGN_DESIGN_TEMPLATE)
+    .map(describeTemplate),
   formats: CAMPAIGN_FORMATS,
   locales: LANGS,
   framesPerSecond: VIDEO_FPS,

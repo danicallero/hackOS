@@ -4,6 +4,7 @@ import { announcementTemplate } from "./announcement.js";
 import { brandSheetTemplate } from "./brand-sheet.js";
 import { callTemplate } from "./call.js";
 import { countdownTemplate } from "./countdown.js";
+import { designTemplate } from "./design.js";
 import { greetingTemplate } from "./greeting.js";
 import { informationTemplate } from "./information.js";
 import { mealTemplate } from "./meal.js";
@@ -28,6 +29,7 @@ const byId = {
   information: informationTemplate,
   activity: activityTemplate,
   countdown: countdownTemplate,
+  design: designTemplate,
   meal: mealTemplate,
   "places-left": placesLeftTemplate,
   call: callTemplate,

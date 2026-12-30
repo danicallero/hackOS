@@ -1,4 +1,9 @@
 import {
+  CAMPAIGN_DESIGN_TEMPLATE,
+  type CampaignDesign,
+  campaignDesignInputs,
+} from "@hackos/shared/campaign-design";
+import {
   CAMPAIGN_FIELD_MAX_LENGTH,
   type CampaignFormatId,
   type CampaignPublicFact,
@@ -114,6 +119,13 @@ export const CAMPAIGN_TEMPLATES = {
       qr: 120,
     },
     fieldValues: { level: ["info", "change", "urgent"] },
+  },
+  /** #1420: laid out by whoever makes the piece. What it takes depends on its own layers. */
+  design: {
+    id: CAMPAIGN_DESIGN_TEMPLATE,
+    version: 1,
+    requiredFields: [],
+    optionalFields: [],
   },
   sample: {
     id: "sample",
@@ -426,6 +438,20 @@ export function campaignTemplate(id: string): CampaignTemplateSpec | null {
   return Object.hasOwn(CAMPAIGN_TEMPLATES, id)
     ? CAMPAIGN_TEMPLATES[id as CampaignTemplateId]
     : null;
+}
+
+/**
+ * The template of one piece. `isDraft` takes a design with texts or images still to fill, to look
+ * at it while it is made.
+ */
+export function campaignPieceTemplate(
+  id: string,
+  design: CampaignDesign | null | undefined,
+  { isDraft = false } = {},
+): CampaignTemplateSpec | null {
+  const template = campaignTemplate(id);
+  if (!template || !design || id !== CAMPAIGN_DESIGN_TEMPLATE) return template;
+  return { ...template, ...campaignDesignInputs(design, isDraft) };
 }
 
 export interface CampaignInputProblem {
