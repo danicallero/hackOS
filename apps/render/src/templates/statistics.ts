@@ -306,6 +306,6 @@ function composeStatistics(input: TemplateInput): string {
       ${flatEmilia(brand.library, "chart", layout.emilia, { id: "emilia", tone: TONE })}
       ${textBlock("headline", headline.fitted, headline)}
       ${lead ? textBlock("lead", lead.fitted, lead) : ""}
-      ${layout.bars.map(row).join("\n      ")}`;
+      ${layout.bars.map((bar, index) => row(bar, index)).join("\n      ")}`;
   return sceneDocument(input, layout, { seconds: DURATION, sky: OPEN_SKY, css, stage });
 }

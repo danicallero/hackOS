@@ -96,8 +96,9 @@ function inTile(tile: Box, ratio: number, part: number): Box {
 /** A tile's color: the least used so far of the ones no neighbor has. */
 function toneFor(near: readonly (ToneName | undefined)[], used: Map<ToneName, number>): ToneName {
   const free = TONES.filter((tone) => !near.includes(tone));
-  const tone = free.reduce((best, each) =>
-    (used.get(each) ?? 0) < (used.get(best) ?? 0) ? each : best,
+  const tone = free.reduce(
+    (best, each) => ((used.get(each) ?? 0) < (used.get(best) ?? 0) ? each : best),
+    free[0] ?? TONES[0],
   );
   used.set(tone, (used.get(tone) ?? 0) + 1);
   return tone;

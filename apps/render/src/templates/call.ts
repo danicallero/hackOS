@@ -297,7 +297,7 @@ function composeCall(input: TemplateInput): string {
       ${figure(brand, "characters", "emiliaKick", layout.emilia)}
       ${textBlock("headline", headline.fitted, headline)}
       ${lead ? textBlock("lead", lead.fitted, lead) : ""}
-      ${layout.facts.map(fact).join("\n      ")}
+      ${layout.facts.map((each, index) => fact(each, index)).join("\n      ")}
       ${pill ? addressCard(fields, pill, { labelSize: legible(PILL.label, layout.scale) }) : ""}`;
   return sceneDocument(input, layout, { seconds: DURATION, sky: OPEN_SKY, css: styles(), stage });
 }
