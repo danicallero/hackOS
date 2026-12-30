@@ -1,150 +1,347 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { type Box, need } from "../blocks/poster.js";
+import { onDigit, paintedAt } from "../blocks/cast.js";
+import type { Box } from "../blocks/poster.js";
+import { drifts, stars, wave } from "../blocks/setting.js";
 import {
   arrives,
   besideLogo,
   bottomOf,
   code,
   type Drawing,
+  endOf,
   type Frame,
   frameOf,
+  moved,
+  moves,
   picture,
   rightOf,
+  rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
+  type StackItem,
+  setting,
   sheetDocument,
+  stack,
   type Words,
   words,
 } from "../blocks/sheet.js";
 import { textWidth } from "../blocks/text-fit.js";
+import type { BrandAsset } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
- * #1420: few places left. The number is the piece, and Emilia stands on it. With a photo, the photo
- * takes her place.
+ * #1420: few places left. The Tower of Hercules lights the number, Emilia stands on it and the
+ * others are already swimming over. With a photo, the photo takes the place of the coast.
  */
 export const placesLeftTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES["places-left"],
   durationSeconds: SHEET_SECONDS,
   stillAtSeconds: SHEET_STILL,
-  sampleFields: {
-    before: "Quedan",
-    count: "80",
-    after: "plazas",
-    dates: "26-28 feb 2027",
-    place: "A Coruña",
-  },
+  sampleFields: { before: "Quedan", count: "80", after: "plazas" },
   compose: (input) => sheetDocument(input, placesLeftSheet(input)),
 };
 
-/** Of her drawing: where her feet are across it, and how far they sink into what she stands on. */
-const FEET = { middle: 0.4, sink: 0.035 };
-const LARGEST = { wide: 900, square: 560, post: 700, tall: 860 } as const;
-const EMILIA_SHARE = { wide: 0.4, square: 0.42, post: 0.44, tall: 0.46 } as const;
+/** The lamp of the tower and its glass, as shares of the drawing. */
+const LAMP = { x: 0.258, y: 0.305 };
+const GLASS = [
+  [0.151, 0.272],
+  [0.38, 0.272],
+  [0.368, 0.347],
+  [0.139, 0.347],
+] as const;
+const TOWER_RATIO = 253.25 / 383.43;
 
-/** On the last digit, whatever its width, and never over the edge of the piece. */
-function standing(input: TemplateInput, { body }: Frame, number: Words, top: number): Drawing {
-  const { library } = input.brand;
-  const emilia = need(library.characters, "emilia", library);
-  const height = (number.box.top - top) / (1 - FEET.sink);
-  const width = (height * emilia.width) / emilia.height;
-  const digit = textWidth("arvoBold", number.text.slice(-1)) * number.size;
-  const left = Math.min(
-    rightOf(number.box) - digit / 2 - width * FEET.middle,
-    rightOf(body) - width,
+/** The water: how far each wave is over the light one, which has the logo in it. */
+const DEPTH = {
+  wide: { middle: 62, back: 128, swimmers: 0.84 },
+  square: { middle: 70, back: 146, swimmers: 0.9 },
+  post: { middle: 82, back: 172, swimmers: 1 },
+  tall: { middle: 86, back: 180, swimmers: 1.05 },
+} as const;
+/** How far the ones who swim show over the back wave. */
+const HEADS = 128;
+
+function coast(input: TemplateInput, { format, unit, shape }: Frame, sea: number) {
+  const { width } = format;
+  const height = Math.min(
+    sea * 0.88,
+    { wide: 600, square: 440, post: 522, tall: 640 }[shape] * unit,
   );
-  return picture(input, emilia, {
-    ...{ id: "emilia", box: { left, top, width, height }, touches: ["count"] },
-  });
+  const across = height * TOWER_RATIO;
+  const box = {
+    left: width - across * (shape === "wide" ? 0.92 : 1),
+    top: sea - height + 14 * unit,
+    width: across,
+    height,
+  };
+  const tower = paintedAt(
+    input,
+    "tower",
+    ["illustrations", "lighthouse"],
+    { x: box.left + across / 2, ground: bottomOf(box), height },
+    { role: "setting", leaves: true },
+  );
+  const glass = GLASS.map(([x, y]) => `${box.left + x * across},${box.top + y * height}`);
+  return {
+    tower,
+    glass: setting(
+      "lamp",
+      format,
+      `<polygon points="${glass.join(" ")}" fill="${shade("yellow")}"/>`,
+    ),
+    lamp: { x: box.left + LAMP.x * across, y: box.top + LAMP.y * height },
+    left: box.left + 0.08 * across,
+  };
 }
 
-function photoOver(input: TemplateInput, { format }: Frame, bottom: number): Drawing | null {
-  const { photo } = input.images;
-  if (!photo) return null;
-  const box: Box = { left: 0, top: 0, width: format.width, height: bottom };
+const beam = ({ format, unit }: Frame, { x, y }: { x: number; y: number }, lit: Box) =>
+  setting(
+    "beam",
+    format,
+    `<polygon points="${x},${y} -60,${lit.top - 170 * unit} -60,${bottomOf(lit) + 110 * unit}" fill="${shade("beam")}"/>`,
+  );
+
+/** Everyone in the water, between the waves that hide what is under it. */
+function sea(
+  input: TemplateInput,
+  { format, unit, shape }: Frame,
+  { light, swimmers }: { light: number; swimmers: readonly string[] },
+): Drawing[] {
+  const { width } = format;
+  const depth = DEPTH[shape];
+  const middle = light - depth.middle * unit;
+  const back = light - depth.back * unit;
+  const size = depth.swimmers * unit;
+  const swims = (id: string, x: number, height: number, up: number, tilt = 0) =>
+    swimmers.includes(id)
+      ? [
+          paintedAt(
+            input,
+            id,
+            ["characters", id === "crab" ? "crabLaptop" : id],
+            { x: x * width, ground: back + (height - up) * size, height: height * size },
+            { tilt },
+          ),
+        ]
+      : [];
+  const [octopus, scallop, crab, shrimp] =
+    shape === "wide" ? [0.5, 0.61, 0.715, 0.89] : [0.165, 0.373, 0.593, 0.838];
+  const length = 320 * unit;
+  return [
+    wave("wave-back", format, { top: back, length, rise: 24 * unit, color: shade("nightFront") }),
+    ...swims("octopus", octopus, 226, 108, -6),
+    ...swims("scallop", scallop, 156, 48, 5),
+    ...swims("crab", crab, 247, 112),
+    wave("wave-middle", format, {
+      ...{ top: middle, length: length * 1.06, rise: 24 * unit, color: shade("seaMiddle") },
+    }),
+    ...swims("shrimp", shrimp, 151, -38, -10),
+    wave("wave-front", format, { top: light, length, rise: 24 * unit, color: shade("skyPlain") }),
+  ];
+}
+
+const LARGEST = { wide: 640, square: 420, post: 640, tall: 700 } as const;
+const TITLE = { wide: 118, square: 104, post: 150, tall: 128 } as const;
+
+export function placesLeftSheet(input: TemplateInput): Sheet {
+  const { fields, images, format } = input;
+  const start = frameOf(input);
+  const { area, shape, unit, type } = start;
+  const isWide = shape === "wide";
+  const isOverLogo =
+    shape === "tall" ||
+    (shape === "square" && Boolean(fields.status || fields.dates || fields.place || fields.cta));
+  const logo =
+    isWide || isOverLogo ? start.logo : { ...start.logo, left: rightOf(area) - start.logo.width };
+  const frame = { ...start, logo };
+  const codeSide = fields.qr && shape !== "tall" ? 176 * unit : 0;
+  const after: StackItem = {
+    ...{ id: "after", text: fields.after, lines: 2, max: isWide ? 200 : 112 },
+    ...(isWide ? { grows: true } : { color: "navy" }),
+  };
+  const ink = { color: "navy" } as const;
+  const details: StackItem[] = [
+    { id: "status", text: fields.status, face: "text", max: 30, lines: 2, gap: 26, ...ink },
+    { id: "dates", text: fields.dates, face: "text", max: 30, lines: 1, gap: 26, ...ink },
+    { id: "place", text: fields.place, face: "text", max: 30, lines: 3, gap: 12, ...ink },
+    { id: "cta", text: fields.cta, max: 34, lines: 1, gap: 20, color: "red" },
+  ];
+
+  // The light water is as deep as what is written on it, which never takes the place of the number.
+  const deepest = format.height * 0.28;
+  const writtenEnd = isOverLogo ? Math.min(bottomOf(area), logo.top - 34 * unit) : bottomOf(area);
+  const written = isWide
+    ? besideLogo(frame, details, {
+        ...{ right: rightOf(area) - (codeSide ? codeSide + 30 * unit : 0), rises: 200 },
+      })
+    : stack(
+        frame,
+        {
+          ...{ left: area.left, top: writtenEnd - deepest, height: deepest },
+          width: isOverLogo
+            ? area.width - (codeSide ? codeSide + 30 * unit : 0)
+            : logo.left - area.left - 40 * unit,
+        },
+        [after, ...details],
+        "bottom",
+      );
+  const scan =
+    codeSide &&
+    code(fields.qr as string, {
+      left: rightOf(area) - codeSide,
+      top: isWide || isOverLogo ? bottomOf(area) - codeSide : logo.top - 28 * unit - codeSide,
+      ...{ width: codeSide, height: codeSide },
+    });
+  const light =
+    Math.min(
+      logo.top,
+      ...written.map(({ box }) => box.top),
+      ...(scan && !isWide && !isOverLogo ? [scan.box.top] : []),
+    ) -
+    (isWide ? 26 : 52) * unit;
+  const back = light - DEPTH[shape].back * unit;
+  const { photo } = images;
+  const shore = photo ? null : coast(input, frame, back);
+  const overWaves = photo ? light - 40 * unit : back - 56 * unit;
+  const overHeads = back - (HEADS * DEPTH[shape].swimmers + 6) * unit;
+  const besidePhoto = format.width * 0.56;
+  const right = shore ? shore.left - 24 * unit : isWide ? besidePhoto : rightOf(area);
+  const top =
+    photo && !isWide
+      ? Math.max(format.height * 0.16, Math.min(format.height * 0.36, overWaves - 380 * unit))
+      : area.top;
+
+  const beforeIn = (width: number) =>
+    stack(frame, { ...area, top, width, height: 210 * unit }, [
+      { id: "before", text: fields.before, max: (TITLE[shape] * unit) / type, lines: 2 },
+    ]);
+  const whole = beforeIn((right - area.left) * (isWide ? 0.6 : 1));
+  const from = endOf(whole, top);
+  const hasMore = Boolean(fields.after);
+  const numberOn = (floor: number, width: number) => {
+    const room = floor - from - (whole.length > 0 ? 18 : 0) * unit;
+    const height = room * (photo ? 1 : isWide ? 0.84 : 0.61);
+    const count = words(
+      "count",
+      fields.count ?? "",
+      { left: area.left, top: 0, width, height },
+      { max: LARGEST[shape] * unit, lines: 1, color: "yellow" },
+    );
+    return moved(count, { top: floor - count.box.height });
+  };
+  const width = right - area.left;
+  const numberAt = (floor: number) => numberOn(floor, width * (isWide && hasMore ? 0.54 : 1));
+  // The number comes before the ones who swim: they leave when they would make it small.
+  const isAlone =
+    Boolean(photo) || numberAt(overWaves).size > numberAt(overHeads).size * (isWide ? 2 : 1.3);
+  const heads = isAlone ? overWaves : overHeads;
+  const over = numberAt(heads);
+  // In a wide piece everyone swims on the right, so a short number can go down to the water.
+  const low = isWide && !photo ? numberOn(back - 24 * unit, format.width * 0.41 - area.left) : over;
+  const number = low.size > over.size ? low : over;
+
+  const beside = isWide ? besideNumber(number) : [];
+  function besideNumber({ box }: Words): Words[] {
+    const column = {
+      left: rightOf(box) + 44 * unit,
+      top: box.top,
+      width: right - rightOf(box) - 60 * unit,
+      height: Math.min(bottomOf(box), heads) - box.top,
+    };
+    return stack(frame, column, [after], "middle");
+  }
+
+  const digit = textWidth("arvoBold", number.text.slice(-1)) * number.size;
+  const large = number.box.height * (isWide ? 0.56 : shape === "tall" ? 0.9 : 0.68);
+  const high = Math.min(large, number.box.top - 24 * unit);
+  // She looks over the words when they leave her room, and stands under them when they do not.
+  const narrow = beforeIn(Math.max(1, rightOf(number.box) - digit / 2 - high * 0.2 - area.left));
+  const isBeside =
+    isWide &&
+    (narrow[0]?.size ?? 1) >= (whole[0]?.size ?? 0) * 0.7 &&
+    endOf(narrow, top) <= number.box.top - 14 * unit;
+  const under = Math.min(large, number.box.top - from - 14 * unit);
+  const height = isBeside ? high : under;
+  const spare = isBeside || photo ? 0 : number.box.top - from - under - 14 * unit;
+  const before = (isBeside ? narrow : whole).map((block) =>
+    moved(block, { top: block.box.top + spare }),
+  );
+  const emilia = photo ? null : onDigit(input, number, { height, right });
+  const said = [...before, number, ...beside, ...written];
+  // The code takes the place of the shrimp at the end of the water.
+  const swimmers = [
+    ...(isAlone ? [] : ["octopus", "scallop", "crab"]),
+    ...(photo || (isWide && scan) ? [] : ["shrimp"]),
+  ];
+  const water = sea(input, frame, { light, swimmers });
+  const sky = { left: 0, top: 0, width: format.width, height: back };
+  const taken = said.flatMap(rowsOf);
+  const lit = isWide ? { ...number.box, height: number.box.height * 0.96 } : number.box;
+  return {
+    ...{ color: "navy", ground: "sky", frame },
+    blocks: [
+      ...(shore
+        ? [
+            stars(format, sky, [...taken, shore.tower.box, ...(emilia ? [emilia.box] : [])], unit),
+            beam(frame, shore.lamp, lit),
+            shore.tower,
+            shore.glass,
+            ...water,
+          ]
+        : [
+            ...(photo
+              ? [photoIn(input, photo, isWide ? besidePhoto : 0, isWide ? light : top - 44 * unit)]
+              : []),
+            ...water.filter(({ id }) => id === "wave-front"),
+          ]),
+      ...said,
+      ...(scan ? [scan] : []),
+      ...(emilia ? [emilia] : []),
+    ],
+    motion: motionOf(frame, shore, emilia),
+  };
+}
+
+function photoIn(input: TemplateInput, photo: BrandAsset, left: number, height: number): Drawing {
+  const box: Box = { left, top: 0, width: input.format.width - left, height };
   return picture(input, photo, { id: "photo", box }, "object-fit:cover;object-position:50% 55%");
 }
 
-export function placesLeftSheet(input: TemplateInput): Sheet {
-  const { fields } = input;
-  const frame = frameOf(input);
-  const { body, shape, unit, area } = frame;
-  const isWide = shape === "wide";
-  const top = area.top;
-  const count = fields.count ?? "";
-  /** On one line while it is large enough. */
-  const title = (id: string, text: string, box: Box): Words => {
-    const max = { wide: 190, square: 124, post: 124, tall: 180 }[shape] * unit;
-    const whole = words(id, text, box, { max, lines: 1 });
-    return whole.size >= max * 0.6 ? whole : words(id, text, box, { max: max * 0.75, lines: 2 });
-  };
-
-  const codeSide = fields.qr && shape !== "tall" ? 180 * unit : 0;
-  const right = rightOf(area) - (codeSide ? codeSide + 24 * unit : 0);
-  const details = besideLogo(
-    frame,
-    [
-      { id: "status", text: fields.status, face: "text", max: 30, lines: 2 },
-      { id: "dates", text: fields.dates, face: "text", max: 30, lines: 2, gap: 12 },
-      { id: "place", text: fields.place, face: "text", max: 30, lines: 4, gap: 12 },
-      { id: "cta", text: fields.cta, max: 34, lines: 1, gap: 16, color: "yellow" },
-    ],
-    { right, rises: 260 },
-  );
-  const floor = Math.min(bottomOf(body), ...details.map(({ box }) => box.top - 40 * unit));
-
-  const afterRoom = { ...body, width: (right - body.left) * (isWide ? 0.44 : 1) };
-  const after = fields.after
-    ? title("after", fields.after, { ...afterRoom, height: 230 * unit })
-    : null;
-  const numberRoom = isWide
-    ? right - body.left - (after ? after.box.width + 48 * unit : 0)
-    : body.width;
-  const overCode = codeSide && !isWide ? codeSide + 32 * unit - (bottomOf(area) - floor) : 0;
-  const under = Math.max(overCode, after && !isWide ? after.box.height + 44 * unit : 0);
-  const number = words(
-    "count",
-    count,
-    { ...body, width: numberRoom, height: (floor - top - under) * (1 - EMILIA_SHARE[shape]) },
-    { max: LARGEST[shape] * unit, lines: 1, color: "yellow" },
-  );
-  number.box.top = floor - under - number.box.height;
-  if (after) {
-    after.box.top = floor - after.box.height;
-    if (isWide) after.box.left = rightOf(number.box) + 48 * unit;
-  }
-
-  const photo = photoOver(input, frame, number.box.top - 44 * unit);
-  const art = photo ?? standing(input, frame, number, top);
-  const beforeRoom = Math.max(200 * unit, art.box.left - body.left - 24 * unit);
-  const before =
-    fields.before && !photo
-      ? title("before", fields.before, {
-          ...{ left: body.left, top, width: beforeRoom },
-          height: number.box.top - top - 24 * unit,
-        })
-      : null;
-  const qr = codeSide
-    ? code(fields.qr as string, {
-        left: rightOf(area) - codeSide,
-        top: bottomOf(area) - codeSide,
-        width: codeSide,
-        height: codeSide,
-      })
-    : null;
-  return {
-    color: "navy",
-    frame,
-    blocks: [
-      ...(photo ? [photo] : []),
-      ...(before ? [before] : []),
-      number,
-      ...(photo ? [] : [art]),
-      ...(after ? [after] : []),
-      ...details,
-      ...(qr ? [qr] : []),
-    ],
-    motion: photo ? "" : arrives("emilia", `translateY(-${Math.round(bottomOf(art.box) + 40)}px)`),
-  };
+/** The light comes round, the number is lit, and she lands on it. */
+function motionOf(
+  { unit }: Frame,
+  shore: ReturnType<typeof coast> | null,
+  emilia: Drawing | null,
+): string {
+  const water = drifts(["wave-back", "wave-middle", "wave-front"], 320 * unit);
+  if (!shore || !emilia) return water;
+  const { x, y } = shore.lamp;
+  const bobs = "0%, 100% { transform: none; } 50% { transform: translateY(7%) rotate(-3deg); }";
+  return [
+    water,
+    moves("beam", "sweeps", "from { transform: rotate(38deg); } to { transform: none; }", {
+      ...{ at: 200, lasts: 1500, origin: `${x}px ${y}px` },
+    }),
+    moves(
+      "count",
+      "lights",
+      `from { color: ${shade("seaFront")}; } to { color: ${shade("yellow")}; }`,
+      {
+        ...{ at: 1200, lasts: 500 },
+      },
+    ),
+    arrives("emilia", `translateY(-${Math.round(bottomOf(emilia.box) + 40)}px)`, {
+      ...{ at: 1700, lasts: 800 },
+    }),
+    ...["octopus", "scallop", "crab", "shrimp"].map((id, index) =>
+      moves(id, "bobs", bobs, {
+        at: 200 + index * 250,
+        lasts: 1600,
+        turns: 3,
+        easing: "ease-in-out",
+      }),
+    ),
+  ].join("\n      ");
 }

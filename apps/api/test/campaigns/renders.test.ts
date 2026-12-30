@@ -193,12 +193,12 @@ describe("asking for renders (H53, #1420)", () => {
       content: { es: { fields: { count: "80" }, images: {} } },
     });
     await emptySlot("characters.emilia");
-    await emptySlot("logos.horizontal-cream");
+    await emptySlot("logos.horizontal-navy");
     const res = await ask(headers, piece, ONE_PNG);
     expect(res.statusCode).toBe(409);
     expect(res.json().error.details).toEqual({
       code: "campaign_brand_missing",
-      slots: ["logos.horizontal-cream", "characters.emilia"],
+      slots: ["logos.horizontal-navy", "characters.emilia"],
     });
     expect(await renderCount()).toBe(0);
   });

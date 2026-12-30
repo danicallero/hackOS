@@ -1,28 +1,35 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { FLAT_RATIO } from "../blocks/flat-emilia.js";
+import { CAST_CSS, emiliaAs, flatAt, flatSceneCss, rowOf, silhouetteOf } from "../blocks/cast.js";
 import type { Box } from "../blocks/poster.js";
+import { groundOf, pavement, shadows } from "../blocks/setting.js";
 import {
-  around,
   arrives,
   besideLogo,
+  bottomOf,
+  type Drawing,
   endOf,
   type Frame,
-  flatPicture,
   frameOf,
   linkItems,
+  moves,
   picture,
-  restOf,
+  rightOf,
   roomiest,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
   type StackItem,
+  setting,
   sheetDocument,
   stack,
 } from "../blocks/sheet.js";
+import { shade } from "../brand/shades.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
-/** #1420: a workshop, talk or activity of the schedule. Emilia presents it, or its speaker does. */
+/**
+ * #1420: a workshop, talk or activity of the schedule. Emilia gives it on the stage, or its speaker
+ * does, and the others are the audience.
+ */
 export const activityTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.activity,
   durationSeconds: SHEET_SECONDS,
@@ -39,84 +46,143 @@ export const activityTemplate: CampaignTemplate = {
 };
 
 /** How much of the width the time and place can take. */
-const COLUMN = { wide: 0.52, square: 0.46, post: 0.46, tall: 0.7 } as const;
-
-/** The part of the drawing with something on it. */
-const DRAWN = { left: 0.17, top: 0.04, width: 0.75, height: 0.88 };
+const COLUMN = { wide: 0.5, square: 0.48, post: 0.46, tall: 0.46 } as const;
 
 const titleItems = (fields: TemplateInput["fields"], max: number): StackItem[] => [
   { id: "kind", text: fields.kind, face: "text", max: 40, lines: 1 },
   { id: "title", text: fields.title, max, lines: 5, grows: true, gap: 30 },
-  { id: "speaker", text: fields.speaker, max: 46, lines: 2, gap: 44 },
+  { id: "speaker", text: fields.speaker, max: 46, lines: 2, gap: 40 },
   { id: "role", text: fields.role, face: "text", max: 34, lines: 2, gap: 16 },
-  { id: "lead", text: fields.lead, face: "text", max: 36, lines: 4, gap: 32 },
+  { id: "lead", text: fields.lead, face: "text", max: 36, lines: 4, gap: 28 },
 ];
 
 const whenItems = (fields: TemplateInput["fields"]): StackItem[] => [
   { id: "time", text: fields.time, max: 140, lines: 2, color: "red" },
-  { id: "day", text: fields.day, max: 48, lines: 2, gap: 32 },
+  { id: "day", text: fields.day, max: 48, lines: 2, gap: 30 },
   { id: "place", text: fields.place, max: 48, lines: 3, gap: 14 },
-  ...linkItems(fields, { max: 36, gap: 32 }),
+  ...linkItems(fields, { max: 36, gap: 28 }),
 ];
+
+/** Emilia and her board, in the units of the drawing. */
+const VIEW: Box = { left: 22, top: -20, width: 108, height: 112 };
+
+/** How high the stage is, and how much of the one who speaks the audience can cover. */
+const STAGE = { wide: 92, square: 88, post: 100, tall: 124 } as const;
+const HEADS = { wide: 2.4, square: 2.5, post: 3, tall: 3.4 } as const;
+
+function stage({ format, unit }: Frame, top: number, floor: number): Drawing {
+  const { width } = format;
+  const planks = Array.from({ length: Math.ceil(width / (150 * unit)) }, (_, index) => {
+    const x = (index + 0.5) * 150 * unit;
+    return `<path d="M${x} ${top + 24 * unit}V${floor}"/>`;
+  });
+  return setting(
+    "stage",
+    format,
+    `<rect y="${top}" width="${width}" height="${floor - top}" fill="${shade("red")}"/><g stroke="${shade("redFold")}" stroke-width="${4 * unit}">${planks.join("")}</g><rect y="${top}" width="${width}" height="${24 * unit}" fill="${shade("redFold")}"/>`,
+  );
+}
 
 /** Of the photo of a person: a narrow strip would cut the face. */
 const PORTRAIT = 0.8;
 
-function presenter(input: TemplateInput, { format, unit }: Frame, places: readonly Box[]) {
-  const { photo } = input.images;
-  if (photo) {
-    const portraits = places.map((place) => roomiest(PORTRAIT, [place]).width);
-    const box = places[portraits.indexOf(Math.max(...portraits))] as Box;
-    return {
-      drawing: picture(
-        input,
-        photo,
-        { id: "photo", box },
-        "object-fit:cover;object-position:50% 25%",
-      ),
-      motion: arrives("photo", `translateX(${Math.round(format.width - box.left)}px)`),
-    };
-  }
-  const margin = 28 * unit;
-  const inside = places.map((place) => ({
-    ...place,
-    width: place.width - margin,
-    height: place.height - margin,
-  }));
-  const box = around(DRAWN, roomiest((DRAWN.width / DRAWN.height) * FLAT_RATIO, inside));
-  return flatPicture(input, "chart", "yellow", { id: "emilia", box, solid: [DRAWN] });
-}
-
 export function activitySheet(input: TemplateInput): Sheet {
-  const { fields, format } = input;
+  const { fields, format, images } = input;
   const frame = frameOf(input);
-  const { body, shape, unit } = frame;
+  const { area, shape, unit } = frame;
   const isWide = shape === "wide";
+  const details = besideLogo(frame, [
+    { id: "edition", text: fields.edition, face: "text", max: 30, lines: 1, color: "paper" },
+  ]);
+  const { line } = groundOf(frame);
+  const floor = line + (isWide ? 8 : 26) * unit;
+  const top = floor - STAGE[shape] * unit;
+
+  // Over the heads of the audience.
+  const end = Math.min(top - 26 * unit, floor - 54 * HEADS[shape] * unit);
+  const room = end - area.top;
   const title = stack(
     frame,
     isWide
-      ? { ...body, width: body.width * 0.52, height: body.height * 0.58 }
-      : { ...body, height: body.height * 0.46 },
-    titleItems(fields, isWide ? 150 : 160),
+      ? { ...area, width: area.width * 0.54, height: room * 0.56 }
+      : { ...area, height: room * 0.5 },
+    titleItems(fields, isWide ? 140 : 160),
   );
-  const start = endOf(title, body.top) + 56 * unit;
-  const column = body.width * COLUMN[shape];
+  const start = endOf(title, area.top) + 44 * unit;
+  const column = area.width * COLUMN[shape];
   const when = stack(
     frame,
-    { ...body, top: start, width: column, height: body.top + body.height - start },
+    { ...area, top: start, width: column, height: end - start },
     whenItems(fields),
-    isWide ? "bottom" : "top",
+    isWide ? "bottom" : "middle",
   );
-  const left = body.left + column + 40 * unit;
-  const details = besideLogo(
-    frame,
-    [{ id: "edition", text: fields.edition, face: "text", max: 30, lines: 1 }],
-    { right: isWide ? left - 20 * unit : undefined },
-  );
-  const top = input.images.photo ? 0 : format.height * 0.1;
-  const places = isWide
-    ? [{ left, top, width: format.width - left, height: format.height - top }]
-    : restOf(frame, [...when, ...details], start);
-  const { drawing, motion } = presenter(input, frame, places);
-  return { color: "yellow", frame, blocks: [drawing, ...title, ...when, ...details], motion };
+  const left = isWide
+    ? Math.max(area.left + area.width * 0.57, ...when.map(({ box }) => rightOf(box) + 30 * unit))
+    : area.left + column + 24 * unit;
+  const place = {
+    left,
+    top: isWide ? area.top * 0.7 : start - 10 * unit,
+    width: format.width - left - 30 * unit,
+    height: 0,
+  };
+  place.height = top + 8 * unit - place.top;
+  const speaker = speaks(input, place);
+  const cast = (["scallop", "crab", "shrimp"] as const).map((name) => silhouetteOf(name));
+  const count = isWide ? 11 : shape === "square" ? 7 : 6;
+  const audience = rowOf(
+    Array.from({ length: count }, (_, index) => {
+      const pose = cast[(index * 2) % 3] ?? cast[0];
+      return [`listens-${index}`, pose as (typeof cast)[number]] as const;
+    }),
+    {
+      ...{ left: 26 * unit, width: format.width - 52 * unit, ground: floor + 14 * unit },
+      scale: HEADS[shape] * unit,
+    },
+  ).map((drawing): Drawing => ({ ...drawing, role: "setting" }));
+  return {
+    ...{ color: "yellow", ground: "navy", frame },
+    blocks: [
+      stage(frame, top, floor),
+      shadows(frame, [speaker.drawing], 0.28),
+      speaker.drawing,
+      ...audience,
+      pavement(frame, floor, shade("navy")),
+      ...title,
+      ...when,
+      ...details,
+    ],
+    motion: [
+      speaker.motion,
+      ...audience.map(({ id }, index) =>
+        moves(id, "nods", "0%, 100% { transform: none; } 50% { transform: translateY(6%); }", {
+          ...{ at: 900 + ((index * 430) % 1300), lasts: 900, turns: 4, easing: "ease-in-out" },
+        }),
+      ),
+    ].join("\n      "),
+  };
+
+  function speaks({ brand }: TemplateInput, box: Box) {
+    const { photo } = images;
+    if (photo) {
+      const portrait = roomiest(PORTRAIT, [box]);
+      const stands = { x: portrait.left + portrait.width / 2, y: bottomOf(portrait), reach: 0 };
+      return {
+        drawing: picture(
+          input,
+          photo,
+          { id: "photo", box: { ...portrait, height: top - portrait.top }, stands },
+          "object-fit:cover;object-position:50% 25%",
+        ),
+        motion: `${CAST_CSS}\n      ${arrives("photo", `translateX(${Math.round(format.width - portrait.left)}px)`)}`,
+      };
+    }
+    const pose = emiliaAs({ brand }, "chart", { view: VIEW, ground: 90 });
+    const scale = Math.min(box.width / VIEW.width, box.height / (pose.ground - VIEW.top));
+    return {
+      drawing: flatAt("emilia", pose, {
+        ...{ x: rightOf(box) - (VIEW.width * scale) / 2, ground: top + 8 * unit, scale },
+      }),
+      motion: flatSceneCss(input, "emilia", pose, 0.6),
+    };
+  }
 }

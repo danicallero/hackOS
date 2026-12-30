@@ -77,7 +77,7 @@ function table({ unit, type }: Frame, points: readonly Point[], box: Box): Block
   const row = Math.min(box.height / points.length, 230 * type);
   const hasFigures = points.some(({ figure }) => figure);
   const line = 5 * unit;
-  const pad = Math.min(34 * unit, row * 0.17);
+  const pad = Math.min(34 * unit, row * 0.12);
   const room = row - line - pad * 2;
   const figureRoom = { ...box, width: box.width * 0.4, height: room };
   const figureSize = Math.min(

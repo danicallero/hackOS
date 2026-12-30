@@ -56,7 +56,7 @@ export function noticeSheet(input: TemplateInput): Sheet {
       })
     : null;
   const timeRoom = qr ? 0 : rightOf(area) - rightOf(logo) - 60 * unit;
-  const time =
+  const written =
     answer === "place" && fields.time && !qr
       ? words(
           "time",
@@ -65,6 +65,8 @@ export function noticeSheet(input: TemplateInput): Sheet {
           { max: 110 * unit, lines: 1 },
         )
       : null;
+  // Too long for beside the logo, it goes with the rest.
+  const time = written && written.size >= 48 * unit ? written : null;
   const corner = time
     ? moved(time, {
         left: rightOf(area) - time.box.width,
@@ -84,7 +86,7 @@ export function noticeSheet(input: TemplateInput): Sheet {
     },
     ...(answer === "place" ? [{ id: "place", text: fields.place, ...large }] : []),
     ...(answer === "time" ? [{ id: "time", text: fields.time, ...large }] : []),
-    ...(qr && answer === "place"
+    ...(!time && answer === "place"
       ? [{ id: "time", text: fields.time, max: 90, lines: 1, gap: 36 }]
       : []),
     { id: "detail", text: fields.detail, face: "text", max: 40, lines: 4, gap: 40 },

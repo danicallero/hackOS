@@ -14,7 +14,7 @@ export interface CampaignBrandUse {
 
 const LOGO = "logos.horizontal-cream";
 const NAVY_LOGO = "logos.horizontal-navy";
-const WAVES = "illustrations.gallery1";
+const GALLERIES = "illustrations.gallery1";
 
 /** The bus is not here: hackOS ships it. */
 const INFORMATION_DRAWINGS: Record<string, string> = {
@@ -31,7 +31,7 @@ function announcementSlots(piece: CampaignBrandUse): string[] {
   if (piece.format === "link-preview") {
     return [
       ...["characters.crabLaptop", "characters.emiliaKick", "characters.shrimp"],
-      ...[WAVES, "illustrations.seagullWingsUp", "logos.horizontal-navy"],
+      ...[GALLERIES, "illustrations.seagullWingsUp", "logos.horizontal-navy"],
       ...["partners.gpulCream", "partners.mlh"],
     ];
   }
@@ -43,12 +43,20 @@ function announcementSlots(piece: CampaignBrandUse): string[] {
   ];
 }
 
-/** Over red and navy the logo is the light one. */
-const RED_GREETINGS = ["gift", "favourite"];
+const CRAB = "characters.crabLaptop";
+const FRIENDS = ["characters.octopus", "characters.scallop"];
+/** Whoever has a place only in the width of a landscape piece. */
+const inWidth = ({ format }: CampaignBrandUse, slot: string) => {
+  const { width, height } = CAMPAIGN_FORMATS[format];
+  return width / height > 1.5 ? [slot] : [];
+};
+const EMILIA = "characters.emilia";
+/** The greetings with the galleries behind. */
+const STREET_GREETINGS = ["", "newYear", "gift"];
 
 /** A photo takes the place of the drawing. */
-const drawnWithout = (piece: CampaignBrandUse, image: string, slot: string | undefined) =>
-  slot && !piece.images.includes(image) ? [slot] : [];
+const drawnWithout = (piece: CampaignBrandUse, image: string, slots: readonly string[]) =>
+  piece.images.includes(image) ? [] : slots;
 
 /** A tall tile takes the vertical logo and any other the compact one. */
 function mosaicLogo({ format, ...piece }: CampaignBrandUse): string {
@@ -67,17 +75,28 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
   sponsor: ({ fields }) => [fields.logoSurface === "dark" ? NAVY_LOGO : LOGO],
   sponsors: ({ fields }) => [fields.logoSurface === "dark" ? LOGO : NAVY_LOGO],
   winners: () => [LOGO],
-  activity: () => [NAVY_LOGO],
-  meal: () => [LOGO],
-  countdown: () => ["characters.emilia", NAVY_LOGO],
-  information: (piece) => [
+  activity: () => [LOGO],
+  // The dishes are not here: hackOS ships them.
+  meal: () => [LOGO, EMILIA, CRAB, ...FRIENDS],
+  countdown: (piece) => [LOGO, GALLERIES, EMILIA, ...FRIENDS, ...inWidth(piece, CRAB)],
+  information: (piece) => {
+    const drawing = INFORMATION_DRAWINGS[piece.fields.illustration?.trim() ?? ""];
+    return [NAVY_LOGO, ...drawnWithout(piece, "photo", drawing ? [drawing] : [])];
+  },
+  "places-left": (piece) => [
     NAVY_LOGO,
-    ...drawnWithout(piece, "photo", INFORMATION_DRAWINGS[piece.fields.illustration?.trim() ?? ""]),
+    ...drawnWithout(piece, "photo", [
+      ...[EMILIA, CRAB, ...FRIENDS, "characters.shrimp"],
+      "illustrations.lighthouse",
+    ]),
   ],
-  "places-left": (piece) => [LOGO, ...drawnWithout(piece, "photo", "characters.emilia")],
-  call: () => ["characters.crabLaptop", NAVY_LOGO],
+  call: (piece) => [
+    ...[NAVY_LOGO, EMILIA, CRAB, ...FRIENDS],
+    ...inWidth(piece, "characters.shrimp"),
+  ],
   greeting: ({ fields }) => [
-    RED_GREETINGS.includes(fields.drawing?.trim() ?? "") ? LOGO : NAVY_LOGO,
+    LOGO,
+    ...(STREET_GREETINGS.includes(fields.drawing?.trim() ?? "") ? [GALLERIES] : []),
   ],
   mosaic: (piece) => [mosaicLogo(piece)],
   statistics: () => [LOGO],

@@ -1,26 +1,29 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { type Box, need } from "../blocks/poster.js";
+import { paintedAt } from "../blocks/cast.js";
+import type { Box } from "../blocks/poster.js";
+import { drifts, groundOf, pavement, shadows, wave } from "../blocks/setting.js";
 import {
-  arrives,
-  bottomOf,
-  endOf,
+  type Drawing,
+  type Frame,
   frameOf,
   linkItems,
-  moved,
-  picture,
-  restOf,
-  rightOf,
-  roomiest,
+  moves,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
   type StackItem,
+  setting,
+  shareOf,
   sheetDocument,
   stack,
 } from "../blocks/sheet.js";
+import { shade } from "../brand/shades.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
-/** #1420: a call for people. The crab turns up with its laptop, ready to help. */
+/**
+ * #1420: a call for people. Everyone is already at the desk, set up on the beach, and one chair is
+ * empty: the one of whoever reads it.
+ */
 export const callTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.call,
   durationSeconds: SHEET_SECONDS,
@@ -33,123 +36,175 @@ export const callTemplate: CampaignTemplate = {
   compose: (input) => sheetDocument(input, callSheet(input)),
 };
 
-/** Its laptop and claws, and the narrower body under them. */
-const SOLID: readonly Box[] = [
-  { left: 0, top: 0, width: 1, height: 0.62 },
-  { left: 0.14, top: 0.62, width: 0.74, height: 0.38 },
+/** Where the desk is across the piece, its height, and the middle and the height of Emilia. */
+const PLACES = {
+  wide: { left: 0.455, right: 0.845, desk: 190, emilia: 0.912, height: 540 },
+  square: { left: 0.09, right: 0.765, desk: 150, emilia: 0.875, height: 430 },
+  post: { left: 0.04, right: 0.77, desk: 186, emilia: 0.885, height: 520 },
+  tall: { left: 0.04, right: 0.77, desk: 220, emilia: 0.885, height: 640 },
+} as const;
+
+/** How high over the desk the ones who sit at it are. */
+const HEADS = { wide: 184, square: 168, post: 214, tall: 236 } as const;
+
+const factItems = (fields: Readonly<Record<string, string>>, index: number): StackItem[] => [
+  { id: `fact${index}`, text: fields[`fact${index}`], max: 66, lines: 1, color: "yellow" },
+  {
+    ...{ id: `fact${index}-label`, text: fields[`fact${index}Label`], face: "text" },
+    ...{ max: 26, lines: 2, gap: 14, color: "paper" },
+  },
 ];
 
-/** How much of the crab shows; the rest is under the edge of the piece. */
-const SHOWN = 0.88;
+/** What is written on the desk: the figures of the call, or where to answer it. */
+function onDesk(frame: Frame, fields: Readonly<Record<string, string>>, desk: Box) {
+  const { unit } = frame;
+  const left = Math.max(desk.left + 30 * unit, frame.area.left);
+  const inner = {
+    left,
+    top: desk.top + 44 * unit,
+    width: desk.left + desk.width - 30 * unit - left,
+    height: desk.height - 66 * unit,
+  };
+  const columns = [1, 2, 3].map((index) => factItems(fields, index));
+  const filled = columns.filter((items) => items.some(({ text }) => text));
+  if (filled.length === 0) {
+    const link = linkItems(fields, { max: 62, gap: 0 }).map(
+      (item): StackItem => ({ ...item, color: item.id === "cta" ? "yellow" : "paper" }),
+    );
+    return { hasLink: true, words: stack(frame, inner, link, "middle") };
+  }
+  const each = inner.width / filled.length;
+  const words = filled.flatMap((items, index) =>
+    stack(
+      frame,
+      { ...inner, left: inner.left + index * each, width: each - 12 * unit },
+      items,
+      "middle",
+    ),
+  );
+  return { hasLink: false, words };
+}
 
-const factItems = (fields: Readonly<Record<string, string>>): StackItem[] =>
-  [1, 2, 3].flatMap((index): StackItem[] => [
-    { id: `fact${index}`, text: fields[`fact${index}`], max: 72, lines: 1, gap: 34 },
-    {
-      ...{ id: `fact${index}-label`, text: fields[`fact${index}Label`], face: "text" },
-      ...{ max: 30, lines: 2, gap: fields[`fact${index}`] ? 14 : 34 },
+/** The desk and, behind it, the chair that nobody has taken yet. */
+function furniture({ format, unit }: Frame, desk: Box, chair: number) {
+  const { left, top, width, height } = desk;
+  const stands = { x: left + width / 2, y: top + height, reach: width * 0.52 };
+  const [wide, high] = [150 * unit, 190 * unit];
+  const x = chair - wide / 2;
+  const y = top - high;
+  const slots = [0.3, 0.52].map(
+    (share) =>
+      `<rect x="${x + wide * 0.18}" y="${y + high * share}" width="${wide * 0.64}" height="${high * 0.1}" rx="${6 * unit}" fill="${shade("redFold")}" stroke="none"/>`,
+  );
+  const line = `stroke="${shade("ink")}" stroke-width="${4 * unit}"`;
+  return {
+    chair: setting(
+      "chair",
+      format,
+      `<path d="M${x} ${top + 20 * unit}L${x + 10 * unit} ${y + 34 * unit}Q${x + 14 * unit} ${y} ${x + 48 * unit} ${y}H${x + wide - 48 * unit}Q${x + wide - 14 * unit} ${y} ${x + wide - 10 * unit} ${y + 34 * unit}L${x + wide} ${top + 20 * unit}z" fill="${shade("red")}" ${line}/>${slots.join("")}`,
+    ),
+    desk: {
+      ...setting(
+        "desk",
+        format,
+        `<rect x="${left + 14 * unit}" y="${top}" width="${width - 28 * unit}" height="${height}" fill="${shade("navy")}" ${line}/><rect x="${left}" y="${top - 6 * unit}" width="${width}" height="${28 * unit}" rx="${9 * unit}" fill="${shade("seaFront")}" ${line}/>`,
+      ),
+      stands,
+      role: "mark" as const,
+      solid: [shareOf(format, desk)],
     },
-  ]);
+  };
+}
 
 export function callSheet(input: TemplateInput): Sheet {
-  const { fields, brand, format } = input;
+  const { fields, format } = input;
   const frame = frameOf(input);
-  const { body, shape, unit, area } = frame;
+  const { area, shape, unit } = frame;
   const isWide = shape === "wide";
-  const crab = need(brand.library.characters, "crabLaptop", brand.library);
-  const ratio = crab.width / crab.height;
+  const place = PLACES[shape];
+  const { line, stand } = groundOf(frame);
+  const across = (share: number) => share * format.width;
+  const desk: Box = {
+    left: across(place.left),
+    top: stand - place.desk * unit,
+    width: across(place.right - place.left),
+    height: place.desk * unit,
+  };
+  const heads = desk.top - (HEADS[shape] + 26) * unit;
+  const written = onDesk(frame, fields, desk);
   const says: StackItem[] = [
-    {
-      id: "headline",
-      text: fields.headline,
-      max: shape === "tall" ? 190 : 176,
-      lines: 4,
-      grows: true,
-    },
-    { id: "lead", text: fields.lead, face: "text", max: 44, lines: 4, gap: 44 },
-    ...linkItems(fields, { max: 46 }),
+    { id: "edition", text: fields.edition, face: "text", max: 36, lines: 1 },
+    { id: "headline", text: fields.headline, max: 190, lines: 4, grows: true, gap: 30 },
+    { id: "lead", text: fields.lead, face: "text", max: 46, lines: 4, gap: 46 },
+    ...(written.hasLink ? [] : linkItems(fields, { max: 44, gap: 32 })),
   ];
-  const facts = factItems(fields);
-  const edition: StackItem = {
-    id: "edition",
-    text: fields.edition,
-    face: "text",
-    max: 30,
-    lines: 1,
+  const horizon = line - 118 * unit;
+  const top = isWide ? horizon - 34 * unit : heads - 16 * unit;
+  const box = {
+    ...area,
+    width: isWide ? desk.left - area.left - 40 * unit : area.width,
+    height: top - area.top,
   };
+  const words = stack(frame, box, says, "middle");
 
-  if (isWide) {
-    const height = format.height * 0.86;
-    const width = height * ratio;
-    const left = format.width - width - 70 * unit;
-    const box = { ...body, width: left - body.left - 30 * unit };
-    const blocks = stack(frame, { ...box, height: body.height * 0.66 }, says);
-    const end = endOf(blocks, box.top) + 40 * unit;
-    const bottom = bottomOf(body);
-    const columns = [0, 1, 2].flatMap((index) =>
-      stack(
-        frame,
-        {
-          left: box.left + (index * box.width) / 3,
-          top: end,
-          width: box.width / 3 - 24 * unit,
-          height: bottom - end,
-        },
-        facts.slice(index * 2, index * 2 + 2),
-      ),
+  const seat = (share: number) => desk.left + share * desk.width;
+  const sits = (id: string, slot: string, share: number, height: number, sunk: number) =>
+    paintedAt(
+      input,
+      id,
+      ["characters", slot],
+      { x: seat(share), ground: desk.top + height * unit * sunk, height: height * unit },
+      { solid: [{ left: 0, top: 0, width: 1, height: 1 - sunk }] },
     );
-    const spare = bottom - endOf(columns, end);
-    const row = columns.map((block) => moved(block, { top: block.box.top + spare }));
-    const top = format.height - height * SHOWN;
-    return {
-      color: "sky",
-      frame,
-      blocks: [
-        picture(input, crab, { id: "crab", box: { left, top, width, height } }),
-        ...blocks,
-        ...row,
-        ...stack(
-          frame,
-          {
-            ...area,
-            left: rightOf(frame.logo) + 64 * unit,
-            width: left - rightOf(frame.logo) - 90 * unit,
-          },
-          [edition],
-          "bottom",
-        ),
-      ],
-      motion: arrives("crab", `translateY(${Math.round(height)}px)`),
-    };
-  }
-
-  const blocks = stack(frame, { ...body, height: body.height * 0.52 }, says);
-  const end = endOf(blocks, body.top);
-  const column = {
-    ...body,
-    top: end + 40 * unit,
-    width: body.width * 0.4,
-    height: bottomOf(body) - end - 40 * unit,
-  };
-  const beside = stack(frame, column, [...facts, { ...edition, gap: 34 }], "bottom");
-  const places = restOf(frame, beside, end + 44 * unit).map((place) => ({
-    ...place,
-    width: place.width - 28 * unit,
-  }));
-  const shown = roomiest(ratio / SHOWN, places);
-  const height = shown.height / SHOWN;
+  const size = HEADS[shape];
+  const friends = [
+    sits("octopus", "octopus", 0.17, size * 1.08, 0.24),
+    sits("crab", "crabLaptop", 0.63, size * 1.16, 0.22),
+    sits("scallop", "scallop", 0.87, size * 0.74, 0.08),
+  ];
+  const { chair, desk: table } = furniture(frame, desk, seat(0.395));
+  const emilia = paintedAt(input, "emilia", ["characters", "emilia"], {
+    ...{ x: across(place.emilia), ground: stand + 10 * unit },
+    height: Math.min(
+      place.height * unit,
+      stand + 10 * unit - (isWide ? 60 * unit : top + 30 * unit),
+    ),
+  });
+  const swims = isWide
+    ? [
+        paintedAt(input, "shrimp", ["characters", "shrimp"], {
+          ...{ x: across(0.33), ground: line + 24 * unit, height: 128 * unit },
+        }),
+      ]
+    : [];
+  const length = 300 * unit;
+  const drawn: Drawing[] = [
+    wave("bay", format, { top: horizon, length, rise: 18 * unit, color: shade("seaMiddle") }),
+    ...swims,
+    wave("shore", format, {
+      ...{ top: horizon + 74 * unit, length: length * 1.1, rise: 16 * unit },
+      color: shade("skyPlain"),
+    }),
+    pavement(frame, line, shade("yellow")),
+    shadows(frame, [emilia, table], 0.2),
+    chair,
+    ...friends,
+    { ...table, touches: written.words.map(({ id }) => id) },
+    emilia,
+  ];
   return {
-    color: "sky",
-    frame,
-    blocks: [
-      picture(input, crab, {
-        id: "crab",
-        box: { ...shown, height },
-        solid: SOLID,
+    ...{ color: "pale", ground: "yellow", frame },
+    blocks: [...drawn, ...words, ...written.words],
+    motion: [
+      drifts(["bay", "shore"], length),
+      moves("chair", "rises", "from { transform: scaleY(0); } to { transform: none; }", {
+        ...{ at: 1300, lasts: 700, origin: `0 ${desk.top}px` },
       }),
-      ...blocks,
-      ...beside,
-    ],
-    motion: arrives("crab", `translateY(${Math.round(height)}px)`),
-  };
+      ...friends.map(({ id }, index) =>
+        moves(id, "turns", "0%, 100% { transform: none; } 50% { transform: rotate(-5deg); }", {
+          ...{ at: 2100 + index * 180, lasts: 800, turns: 3, easing: "ease-in-out" },
+        }),
+      ),
+    ].join("\n      "),
+  } satisfies Sheet;
 }

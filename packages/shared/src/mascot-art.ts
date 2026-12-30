@@ -303,10 +303,12 @@ const grape = (x: number, y: number) =>
 /** Eight rays around an empty middle, every other one longer. */
 const firework = (x: number, y: number, size: number) =>
   `<g transform="translate(${x} ${y}) scale(${size})" stroke-width="${(2.4 / size).toFixed(3)}"><path d="M0-7V-17M0 7V17M-7 0H-17M7 0H17M5-5l5-5M-5-5l-5-5M5 5l5 5M-5 5l-5 5"/></g>`;
+const NEW_YEAR_HAT = `<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>`;
+const GLASS_FOOT = `<path d="M96 31V46M88 47.500H104" stroke-width="2.600"/>`;
 /** The grapes eaten at midnight on New Year's Eve in Spain: one in her beak, more in the glass. */
 const NEW_YEAR = `${BODY}
 ${HAPPY_EYES}${BEAK}
-<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>
+${NEW_YEAR_HAT}
 ${grape(54.5, 23)}
 ${FEET}
 <g class="turn-cheers">${(
@@ -321,9 +323,7 @@ ${FEET}
   ] as const
 )
   .map(([x, y]) => grape(x, y))
-  .join(
-    "",
-  )}<path d="M96 31V46M88 47.500H104" stroke-width="2.600"/>${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}
+  .join("")}${GLASS_FOOT}${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}
 ${HELD_WING}</g><g class="turn-grape" opacity="0">${grape(96, -4)}</g>
 <g class="turn-firework">${firework(10, 12, 1)}</g><g class="turn-firework-late">${firework(122, -2, 0.7)}</g>
 <g class="turn-confetti"><path d="M28 34l4 3M-6 44l1 5M22 58l5-2M118 58l4-3M80-13l3 4M124 34l1 5M34-12l-3 4M8 78l4 3M112 82l5 1" stroke-width="3"/><path d="M-4 66q3-4 5 0t5 0M116 70q3-4 5 0t5 0" stroke-width="2.200"/></g>`;
@@ -483,6 +483,25 @@ export const EMILIA_DRAWINGS = {
 };
 
 type EmiliaDrawing = keyof typeof EMILIA_DRAWINGS;
+
+/** What her drawings are made of, for the social pieces, which paint each part (#1420). */
+export const EMILIA_PARTS = {
+  body: BODY,
+  heldWing: HELD_WING,
+  beak: BEAK,
+  feet: FEET,
+  hat: NEW_YEAR_HAT,
+  glassFoot: GLASS_FOOT,
+  /** The shaded side of her neck and belly. */
+  shade: `<path d="M62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C70 72 74 62 66 54C56 45 56 32 58 25z"/>`,
+} as const;
+
+/** Her friends one by one, each standing on y = 0 and hiding what is behind it. */
+export const FRIEND_DRAWINGS = {
+  crab: opaque(CRAB),
+  scallop: opaque(SCALLOP),
+  shrimp: opaque(SHRIMP),
+} as const;
 
 /** The drawings each situation takes turns with. */
 export const EMILIA_ART_NAMES = {

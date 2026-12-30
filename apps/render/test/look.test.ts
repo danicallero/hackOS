@@ -1,13 +1,26 @@
-import { CAMPAIGN_FORMATS } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_FORMATS, type CampaignFormat } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
 import type { Box } from "../src/blocks/poster.js";
-import { type Drawing, shapeOf, type Words, wordsArea } from "../src/blocks/sheet.js";
+import {
+  bottomOf,
+  type Drawing,
+  rightOf,
+  type Shape,
+  shapeOf,
+  type Words,
+  wordsArea,
+} from "../src/blocks/sheet.js";
 import { inside, overlap } from "./layout-checks.js";
 import { FORMATS } from "./pieces.js";
-import { casesOf, SHEETS, sheetOf } from "./sheets.js";
+import { casesOf, SHEETS, type SheetCase, sheetOf } from "./sheets.js";
 
 /** Under this, nobody reads it on a phone. */
 const SMALLEST = 20;
+
+/** The least the logo takes of the width: smaller, it is lost among the drawings. */
+const LOGO_SHARE: Record<Shape, number> = { wide: 0.26, square: 0.42, post: 0.45, tall: 0.55 };
+
+const whole = ({ width, height }: CampaignFormat): Box => ({ left: 0, top: 0, width, height });
 
 /** What words cannot go under: the solid parts of a drawing, in pixels of the piece. */
 const solidOf = ({ box, solid = [{ left: 0, top: 0, width: 1, height: 1 }] }: Drawing): Box[] =>
@@ -47,7 +60,7 @@ describe("the look of the pieces", () => {
         expect(overlap(box, other.box), `${name} over ${other.id}`).toBe(false);
       }
     }
-    const solid = drawn.filter(({ id: name }) => !GROUNDS.test(name));
+    const solid = drawn.filter(({ id: name, role }) => role !== "setting" && !GROUNDS.test(name));
     for (const drawing of solid) {
       for (const box of solidOf(drawing)) {
         expect(overlap(box, frame.logo), `${drawing.id} over the logo`).toBe(false);
@@ -56,11 +69,36 @@ describe("the look of the pieces", () => {
         }
       }
     }
-    // The dishes of a meal are one pile.
-    const drawings = new Set(
-      drawn.filter(({ role }) => role === "art").map(({ id: name }) => name.replace(/-\d$/, "")),
+    const art = drawn.filter(({ role }) => role === "art");
+    for (const drawing of art.filter(({ leaves }) => !leaves)) {
+      for (const box of solidOf(drawing)) {
+        expect(inside(box, whole(format)), `${drawing.id} is cut by the edge`).toBe(true);
+      }
+    }
+    const families = new Set(art.flatMap(({ family }) => family ?? []));
+    expect(families.size, [...families].join(" and ")).toBeLessThanOrEqual(1);
+    expect(drawn.filter(({ id: name }) => name === "house").length).toBeLessThanOrEqual(1);
+  });
+
+  it.each(FORMATS)("draws the logo large, with room around it, in %s", (_name, format) => {
+    const { width, height } = format;
+    for (const id of Object.keys(SHEETS)) {
+      const { logo } = sheetOf(id, casesOf(id).sample as SheetCase, format).frame;
+      expect(logo.width / width, id).toBeGreaterThanOrEqual(LOGO_SHARE[shapeOf(format)]);
+      const room = [logo.left, logo.top, width - rightOf(logo), height - bottomOf(logo)];
+      expect(Math.min(...room), id).toBeGreaterThanOrEqual(logo.height / 2);
+    }
+  });
+
+  it("lights fireworks and drops confetti only at New Year", () => {
+    const festive = Object.keys(SHEETS).flatMap((id) =>
+      Object.entries(casesOf(id))
+        .filter(([, piece]) =>
+          sheetOf(id, piece).blocks.some((block) => block.id === "celebration"),
+        )
+        .map(([, piece]) => piece.fields.drawing ?? "newYear"),
     );
-    expect(drawings.size, [...drawings].join(" and ")).toBeLessThanOrEqual(1);
+    expect(new Set(festive)).toEqual(new Set(["newYear"]));
   });
 
   it("keeps the words of a square inside the 3:4 that Instagram shows in the grid", () => {

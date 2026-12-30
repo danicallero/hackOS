@@ -130,26 +130,27 @@ describe("activity and winners", () => {
 });
 
 describe("meal", () => {
-  it("piles the dishes with a drawing, each once, without a gap", () => {
+  it("puts the dishes with a drawing on the table, each once", () => {
     const sheet = draw("meal", {
       ...sample("meal"),
       ...{ dish2: "Tortilla", dish2Drawing: "tortilla", dish3: "Outra", dish3Drawing: "burger" },
     });
-    const [below, over] = ["dish-0", "dish-1"].map((id) => drawingOf(sheet, id)?.box);
-    if (!below || !over) throw new Error("No pile");
-    expect(over.top).toBeLessThan(below.top);
-    expect(over.top + over.height).toBeGreaterThan(below.top);
+    const [first, second] = ["dish-0", "dish-1"].map((id) => drawingOf(sheet, id)?.box);
+    if (!first || !second) throw new Error("No dishes");
+    expect(first.top + first.height).toBeCloseTo(second.top + second.height);
+    expect(overlap(first, second)).toBe(false);
     expect(drawingOf(sheet, "dish-2")).toBeUndefined();
   });
 
-  it("is only words when no dish has a drawing", () => {
-    const { blocks } = draw("meal", {
+  it("has everyone waiting at an empty table when no dish has a drawing", () => {
+    const sheet = draw("meal", {
       headline: "Cea",
       day: "Venres",
       time: "21:00",
       dish1: "Pizza",
     });
-    expect(blocks.every(({ kind }) => kind === "words")).toBe(true);
+    expect(drawingOf(sheet, "emilia")).toBeDefined();
+    expect(drawingOf(sheet, "dish-0")).toBeUndefined();
   });
 });
 

@@ -3,6 +3,7 @@ import type { Box } from "../blocks/poster.js";
 import {
   arrives,
   besideLogo,
+  bottomOf,
   type Color,
   colorOf,
   frameOf,
@@ -84,10 +85,21 @@ const FILL = { width: 0.76, height: 0.62 };
 export function sponsorSheet(input: TemplateInput): Sheet {
   const { fields, images } = input;
   const frame = frameOf(input);
-  const { body, shape, unit, type } = frame;
+  const { shape, unit, type } = frame;
   const isWide = shape === "wide";
   const { color, folder, tag } = SURFACES[fields.logoSurface === "dark" ? "dark" : "light"];
 
+  const folderLeft = frame.area.left + frame.area.width * 0.42;
+  const details = besideLogo(
+    frame,
+    [{ id: "edition", text: fields.edition, face: "text", max: 30, lines: 1 }],
+    isWide ? { right: folderLeft - 40 * unit } : {},
+  );
+  const floor = Math.min(
+    bottomOf(frame.body),
+    ...details.map(({ box }) => (box.top < frame.logo.top ? box.top - 40 * unit : box.top)),
+  );
+  const body = { ...frame.body, height: floor - frame.body.top };
   const says = stack(
     frame,
     isWide ? { ...body, width: body.width * 0.36 } : { ...body, height: body.height * 0.34 },
@@ -99,7 +111,7 @@ export function sponsorSheet(input: TemplateInput): Sheet {
   const saysHeight = Math.max(0, ...says.map(({ box }) => box.top + box.height - body.top));
   const free = body.height - saysHeight - 60 * unit;
   const box: Box = isWide
-    ? { ...frame.area, left: body.left + body.width * 0.42, width: body.width * 0.58 }
+    ? { ...frame.area, left: folderLeft, width: body.width * 0.58 }
     : { ...body, height: Math.min(free, body.width * TALLEST) };
   const under = says.map((block) => ({
     ...block,
@@ -157,12 +169,8 @@ export function sponsorSheet(input: TemplateInput): Sheet {
       ...(opens ? [opens] : []),
       ...(closes ? [closes] : []),
       ...under,
-      ...besideLogo(
-        frame,
-        [{ id: "edition", text: fields.edition, face: "text", max: 30, lines: 1 }],
-        { right: isWide ? box.left - 40 * unit : undefined },
-      ),
+      ...details,
     ],
-    motion: arrives("sponsor-logo", `translateY(${Math.round(box.height)}px)`, { lasts: 1000 }),
+    motion: arrives("sponsor-logo", "scale(0)", { lasts: 900 }),
   };
 }

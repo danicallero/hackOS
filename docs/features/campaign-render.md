@@ -161,8 +161,8 @@ fields are accepted and not drawn there.
 
 ### The look of the pieces
 
-The rules, with their examples, are the `campaign-pieces` entry of `/design-system`: one message, at most one drawing
-that does something with it, one flat color, and a layout for each format. Every template below follows them.
+The rules, with their examples, are the `campaign-pieces` entry of `/design-system`: one message, one scene
+that tells it, flat colors, a large logo, and a layout for each format. Every template below follows them.
 `announcement` copies the published poster, `mosaic` the published wall of Emilias, and `design` draws what somebody
 laid out.
 
@@ -172,11 +172,16 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   profile shows; `instagram-post` already is. The largest words shrink until none is cut.
 - **`edition`** is a line of small text, and `infoLabel` over `cta` plain text. `qr` draws a code on a light square, and
   never in a `story`: it is read on the phone that would have to scan it.
-- **7 seconds, with the still at 6 s.** One short movement and everything else is there from the first frame. With a
-  flat Emilia the movement is her own gesture.
+- **7 seconds, with the still at 6 s.** What moves in a scene has a reason: the waves come in, the light finds the
+  number, she looks over the roof. It all ends before the still, where the scene is complete.
 - `test/look.test.ts` checks each template in every format, with usual, longest and widest texts: nothing leaves its
-  area or overlaps, there is one drawing at most, and no text with real words goes under 20 px. What it cannot check is whether the
-  piece is any good: look at it at its real size and as a 270 px thumbnail.
+  area or overlaps, no drawing is over the words or the logo or cut by the edge, all of them are of one family, the logo
+  keeps its size and its room, and no text with real words goes under 20 px. What it cannot check is whether the piece is
+  any good: look at it at its real size and as a 270 px thumbnail.
+- **Two families of drawings.** The painted ones are the files of the brand and the flat ones the vectors of
+  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call` and `meal` are painted;
+  `activity`, `winners` and `greeting` are flat. `notice`, `information`, `statistics`, `sponsor` and `sponsors` have no
+  scene, so they are read at once.
 
 ### `sponsor`
 
@@ -233,8 +238,8 @@ points at their longest leave no room to read the details, the details are left 
 
 ### `activity`
 
-One activity of the schedule. Emilia presents it at her board, unless there is a `photo` of who gives it, which takes
-her place.
+One activity of the schedule, on a stage with the others in the dark as the audience. Emilia presents it at her board,
+unless there is a `photo` of who gives it, which takes her place on the stage.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -248,14 +253,15 @@ her place.
 
 ### `countdown`
 
-How much is left until something: an enormous number, and Emilia's head looking in from below.
+How much is left until something: an enormous number, and a giant Emilia looking over the galleries of A Coruña. The
+others wait at the window or, in a wide piece, in the street.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `number` (required) | | A whole number from 1 to 999 |
 | `after` (required) | 16 | The unit: «días», «horas», «days to go» |
 | `before` | 16 | The words over the number: «Faltan», «Falta» |
-| `date`, `place`, `edition` | 28, 36, 14 | Small text beside her |
+| `date`, `place`, `edition` | 28, 36, 14 | The date under the number; the other two beside the logo |
 | `infoLabel`, `cta` | 24, 24 | The address, after them |
 
 **The number is the request's.** The template never reads the clock: the same request must give the same file on any
@@ -264,15 +270,15 @@ change with the language: «Faltan 3 días», «Falta 1 día», «3 days to go»
 
 ### `meal`
 
-What there is to eat, when and where, with the drawings of the dishes in a pile.
+What there is to eat, when and where. Everyone is behind a long table with the dishes on it.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `headline` (required) | 32 | «¡A comer!», «Hora de cenar» |
-| `time`, `day` (required) | 13, 18 | The time in yellow, with the day under it |
+| `time`, `day` (required) | 13, 18 | The time in red, with the day under it |
 | `place` | 32 | Under the day |
 | `dish1` (required), `dish2`, `dish3` | 32 each | One line each |
-| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`, each once in the pile. With none, the piece is only words |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`, each once on the table. With none, they wait at an empty table |
 | `edition` | 14 | Beside the logo |
 
 ### `notice`
@@ -291,8 +297,8 @@ the largest thing in it: the `place`; without one, the `time`; without either, t
 
 ### `winners`
 
-One prize and the project that won it (H60). Emilia holds the cup, unless there is an image of the project, `project`,
-which takes her place.
+One prize and the project that won it (H60). Everyone is on the podium, with Emilia and the cup on the step of the
+`position`; without one, they share a single step. An image of the project, `project`, takes the place of the podium.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -308,41 +314,43 @@ It **reveals a result**, so it needs `--confirm-public winners`, and `members` n
 
 ### `places-left`
 
-How many places are left: an enormous number with Emilia standing on its last digit. With a `photo`, the photo goes over
-the number instead. A photo of people needs their permission to be published and never goes in the repo.
+How many places are left: at night, the Tower of Hercules lights an enormous number with Emilia standing on its last
+digit, and the others swim over. With long texts they leave, so that the number stays large. With a `photo`, the photo
+takes the place of the coast. A photo of people needs their permission to be published and never goes in the repo.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
-| `before`, `after` | 20, 24 | The words before and after the number. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left". With a photo `before` is not drawn |
-| `status`, `dates`, `place` | 32, 28, 48 | Small text beside the logo |
+| `before`, `after` | 20, 24 | The words before and after the number. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left". |
+| `status`, `dates`, `place` | 32, 28, 48 | Small text on the water, by the logo |
 | `cta` | 24 | The web address, under them |
 | `qr` | 120 | What a QR code opens |
 
 ### `call`
 
-A call for people: mentors, volunteers, a jury. The crab comes up with its laptop.
+A call for people: mentors, volunteers, a jury. Everyone is at a desk on the beach and one chair is empty.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `headline` (required) | 40 | «Buscamos mentores» |
 | `lead` | 100 | Small text under it |
-| `fact1` … `fact3`, `fact1Label` … `fact3Label` | 8, 20 | Short facts with what they are: «36 h», «de hackathon» |
-| `infoLabel`, `cta` | 24, 24 | The address, under the lead |
-| `edition` | 14 | Small text at the bottom |
+| `fact1` … `fact3`, `fact1Label` … `fact3Label` | 8, 20 | Short facts with what they are: «36 h», «de hackathon». On the front of the desk |
+| `infoLabel`, `cta` | 24, 24 | The address: on the desk, or under the lead when the facts are there |
+| `edition` | 14 | Small text over the headline |
 
 ### `greeting`
 
-A greeting for a date or a moment of the edition: a few words and a flat Emilia, very close.
+A greeting for a date or a moment of the edition: a few words and a scene with Emilia and the others.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `headline` (required) | 40 | «¡Feliz 2027!» |
-| `drawing` | | `newYear` (the default), `party`, `gift`, `favourite`, `hello`, `goodbye` or `ship`. Each has its color |
+| `drawing` | | `newYear` (the default), `party`, `gift`, `favourite`, `hello`, `goodbye` or `ship`. Each has its color and its scene |
 | `lead` | 100 | Small text under the headline |
 | `edition` | 14 | Small text over it |
 
-The fireworks and the confetti of the drawings are left out.
+`newYear` is the only one with fireworks and confetti. The first 0 of the year in the headline is the clock, striking
+twelve; when the year has none, the clock is on the building.
 
 ### `mosaic`
 
@@ -420,7 +428,8 @@ The entrances and the exit that the pieces share.
 ### Sheet (`src/blocks/sheet.ts`)
 
 What the pieces of one flat color are made of. A template writes a function that returns a `Sheet`: its color, its blocks
-(`words` or drawings, each with its box in pixels) and its one movement. `sheetDocument` adds the logo and writes the page. As the
+(`words` or drawings, each with its box in pixels) and its movement. `cast.ts` has the characters, painted and flat, and
+`setting.ts` what is around them: the ground and its shadows, the sea, the galleries, the sky. `sheetDocument` adds the logo and writes the page. As the
 layout is data, `test/look.test.ts` checks every template with the same code; a new one goes in `test/sheets.ts`.
 
 - `frameOf` gives the shape of the format, its units and the area for the words.

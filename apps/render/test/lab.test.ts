@@ -152,7 +152,7 @@ describe("the preview", () => {
     const { body } = await preview(request);
     const response = await fetch(at(folderOf(body)));
     expect(await response.text()).toBe(played);
-    expect(played).toContain("Cea &lt;servida&gt;");
+    expect(played).toContain("&lt;servida&gt;");
   });
 
   it("serves the files the piece links, picked images included, and runs no scripts", async () => {

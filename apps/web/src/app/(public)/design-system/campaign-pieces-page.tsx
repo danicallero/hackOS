@@ -69,9 +69,9 @@ function Digits({
   );
 }
 
-/** Stands for the logo, which is small and at the bottom left. */
+/** Stands for the logo, which takes almost half the width. */
 const Mark = ({ className }: { className?: string }) => (
-  <span className={cn("absolute bottom-3 left-3 h-2 w-12 bg-current", className)} />
+  <span className={cn("absolute bottom-3 left-3 h-3 w-20 bg-current", className)} />
 );
 
 function Places({ many = false }: { many?: boolean }) {
@@ -105,6 +105,12 @@ function Places({ many = false }: { many?: boolean }) {
 function Standing({ beside = false }: { beside?: boolean }) {
   return (
     <Piece ground="navy" ink="paper">
+      {beside ? null : (
+        <span
+          className="absolute inset-x-0 bottom-0 h-10"
+          style={{ backgroundColor: SHADES.seaFront }}
+        />
+      )}
       <span style={{ color: SHADES.yellow }}>
         <Digits height={beside ? 48 : 80} className={beside ? "top-4 left-3" : "bottom-10 left-3"}>
           80
