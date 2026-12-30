@@ -77,6 +77,17 @@ describe("the motion of the drawings is the same on the web and in the app (H55)
     expect(Object.keys(MASCOT_MOTION).filter((name) => !drawn.includes(name))).toEqual([]);
   });
 
+  it("keeps the twelve grapes of New Year at every moment (#1420)", () => {
+    const [drawing = ""] = EMILIA_ART.newYear;
+    const drawn = [...drawing.matchAll(/<circle [^>]*r="3\.700" fill="var\(--muted\)"/g)].length;
+    const flying = keyframes("turn-grape");
+    const inBeak = keyframes("turn-grape-eaten");
+    for (const [at, { opacity }] of inBeak) {
+      const other = flying.find(([moment]) => moment === at)?.[1].opacity;
+      expect(drawn - 2 + Number(opacity) + Number(other), `at ${at}%`).toBe(12);
+    }
+  });
+
   it("leaves no drawing still", () => {
     const still = Object.entries(EMILIA_ART).flatMap(([kind, drawings]) =>
       drawings.flatMap((markup, variant) =>

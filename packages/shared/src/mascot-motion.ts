@@ -1005,6 +1005,18 @@ export const MASCOT_MOTION: Readonly<Record<string, PartMotion>> = {
     [96, -4],
     { duration: 3600, hidden: true },
   ),
+  "turn-grape-eaten": gesture(
+    [
+      [0, {}],
+      [30, {}],
+      [34, { opacity: 0 }],
+      [56, { opacity: 0 }],
+      [60, {}],
+      [100, {}],
+    ],
+    [54.5, 23],
+    { duration: 3600 },
+  ),
   "turn-firework": gesture(BURST, [10, 12], { duration: 3600 }),
   "turn-firework-late": gesture(
     BURST.map(([at, pose]) => [at === 0 || at === 100 ? at : at + 12, pose]),

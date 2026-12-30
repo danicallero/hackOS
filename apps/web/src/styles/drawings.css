@@ -1738,6 +1738,20 @@
     transform: rotate(360deg);
   }
 }
+@keyframes turn-grape-eaten {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  34%,
+  56% {
+    opacity: 0;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
 @keyframes turn-grape {
   0% {
     transform: none;
@@ -3137,6 +3151,10 @@
   }
   .turn-grape {
     animation: turn-grape 3.6s ease-in-out;
+  }
+  .turn-grape-eaten {
+    transform-origin: 54.5px 23px;
+    animation: turn-grape-eaten 3.6s ease-in-out;
   }
   .turn-firework {
     transform-origin: 10px 12px;
