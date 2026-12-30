@@ -7,6 +7,7 @@ import { EmptyArt, type EmptyArtKind, Sketch } from "@/components/common/empty-a
 import { EmptyState } from "@/components/common/empty-state";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { CAMPAIGN_PIECE_SECTIONS } from "./campaign-pieces-page";
 import { Code, DocSection, DoDont } from "./doc-kit";
 import { ICON_SECTIONS } from "./icons-page";
 import { SAMPLE_PEOPLE } from "./samples";
@@ -97,6 +98,7 @@ export const ART_GROUPS: readonly ArtGroup[] = [
 
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
   writing: WRITING_SECTIONS,
+  "campaign-pieces": CAMPAIGN_PIECE_SECTIONS,
   icons: ICON_SECTIONS,
   // "Other" only appears when a new token fits no group, so the index does not link to it.
   colour: [

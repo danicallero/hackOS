@@ -51,6 +51,8 @@ export type Advances = (char: string) => number | null;
 export type FontAdvances = Record<MeasuredFont, Advances>;
 
 const FIRST = 32;
+/** A line never breaks at a no-break space, in the browser or here. */
+const BREAKS = /[^\S\u00a0]+/;
 
 function listed(widths: readonly number[]): Advances {
   return (char) => {
@@ -107,26 +109,37 @@ export function fitSize(
   return width > 0 ? Math.max(1, Math.min(max, Math.floor(room / width))) : max;
 }
 
-/** How many lines the text takes when wrapped between words. */
-export function wrappedLines(
+interface Wrap {
+  size: number;
+  room: number;
+  letterSpacing?: number;
+}
+
+/** The lines of a text when wrapped between words. */
+export function wrapped(
   font: MeasuredFont,
   text: string,
-  { size, room, letterSpacing = 0 }: { size: number; room: number; letterSpacing?: number },
-): number {
+  { size, room, letterSpacing = 0 }: Wrap,
+): string[] {
   const space = textWidth(font, " ", letterSpacing) * size;
-  let lines = 1;
+  const lines: string[] = [];
   let used = 0;
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(BREAKS).filter(Boolean)) {
     const width = textWidth(font, word, letterSpacing) * size;
-    if (used > 0 && used + space + width > room) {
-      lines += 1;
+    if (lines.length === 0 || used + space + width > room) {
+      lines.push(word);
       used = width;
     } else {
-      used += (used > 0 ? space : 0) + width;
+      lines.push(`${lines.pop()} ${word}`);
+      used += space + width;
     }
   }
   return lines;
 }
+
+/** How many lines the text takes when wrapped between words. */
+export const wrappedLines = (font: MeasuredFont, text: string, wrap: Wrap): number =>
+  Math.max(1, wrapped(font, text, wrap).length);
 
 /** The largest whole size, up to `max`, that takes at most `lines` lines and cuts no word. */
 export function fitLines(
@@ -139,7 +152,7 @@ export function fitLines(
     letterSpacing = 0,
   }: { max: number; room: number; lines: number; letterSpacing?: number },
 ): number {
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = text.split(BREAKS).filter(Boolean);
   let size = Math.min(
     max,
     ...words.map((word) => fitSize(font, word, { max, room, letterSpacing })),

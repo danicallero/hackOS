@@ -1,213 +1,245 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
+import { type Box, need } from "../blocks/poster.js";
+import { placeFor } from "../blocks/setting.js";
 import {
-  ADDRESS_CSS,
-  addressCard,
-  at,
-  type Box,
-  EDITION_CSS,
-  header,
-  img,
-  need,
-  POSTER,
-  px,
-  qrCard,
-  TITLE_CSS,
-  title,
-} from "../blocks/poster.js";
-import { qrTarget } from "../blocks/qr.js";
-import type { BrandAsset, BrandLibrary } from "../brand/library.js";
-import {
-  ARCH,
-  ARCH_PAD,
-  DEFAULT_ILLUSTRATION,
-  GALLERY,
-  type Grid,
-  type InformationLayout,
-  type Item,
-  informationLayout,
-  LEAD_LINE,
-  type Pane,
-  TEXT,
-} from "./information-layout.js";
-import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
-
-/** Two seconds more than the other pieces: up to six points have to be read. */
-const DURATION = 10;
-const STILL_AT = 5;
-const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
-const EASE_IN = "cubic-bezier(0.5, 0, 0.9, 0.4)";
-const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-
-/** The drawings a request can ask for over the cornice. */
-type Illustration = (typeof CAMPAIGN_TEMPLATES.information.fieldValues.illustration)[number];
-
-const ILLUSTRATIONS: Readonly<Record<Illustration, (library: BrandLibrary) => BrandAsset>> = {
-  lighthouse: (library) => need(library.illustrations, "lighthouse", library),
-  compass: (library) => need(library.illustrations, "compassRose", library),
-  crab: (library) => need(library.characters, "crab", library),
-  shrimp: (library) => need(library.characters, "shrimp", library),
-  seagull: (library) => need(library.illustrations, "seagullWingsUp", library),
-  bus: (library) => need(library.illustrations, "bus", library),
-};
+  arrives,
+  type Block,
+  besideLogo,
+  bottomOf,
+  code,
+  type Drawing,
+  endOf,
+  type Frame,
+  frameOf,
+  linkItems,
+  moved,
+  picture,
+  rightOf,
+  rowsOf,
+  SHEET_SECONDS,
+  SHEET_STILL,
+  type Sheet,
+  type StackItem,
+  sheetDocument,
+  slab,
+  stack,
+  words,
+} from "../blocks/sheet.js";
+import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
- * #1420: an informative post with 2 to 6 numbered points (mentors, prizes, how to get
- * there, where people come from). Each point is a window of one of A Coruña's galleries,
- * drawn with the edition's own art; the chosen drawing stands on the cornice, beside a photo
- * when there is one.
+ * #1420: two to six points to read. What each one is worth goes first, when it has a figure. The
+ * tower of the city closes the list when it leaves room at its foot.
  */
 export const informationTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.information,
-  durationSeconds: DURATION,
-  stillAtSeconds: STILL_AT,
-  compose: composeInformation,
+  durationSeconds: SHEET_SECONDS,
+  stillAtSeconds: SHEET_STILL,
+  sampleFields: {
+    headline: "¿Qué premios hay?",
+    ...{ item1: "Mejor proyecto", item1Figure: "1.000 €" },
+    ...{ item2: "Mejor proyecto abierto", item2Figure: "500 €" },
+    ...{ item3: "Premio del público", item3Figure: "300 €" },
+    ...{
+      item4: "Mejor primera vez",
+      item4Figure: "200 €",
+      item4Detail: "Para equipos que se estrenan",
+    },
+  },
+  compose: (input) => sheetDocument(input, informationSheet(input)),
 };
 
-/** A horizontal cut of the gallery drawing, from its height `from`, across the facade. */
-function galleryCut(input: TemplateInput, box: Box, from: number, id: string): string {
-  const { brand } = input;
-  const asset = need(brand.library.illustrations, "gallery1", brand.library);
-  const height = box.width / GALLERY.ratio;
-  return `<div id="${id}" class="cut" style="${at(box)}">${img(brand, asset, { left: 0, top: -from * height, width: box.width, height }, `${id}-art`)}</div>`;
+const ILLUSTRATIONS: Record<string, readonly ["characters" | "illustrations", string]> = {
+  lighthouse: ["illustrations", "lighthouse"],
+  compass: ["illustrations", "compassRose"],
+  crab: ["characters", "crab"],
+  shrimp: ["characters", "shrimp"],
+  seagull: ["illustrations", "seagullWingsUp"],
+  bus: ["illustrations", "bus"],
+};
+
+export interface Point {
+  title: string;
+  detail: string | undefined;
+  figure: string | undefined;
 }
 
-const size = (value: number) => `font-size:${value.toFixed(1)}px`;
+export const pointsIn = (fields: TemplateInput["fields"]): Point[] =>
+  [1, 2, 3, 4, 5, 6].flatMap((index) => {
+    const title = fields[`item${index}`];
+    if (!title) return [];
+    return [{ title, detail: fields[`item${index}Detail`], figure: fields[`item${index}Figure`] }];
+  });
 
-function point(item: Item, index: number, pane: Pane, grid: Grid): string {
-  const { figure } = grid;
-  const big = item.figure
-    ? `<b class="figure" style="${size(figure.size)}">${escapeHtml(item.figure)}</b>`
-    : "";
-  const heading = item.heading
-    ? `<h2 style="${size(grid.size * TEXT.heading)}">${escapeHtml(item.heading)}</h2>`
-    : "";
-  const detail = item.detail ? `<p style="${size(grid.size)}">${escapeHtml(item.detail)}</p>` : "";
-  return `<div class="pane" style="${at(pane)}"><div class="point" style="animation-delay:${900 + index * 220}ms, 8.8s">
-          <i style="${size(grid.size * 1.1)}">${index + 1}</i>
-          <div class="words" style="width:${Math.ceil(pane.textWidth)}px">${figure.above ? big : ""}${heading}${detail}</div>${figure.above ? "" : big}
-        </div></div>`;
+/** A point without its detail, when six long ones do not leave room to read it. */
+function pointWords(frame: Pick<Frame, "type">, box: Box, [title, detail]: [StackItem, StackItem]) {
+  const both = stack(frame, box, [title, detail]);
+  return endOf(both, box.top) <= bottomOf(box) ? both : stack(frame, box, [title]);
 }
 
-function facade(input: TemplateInput, { items, facade: f }: InformationLayout): string {
-  const wall = {
-    left: f.box.left + 14,
-    top: f.top.top + f.top.height - 2,
-    width: f.box.width - 28,
-    height: (f.base.height ? f.base.top : f.box.top + f.box.height) - f.top.top - f.top.height + 4,
+/** The points in rows with a line over each, and the figures in a column of their own. */
+function table({ unit, type }: Frame, points: readonly Point[], box: Box): Block[] {
+  const row = Math.min(box.height / points.length, 230 * type);
+  const hasFigures = points.some(({ figure }) => figure);
+  const line = 5 * unit;
+  const pad = Math.min(34 * unit, row * 0.12);
+  const room = row - line - pad * 2;
+  const figureRoom = { ...box, width: box.width * 0.4, height: room };
+  const figureSize = Math.min(
+    ...points.map(({ figure }) =>
+      figure ? words("", figure, figureRoom, { max: 120 * type, lines: 1 }).size : 120 * type,
+    ),
+  );
+  const figures = points.map(({ figure }, index) =>
+    figure
+      ? words(`figure${index + 1}`, figure, figureRoom, { max: figureSize, lines: 1, color: "red" })
+      : null,
+  );
+  const aside = hasFigures
+    ? Math.max(...figures.map((figure) => figure?.box.width ?? 0)) + 44 * unit
+    : 0;
+  const saidAt = (max: number) =>
+    points.map(({ title, detail }, index) =>
+      pointWords(
+        { type },
+        {
+          ...{ left: box.left + aside, top: box.top + index * row + line + pad },
+          ...{ width: box.width - aside, height: room },
+        },
+        [
+          { id: `item${index + 1}`, text: title, max, lines: 2 },
+          { id: `detail${index + 1}`, text: detail, face: "text", max: 30, lines: 2, gap: 16 },
+        ],
+      ),
+    );
+  const titles = saidAt(hasFigures ? 54 : 72).map(([title]) => title?.size ?? 0);
+  const said = saidAt(Math.min(...titles) / type);
+  return points.flatMap((_point, index): Block[] => {
+    const top = box.top + index * row;
+    const figure = figures[index];
+    return [
+      slab(`line${index + 1}`, { left: box.left, top, width: box.width, height: line }, "navy"),
+      ...(figure ? [moved(figure, { left: box.left, top: top + line + pad })] : []),
+      ...(said[index] ?? []),
+    ];
+  });
+}
+
+/** Standing on this line, at the right end of its place. */
+function standing(input: TemplateInput, place: Box): Drawing | null {
+  const chosen = ILLUSTRATIONS[input.fields.illustration ?? ""];
+  if (!chosen) return null;
+  const { library } = input.brand;
+  const [group, name] = chosen;
+  const art = need(library[group], name, library);
+  const scale = Math.min(place.width / art.width, place.height / art.height);
+  const [width, height] = [art.width * scale, art.height * scale];
+  const box = { left: rightOf(place) - width, top: bottomOf(place) - height, width, height };
+  return picture(input, art, { id: "illustration", box, touches: ["line1"] });
+}
+
+/** The tower in the corner, with the straight side of its rock on the edge of the piece. */
+function coast(
+  input: TemplateInput,
+  { format, logo, unit }: Frame,
+  said: readonly Block[],
+): Drawing | null {
+  const { library } = input.brand;
+  const art = need(library.illustrations, "lighthouse", library);
+  const box = placeFor(art.width / art.height, {
+    ...{ most: 520 * unit, least: 170 * unit, clear: 22 * unit },
+    taken: [logo, ...said.flatMap((block) => (block.kind === "words" ? rowsOf(block) : block.box))],
+    places: ({ width, height }) => [{ left: format.width - width, top: format.height - height }],
+  });
+  return box && picture(input, art, { id: "lighthouse", box }, "transform:scaleX(-1)");
+}
+
+export function informationSheet(input: TemplateInput): Sheet {
+  const { fields, format, images } = input;
+  const frame = frameOf(input);
+  const { area, shape, unit } = frame;
+  const isWide = shape === "wide";
+  const points = pointsIn(fields);
+  const isStory = shape === "tall" && area.top > 200 * unit;
+  const side = fields.qr && !isStory ? 180 * unit : 0;
+  const { photo } = images;
+
+  const photoBox: Box | null = !photo
+    ? null
+    : isWide
+      ? { left: format.width * 0.68, top: 0, width: format.width * 0.32, height: format.height }
+      : { left: 0, top: 0, width: format.width, height: format.height * 0.26 };
+  const floorOf = (details: readonly { box: Box }[]) =>
+    Math.min(
+      frame.body.top + frame.body.height,
+      side ? bottomOf(area) - side - 40 * unit : Number.POSITIVE_INFINITY,
+      ...details.map(({ box }) => box.top - 40 * unit),
+    );
+  const right = photoBox && isWide ? photoBox.left - 50 * unit : rightOf(area);
+  const details = besideLogo(
+    frame,
+    [
+      { id: "edition", text: fields.edition, face: "text", max: 30, lines: 1 },
+      ...linkItems(fields, { max: 34, gap: 14 }),
+    ],
+    { right: right - (side ? side + 24 * unit : 0), rises: 170 },
+  );
+  const top = photoBox && !isWide ? Math.max(area.top, bottomOf(photoBox) + 60 * unit) : area.top;
+  const body = { left: area.left, top, width: right - area.left, height: floorOf(details) - top };
+  const hasDrawing = !photo && Boolean(ILLUSTRATIONS[fields.illustration ?? ""]);
+  const beside = isWide && !photo;
+
+  const headWidth = beside ? body.width * 0.36 : body.width * (hasDrawing ? 0.56 : 1);
+  const head = stack(
+    frame,
+    { ...body, width: headWidth, height: body.height * (beside ? 0.7 : 0.34) },
+    [
+      { id: "headline", text: fields.headline, max: beside ? 116 : 128, lines: beside ? 5 : 3 },
+      { id: "lead", text: fields.lead, face: "text", max: 34, lines: 5, gap: 32 },
+    ],
+  );
+  const start = endOf(head, body.top) + 56 * unit;
+  const rows = beside
+    ? { ...body, left: body.left + body.width * 0.42, width: body.width * 0.58 }
+    : { ...body, top: start, height: bottomOf(body) - start };
+  const drawing = !hasDrawing
+    ? null
+    : standing(
+        input,
+        beside
+          ? { left: body.left, top: start, width: headWidth, height: bottomOf(body) - start }
+          : {
+              left: body.left + headWidth + 24 * unit,
+              top: body.top,
+              width: body.width - headWidth - 24 * unit,
+              height: start - body.top + 4 * unit,
+            },
+      );
+  const qr = side
+    ? code(fields.qr as string, {
+        ...{ left: right - side, top: bottomOf(area) - side, width: side, height: side },
+      })
+    : null;
+  const art =
+    photo && photoBox
+      ? picture(input, photo, { id: "photo", box: photoBox }, "object-fit:cover")
+      : drawing;
+  const list = table(frame, points, rows);
+  const said = [...head, ...list, ...details, ...(qr ? [qr] : [])];
+  const tower = art ? null : coast(input, frame, said);
+  return {
+    color: "paper",
+    frame,
+    blocks: [
+      ...(art ? [art] : []),
+      ...(tower ? [tower] : []),
+      ...head,
+      ...list,
+      ...details,
+      ...(qr ? [qr] : []),
+    ],
+    motion: points
+      .map((_, index) => arrives(`line${index + 1}`, "translateX(-120%)", { at: 300, lasts: 700 }))
+      .join("\n      "),
   };
-  return `<div id="wall" style="${at(wall)}"></div>
-      ${galleryCut(input, f.top, 0, "cornice")}
-      ${f.base.height ? galleryCut(input, f.base, GALLERY.base.from, "base") : ""}
-      ${f.grid.panes.map((pane, index) => point(items[index] as Item, index, pane, f.grid)).join("\n      ")}`;
-}
-
-function scene(input: TemplateInput, { scene: s }: InformationLayout): string {
-  const { brand, fields, images } = input;
-  const { library } = brand;
-  const name = fields.illustration ?? DEFAULT_ILLUSTRATION;
-  const drawing = ILLUSTRATIONS[name as Illustration](library);
-  const box = s.illustration;
-  const illustration = box
-    ? `<div id="illustration" class="hop ${name}" style="${at(box)}">${img(brand, drawing, { ...box, left: 0, top: 0 }, "illustration-art")}</div>`
-    : "";
-  const photo =
-    images.photo && s.photo
-      ? `<div id="photo" class="hop" style="${at(s.photo)}"><img src="${brand.use(images.photo).src}" alt="" /></div>`
-      : "";
-  return `${photo}${illustration}`;
-}
-
-function styles(input: TemplateInput, layout: InformationLayout): string {
-  const { width, height } = input.format;
-  const { grid } = layout.facade;
-  const c = POSTER;
-  return `
-      ${input.brand.fontFaces()}
-      * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${c.sky}; }
-      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, ${c.skyTop} 0%, ${c.sky} 100%); }
-      #stage { position: absolute; left: 0; top: 0; width: ${px(layout.canvas.width)}; height: ${px(layout.canvas.height)};
-        transform: scale(${layout.scale}); transform-origin: 0 0; color: ${c.ink}; font-family: Inter, sans-serif; }
-      #stage > * { position: absolute; }
-      .art { display: block; position: absolute; }
-      #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
-      .card { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 40px; }
-      #lockup { background: ${c.ink}; border-radius: 26px; }
-      #qr-code svg { display: block; width: 100%; height: 100%; }
-      ${EDITION_CSS}
-      ${TITLE_CSS}
-      ${ADDRESS_CSS}
-      .cut { overflow: hidden; }
-      #wall { background: #ffffff; }
-      .pane { background: ${c.sky}; border-radius: 50% 50% 14px 14px / ${ARCH}px ${ARCH}px 14px 14px; overflow: hidden; }
-      .point { position: absolute; inset: 0; padding: ${ARCH_PAD}px ${grid.pad.toFixed(1)}px 0; display: flex; align-items: center;
-        gap: ${grid.gap.toFixed(1)}px; background: ${c.skyTop}; }
-      .point i { flex: none; width: ${grid.disc.toFixed(1)}px; height: ${grid.disc.toFixed(1)}px; border-radius: 50%; background: ${c.ink};
-        color: ${c.cream}; font-family: Arvo, serif; font-style: normal; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-      .words { flex: none; }
-      .point h2 { font-family: Arvo, serif; font-weight: 700; line-height: ${TEXT.headingLine}; }
-      .point p { font-weight: 400; line-height: ${TEXT.detailLine}; }
-      .point h2 + p { margin-top: ${(grid.size * TEXT.between).toFixed(1)}px; }
-      .figure { display: block; font-family: Inter, sans-serif; font-weight: 700; line-height: 1.05; color: ${c.red}; white-space: nowrap; }
-      .point > .figure { flex: none; margin-left: auto; }
-      #photo { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 22px; padding: 12px; rotate: -1.5deg; }
-      #photo img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
-      .compass img { object-fit: cover; object-position: 0 50%; border-radius: 50%; }
-      #lead { font-family: Inter, sans-serif; font-weight: 400; line-height: ${LEAD_LINE}; }
-      /* Motion: the gallery is there from the first frame with its windows unlit. The
-         drawing arrives and the windows light up one by one; at the end all of it goes back. */
-      .point { animation: light 600ms ${EASE_OUT} both, leave 500ms linear 8.8s forwards; }
-      .point i { animation: disc 500ms ${POP} both; animation-delay: inherit; }
-      .in { animation: rise 700ms ${EASE_OUT} 700ms both, leave 400ms linear 9s forwards; }
-      #title { animation-delay: 200ms, 9s; }
-      .rise { animation: rise 700ms ${EASE_OUT} 900ms both, leave 400ms linear 9s forwards; }
-      .slide { animation: slide 700ms ${EASE_OUT} 1s both, leave 400ms linear 9s forwards; }
-      .hop { animation: up 700ms ${POP} 500ms both, down 400ms ${EASE_IN} 9s forwards; }
-      .crab img, .shrimp img, .seagull img { transform-origin: 50% 100%; animation: sway 2.4s ease-in-out 2.4s 2; }
-      .compass img { animation: needle 3s ${EASE_OUT} 700ms both; }
-      @keyframes light { from { opacity: 0; } to { opacity: 1; } }
-      @keyframes disc { from { transform: scale(0); } to { transform: none; } }
-      @keyframes needle { from { transform: rotate(-200deg); } to { transform: none; } }
-      @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
-      @keyframes slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-      @keyframes up { from { opacity: 0; transform: translateY(45%); } to { opacity: 1; transform: none; } }
-      @keyframes down { to { opacity: 0; transform: translateY(45%); } }
-      @keyframes sway { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-      @keyframes leave { to { opacity: 0; } }`;
-}
-
-function composeInformation(input: TemplateInput): string {
-  const { format, locale, fields, images } = input;
-  const { width, height } = format;
-  const layout = informationLayout(format, fields, images.photo ?? null);
-  const target = qrTarget(fields);
-  const lead = fields.lead
-    ? `<p id="lead" class="in" style="${at(layout.lead)};${size(layout.lead.size)}">${escapeHtml(fields.lead)}</p>`
-    : "";
-  const stage = `<div id="stage">
-      <div id="frame" style="${at(layout.frame)}"></div>
-      ${scene(input, layout)}
-      ${facade(input, layout)}
-      ${header(input.brand, fields.edition, layout)}
-      ${title(fields.headline ?? "", layout.title)}
-      ${lead}
-      ${target ? qrCard(target, layout.qr) : ""}
-      ${addressCard(fields, layout.pill, { labelSize: layout.labelSize })}
-    </div>`;
-  return `<!doctype html>
-<html lang="${locale}">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=${width}, height=${height}" />
-    <style>${styles(input, layout)}
-    </style>
-  </head>
-  <body>
-    <div id="root" data-composition-id="main" data-no-timeline data-start="0" data-duration="${DURATION}" data-width="${width}" data-height="${height}">
-      <div id="sky" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="0"></div>
-      <div id="piece" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="1">${stage}</div>
-    </div>
-  </body>
-</html>
-`;
 }

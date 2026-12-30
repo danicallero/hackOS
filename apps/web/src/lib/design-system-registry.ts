@@ -176,6 +176,11 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   foundation("motion", "designSystemFoundationMotion"),
   foundation("icons", "designSystemFoundationIcons", "phosphor glyph"),
   foundation("illustrations", "designSystemFoundationArt"),
+  foundation(
+    "campaign-pieces",
+    "designSystemFoundationPieces",
+    "social media posts templates poster instagram",
+  ),
   ...COMPONENTS,
   pattern("index", "designSystemViewIndex"),
   pattern("short-index", "designSystemViewShortIndex"),

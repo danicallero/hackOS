@@ -99,7 +99,7 @@ function textHtml(
   if (!text) return "";
   const written = text.replaceAll("\r\n", "\n").trim();
   const size = designTextSize(layer, written, placement);
-  const face = layer.font === "heading" ? "Arvo, serif" : "Inter, sans-serif";
+  const face = layer.font === "heading" ? "Arvo, Inter, serif" : "Inter, sans-serif";
   const weight = layer.font === "heading" ? 700 : layer.weight;
   const style = [
     `justify-content:${JUSTIFY[layer.verticalAlign]}`,

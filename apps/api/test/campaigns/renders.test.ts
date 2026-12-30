@@ -188,14 +188,17 @@ describe("asking for renders (H53, #1420)", () => {
   });
 
   it("queues nothing when the brand lacks a file of any format it is asked in (#2138)", async () => {
-    const { headers, piece } = await producerWithPiece();
+    const { headers, piece } = await producerWithPiece({
+      template: "places-left",
+      content: { es: { fields: { count: "80" }, images: {} } },
+    });
     await emptySlot("characters.emilia");
-    await emptySlot("logos.horizontal-cream");
-    const res = await ask(headers, piece, { ...ONE_PNG, languages: ["es", "gl"] });
+    await emptySlot("logos.horizontal-navy");
+    const res = await ask(headers, piece, ONE_PNG);
     expect(res.statusCode).toBe(409);
     expect(res.json().error.details).toEqual({
       code: "campaign_brand_missing",
-      slots: ["logos.horizontal-cream", "characters.emilia"],
+      slots: ["logos.horizontal-navy", "characters.emilia"],
     });
     expect(await renderCount()).toBe(0);
   });

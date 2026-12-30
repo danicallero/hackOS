@@ -136,8 +136,8 @@ describe("a piece with the typefaces of its edition (#2138)", () => {
     expect(plain.html).not.toContain("font-kerning: none !important");
     expect(own.fonts).toEqual({ "fonts.title": expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(own.html).toContain("* { font-kerning: none !important; }");
-    // The capitals of Space Mono are narrower than those of Arvo.
-    expect(headlineSize(own.html)).toBeGreaterThan(headlineSize(plain.html));
+    // The small letters of Space Mono are wider than those of Arvo.
+    expect(headlineSize(own.html)).toBeLessThan(headlineSize(plain.html));
   });
 
   it("says which file is not a font", async () => {

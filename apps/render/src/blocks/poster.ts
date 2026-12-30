@@ -176,43 +176,6 @@ export function addressCard(
   return `<div id="pill" class="slide" style="${at(box)}">${labelSpan}<span id="cta" style="font-size:${px(size)}">${escapeHtml(main)}</span></div>`;
 }
 
-/** The address card's place cut down to what its words take. */
-export function huggedCard(
-  fields: Record<string, string>,
-  box: Box,
-  labelSize: number,
-  align: "left" | "center" | "right" = "left",
-): Box {
-  const words = Math.max(
-    textWidth("interBold", fields.cta || fields.infoLabel || "") * CTA_SIZE,
-    fields.cta ? textWidth("interRegular", fields.infoLabel ?? "") * labelSize : 0,
-  );
-  const width = Math.min(box.width, words + 2 * PILL_PADDING + 4);
-  const share = { left: 0, center: 0.5, right: 1 }[align];
-  return { ...box, width, left: box.left + (box.width - width) * share };
-}
-
-const TITLE_LINE = 1.08;
-
-/** A headline without a bubble, as large as its box holds; the box shrinks to its lines. */
-export function titleIn(headline: string, box: Box, max: number): Box & { size: number } {
-  const text = headline.toUpperCase();
-  // Boxes are drawn in whole units, so one can end up a little narrower than measured.
-  const room = box.width - 2;
-  let size = Math.min(
-    max,
-    ...text.split(/\s+/).map((word) => fitSize("arvoBold", word, { max, room })),
-  );
-  const height = () => wrappedLines("arvoBold", text, { size, room }) * size * TITLE_LINE;
-  while (size > 1 && height() > box.height) size -= 1;
-  return { ...box, height: height(), size };
-}
-
-export const title = (headline: string, box: Box & { size: number }): string =>
-  `<h1 id="title" class="in" style="${at(box)};font-size:${px(box.size)}">${escapeHtml(headline)}</h1>`;
-
-export const TITLE_CSS = `#title { font-family: Arvo, serif; font-weight: 700; line-height: ${TITLE_LINE}; text-transform: uppercase; }`;
-
 /** The outline of the red edition tag, notched on the left and pointed on the right. */
 export const TAG_OUTLINE =
   "polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%)";
@@ -223,7 +186,7 @@ export const EDITION_CSS = `#edition { height: ${px(TAG.height)}; padding: 0 44p
         clip-path: ${TAG_OUTLINE}; }`;
 
 export const BUBBLE_CSS = `#bubble { background: ${POSTER.cream}; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
-      #bubble h1 { font-weight: 700; font-family: Arvo, serif; line-height: ${HEADLINE_LINE}; text-transform: uppercase;
+      #bubble h1 { font-weight: 700; font-family: Arvo, Inter, serif; line-height: ${HEADLINE_LINE}; text-transform: uppercase;
         text-align: center; max-width: calc(100% - 260px); }
       #tail { position: absolute; fill: ${POSTER.cream}; }
       .spark { position: absolute; width: 41px; height: 58px; fill: none; stroke: ${POSTER.sky}; stroke-width: 6; stroke-linecap: round; }

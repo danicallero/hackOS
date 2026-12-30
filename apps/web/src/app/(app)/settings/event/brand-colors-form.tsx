@@ -29,13 +29,12 @@ import { useSettingsDraft } from "./use-settings-draft";
 
 const PATH = "/api/brand/colors";
 
-const NAMES: Record<BrandColor | "beacon", MessageKey> = {
+const NAMES: Record<BrandColor, MessageKey> = {
   dark: "brandColorDark",
   light: "brandColorLight",
   sky: "brandColorSky",
   accent: "brandColorAccent",
   highlight: "brandColorHighlight",
-  beacon: "brandColorBeacon",
 };
 
 /** Of what was edited here, what is not already saved. */
@@ -54,7 +53,7 @@ const isRefused = (colors: BrandColors) =>
 
 /** The colors of the edition that a text would not be read with, by the one that causes it. */
 function clashesOf(colors: BrandColors) {
-  const clashes = new Map<string, (BrandColor | "beacon")[]>();
+  const clashes = new Map<string, BrandColor[]>();
   for (const [text, ground] of unreadableBrandPairs(colors)) {
     const [color, other] = colors[ground] ? [ground, text] : [text, ground];
     clashes.set(color, [...(clashes.get(color) ?? []), other]);
@@ -118,7 +117,7 @@ export function BrandColorsForm({
   const clashes = clashesOf(colors);
   const underDark = brandColorsUnderDark(colors);
   const errorOf = (color: BrandColor) => {
-    const [key, others]: [MessageKey, readonly (BrandColor | "beacon")[]] =
+    const [key, others]: [MessageKey, readonly BrandColor[]] =
       color === "dark" && underDark.length > 0
         ? ["brandColorDarkTooLight", underDark]
         : ["brandColorUnreadable", clashes.get(color) ?? []];

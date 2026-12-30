@@ -222,7 +222,7 @@ function styles(input: TemplateInput, layout: LinkPreviewLayout, exitAt: number)
         font-weight: 700; line-height: 1; text-transform: uppercase; letter-spacing: ${TAG.letterSpacing}em;
         white-space: nowrap; clip-path: ${TAG_OUTLINE}; }
       #headline { display: flex; align-items: center; justify-content: center; text-align: center; text-wrap: balance;
-        font-family: Arvo, serif; font-weight: 700; line-height: ${HEADLINE.line}; }
+        font-family: Arvo, Inter, serif; font-weight: 700; line-height: ${HEADLINE.line}; }
       #ribbon svg { display: block; width: 100%; height: 100%; fill: ${navy}; }
       #ribbon-text { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center;
         justify-content: center; color: ${cream}; white-space: nowrap; }

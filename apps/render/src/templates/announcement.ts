@@ -845,7 +845,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #bubble h1 { max-width: ${px(layout.headline.room)}; }
       #lead { font: 400 ${px(layout.lead.size)}/${px(layout.lead.line)} Inter, sans-serif; }
       #facts { list-style: none; display: grid; grid-template-columns: repeat(${layout.facts.columns}, auto);
-        place-content: start; column-gap: 0; row-gap: ${px(layout.facts.row - factLine)}; font: 700 ${px(layout.facts.size)}/${px(factLine)} Arvo, serif; }
+        place-content: start; column-gap: 0; row-gap: ${px(layout.facts.row - factLine)}; font: 700 ${px(layout.facts.size)}/${px(factLine)} Arvo, Inter, serif; }
       #facts.cols-2 { grid-template-columns: ${px(FACT_COLUMN)} auto; }
       #facts li { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
       #facts small { font-size: 0.8em; }

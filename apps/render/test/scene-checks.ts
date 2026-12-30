@@ -4,11 +4,8 @@ import {
   type CampaignFormat,
 } from "@hackos/shared/campaign-render";
 import { expect } from "vitest";
-import type { Box } from "../src/blocks/poster.js";
 import type { Fitted } from "../src/blocks/scene.js";
 import { type MeasuredFont, textWidth, wrappedLines } from "../src/blocks/text-fit.js";
-import type { CampaignTemplate } from "../src/templates/template.js";
-import { inside, overlap } from "./layout-checks.js";
 
 const LINK_PREVIEW: CampaignFormat = {
   width: 1200,
@@ -22,20 +19,6 @@ export const FORMATS: [string, CampaignFormat][] = [
   ["1200 × 627", LINK_PREVIEW],
 ];
 
-/** Every field at its maximum length in the widest letter, with no space to wrap at. */
-export const widest = ({ fieldMaxLength = {} }: CampaignTemplate): Record<string, string> =>
-  Object.fromEntries(Object.entries(fieldMaxLength).map(([name, max]) => [name, "W".repeat(max)]));
-
-export function expectApart(blocks: Record<string, Box>, safe: Box) {
-  const drawn = Object.entries(blocks);
-  for (const [index, [name, box]] of drawn.entries()) {
-    expect(inside(box, safe), name).toBe(true);
-    for (const [other, second] of drawn.slice(index + 1)) {
-      expect(overlap(box, second), `${name} and ${other}`).toBe(false);
-    }
-  }
-}
-
 /** No word is wider than the text's room, and it takes the lines it says. */
 export function expectFits(font: MeasuredFont, fitted: Fitted, most = Number.POSITIVE_INFINITY) {
   const { text, size, width, lines } = fitted;
@@ -46,26 +29,6 @@ export function expectFits(font: MeasuredFont, fitted: Fitted, most = Number.POS
   }
   expect(wrappedLines(font, text, { size, room: width })).toBe(lines);
   expect(lines).toBeLessThanOrEqual(most);
-}
-
-export const fontSize = (html: string, id: string) =>
-  Number(new RegExp(`id="${id}"[^>]*font-size:(\\d+)px`).exec(html)?.[1]);
-
-/** The font weights the CSS asks for and the library does not load. */
-export function unloadedWeights(html: string): string[] {
-  const loaded = new Set([...html.matchAll(/font-weight: (\d00); src/g)].map((match) => match[1]));
-  const asked = [...html.matchAll(/font(?:: |-weight: )(\d00)[ ;]/g)].map((match) => match[1]!);
-  expect(asked.length).toBeGreaterThan(8);
-  return asked.filter((weight) => !loaded.has(weight));
-}
-
-/** When each leaving motion ends, in seconds. */
-export function endsOfMotion(html: string): number[] {
-  const ends = [
-    ...html.matchAll(/\b(\d{1,5})ms (?:linear|cubic-bezier\([^)]{1,60}\)) ([\d.]{1,8})s forwards/g),
-  ].map(([, length, start]) => Number(length) / 1000 + Number(start));
-  expect(ends.length).toBeGreaterThan(2);
-  return ends;
 }
 
 /** `shown` is every text as the page must carry it; the pieces of these tests are in Galician. */

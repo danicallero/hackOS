@@ -1,6 +1,6 @@
-import { BRAND_SEQUENCES, BRAND_SLOTS } from "@hackos/shared/brand";
+import { BRAND_SLOTS } from "@hackos/shared/brand";
 import { type CampaignDesign, campaignDesignSlots } from "@hackos/shared/campaign-design";
-import type { CampaignFormatId } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { CampaignTemplateId } from "@hackos/shared/campaign-templates";
 
 /** What decides which drawings a template puts in a piece. */
@@ -13,13 +13,8 @@ export interface CampaignBrandUse {
 }
 
 const LOGO = "logos.horizontal-cream";
-const WAVES = "illustrations.gallery1";
-
-const NOTICE_CHARACTERS: Record<string, string> = {
-  info: "characters.emilia",
-  change: "characters.emiliaWave",
-  urgent: "characters.crab",
-};
+const NAVY_LOGO = "logos.horizontal-navy";
+const GALLERIES = "illustrations.gallery1";
 
 /** The bus is not here: hackOS ships it. */
 const INFORMATION_DRAWINGS: Record<string, string> = {
@@ -30,20 +25,13 @@ const INFORMATION_DRAWINGS: Record<string, string> = {
   seagull: "illustrations.seagullWingsUp",
 };
 
-const GULL = ["illustrations.seagullWingsUp", "illustrations.seagullWingsDown"];
-
-const BEACON = Array.from(
-  { length: BRAND_SEQUENCES.emiliaBeacon },
-  (_, index) => `characters.emiliaBeacon${index + 1}`,
-);
-
 const isFilled = ({ fields }: CampaignBrandUse, name: string) => Boolean(fields[name]?.trim());
 
 function announcementSlots(piece: CampaignBrandUse): string[] {
   if (piece.format === "link-preview") {
     return [
       ...["characters.crabLaptop", "characters.emiliaKick", "characters.shrimp"],
-      ...[WAVES, "illustrations.seagullWingsUp", "logos.horizontal-navy"],
+      ...[GALLERIES, "illustrations.seagullWingsUp", "logos.horizontal-navy"],
       ...["partners.gpulCream", "partners.mlh"],
     ];
   }
@@ -55,43 +43,66 @@ function announcementSlots(piece: CampaignBrandUse): string[] {
   ];
 }
 
-function activitySlots(piece: CampaignBrandUse): string[] {
-  const hasPerson =
-    piece.images.includes("photo") || isFilled(piece, "speaker") || isFilled(piece, "role");
-  return [
-    ...["illustrations.gallery2", LOGO],
-    ...(piece.format === "square" ? [] : GULL),
-    ...(hasPerson ? [] : ["characters.octopus", "characters.scallop"]),
-  ];
-}
+const CRAB = "characters.crabLaptop";
+const FRIENDS = ["characters.octopus", "characters.scallop"];
+/** Whoever has a place only in the width of a landscape piece. */
+const inWidth = ({ format }: CampaignBrandUse, slot: string) => {
+  const { width, height } = CAMPAIGN_FORMATS[format];
+  return width / height > 1.5 ? [slot] : [];
+};
+const EMILIA = "characters.emilia";
+/** The greetings with the galleries behind. */
+const STREET_GREETINGS = ["", "newYear", "gift"];
 
-/** Beside a photo there is a drawing only when the piece asks for one. */
-function informationSlots(piece: CampaignBrandUse): string[] {
-  const isDrawn = !piece.images.includes("photo") || isFilled(piece, "illustration");
-  const drawing = INFORMATION_DRAWINGS[piece.fields.illustration?.trim() || "lighthouse"];
-  return [WAVES, LOGO, ...(isDrawn && drawing ? [drawing] : [])];
+/** A photo takes the place of the drawing. */
+const drawnWithout = (piece: CampaignBrandUse, image: string, slots: readonly string[]) =>
+  piece.images.includes(image) ? [] : slots;
+
+/** A tall tile takes the vertical logo and any other the compact one. */
+function mosaicLogo({ format, ...piece }: CampaignBrandUse): string {
+  const { width, height } = CAMPAIGN_FORMATS[format];
+  const isTall =
+    width / height < 0.7 || (format === "square" && !isFilled({ format, ...piece }, "headline"));
+  return isTall ? "logos.vertical-navy" : "logos.compact-navy";
 }
 
 const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> = {
   announcement: announcementSlots,
   "brand-sheet": () => BRAND_SLOTS.map(({ key }) => key),
-  notice: ({ fields }) => {
-    const character = NOTICE_CHARACTERS[fields.level ?? ""];
-    return [WAVES, "illustrations.streetlight", LOGO, ...(character ? [character] : [])];
-  },
+  notice: ({ fields }) => [
+    fields.level === "urgent" ? LOGO : NAVY_LOGO,
+    "illustrations.seagullWingsUp",
+  ],
   design: ({ design }) => (design ? campaignDesignSlots(design) : []),
   sample: () => [],
-  sponsor: () => [
-    ...["characters.crabLaptop", "characters.octopus", "characters.scallop"],
-    ...[WAVES, LOGO],
+  sponsor: ({ fields }) => [fields.logoSurface === "dark" ? NAVY_LOGO : LOGO],
+  sponsors: ({ fields }) => [fields.logoSurface === "dark" ? LOGO : NAVY_LOGO],
+  winners: () => [LOGO],
+  activity: () => [LOGO],
+  // The dishes are not here: hackOS ships them.
+  meal: () => [LOGO, EMILIA, CRAB, ...FRIENDS, "illustrations.streetlight"],
+  countdown: (piece) => [LOGO, GALLERIES, EMILIA, ...FRIENDS, ...inWidth(piece, CRAB)],
+  information: (piece) => {
+    const drawing = INFORMATION_DRAWINGS[piece.fields.illustration?.trim() ?? ""];
+    return [NAVY_LOGO, ...drawnWithout(piece, "photo", [drawing ?? "illustrations.lighthouse"])];
+  },
+  "places-left": (piece) => [
+    NAVY_LOGO,
+    ...drawnWithout(piece, "photo", [
+      ...[EMILIA, CRAB, ...FRIENDS, "characters.shrimp"],
+      "illustrations.lighthouse",
+    ]),
   ],
-  sponsors: () => ["characters.emiliaWave", WAVES, LOGO],
-  winners: () => [WAVES, LOGO],
-  activity: activitySlots,
-  meal: () => ["illustrations.gallery2", LOGO],
-  countdown: () => [...["illustrations.cloud", "illustrations.lighthouse", LOGO], ...GULL],
-  information: informationSlots,
-  "places-left": () => BEACON,
+  call: (piece) => [
+    ...[NAVY_LOGO, EMILIA, CRAB, ...FRIENDS],
+    ...inWidth(piece, "characters.shrimp"),
+  ],
+  greeting: ({ fields }) => [
+    LOGO,
+    ...(STREET_GREETINGS.includes(fields.drawing?.trim() ?? "") ? [GALLERIES] : []),
+  ],
+  mosaic: (piece) => [mosaicLogo(piece)],
+  statistics: () => [LOGO, CRAB, "characters.scallop"],
 };
 
 /**
