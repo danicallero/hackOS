@@ -6606,7 +6606,7 @@
   "dsArtOutcomeTitle": "Result",
   "dsArtQueueTitle": "Turn in the queue",
   "dsArtGuideTitle": "Specific topics",
-  "dsArtGuide": "Use hello to welcome someone, incognito for what others cannot see, robot for what the bot posts, robotConfused when it is unclear whether someone is a person or a bot and rack for the servers. Do not use them in the mobile onboarding.",
+  "dsArtGuide": "Use hello to welcome someone, newYear for New Year greetings, incognito for what others cannot see, robot for what the bot posts, robotConfused when it is unclear whether someone is a person or a bot and rack for the servers. Do not use them in the mobile onboarding.",
   "dsArtLogosTitle": "Example companies",
   "dsArtLogos": "For tutorials and examples. A real company without a logo shows the building.",
   "dsArtOne": "One drawing per area",
