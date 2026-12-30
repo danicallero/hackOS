@@ -60,7 +60,7 @@ export function SidePanelEditor({
   state?: React.ReactNode;
   /** What runs the task. The panel puts Cancel before it. */
   footer?: React.ReactNode;
-  /** A consequence to read before acting, on its own line over the buttons. */
+  /** A consequence to read before acting: beside the buttons when it fits, over them when not. */
   footerNote?: React.ReactNode;
   /** `false` when nothing is being written: a result, a confirmation, a step back. */
   cancel?: boolean;
@@ -124,15 +124,17 @@ export function SidePanelEditor({
         </div>
         {footer && (
           <SheetFooter className="shrink-0 border-t px-(--inset-overlay) pt-(--inset-surface) pb-[calc(1rem+env(safe-area-inset-bottom))] flex-row flex-wrap items-center justify-end">
-            {footerNote && <div className="w-full text-sm text-pretty">{footerNote}</div>}
-            {cancel && (
-              <SheetClose asChild>
-                <Button type="button" variant="outline" disabled={pending}>
-                  {t("cancel")}
-                </Button>
-              </SheetClose>
-            )}
-            {footer}
+            {footerNote && <div className="mr-auto text-sm text-pretty">{footerNote}</div>}
+            <div className="flex grow flex-wrap items-center justify-end gap-2">
+              {cancel && (
+                <SheetClose asChild>
+                  <Button type="button" variant="outline" disabled={pending}>
+                    {t("cancel")}
+                  </Button>
+                </SheetClose>
+              )}
+              {footer}
+            </div>
           </SheetFooter>
         )}
       </SheetContent>

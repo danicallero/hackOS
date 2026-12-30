@@ -9,6 +9,7 @@ import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { editableTableCellProps } from "@/components/common/editable-table-grid";
 import { InfoHint } from "@/components/common/info-hint";
 import { Modal } from "@/components/common/modal";
+import { MultilingualProperty } from "@/components/common/multilingual-property";
 import { PageSection } from "@/components/common/page-section";
 import {
   DateProperty,
@@ -838,6 +839,7 @@ function DialogPropertyDemo() {
 function RecordFieldsDemo() {
   const { t } = useLocale();
   const [name, setName] = useState("Open Campus");
+  const [title, setTitle] = useState({ en: "Open data", es: "Datos abiertos", gl: "" });
   const [capacity, setCapacity] = useState<number | null>(null);
   const [closes, setCloses] = useState<string | null>("2027-02-20T22:00:00.000Z");
   const [publication, setPublication] = useState<{
@@ -851,6 +853,11 @@ function RecordFieldsDemo() {
         value={name}
         required
         onSave={async (next) => setName(next)}
+      />
+      <MultilingualProperty
+        label={t("titleLabel")}
+        value={title}
+        onSave={async (next) => setTitle(next)}
       />
       <NumberProperty
         label={t("colQuota")}
@@ -1004,7 +1011,7 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       <MatrixRow label="compact">
         <CompactPropertyListDemo />
       </MatrixRow>
-      <MatrixRow label="NumberProperty, DateProperty, PublicationProperties">
+      <MatrixRow label="MultilingualProperty, NumberProperty, DateProperty, PublicationProperties">
         <RecordFieldsDemo />
       </MatrixRow>
       <MatrixRow label="DialogProperty">
@@ -1053,6 +1060,8 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       fixed: true,
       description: "dsPropPropertyListDisabled",
     },
+    requiredProp("MultilingualProperty value", "I18nText", "dsPropPropertyMultilingual"),
+    prop("MultilingualProperty onSaved", "(next: I18nText) => void", "dsPropPropertyOnSaved"),
     requiredProp("NumberProperty value", "number | null", "dsPropPropertyNumber"),
     prop("NumberProperty min", "0 | 1", "dsPropPropertyNumberMin", "1"),
     requiredProp("DateProperty value", "string | null", "dsPropPropertyDate"),

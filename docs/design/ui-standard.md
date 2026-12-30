@@ -215,8 +215,9 @@ Every other table only reads.
 
 **Records.** `RecordLayout`, with `PropertyList` in the side column and `PageSection`s in
 the main one. The label column fits its content up to 160 px, rows are 32 px, and the
-list's title rule is level with the heading or control beside it. A property that warns or
-needs more than its value is a `DialogProperty`. There is one record per object across
+list's title rule is level with the heading or control beside it. A text in several languages
+is a `MultilingualProperty`, edited in its row like the rest. A property that warns or needs
+more than its value is a `DialogProperty`. There is one record per object across
 audiences: `ProjectRecord` (gallery, team, staff, judging demo), `CompanyRecordHeader`
 (attendee, rep, staff), `ChallengeRecordHeader`.
 

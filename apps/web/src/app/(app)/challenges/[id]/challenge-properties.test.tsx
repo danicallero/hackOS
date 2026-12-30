@@ -55,14 +55,10 @@ describe("Challenge title (H44)", () => {
         />,
       ),
     );
-  const field = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  const field = () => document.querySelector<HTMLInputElement>("dl form input")!;
   const save = () =>
-    act(async () =>
-      user.click(
-        [...document.querySelectorAll("button")].find((b) => b.textContent === "saveChanges")!,
-      ),
-    );
-  async function openPanel() {
+    act(async () => user.click(dom.container.querySelector("button[aria-label='saveChanges']")!));
+  async function openEditor() {
     await render(true);
     await act(async () =>
       user.click(dom.container.querySelector("button[aria-label^='titleLabel']")!),
@@ -75,16 +71,51 @@ describe("Challenge title (H44)", () => {
   });
 
   it("saves one language, keeps the others and undoes to all of them", async () => {
-    await openPanel();
+    await openEditor();
     await act(async () => user.clear(field()));
     await act(async () => user.type(field(), "Public data"));
     await save();
     expect(api.patch).toHaveBeenLastCalledWith("/api/challenges/5", {
       titleI18n: { ...titleI18n, en: "Public data" },
     });
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(field()).toBeNull();
     await act(async () => vi.mocked(toast.success).mock.calls[0][1]?.undo?.());
     expect(api.patch).toHaveBeenLastCalledWith("/api/challenges/5", { titleI18n });
+  });
+
+  it("does not save a title that is blank in every language", async () => {
+    const blank = { en: "Open data", es: "", gl: "" };
+    await act(async () =>
+      dom.root.render(
+        <ChallengeProperties
+          challenge={{ ...challenge, title: blank, title_i18n: blank } as Challenge}
+          canAdmin
+          canOpenQueue={false}
+          onSaved={() => {}}
+        />,
+      ),
+    );
+    await act(async () =>
+      user.click(dom.container.querySelector("button[aria-label^='titleLabel']")!),
+    );
+    await act(async () => user.clear(field()));
+    await save();
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(dom.container.querySelector("[role='alert']")?.textContent).toBe("fieldRequired");
+  });
+
+  it("keeps the editor open when Escape only closes the language menu", async () => {
+    await openEditor();
+    await act(async () =>
+      user.click(dom.container.querySelector("form button[aria-haspopup='menu']")!),
+    );
+    expect(document.querySelector("[role='menu']")).not.toBeNull();
+    await act(async () => user.keyboard("{Escape}"));
+    expect(document.querySelector("[role='menu']")).toBeNull();
+    expect(field()).not.toBeNull();
+    await act(async () => field().focus());
+    await act(async () => user.keyboard("{Escape}"));
+    expect(field()).toBeNull();
   });
 
   it("is frozen for the company once published", async () => {
