@@ -229,7 +229,7 @@ function MonthAgenda({
   loading: boolean;
 }) {
   const { t, language } = useLocale();
-  const days = [...byDay.keys()].sort();
+  const days = [...byDay.keys()].sort((first, second) => first.localeCompare(second));
   if (loading) return null;
   return (
     <div className="space-y-(--page-section-gap) md:hidden">
