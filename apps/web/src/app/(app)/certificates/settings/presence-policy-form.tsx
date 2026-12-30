@@ -4,7 +4,6 @@
 
 import { z } from "zod";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
-import { AttendanceEvidenceExports } from "@/components/exports/attendance-evidence-exports";
 import { Input } from "@/components/ui/input";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { EventConfig } from "@/lib/types";
@@ -78,9 +77,6 @@ export function PresencePolicyForm({ onDirtyChange }: { onDirtyChange: (dirty: b
           />
         </FieldRow>
       </RowGroup>
-      <div className="flex flex-wrap items-center gap-2">
-        <AttendanceEvidenceExports />
-      </div>
     </ConfigForm>
   );
 }

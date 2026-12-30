@@ -250,6 +250,8 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       ]
     : [];
 
+  // One place to add: the header, or without one the last row of the table.
+  const addsInTable = !header && inlineEditing && !isMobile;
   const addButton =
     add &&
     (isMobile ? (
@@ -290,7 +292,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                       t("sheetFilteredCount", { shown: held.items.length, total: allRows.length })}
                   </span>
                   {!header && actions}
-                  {!header && addButton}
+                  {!header && !addsInTable && addButton}
                 </div>
               }
             />
@@ -344,14 +346,14 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                       </TableDraftCell>
                     ))}
                   </TableDraftRow>
-                ) : (
+                ) : addsInTable ? (
                   <TableAddRow
                     label={add.label}
                     colSpan={tableColumns.length + 1}
                     disabled={!add.companies.length}
                     onClick={() => insert()}
                   />
-                )
+                ) : undefined
               ) : undefined
             }
             data={held.items}

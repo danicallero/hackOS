@@ -30,6 +30,22 @@ export function coherenceProblems(page: Page): Promise<string[]> {
     ))
       problems.push(`two buttons named "${name}"`);
 
+    const added = visible("td[colspan] > button").map(text);
+    for (const element of actions)
+      if (added.includes(text(element)))
+        problems.push(`"${text(element)}" above the table and in its last row`);
+
+    const locked = visible(
+      "button:disabled, input:disabled, textarea:disabled, fieldset:disabled:has([type=radio])",
+    );
+    if (locked.length > 12)
+      problems.push(`${locked.length} disabled controls; say the state in words`);
+
+    for (const search of visible("[data-slot=list-toolbar] input[type=search]")) {
+      const { width } = search.getBoundingClientRect();
+      if (width < 130) problems.push(`a search ${Math.round(width)} px wide`);
+    }
+
     for (const failure of visible("[role=alert] [data-slot=empty-state]"))
       problems.push(`"${text(failure)}" instead of the content`);
 

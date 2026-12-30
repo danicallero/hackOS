@@ -19,11 +19,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     if (path === "/api/me")
       body = {
         ...shellUser,
-        capabilities: [
-          CAPABILITIES.PRESENCE_MANAGE,
-          CAPABILITIES.LOGISTICS_STATS,
-          CAPABILITIES.EXPORTS_RUN,
-        ],
+        capabilities: [CAPABILITIES.PRESENCE_MANAGE, CAPABILITIES.LOGISTICS_STATS],
       };
     if (path === "/api/event")
       body = {
@@ -40,7 +36,6 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
       }
       body = policy;
     }
-    if (path === "/api/exports/activities/catalog") body = { activities: [] };
     await route.fulfill({ json: body });
   });
   await page.goto("/settings/event?tab=certificates&view=policy");
@@ -97,12 +92,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
       .click();
   await sections.getByRole("link", { name: webEn.presencePolicyTitle, exact: true }).click();
   await expect(page).toHaveURL(/\/certificates\/settings\?tab=presence$/);
-  await expect(
-    page.getByRole("button", { name: webEn.presenceExportTitle, exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: webEn.activityAttendanceExport, exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("spinbutton", { name: webEn.certaintyWindow })).toHaveValue("720");
   // Narrow screens go back to the section index first.
   const wide = (page.viewportSize()?.width ?? 0) >= 1024;
   await expect(
@@ -119,14 +109,4 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: webEn.presenceExportTitle, exact: true }).click();
-  await expect(page.getByText(webEn.presenceHoursDetailed, { exact: true })).toBeVisible();
-  await page.screenshot({
-    path: `artifacts/settings/presence-exports-${test.info().project.name}.png`,
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: webEn.activityAttendanceExport, exact: true }).click();
-  await expect(page.getByRole("heading", { name: webEn.activityAttendanceExport })).toBeVisible();
 });

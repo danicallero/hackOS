@@ -325,6 +325,10 @@ view with data, on a desktop and on a phone, and fails on them:
 - A split button whose halves are rounded where they meet, so it reads as two buttons.
 - Two buttons with the same name outside a list. An action has one place: the header, or the "+" of
   its table. An empty state offers it only when neither exists.
+- The action that creates, above a table and again in its last row.
+- More than 12 disabled controls. What nobody can change here is text: "Everything" for the superadmin
+  role, and `TemplateFieldAnswer` for an answer that is only read.
+- A toolbar search narrower than 130 px. `ListToolbar` moves its actions to a second line before that.
 - The same heading twice, or a heading that repeats the open view.
 - An empty state as tall as a page beside another one: `PageSection` gives it the small size.
 - The same empty-state drawing twice. Give each section the drawing of its situation (`EMILIA_ART_NAMES`);

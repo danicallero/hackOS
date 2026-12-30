@@ -139,6 +139,9 @@ function ReviewStatusRow({
     <div
       className={cn("flex flex-wrap items-center gap-x-2 gap-y-2 text-xs sm:gap-x-3", className)}
     >
+      <div className="hidden sm:flex">
+        <ReviewStatus st={st} returnOnSend={returnOnSend} t={t} />
+      </div>
       {fmtScore(response.avg_score) && (
         <span className="text-muted-foreground shrink-0 tabular-nums">
           {t("reviewAverageScore", { score: fmtScore(response.avg_score) })}
@@ -158,15 +161,12 @@ function ReviewStatusRow({
           size="xs"
           variant="ghost"
           flush="end"
-          className="ms-auto sm:mx-0"
+          className="ms-auto"
           onClick={onShowReviews}
         >
           {t("viewReviews", { count: response.review_count })}
         </Button>
       )}
-      <div className="ms-auto hidden items-center gap-2 sm:flex">
-        <ReviewStatus st={st} returnOnSend={returnOnSend} t={t} />
-      </div>
     </div>
   );
 }
@@ -902,7 +902,17 @@ export function ReviewModal({
             />
           ) : (
             <>
-              <div className="border-border border-b pb-3">
+              <div
+                className={cn(
+                  "border-border border-b pb-3",
+                  // On a phone the header holds the status, so this row can have nothing left.
+                  !(
+                    fmtScore(response.avg_score) ||
+                    reviewedByMe ||
+                    (canRevealReviews && response.review_count > 0)
+                  ) && "max-sm:hidden",
+                )}
+              >
                 <ReviewStatusRow
                   response={response}
                   st={st}

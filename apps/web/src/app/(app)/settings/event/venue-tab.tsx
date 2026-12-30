@@ -146,31 +146,33 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
             >
               <Input id="venue-name" className="w-full" {...form.register("venueName")} />
             </FieldRow>
-            {COORDINATES.map(({ name, id, labelKey, axis }) => (
-              <FieldRow
-                key={name}
-                id={id}
-                label={t(labelKey)}
-                error={formState.errors[name]?.message}
-              >
-                <Controller
-                  control={control}
-                  name={name}
-                  render={({ field }) => (
-                    <Input
-                      {...field}
-                      id={id}
-                      className="w-full"
-                      onChange={(event) => handleCoordinateInput(event.target.value, field)}
-                      onBlur={() => {
-                        normalizeCoordinateField(name, axis);
-                        field.onBlur();
-                      }}
-                    />
-                  )}
-                />
-              </FieldRow>
-            ))}
+            <div className="grid gap-x-(--column-gap) sm:grid-cols-2">
+              {COORDINATES.map(({ name, id, labelKey, axis }) => (
+                <FieldRow
+                  key={name}
+                  id={id}
+                  label={t(labelKey)}
+                  error={formState.errors[name]?.message}
+                >
+                  <Controller
+                    control={control}
+                    name={name}
+                    render={({ field }) => (
+                      <Input
+                        {...field}
+                        id={id}
+                        className="w-full"
+                        onChange={(event) => handleCoordinateInput(event.target.value, field)}
+                        onBlur={() => {
+                          normalizeCoordinateField(name, axis);
+                          field.onBlur();
+                        }}
+                      />
+                    )}
+                  />
+                </FieldRow>
+              ))}
+            </div>
           </RowGroup>
           <Hint>{t("coordsFormatsHint")}</Hint>
           {previewLat !== null && previewLon !== null && (

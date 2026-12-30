@@ -16,7 +16,7 @@ export interface ListSelection {
 }
 
 export const TOOLBAR_SEARCH =
-  "min-w-[min(100%,9rem)] flex-1 sm:min-w-48 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
+  "min-w-[min(100%,12rem)] flex-1 sm:min-w-48 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
 
 const CONTROLS_ROW = "min-w-0 flex flex-wrap items-center gap-2";
 

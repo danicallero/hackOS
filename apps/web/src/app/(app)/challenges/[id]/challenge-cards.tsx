@@ -49,17 +49,18 @@ import { useUrlTab } from "@/lib/url-tab";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { EditorSection } from "../editor-section";
 import { JudgingPanelSection } from "../judging-panel-section";
-import { ChallengeQueueSection, ChallengeReviewsSection } from "./challenge-judging-record";
+import { ChallengeReviewsSection } from "./challenge-judging-record";
 import { ChallengePreview } from "./challenge-preview";
 import { ChallengeProperties } from "./challenge-properties";
 import { VersionHistory } from "./version-history";
 import { WinnerPublication } from "./winner-publication";
 
-const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners"] as const;
+const CHALLENGE_TABS = ["content", "judging", "reviews", "winners"] as const;
 const CHALLENGE_TAB_ALIASES = {
   prizes: "content",
   history: "content",
   publish: "content",
+  queue: "reviews",
 } as const;
 
 /** An untouched field follows the record, so saving a property keeps what is typed elsewhere. */
@@ -142,9 +143,9 @@ export function EditCard({
   const showWinners = useWinnersRelevant(challenge.id, canAdmin);
   const hiddenTab =
     (requestedTab === "winners" && !showWinners) ||
-    ((requestedTab === "queue" || requestedTab === "reviews") && !showJudgingRecord);
+    (requestedTab === "reviews" && !showJudgingRecord);
   const tab = hiddenTab ? "content" : requestedTab;
-  const ownsData = tab === "winners" || tab === "queue" || tab === "reviews";
+  const ownsData = tab === "winners" || tab === "reviews";
   const drafts = useChallengeDrafts(challenge);
   const { description, criteria, prizes, form, observations } = drafts;
   const questionsChanged =
@@ -263,12 +264,7 @@ export function EditCard({
           label: t("judgingTabLabel"),
           unsaved: dirtyTabs.judging,
         },
-        ...(showJudgingRecord
-          ? [
-              { value: "queue" as const, label: t("challengeQueueTab") },
-              { value: "reviews" as const, label: t("navReviews") },
-            ]
-          : []),
+        ...(showJudgingRecord ? [{ value: "reviews" as const, label: t("navReviews") }] : []),
         ...(showWinners ? [{ value: "winners" as const, label: t("winnersTabLabel") }] : []),
       ].map(({ value, ...item }) => ({
         ...item,
@@ -390,8 +386,6 @@ export function EditCard({
               onChange={form.set}
             />
           )}
-
-          {tab === "queue" && <ChallengeQueueSection challengeId={challenge.id} />}
 
           {tab === "reviews" && <ChallengeReviewsSection challengeId={challenge.id} />}
 
@@ -614,6 +608,18 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
         </SkeletonRegion>
       ) : (
         <div className="space-y-4">
+          <div>
+            <Label htmlFor="winner-project-select" className="sr-only">
+              {t("winnerProjectSelectLabel")}
+            </Label>
+            <ProjectPicker
+              id="winner-project-select"
+              challengeId={challengeId}
+              excludeIds={winners.map((winner) => winner.repoId)}
+              disabled={busy}
+              onChange={(repoId) => void addWinner(repoId)}
+            />
+          </div>
           {winners.length === 0 ? (
             <EmptyState art="trophy" title={t("noWinnersSetTitle")} />
           ) : (
@@ -641,19 +647,6 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
               ))}
             </RowList>
           )}
-
-          <div>
-            <Label htmlFor="winner-project-select" className="sr-only">
-              {t("winnerProjectSelectLabel")}
-            </Label>
-            <ProjectPicker
-              id="winner-project-select"
-              challengeId={challengeId}
-              excludeIds={winners.map((winner) => winner.repoId)}
-              disabled={busy}
-              onChange={(repoId) => void addWinner(repoId)}
-            />
-          </div>
         </div>
       )}
     </EditorSection>

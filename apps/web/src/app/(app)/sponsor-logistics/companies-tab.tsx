@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MobileLinkRow } from "@/components/common/mobile-row";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -146,6 +147,21 @@ export default function CompaniesTab() {
                 ),
               },
             ]}
+            renderMobileRow={(company) => (
+              <MobileLinkRow
+                href={sponsorLogisticsHref("company", company.id)}
+                title={company.name}
+                leading={
+                  <CompanyMark
+                    name={company.name}
+                    logoUrl={company.logo_url}
+                    logoNegativeUrl={company.logo_negative_url}
+                  />
+                }
+              >
+                {websiteLabel(company.website)}
+              </MobileLinkRow>
+            )}
             empty={{ title: t("noEnterprisesYetTitle"), art: "stand" }}
             filteredEmpty={{ active: query.trim() !== "", onClear: () => setQuery("") }}
           />

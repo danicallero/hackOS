@@ -285,7 +285,7 @@ export function RequestTable({
               facts={requestLink(request)}
             />
           ) : (
-            requestLink(request)
+            <p>{requestLink(request)}</p>
           )}
           <RequestDetail
             request={request}
@@ -424,7 +424,7 @@ export function RequestDetail({
           )}
         </section>
       ) : null}
-      <PropertyList fold={false} title={t("helpDeskViewRequest")}>
+      <PropertyList fold={false} title={t("helpDeskRequest")}>
         {rows.map((row) => (
           <Property key={row.id} label={row.label}>
             {row.value}
