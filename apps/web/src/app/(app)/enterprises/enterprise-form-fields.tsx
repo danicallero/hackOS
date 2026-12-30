@@ -133,7 +133,7 @@ export function EnterpriseKindPriorityFields({ form }: { form: EnterpriseForm })
         name="kind"
         render={({ field }) => (
           <FormItem>
-            <FormLabel required>{t("enterpriseKindLabel")}</FormLabel>
+            <FormLabel>{t("enterpriseKindLabel")}</FormLabel>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
                 <SelectTrigger className="w-full">

@@ -1,4 +1,5 @@
 "use client";
+import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -133,6 +134,7 @@ export function CreateProjectPanel({
   const loadError = definition.error ?? challenges.error ?? existing.error;
   return (
     <SidePanelEditor
+      icon={FolderIcon}
       open={open}
       pending={busy}
       onOpenChange={onOpenChange}

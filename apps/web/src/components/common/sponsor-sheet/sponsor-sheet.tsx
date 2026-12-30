@@ -1,6 +1,7 @@
 "use client";
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
 import { type Column, DataTable, type DataTableProps } from "@/components/common/data-table";
@@ -250,6 +251,8 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       ]
     : [];
 
+  // One place to add: the header, or without one the last row of the table.
+  const addsInTable = !header && inlineEditing && !isMobile;
   const addButton =
     add &&
     (isMobile ? (
@@ -290,7 +293,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                       t("sheetFilteredCount", { shown: held.items.length, total: allRows.length })}
                   </span>
                   {!header && actions}
-                  {!header && addButton}
+                  {!header && !addsInTable && addButton}
                 </div>
               }
             />
@@ -344,14 +347,14 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                       </TableDraftCell>
                     ))}
                   </TableDraftRow>
-                ) : (
+                ) : addsInTable ? (
                   <TableAddRow
                     label={add.label}
                     colSpan={tableColumns.length + 1}
                     disabled={!add.companies.length}
                     onClick={() => insert()}
                   />
-                )
+                ) : undefined
               ) : undefined
             }
             data={held.items}
@@ -379,6 +382,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       )}
       {detailRow && (
         <SidePanelEditor
+          icon={PencilSimpleIcon}
           key={detailKey}
           open={detailOpen}
           onOpenChange={(open) => !open && setOpenId(null)}
@@ -436,6 +440,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       )}
       {draft && add && (!inlineEditing || isMobile) && (
         <SidePanelEditor
+          icon={PlusIcon}
           open
           pending={saving}
           onOpenChange={(open) => !open && setDraft(null)}
@@ -449,14 +454,12 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           <div className="space-y-4">
             {add.companies.length > 1 && (
               <div className="space-y-(--space-related)">
-                <Label htmlFor={`${id}-draft-company`} required>
-                  {table.companyLabel}
-                </Label>
+                <Label htmlFor={`${id}-draft-company`}>{table.companyLabel}</Label>
                 <Select
                   value={String(draft.enterpriseId)}
                   onValueChange={(value) => setDraft({ ...draft, enterpriseId: Number(value) })}
                 >
-                  <SelectTrigger id={`${id}-draft-company`} aria-required className="w-full">
+                  <SelectTrigger id={`${id}-draft-company`} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

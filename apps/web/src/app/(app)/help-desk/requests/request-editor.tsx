@@ -1,4 +1,5 @@
 "use client";
+import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
 import { useId, useState } from "react";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -26,6 +27,7 @@ export function RequestEditor({
   const [blocked, setBlocked] = useState(false);
   return (
     <SidePanelEditor
+      icon={QuestionIcon}
       open={open}
       pending={pending}
       dirty={dirty}

@@ -132,6 +132,8 @@ const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
 // docs/design/ui-standard.md §3: one "⋯" trigger.
 // One icon, one meaning: these repeat what another icon already says.
 const twinIcons = {
+  // Two upright bars read as pause.
+  Columns: "TableIcon",
   DotsThreeVertical: "MoreMenu",
   Export: "DownloadSimpleIcon",
   Gear: "GearSixIcon",
@@ -1600,6 +1602,17 @@ for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
       ts.forEachChild(node, (child) => visit(child, inside));
     })(source, false);
   }
+// A page that moves one block a pixel or six hides a gap that is wrong in the shared layout.
+const appPages = "apps/web/src/app/(app)";
+for (const name of readdirSync(appPages, { recursive: true })) {
+  const file = join(appPages, name);
+  if (!/\.tsx$/.test(file) || /\.test\.tsx$/.test(file)) continue;
+  const text = readFileSync(file, "utf8");
+  for (const match of text.matchAll(/(?<=["\s:])-m[tby]-(?:px|0\.5|1\.5|2\.5|\[)/g))
+    violations.push(
+      `${file}:${text.slice(0, match.index).split("\n").length}: block nudged by hand (fix the gap in the shared layout)`,
+    );
+}
 // The browser tests start at a fixed time: one that read the real one failed when its dates passed.
 const browserTests = "e2e/browser";
 const realClockOwners = new Set(["clock.ts", "progress-reporter.ts"]);

@@ -3,7 +3,7 @@ import { expect, shellUser, test } from "./fixtures";
 
 // H12/H25
 for (const tab of ["universities", "degrees", "intolerances"] as const) {
-  test(`library ${tab} keeps search and add together`, async ({ page }) => {
+  test(`library ${tab} has one way to add`, async ({ page }) => {
     await page.route("**/api/**", async (route) => {
       if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
         return route.fallback();
@@ -35,20 +35,16 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
     await cookies.locator("button").first().click();
     const panel = page.getByRole("main");
     const search = panel.getByRole("searchbox");
-    const add = panel
-      .getByRole("button", { name: /^Add (university|degree|intolerance)$/ })
-      .first();
+    const add = panel.getByRole("button", { name: /^Add (university|degree|intolerance)$/ });
     await expect(panel.getByText("Alpha", { exact: true }).first()).toBeVisible();
-    const searchBounds = await search.boundingBox();
-    const addBounds = await add.boundingBox();
-    expect(searchBounds).not.toBeNull();
-    expect(addBounds).not.toBeNull();
-    if (searchBounds && addBounds)
-      expect(
-        Math.abs(searchBounds.y + searchBounds.height / 2 - addBounds.y - addBounds.height / 2),
-      ).toBeLessThanOrEqual(1);
-    if (test.info().project.name === "mobile-chromium")
-      await expect(add.getByText("Add", { exact: true })).toBeVisible();
+    await expect(search).toBeVisible();
+    const own = page.viewportSize() ?? { width: 1280, height: 720 };
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(add, `one way to add at ${width} px`).toHaveCount(1);
+      await expect(add).toBeVisible();
+    }
+    await page.setViewportSize(own);
     await page.screenshot({
       path: `artifacts/settings/library-${tab}-${test.info().project.name}.png`,
       fullPage: true,

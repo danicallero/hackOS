@@ -29,7 +29,7 @@ export function FunnelFigures({
     { label: t("funnelDeclined"), count: f.declined },
     { label: t("funnelExpired"), count: f.expired },
     { label: t("funnelLeftWaitlist"), count: f.leftWaitlist },
-  ];
+  ].filter(({ count }) => count > 0);
   return (
     <div className="space-y-2">
       <KpiStrip
@@ -67,13 +67,13 @@ export function FunnelFigures({
       />
       {split && <PlacesSplit funnel={f} unanswered={unanswered} />}
       <KeyFacts>
-        <Count label={t("funnelRejected")} count={f.rejectedTotal} />
-        <span className="flex items-center gap-2">
-          <Count
-            label={t("funnelDroppedOut")}
-            count={droppedOut.reduce((sum, { count }) => sum + count, 0)}
-          />
-          {droppedOut.some(({ count }) => count > 0) && (
+        {f.rejectedTotal > 0 && <Count label={t("funnelRejected")} count={f.rejectedTotal} />}
+        {droppedOut.length > 0 && (
+          <span className="flex items-center gap-2">
+            <Count
+              label={t("funnelDroppedOut")}
+              count={droppedOut.reduce((sum, { count }) => sum + count, 0)}
+            />
             <InfoHint label={t("funnelDroppedOut")}>
               <ul className="space-y-0.5">
                 {droppedOut.map(({ label, count }) => (
@@ -84,9 +84,9 @@ export function FunnelFigures({
                 ))}
               </ul>
             </InfoHint>
-          )}
-        </span>
-        <Count label={t("waitlist")} count={f.waitlist} />
+          </span>
+        )}
+        {f.waitlist > 0 && <Count label={t("waitlist")} count={f.waitlist} />}
       </KeyFacts>
       {children}
     </div>

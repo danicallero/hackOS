@@ -7,16 +7,18 @@ import { InStickyTopContext, useStickyTop } from "@/components/common/sticky-top
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
 
-/** docs/design/README.md § Shared rules: a figure beside its label, not a sentence. */
+/** docs/design/README.md § Shared rules: a figure beside its label, not a sentence. Zero shows nothing. */
 export function CountFacts({ items }: { items: Array<{ label: string; count: number }> }) {
   return (
     <KeyFacts>
-      {items.map((item) => (
-        <span key={item.label} className="flex items-center gap-2">
-          {item.label}
-          <span className="font-semibold tabular-nums">{item.count}</span>
-        </span>
-      ))}
+      {items
+        .filter((item) => item.count > 0)
+        .map((item) => (
+          <span key={item.label} className="flex items-center gap-2">
+            {item.label}
+            <span className="font-semibold tabular-nums">{item.count}</span>
+          </span>
+        ))}
     </KeyFacts>
   );
 }

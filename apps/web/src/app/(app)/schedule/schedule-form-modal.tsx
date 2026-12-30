@@ -831,7 +831,7 @@ export function ScheduleFormModal({
 
           <RowGroup title={t("scheduleOptionsHeading")}>
             <Row icon={SparkleIcon} className="justify-between">
-              <Label htmlFor="schedule-type" required className="font-normal">
+              <Label htmlFor="schedule-type" className="font-normal">
                 {t("colType")}
               </Label>
               <Select
@@ -845,7 +845,7 @@ export function ScheduleFormModal({
                   }))
                 }
               >
-                <SelectTrigger id="schedule-type" aria-required className="text-muted-foreground">
+                <SelectTrigger id="schedule-type" className="text-muted-foreground">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1034,6 +1034,7 @@ export function ScheduleFormModal({
                 />
                 {rsvpEnabled && (
                   <RsvpAudienceRows
+                    required
                     id="schedule-rsvp-audience"
                     value={rsvpRoleIds}
                     onChange={setRsvpRoleIds}

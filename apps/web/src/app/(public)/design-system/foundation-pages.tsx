@@ -7,7 +7,6 @@ import { EmptyArt, type EmptyArtKind, Sketch } from "@/components/common/empty-a
 import { EmptyState } from "@/components/common/empty-state";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { Code, DocSection, DoDont } from "./doc-kit";
 import { ICON_SECTIONS } from "./icons-page";
 import { SAMPLE_PEOPLE } from "./samples";

@@ -4,6 +4,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 import { DataTable } from "@/components/common/data-table";
@@ -188,6 +189,7 @@ export function PersonEditor({
     <EditorPreview
       open={open}
       onOpenChange={onClose}
+      icon={UsersIcon}
       title={t(person ? "designSystemSampleEditPerson" : "designSystemSampleInvitePerson")}
       onSave={(data) =>
         onSave({

@@ -111,7 +111,7 @@ export function EnterpriseOverview({
             </RowList>
           </PageSection>
         )}
-        {faq.error || questions.length > 0 || canManage ? (
+        {faq.error || questions.length > 0 ? (
           <PageSection
             prominent
             title={t("sponsorFaq")}

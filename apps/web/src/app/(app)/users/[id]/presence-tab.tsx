@@ -340,11 +340,9 @@ function EditTimeLogModal({
     >
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="edit-presence-kind" required>
-            {t("directionLabel")}
-          </Label>
+          <Label htmlFor="edit-presence-kind">{t("directionLabel")}</Label>
           <Select value={kind} onValueChange={(v) => setKind(v as "in" | "out")}>
-            <SelectTrigger id="edit-presence-kind" aria-required className="w-full">
+            <SelectTrigger id="edit-presence-kind" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -535,11 +533,9 @@ function PresenceSignalModal({
       <div className="space-y-4">
         {!editingActivity && (
           <div className="space-y-2">
-            <Label htmlFor="presence-signal-kind" required>
-              {t("signalType")}
-            </Label>
+            <Label htmlFor="presence-signal-kind">{t("signalType")}</Label>
             <Select value={kind} onValueChange={(value) => setKind(value as typeof kind)}>
-              <SelectTrigger id="presence-signal-kind" aria-required className="w-full">
+              <SelectTrigger id="presence-signal-kind" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

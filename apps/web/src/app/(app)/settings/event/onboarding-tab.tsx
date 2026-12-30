@@ -5,11 +5,9 @@
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
 import { i18nOverLimit } from "@/components/common/character-count";
-import { CheckboxRow, Row, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
-import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,6 +19,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
+  MENTOR_KINDS,
   type OnboardingSettingsResponse,
   readOnboardingSettings,
   type SettingsForm,
@@ -30,6 +29,7 @@ import {
 } from "@/lib/onboarding-settings";
 import { toast } from "@/lib/toast";
 import { applyReviewedTexts } from "@/lib/translations";
+import { cn } from "@/lib/utils";
 import { ConfigForm } from "./config-form";
 
 const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
@@ -40,6 +40,39 @@ const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
 };
 
 const WELCOME_MAX = 1000;
+
+/** Steps down, settings across: one screen instead of a list of the same boxes for each step. */
+const STEP_GRID =
+  "grid-cols-2 items-center gap-x-4 gap-y-3 @[50rem]/settings:grid @[50rem]/settings:grid-cols-[minmax(0,1fr)_repeat(6,5.5rem)]";
+
+/** The columns name the boxes when there is room for them; the label stays for assistive technology. */
+function StepCheck({
+  id,
+  label,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onCheckedChange(next === true)}
+      />
+      <Label htmlFor={id} className="font-normal @[50rem]/settings:sr-only">
+        {label}
+      </Label>
+    </div>
+  );
+}
 
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
@@ -137,84 +170,101 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
       error={saveError}
       onDiscard={() => setForm(JSON.parse(baseline) as SettingsForm)}
     >
-      {ONBOARDING_STEPS.map((step) => {
-        const item = form.steps[step];
-        const id = `onboarding-${step}`;
-        // Mentoring applies by permission, so its kinds say who may turn it down.
-        const optOut = step === "mentor_profile";
-        const kinds = optOut ? form.mentorOptOutKinds : item.kinds;
-        return (
-          <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
-            <RowGroup>
-              <CheckboxRow
-                framed
-                id={`${id}-enabled`}
-                label={t("onboardingSettingEnabled")}
-                checked={item.enabled}
-                onCheckedChange={(enabled) => patchStep(step, { enabled })}
-              />
-              <CheckboxRow
-                framed
-                id={`${id}-required`}
-                label={t("onboardingSettingRequired")}
-                checked={item.required}
-                disabled={!item.enabled || step === "networking" || optOut}
-                onCheckedChange={(required) => patchStep(step, { required })}
-              />
-              <CheckboxRow
-                framed
-                id={`${id}-reask`}
-                label={t("onboardingSettingReask")}
-                checked={item.reaskOnChange}
-                disabled={!item.enabled}
-                onCheckedChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
-              />
-              <Row>
-                <fieldset
+      <div>
+        <div aria-hidden="true" className={cn(STEP_GRID, "hidden border-b pb-2 type-meta")}>
+          <span />
+          {ATTENDANCE_KINDS.map((kind) => (
+            <span key={kind}>{t(KIND_LABELS[kind])}</span>
+          ))}
+          <span>{t("onboardingSettingRequired")}</span>
+          <span>{t("onboardingSettingReask")}</span>
+        </div>
+        {ONBOARDING_STEPS.map((step) => {
+          const item = form.steps[step];
+          const id = `onboarding-${step}`;
+          const title = t(STEP_TITLES[step]);
+          // Mentoring applies by permission, so its kinds say who may turn it down.
+          const optOut = step === "mentor_profile";
+          const kinds = optOut ? form.mentorOptOutKinds : item.kinds;
+          const kindChecks = (optOut ? MENTOR_KINDS : ATTENDANCE_KINDS).map((kind) => (
+            <StepCheck
+              key={kind}
+              id={`${id}-${kind}`}
+              label={t(KIND_LABELS[kind])}
+              checked={kinds.includes(kind)}
+              disabled={!item.enabled}
+              onCheckedChange={(checked) => {
+                const next = ATTENDANCE_KINDS.filter((k) =>
+                  k === kind ? checked : kinds.includes(k),
+                );
+                if (optOut) setForm({ ...form, mentorOptOutKinds: next });
+                else patchStep(step, { kinds: next });
+              }}
+            />
+          ));
+          return (
+            <fieldset key={step} aria-label={title} className="min-w-0 space-y-3 border-b py-3">
+              <div className={cn(STEP_GRID, "grid")}>
+                <div className="col-span-full flex items-center gap-2 @[50rem]/settings:col-span-1">
+                  <Checkbox
+                    id={`${id}-enabled`}
+                    checked={item.enabled}
+                    onCheckedChange={(enabled) => patchStep(step, { enabled: enabled === true })}
+                  />
+                  <Label htmlFor={`${id}-enabled`}>{title}</Label>
+                </div>
+                {optOut ? (
+                  <span className="col-span-full text-pretty type-meta @[50rem]/settings:col-span-4">
+                    {t("onboardingSettingMentorWho")}
+                  </span>
+                ) : (
+                  kindChecks
+                )}
+                <StepCheck
+                  id={`${id}-required`}
+                  label={t("onboardingSettingRequired")}
+                  checked={item.required}
+                  disabled={!item.enabled || step === "networking" || optOut}
+                  onCheckedChange={(required) => patchStep(step, { required })}
+                />
+                <StepCheck
+                  id={`${id}-reask`}
+                  label={t("onboardingSettingReask")}
+                  checked={item.reaskOnChange}
                   disabled={!item.enabled}
-                  className="flex flex-wrap gap-x-(--space-within-section) gap-y-2 py-3"
+                  onCheckedChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
+                />
+              </div>
+              {optOut && (
+                <fieldset
+                  className={cn(STEP_GRID, "grid")}
+                  aria-label={t("onboardingSettingOptOut")}
                 >
-                  <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
-                    {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}
-                  </legend>
-                  {ATTENDANCE_KINDS.map((kind) => (
-                    <div key={kind} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`${id}-${kind}`}
-                        checked={kinds.includes(kind)}
-                        onCheckedChange={(checked) => {
-                          const next = ATTENDANCE_KINDS.filter((k) =>
-                            k === kind ? checked === true : kinds.includes(k),
-                          );
-                          if (optOut) setForm({ ...form, mentorOptOutKinds: next });
-                          else patchStep(step, { kinds: next });
-                        }}
-                      />
-                      <Label htmlFor={`${id}-${kind}`} className="font-normal">
-                        {t(KIND_LABELS[kind])}
-                      </Label>
-                    </div>
-                  ))}
+                  <span
+                    aria-hidden="true"
+                    className="col-span-full type-meta @[50rem]/settings:col-span-2 @[50rem]/settings:pl-6"
+                  >
+                    {t("onboardingSettingOptOut")}
+                  </span>
+                  {kindChecks}
                 </fieldset>
-              </Row>
-              {step === "welcome" && (
-                <Row>
-                  <div className="w-full py-2">
-                    <MultilingualInput
-                      id={`${id}-message`}
-                      label={t("onboardingWelcomeMessage")}
-                      textarea
-                      maxLength={WELCOME_MAX}
-                      value={form.welcomeMessage}
-                      onChange={(welcomeMessage) => setForm({ ...form, welcomeMessage })}
-                    />
-                  </div>
-                </Row>
               )}
-            </RowGroup>
-          </AnnotatedSection>
-        );
-      })}
+              {step === "welcome" && (
+                <div className="max-w-132 @[50rem]/settings:pl-6">
+                  <MultilingualInput
+                    id={`${id}-message`}
+                    label={t("onboardingWelcomeMessage")}
+                    textarea
+                    maxLength={WELCOME_MAX}
+                    value={form.welcomeMessage}
+                    onChange={(welcomeMessage) => setForm({ ...form, welcomeMessage })}
+                  />
+                </div>
+              )}
+            </fieldset>
+          );
+        })}
+      </div>
     </ConfigForm>
   );
 }

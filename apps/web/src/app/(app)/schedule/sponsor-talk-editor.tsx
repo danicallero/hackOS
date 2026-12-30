@@ -1,6 +1,7 @@
 "use client";
 
 import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import { useState } from "react";
@@ -103,7 +104,12 @@ export function useTalkEditor({
     setOpen({ kind: "talk", companyId, talk: { slot, activity }, forHour: true });
   }
 
-  const createButton = <Button onClick={create}>{t("sponsorTalkNew")}</Button>;
+  const createButton = (variant?: "outline") => (
+    <Button variant={variant} onClick={create}>
+      <PlusIcon aria-hidden="true" />
+      {t("sponsorTalkNew")}
+    </Button>
+  );
 
   function rowActions(company: TalkCompany, talk: SponsorTalk) {
     const { slot, activity } = talk;
@@ -152,11 +158,11 @@ export function useTalkEditor({
       <EmptyState
         art="schedule"
         title={t("sponsorNoTalks")}
-        action={addable.length > 0 ? createButton : undefined}
+        action={addable.length > 0 ? createButton("outline") : undefined}
       />
     ) : (
       <>
-        {addable.length > 0 && <HeaderActions>{createButton}</HeaderActions>}
+        {addable.length > 0 && <HeaderActions>{createButton()}</HeaderActions>}
         <SponsorTalks
           talks={list}
           actions={(talk) => {

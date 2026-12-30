@@ -1,9 +1,10 @@
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { PropertyList } from "@/components/common/property-list";
 import type { QueueGroup } from "@/lib/queue";
 import { setupReactRoot } from "@/test/react-root";
-import { WaitingCapacity } from "./waiting-capacity";
+import { SharedWaitingCapacity, WaitingCapacity } from "./waiting-capacity";
 
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
@@ -33,15 +34,17 @@ describe("Waiting room capacity of a queue (H29, H46)", () => {
   const user = userEvent.setup();
 
   async function render(rooms: ReturnType<typeof room>[]) {
+    const queue = { maxInWaitingArea: 2, rooms } as unknown as QueueGroup;
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onSaveRoom = vi.fn().mockResolvedValue(undefined);
     await act(async () =>
       dom.root.render(
-        <WaitingCapacity
-          queue={{ maxInWaitingArea: 2, rooms } as unknown as QueueGroup}
-          onSave={onSave}
-          onSaveRoom={onSaveRoom}
-        />,
+        <>
+          <PropertyList title="queueDetails" fold={false}>
+            <SharedWaitingCapacity queue={queue} onSave={onSave} />
+          </PropertyList>
+          <WaitingCapacity queue={queue} onSave={onSave} onSaveRoom={onSaveRoom} />
+        </>,
       ),
     );
     return { onSave, onSaveRoom };
@@ -55,10 +58,11 @@ describe("Waiting room capacity of a queue (H29, H46)", () => {
     await act(async () => user.type(input, `${value}{Enter}`));
   }
 
-  it("edits the default, and shows no rooms when only one serves the queue", async () => {
+  it("is one property of the queue when a single room serves it", async () => {
     const { onSave } = await render([room(1, null)]);
     expect(dom.container.textContent).not.toContain("Room 1");
-    await write("waitingCapacityDefault", "0");
+    expect(dom.container.textContent).not.toContain("waitingCapacityDefault");
+    await write("waitingRoomCapacity", "0");
     expect(onSave).toHaveBeenCalledWith(0);
   });
 

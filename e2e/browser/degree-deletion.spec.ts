@@ -59,7 +59,7 @@ for (const language of ["en", "es", "gl"] as const) {
         .click();
       await page.getByRole("menuitem", { name: /^(Delete|Eliminar)$/ }).click();
       const dialog = page.getByRole("alertdialog");
-      await dialog.getByRole("button", { name: /^(Delete|Eliminar)$/ }).click();
+      await dialog.getByRole("button", { name: /^(Delete|Eliminar) / }).click();
       await expect(page.getByText(messages[language], { exact: true })).toBeVisible();
       await expect(dialog).toBeVisible();
       await expect(row).toContainText("Computer Engineering");

@@ -450,7 +450,7 @@ test("searches activities and subscribes from the reminder dialog", async ({ pag
   await expect(cookies).toBeHidden();
   await page.getByRole("button", { name: "Add reminder", exact: true }).click();
   await page.getByRole("combobox", { name: "Activity", exact: true }).click();
-  await page.getByPlaceholder("Type to filter…").fill("sensors");
+  await page.getByPlaceholder("Search", { exact: true }).fill("sensors");
   await expect(page.getByRole("option", { name: /Opening ceremony/ })).toHaveCount(0);
   await page.screenshot({
     path: `artifacts/settings/reminder-picker-${test.info().project.name}.png`,
@@ -458,8 +458,8 @@ test("searches activities and subscribes from the reminder dialog", async ({ pag
   const request = page.waitForRequest(
     (request) => request.method() === "PUT" && request.url().includes("notification-preferences"),
   );
-  await page.getByPlaceholder("Type to filter…").press("ArrowDown");
-  await page.getByPlaceholder("Type to filter…").press("Enter");
+  await page.getByPlaceholder("Search", { exact: true }).press("ArrowDown");
+  await page.getByPlaceholder("Search", { exact: true }).press("Enter");
   expect((await request).postDataJSON().preferences).toEqual([
     { category: "schedule:42", channel: "in_app", enabled: true },
     { category: "schedule:42", channel: "email", enabled: true },
@@ -596,7 +596,7 @@ test("Wallet keeps edits and saves again after a partial save failure", async ({
   });
   await page.goto("/settings/event?tab=wallet");
   await page.locator('aside[aria-labelledby="cookie-notice-title"] button').first().click();
-  const caption = page.getByLabel("Caption on the pass", { exact: true }).first();
+  const caption = page.getByRole("textbox", { name: /^Caption on the pass/ }).first();
   await caption.fill("Unsaved attendee caption");
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   const website = page.getByRole("textbox", { name: /^Website link/ });

@@ -15,6 +15,7 @@ import { FileUploadField } from "@/components/common/file-upload-field";
 import { ProjectImagesField } from "@/components/common/project-images-field";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import { QuestionField } from "@/components/common/question-field";
+import { TemplateFieldAnswer } from "@/components/common/template-field-answer";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { JudgingFormEditor } from "@/components/forms/judging-form-editor";
 import { PrizeBuilder, TryJudgingForm } from "@/components/forms/questionnaire-builder";
@@ -453,6 +454,19 @@ function TemplatePlayground({ values }: { values: PlaygroundValues }) {
   );
 }
 
+function ReadAnswer() {
+  const { t, language } = useLocale();
+  return (
+    <dl>
+      <TemplateFieldAnswer
+        field={{ key: "answer", kind: "text", label: everywhere(t("name")), required: true }}
+        value="Ada Lovelace"
+        lang={language}
+      />
+    </dl>
+  );
+}
+
 export const TEMPLATE_FIELD_DOC: ComponentDoc = {
   purpose: "dsDocTemplateFieldPurpose",
   usage: "dsDocTemplateFieldUsage",
@@ -527,6 +541,24 @@ export const TEMPLATE_FIELD_DOC: ComponentDoc = {
     prop("onExternalLinkClick", "() => void", "dsPropTemplateFieldLinkClick"),
   ],
   guidelines: [
+    {
+      rule: "dsRuleTemplateFieldRead",
+      why: "dsRuleTemplateFieldReadWhy",
+      do: { text: "dsRuleTemplateFieldReadDo", demo: <ReadAnswer /> },
+      dont: {
+        text: "dsRuleTemplateFieldReadDont",
+        demo: (
+          <TemplateSample
+            scope="read"
+            kind="text"
+            label="name"
+            initial="Ada Lovelace"
+            required
+            disabled
+          />
+        ),
+      },
+    },
     {
       rule: "dsRuleTemplateRequired",
       why: "dsRuleTemplateRequiredWhy",

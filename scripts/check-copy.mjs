@@ -138,6 +138,15 @@ function flatten(obj, prefix = "") {
   return out;
 }
 
+// Fields for the value that replaces another, not actions.
+const NEW_VALUE_KEYS = new Set([
+  "changePrimaryEmailLabel",
+  "dsPartNewTab",
+  "moveToDateLabel",
+  "newPassword",
+  "scannerFieldNewBadge",
+  "shareResetPassword",
+]);
 const failures = [];
 const namespaceKeys = {};
 const namespaceTexts = {};
@@ -183,6 +192,15 @@ for (const ns of NAMESPACES) {
       if (CAP_KEY_RE.test(text)) {
         failures.push(`${ns}/${key}.${locale} leaks a raw capability key: ${JSON.stringify(text)}`);
       }
+    }
+
+    if (/^(Search|Find|Filter)\b.*(…|\.{3})$/.test(values.en)) {
+      failures.push(`${ns}/${key}: a search ends in an ellipsis: ${JSON.stringify(values.en)}`);
+    }
+    if (/^New \w+( \w+)?$/.test(values.en) && !NEW_VALUE_KEYS.has(key)) {
+      failures.push(
+        `${ns}/${key}: an action that makes something starts with "Create": ${JSON.stringify(values.en)}`,
+      );
     }
 
     if (isPlausiblyUntranslated(values.en, values.es, 15)) {

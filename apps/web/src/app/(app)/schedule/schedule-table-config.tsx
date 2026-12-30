@@ -2,7 +2,7 @@
 
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ColumnsIcon } from "@phosphor-icons/react/dist/csr/Columns";
+import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { PlainButton } from "@/components/common/plain-button";
@@ -249,7 +249,7 @@ export function ColumnConfigPopover({
     <Popover>
       <PopoverTrigger asChild>
         <IconButton variant="outline" label={t("columnsLabel")}>
-          <ColumnsIcon aria-hidden="true" />
+          <TableIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
       <PopoverContent align="end" aria-label={t("columnsLabel")} className="w-64 space-y-1">

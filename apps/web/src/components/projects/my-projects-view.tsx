@@ -1,6 +1,7 @@
 "use client";
 
 import { projectCreationHold } from "@hackos/shared/event-dates";
+import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -57,7 +58,14 @@ export function MyProjectsView() {
   } = useServerResource(MY_PROJECTS_KEY, fetchMyProjects, {
     enabled: !isPureApplicant,
   });
-  const projects = data?.projects ?? null;
+  // The page of the only project, unless the person asked for the list.
+  const onlyProject =
+    data?.projects.length === 1 &&
+    data.invites.length === 0 &&
+    new URLSearchParams(window.location.search).get("view") !== "all"
+      ? data.projects[0].id
+      : null;
+  const projects = onlyProject === null ? (data?.projects ?? null) : null;
   const invites = data?.invites ?? [];
   const canCreate = data?.canCreate ?? false;
   const creationHold = useCreationHoldText(projects?.length === 0 && !canCreate);
@@ -71,13 +79,8 @@ export function MyProjectsView() {
     if (isPureApplicant) router.replace("/gallery");
   }, [isPureApplicant, router]);
   useEffect(() => {
-    if (
-      data?.projects.length === 1 &&
-      data.invites.length === 0 &&
-      new URLSearchParams(window.location.search).get("view") !== "all"
-    )
-      router.replace(`/my-project/${data.projects[0].id}`);
-  }, [data, router]);
+    if (onlyProject !== null) router.replace(`/my-project/${onlyProject}`);
+  }, [onlyProject, router]);
   async function create(event: React.FormEvent) {
     event.preventDefault();
     if (!name.trim()) {
@@ -177,6 +180,7 @@ export function MyProjectsView() {
         </div>
       )}
       <SidePanelEditor
+        icon={FolderIcon}
         open={open}
         pending={busy}
         onOpenChange={setOpen}

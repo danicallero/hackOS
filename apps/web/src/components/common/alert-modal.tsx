@@ -23,7 +23,6 @@ export function AlertModal({
   children,
   trigger,
   autoClose = false,
-  reverseActions = false,
   secondaryAction,
 }: {
   open?: boolean;
@@ -42,11 +41,6 @@ export function AlertModal({
   children?: React.ReactNode;
   trigger?: React.ReactNode;
   autoClose?: boolean;
-  /**
-   * Swaps the destructive action and Cancel for higher-stakes confirmations, where "confirm is on
-   * the right" muscle memory is a risk.
-   */
-  reverseActions?: boolean;
   /** Another way to answer the question, at the start of the footer. */
   secondaryAction?: React.ReactNode;
 }) {
@@ -119,13 +113,12 @@ export function AlertModal({
             {children}
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
               {secondaryAction && <div className="grid sm:mr-auto sm:block">{secondaryAction}</div>}
-              {reverseActions && confirmButton}
               <AlertDialog.Cancel asChild>
                 <Button variant="outline" disabled={locked}>
                   {cancelLabel}
                 </Button>
               </AlertDialog.Cancel>
-              {!reverseActions && confirmButton}
+              {confirmButton}
             </div>
           </div>
         </AlertDialog.Content>

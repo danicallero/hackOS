@@ -53,5 +53,6 @@
 * [ ] Commits and title name the story (`Hxx`) or the issue
 * [ ] Tests for what changed
 * [ ] Docs updated here (CLAUDE.md § Documentation)
+* [ ] Changed screens read whole: with data, empty and on a phone (CLAUDE.md, convention 14)
 * [ ] New texts in `es`, `gl` and `en`
 * [ ] Security and privacy checked

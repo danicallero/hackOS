@@ -228,16 +228,14 @@ export function MentorProfileEditor({
         )}
         {helper && (helper.company || helper.challengeOptions.length > 0) && (
           <div className="space-y-2">
-            <Label htmlFor={`${labelId}-alerts`} required>
-              {t("helpDeskAlertScope")}
-            </Label>
+            <Label htmlFor={`${labelId}-alerts`}>{t("helpDeskAlertScope")}</Label>
             {/* H66: one choice over the stored pair (own company only, or a challenge list; none is every request). */}
             <Select
               value={alertScope}
               onValueChange={(scope) => chooseScope(scope as AlertScope)}
               disabled={pending}
             >
-              <SelectTrigger id={`${labelId}-alerts`} aria-required className="w-full sm:w-auto">
+              <SelectTrigger id={`${labelId}-alerts`} className="w-full sm:w-auto">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

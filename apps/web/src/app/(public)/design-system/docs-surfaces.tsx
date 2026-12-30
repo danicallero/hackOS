@@ -58,14 +58,9 @@ function AlertSample({ harmless }: { harmless: boolean }) {
   );
 }
 
-function DeleteSample({ reverseActions }: { reverseActions?: boolean }) {
+function DeleteSample() {
   const { t } = useLocale();
-  return (
-    <DeleteConfirmation
-      label={t("designSystemSampleDeleteConfirm")}
-      reverseActions={reverseActions}
-    />
-  );
+  return <DeleteConfirmation label={t("designSystemSampleDeleteConfirm")} />;
 }
 
 export const MODAL_DOC: ComponentDoc = {
@@ -94,7 +89,6 @@ export const MODAL_DOC: ComponentDoc = {
     booleanProp("pending", "dsPropOverlayPending"),
     prop("dirty", "boolean", "dsPropOverlayDirty"),
     prop("description", "string", "dsPropModalDescription"),
-    prop("icon", "Icon", "dsPropModalIcon"),
     prop("headerActions", "ReactNode", "dsPropModalHeaderActions"),
     prop("headerNavigation", "ReactNode", "dsPropModalHeaderNavigation"),
     prop("floatingContent", "ReactNode", "dsPropModalFloatingContent"),
@@ -157,9 +151,6 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
       <MatrixRow label="destructive">
         <DeleteSample />
       </MatrixRow>
-      <MatrixRow label="reverseActions">
-        <DeleteSample reverseActions />
-      </MatrixRow>
     </Preview>
   ),
   states: (
@@ -181,7 +172,6 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     booleanProp("warning", "dsPropAlertModalWarning"),
     booleanProp("pending", "dsPropAlertModalPending"),
     booleanProp("autoClose", "dsPropAlertModalAutoClose"),
-    booleanProp("reverseActions", "dsPropAlertModalReverseactions"),
     prop("secondaryAction", "ReactNode", "dsPropAlertModalSecondaryAction"),
     booleanProp("busy", "dsPropAlertModalBusy"),
   ],
@@ -295,10 +285,9 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     booleanProp("pending", "dsPropOverlayPending"),
     prop("dirty", "boolean", "dsPropOverlayDirty"),
     prop("description", "string", "dsPropSidePanelDescription"),
-    prop("icon", "Icon", "dsPropSidePanelIcon"),
+    requiredProp("icon", "Icon", "dsPropSidePanelIcon"),
     prop("state", "ReactNode", "dsPropSidePanelState"),
     prop("back", "{ onClick; label }", "dsPropSidePanelBack"),
-    booleanProp("fitContent", "dsPropSidePanelFitContent"),
     prop("bodyRef", "Ref<HTMLDivElement>", "dsPropSidePanelBodyRef"),
     prop("onCloseAutoFocus", "(event: Event) => void", "dsPropOverlayCloseFocus"),
     prop("onEscapeKeyDown", "(event: KeyboardEvent) => void", "dsPropSidePanelEscape"),

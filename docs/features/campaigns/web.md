@@ -9,7 +9,7 @@ campaigns a page, newest first, in two views: Active and Archived
 Overview has the name and dates in the side panel, and the objective, the pieces and the
 deliveries in the main column. Files (`?view=files`) is the campaign's library.
 
-`campaigns:write` adds New campaign, the edits in place, Archive and Restore.
+`campaigns:write` adds Create campaign, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
 read. If someone archives a campaign while another person edits it, the save is
 refused, the text stays in the editor and Restore appears so it can be saved.

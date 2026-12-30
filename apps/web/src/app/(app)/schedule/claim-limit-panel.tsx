@@ -1,5 +1,6 @@
 "use client";
 
+import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -104,6 +105,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
 
   return (
     <SidePanelEditor
+      icon={ClockIcon}
       open={open}
       pending={saving}
       dirty={dirty}
@@ -111,7 +113,6 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
         if (!next) void requestClose();
       }}
       title={t("slotClaimLimit")}
-      fitContent
       footer={
         <SubmitButton pending={saving} disabled={!dirty} onClick={() => void save()}>
           {t("saveWaitingRoomLimit")}

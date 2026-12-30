@@ -145,7 +145,8 @@ pattern.
 `[search] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`. Below 768 px
 the applied chips scroll in their own row. Each applied category is one `FilterChip`,
 whatever number of values it holds. The page owns the query and any URL state.
-Toolbar buttons are outline, never primary.
+Toolbar buttons are outline, never primary. A command that is not about this list, such as the
+page's settings, goes in the header.
 
 **Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
 `DataTableRow`.
@@ -168,7 +169,7 @@ Toolbar buttons are outline, never primary.
   beside Select all, never in the toolbar.
 - Creating in an editable table happens in the table: a "+" under it, always in view, and
   the header's create action append an empty row (`TableAddRow`, `TableDraftRow`). Phones
-  keep a panel, because the row does not fit.
+  keep a panel, because the row does not fit. The toolbar never repeats the action.
 - Paging is one row, with no footer while the rows fit one page.
 
 #### In-place editing
@@ -214,8 +215,9 @@ Every other table only reads.
 
 **Records.** `RecordLayout`, with `PropertyList` in the side column and `PageSection`s in
 the main one. The label column fits its content up to 160 px, rows are 32 px, and the
-list's title rule is level with the heading or control beside it. A property that warns or
-needs more than its value is a `DialogProperty`. There is one record per object across
+list's title rule is level with the heading or control beside it. A text in several languages
+is a `MultilingualProperty`, edited in its row like the rest. A property that warns or needs
+more than its value is a `DialogProperty`. There is one record per object across
 audiences: `ProjectRecord` (gallery, team, staff, judging demo), `CompanyRecordHeader`
 (attendee, rep, staff), `ChallengeRecordHeader`.
 
@@ -226,6 +228,10 @@ action changes goes through `useHeldList` (`@hackos/shared/held-list`, web `hook
 `lib/`); `check:patterns` requires it beside every `SplitView`. The open item lives in
 `?item=` through `useSplitItem`, which `check:patterns` requires too; on phones it adds a
 history entry, so the phone's back button returns to the list.
+
+**Under the views.** Content starts 16 px below the view row, whatever it is: no `pt-*` on a
+`TabsContent`, no padding above a `KpiStrip` or `SplitView`, no `PageHeader` inside a flex or grid
+with a gap.
 
 **Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and
 position when filters produce an empty result; the empty state can fill the remaining page.
@@ -280,19 +286,27 @@ navigation, never on/off.
   section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a list. One save,
   in the footer, sends every field in one request; `check:patterns` refuses a second one.
-  The record's status goes in `state`.
-- `Modal` `sm`/`md` (384 / 512 px) is for a short decision; `lg`/`xl` (672 / 896) only for
-  the review tools.
+  The record's status goes in `state`. It always has the height of the window and the symbol
+  of its record (`icon` is required).
+- `Modal` `sm`/`md` (384 / 512 px) is for a short decision or a form of one or two fields;
+  `lg`/`xl` (672 / 896) only for the review tools. It has no symbol.
+- Cancel comes before the main button in every dialog (`modal-cancel.test.ts`), also in the
+  ones that delete.
+- An export is a `SidePanelEditor` titled "Export" and what it holds, whether it has one file or
+  several (`ExportRow`).
+- What fails in a dialog or panel whose form is still there is a `ContextualError` beside it, said once: no
+  drawing, no toast with the same words.
 - `AlertModal` is for an irreversible action (§4), with Cancel focused.
 - Never raw `ui/dialog`.
 
 **States.**
 
-- **Empty.** `EmptyState` only, always centred in what holds it. A first-time empty replaces
-  the table and toolbar; a filtered one keeps them and offers "Clear filters". Inside a
+- **Empty.** `EmptyState`, always centred in what holds it. A first-time empty replaces the table
+  and toolbar; a filtered one keeps them and offers "Clear filters". Inside a
   `PageSection`, a lane, a dialog or a side panel it takes the small size by itself;
-  `inline` asks for it anywhere else. `EmptyLine` only where a drawing does not fit:
-  repeated lanes, pickers, search results in a popover, a chart's plot area.
+  `inline` asks for it anywhere else. `EmptyLine`, without a drawing, is for repeated lanes,
+  pickers, search results in a popover, a chart's plot area and a field with nothing to choose,
+  under its label.
 - **A route with nothing to show** (not found, no access, failed to load, deleted record) is
   one column centred both ways: `EmptyArt`, the title in the display face, one muted line,
   the way out. No header row, nothing else. Inside the shell it is `PageState`, which
@@ -309,6 +323,34 @@ navigation, never on/off.
   shape to reserve.
 - Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px, title left,
   anchored at one height).
+
+### Coherence
+
+Every part can be right alone and the screen still be wrong: these mistakes only exist once it is
+composed, so no component prevents them. `e2e/browser/screen-coherence.spec.ts` opens every page and
+view with data, on a desktop and on a phone, and fails on them:
+
+- A region that shows its load failure instead of the content. The recorded data is missing an answer.
+- A split button whose halves are rounded where they meet, so it reads as two buttons.
+- Two buttons with the same name outside a list. An action has one place: the header, or the "+" of
+  its table. An empty state offers it only when neither exists.
+- The action that creates, above a table and again in its last row.
+- More than 12 disabled controls. What nobody can change here is text: "Everything" for the superadmin
+  role, and `TemplateFieldAnswer` for an answer that is only read.
+- A toolbar search narrower than 130 px. `ListToolbar` moves its actions to a second line before that.
+- The same heading twice, or a heading that repeats the open view.
+- An empty state as tall as a page beside another one: `PageSection` gives it the small size.
+- The same empty-state drawing twice. Give each section the drawing of its situation (`EMILIA_ART_NAMES`);
+  never drop the drawing to pass, because the mascot is part of how hackOS sounds.
+- A count of zero in a `CountChip`. No number is the zero.
+- A placeholder with the words of its label, or a search that ends in "…".
+- Text in capitals.
+- A field with another gap than the fields beside it.
+- Content that does not start 16 px below the views.
+
+A new `page.tsx` is checked by itself, and fails until it has recorded data
+([how](../testing/ui-testing.md#every-screen-checked-as-drawn)). Never silence a failure with an
+exception for the page: change the screen, or change the rule here and in the check for all.
 
 ## 4. Action intention
 

@@ -2,6 +2,7 @@
 
 import type { CampaignAsset } from "@hackos/shared/campaigns";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { ImageSquareIcon } from "@phosphor-icons/react/dist/csr/ImageSquare";
 import { useState } from "react";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -28,6 +29,7 @@ export function AssetPanel({
   if (!shown) return null;
   return (
     <SidePanelEditor
+      icon={ImageSquareIcon}
       open={asset !== null}
       onOpenChange={(open) => !open && onClose()}
       size="wide"

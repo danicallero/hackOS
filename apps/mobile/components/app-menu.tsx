@@ -283,8 +283,6 @@ export function MenuPopover({
                   paddingRight: space.lg,
                   paddingBottom: space.xs,
                   paddingTop: space.md,
-                  textTransform: "uppercase",
-                  letterSpacing: 0.4,
                 }}
               >
                 {first.section}

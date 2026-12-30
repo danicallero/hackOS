@@ -8,8 +8,9 @@ import { toast } from "@/lib/toast";
 
 export function useLibraryDelete<T extends { id: number }>({
   path,
-  title,
-  describe,
+  name,
+  description,
+  confirmLabel,
   deletedMessage,
   deletedTitle,
   errorMessage,
@@ -17,8 +18,9 @@ export function useLibraryDelete<T extends { id: number }>({
 }: {
   /** The entry's id is appended. */
   path: string;
-  title: string;
-  describe: (row: T) => string;
+  name: (row: T) => string;
+  description?: string;
+  confirmLabel: string;
   deletedMessage: string;
   deletedTitle: string;
   errorMessage: (error: unknown) => string;
@@ -49,10 +51,10 @@ export function useLibraryDelete<T extends { id: number }>({
       <AlertModal
         open={target !== null}
         onOpenChange={(open) => !open && setTarget(null)}
-        title={title}
-        description={target ? describe(target) : ""}
+        title={t("deleteCategoryTitle", { name: target ? name(target) : "" })}
+        description={description}
         cancelLabel={t("cancel")}
-        confirmLabel={t("deleteAction")}
+        confirmLabel={confirmLabel}
         destructive
         pending={pending}
         onConfirm={remove}

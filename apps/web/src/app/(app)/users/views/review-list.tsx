@@ -5,6 +5,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
+import { PageSection } from "@/components/common/page-section";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/common/skeletons";
 import { SplitView, SplitViewHeader, SplitViewItem } from "@/components/common/split-view";
@@ -123,116 +124,117 @@ export function ReviewList({
   });
 
   return (
-    <section className="space-y-3">
-      <h2 className="type-section-title">{t("toReview")}</h2>
-      {failed.map((error) =>
-        items.length === 0 ? (
-          <LoadFailure
-            key={error.title}
-            title={error.title}
-            error={error.cause}
-            onRetry={error.onRetry}
-          />
+    <PageSection prominent title={t("toReview")}>
+      <div className="space-y-3">
+        {failed.map((error) =>
+          items.length === 0 ? (
+            <LoadFailure
+              key={error.title}
+              title={error.title}
+              error={error.cause}
+              onRetry={error.onRetry}
+            />
+          ) : (
+            <ContextualError
+              key={error.title}
+              message={apiErrorText(error.cause, t, error.title)}
+              error={error.cause}
+              onRetry={error.onRetry}
+            />
+          ),
+        )}
+        {(loading && items.length === 0) || awaited ? (
+          <SkeletonRegion>
+            <SkeletonToolbar filters={0} />
+            <SkeletonRows rows={4} meta />
+          </SkeletonRegion>
+        ) : items.length === 0 && held.items.length === 0 ? (
+          failed.length === 0 && <EmptyState inline art="done" title={t("nothingToReview")} />
         ) : (
-          <ContextualError
-            key={error.title}
-            message={apiErrorText(error.cause, t, error.title)}
-            error={error.cause}
-            onRetry={error.onRetry}
+          <SplitView
+            label={t("toReview")}
+            storageKey="presence-review"
+            items={held.items}
+            getKey={(row) => row.id}
+            selectedKey={selectedKey}
+            onSelectedKeyChange={setSelectedKey}
+            toolbar={
+              <ListToolbar
+                search={{
+                  label: t("searchUsers"),
+                  value: search.value,
+                  onValueChange: search.setValue,
+                }}
+              />
+            }
+            empty={
+              <EmptyState
+                art="search"
+                title={t("noResultsLabel")}
+                action={
+                  <Button variant="outline" onClick={() => search.setValue("")}>
+                    {t("clearSearch")}
+                  </Button>
+                }
+              />
+            }
+            renderItem={(row) => (
+              <SplitViewItem
+                title={row.name || t("diaryPersonUnavailable")}
+                meta={
+                  <span className="flex flex-wrap items-center gap-x-3">
+                    {problem(row)}
+                    <span className="tabular-nums">{since(row)}</span>
+                  </span>
+                }
+              />
+            )}
+            renderDetail={(row) => {
+              const target = href(row);
+              return (
+                <div className="space-y-(--space-within-section)">
+                  <SplitViewHeader
+                    headingLevel={3}
+                    title={row.name || t("diaryPersonUnavailable")}
+                    facts={
+                      <KeyFacts>
+                        <span key="problem">{problem(row)}</span>
+                        <span key="since" className="tabular-nums">
+                          {since(row)}
+                        </span>
+                      </KeyFacts>
+                    }
+                    actions={
+                      <>
+                        {target && (
+                          <LinkButton variant="link" href={target}>
+                            {t("personRecord")}
+                          </LinkButton>
+                        )}
+                        {action(row)}
+                      </>
+                    }
+                  />
+                  {row.userId != null && <PresenceSection userId={row.userId} />}
+                </div>
+              );
+            }}
           />
-        ),
-      )}
-      {(loading && items.length === 0) || awaited ? (
-        <SkeletonRegion>
-          <SkeletonToolbar filters={0} />
-          <SkeletonRows rows={4} meta />
-        </SkeletonRegion>
-      ) : items.length === 0 && held.items.length === 0 ? (
-        failed.length === 0 && <EmptyState inline art="done" title={t("nothingToReview")} />
-      ) : (
-        <SplitView
-          label={t("toReview")}
-          storageKey="presence-review"
-          items={held.items}
-          getKey={(row) => row.id}
-          selectedKey={selectedKey}
-          onSelectedKeyChange={setSelectedKey}
-          toolbar={
-            <ListToolbar
-              search={{
-                label: t("filterUsers"),
-                value: search.value,
-                onValueChange: search.setValue,
-              }}
-            />
-          }
-          empty={
-            <EmptyState
-              art="search"
-              title={t("noResultsLabel")}
-              action={
-                <Button variant="outline" onClick={() => search.setValue("")}>
-                  {t("clearSearch")}
-                </Button>
-              }
-            />
-          }
-          renderItem={(row) => (
-            <SplitViewItem
-              title={row.name || t("diaryPersonUnavailable")}
-              meta={
-                <span className="flex flex-wrap items-center gap-x-3">
-                  {problem(row)}
-                  <span className="tabular-nums">{since(row)}</span>
-                </span>
-              }
-            />
-          )}
-          renderDetail={(row) => {
-            const target = href(row);
-            return (
-              <div className="space-y-(--space-within-section)">
-                <SplitViewHeader
-                  headingLevel={3}
-                  title={row.name || t("diaryPersonUnavailable")}
-                  facts={
-                    <KeyFacts>
-                      <span key="problem">{problem(row)}</span>
-                      <span key="since" className="tabular-nums">
-                        {since(row)}
-                      </span>
-                    </KeyFacts>
-                  }
-                  actions={
-                    <>
-                      {target && (
-                        <LinkButton variant="link" href={target}>
-                          {t("personRecord")}
-                        </LinkButton>
-                      )}
-                      {action(row)}
-                    </>
-                  }
-                />
-                {row.userId != null && <PresenceSection userId={row.userId} />}
-              </div>
-            );
-          }}
-        />
-      )}
-      {exiting && (
-        <RecordExitModal
-          key={exitKey}
-          open={exitOpen}
-          onClose={() => setRecordingExit(false)}
-          onSaved={() => {
-            // Registering the exit resolves the problem: the person asked for it to leave the list.
-            if (selectedKey !== null) held.release(selectedKey);
-            setRecordingExit(false);
-            onExitRecorded();
-          }}
-        />
-      )}
-    </section>
+        )}
+        {exiting && (
+          <RecordExitModal
+            key={exitKey}
+            open={exitOpen}
+            onClose={() => setRecordingExit(false)}
+            onSaved={() => {
+              // Registering the exit resolves the problem: the person asked for it to leave the list.
+              if (selectedKey !== null) held.release(selectedKey);
+              setRecordingExit(false);
+              onExitRecorded();
+            }}
+          />
+        )}
+      </div>
+    </PageSection>
   );
 }

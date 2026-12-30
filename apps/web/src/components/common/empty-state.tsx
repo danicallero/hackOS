@@ -33,6 +33,7 @@ export function EmptyState({
   return (
     <div
       data-slot="empty-state"
+      data-empty-art={art}
       className={cn(
         "flex w-full min-w-0 flex-col items-center justify-center gap-3 text-center",
         compact
@@ -55,7 +56,7 @@ export function EmptyState({
   );
 }
 
-/** For places too dense for a drawing: repeated lanes, pickers, a chart's plot area. */
+/** For places too dense for a drawing: repeated lanes, pickers, a field, a chart's plot area. */
 export function EmptyLine({ children, className }: { children: string; className?: string }) {
   return (
     <p className={cn("text-muted-foreground px-4 py-6 text-center text-sm text-pretty", className)}>

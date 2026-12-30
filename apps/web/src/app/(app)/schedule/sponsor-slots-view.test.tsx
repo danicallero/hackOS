@@ -334,10 +334,10 @@ describe("SponsorScheduleTab (H68)", () => {
       "Reservar",
     ]);
     expect(container.textContent).toContain("Aún no hay charlas");
-    expect(buttons("Nueva charla")).toHaveLength(1);
+    expect(buttons("Crear charla")).toHaveLength(1);
     query.data = { ...workspace, activities: [draft(7, "Soldering")] };
     act(() => root.render(<LocaleProvider key="next">{view.props.children}</LocaleProvider>));
-    expect(buttons("Nueva charla")).toHaveLength(1);
+    expect(buttons("Crear charla")).toHaveLength(1);
   });
 
   it.each([
@@ -346,7 +346,7 @@ describe("SponsorScheduleTab (H68)", () => {
   ])("saves a draft without an hour when %s", async (_, without) => {
     query.data = { ...workspace, ...without };
     act(() => root.render(view));
-    await click("Nueva charla");
+    await click("Crear charla");
     expect(document.querySelector<HTMLButtonElement>("#talk-hour")?.disabled).toBe(true);
     typeTitle("Soldering");
     await click("Guardar borrador");
@@ -378,7 +378,7 @@ describe("SponsorScheduleTab (H68)", () => {
   it("offers no new talk once the company has as many as it can book", async () => {
     query.data = { ...workspace, talksLeft: 0, activities: [draft(7, "Soldering")] };
     act(() => root.render(view));
-    expect(buttons("Nueva charla")).toHaveLength(0);
+    expect(buttons("Crear charla")).toHaveLength(0);
     expect(container.textContent).toContain("No puedes añadir más charlas");
     await pickHour();
     expect(document.querySelector("#talk-choice")?.textContent).toBe("Soldering");

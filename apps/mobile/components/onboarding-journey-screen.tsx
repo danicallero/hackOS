@@ -412,7 +412,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
         </Dock>
       }
     >
-      <Lead text="onboardingDietaryLead" />
+      <Lead text="dietaryDataHandlingNote" />
       {dietary.noRestrictions ? null : <CatalogFeedback />}
       <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
     </StepPage>
@@ -452,7 +452,7 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
         />
       }
     >
-      <Lead text="onboardingDietaryLead" />
+      <Lead text="dietaryDataHandlingNote" />
       {draft.intolerances.length > 0 ? <CatalogFeedback /> : null}
       <Points>
         {sections.map((section) => (

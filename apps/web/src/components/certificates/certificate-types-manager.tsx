@@ -1,5 +1,6 @@
 "use client";
 
+import { CertificateIcon } from "@phosphor-icons/react/dist/csr/Certificate";
 import { useState } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -319,6 +320,7 @@ function DefinitionEditor({
   );
   return (
     <SidePanelEditor
+      icon={CertificateIcon}
       open={open}
       pending={pending}
       onOpenChange={(next) => !next && onClose()}
@@ -543,7 +545,7 @@ function SelectRow({
   options: readonly (readonly [value: string, label: string])[];
 }) {
   return (
-    <FieldRow id={id} label={label} required>
+    <FieldRow id={id} label={label}>
       <Select bare value={value} disabled={disabled} onValueChange={onChange}>
         <SelectTrigger id={id}>
           <SelectValue />

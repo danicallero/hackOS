@@ -1,6 +1,7 @@
 "use client";
 
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
+import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -85,6 +86,7 @@ export function StatisticsExportPanel({
 
   return (
     <SidePanelEditor
+      icon={ChartBarIcon}
       open={open}
       onOpenChange={onOpenChange}
       trigger={

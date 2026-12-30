@@ -18,7 +18,7 @@ export const ROW_CLASS = { regular: "min-h-12 py-2.5", compact: "min-h-10 py-1" 
 export const SECTION_TITLE_ROW = "flex min-h-control items-center";
 
 /** The settings index only shows which entry is open from `lg`. */
-const NAMED_BY = { view: "sr-only", index: "lg:sr-only" } as const;
+const NAMED_BY = { view: "sr-only", lead: "sr-only", index: "lg:sr-only" } as const;
 
 /** docs/design/mobile.md, content pages: never a card. */
 export function PageSection({
@@ -31,7 +31,7 @@ export function PageSection({
   children,
 }: {
   title: string;
-  /** The open view or settings entry has this same name, so the title is only read aloud. */
+  /** The open view, the lead above or the settings entry has this same name, so the title is only read aloud. */
   namedBy?: keyof typeof NAMED_BY;
   /** Items the section lists. Zero shows nothing: its empty state already says it. */
   count?: number;

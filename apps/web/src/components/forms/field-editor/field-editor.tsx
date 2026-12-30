@@ -226,11 +226,9 @@ export function FieldEditor({
             />
           </div>
           <div className="space-y-(--space-related)">
-            <Label htmlFor={`field-kind-${uid}`} required>
-              {t("kindLabel")}
-            </Label>
+            <Label htmlFor={`field-kind-${uid}`}>{t("kindLabel")}</Label>
             <Select value={field.kind} onValueChange={(v) => onKind(v as FieldKind)}>
-              <SelectTrigger id={`field-kind-${uid}`} aria-required className="w-full">
+              <SelectTrigger id={`field-kind-${uid}`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

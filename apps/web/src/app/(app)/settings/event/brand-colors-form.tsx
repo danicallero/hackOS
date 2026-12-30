@@ -12,7 +12,7 @@ import {
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { useId, useState } from "react";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
-import { FieldRow, RowGroup } from "@/components/common/form-rows";
+import { FieldRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { IconButton } from "@/components/ui/icon-button";
@@ -129,7 +129,7 @@ export function BrandColorsForm({
       <form id={id} onSubmit={submit} noValidate className="min-w-0">
         <AnnotatedSection title={t("brandColors")}>
           {edits ? (
-            <RowGroup>
+            <div className="grid grid-cols-2 gap-x-(--column-gap) sm:grid-cols-3">
               {BRAND_COLORS.map((color) => (
                 <FieldRow
                   key={color}
@@ -163,7 +163,7 @@ export function BrandColorsForm({
                   )}
                 </FieldRow>
               ))}
-            </RowGroup>
+            </div>
           ) : (
             <SettingsLoadState error={error} errorKey="couldNotLoadBrandColors" onRetry={reload}>
               <SkeletonRows rows={BRAND_COLORS.length} compact />

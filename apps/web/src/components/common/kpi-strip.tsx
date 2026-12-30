@@ -21,7 +21,7 @@ export interface Kpi {
 export const KPI_STRIP =
   "border-b max-sm:divide-y sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1";
 export const KPI_CELL =
-  "relative flex max-sm:items-center max-sm:gap-3 sm:flex-col sm:gap-0.5 sm:py-3 sm:pr-4 sm:pl-4 sm:first:pl-0";
+  "relative flex max-sm:items-center max-sm:gap-3 sm:flex-col sm:gap-0.5 sm:pr-4 sm:pb-3 sm:pl-4 sm:first:pl-0";
 export const KPI_LABEL = "max-sm:flex-1 sm:min-h-4.5";
 export const KPI_VALUE = "h-8 max-sm:order-last";
 export const KPI_CONTEXT = "sm:min-h-4.5";

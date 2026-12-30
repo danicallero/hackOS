@@ -386,7 +386,7 @@ export function BeforePanels({
           )}
         </SortableOverlay>
       </SortableArea>
-      {hasEmptyPanels && <NoDataYet />}
+      {hasEmptyPanels && renderedKeys.length === 0 && <NoDataYet />}
     </div>
   );
 }

@@ -230,7 +230,7 @@ describe("Stands page (#935)", () => {
     const status = container.querySelector('[role="status"]')!;
     expect(status.textContent).toContain("standsGeneratedOne");
     expect(status.textContent).toContain("Beta");
-    expect(button("standsGenerateMissingQr").disabled).toBe(true);
+    expect(container.textContent).not.toContain("standsGenerateMissingQrCount");
 
     await act(async () => user.click(button("standsDownloadAllQr")));
     expect(download).toHaveBeenCalledWith("/api/enterprises/stands/qr.zip", "company-qr-codes.zip");

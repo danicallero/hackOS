@@ -349,7 +349,7 @@ function ChallengeStates({
         const place = live && !won ? queuePlaceOf(live, at, t) : null;
         const label = won ? t("projectWinner") : live ? queueStatusOf(live, at, t).label : null;
         // The figure already shows the place.
-        const caption = place?.etaAtTime ?? label;
+        const caption = place?.etaAtTime ?? (place?.position == null ? label : null);
         return (
           <View key={challenge.id}>
             {index > 0 ? <Separator trailingInset={space.lg} /> : null}

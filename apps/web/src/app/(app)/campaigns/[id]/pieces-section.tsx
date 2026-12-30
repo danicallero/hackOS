@@ -34,7 +34,7 @@ export function PiecesSection({ campaign }: { campaign: Campaign }) {
         canChange && (
           <Button variant="outline" onClick={() => setCreateOpen(true)}>
             <PlusIcon aria-hidden="true" />
-            {t("newCampaignPiece")}
+            {t("createCampaignPiece")}
           </Button>
         )
       }

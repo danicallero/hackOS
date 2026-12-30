@@ -198,6 +198,8 @@ test("every file a suite reads outside its workspace runs that suite", () => {
       if (!text.includes("/") || /^(\/|@|\w+:|[./]+$)|\s/.test(text)) continue;
       for (const path of filesNamed(text, from)) {
         if (areaOf(path) === areaOf(from) || GENERATED.has(path)) continue;
+        // A browser spec lists the pages of a directory, and the unit tests beside them are not pages.
+        if (from.startsWith("e2e/browser/") && /\.test\.tsx?$/.test(path)) continue;
         const skipped = suites.filter((suite) => !jobsFor(path).includes(suite));
         if (skipped.length) missing.set(path, `${path} is read by ${from} (${skipped.join(", ")})`);
       }

@@ -12,11 +12,14 @@ pnpm infra:up          # postgres :5433, valkey :6379, minio :9000, mailpit :802
                        # other worktrees may hold :3000/:3001; check with lsof and set PORT if so
 pnpm migrate
 cd apps/api && WORKERS_INLINE=true pnpm dev            # API on :3000 (background)
-cd apps/web && ulimit -n 65536 && pnpm dev          # web on :3001 (background)
+cd apps/web && ulimit -n 65536 && WEB_DEV_DISK_CACHE=off pnpm dev   # web on :3001 (background)
 ```
 
 Gotcha: without `ulimit -n 65536`, Next dev's watcher dies with EMFILE and
 **every route 404s**; that's the environment, not the change.
+
+`WEB_DEV_DISK_CACHE=off` keeps the compiler's cache out of `apps/web/.next`, where a long
+session can fill the disk.
 
 ## Real auth over HTTP (API surface)
 

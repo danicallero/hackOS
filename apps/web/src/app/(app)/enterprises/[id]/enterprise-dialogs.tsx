@@ -4,9 +4,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
+import { Modal } from "@/components/common/modal";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
-import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
+import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useAppForm } from "@/hooks/use-app-form";
 import {
@@ -87,6 +88,10 @@ export function EnterpriseDialog({
     reset(toFormValues(enterprise), { keepDirtyValues: true });
   }, [enterprise, reset]);
 
+  async function close() {
+    if (await confirmDiscardUnsavedChanges(isDirty)) onClose();
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!(await form.trigger(DIALOG_KEYS[kind]))) return;
@@ -113,21 +118,25 @@ export function EnterpriseDialog({
   }
 
   return (
-    <SidePanelEditor
+    <Modal
       open={open}
       pending={saving}
       dirty={isDirty}
-      onOpenChange={async (open) => {
-        if (!open && (await confirmDiscardUnsavedChanges(isDirty))) onClose();
+      onOpenChange={(open) => {
+        if (!open) void close();
       }}
       title={t(TITLES[kind])}
-      size="wide"
       footer={
         // Uploads and removals apply at once, so only a typed URL needs saving.
         kind !== "logo" || isDirty ? (
-          <SubmitButton form="enterprise-dialog" pending={saving}>
-            {t("saveChanges")}
-          </SubmitButton>
+          <>
+            <Button type="button" variant="outline" disabled={saving} onClick={() => void close()}>
+              {t("cancel")}
+            </Button>
+            <SubmitButton form="enterprise-dialog" pending={saving}>
+              {t("saveChanges")}
+            </SubmitButton>
+          </>
         ) : undefined
       }
     >
@@ -144,6 +153,6 @@ export function EnterpriseDialog({
           )}
         </form>
       </Form>
-    </SidePanelEditor>
+    </Modal>
   );
 }

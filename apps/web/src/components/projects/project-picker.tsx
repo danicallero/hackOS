@@ -49,7 +49,7 @@ export function ProjectPicker({
       label={null}
       current={null}
       placeholder={placeholder ?? t("selectProjectPlaceholder")}
-      searchPlaceholder={t("projectNameLabel")}
+      searchPlaceholder={t("searchProjectsPlaceholder")}
       query={query}
       onQueryChange={setQuery}
       loading={loading}

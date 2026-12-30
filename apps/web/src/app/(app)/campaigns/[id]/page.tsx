@@ -174,7 +174,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
       >
         <TabsContent value="overview" className="space-y-(--page-section-gap)">
           {(!locked || campaign.objective) && (
-            <PropertyList title={t("campaignObjective")} stacked className="lg:-mt-1.5">
+            <PropertyList title={t("campaignObjective")} stacked>
               <TextProperty
                 label={t("campaignObjective")}
                 value={campaign.objective}

@@ -288,7 +288,7 @@ function NewChallengeModal({
               aria-invalid={companyMissing}
               aria-describedby={companyMissing ? "new-challenge-company-error" : undefined}
             >
-              <SelectValue />
+              <SelectValue placeholder={t("selectEnterprisePlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               {companies.map((option) => (

@@ -200,7 +200,7 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
     <AnnotatedSection title={t("liveActivitiesTitle")}>
       <div className="min-w-0 space-y-4">
         <RowGroup>
-          <FieldRow id="live-activities-max" label={t("liveActivitiesMaxConcurrent")} required>
+          <FieldRow id="live-activities-max" label={t("liveActivitiesMaxConcurrent")}>
             <Select
               value={String(draft.maxConcurrent)}
               onValueChange={(value) =>

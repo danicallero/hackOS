@@ -227,7 +227,7 @@ export function DuringPanel({
                   </MobileRow>
                 )}
               />
-              {hasData({ rows: charts.hourly, chartType: hourlyChart }) ? (
+              {hasData({ rows: charts.hourly, chartType: hourlyChart }) && (
                 <ChartCard
                   title={t("hourlyFlow")}
                   rows={charts.hourly}
@@ -235,8 +235,6 @@ export function DuringPanel({
                   onChartTypeChange={setHourlyChart}
                   state={<Freshness kind={freshness} />}
                 />
-              ) : (
-                <NoDataYet />
               )}
             </div>
           ),
@@ -249,7 +247,7 @@ export function DuringPanel({
               getRowHref={(row) => `/logistics/stats/meals/${row.activityId}`}
               loading={stats.loading}
               error={error}
-              empty={{ title: t("noMealScansYet"), art: "scan" }}
+              empty={{ title: t("noMealScansYet"), art: "meals" }}
               renderMobileRow={(row) => (
                 <MobileLinkRow title={row.name} href={`/logistics/stats/meals/${row.activityId}`}>
                   <span>
@@ -299,7 +297,7 @@ export function DuringPanel({
               />
             </ChartPanel>
           ) : (
-            <NoDataYet />
+            <NoDataYet art="build" />
           ),
         }}
       />

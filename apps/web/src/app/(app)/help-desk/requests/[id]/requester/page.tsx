@@ -20,7 +20,7 @@ export default function RequesterPage() {
   );
   const profile = resource.data?.requesterProfile;
   const backHref = `/help-desk/requests/${id}${source ? `?from=${encodeURIComponent(source)}` : ""}`;
-  const back = <BackLink href={backHref} label={t("helpDeskViewRequest")} />;
+  const back = <BackLink href={backHref} label={t("helpDeskRequest")} />;
   if (!profile) {
     if (resource.error || resource.data) {
       return (
@@ -30,7 +30,7 @@ export default function RequesterPage() {
           description={
             resource.error ? apiErrorText(resource.error, t, t("helpDeskLoadError")) : undefined
           }
-          back={{ href: backHref, label: t("helpDeskViewRequest") }}
+          back={{ href: backHref, label: t("helpDeskRequest") }}
           error={resource.error}
           onRetry={resource.error ? resource.refetch : undefined}
         />

@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe("closing the own account (H54)", () => {
   it.each([
-    ["delete", "deleteMyAccount", "deleteAction", ["DELETE /api/me", undefined]],
+    ["delete", "deleteMyAccount", "deleteAccount", ["DELETE /api/me", undefined]],
     [
       "anonymize",
       "accountAnonymizeAction",
@@ -70,7 +70,7 @@ describe("closing the own account (H54)", () => {
   it("does not delete without the password", async () => {
     allow("delete", "password");
     await openConfirmation("deleteMyAccount");
-    await screen.click("button", text("deleteAction"));
+    await screen.click("button", text("deleteAccount"));
     await screen.shows(text("currentPasswordRequired"));
     expect(removals()).toEqual([]);
 
@@ -78,7 +78,7 @@ describe("closing the own account (H54)", () => {
       apiFailure(403, "forbidden", { code: "removal_reauthentication_invalid" }),
     );
     await screen.type(text("accountRemovalPasswordLabel"), "sample-password");
-    await screen.click("button", text("deleteAction"));
+    await screen.click("button", text("deleteAccount"));
     await screen.shows(text("currentPasswordIncorrect"));
     expect(removals()).toEqual([
       ["DELETE /api/me", { reauthenticationPassword: "sample-password" }],
@@ -96,12 +96,12 @@ describe("closing the own account (H54)", () => {
     expect(screen.net.requests("POST /api/me/removal-pin")).toHaveLength(1);
 
     await screen.type(text("accountRemovalPinLabel"), "123");
-    await screen.click("button", text("deleteAction"));
+    await screen.click("button", text("deleteAccount"));
     await screen.shows(text("accountRemovalPinInvalid"));
     expect(removals()).toEqual([]);
 
     await screen.type(text("accountRemovalPinLabel"), "123456");
-    await screen.click("button", text("deleteAction"));
+    await screen.click("button", text("deleteAccount"));
     await closedHere();
     expect(removals()).toEqual([["DELETE /api/me", { securityPin: "123456" }]]);
   });

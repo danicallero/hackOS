@@ -16,6 +16,8 @@ import { Markdown } from "@/components/common/markdown";
 import { Modal } from "@/components/common/modal";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PersonCell } from "@/components/common/person-cell";
+import { Property, PropertyList } from "@/components/common/property-list";
+import { KeyFacts } from "@/components/common/record-layout";
 import { SplitView, SplitViewHeader, SplitViewItem } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -226,7 +228,6 @@ export function RequestTable({
   // H65: queue order, oldest first.
   return (
     <SplitView
-      ruled={false}
       label={t("helpDeskAllRequests")}
       storageKey={`help-desk-${audience}`}
       items={held.items}
@@ -284,7 +285,7 @@ export function RequestTable({
               facts={requestLink(request)}
             />
           ) : (
-            requestLink(request)
+            <p>{requestLink(request)}</p>
           )}
           <RequestDetail
             request={request}
@@ -375,36 +376,27 @@ export function RequestDetail({
     ...(request.challenge
       ? [{ id: "challenge", label: t("helpDeskChallenge"), value: request.challenge.name }]
       : []),
-    {
-      id: "statusAt",
-      label: t(REQUEST_STATUS[request.status]),
-      value: (
-        <time dateTime={statusAt ?? request.createdAt}>
-          {formatEventDate(statusAt ?? request.createdAt, language, "dateTime")}
-        </time>
-      ),
-    },
   ];
   return (
     <article className="space-y-(--space-within-section)">
       <div className="space-y-3">
-        <RequestStatus request={request} />
+        <KeyFacts>
+          <RequestStatus request={request} />
+          <time dateTime={statusAt ?? request.createdAt}>
+            {formatEventDate(statusAt ?? request.createdAt, language, "dateTime")}
+          </time>
+          {request.status === "open" && request.queuePosition ? (
+            <span>{t("helpDeskQueuePosition", { position: request.queuePosition })}</span>
+          ) : null}
+        </KeyFacts>
         <Markdown>{request.description}</Markdown>
         {meeting ? (
           <p className="font-medium text-pretty" role="status">
             <MeetingLine request={request} t={t} href={helperHref} />
           </p>
         ) : null}
-        {request.status === "open" && request.queuePosition ? (
-          <p className="text-muted-foreground text-sm">
-            {t("helpDeskQueuePosition", { position: request.queuePosition })}
-          </p>
-        ) : null}
         {request.preferSponsor ? (
           <p className="text-muted-foreground text-sm">{t("helpDeskSponsorPreferred")}</p>
-        ) : null}
-        {request.status === "open" && request.routing === "none" && request.viewer.canCancel ? (
-          <EmptyState art="clock" inline title={t("helpDeskNoAudience")} />
         ) : null}
         {request.status === "open" && request.routing === "fallback" ? (
           <p className="text-muted-foreground text-sm">{t("helpDeskFallback")}</p>
@@ -432,17 +424,13 @@ export function RequestDetail({
           )}
         </section>
       ) : null}
-      <dl className="divide-y divide-border border-y border-border">
+      <PropertyList fold={false} title={t("helpDeskRequest")}>
         {rows.map((row) => (
-          <div
-            key={row.id}
-            className="grid min-w-0 gap-1 py-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4"
-          >
-            <dt className="text-muted-foreground">{row.label}</dt>
-            <dd className="min-w-0 wrap-anywhere">{row.value}</dd>
-          </div>
+          <Property key={row.id} label={row.label}>
+            {row.value}
+          </Property>
         ))}
-      </dl>
+      </PropertyList>
       <ActionGroup>
         {request.viewer.canResolve ? (
           <Button
@@ -482,6 +470,9 @@ export function RequestDetail({
         ) : null}
       </ActionGroup>
       {error ? <ContextualError message={error} /> : null}
+      {request.status === "open" && request.routing === "none" && request.viewer.canCancel ? (
+        <EmptyState art="clock" inline title={t("helpDeskNoAudience")} />
+      ) : null}
       <RequestEditor
         open={editing}
         onOpenChange={setEditing}

@@ -109,7 +109,7 @@ export function DiscordTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
       error={saveError}
       onDiscard={part.discard}
     >
-      <AnnotatedSection title={t("discord")}>
+      <AnnotatedSection>
         {draft && data ? (
           <div className="space-y-(--space-within-section)">
             <ServerChoice

@@ -356,7 +356,6 @@ export function TranslationReview({
       pending={busy !== null}
       onOpenChange={onOpenChange}
       size="xl"
-      icon={SparkleIcon}
       title={title}
       footer={
         <>

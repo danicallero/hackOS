@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
+import { TemplateFieldAnswer } from "@/components/common/template-field-answer";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
@@ -237,26 +237,23 @@ function DuplicateInner() {
                   {pickText(group.section.title, language)}
                 </p>
               )}
-              {group.fields.map((field) =>
-                field.kind === "file" ? (
-                  <div key={field.key} className="space-y-(--space-related)">
-                    <p className="type-label">{pickText(field.label, language)}</p>
-                    <p className="text-muted-foreground text-sm break-all">
-                      {String(view.answers[field.key])}
-                    </p>
-                  </div>
-                ) : (
-                  <TemplateFieldControl
-                    key={field.key}
-                    field={field}
-                    hideHelpText
-                    value={view.answers[field.key] as FieldValue | undefined}
-                    disabled
-                    onChange={() => undefined}
-                    lang={language}
-                  />
-                ),
-              )}
+              <dl className="space-y-4">
+                {group.fields.map((field) =>
+                  field.kind === "file" ? (
+                    <div key={field.key} className="space-y-1">
+                      <dt className="type-meta">{pickText(field.label, language)}</dt>
+                      <dd className="text-sm break-all">{String(view.answers[field.key])}</dd>
+                    </div>
+                  ) : (
+                    <TemplateFieldAnswer
+                      key={field.key}
+                      field={field}
+                      value={view.answers[field.key]}
+                      lang={language}
+                    />
+                  ),
+                )}
+              </dl>
             </div>
           ))}
       </div>

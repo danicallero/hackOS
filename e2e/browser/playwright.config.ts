@@ -54,6 +54,7 @@ export default defineConfig({
     : {
         command: `pnpm --filter @hackos/web exec next dev -p ${port}`,
         cwd: repositoryRoot,
+        env: { WEB_DEV_DISK_CACHE: "off" },
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

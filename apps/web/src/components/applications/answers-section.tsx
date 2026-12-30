@@ -8,11 +8,11 @@ import { useEffect, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { EmptyState } from "@/components/common/empty-state";
+import { TemplateFieldAnswer } from "@/components/common/template-field-answer";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { groupApplicationFields } from "@/lib/application-field-groups";
@@ -88,26 +88,28 @@ export function AnswersSection({
                     {pickText(group.section.title, lang)}
                   </p>
                 )}
-                <div className="space-y-4">
+                <FieldList reading={!editing || group.section?.key === LOGISTICS_SECTION_KEY}>
                   {group.fields.map((f) => {
-                    const isLogistics = group.section?.key === LOGISTICS_SECTION_KEY;
-                    const fieldEditing = editing && !isLogistics;
-                    const value = (fieldEditing ? editValues[f.key] : answerValues[f.key]) as
-                      | FieldValue
-                      | undefined;
-                    const birthYear = value as unknown;
-                    if (compactView && f.kind === "birth_year" && typeof birthYear === "number") {
+                    if (!editing || group.section?.key === LOGISTICS_SECTION_KEY) {
+                      const value = answerValues[f.key];
+                      const isAge =
+                        compactView && f.kind === "birth_year" && typeof value === "number";
                       return (
-                        <div key={f.key} className="space-y-(--space-related)">
-                          <Label htmlFor={`review-age-${f.key}`}>{t("reviewAgeLabel")}</Label>
-                          <Input
-                            id={`review-age-${f.key}`}
-                            disabled
-                            value={t("reviewAgeYears", {
-                              count: Math.max(0, new Date().getFullYear() - birthYear),
-                            })}
-                          />
-                        </div>
+                        <TemplateFieldAnswer
+                          key={f.key}
+                          field={isAge ? { ...f, kind: "text" } : f}
+                          label={isAge ? t("reviewAgeLabel") : undefined}
+                          value={
+                            isAge
+                              ? t("reviewAgeYears", {
+                                  count: Math.max(0, new Date().getFullYear() - value),
+                                })
+                              : value
+                          }
+                          lang={lang}
+                          sharedWithSponsors={response.responses[sponsorShareKey(f.key)] === true}
+                          onExternalLinkClick={onExternalLinkClick}
+                        />
                       );
                     }
                     return (
@@ -115,27 +117,21 @@ export function AnswersSection({
                         key={f.key}
                         field={f}
                         hideHelpText
-                        applicationId={fieldEditing ? applicationId : undefined}
-                        responseId={fieldEditing ? response.id : undefined}
-                        value={value}
-                        disabled={!fieldEditing}
-                        error={fieldEditing ? editErrors[f.key] : undefined}
+                        applicationId={applicationId}
+                        responseId={response.id}
+                        value={editValues[f.key] as FieldValue}
+                        error={editErrors[f.key]}
                         onChange={(v) => onEditFieldChange(f.key, v)}
                         onBlur={(value) => onEditFieldBlur(f, value)}
-                        sharedWithSponsors={
-                          (fieldEditing ? editValues : response.responses)[
-                            sponsorShareKey(f.key)
-                          ] === true
-                        }
+                        sharedWithSponsors={editValues[sponsorShareKey(f.key)] === true}
                         onSharedWithSponsorsChange={(v) =>
                           setEditValues((prev) => ({ ...prev, [sponsorShareKey(f.key)]: v }))
                         }
                         lang={lang}
-                        onExternalLinkClick={onExternalLinkClick}
                       />
                     );
                   })}
-                </div>
+                </FieldList>
                 {group.section?.key === LOGISTICS_SECTION_KEY && (
                   <Link
                     href={`/users/${response.user_id}`}
@@ -172,6 +168,14 @@ export function AnswersSection({
         <EmptyState art="list" inline title={t("noAnswersRecorded")} />
       )}
     </div>
+  );
+}
+
+function FieldList({ reading, children }: { reading: boolean; children: React.ReactNode }) {
+  return reading ? (
+    <dl className="space-y-4">{children}</dl>
+  ) : (
+    <div className="space-y-4">{children}</div>
   );
 }
 

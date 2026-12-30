@@ -63,10 +63,8 @@ describe("Inbox (H50, H51)", () => {
     expect(replace).toHaveBeenCalledWith(null, "", "/inbox");
   });
 
-  it("keeps notification settings behind the gear, not in a view or a switch", async () => {
+  it("leaves the notification settings to the header", async () => {
     await act(async () => root.render(<InboxPage />));
-    const gear = container.querySelector('a[aria-label="notificationSettings"]');
-    expect(gear?.getAttribute("href")).toBe("/inbox/preferences");
-    expect(container.querySelector('[role="switch"]')).toBeNull();
+    expect(container.querySelector('a, [role="switch"]')).toBeNull();
   });
 });

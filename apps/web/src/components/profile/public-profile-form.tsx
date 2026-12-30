@@ -391,14 +391,9 @@ export function LinksEditor({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)));
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
-      <div className={cn("flex items-baseline justify-between gap-3", labelHidden && "sr-only")}>
-        <span id={headingId} className="block type-label">
-          {t("publicProfileLinks")}
-        </span>
-        <span className="type-meta tabular-nums">
-          {links.length}/{SOCIALS_MAX}
-        </span>
-      </div>
+      <span id={headingId} className={cn("block type-label", labelHidden && "sr-only")}>
+        {t("publicProfileLinks")}
+      </span>
       {accounts.length > 0 && (
         <ul className="divide-y divide-border border-y border-border">
           {accounts.map((account) => (

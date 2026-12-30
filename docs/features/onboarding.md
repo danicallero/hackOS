@@ -15,7 +15,7 @@ notifications, share, completion.
 | Step | Who gets it | Pending while |
 |---|---|---|
 | Networking | Everyone. It is always optional: the settings cannot require consent | Undecided |
-| Support profile | Holders of `helpdesk:offer`, wildcard included | Not published. The kinds in `optOutKinds` may decline (by default participants, sponsors and staff, so accepted mentors may not) |
+| Support profile | Holders of `helpdesk:offer`, wildcard included | Not published. The kinds in `optOutKinds` may decline (by default participants, sponsors and staff, so accepted mentors may not). The settings do not list participants there: without the permission they are never asked, and one who also helps may always decline |
 | RSVP | People with offers ([activity RSVPs](./catering-rsvp.md)) | An open offer has no answer. "Not sure" is an answer, and a closed offer never blocks |
 | Welcome, share, completion | Everyone | Not marked as seen |
 | Completion | Everyone | A required step that applies is not finished |

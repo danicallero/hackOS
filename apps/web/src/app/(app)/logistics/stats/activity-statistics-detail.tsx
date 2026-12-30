@@ -77,7 +77,7 @@ export function ActivityStatisticsDetail({
                 href={`${API_URL}/api/logistics/meal-plans/${mealPlan.activityId}/export.csv?language=${language}`}
               >
                 <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-                {t("exportCsv")}
+                {t("export")}
               </LinkButton>
             ) : null}
           </div>

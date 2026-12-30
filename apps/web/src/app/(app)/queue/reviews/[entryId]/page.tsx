@@ -5,7 +5,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
@@ -15,6 +14,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { isQueueStatusException, QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { KeyFacts } from "@/components/common/record-layout";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -177,41 +177,28 @@ export default function ReviewDetailPage() {
               githubUrl: project.githubUrl,
             }}
           />
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <PropertyList fold={false} title={t("projectDetailsTitle")}>
             {room && (
-              <div>
-                <dt className="text-muted-foreground text-sm">{t("colRoom")}</dt>
-                <dd className="text-sm">{[room.name, room.location].filter(Boolean).join(", ")}</dd>
-              </div>
+              <Property label={t("colRoom")}>
+                {[room.name, room.location].filter(Boolean).join(", ")}
+              </Property>
+            )}
+            {challenge.appliedChallenges.length > 0 && (
+              <Property label={t("challengesLabel")}>
+                {challenge.appliedChallenges.map((item) => item.title).join(", ")}
+              </Property>
+            )}
+            {project.members.length > 0 && (
+              <Property label={t("teamMembersLabel")}>
+                {project.members.map((m) => m.name || m.email).join(", ")}
+              </Property>
             )}
             {review.updatedAt && (
-              <div>
-                <dt className="text-muted-foreground text-sm">{t("lastUpdated")}</dt>
-                <dd className="text-sm">
-                  {formatEventDate(review.updatedAt, language, "dateTime")}
-                </dd>
-              </div>
+              <Property label={t("lastUpdated")}>
+                {formatEventDate(review.updatedAt, language, "dateTime")}
+              </Property>
             )}
-          </dl>
-          {challenge.appliedChallenges.length > 0 && (
-            <div>
-              <p className="text-muted-foreground text-sm">{t("challengesLabel")}</p>
-              <p className="text-sm">
-                {challenge.appliedChallenges.map((item) => item.title).join(", ")}
-              </p>
-            </div>
-          )}
-          {project.members.length > 0 && (
-            <div>
-              <p className="flex items-center gap-2 type-label">
-                <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
-                {t("teamMembersLabel")}
-              </p>
-              <p className="text-muted-foreground text-sm">
-                {project.members.map((m) => m.name || m.email).join(", ")}
-              </p>
-            </div>
-          )}
+          </PropertyList>
         </div>
       </PageSection>
 
@@ -223,7 +210,6 @@ export default function ReviewDetailPage() {
         onOpenChange={setMessageOpen}
         title={t("messageTeam")}
         description={t("messageTeamDesc")}
-        icon={PaperPlaneTiltIcon}
         footer={
           <>
             <Button variant="outline" onClick={() => setMessageOpen(false)} disabled={sending}>

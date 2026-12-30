@@ -1,6 +1,6 @@
 import { CAMPAIGN_OBJECTIVE_MAX_LENGTH, type Campaign } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
+import { getAllByRole, getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -113,7 +113,7 @@ describe("campaign list (#1420)", () => {
     await render(<CampaignsPage />);
     expect(get.mock.calls[0][1]?.query).toMatchObject({ status: "archived" });
     expect(getByText(dom.container, "noArchivedCampaigns")).toBeTruthy();
-    expect(queryByRole(dom.container, "button", { name: "createCampaign" })).toBeNull();
+    expect(getAllByRole(dom.container, "button", { name: "createCampaign" })).toHaveLength(1);
   });
 
   it("gives a reader the list without any way to change it", async () => {
@@ -121,7 +121,7 @@ describe("campaign list (#1420)", () => {
     get.mockResolvedValue(page(campaign()));
     await render(<CampaignsPage />);
     expect(getByText(dom.container, "Open applications")).toBeTruthy();
-    expect(queryByRole(dom.container, "button", { name: "newCampaign" })).toBeNull();
+    expect(queryByRole(dom.container, "button", { name: "createCampaign" })).toBeNull();
     expect(queryByRole(dom.container, "button", { name: /rowActionsAria/ })).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe("creating a campaign (#1420)", () => {
   beforeEach(async () => {
     get.mockResolvedValue(page(campaign()));
     await render(<CampaignsPage />);
-    await click(dom.container, "button", "newCampaign");
+    await click(dom.container, "button", "createCampaign");
   });
 
   it("asks for a name before calling the API", async () => {
@@ -210,7 +210,7 @@ describe("creating a campaign (#1420)", () => {
     await click(document.body, "button", "createCampaign");
     expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
     await click(document.body, "button", "cancel");
-    await click(dom.container, "button", "newCampaign");
+    await click(dom.container, "button", "createCampaign");
     expect((field("name") as HTMLInputElement).value).toBe("Sponsors");
   });
 });

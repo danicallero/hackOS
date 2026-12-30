@@ -1,9 +1,9 @@
 "use client";
 
-import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
 import { useEffect, useId, useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,22 +88,27 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
     }
   }
 
+  async function close() {
+    if (await confirmDiscardUnsavedChanges(dirty)) onOpenChange(false);
+  }
+
   return (
     <Modal
       open={stand !== null}
       pending={pending}
       dirty={dirty}
-      onOpenChange={async (open) => {
-        if (!open && !(await confirmDiscardUnsavedChanges(dirty))) return;
-        onOpenChange(open);
-      }}
-      icon={ContactlessPaymentIcon}
+      onOpenChange={(open) => (open ? onOpenChange(true) : void close())}
       title={stand ? t("standLinkNfcTo", { name: stand.name }) : t("standTagLinkNfc")}
       size="sm"
       footer={
-        <SubmitButton form="link-nfc-form" pending={pending}>
-          {t("standTagLinkNfc")}
-        </SubmitButton>
+        <>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => void close()}>
+            {t("cancel")}
+          </Button>
+          <SubmitButton form="link-nfc-form" pending={pending}>
+            {t("standTagLinkNfc")}
+          </SubmitButton>
+        </>
       }
     >
       <form id="link-nfc-form" onSubmit={submit} noValidate className="space-y-4 pb-1">
@@ -118,7 +123,7 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
             autoComplete="off"
             spellCheck={false}
             autoFocus
-            placeholder="04A1B2C3D4E5F6"
+            placeholder={`${t("egPrefix")} 04A1B2C3D4E5F6`}
             className="font-mono"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${inputId}-error` : undefined}

@@ -67,6 +67,7 @@ export function WritingLanguageMenu({
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
+          data-writing-language
           variant="ghost"
           size={size}
           flush={flush}

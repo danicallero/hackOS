@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { type I18nText, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+const SHOWN_FROM = 0.8;
 const SPOKEN_FROM = 0.95;
 const SPEECH_PAUSE_MS = 800;
 
@@ -23,6 +24,7 @@ export function CharacterCount({ id, value, max }: { id: string; value: string; 
   const { t } = useLocale();
   const count = value.length;
   const over = overLimit(value, max);
+  const shown = count >= max * SHOWN_FROM;
   const left = over
     ? t("charactersOver", { count: count - max })
     : count >= max * SPOKEN_FROM
@@ -37,7 +39,11 @@ export function CharacterCount({ id, value, max }: { id: string; value: string; 
     <div>
       <p
         id={id}
-        className={cn("text-xs tabular-nums", over ? "text-destructive" : "text-muted-foreground")}
+        className={cn(
+          "text-xs tabular-nums",
+          over ? "text-destructive" : "text-muted-foreground",
+          !shown && "sr-only",
+        )}
       >
         {over ? (
           left

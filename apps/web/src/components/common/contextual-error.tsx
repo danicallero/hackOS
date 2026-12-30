@@ -23,7 +23,7 @@ export function ContextualError<E = unknown>({
   return (
     <Alert
       variant="destructive"
-      title={title}
+      title={title === message ? undefined : title}
       data-testid={testId}
       className={className}
       onDismiss={onDismiss}

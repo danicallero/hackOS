@@ -224,6 +224,7 @@ Go. [`docs/mobile/dev-setup.md`](docs/mobile/dev-setup.md) covers that setup.
 | Problem | Cause and solution |
 |---|---|
 | Every page of the web returns 404, or the log says `EMFILE` | Too many open files. Run `ulimit -n 65536` in that terminal and start again. |
+| `apps/web/.next` takes many GB | The compiler's cache. Stop the web app and delete the folder; `WEB_DEV_DISK_CACHE=off pnpm dev` starts without it. |
 | `pnpm infra:up` says a port is in use | Another service has 5433, 6379, 9000, 9001, 1025 or 8025. Stop it, or change the port in [`docker-compose.yml`](docker-compose.yml) and `apps/api/.env`. |
 | The API cannot find a table or a column | A migration is missing. Run `pnpm migrate`. |
 | The app on a phone cannot connect | `localhost` is the phone itself. Use your computer's IP. |

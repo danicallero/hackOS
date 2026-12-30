@@ -78,6 +78,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
       </Label>
       <DateTimeInput
         id="winner-publication-date"
+        className="sm:max-w-80"
         value={value}
         disabled={!publication || state === "saving"}
         onChange={(next) => {

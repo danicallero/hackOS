@@ -166,7 +166,7 @@ function PermissionsPageContent() {
           <SkeletonRows rows={3} trailing framed />
         </SkeletonRegion>
       ) : deletedRoles.length === 0 ? (
-        <EmptyState art="locked" inline title={t("noDeletedRoles")} />
+        <EmptyState art="locked" title={t("noDeletedRoles")} />
       ) : (
         <ul className="divide-border divide-y border-y">
           {deletedRoles.map((r) => (
@@ -218,16 +218,7 @@ function PermissionsPageContent() {
           <SkeletonRows rows={5} meta trailing framed />
         </SkeletonRegion>
       ) : roles.length === 0 ? (
-        <EmptyState
-          art="contacts"
-          title={t("noRolesYetTitle")}
-          action={
-            <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
-              <PlusIcon aria-hidden="true" />
-              {t("createRole")}
-            </Button>
-          }
-        />
+        <EmptyState art="contacts" title={t("noRolesYetTitle")} />
       ) : (
         <RoleList roles={roles} users={data.users} onReorder={data.reorder} />
       )}
@@ -308,7 +299,7 @@ function PermissionsPageContent() {
                     <FormLabel>{t("permissionTemplate")}</FormLabel>
                     <Select value={field.value} onValueChange={field.onChange}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue placeholder={t("noneOptionLabel")} />
                         </SelectTrigger>
                       </FormControl>
