@@ -7,11 +7,13 @@ import {
   type Box,
   EDITION_CSS,
   editionTag,
+  GALLERIES_OPACITY,
   header,
   huggedCard,
   LEAST_SCALE,
   LOCKUP,
   legible,
+  OPEN_SKY,
   PILL_PADDING,
   POSTER,
   px,
@@ -148,24 +150,27 @@ function kindTag(kind: string | undefined, room: number) {
 }
 
 function bodyIn(box: Box, fields: Record<string, string>, hasPhoto: boolean, bottom: number): Body {
-  const padding = { x: 44, top: 44, bottom };
+  const isOnlyWords = !hasPhoto && Boolean(fields.speaker || fields.role);
+  const padding = { x: 44, top: 44, bottom: isOnlyWords ? 44 : bottom };
   const width = box.width - 2 * padding.x;
   const height = box.height - padding.top - padding.bottom;
-  const row = clamp(height * 0.36, 104, 240);
-  const photo = hasPhoto ? row * 0.9 : 0;
+  const most = clamp(height * 0.36, 104, 240);
+  const photo = hasPhoto ? most * 0.9 : 0;
   const words = width - (photo > 0 ? photo + 24 : 0);
   const speaker = fitText("interBold", fields.speaker ?? "", {
     max: 54,
     width: words,
-    height: row * (fields.role ? 0.45 : 1),
+    height: most * (fields.role ? 0.45 : 1),
     line: LINE.speaker,
   });
   const role = fitText("interRegular", fields.role ?? "", {
     max: 38,
     width: words,
-    height: row - speaker.height - 6,
+    height: most - speaker.height - 6,
     line: LINE.role,
   });
+  // The row is as tall as a photo or the mascots need; words alone leave the rest to the title.
+  const row = isOnlyWords ? speaker.height + role.height + 6 : most;
   const kind = kindTag(fields.kind, width);
   const title = fitText("arvoBold", fields.title ?? "", {
     max: 170,
@@ -451,7 +456,7 @@ function bodyHalf(input: TemplateInput, { body, axis }: ActivityLayout["ticket"]
 
 function styles(): string {
   const c = POSTER;
-  return `[id^="gallery-"] { opacity: 0.26; }
+  return `[id^="gallery-"] { opacity: ${GALLERIES_OPACITY}; }
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
       ${EDITION_CSS}
       ${ADDRESS_CSS}
@@ -517,7 +522,7 @@ function composeActivity(input: TemplateInput): string {
       ${addressCard(fields, layout.pill, { labelSize: legible(INFO_LABEL, layout.scale) })}`;
   return sceneDocument(input, layout, {
     seconds: DURATION,
-    sky: `linear-gradient(180deg, ${POSTER.skyTop} 0%, ${POSTER.sky} 100%)`,
+    sky: OPEN_SKY,
     css: styles(),
     stage,
   });

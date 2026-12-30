@@ -65,19 +65,20 @@ describe("winners template", () => {
   }) => {
     const layout = winnersLayout(format, input);
     const { lockup, tag, bubble, ribbon, credits, team, members, sponsor } = layout;
-    const [photo, medal] = [
+    const [photo, alone] = [
       showcaseOf(layout.showcase, image(1600, 900)),
       showcaseOf(layout.showcase, undefined),
     ];
-    for (const box of [lockup, tag, bubble, ribbon, credits, sponsor, layout.trophy]) {
+    for (const box of [lockup, tag, bubble, ribbon, credits, sponsor]) {
       if (box.width > 0) expect(inside(box, layout.safe)).toBe(true);
     }
-    for (const box of [photo.photo, photo.medal, medal.medal]) {
+    for (const box of [photo.photo, photo.medal, alone.trophy, alone.medal]) {
       expect(box && inside(box, layout.safe)).toBe(true);
     }
-    const fixed = { lockup, tag, bubble, ribbon, trophy: layout.trophy };
+    const fixed = { lockup, tag, bubble, ribbon };
     expectApart({ ...fixed, credits, showcase: layout.showcase });
     expectApart({ medal: photo.medal, sponsor });
+    expectApart({ medal: alone.medal, sponsor });
     expectApart({ ...fixed, team, members, sponsor, showcase: layout.showcase });
   });
 
@@ -164,15 +165,17 @@ describe("winners template", () => {
     expectLoadedWeights(composeWith(winnersTemplate, fields).html);
   });
 
-  it("stands the trophy alone in the middle of what is over it", () => {
+  it("draws the trophy only where there is no photo, never too small", () => {
     for (const { format, input } of CASES) {
-      const { trophy, ribbon } = winnersLayout(format, input);
-      expect(trophy.left + trophy.width / 2).toBeCloseTo(ribbon.left + ribbon.width / 2);
-      expect(trophy.height).toBeGreaterThan(60);
+      const { trophy } = showcaseOf(winnersLayout(format, input).showcase, undefined);
+      expect(trophy?.height).toBeGreaterThan(60);
     }
-    const { brand } = composeWith(winnersTemplate, fields);
-    expect(brand.sources()).toContain("repo:apps/render/art/trophy.png");
-    expect(brand.sources().filter((source) => source.includes("characters/"))).toEqual([]);
+    const art = "repo:apps/render/art/trophy.png";
+    expect(composeWith(winnersTemplate, fields).brand.sources()).toContain(art);
+    const withPhoto = composeWith(winnersTemplate, fields, CAMPAIGN_FORMATS.square, {
+      project: image(1600, 900),
+    });
+    expect(withPhoto.brand.sources()).not.toContain(art);
   });
 
   it("ends every entrance before the last frame, so a screen can loop it", () => {

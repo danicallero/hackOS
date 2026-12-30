@@ -53,7 +53,7 @@ const numbered = (name: string, count: number) =>
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 6,
+    version: 7,
     companies: {
       kinds: ["collaborator"],
       images: numbered("collaborator", 12),
@@ -100,7 +100,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   notice: {
     id: "notice",
-    version: 2,
+    version: 3,
     requiredFields: ["headline", "level"],
     optionalFields: ["label", "detail", "place", "time", "infoLabel", "cta", "qr"],
     fieldMaxLength: {
@@ -123,7 +123,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsor: {
     id: "sponsor",
-    version: 2,
+    version: 3,
     requiredFields: ["headline", "sponsor"],
     optionalFields: ["package", "lead", "edition", "logoSurface"],
     requiredImages: ["logo"],
@@ -139,7 +139,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsors: {
     id: "sponsors",
-    version: 1,
+    version: 2,
     requiredFields: ["headline"],
     optionalFields: ["lead", "edition", "infoLabel", "cta", "logoSurface"],
     requiredImages: ["logo1", "logo2"],
@@ -167,7 +167,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   winners: {
     id: "winners",
-    version: 2,
+    version: 3,
     requiredFields: ["prize", "project"],
     optionalFields: ["position", "team", "members", "sponsorLabel", "sponsor", "edition"],
     optionalImages: ["project"],
@@ -186,7 +186,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   activity: {
     id: "activity",
-    version: 2,
+    version: 3,
     requiredFields: ["title", "day", "time", "place"],
     optionalFields: ["kind", "speaker", "role", "lead", "edition", "infoLabel", "cta"],
     optionalImages: ["photo"],
@@ -206,7 +206,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   meal: {
     id: "meal",
-    version: 1,
+    version: 2,
     requiredFields: ["headline", "day", "time", "dish1"],
     optionalFields: [
       "place",
@@ -251,7 +251,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   information: {
     id: "information",
-    version: 2,
+    version: 3,
     requiredFields: ["headline", "item1", "item2"],
     optionalFields: [
       "lead",
@@ -324,6 +324,99 @@ export const CAMPAIGN_TEMPLATES = {
       qr: 120,
     },
     fieldMaxNumber: { count: 9999 },
+  },
+  call: {
+    id: "call",
+    version: 1,
+    requiredFields: ["headline"],
+    optionalFields: [
+      "lead",
+      "fact1",
+      "fact1Label",
+      "fact2",
+      "fact2Label",
+      "fact3",
+      "fact3Label",
+      "edition",
+      "infoLabel",
+      "cta",
+    ],
+    fieldMaxLength: {
+      headline: 40,
+      lead: 100,
+      fact1: 8,
+      fact1Label: 20,
+      fact2: 8,
+      fact2Label: 20,
+      fact3: 8,
+      fact3Label: 20,
+      edition: 14,
+      infoLabel: 24,
+      cta: 24,
+    },
+  },
+  greeting: {
+    id: "greeting",
+    version: 1,
+    requiredFields: ["headline"],
+    optionalFields: ["drawing", "lead", "edition"],
+    fieldMaxLength: { headline: 40, lead: 100, edition: 14 },
+    fieldValues: {
+      drawing: ["newYear", "party", "gift", "favourite", "hello", "goodbye", "ship"],
+    },
+  },
+  mosaic: {
+    id: "mosaic",
+    version: 1,
+    requiredFields: [],
+    optionalFields: ["headline"],
+    fieldMaxLength: { headline: 40 },
+  },
+  statistics: {
+    id: "statistics",
+    version: 1,
+    requiredFields: ["headline", "bar1", "bar1Value", "bar2", "bar2Value"],
+    optionalFields: [
+      "lead",
+      "bar3",
+      "bar3Value",
+      "bar4",
+      "bar4Value",
+      "bar5",
+      "bar5Value",
+      "bar6",
+      "bar6Value",
+      "bar7",
+      "bar7Value",
+      "bar8",
+      "bar8Value",
+      "unit",
+      "edition",
+    ],
+    fieldMaxLength: {
+      headline: 40,
+      lead: 100,
+      bar1: 28,
+      bar2: 28,
+      bar3: 28,
+      bar4: 28,
+      bar5: 28,
+      bar6: 28,
+      bar7: 28,
+      bar8: 28,
+      unit: 4,
+      edition: 14,
+    },
+    fieldMaxNumber: {
+      bar1Value: 99999,
+      bar2Value: 99999,
+      bar3Value: 99999,
+      bar4Value: 99999,
+      bar5Value: 99999,
+      bar6Value: 99999,
+      bar7Value: 99999,
+      bar8Value: 99999,
+    },
   },
 } as const satisfies Record<string, CampaignTemplateSpec>;
 

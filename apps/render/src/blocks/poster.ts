@@ -1,5 +1,5 @@
 import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
-import { shade } from "../brand/shades.js";
+import { shade, shadeOver } from "../brand/shades.js";
 import { escapeHtml } from "../templates/template.js";
 import { qrSvg } from "./qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "./text-fit.js";
@@ -20,6 +20,19 @@ export const POSTER = {
   red: shade("red"),
   yellow: shade("yellow"),
 } as const;
+
+const haze = (place: string, strength: number) =>
+  `radial-gradient(${place}, ${shadeOver("skyTop", strength)} 0%, ${shadeOver("skyTop", 0)} 100%)`;
+const HAZE = [
+  haze("58% 34% at 12% 0%", 1),
+  haze("46% 30% at 78% 2%", 0.85),
+  haze("34% 30% at 100% 34%", 0.75),
+].join(", ");
+
+/** The sky of the 2027 pieces: light banks of cloud over a plain blue. */
+export const OPEN_SKY = `${HAZE}, ${shade("skyPlain")}`;
+/** A Coruña's galleries behind a piece: white enough to be seen, and its words still read. */
+export const GALLERIES_OPACITY = 0.5;
 
 export interface Box {
   left: number;

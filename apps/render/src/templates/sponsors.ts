@@ -7,6 +7,7 @@ import {
   type Box,
   EDITION_CSS,
   editionTag,
+  GALLERIES_OPACITY,
   header,
   huggedCard,
   img,
@@ -250,7 +251,7 @@ function styles(cards: number): string {
     (_, index) => `#card-${index} { animation-delay: ${Math.round(700 + index * step)}ms, 6.9s; }`,
   );
   return `
-      [id^="gallery-"] { opacity: 0.32; }
+      [id^="gallery-"] { opacity: ${GALLERIES_OPACITY}; }
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
       .logo { border: 3px solid ${c.ink}; border-radius: 28px; background: #ffffff; }
       .logo.dark { background: ${c.ink}; box-shadow: inset 0 0 0 4px ${c.cream}; }

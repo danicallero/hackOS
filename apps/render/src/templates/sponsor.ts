@@ -8,6 +8,7 @@ import {
   bubble,
   EDITION_CSS,
   editionTag,
+  GALLERIES_OPACITY,
   HEADLINE_LINE,
   header,
   headlineLines,
@@ -17,6 +18,7 @@ import {
   LEAST_SCALE,
   LOCKUP,
   need,
+  OPEN_SKY,
   POSTER,
   px,
 } from "../blocks/poster.js";
@@ -478,12 +480,12 @@ function styles(input: TemplateInput, layout: SponsorLayout): string {
       ${input.brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${c.sky}; }
-      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, ${c.skyTop} 0%, ${c.sky} 100%); }
+      #sky { position: absolute; inset: 0; background: ${OPEN_SKY}; }
       #stage { position: absolute; left: 0; top: 0; width: ${px(layout.canvas.width)}; height: ${px(layout.canvas.height)};
         transform: scale(${layout.scale}); transform-origin: 0 0; color: ${c.ink}; font-family: Inter, sans-serif; }
       #stage > * { position: absolute; }
       .art { display: block; position: absolute; }
-      [id^="gallery-"] { opacity: 0.32; }
+      [id^="gallery-"] { opacity: ${GALLERIES_OPACITY}; }
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
       #lockup { background: ${c.ink}; border-radius: 26px; }
       ${EDITION_CSS}
