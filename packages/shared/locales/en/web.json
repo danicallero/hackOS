@@ -3616,6 +3616,7 @@
   "onboardingSettingRequired": "Required",
   "onboardingSettingReask": "Ask again on change",
   "onboardingSettingOptOut": "Can opt out",
+  "onboardingSettingMentorWho": "Only people who can offer help",
   "onboardingKindParticipant": "Participants",
   "onboardingKindMentor": "Mentors",
   "onboardingKindSponsor": "Sponsors",

@@ -19,6 +19,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
+  MENTOR_KINDS,
   type OnboardingSettingsResponse,
   readOnboardingSettings,
   type SettingsForm,
@@ -71,10 +72,6 @@ function StepCheck({
       </Label>
     </div>
   );
-}
-
-function WideGap() {
-  return <span aria-hidden="true" className="col-span-4 hidden @[50rem]/settings:block" />;
 }
 
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
@@ -189,7 +186,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
           // Mentoring applies by permission, so its kinds say who may turn it down.
           const optOut = step === "mentor_profile";
           const kinds = optOut ? form.mentorOptOutKinds : item.kinds;
-          const kindChecks = ATTENDANCE_KINDS.map((kind) => (
+          const kindChecks = (optOut ? MENTOR_KINDS : ATTENDANCE_KINDS).map((kind) => (
             <StepCheck
               key={kind}
               id={`${id}-${kind}`}
@@ -216,7 +213,13 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                   />
                   <Label htmlFor={`${id}-enabled`}>{title}</Label>
                 </div>
-                {optOut ? <WideGap /> : kindChecks}
+                {optOut ? (
+                  <span className="col-span-full text-pretty type-meta @[50rem]/settings:col-span-4">
+                    {t("onboardingSettingMentorWho")}
+                  </span>
+                ) : (
+                  kindChecks
+                )}
                 <StepCheck
                   id={`${id}-required`}
                   label={t("onboardingSettingRequired")}
@@ -239,7 +242,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                 >
                   <span
                     aria-hidden="true"
-                    className="col-span-full type-meta @[50rem]/settings:col-span-1 @[50rem]/settings:pl-6"
+                    className="col-span-full type-meta @[50rem]/settings:col-span-2 @[50rem]/settings:pl-6"
                   >
                     {t("onboardingSettingOptOut")}
                   </span>

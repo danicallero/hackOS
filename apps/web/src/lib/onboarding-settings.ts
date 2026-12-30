@@ -30,6 +30,9 @@ export interface SettingsForm {
   mentorOptOutKinds: AttendanceKind[];
 }
 
+/** H61: a plain participant is never asked, so the choice is only about these. */
+export const MENTOR_KINDS = ATTENDANCE_KINDS.filter((kind) => kind !== "participant");
+
 /** Mirrors the shared resolver's defaults. */
 function defaults(step: OnboardingStep): StepForm {
   return {
@@ -68,7 +71,13 @@ export function toConfig(form: SettingsForm, previous: OnboardingConfig = {}): O
       if (hasI18nText(form.welcomeMessage)) entry.message = trimmedI18n(form.welcomeMessage);
     }
     if (step === "profile" && previous.profile?.fields) entry.fields = previous.profile.fields;
-    if (step === "mentor_profile") entry.optOutKinds = [...form.mentorOptOutKinds];
+    if (step === "mentor_profile") {
+      // A participant who also helps may always say no: the screen offers no way to stop them.
+      entry.optOutKinds = [
+        "participant",
+        ...MENTOR_KINDS.filter((kind) => form.mentorOptOutKinds.includes(kind)),
+      ];
+    }
     config[step] = entry;
   }
   return config as OnboardingConfig;
