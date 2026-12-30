@@ -254,9 +254,16 @@ const reaches = ({ start, length }: Span, side: number) => ({
   end: start + length >= side,
 });
 
+/** Somebody who lines a layer up by hand can miss the margin by a few pixels. */
+const MARGIN_REACH = 4;
+const onMargins = (span: Span, safe: Span) => ({
+  start: Math.abs(span.start - safe.start) <= MARGIN_REACH,
+  end: Math.abs(span.start + span.length - safe.start - safe.length) <= MARGIN_REACH,
+});
+
 /**
- * What touches an edge keeps touching it, and what goes from edge to edge still does. The rest
- * keeps its place in the safe zone, so two things that were apart stay apart: both axes grow at
+ * What touches an edge or a margin keeps touching it, and what goes from one to the other still
+ * does, except a drawing between margins, which has proportions of its own. The rest keeps its place in the safe zone, so two things that were apart stay apart: both axes grow at
  * least as much as `scale`.
  */
 function movedSpan(
@@ -264,7 +271,7 @@ function movedSpan(
   from: CampaignFormat,
   to: CampaignFormat,
   axis: Axis,
-  scale: number,
+  { scale, stretches }: { scale: number; stretches: boolean },
 ) {
   const [fromSide, toSide] = [sideOf(from, axis), sideOf(to, axis)];
   const edges = reaches(span, fromSide);
@@ -276,6 +283,11 @@ function movedSpan(
   }
   if (edges.end) return { start: end - length, length };
   const [safeFrom, safeTo] = [safeSpan(from, axis), safeSpan(to, axis)];
+  const margins = onMargins(span, safeFrom);
+  if (margins.start && margins.end && stretches) return safeTo;
+  if (margins.start !== margins.end) {
+    return { start: margins.start ? safeTo.start : safeTo.start + safeTo.length - length, length };
+  }
   const place = (span.start + span.length / 2 - safeFrom.start) / safeFrom.length;
   return { start: safeTo.start + place * safeTo.length - length / 2, length };
 }
@@ -338,9 +350,11 @@ export function designPlacements(
       const span = spanOf(layer.box, axis);
       const held = holder && spanOf(holder.box, axis);
       const edges = held && reaches(held, sideOf(from, axis));
+      const margins = held && onMargins(held, safeSpan(from, axis));
+      const fills = (edges?.start && edges.end) || (margins?.start && margins.end);
       const base = holder && automatic.get(holder.id)?.[axis];
-      if (!held || !base || (edges?.start && edges.end)) {
-        return movedSpan(span, from, to, axis, scale);
+      if (!held || !base || fills) {
+        return movedSpan(span, from, to, axis, { scale, stretches: layer.kind !== "brand" });
       }
       return {
         start: base.start + (span.start - held.start) * scale,

@@ -14,10 +14,10 @@ import type { PieceWork } from "@/lib/campaign-pieces";
 import {
   addLayer,
   changeArt,
+  changeBackground,
   type DesignWork,
   duplicateLayer,
   orderLayers,
-  patchDesign,
   patchLayer,
   placeLayer,
   removeLayer,
@@ -32,6 +32,8 @@ export function useDesignEditor(draft: PieceDraft) {
   const { design, content } = draft;
   const [chosenFormat, setFormat] = useState<CampaignFormatId | null>(null);
   const [selectedId, select] = useState<string | null>(null);
+  /** Where the keyboard goes on after a layer appears, or after the one that had it goes away. */
+  const [next, setNext] = useState<{ id: string | null } | null>(null);
   const format = chosenFormat ?? design?.format ?? "square";
   const placements = useMemo(
     () => (design ? designPlacements(design, format) : NOWHERE),
@@ -49,6 +51,7 @@ export function useDesignEditor(draft: PieceDraft) {
   function made({ work, id }: { work: DesignWork; id: string }) {
     draft.change(() => work);
     select(id);
+    setNext({ id });
   }
   const now = { content, design };
   return {
@@ -59,6 +62,7 @@ export function useDesignEditor(draft: PieceDraft) {
     /** Null too when an undo has taken it away. */
     selected: design.layers.find(({ id }) => id === selectedId) ?? null,
     select,
+    next,
     undo: draft.undo,
     redo: draft.redo,
     add: (kind: DesignLayerKind, art?: string) => made(addLayer(now, kind, art)),
@@ -66,9 +70,10 @@ export function useDesignEditor(draft: PieceDraft) {
     remove(id: string) {
       change((work) => removeLayer(work, id));
       select(null);
+      setNext({ id: null });
     },
-    setBackground: (background: CampaignDesign["background"]) =>
-      change((work) => patchDesign(work, { background })),
+    setBackground: (background: CampaignDesign["background"], slots: readonly string[]) =>
+      change((work) => changeBackground(work, background, slots)),
     patch: (id: string, patch: Parameters<typeof patchLayer>[2]) =>
       change((work) => patchLayer(work, id, patch)),
     setArt: (layer: DesignLayerOf<"brand">, art: string) =>

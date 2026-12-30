@@ -3,7 +3,7 @@
 import { BRAND_GROUPS, type BrandGroup, brandSlot } from "@hackos/shared/brand";
 import { DESIGN_ART, flatArtName } from "@hackos/shared/campaign-design";
 import { EMILIA_BOX, EMILIA_DRAWINGS } from "@hackos/shared/mascot-art";
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -47,26 +47,35 @@ const FlatDrawing = memo(function FlatDrawing({ name }: { name: string }) {
 export function DrawingPicker({
   chosen,
   onChoose,
+  goesOn = false,
   children,
 }: {
   chosen?: string;
   onChoose: (art: string) => void;
+  /** Choosing one takes the person somewhere else, and not back to the button. */
+  goesOn?: boolean;
   /** The button that opens it. */
   children: React.ReactNode;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  const leaves = useRef(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         aria-label={t("campaignDesignDrawings")}
         align="start"
+        onCloseAutoFocus={(event) => {
+          if (leaves.current) event.preventDefault();
+          leaves.current = false;
+        }}
         className="max-h-(--radix-popover-content-available-height) w-96 overflow-y-auto overscroll-contain"
       >
         <Drawings
           chosen={chosen}
           onChoose={(art) => {
+            leaves.current = goesOn;
             onChoose(art);
             setOpen(false);
           }}

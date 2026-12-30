@@ -21,9 +21,9 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { artRatio } from "@/lib/design-edit";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
@@ -103,7 +103,9 @@ export function DesignProperties(props: Props) {
         options={DESIGN_BACKGROUNDS}
         colors={colors}
         disabled={false}
-        onChange={editor.setBackground}
+        onChange={(background) =>
+          editor.setBackground(background, data?.files.map(({ slot }) => slot) ?? [])
+        }
       />
     </PageSection>
   );
@@ -397,14 +399,14 @@ function BrandContent({ editor, layer, colors, disabled }: ContentProps<"brand">
             disabled={disabled}
             onChange={(tone) => editor.patch(layer.id, { tone })}
           />
-          <div className="flex min-h-control items-center justify-between gap-3">
-            <Label htmlFor={id}>{t("campaignDesignOutline")}</Label>
-            <Switch
+          <div className="flex min-h-control items-center gap-2">
+            <Checkbox
               id={id}
               checked={layer.outline}
               disabled={disabled}
-              onCheckedChange={(outline) => editor.patch(layer.id, { outline })}
+              onCheckedChange={(outline) => editor.patch(layer.id, { outline: outline === true })}
             />
+            <Label htmlFor={id}>{t("campaignDesignOutline")}</Label>
           </div>
         </>
       )}

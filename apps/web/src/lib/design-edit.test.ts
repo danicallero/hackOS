@@ -4,6 +4,7 @@ import {
   addLayer,
   artRatio,
   changeArt,
+  changeBackground,
   type DesignWork,
   duplicateLayer,
   orderLayers,
@@ -96,6 +97,22 @@ describe("editing a design (H55, #1420)", () => {
     expect(width / height).toBeCloseTo(artRatio("characters.emilia") as number, 2);
     expect(height).toBe(brand.box.height);
     expect(artRatio("illustrations.gallery1")).toBeNull();
+  });
+
+  it("turns what is right on the background with it, and nothing else", () => {
+    const { work: withCard } = addLayer(work, "shape");
+    const onCard = addLayer(withCard, "text").work;
+    const box2 = layer(onCard, "shape1")?.box ?? box;
+    const now = placeLayer(onCard, "instagram-post", "text2", { box: box2 });
+    const night = changeBackground(now, "night", ["logos.horizontal-cream"]);
+    expect(layer(night, "text1")).toMatchObject({ color: "light" });
+    expect(layer(night, "text2")).toMatchObject({ color: "dark" });
+    expect(layer(night, "brand1")).toMatchObject({ tone: "dark", art: "flat.hello" });
+    expect(layer(night, "brand2")).toMatchObject({ art: "logos.horizontal-cream" });
+    const back = changeBackground(night, "sky", ["logos.horizontal-navy"]);
+    expect(back.design).toEqual(now.design);
+    const without = changeBackground(now, "night", []);
+    expect(layer(without, "brand2")).toMatchObject({ art: "logos.horizontal-navy" });
   });
 
   it("does not take another order of the names for a change", () => {

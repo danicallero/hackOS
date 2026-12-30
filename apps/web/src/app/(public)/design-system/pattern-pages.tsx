@@ -6,6 +6,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { DESIGN_SYSTEM_ENTRIES } from "@/lib/design-system-registry";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { AuthSpecimen } from "./auth-specimen";
+import { CanvasSpecimen } from "./canvas-specimen";
 import { entryName } from "./doc-kit";
 import { InboxSpecimen, IndexSpecimen } from "./list-specimens";
 import { ConsoleSpecimen, DashboardSpecimen } from "./live-specimens";
@@ -86,6 +87,18 @@ export const PATTERNS: Record<string, Pattern> = {
     purpose: "designSystemUsePlanner",
     Specimen: PlannerSpecimen,
     uses: ["page-header", "time-grid", "segmented-control", "popover", "page-section"],
+  },
+  canvas: {
+    purpose: "designSystemUseCanvas",
+    Specimen: CanvasSpecimen,
+    uses: [
+      "page-header",
+      "record-layout",
+      "icon-button",
+      "popover",
+      "sortable-item",
+      "contextual-save-bar",
+    ],
   },
   auth: {
     purpose: "designSystemUseAuth",

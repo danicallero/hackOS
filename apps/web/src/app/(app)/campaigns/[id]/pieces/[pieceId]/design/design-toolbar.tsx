@@ -49,14 +49,14 @@ export function DesignToolbar({ editor, editable }: { editor: DesignEditor; edit
     </Button>
   );
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       {editable && (
         // biome-ignore lint/a11y/useSemanticElements: buttons that add, not fields to fill.
         <div role="group" aria-label={t("campaignDesignAdd")}>
           <ActionGroup>
             {add("text")}
             {add("image")}
-            <DrawingPicker onChoose={(art) => editor.add("brand", art)}>
+            <DrawingPicker goesOn onChoose={(art) => editor.add("brand", art)}>
               <Button type="button" variant="outline" disabled={isFull}>
                 {face("brand")}
               </Button>
@@ -69,6 +69,7 @@ export function DesignToolbar({ editor, editable }: { editor: DesignEditor; edit
         {editable && (
           <>
             <IconButton
+              size="icon-xs"
               variant="ghost"
               label={t("undo")}
               disabled={!editor.undo}
@@ -77,6 +78,7 @@ export function DesignToolbar({ editor, editable }: { editor: DesignEditor; edit
               <ArrowUUpLeftIcon aria-hidden="true" />
             </IconButton>
             <IconButton
+              size="icon-xs"
               variant="ghost"
               label={t("campaignDesignRedo")}
               disabled={!editor.redo}

@@ -210,6 +210,34 @@ describe("the places of its layers", () => {
   });
 });
 
+describe("a layer on a margin (H55, #1420)", () => {
+  const between = design([
+    text("text1", box(80, 80, 920, 200)),
+    brand("brand1", "logos.horizontal-navy", { box: box(82, 900, 300, 100) }),
+    brand("brand2", "flat.hello", { box: box(80, 300, 920, 500) }),
+  ]);
+
+  it("stays on it in every format, and a text between both still fills them", () => {
+    for (const id of others) {
+      const { width, height, safe } = CAMPAIGN_FORMATS[id];
+      const placed = designPlacements(between, id);
+      const headline = placed.get("text1")?.box as DesignBox;
+      expect(headline.left).toBe(safe.left);
+      expect(headline.top).toBe(safe.top);
+      expect(headline.left + headline.width).toBe(width - safe.right);
+      const logo = placed.get("brand1")?.box as DesignBox;
+      expect(logo.left).toBe(safe.left);
+      expect(logo.top + logo.height).toBe(height - safe.bottom);
+    }
+  });
+
+  it("is in the middle when it is a drawing between both, which does not stretch", () => {
+    const drawing = designPlacements(between, "screen").get("brand2")?.box as DesignBox;
+    expect(drawing.left + drawing.width / 2).toBeCloseTo(960, 0);
+    expect(drawing.width / drawing.height).toBeCloseTo(920 / 500, 1);
+  });
+});
+
 describe("what a piece somebody lays out starts with (H55, #1420)", () => {
   it("is a flat ground, a headline, one drawing and the logo the edition has", () => {
     const { layers, ...rest } = starterDesign(["logos.horizontal-navy"]);

@@ -5,6 +5,7 @@ import type { DesignBackground } from "@hackos/shared/campaign-design";
 import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioSwatch } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -12,9 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { HoverHint } from "@/components/ui/tooltip";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { BACKGROUND_NAMES } from "./layer-copy";
 
 /** Enter, an arrow or leaving it changes the piece; what is not a number goes back. */
@@ -128,7 +127,6 @@ function groundOf(color: DesignBackground, colors: BrandColors): string {
   }
 }
 
-/** Native radios give the arrow keys and what is announced. */
 export function ColorField<Color extends DesignBackground>({
   label,
   hidesLabel = false,
@@ -149,33 +147,25 @@ export function ColorField<Color extends DesignBackground>({
   onChange: (value: Color) => void;
 }) {
   const { t } = useLocale();
-  const name = useId();
   return (
-    <fieldset disabled={disabled} className="min-w-0 disabled:opacity-50">
-      <legend className={cn("mb-2 type-label", hidesLabel && "sr-only")}>{label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => {
-          const colorName = t(BACKGROUND_NAMES[option]);
-          return (
-            <HoverHint key={option} text={colorName}>
-              <label
-                aria-label={colorName}
-                className="grid size-control cursor-pointer place-items-center rounded-full border border-input has-[:checked]:ring-2 has-[:checked]:ring-primary has-[:checked]:ring-offset-2 has-[:checked]:ring-offset-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ring"
-                style={{ background: groundOf(option, colors) }}
-              >
-                <input
-                  type="radio"
-                  name={name}
-                  aria-label={colorName}
-                  checked={option === value}
-                  onChange={() => onChange(option)}
-                  className="sr-only"
-                />
-              </label>
-            </HoverHint>
-          );
-        })}
-      </div>
-    </fieldset>
+    <RadioGroup
+      label={label}
+      showLabel={!hidesLabel}
+      labelClassName="type-label"
+      layout="inline"
+      className="gap-2"
+      value={value}
+      disabled={disabled}
+      onValueChange={onChange}
+    >
+      {options.map((option) => (
+        <RadioSwatch
+          key={option}
+          value={option}
+          label={t(BACKGROUND_NAMES[option])}
+          background={groundOf(option, colors)}
+        />
+      ))}
+    </RadioGroup>
   );
 }

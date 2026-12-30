@@ -24,8 +24,8 @@ import type { ShownPiece } from "../use-piece-preview";
 import { layerName } from "./layer-copy";
 import { canMove, type DesignEditor } from "./use-design-editor";
 
-/** A tall piece leaves its languages and its save bar in sight. */
-const MAX_HEIGHT = 600;
+/** On a phone the texts follow, as in the preview of any other piece. */
+const NARROW_MAX_HEIGHT = 440;
 /** On the screen, so lining up feels the same whatever the size of the piece. */
 const SNAP_PX = 6;
 /** Less than this is a press and not a drag. */
@@ -57,6 +57,7 @@ export function DesignCanvas({
   variant,
   piece,
   title,
+  isWide,
   editable,
   onWrite,
 }: {
@@ -64,6 +65,7 @@ export function DesignCanvas({
   variant: CampaignPieceVariant;
   piece: ShownPiece | null;
   title: string;
+  isWide: boolean;
   editable: boolean;
   /** Takes the person to the words of a text. */
   onWrite: () => void;
@@ -72,7 +74,11 @@ export function DesignCanvas({
   const { design, format, placements, selected } = editor;
   const { width, height } = CAMPAIGN_FORMATS[format];
   const area = useElementSize<HTMLDivElement>();
-  const scale = Math.min(area.width / width, MAX_HEIGHT / height, 1);
+  const scale = Math.min(
+    area.width / width,
+    (isWide ? area.height : NARROW_MAX_HEIGHT) / height,
+    1,
+  );
   const { frames, shown, onSettled } = useSettledPiece(piece);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragging = useRef<AbortController | null>(null);
@@ -84,8 +90,8 @@ export function DesignCanvas({
   );
   const adjust = useCallback(
     (page: Document) => {
-      for (const element of page.querySelectorAll<HTMLElement>("[data-layer]")) {
-        const index = design.layers.findIndex(({ id }) => id === element.dataset.layer);
+      for (const element of page.querySelectorAll<HTMLElement>("[data-design-layer]")) {
+        const index = design.layers.findIndex(({ id }) => id === element.dataset.designLayer);
         const layer = design.layers[index];
         const box = layer && boxOf(layer.id);
         element.style.display = box && !layer.hidden ? "" : "none";
@@ -119,6 +125,9 @@ export function DesignCanvas({
       dragging.current = null;
       setDrag(null);
       if (keeps && last) editor.place(layer.id, { box: last.box });
+      // A handle takes the focus away, and the arrow keys have to go on moving the layer.
+      const own = `[data-canvas-layer="${layer.id}"]`;
+      area.ref.current?.querySelector<HTMLElement>(own)?.focus({ preventScroll: true });
     };
     const { signal } = controller;
     window.addEventListener(
@@ -181,14 +190,25 @@ export function DesignCanvas({
   const selectedBox = selected && !selected.hidden ? boxOf(selected.id) : undefined;
   return (
     <div
-      className={cn(surfaceVariants({ padding: "none" }), "overflow-hidden bg-muted p-6")}
-      onPointerDown={(event) => event.target === event.currentTarget && editor.select(null)}
+      data-design-canvas=""
+      tabIndex={-1}
+      className={cn(
+        surfaceVariants({ padding: "none" }),
+        "overflow-hidden bg-muted p-6 outline-none max-sm:p-3",
+      )}
+      onPointerDown={(event) => {
+        const isLayer = (event.target as Element).closest("[data-canvas-layer], [data-handle]");
+        if (!isLayer) editor.select(null);
+      }}
     >
-      <div ref={area.ref}>
+      <div
+        ref={area.ref}
+        // One size for every format, with the languages above and the save bar below in sight.
+        className={cn("grid items-center", isWide && "h-[clamp(20rem,calc(100dvh-24rem),45rem)]")}
+      >
         <div
           className="relative mx-auto select-none"
           style={{ width: Math.round(width * scale), height: Math.round(height * scale) }}
-          onPointerDown={(event) => event.target === event.currentTarget && editor.select(null)}
         >
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-control bg-background">
             <PieceFrames
@@ -222,7 +242,7 @@ export function DesignCanvas({
                   onKeyDown={(event) => onKeyDown(event, layer)}
                   style={styleOf(box)}
                   className={cn(
-                    "absolute grid cursor-move place-items-center overflow-hidden hover:outline-1 hover:outline-primary",
+                    "absolute grid cursor-move place-items-center overflow-hidden hover:outline-1 hover:outline-primary hover:ring-2 hover:ring-background",
                     isSelected && "touch-none",
                     blank &&
                       "border border-dashed border-foreground/50 bg-background/60 text-foreground",
@@ -238,7 +258,7 @@ export function DesignCanvas({
           {editable && selected && selectedBox && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute z-raised outline-2 outline-primary"
+              className="pointer-events-none absolute z-raised outline-2 outline-primary ring-3 ring-background"
               style={styleOf(selectedBox)}
             >
               {canMove(selected) &&
@@ -263,7 +283,7 @@ function GuideLine({ guide: { axis, at }, scale }: { guide: Guide; scale: number
       aria-hidden="true"
       data-guide={axis}
       className={cn(
-        "pointer-events-none absolute z-raised bg-destructive",
+        "pointer-events-none absolute z-raised bg-destructive ring-1 ring-background",
         axis === "x" ? "inset-y-0 w-px" : "inset-x-0 h-px",
       )}
       style={axis === "x" ? { left: at * scale } : { top: at * scale }}

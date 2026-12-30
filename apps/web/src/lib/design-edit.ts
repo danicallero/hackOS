@@ -1,7 +1,9 @@
 import { brandSlot } from "@hackos/shared/brand";
 import {
   type CampaignDesign,
+  type DesignBackground,
   type DesignBox,
+  type DesignColor,
   type DesignLayer,
   type DesignLayerKind,
   type DesignLayerOf,
@@ -67,11 +69,18 @@ function middleBox(format: CampaignFormatId, wide: number, tall: number): Design
 
 const LOOK = { opacity: 100, lock: "none", hidden: false } as const;
 
+const isDarkGround = (background: DesignBackground) =>
+  background === "night" || background === "dark" || background === "accent";
+const toneOf = (background: DesignBackground): DesignColor => {
+  if (background === "openSky") return "sky";
+  return background === "night" ? "dark" : background;
+};
+
 /** `art` only for a drawing. */
 function newLayer(design: CampaignDesign, kind: DesignLayerKind, art = "flat.hello"): DesignLayer {
   const id = nextLayerId(design, kind);
   const { format, background } = design;
-  const isDark = background === "night" || background === "dark" || background === "accent";
+  const isDark = isDarkGround(background);
   switch (kind) {
     case "text":
       return {
@@ -86,7 +95,7 @@ function newLayer(design: CampaignDesign, kind: DesignLayerKind, art = "flat.hel
       const ratio = artRatio(art);
       return {
         ...{ ...LOOK, kind, id, art, outline: false, box: ratio ? fittedBox(room, ratio) : room },
-        tone: background === "openSky" ? "sky" : background === "night" ? "dark" : background,
+        tone: toneOf(background),
       };
     }
     case "shape":
@@ -107,6 +116,46 @@ export const patchDesign = (work: DesignWork, patch: Partial<CampaignDesign>): D
   ...work,
   design: { ...work.design, ...patch },
 });
+
+const covers = (outer: DesignBox, inner: DesignBox) =>
+  outer.left <= inner.left &&
+  outer.top <= inner.top &&
+  outer.left + outer.width >= inner.left + inner.width &&
+  outer.top + outer.height >= inner.top + inner.height;
+
+/**
+ * What is right on the background follows it: a text or a logo that was read on a light one would
+ * vanish on a dark one. `slots` are the drawings of the edition, which can lack the other logo.
+ */
+export function changeBackground(
+  work: DesignWork,
+  background: DesignBackground,
+  slots: readonly string[],
+): DesignWork {
+  const { layers, background: before } = work.design;
+  const [from, to] = isDarkGround(background)
+    ? (["dark", "light"] as const)
+    : (["light", "dark"] as const);
+  const turns = isDarkGround(background) !== isDarkGround(before);
+  const [logoFrom, logoTo] = from === "dark" ? ["-navy", "-cream"] : ["-cream", "-navy"];
+  const followed = layers.map((layer, index): DesignLayer => {
+    const hasGround = layers
+      .slice(0, index)
+      .some(({ kind, box }) => (kind === "shape" || kind === "image") && covers(box, layer.box));
+    if (layer.lock === "all" || hasGround) return layer;
+    if (layer.kind === "text") {
+      return turns && layer.color === from ? { ...layer, color: to } : layer;
+    }
+    if (layer.kind !== "brand") return layer;
+    const art = layer.art.replace(new RegExp(`^(logos\\..*)${logoFrom}$`), `$1${logoTo}`);
+    return {
+      ...layer,
+      tone: layer.tone === toneOf(before) ? toneOf(background) : layer.tone,
+      art: turns && slots.includes(art) ? art : layer.art,
+    };
+  });
+  return patchDesign(work, { background, layers: followed });
+}
 
 /** What can change in a layer without moving it. */
 export type LayerPatch = Partial<

@@ -49,6 +49,26 @@ function useUndoKeys({ undo, redo }: DesignEditor, enabled: boolean) {
   }, [enabled]);
 }
 
+/** To the words of a new text, to any other new layer, and to the canvas once one is gone. */
+function useNextFocus({ next, design }: DesignEditor, language: Language, content: PieceDraft) {
+  const latest = useRef({ design, language, content: content.content });
+  latest.current = { design, language, content: content.content };
+  useEffect(() => {
+    if (!next) return;
+    const { id } = next;
+    if (id === null) {
+      document.querySelector<HTMLElement>("[data-design-canvas]")?.focus();
+      return;
+    }
+    const { language: lang, content: texts, design: now } = latest.current;
+    const isText = now.layers.some((layer) => layer.id === id && layer.kind === "text");
+    const field = pieceInputId({ language: lang, part: "field", name: id });
+    const layer = document.querySelector<HTMLElement>(`[data-canvas-layer="${id}"]`);
+    if (isText && !texts[lang]?.fields[id]) document.getElementById(field)?.focus();
+    else layer?.focus();
+  }, [next]);
+}
+
 /** #1420, H55: a piece laid out by hand, one language at a time over the same design. */
 export function DesignForm({
   onLanguageChange,
@@ -56,6 +76,7 @@ export function DesignForm({
 }: Props & { onLanguageChange: (language: Language) => void }) {
   const { language, draft, readOnly, editor, isWide } = props;
   useUndoKeys(editor, !readOnly && isWide);
+  useNextFocus(editor, language, draft);
   const variant = draft.content[language];
   return (
     <PieceLanguages draft={draft} language={language} onLanguageChange={onLanguageChange}>
@@ -99,6 +120,7 @@ function DesignWorkspace({
         variant={variant}
         piece={preview.piece}
         title={t("campaignPiecePreviewOf", { language: languageName(language) })}
+        isWide={isWide}
         editable={editable}
         onWrite={() => {
           const { selected } = editor;

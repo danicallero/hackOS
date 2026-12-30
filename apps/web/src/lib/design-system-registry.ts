@@ -185,6 +185,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   pattern("dashboard", "designSystemViewDashboard"),
   pattern("console", "designSystemViewConsole"),
   pattern("planner", "designSystemViewPlanner"),
+  pattern("canvas", "designSystemViewCanvas", "editor drag resize snap layers design"),
   pattern("auth", "designSystemViewAuth"),
   pattern("messages", "designSystemViewMessages", "notification error warning banner feedback"),
 ];

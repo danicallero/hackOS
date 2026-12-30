@@ -56,7 +56,7 @@ function compose(
   return { html, brand };
 }
 const layerOf = (html: string, id: string) =>
-  new RegExp(`<div class="layer" data-layer="${id}" style="([^"]*)"`).exec(html)?.[1];
+  new RegExp(`<div class="layer" data-design-layer="${id}" style="([^"]*)"`).exec(html)?.[1];
 const sizeOf = (html: string) => Number(/data-size="(\d+)"/.exec(html)?.[1]);
 
 // #1420, H55
@@ -174,5 +174,13 @@ describe("a request with a design", () => {
     await expect(
       piece({ template: "design", design: design([words]), fields: { text2: "Ola" } }),
     ).rejects.toThrow('Template "design" has no field text2');
+  });
+});
+
+describe("what HyperFrames refuses to make a video of (#1420)", () => {
+  it("is in no layer: its own old attributes name a layer too", () => {
+    const { html } = compose(design([words, drawing("flat.hello")]), { text1: "Ola" });
+    expect(html).toContain("data-design-layer=");
+    expect(html).not.toMatch(/\sdata-(?:layer|end)=/);
   });
 });

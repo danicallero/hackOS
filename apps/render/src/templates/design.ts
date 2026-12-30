@@ -29,7 +29,7 @@ const GESTURE_AT = 1.6;
 
 /**
  * #1420, H55: draws what somebody laid out in the editor. The editor shows this same page and moves
- * its `data-layer` elements, so what is dragged there is what comes out here.
+ * its `data-design-layer` elements, so what is dragged there is what comes out here.
  */
 export const designTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.design,
@@ -197,7 +197,7 @@ function composeDesign(input: TemplateInput): string {
     const flat = layer.kind === "brand" && flatArtName(layer.art);
     if (flat) gestures.push({ id: layer.id, name: flat, start: GESTURE_AT });
     const content = contentOf(input, layer, { ...placement, box });
-    return `<div class="layer" data-layer="${layer.id}" style="${at(box)};z-index:${index};opacity:${layer.opacity / 100}"><div class="motion" style="${entrance(box, input, index)}">${content}</div></div>`;
+    return `<div class="layer" data-design-layer="${layer.id}" style="${at(box)};z-index:${index};opacity:${layer.opacity / 100}"><div class="motion" style="${entrance(box, input, index)}">${content}</div></div>`;
   });
   return sceneDocument(input, canvasAt(format, 1), {
     seconds: DURATION,
