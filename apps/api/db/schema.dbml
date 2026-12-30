@@ -687,8 +687,10 @@ Table campaigns {
   created_by integer
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
+  is_template boolean [not null, default: `false`]
   name text [not null]
   objective text
+  starter text
   status text [not null, default: `'active'::text`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }

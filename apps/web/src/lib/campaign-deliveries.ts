@@ -86,8 +86,9 @@ export const deliveriesApi = {
       name: string;
       items?: NonNullable<PostChanges["items"]>;
       startFrom?: CampaignEmailStart;
+      copyFrom?: { campaignId: number; deliveryId: number };
     },
-  ) => api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), { items: [], ...delivery }),
+  ) => api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), delivery),
   rename: (delivery: DeliveryId, basedOn: number, name: string) =>
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, name }),
   save: (delivery: DeliveryId, basedOn: number, changes: EmailChanges | PostChanges) =>

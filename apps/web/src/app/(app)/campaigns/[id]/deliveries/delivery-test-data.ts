@@ -22,6 +22,7 @@ export const campaign = (status: Campaign["status"] = "active"): Campaign => ({
   id: 7,
   name: "Launch",
   objective: null,
+  isTemplate: false,
   status,
   createdAt: at,
   updatedAt: at,

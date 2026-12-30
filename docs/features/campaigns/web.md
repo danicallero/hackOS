@@ -3,15 +3,17 @@
 What the screens in `apps/web/src/app/(app)/campaigns/` do. The model, the API and the permissions are in
 [Campaigns](../campaigns.md).
 
-Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has three views:
+Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has four views:
 
 - **Calendar** (the first one): the emails and posts of every campaign, each on the day it goes out or
   went out, on the event's clock, and beside it what has no date yet. It opens on the month this week
   ends in, so the last days of a month already show what comes next. A failure keeps its day until
   somebody changes it. A phone reads the same days as a list. It comes from
   `GET /api/campaigns/deliveries`, page after page, so a day never hides anything.
-- **Active campaigns** (`?view=active`) and **Archived** (`?view=archived`), 50 a page, newest first, with
-  what each one has and when it goes out next.
+- **Active campaigns** (`?view=active`), 50 a page, newest first, with what each one has and when it
+  goes out next.
+- **Templates** (`?view=templates`), and below them the ready-made ones the edition has not added yet.
+- **Archived** (`?view=archived`): campaigns and templates together.
 
 `/campaigns/:id` is the campaign's page: Emails and posts, Pieces (`?view=pieces`) and Files
 (`?view=files`), which is the campaign's library. The first two have the name, the objective and the dates
@@ -19,7 +21,10 @@ in the side panel.
 
 **Create** (`create-menu.tsx`) is the only way to make anything, with the same menu and the same dialog
 in the section and in a campaign. Outside a campaign the dialog also asks for one, or for the name of a
-new one. If the new campaign is made and what goes in it fails, trying again uses that campaign.
+new one, and an email, a post or a campaign can start from a template. If the new campaign is made and what goes in it fails, trying again uses that campaign.
+
+A template has the same page and editors. Its main action is **Use template**, which copies it to a new
+campaign, and nothing in it offers to approve, schedule or send. A campaign has **Save as template**.
 
 `campaigns:write` adds Create, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
@@ -121,7 +126,7 @@ shows stays.
 - **Also send to people who don't accept promotional email** makes it an email
   [about the event](../campaigns.md#consent-h51). It starts off. With it on, a group of past editions
   in "Include" has to go before saving.
-- **Place reminder**, in Create, makes an email that is already written and has its
+- **Place reminder**, in Start from when creating an email, makes one that is already written and has its
   recipients. Only for `applications:review`.
 - **Past editions** are a second list in the groups by attendee type and by accreditation, only for
   `campaigns:past-editions` and when there is one. Whoever cannot use them sees the ones somebody else

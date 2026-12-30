@@ -23,7 +23,7 @@ or another event's deployment must replace them with its own before going live.
 | Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
 | Store identity: bundle/package `com.hackudc.os`, App Store ID | `apps/mobile/app.json`, `apps/mobile/eas.json` (`ascAppId`), `apps/mobile/lib/env.ts` (override `EXPO_PUBLIC_IOS_APP_STORE_ID`) |
 | Campaign pieces (render lab) | `apps/render/src/brand/hackudc-2027.ts`: points at the repo files above; the official logo pack, characters and illustrations stay outside git: each edition uploads its own (`docs/features/brand.md`) |
-| Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
+| Wallet pass, certificate, New Year campaign and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
 
 Only the artwork in `brand-artwork.ts` is configurable today, where `null` draws generic art. The rest are
 fixed files to replace in place. Steps: [Branding a deployment](docs/design/web.md#branding-a-deployment).

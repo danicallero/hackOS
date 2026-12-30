@@ -7,12 +7,15 @@ import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { campaignAudienceOptions, countCampaignAudience } from "./audience.js";
 import { findAudiencePeople } from "./audience-people.js";
+import { copyCampaign } from "./copies.js";
 import { actorOf, canRead, canSeeSend, canWrite } from "./route-access.js";
 import {
   audiencePeopleQuery,
-  campaignListQuery,
   campaignParams,
+  campaignsQuery,
+  copyCampaignBody,
   createCampaignBody,
+  starterParams,
   updateCampaignBody,
 } from "./schemas.js";
 import {
@@ -23,6 +26,7 @@ import {
   updateCampaign,
 } from "./service.js";
 import { listCampaignChannels } from "./social/channels.js";
+import { addStarter, listStarters } from "./starters.js";
 
 export function registerCampaignRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -32,10 +36,10 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
     {
       ...canRead,
       schema: {
-        querystring: campaignListQuery,
+        querystring: campaignsQuery,
         summary: "List campaigns",
         description:
-          "Campaigns of the viewed edition, newest first: one page (`limit` 1..200, 50 by default, and `offset`) plus `total`. `status` keeps only active or archived ones; without it both are listed. Each one says how many `emails`, `posts` and `pieces` it has, without canceled or archived ones, and `nextOutAt`, when its next scheduled email or post goes out (#1420).",
+          "Campaigns of the viewed edition, newest first: one page (`limit` 1..200, 50 by default, and `offset`) plus `total`. `status` keeps only active or archived ones; without it both are listed. `template` is `false` by default: `true` lists the templates instead, and `all` both. Each one says how many `emails`, `posts` and `pieces` it has, without canceled or archived ones, and `nextOutAt`, when its next scheduled email or post goes out (#1420).",
       },
     },
     async (req) => listCampaigns(actorOf(req), req.query),
@@ -49,11 +53,59 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         body: createCampaignBody,
         summary: "Create a campaign",
         description:
-          "Creates an active campaign in the viewed edition with a name (up to 120 characters, not unique) and an optional objective (up to 2000). A retry with the same `Idempotency-Key` returns the same campaign. Audited (H53, #1420).",
+          "Creates an active campaign in the viewed edition with a name (up to 120 characters, not unique) and an optional objective (up to 2000). With `isTemplate` it is a template: the same content and editors, but approving anything in it answers 409 `campaign_is_template`, so it never goes out. A retry with the same `Idempotency-Key` returns the same campaign. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {
       const campaign = await createCampaign(actorOf(req), req.body);
+      reply.code(201);
+      return campaign;
+    },
+  );
+
+  r.get(
+    "/api/campaigns/starters",
+    {
+      ...canRead,
+      schema: {
+        summary: "List the ready-made templates",
+        description:
+          "The templates hackOS brings, each with the `campaignId` of the template the edition already made from it, archived or not, or null (#1420).",
+      },
+    },
+    async (req) => listStarters(actorOf(req)),
+  );
+
+  r.post(
+    "/api/campaigns/starters/:starter",
+    {
+      ...canWrite,
+      schema: {
+        params: starterParams,
+        summary: "Add a ready-made template to the edition",
+        description:
+          "Creates the edition's own template from a ready-made one, to change it freely, or returns the one it already made. `new_year` has two emails in the three languages with the drawing of Emilia: one for whoever has a place thanks to an application, which asks to release it if they cannot come (H15), and another for everybody else with access. Without `applications:review` the emails are left without an audience (H54). Audited (H53, #1420).",
+      },
+    },
+    async (req) =>
+      addStarter(getRequestAuthorizationContext(req), actorOf(req), req.params.starter),
+  );
+
+  r.post(
+    "/api/campaigns/:id/copy",
+    {
+      ...canWrite,
+      schema: {
+        params: campaignParams,
+        body: copyCampaignBody,
+        summary: "Copy a campaign",
+        description:
+          "Creates a campaign, or a template with `isTemplate`, with all another one has, archived or not: its objective, its uploaded files, the latest version of its pieces, and its emails and posts as drafts, with their audience and channel. Canceled and archived things stay out. Rendered files too, because a copy would not know which version they tell (H60): they are rendered again from the piece. An audience the caller could not choose leaves its email without one (H54). Audited (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      const auth = getRequestAuthorizationContext(req);
+      const campaign = await copyCampaign(auth, actorOf(req), req.params.id, req.body);
       reply.code(201);
       return campaign;
     },

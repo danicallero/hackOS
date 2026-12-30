@@ -8123,5 +8123,18 @@
   "campaignPostCount": "{count} posts",
   "campaignPieceCount_one": "{count} piece",
   "campaignPieceCount": "{count} pieces",
-  "campaignLabel": "Campaign"
+  "campaignLabel": "Campaign",
+  "campaignTemplate": "Template",
+  "campaignTemplates": "Templates",
+  "noCampaignTemplates": "No templates yet",
+  "campaignStarters": "Ready to add",
+  "campaignStarterAdd": "Add",
+  "campaignStarter_new_year": "Happy New Year",
+  "campaignStartFrom": "Start from",
+  "campaignStartBlank": "Blank",
+  "campaignSaveAsTemplate": "Save as template",
+  "campaignUseTemplate": "Use template",
+  "createCampaignTemplate": "Create template",
+  "campaignTemplateCreated": "Template created",
+  "couldNotLoadCampaignTemplates": "Couldn't load the templates"
 }

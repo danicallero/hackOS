@@ -36,7 +36,7 @@ import type {
   UpdateDeliveryInput,
 } from "./schemas.js";
 import { readSendStatuses } from "./send-state.js";
-import { getCampaign, lockActiveCampaign } from "./service.js";
+import { assertNotTemplate, findCampaign, getCampaign, lockActiveCampaign } from "./service.js";
 import { type ChannelsNow, channelsNow } from "./social/channels.js";
 
 interface DeliveryRow extends AuthorRow {
@@ -185,7 +185,7 @@ export async function getDelivery(
   return findDelivery(pool, params, await channelsFor(params));
 }
 
-const itemsOf = ({ items }: CampaignDeliveryDetail): DeliveryItemInput[] =>
+export const itemsOf = ({ items }: CampaignDeliveryDetail): DeliveryItemInput[] =>
   items.map(({ asset: { id: assetId }, altText }) =>
     altText ? { assetId, altText } : { assetId },
   );
@@ -214,28 +214,45 @@ export async function createDelivery(
 ): Promise<CampaignDeliveryDetail> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
-    const { rows } = await client.query<{ id: number }>(
-      `INSERT INTO campaign_deliveries (campaign_id, kind, name, created_by)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [campaignId, kind, name, actorId],
-    );
-    const { id: deliveryId } = rows[0] as { id: number };
+    const deliveryId = await insertDelivery(client, actorId, { campaignId, kind, name });
     await insertItems(client, { id: deliveryId, campaignId, kind }, items);
     if (startFrom) {
       const empty = await findDelivery(client, { id: campaignId, deliveryId }, null);
       await saveEmail(client, deliveryId, emailChanges(empty, await placeReminderEmail(client)));
       await saveAudience(client, auth, empty, PLACE_REMINDER_AUDIENCE);
     }
-    const delivery = await findDelivery(client, { id: campaignId, deliveryId }, null);
-    await audit(client, {
-      actorId,
-      entityType: "campaign_delivery",
-      entityId: deliveryId,
-      action: "created",
-      after: { campaignId, kind, ...auditState(delivery) },
-    });
-    return delivery;
+    return auditCreated(client, actorId, { id: campaignId, deliveryId });
   });
+}
+
+export async function insertDelivery(
+  client: PoolClient,
+  actorId: number,
+  { campaignId, kind, name }: Pick<CampaignDelivery, "campaignId" | "kind" | "name">,
+): Promise<number> {
+  const { rows } = await client.query<{ id: number }>(
+    `INSERT INTO campaign_deliveries (campaign_id, kind, name, created_by)
+     VALUES ($1, $2, $3, $4) RETURNING id`,
+    [campaignId, kind, name, actorId],
+  );
+  return (rows[0] as { id: number }).id;
+}
+
+/** Once it has all it is created with, which the entry records. */
+export async function auditCreated(
+  client: PoolClient,
+  actorId: number,
+  params: DeliveryParams,
+): Promise<CampaignDeliveryDetail> {
+  const delivery = await findDelivery(client, params, null);
+  await audit(client, {
+    actorId,
+    entityType: "campaign_delivery",
+    entityId: params.deliveryId,
+    action: "created",
+    after: { campaignId: params.id, kind: delivery.kind, ...auditState(delivery) },
+  });
+  return delivery;
 }
 
 /** The approval belongs to one exact content, so every change of state or content rewrites it. */
@@ -385,6 +402,7 @@ export async function approveDelivery(
     assertNotCanceled(before);
     assertSeen(before, revision);
     if (before.status === "approved") return null;
+    assertNotTemplate(await findCampaign(client, actorId, params.id));
     const { name, problems } = before;
     const hiddenResults = problems.filter(tellsHiddenResult);
     await assertCanGoOut(

@@ -2,6 +2,7 @@ import {
   AbortMultipartUploadCommand,
   type CompletedPart,
   CompleteMultipartUploadCommand,
+  CopyObjectCommand,
   CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -272,6 +273,19 @@ export async function deleteSubjectUploadObjects(userId: number): Promise<void> 
     await deleteKeys(keys);
     continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (continuationToken);
+}
+
+/** Inside the store, without passing through here. */
+export async function copyObject(from: string, to: string): Promise<void> {
+  const { S3_BUCKET: Bucket } = config;
+  const CopySource = encodeURI(`${Bucket}/${from}`);
+  try {
+    await s3.send(new CopyObjectCommand({ Bucket, Key: to, CopySource }), {
+      abortSignal: AbortSignal.timeout(PUT_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw storageUnavailable(err);
+  }
 }
 
 /** A missing object is not an error in S3. */

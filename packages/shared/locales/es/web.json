@@ -8123,5 +8123,18 @@
   "campaignPostCount": "{count} publicaciones",
   "campaignPieceCount_one": "{count} pieza",
   "campaignPieceCount": "{count} piezas",
-  "campaignLabel": "Campaña"
+  "campaignLabel": "Campaña",
+  "campaignTemplate": "Plantilla",
+  "campaignTemplates": "Plantillas",
+  "noCampaignTemplates": "Todavía no hay plantillas",
+  "campaignStarters": "Listas para añadir",
+  "campaignStarterAdd": "Añadir",
+  "campaignStarter_new_year": "Feliz año nuevo",
+  "campaignStartFrom": "Empezar desde",
+  "campaignStartBlank": "En blanco",
+  "campaignSaveAsTemplate": "Guardar como plantilla",
+  "campaignUseTemplate": "Usar plantilla",
+  "createCampaignTemplate": "Crear plantilla",
+  "campaignTemplateCreated": "Plantilla creada",
+  "couldNotLoadCampaignTemplates": "No se han podido cargar las plantillas"
 }

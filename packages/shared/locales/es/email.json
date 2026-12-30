@@ -168,6 +168,25 @@
         "subject": "Dinos si vienes",
         "body": "Dinos si vienes a estas actividades. El plazo para responder va entre paréntesis.\n\n{{items}}\n\n[Responder]({{url}})"
       }
+    },
+    "newYear": {
+      "name": "Feliz año nuevo",
+      "objective": "Felicitar el año a todas las personas con acceso y pedir a quien no pueda venir que libere su plaza.",
+      "subject": "¡Feliz {{year}} de parte de {{eventName}}!",
+      "inMonth": "en {{month}}",
+      "soon": "muy pronto",
+      "alt": "Emilia, la gaviota de HackUDC, con un gorro de fiesta y una copa de uvas junto al reloj de la Puerta del Sol, entre confeti y fuegos artificiales",
+      "greeting": "¡Feliz año! Esperamos que estés pasando unos días muy buenos con tu gente y que hayas podido descansar un poco.\n\nNosotros estamos preparando {{eventName}} con muchísimas ganas. Por fin nos vemos {{when}}, y nos hace mucha ilusión que vayas a estar.\n\nLa de las uvas es Emilia, nuestra mascota. Ella también tiene muchas ganas de conocerte.\n\nOjalá {{year}} te trate muy bien.",
+      "place": {
+        "name": "Con plaza por solicitud",
+        "preheader": "Nos vemos {{when}}. Si al final no puedes venir, libera tu plaza para alguien de la lista de espera.",
+        "body": "{{image}}\n\n{{greeting}}\n\n## ¿Y si no puedes venir?\n\nEs normal que todavía no lo sepas, no te preocupes. Pero si ya sabes que no vas a poder, libera tu plaza, por favor. Hay bastante gente en lista de espera y a alguien le vas a dar una alegría.\n\nNos dará pena no verte, pero lo entendemos perfectamente. Ojalá puedas venir a la próxima.\n\nEntra en tu solicitud y pulsa **Liberar plaza**. No se puede deshacer, así que hazlo solo si lo tienes claro.\n\n[Ver mi solicitud]({{url}})\n\nSi vas a venir, no tienes que hacer nada.\n\nUn abrazo muy grande, y nos vemos {{when}}.\n\nEl equipo de {{eventName}}"
+      },
+      "access": {
+        "name": "Resto con acceso al evento",
+        "preheader": "Ya queda muy poco para vernos.",
+        "body": "{{image}}\n\n{{greeting}}\n\nUn abrazo muy grande, y nos vemos {{when}}.\n\nEl equipo de {{eventName}}"
+      }
     }
   },
   "push": {

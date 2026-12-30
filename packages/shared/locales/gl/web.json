@@ -8123,5 +8123,18 @@
   "campaignPostCount": "{count} publicacións",
   "campaignPieceCount_one": "{count} peza",
   "campaignPieceCount": "{count} pezas",
-  "campaignLabel": "Campaña"
+  "campaignLabel": "Campaña",
+  "campaignTemplate": "Modelo",
+  "campaignTemplates": "Modelos",
+  "noCampaignTemplates": "Aínda non hai modelos",
+  "campaignStarters": "Listos para engadir",
+  "campaignStarterAdd": "Engadir",
+  "campaignStarter_new_year": "Feliz aninovo",
+  "campaignStartFrom": "Comezar desde",
+  "campaignStartBlank": "En branco",
+  "campaignSaveAsTemplate": "Gardar como modelo",
+  "campaignUseTemplate": "Usar modelo",
+  "createCampaignTemplate": "Crear modelo",
+  "campaignTemplateCreated": "Modelo creado",
+  "couldNotLoadCampaignTemplates": "Non se puideron cargar os modelos"
 }

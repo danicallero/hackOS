@@ -197,6 +197,7 @@
   "apiError_brand_file_proportions": "La imagen tiene que tener las proporciones de {width} × {height}.",
   "apiError_brand_file_too_small": "La imagen es demasiado pequeña. Tiene que medir al menos {width} × {height} px.",
   "apiError_campaign_not_found": "Esta campaña ya no existe.",
+  "apiError_campaign_is_template": "Una plantilla no se envía. Úsala para crear una campaña.",
   "apiError_campaign_archived": "Esta campaña está archivada. Restáurala para hacer cambios.",
   "apiError_social_provider_not_configured": "Los canales de redes sociales no están configurados en este servidor. Falta: {variable}.",
   "apiError_social_provider_refused": "El servicio de redes sociales rechaza la configuración de este servidor. Revisa {variable}.",

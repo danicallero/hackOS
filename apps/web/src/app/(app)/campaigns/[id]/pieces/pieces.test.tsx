@@ -69,7 +69,15 @@ const text = (fields: Record<string, string>, images: Record<string, number> = {
 });
 
 function campaign(status: Campaign["status"] = "active"): Campaign {
-  return { id: 7, name: "Sponsors", objective: null, status, createdAt: at, updatedAt: at };
+  return {
+    id: 7,
+    name: "Sponsors",
+    objective: null,
+    isTemplate: false,
+    status,
+    createdAt: at,
+    updatedAt: at,
+  };
 }
 
 function piece(

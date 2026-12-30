@@ -26,6 +26,7 @@ import {
   CAMPAIGN_PLACEMENTS,
   CAMPAIGN_PUBLICATION_RISKS,
   CAMPAIGN_RENDER_STATUSES,
+  CAMPAIGN_STARTERS,
   CAMPAIGN_STATUSES,
   CAMPAIGN_THREAD_TITLE_MAX_LENGTH,
 } from "@hackos/shared/campaigns";
@@ -65,10 +66,24 @@ export const campaignListQuery = z.object({
 });
 export type CampaignListQuery = z.infer<typeof campaignListQuery>;
 
-export const createCampaignBody = z.object({ name, objective: objective.optional() }).strict();
+const isTrue = z.enum(["true", "false"]).transform((value) => value === "true");
+
+export const campaignsQuery = campaignListQuery.extend({
+  template: z.enum(["true", "false", "all"]).default("false"),
+});
+export type CampaignsQuery = z.infer<typeof campaignsQuery>;
+
+const campaignText = z.object({ name, objective: objective.optional() }).strict();
+
+export const createCampaignBody = campaignText.extend({ isTemplate: z.boolean().default(false) });
 export type CreateCampaignInput = z.infer<typeof createCampaignBody>;
 
-export const updateCampaignBody = createCampaignBody
+export const copyCampaignBody = z.object({ name, isTemplate: z.boolean().default(false) }).strict();
+export type CopyCampaignInput = z.infer<typeof copyCampaignBody>;
+
+export const starterParams = z.object({ starter: z.enum(CAMPAIGN_STARTERS) });
+
+export const updateCampaignBody = campaignText
   .partial()
   .refine((body) => body.name !== undefined || body.objective !== undefined, {
     message: "Nothing to update",
@@ -208,8 +223,6 @@ export type RenderListQuery = z.infer<typeof renderListQuery>;
 export const deliveryParams = campaignParams.extend({ deliveryId: campaignParams.shape.id });
 export type DeliveryParams = z.infer<typeof deliveryParams>;
 
-const isTrue = z.enum(["true", "false"]).transform((value) => value === "true");
-
 export const deliveryListQuery = campaignListQuery.extend({
   status: z.enum(CAMPAIGN_DELIVERY_STATUSES).optional(),
   kind: z.enum(CAMPAIGN_DELIVERY_KINDS).optional(),
@@ -223,6 +236,7 @@ export const outgoingListQuery = deliveryListQuery
     from: z.iso.datetime({ offset: true }).optional(),
     to: z.iso.datetime({ offset: true }).optional(),
     dated: isTrue.default(true),
+    template: isTrue.default(false),
   });
 export type OutgoingListQuery = z.infer<typeof outgoingListQuery>;
 
@@ -250,11 +264,19 @@ export const createDeliveryBody = z
     name,
     items: deliveryItems.optional(),
     startFrom: z.enum(CAMPAIGN_EMAIL_STARTS).optional(),
+    copyFrom: z
+      .object({ campaignId: campaignParams.shape.id, deliveryId: campaignParams.shape.id })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine(({ kind, startFrom }) => !startFrom || kind === "email", {
     message: "Only an email can start from a text",
     path: ["startFrom"],
+  })
+  .refine(({ copyFrom, startFrom, items }) => !copyFrom || !(startFrom || items), {
+    message: "A copy has what the original has",
+    path: ["copyFrom"],
   });
 export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
 

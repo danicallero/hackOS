@@ -183,7 +183,7 @@ describe("deliveries of a campaign (#1420)", () => {
     await choose("menuitem", "campaignDeliveryEmail");
     await act(async () => person.user.type(input("name"), " Welcome {Enter}"));
     expect(posts("/deliveries").map(([, body]) => body)).toEqual([
-      { kind: "email", name: "Welcome", items: [] },
+      { kind: "email", name: "Welcome" },
     ]);
     expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/5");
     hides("unsavedChanges");
@@ -193,13 +193,14 @@ describe("deliveries of a campaign (#1420)", () => {
     can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAPABILITIES.APPLICATIONS_REVIEW);
     await openGuarded(<CampaignPage />);
     await press("create");
-    await choose("menuitem", "newCampaignPlaceReminder");
+    await choose("menuitem", "campaignDeliveryEmail");
+    await choose("combobox", "campaignStartFrom");
+    await choose("option", "newCampaignPlaceReminder");
     await press("create");
     expect(posts("/deliveries").map(([, body]) => body)).toEqual([
       {
         kind: "email",
         name: "campaignPlaceReminderName",
-        items: [],
         startFrom: "place_reminder",
       },
     ]);
@@ -209,8 +210,8 @@ describe("deliveries of a campaign (#1420)", () => {
   it("offers no reminder to someone who cannot see applications", async () => {
     await open(<CampaignPage />);
     await press("create");
-    expect(queryByRole(document.body, "menuitem", { name: "campaignDeliveryEmail" })).toBeTruthy();
-    expect(queryByRole(document.body, "menuitem", { name: "newCampaignPlaceReminder" })).toBeNull();
+    await choose("menuitem", "campaignDeliveryEmail");
+    expect(queryByRole(document.body, "combobox", { name: "campaignStartFrom" })).toBeNull();
   });
 
   it.each([

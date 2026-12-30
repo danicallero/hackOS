@@ -19,11 +19,23 @@ export const CAMPAIGN_OBJECTIVE_MAX_LENGTH = 2000;
 /** What is stored of a text, wider than what any template draws. */
 export const CAMPAIGN_PIECE_TEXT_MAX_LENGTH = 2000;
 
+/** The templates hackOS brings. The edition gets its own copy, to change it as it likes. */
+export const CAMPAIGN_STARTERS = ["new_year"] as const;
+export type CampaignStarter = (typeof CAMPAIGN_STARTERS)[number];
+
+export interface CampaignStarterState {
+  starter: CampaignStarter;
+  /** The template the edition already made from it. */
+  campaignId: number | null;
+}
+
 export interface Campaign {
   id: number;
   name: string;
   objective: string | null;
   status: CampaignStatus;
+  /** It never goes out: using it copies all it has to a new campaign. */
+  isTemplate: boolean;
   createdAt: string;
   updatedAt: string;
 }

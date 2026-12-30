@@ -2,6 +2,7 @@
 
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { CAMPAIGN_NAME_MAX_LENGTH, type Campaign } from "@hackos/shared/campaigns";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -23,27 +24,29 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { deliveriesApi, storeDelivery } from "@/lib/campaign-deliveries";
+import { outgoingApi, templateItemsKey } from "@/lib/campaign-outgoing";
 import { piecesApi, storePiece } from "@/lib/campaign-pieces";
 import { templateName } from "@/lib/campaign-template-copy";
 import { campaignChoicesKey, campaignName, campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useCan } from "@/lib/session";
 
-export type CreateKind = "email" | "social" | "piece" | "place_reminder";
+export type CreateKind = "email" | "social" | "piece";
 
 const TITLE: Record<CreateKind, MessageKey> = {
   email: "newCampaignEmail",
   social: "newCampaignPost",
   piece: "createCampaignPiece",
-  place_reminder: "newCampaignPlaceReminder",
 };
 const FAILURE: Record<CreateKind, MessageKey> = {
   email: "couldNotCreateCampaignEmail",
   social: "couldNotCreateCampaignPost",
   piece: "couldNotCreateCampaignPiece",
-  place_reminder: "couldNotCreateCampaignEmail",
 };
 const TEMPLATES = Object.values(CAMPAIGN_TEMPLATES);
 const NEW_CAMPAIGN = "new";
+const BLANK = "blank";
+const PLACE_REMINDER = "place_reminder";
 
 /** Closing the dialog keeps what was typed; only what gets created clears it. */
 export function CreateItemPanel({
@@ -62,8 +65,9 @@ export function CreateItemPanel({
   const router = useRouter();
   const mounted = useMounted();
   const id = useId();
-  const suggested = kind === "place_reminder" ? t("campaignPlaceReminderName") : "";
-  const [name, setName] = useState(suggested);
+  const canRemind = useCan(CAPABILITIES.APPLICATIONS_REVIEW) && kind === "email";
+  const [name, setName] = useState("");
+  const [start, setStart] = useState(BLANK);
   const [chosen, setChosen] = useState("");
   const [newName, setNewName] = useState("");
   const [templateId, setTemplateId] = useState<string>("");
@@ -75,13 +79,22 @@ export function CreateItemPanel({
   const choices = useServerResource(campaignChoicesKey, (signal) => campaignsApi.choices(signal), {
     enabled: open && !campaign,
   });
+  const deliveryKind = kind === "social" ? "social" : "email";
+  const templates = useServerResource(
+    templateItemsKey(deliveryKind),
+    (signal) => outgoingApi.inTemplates(deliveryKind, signal),
+    { enabled: open && kind !== "piece" },
+  );
+  const starts = templates.data?.items ?? [];
   const campaigns = choices.data?.items ?? [];
   // With no campaign to choose from, the only thing left to say is the name of the first one.
   const target = chosen || (choices.data && campaigns.length === 0 ? NEW_CAMPAIGN : "");
   useUnsavedChangesGuard(
-    (name !== suggested || chosen !== "" || newName !== "" || templateId !== "") && !pending,
+    (name !== "" || start !== BLANK || chosen !== "" || newName !== "" || templateId !== "") &&
+      !pending,
   );
 
+  const original = starts.find(({ id: startId }) => String(startId) === start);
   const template = TEMPLATES.find((candidate) => candidate.id === templateId);
   const missing = {
     name: campaignName(name) === "",
@@ -89,6 +102,16 @@ export function CreateItemPanel({
     newName: !campaign && target === NEW_CAMPAIGN && campaignName(newName) === "",
     template: kind === "piece" && !template,
   };
+
+  /** Its name is the best guess until somebody writes one. */
+  function startFrom(next: string) {
+    const nameOf = (value: string) =>
+      value === PLACE_REMINDER
+        ? t("campaignPlaceReminderName")
+        : (starts.find(({ id: startId }) => String(startId) === value)?.name ?? "");
+    if (name === "" || name === nameOf(start)) setName(nameOf(next));
+    setStart(next);
+  }
 
   async function campaignId(): Promise<number> {
     if (campaign) return campaign.id;
@@ -113,9 +136,12 @@ export function CreateItemPanel({
       return `/campaigns/${owner}/pieces/${piece.id}`;
     }
     const delivery = await deliveriesApi.create(owner, {
-      kind: kind === "social" ? "social" : "email",
+      kind: deliveryKind,
       name: campaignName(name),
-      ...(kind === "place_reminder" && { startFrom: kind }),
+      ...(start === PLACE_REMINDER && { startFrom: start }),
+      ...(original && {
+        copyFrom: { campaignId: original.campaignId, deliveryId: original.id },
+      }),
     });
     storeDelivery(delivery);
     return `/campaigns/${owner}/deliveries/${delivery.id}`;
@@ -131,7 +157,8 @@ export function CreateItemPanel({
     try {
       const href = await createIn(await campaignId());
       onOpenChange(false);
-      setName(suggested);
+      setName("");
+      setStart(BLANK);
       setChosen("");
       setNewName("");
       setTemplateId("");
@@ -184,12 +211,40 @@ export function CreateItemPanel({
         {failure !== null && (
           <ContextualError message={apiErrorText(failure, t, t(FAILURE[kind]))} />
         )}
+        {templates.error !== null && (
+          <ContextualError
+            message={apiErrorText(templates.error, t, t("couldNotLoadCampaignTemplates"))}
+            error={templates.error}
+            onRetry={templates.reload}
+          />
+        )}
         {choices.error !== null && (
           <ContextualError
             message={apiErrorText(choices.error, t, t("couldNotLoadCampaigns"))}
             error={choices.error}
             onRetry={choices.reload}
           />
+        )}
+        {(canRemind || starts.length > 0) && (
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-start`}>{t("campaignStartFrom")}</Label>
+            <Select value={start} onValueChange={startFrom} disabled={pending}>
+              <SelectTrigger id={`${id}-start`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={BLANK}>{t("campaignStartBlank")}</SelectItem>
+                {canRemind && (
+                  <SelectItem value={PLACE_REMINDER}>{t("newCampaignPlaceReminder")}</SelectItem>
+                )}
+                {starts.map((item) => (
+                  <SelectItem key={item.id} value={String(item.id)}>
+                    {`${item.name} (${item.campaign.name})`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         )}
         <div className="grid gap-2">
           <Label htmlFor={`${id}-name`} required>
