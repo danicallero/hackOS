@@ -195,7 +195,7 @@ export function DangerZone() {
       {loading ? (
         <p className="text-muted-foreground text-sm">{t("checkingRemovalEligibility")}</p>
       ) : eligibility?.action === "delete" ? (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <p className="text-muted-foreground text-pretty text-sm">{t("deleteMyAccountDesc")}</p>
           {eligibility.requiresVenueExit && (
             <Alert variant="warning" role="status">

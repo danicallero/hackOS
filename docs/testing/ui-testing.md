@@ -63,6 +63,9 @@ record the first one. It also lists the ten slowest specs, and warns when a part
 ([the rules](../design/ui-standard.md#coherence)). It finds the pages by itself, so a new one fails with
 "has no recorded data", and a page that asks for something new with "requests without a recorded answer".
 
+`/gallery` asks for its data on the server, where these answers do not reach: `project-gallery.spec.ts`
+checks it instead.
+
 For one new request, add its answer to `screens.json` by hand. For a new page, record again with the local
 app running on [the demo data](#demo-data-for-local-screenshots), and with a campaign that has a piece, a help
 request and an account in a project:

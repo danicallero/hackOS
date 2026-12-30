@@ -145,7 +145,8 @@ pattern.
 `[search] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`. Below 768 px
 the applied chips scroll in their own row. Each applied category is one `FilterChip`,
 whatever number of values it holds. The page owns the query and any URL state.
-Toolbar buttons are outline, never primary.
+Toolbar buttons are outline, never primary. A command that is not about this list, such as the
+page's settings, goes in the header.
 
 **Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
 `DataTableRow`.
@@ -320,6 +321,8 @@ Every part can be right alone and the screen still be wrong: these mistakes only
 composed, so no component prevents them. `e2e/browser/screen-coherence.spec.ts` opens every page and
 view with data, on a desktop and on a phone, and fails on them:
 
+- A region that shows its load failure instead of the content. The recorded data is missing an answer.
+- A split button whose halves are rounded where they meet, so it reads as two buttons.
 - Two buttons with the same name outside a list. An action has one place: the header, or the "+" of
   its table. An empty state offers it only when neither exists.
 - The same heading twice, or a heading that repeats the open view.

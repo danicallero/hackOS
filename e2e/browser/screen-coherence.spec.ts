@@ -94,10 +94,14 @@ test("each rule catches the mistake it is for", async ({ page }) => {
       <section><div><label for="name">Name</label><input id="name" placeholder="Name"></div>
       <div style="padding-top:20px"><label for="notes">Notes</label><textarea id="notes"></textarea></div></section>
       <input type="search" placeholder="Search companies…">
+      <div role="alert"><div data-slot="empty-state">Not loaded</div></div>
+      <div data-slot="split-button"><button style="border-radius:9px">Export</button><button style="border-radius:9px" aria-label="More exports">v</button></div>
       <p style="text-transform:uppercase">Overview</p></main>`;
   });
   expect(await coherenceProblems(page)).toEqual([
     'two buttons named "Create company"',
+    '"Not loaded" instead of the content',
+    '"Exportv" drawn as two buttons',
     'the heading "Team" twice',
     'the heading "Stands" repeats the open view',
     'a count of zero in "Pending 0"',

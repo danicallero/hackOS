@@ -70,7 +70,7 @@ export function SplitViewItem({
     <span className="flex min-w-0 flex-col gap-1">
       <span className="flex items-start justify-between gap-3">
         <span className="min-w-0 type-label wrap-anywhere">{title}</span>
-        {status}
+        {status && <span className="shrink-0">{status}</span>}
       </span>
       {meta && <span className="type-meta wrap-anywhere">{meta}</span>}
       {time && <span className="type-meta tabular-nums">{time}</span>}

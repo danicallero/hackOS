@@ -132,6 +132,8 @@ const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
 // docs/design/ui-standard.md §3: one "⋯" trigger.
 // One icon, one meaning: these repeat what another icon already says.
 const twinIcons = {
+  // Two upright bars read as pause.
+  Columns: "TableIcon",
   DotsThreeVertical: "MoreMenu",
   Export: "DownloadSimpleIcon",
   Gear: "GearSixIcon",

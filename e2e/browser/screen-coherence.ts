@@ -30,6 +30,17 @@ export function coherenceProblems(page: Page): Promise<string[]> {
     ))
       problems.push(`two buttons named "${name}"`);
 
+    for (const failure of visible("[role=alert] [data-slot=empty-state]"))
+      problems.push(`"${text(failure)}" instead of the content`);
+
+    for (const split of visible("[data-slot=split-button]")) {
+      const [action, arrow] = [...split.querySelectorAll("button")].map((half) =>
+        getComputedStyle(half),
+      );
+      if (action.borderTopRightRadius !== "0px" || arrow.borderTopLeftRadius !== "0px")
+        problems.push(`"${text(split)}" drawn as two buttons`);
+    }
+
     const headings = visible("h1, h2, h3").filter((heading) => !heading.closest("li, article"));
     for (const name of repeated(headings.map(text))) problems.push(`the heading "${name}" twice`);
     const view = main.querySelector("[data-slot=underline-nav] [aria-current=page]");

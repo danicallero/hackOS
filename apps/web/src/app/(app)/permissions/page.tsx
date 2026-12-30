@@ -166,7 +166,7 @@ function PermissionsPageContent() {
           <SkeletonRows rows={3} trailing framed />
         </SkeletonRegion>
       ) : deletedRoles.length === 0 ? (
-        <EmptyState art="locked" inline title={t("noDeletedRoles")} />
+        <EmptyState art="locked" title={t("noDeletedRoles")} />
       ) : (
         <ul className="divide-border divide-y border-y">
           {deletedRoles.map((r) => (

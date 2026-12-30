@@ -2,9 +2,9 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { ColumnsIcon } from "@phosphor-icons/react/dist/csr/Columns";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { ShieldIcon } from "@phosphor-icons/react/dist/csr/Shield";
+import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
 import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -53,11 +53,6 @@ import { UsersActions } from "../users-actions";
 
 function fullName(u: UserListItem): string {
   return [u.name, u.surname].filter(Boolean).join(" ").trim() || u.email;
-}
-
-/** H8: role names are free-form, so they show untranslated. */
-function roleLabel(role: UserListItem["visibleRoleName"], t: Translate): string {
-  return role ?? t("roleUnassigned");
 }
 
 const COLUMN_OPTIONS = [
@@ -171,11 +166,10 @@ function buildColumns(
     {
       id: "role",
       header: t("colRole"),
+      // H8: role names are free-form, so they show untranslated.
       sortValue: (u) => u.visibleRoleName ?? "",
       attribute: (u) => u.visibleRoleName,
-      cell: (u) => (
-        <span className="text-muted-foreground text-sm">{roleLabel(u.visibleRoleName, t)}</span>
-      ),
+      cell: (u) => <span className="text-muted-foreground text-sm">{u.visibleRoleName}</span>,
     },
     {
       id: "email",
@@ -267,7 +261,7 @@ function UserMobileRow({
   const name = fullName(user);
   const values: Record<UserColumnId, string> = {
     name,
-    role: roleLabel(user.visibleRoleName, t),
+    role: user.visibleRoleName ?? "",
     email: user.email,
     application: user.applicationStatus ? applicationLabel(user.applicationStatus, t) : "",
     badge: user.badgeId ?? "",
@@ -550,7 +544,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
                     size={isMobile ? "icon" : "default"}
                     label={t(isMobile ? "tagsLabel" : "columnsLabel")}
                   >
-                    {isMobile ? <TagIcon aria-hidden="true" /> : <ColumnsIcon aria-hidden="true" />}
+                    {isMobile ? <TagIcon aria-hidden="true" /> : <TableIcon aria-hidden="true" />}
                     {!isMobile && t("columnsLabel")}
                   </IconButton>
                 </DropdownMenuTrigger>

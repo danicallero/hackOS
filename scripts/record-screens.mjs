@@ -15,6 +15,8 @@ const SETTLE = 1_200;
 const SAMPLE = { userId: "5" };
 const PRIVATE = /token|secret|password|ipAddress|userAgent/i;
 const ROWS = 2;
+// A question too long for the address. One answer serves every selection.
+const READ_BY_POST = new Set(["/api/statistics/query"]);
 /** Two rows are enough to compare one with the next. Lists of names, such as permissions, stay whole. */
 function sample(value) {
   if (Array.isArray(value)) return typeof value[0] === "object" ? value.slice(0, ROWS) : value;
@@ -65,7 +67,8 @@ async function visit() {
     // The browser allows six connections per server, and each live channel would keep one.
     const url = new URL(request.url());
     if (url.pathname === "/api/realtime/stream") return route.abort();
-    if (request.method() !== "GET") return route.continue();
+    const read = request.method() === "GET" || READ_BY_POST.has(url.pathname);
+    if (!read) return route.continue();
     const response = await route.fetch();
     if (!response.headers()["content-type"]?.includes("json")) return route.fulfill({ response });
     const answer = { status: response.status(), body: scrub(await response.json()) };
