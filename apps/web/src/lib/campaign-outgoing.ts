@@ -41,6 +41,12 @@ export const undatedKey = (kind: Kind, offset: number): ServerStateKey => [
   offset,
 ];
 
+export const templateItemsKey = (kind: CampaignDeliveryKind): ServerStateKey => [
+  ...OUTGOING_KEY,
+  "templates",
+  kind,
+];
+
 const list = (query: Record<string, string | number | boolean | undefined>, signal?: AbortSignal) =>
   api.get<CampaignOutgoingPage>("/api/campaigns/deliveries", { signal, query });
 
@@ -55,6 +61,9 @@ export const outgoingApi = {
       if (page.items.length < PAGE_SIZE) return items;
     }
   },
+  /** What the templates have, to start another one from it. */
+  inTemplates: (kind: CampaignDeliveryKind, signal?: AbortSignal) =>
+    list({ template: true, dated: false, kind, limit: PAGE_SIZE }, signal),
   undated: (kind: Kind, offset: number, signal?: AbortSignal) =>
     list({ dated: false, ...kindQuery(kind), limit: UNDATED_PAGE_SIZE, offset }, signal),
 };

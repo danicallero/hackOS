@@ -1,9 +1,8 @@
 "use client";
 
 import type { Campaign } from "@hackos/shared/campaigns";
-import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { ArmchairIcon } from "@phosphor-icons/react/dist/csr/Armchair";
 import { BroadcastIcon } from "@phosphor-icons/react/dist/csr/Broadcast";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -18,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n";
-import { useCan } from "@/lib/session";
 import { CreateCampaignPanel } from "./create-campaign-panel";
 import { CreateItemPanel, type CreateKind } from "./create-item-panel";
 
@@ -34,9 +32,8 @@ export function CreateMenu({
   variant?: "default" | "outline";
 }) {
   const { t } = useLocale();
-  const canRemind = useCan(CAPABILITIES.APPLICATIONS_REVIEW);
   const [kind, setKind] = useState<CreateKind>("email");
-  const [open, setOpen] = useState<"item" | "campaign" | null>(null);
+  const [open, setOpen] = useState<"item" | "campaign" | "template" | null>(null);
   const choose = (next: CreateKind) => () => {
     setKind(next);
     setOpen("item");
@@ -63,18 +60,16 @@ export function CreateMenu({
             <ImageIcon aria-hidden="true" />
             {t("campaignGraphicPiece")}
           </DropdownMenuItem>
-          {canRemind && (
-            <DropdownMenuItem onSelect={choose("place_reminder")}>
-              <ArmchairIcon aria-hidden="true" />
-              {t("newCampaignPlaceReminder")}
-            </DropdownMenuItem>
-          )}
           {!campaign && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setOpen("campaign")}>
                 <BroadcastIcon aria-hidden="true" />
                 {t("campaignLabel")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setOpen("template")}>
+                <CopyIcon aria-hidden="true" />
+                {t("campaignTemplate")}
               </DropdownMenuItem>
             </>
           )}
@@ -88,10 +83,17 @@ export function CreateMenu({
         onOpenChange={(next) => setOpen(next ? "item" : null)}
       />
       {!campaign && (
-        <CreateCampaignPanel
-          open={open === "campaign"}
-          onOpenChange={(next) => setOpen(next ? "campaign" : null)}
-        />
+        <>
+          <CreateCampaignPanel
+            open={open === "campaign"}
+            onOpenChange={(next) => setOpen(next ? "campaign" : null)}
+          />
+          <CreateCampaignPanel
+            isTemplate
+            open={open === "template"}
+            onOpenChange={(next) => setOpen(next ? "template" : null)}
+          />
+        </>
       )}
     </>
   );

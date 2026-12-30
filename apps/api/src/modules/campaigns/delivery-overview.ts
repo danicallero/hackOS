@@ -21,7 +21,7 @@ interface OutgoingRow {
 /** #1420: what goes out in every campaign of the edition, to plan it in one place. */
 export async function listOutgoing(
   actorId: number,
-  { from, to, dated, kind, limit, offset }: OutgoingListQuery,
+  { from, to, dated, template, kind, limit, offset }: OutgoingListQuery,
 ): Promise<CampaignOutgoingPage> {
   const { rows } = await pool.query<OutgoingRow>(
     `WITH outgoing AS (
@@ -32,7 +32,7 @@ export async function listOutgoing(
          FROM campaign_deliveries d
          JOIN campaigns c ON c.id = d.campaign_id
          LEFT JOIN users author ON author.id = c.created_by
-        WHERE d.event_key = current_edition() AND d.status <> 'canceled'
+        WHERE d.event_key = current_edition() AND d.status <> 'canceled' AND c.is_template = $8
           AND COALESCE(author.is_test_account, false) = $1
           AND ($2::text IS NULL OR d.kind = $2))
      SELECT id, campaign_id, campaign_name, network, out_at, count(*) OVER ()::int AS total
@@ -50,6 +50,7 @@ export async function listOutgoing(
       to ?? null,
       limit,
       offset,
+      template,
     ],
   );
   const deliveries = new Map(

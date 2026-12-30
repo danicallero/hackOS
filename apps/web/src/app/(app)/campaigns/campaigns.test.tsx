@@ -51,6 +51,7 @@ const campaign = (overrides: Partial<Campaign> = {}): Campaign => ({
   name: "Open applications",
   objective: "Fill 200 places",
   status: "active",
+  isTemplate: false,
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-02T10:00:00.000Z",
   ...overrides,
@@ -195,7 +196,7 @@ describe("creating a campaign (#1420)", () => {
 
   it("asks for a name before calling the API", async () => {
     await type(field("name"), "   ");
-    await click(document.body, "button", "createCampaign");
+    await click(document.body, "button", "create");
     expect(getByRole(document.body, "alert").textContent).toBe("fieldRequired");
     expect(post).not.toHaveBeenCalled();
   });
@@ -205,7 +206,9 @@ describe("creating a campaign (#1420)", () => {
     post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
     await type(field("name"), " Sponsors{Enter}{Enter}");
     await act(async () => finish(campaign({ id: 9 })));
-    expect(post.mock.calls).toEqual([["/api/campaigns", { name: "Sponsors", objective: null }]]);
+    expect(post.mock.calls).toEqual([
+      ["/api/campaigns", { name: "Sponsors", objective: null, isTemplate: false }],
+    ]);
     expect(view.push).toHaveBeenCalledWith("/campaigns/9");
   });
 
@@ -217,7 +220,7 @@ describe("creating a campaign (#1420)", () => {
       objective.focus();
       await user.paste(text);
     });
-    await click(document.body, "button", "createCampaign");
+    await click(document.body, "button", "create");
     expect(objective.value).toBe(text);
     expect(objective.getAttribute("aria-invalid")).toBe("true");
     expect(post).not.toHaveBeenCalled();
@@ -227,7 +230,7 @@ describe("creating a campaign (#1420)", () => {
     post.mockRejectedValue(refusal(409, "edition_closed"));
     await type(field("name"), "Sponsors");
     await type(field("campaignObjective"), "Ten talks");
-    await click(document.body, "button", "createCampaign");
+    await click(document.body, "button", "create");
     expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
     await click(document.body, "button", "cancel");
     await openPanel();
@@ -313,13 +316,64 @@ describe("campaign calendar (#1420)", () => {
     expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
     post.mockResolvedValueOnce({ id: 4, campaignId: 9 });
     await click(document.body, "button", "create");
-    const email = { kind: "email", name: "Welcome", items: [] };
+    const email = { kind: "email", name: "Welcome" };
     expect(post.mock.calls).toEqual([
       ["/api/campaigns", { name: "Sponsors", objective: null }],
       ["/api/campaigns/9/deliveries", email],
       ["/api/campaigns/9/deliveries", email],
     ]);
     expect(view.push).toHaveBeenCalledWith("/campaigns/9/deliveries/4");
+  });
+});
+
+describe("campaign templates (#1420)", () => {
+  const template = summary({ id: 3, name: "Happy New Year", isTemplate: true, emails: 2 });
+  const serve = (templates: CampaignSummary[], campaignId: number | null) =>
+    get.mockImplementation((async (path: string, options?: { query?: { template?: string } }) => {
+      if (path === "/api/campaigns/starters")
+        return { items: [{ starter: "new_year", campaignId }] };
+      if (path === "/api/campaigns/3") return template;
+      if (path !== "/api/campaigns") return page();
+      return page(...(options?.query?.template ? templates : []));
+    }) as typeof api.get);
+
+  it("offers the ready-made one, and opens it once added", async () => {
+    view.search = "view=templates";
+    serve([], null);
+    await render(<CampaignsPage />);
+    expect(queryByText(dom.container, "noCampaignTemplates")).toBeNull();
+    getByText(dom.container, "campaignStarter_new_year");
+    post.mockResolvedValue(template);
+    await click(dom.container, "button", "campaignStarterAdd");
+    expect(post.mock.calls[0]?.[0]).toBe("/api/campaigns/starters/new_year");
+    expect(view.push).toHaveBeenCalledWith("/campaigns/3");
+  });
+
+  it("lists the ones there are, without offering again what is already there", async () => {
+    view.search = "view=templates";
+    serve([template], 3);
+    await render(<CampaignsPage />);
+    expect(getByRole(dom.container, "row", { name: /Happy New Year/ }).textContent).toContain(
+      "campaignEmailCount 2",
+    );
+    expect(queryByText(dom.container, "campaignStarters")).toBeNull();
+  });
+
+  it("starts a campaign from one, with all it has", async () => {
+    serve([template], 3);
+    await render(<CampaignsPage />);
+    await click(dom.container, "button", "create");
+    await click(document.body, "menuitem", "campaignLabel");
+    await click(document.body, "combobox", "campaignStartFrom");
+    await click(document.body, "option", "Happy New Year");
+    expect(queryByText(document.body, "campaignObjective")).toBeNull();
+    await type(field("name"), "Happy 2027");
+    post.mockResolvedValue(campaign({ id: 9 }));
+    await click(document.body, "button", "create");
+    expect(post.mock.calls).toEqual([
+      ["/api/campaigns/3/copy", { name: "Happy 2027", isTemplate: false }],
+    ]);
+    expect(view.push).toHaveBeenCalledWith("/campaigns/9");
   });
 });
 

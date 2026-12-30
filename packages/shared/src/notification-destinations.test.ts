@@ -70,7 +70,7 @@ const SENT: Sent[] = [
 ];
 
 const EMAIL_ONLY =
-  /^(?:auth|event)\.|^placeReminder$|^application\.(?:returned|draftReminder|confirmation|duplicate)/;
+  /^(?:auth|event)\.|^placeReminder$|^newYear$|^application\.(?:returned|draftReminder|confirmation|duplicate)/;
 
 function templatesOf(node: object, path: string[] = []): string[] {
   if ("subject" in node || "title" in node) return [path.join(".")];

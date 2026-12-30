@@ -20,7 +20,7 @@ export default function CampaignsPage() {
   const canWrite = useCan(CAPABILITIES.CAMPAIGNS_WRITE);
   const { tab: view, navItem } = useUrlTab({
     param: "view",
-    values: ["calendar", "active", "archived"] as const,
+    values: ["calendar", "active", "templates", "archived"] as const,
     defaultValue: "calendar",
   });
 
@@ -37,6 +37,7 @@ export default function CampaignsPage() {
             items={[
               navItem("calendar", t("campaignCalendar")),
               navItem("active", t("campaignsActive")),
+              navItem("templates", t("campaignTemplates")),
               navItem("archived", t("campaignsArchived")),
             ]}
           />
@@ -45,7 +46,7 @@ export default function CampaignsPage() {
       {view === "calendar" ? (
         <CampaignCalendar />
       ) : (
-        <CampaignList key={view} status={view} canWrite={canWrite} />
+        <CampaignList key={view} view={view} canWrite={canWrite} />
       )}
     </PageLayout>
   );

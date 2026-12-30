@@ -31,6 +31,7 @@ describe("campaigns (H53, #1420)", () => {
     expect(created.json()).toEqual({
       id: expect.any(Number),
       name: "Applications open",
+      isTemplate: false,
       objective: null,
       status: "active",
       createdAt: expect.any(String),

@@ -219,6 +219,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
   CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 409: a template is copied, never approved or sent (#1420). */
+  CAMPAIGN_IS_TEMPLATE: "campaign_is_template",
   /** 404: no such piece in this campaign (#1420). */
   CAMPAIGN_PIECE_NOT_FOUND: "campaign_piece_not_found",
   /** 404: the piece never had that version (#1420). */

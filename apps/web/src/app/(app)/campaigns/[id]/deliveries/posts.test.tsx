@@ -173,7 +173,6 @@ describe("writing a social post (#1420)", () => {
     expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries", {
       kind: "social",
       name: "Teaser",
-      items: [],
     });
     expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/5");
   });

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { getRequestAuthorizationContext } from "../../lib/capabilities.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
+import { createDeliveryCopy } from "./copies.js";
 import {
   approveDelivery,
   cancelDelivery,
@@ -46,7 +47,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         querystring: outgoingListQuery,
         summary: "List what goes out in every campaign",
         description:
-          "Emails and posts of all the campaigns of the viewed edition, each with its `campaign`, the `network` of a post and `outAt`, when it goes out or went out. By default only the ones with a time, the earliest first, `from` (included) and `to` (excluded) if given. `dated=false` lists the ones nobody has scheduled yet instead, of active campaigns and last changed first. Canceled ones are left out. One that failed keeps its time until somebody changes it. `kind` keeps email or social. One page (`limit` 1..200, 50 by default, and `offset`) plus `total` (#1420).",
+          "Emails and posts of all the campaigns of the viewed edition, each with its `campaign`, the `network` of a post and `outAt`, when it goes out or went out. By default only the ones with a time, the earliest first, `from` (included) and `to` (excluded) if given. `dated=false` lists the ones nobody has scheduled yet instead, of active campaigns and last changed first. Canceled ones are left out. One that failed keeps its time until somebody changes it. `kind` keeps email or social. `template=true` lists the ones of the templates instead, which are never among the others. One page (`limit` 1..200, 50 by default, and `offset`) plus `total` (#1420).",
       },
     },
     async (req) => listOutgoing(actorOf(req), req.query),
@@ -76,16 +77,15 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: createDeliveryBody,
         summary: "Create a delivery",
         description:
-          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. Each file of a social delivery can have an `altText`; an email answers 400 `campaign_delivery_not_social`. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. `startFrom` writes an email in the three languages and chooses who it is for: `place_reminder` asks whoever has a place thanks to an application to give it back if they are not coming, and needs `applications:review` (403 `campaign_audience_application_forbidden`) (H15). Audited (H53, #1420).",
+          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. Each file of a social delivery can have an `altText`; an email answers 400 `campaign_delivery_not_social`. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. `startFrom` writes an email in the three languages and chooses who it is for: `place_reminder` asks whoever has a place thanks to an application to give it back if they are not coming, and needs `applications:review` (403 `campaign_audience_application_forbidden`) (H15). `copyFrom` writes it as another delivery of the same kind, of this campaign or of any other in the edition, templates too: its content, its channel, its audience and copies of its uploaded files. Rendered files stay out when it comes from another campaign, and an audience the caller could not choose leaves the email without one. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {
-      const delivery = await createDelivery(
-        getRequestAuthorizationContext(req),
-        actorOf(req),
-        req.params.id,
-        req.body,
-      );
+      const auth = getRequestAuthorizationContext(req);
+      const { copyFrom } = req.body;
+      const delivery = copyFrom
+        ? await createDeliveryCopy(auth, actorOf(req), req.params.id, req.body, copyFrom)
+        : await createDelivery(auth, actorOf(req), req.params.id, req.body);
       reply.code(201);
       return delivery;
     },

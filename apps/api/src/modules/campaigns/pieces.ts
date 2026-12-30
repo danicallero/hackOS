@@ -224,28 +224,38 @@ export async function createPiece(
 ): Promise<CampaignPieceDetail> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
-    const { rows } = await client.query<{ id: number }>(
-      `INSERT INTO campaign_pieces (campaign_id, name, template_id) VALUES ($1, $2, $3)
-       RETURNING id`,
-      [campaignId, name, template.id],
-    );
-    const { id: pieceId } = rows[0] as { id: number };
-    await insertVersion(client, actorId, {
-      pieceId,
-      number: 1,
-      templateId: template.id,
-      templateVersion: template.version,
-      content,
-    });
-    await audit(client, {
-      actorId,
-      entityType: "campaign_piece",
-      entityId: pieceId,
-      action: "created",
-      after: { campaignId, status: "active", version: 1 },
-    });
+    const pieceId = await insertPiece(client, actorId, campaignId, { name, template, content });
     return withLatestVersion(client, await findPiece(client, campaignId, pieceId));
   });
+}
+
+export async function insertPiece(
+  client: PoolClient,
+  actorId: number,
+  campaignId: number,
+  { name, template, content }: CreatePieceInput,
+): Promise<number> {
+  const { rows } = await client.query<{ id: number }>(
+    `INSERT INTO campaign_pieces (campaign_id, name, template_id) VALUES ($1, $2, $3)
+     RETURNING id`,
+    [campaignId, name, template.id],
+  );
+  const { id: pieceId } = rows[0] as { id: number };
+  await insertVersion(client, actorId, {
+    pieceId,
+    number: 1,
+    templateId: template.id,
+    templateVersion: template.version,
+    content,
+  });
+  await audit(client, {
+    actorId,
+    entityType: "campaign_piece",
+    entityId: pieceId,
+    action: "created",
+    after: { campaignId, status: "active", version: 1 },
+  });
+  return pieceId;
 }
 
 export function assertPieceActive(piece: CampaignPiece): void {

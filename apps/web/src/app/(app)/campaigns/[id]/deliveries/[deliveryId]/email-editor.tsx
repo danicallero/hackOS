@@ -39,7 +39,8 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
   const isLocked = delivery.status === "approved" && !reopened;
   return {
     canWrite,
-    canApprove: mayApprove && isOpen,
+    // A template is copied, never sent.
+    canApprove: mayApprove && isOpen && !campaign.isTemplate,
     canCancel: canWrite && isOpen,
     canTest: canWrite && isUnsent,
     canSend: maySend && isOpen && isLocked,

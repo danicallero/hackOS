@@ -168,6 +168,25 @@
         "subject": "Dinos se vés",
         "body": "Dinos se vés a estas actividades. O prazo para responder vai entre parénteses.\n\n{{items}}\n\n[Responder]({{url}})"
       }
+    },
+    "newYear": {
+      "name": "Feliz aninovo",
+      "objective": "Felicitar o ano a todas as persoas con acceso e pedir a quen non poida vir que libere a súa praza.",
+      "subject": "Feliz {{year}} de parte de {{eventName}}!",
+      "inMonth": "en {{month}}",
+      "soon": "moi pronto",
+      "alt": "Emilia, a gaivota de HackUDC, cun gorro de festa e unha copa de uvas xunto ao reloxo da Puerta del Sol, entre confeti e fogos de artificio",
+      "greeting": "Feliz aninovo! Esperamos que esteas a pasar uns días moi bos coa túa xente e que puideses descansar un pouco.\n\nNós estamos a preparar {{eventName}} con moitísimas ganas. Por fin nos vemos {{when}}, e fainos moita ilusión que vaias estar.\n\nA das uvas é Emilia, a nosa mascota. Ela tamén ten moitas ganas de coñecerte.\n\nOxalá {{year}} te trate moi ben.",
+      "place": {
+        "name": "Con praza por solicitude",
+        "preheader": "Vémonos {{when}}. Se ao final non podes vir, libera a túa praza para alguén da lista de espera.",
+        "body": "{{image}}\n\n{{greeting}}\n\n## E se non podes vir?\n\nÉ normal que aínda non o saibas, non te preocupes. Pero se xa sabes que non vas poder, libera a túa praza, por favor. Hai bastante xente en lista de espera e a alguén vaslle dar unha alegría.\n\nDaranos pena non verte, pero entendémolo perfectamente. Oxalá poidas vir á próxima.\n\nEntra na túa solicitude e preme **Liberar praza**. Non se pode desfacer, así que faino só se o tes claro.\n\n[Ver a miña solicitude]({{url}})\n\nSe vas vir, non tes que facer nada.\n\nUnha aperta moi grande, e vémonos {{when}}.\n\nO equipo de {{eventName}}"
+      },
+      "access": {
+        "name": "Resto con acceso ao evento",
+        "preheader": "Xa queda moi pouco para vernos.",
+        "body": "{{image}}\n\n{{greeting}}\n\nUnha aperta moi grande, e vémonos {{when}}.\n\nO equipo de {{eventName}}"
+      }
     }
   },
   "push": {
