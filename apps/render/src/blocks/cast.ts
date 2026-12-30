@@ -4,6 +4,7 @@ import {
   EMILIA_STROKES,
   FRIEND_DRAWINGS,
   FRIEND_PARTS,
+  GRAPES_IN_GLASS,
   SUITCASE_DRAWING,
 } from "@hackos/shared/mascot-art";
 import { shade } from "../brand/shades.js";
@@ -179,26 +180,6 @@ const EMILIA_HAT = hatOf("emilia", { x: 56.2, y: 2.7, tilt: 5, size: 0.74 });
 const grapeAt = ([x, y]: readonly [x: number, y: number]) =>
   `<circle cx="${x}" cy="${y}" r="3.700" fill="${PAINT.grape}" stroke-width="2"/><path d="M${x - 1.6} ${y - 1.2}q.6-1 1.6-1" stroke="${shade("paper")}" stroke-width="1"/>`;
 
-/** With the one in her beak, the twelve that are eaten in Spain with the bells of midnight. */
-const GRAPES_IN_GLASS = [
-  ...([
-    [92.5, -2.5],
-    [99.5, -2.5],
-  ] as const),
-  ...([
-    [85.8, 4.5],
-    [92.6, 3.5],
-    [99.4, 3.5],
-    [106.2, 4.5],
-  ] as const),
-  ...([
-    [84.5, 11],
-    [90.3, 10.4],
-    [96, 10],
-    [101.7, 10.4],
-    [107.5, 11],
-  ] as const),
-];
 const BOWL = "M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z";
 const GLASS_STEM = "M96 31V46M87 48H105";
 const GLASS_OF_GRAPES = [

@@ -311,22 +311,24 @@ const firework = (x: number, y: number, size: number) =>
   `<g transform="translate(${x} ${y}) scale(${size})" stroke-width="${(2.4 / size).toFixed(3)}"><path d="M0-7V-17M0 7V17M-7 0H-17M7 0H17M5-5l5-5M-5-5l-5-5M5 5l5 5M-5 5l-5 5"/></g>`;
 const NEW_YEAR_HAT = `<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>`;
 const GLASS_FOOT = `<path d="M96 31V46M88 47.500H104" stroke-width="2.600"/>`;
-const GRAPE_IN_BEAK = grape(54.5, 23);
+/** While the next one flies to her beak the last is eaten, so there are always twelve. */
+const GRAPE_IN_BEAK = `<g class="turn-grape-eaten">${grape(54.5, 23)}</g>`;
 const GRAPE_IN_THE_AIR = `<g class="turn-grape" opacity="0">${grape(96, -4)}</g>`;
-const GLASS_OF_GRAPES = `${(
-  [
-    [89, 4],
-    [96, 2.5],
-    [103, 4],
-    [85.5, 11],
-    [92.5, 10],
-    [99.5, 10],
-    [106.5, 11],
-  ] as const
-)
-  .map(([x, y]) => grape(x, y))
-  .join("")}${GLASS_FOOT}${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}`;
-/** The grapes eaten at midnight on New Year's Eve in Spain: one in her beak, more in the glass. */
+/** With the one in her beak, the twelve that are eaten in Spain with the bells of midnight. */
+export const GRAPES_IN_GLASS: readonly (readonly [x: number, y: number])[] = [
+  [92.5, -2.5],
+  [99.5, -2.5],
+  [85.8, 4.5],
+  [92.6, 3.5],
+  [99.4, 3.5],
+  [106.2, 4.5],
+  [84.5, 11],
+  [90.3, 10.4],
+  [96, 10],
+  [101.7, 10.4],
+  [107.5, 11],
+];
+const GLASS_OF_GRAPES = `${GRAPES_IN_GLASS.map(([x, y]) => grape(x, y)).join("")}${GLASS_FOOT}${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}`;
 const NEW_YEAR = `${BODY}
 ${HAPPY_EYES}${BEAK}
 ${NEW_YEAR_HAT}
