@@ -550,6 +550,7 @@ Table campaign_piece_versions {
   content jsonb [not null]
   created_at "timestamp with time zone" [not null, default: `now()`]
   created_by integer
+  design jsonb
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   number integer [not null]

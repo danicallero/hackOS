@@ -61,7 +61,7 @@ number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |
 |---|---|
-| `name` | Same rule as a campaign's name. It labels the piece for the team and is in no version, so renaming it saves none |
+| `name` | Same rule as a campaign's name. It is in no version, so renaming it saves none |
 | `templateId` | Chosen on creation and never changed: another template takes other fields, so it is another piece |
 | `status` | `active` or `archived`, with the same archive and restore as a campaign. An archived piece keeps its versions and refuses new ones |
 | `latestVersion` | Starts at 1 and grows by one with each save, without gaps |
@@ -81,7 +81,8 @@ Saving sends the whole content and `basedOn`, the version the edit started from:
 - The content and the template version are the latest version's: 200, and nothing
   is saved or audited. The order of the names does not count as a change.
 
-To go back to an old version, read it and save its content as a new one.
+To go back to an old version, read it and save its content as a new one. A piece
+laid out by hand has a [`design`](./campaigns/designs.md) too.
 
 ### Content
 

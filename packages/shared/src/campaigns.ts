@@ -1,8 +1,10 @@
+import type { BrandColors } from "@hackos/shared/brand-colors";
 import type {
   CampaignAudience,
   CampaignAudienceEdition,
   CampaignAudienceLeftOutReason,
 } from "@hackos/shared/campaign-audience";
+import type { CampaignDesign } from "@hackos/shared/campaign-design";
 import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
 import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
 import type { EmailContentFormat, EmailContentWarning } from "@hackos/shared/email-content";
@@ -120,7 +122,27 @@ export interface CampaignPieceVersionPage {
 
 export interface CampaignPieceVersion extends CampaignPieceVersionSummary {
   content: CampaignPieceContent;
+  /** Only in a piece of the `design` template: where its layers go, the same in every language. */
+  design?: CampaignDesign;
   missing: Partial<Record<Language, CampaignPieceGaps>>;
+}
+
+/** A piece of a campaign template, to start another one from it. */
+export interface CampaignTemplatePiece extends CampaignPiece {
+  campaign: { id: number; name: string };
+}
+
+export interface CampaignTemplatePiecePage {
+  items: CampaignTemplatePiece[];
+  total: number;
+}
+
+/** What the drawings of an edition look like to whoever lays out a piece with them (#2138). */
+export interface CampaignBrandResources {
+  /** The slots with a file, and its SHA-256. */
+  files: { slot: string; sha256: string }[];
+  /** The ones the edition has chosen; the rest are the ones of hackOS. */
+  colors: BrandColors;
 }
 
 /** A piece with its latest version. */

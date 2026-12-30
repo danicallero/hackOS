@@ -212,6 +212,7 @@
   "apiError_campaign_piece_version_not_found": "Esta versión non existe.",
   "apiError_campaign_piece_archived": "Esta peza está arquivada. Restáuraa para facer cambios.",
   "apiError_campaign_piece_changed": "Alguén gardou unha versión máis recente desta peza. Ábrea antes de gardar a túa.",
+  "apiError_campaign_piece_design": "Esta peza e o seu deseño non encaixan. Volve cargar a páxina.",
   "apiError_campaign_asset_not_found": "Este ficheiro xa non existe.",
   "apiError_campaign_asset_unsupported": "Este ficheiro non se pode usar. Sube unha imaxe PNG, JPEG ou WebP, ou un vídeo MP4.",
   "apiError_campaign_asset_in_use": "Unha peza ou unha entrega usa este ficheiro. Arquívao en lugar de eliminalo.",

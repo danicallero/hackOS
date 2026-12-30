@@ -89,6 +89,27 @@ comes right after it.
   are made from the saved version, so unsaved changes have to be saved first. Asking and
   canceling need `campaigns:render`; downloading only needs `campaigns:read`.
 
+### A piece laid out by hand
+
+A piece starts from "Diseño libre", from a ready-made template, or from a piece kept in a campaign
+template. The first one has a canvas instead of a form (`[pieceId]/design/`), over the
+[design of its version](./designs.md).
+
+- **The canvas is the drawing of the render worker**, in an iframe. Moving a layer moves that drawing's own
+  element, so there is no second renderer to keep in step. Over it there is one button per layer.
+  Without the worker the layers show as dashed boxes, which can still be moved.
+- **Pointer**: drag, eight handles, and lines that pull from 6 px of the screen, whatever the zoom: the
+  edges and middle of the piece, its margins and the other layers. Ctrl or ⌘ turns them off. Shift keeps
+  the line or the proportions, Alt resizes from the middle, Escape cancels. A drawing always keeps its
+  proportions.
+- **Keyboard**: arrows move 1, with Shift 10. Delete removes. ⌘Z and ⇧⌘Z undo and redo, and a run of arrows
+  is one step. The fields of the panel do all the pointer does.
+- **Changing the background** takes with it what is right on it: a dark text becomes light, a logo
+  changes to its other version when the edition has it, and Emilia takes the new ground. What is locked
+  or over a shape or an image stays.
+- **In another format** a change gives that layer its own place there, which can be made automatic again.
+- **On a phone** the piece is seen and its texts and images change; it is not laid out.
+
 ## Editor of an email
 
 `/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them

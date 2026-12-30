@@ -164,8 +164,9 @@ async function assertLogosReadable(
 ): Promise<void> {
   await getCampaign(actorId, campaignId);
   await findPiece(pool, campaignId, pieceId);
-  const { template: saved, content } = await findVersion(pool, pieceId, number);
-  const template = templateOfVersion(saved);
+  const version = await findVersion(pool, pieceId, number);
+  const { content } = version;
+  const template = templateOfVersion(version);
   for (const { language, format } of files) {
     const { [language]: variant = { fields: {}, images: {} } } = content;
     const companies = await companiesOf(pool, template, format, variant);
@@ -276,14 +277,15 @@ export async function requestRenders(
     await assertEditionOpen(client);
     assertPieceActive(await findPiece(client, campaignId, pieceId));
     const version = await findVersion(client, pieceId, number);
-    const template = templateOfVersion(version.template);
+    const template = templateOfVersion(version);
     await assertRenderable(client, { campaignId, template }, version.content, languages);
     await assertBrandComplete(
       client,
       template.id,
       languages.flatMap((language) => {
         const { fields = {}, images = {} } = version.content[language] ?? {};
-        return formats.map((format) => ({ format, fields, images: Object.keys(images) }));
+        const { design } = version;
+        return formats.map((format) => ({ format, fields, images: Object.keys(images), design }));
       }),
     );
     const wanted = await withCompanies(client, { template, content: version.content }, files);

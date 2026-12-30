@@ -2,6 +2,7 @@ import {
   CAMPAIGN_AUDIENCE_MAX_PEOPLE,
   campaignAudienceSchema,
 } from "@hackos/shared/campaign-audience";
+import { CAMPAIGN_DESIGN_TEMPLATE, campaignDesignSchema } from "@hackos/shared/campaign-design";
 import {
   CAMPAIGN_ALT_TEXT_MAX_LENGTH,
   CAMPAIGN_POST_TEXT_MAX_LENGTH,
@@ -172,26 +173,56 @@ export type PieceVersionParams = z.infer<typeof pieceVersionParams>;
 export const pieceVersionListQuery = campaignListQuery.omit({ status: true });
 export type PieceVersionListQuery = z.infer<typeof pieceVersionListQuery>;
 
-export const createPieceBody = z
+const newPiece = z
   .object({
     name,
     template: z
       .object({ id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), version: templateVersion })
       .strict(),
     content,
+    design: campaignDesignSchema.optional(),
+  })
+  .strict()
+  .refine(({ template, design }) => (template.id === CAMPAIGN_DESIGN_TEMPLATE) === !!design, {
+    message: "Goes with the design template, and only with it",
+    path: ["design"],
+  });
+export type NewPieceInput = z.infer<typeof newPiece>;
+
+const pieceCopy = z
+  .object({
+    name,
+    copyFrom: z
+      .object({ campaignId: campaignParams.shape.id, pieceId: campaignParams.shape.id })
+      .strict(),
   })
   .strict();
-export type CreatePieceInput = z.infer<typeof createPieceBody>;
+export type PieceCopyInput = z.infer<typeof pieceCopy>;
+
+export const createPieceBody = z.union([newPiece, pieceCopy]);
+
+export const templatePieceListQuery = campaignListQuery.omit({ status: true });
+export type TemplatePieceListQuery = z.infer<typeof templatePieceListQuery>;
 
 export const renamePieceBody = z.object({ name }).strict();
 
 export const savePieceVersionBody = z
-  .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })
+  .object({
+    basedOn: z.number().int().positive().max(MAX_INT4),
+    templateVersion,
+    content,
+    design: campaignDesignSchema.optional(),
+  })
   .strict();
 export type SavePieceVersionInput = z.infer<typeof savePieceVersionBody>;
 
 export const previewPieceBody = z
-  .object({ language: z.enum(LANGS), format: z.enum(CAMPAIGN_FORMAT_IDS), variant })
+  .object({
+    language: z.enum(LANGS),
+    format: z.enum(CAMPAIGN_FORMAT_IDS),
+    variant,
+    design: campaignDesignSchema.optional(),
+  })
   .strict();
 export type PreviewPieceInput = z.infer<typeof previewPieceBody>;
 

@@ -57,7 +57,7 @@ describe("asking for renders (H53, #1420)", () => {
       campaignId: id,
       pieceId: expect.any(Number),
       version: 1,
-      template: { id: "notice", version: 2 },
+      template: { id: "notice", version: CAMPAIGN_TEMPLATES.notice.version },
       ...{ language: "gl", format: "story", output: "mp4" },
       ...{ status: "queued", progress: 0, error: null, assetId: null },
       author: { name: "Noa", surname: "Example" },
@@ -123,7 +123,7 @@ describe("asking for renders (H53, #1420)", () => {
   it("makes another file for another version of the piece", async () => {
     const { headers, piece, renderId } = await producerWithRender();
     const saved = await call(headers, "POST", `${piece}/versions`, {
-      ...{ basedOn: 1, templateVersion: 2 },
+      ...{ basedOn: 1, templateVersion: CAMPAIGN_TEMPLATES.notice.version },
       content: { es: notice("Otra aula") },
     });
     expect(saved.statusCode).toBe(201);

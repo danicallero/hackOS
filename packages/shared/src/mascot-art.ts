@@ -6,7 +6,7 @@
  * through their `brand-artwork.ts`.
  */
 import { SAMPLE_LOGO_SHADES } from "@hackos/shared/mascot-avatars";
-import type { QueueStep } from "./queue-ladder";
+import type { QueueStep } from "@hackos/shared/queue-ladder";
 
 const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--muted)" stroke="none"/>
 <path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z"/>`;
@@ -308,15 +308,17 @@ ${HAPPY_EYES}${BEAK}
 <path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>
 ${grape(54.5, 23)}
 ${FEET}
-<g class="turn-cheers">${[
-  [89, 4],
-  [96, 2.5],
-  [103, 4],
-  [85.5, 11],
-  [92.5, 10],
-  [99.5, 10],
-  [106.5, 11],
-]
+<g class="turn-cheers">${(
+  [
+    [89, 4],
+    [96, 2.5],
+    [103, 4],
+    [85.5, 11],
+    [92.5, 10],
+    [99.5, 10],
+    [106.5, 11],
+  ] as const
+)
   .map(([x, y]) => grape(x, y))
   .join(
     "",

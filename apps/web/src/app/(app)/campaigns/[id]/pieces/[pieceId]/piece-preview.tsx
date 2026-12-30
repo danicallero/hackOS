@@ -13,7 +13,7 @@ import {
 import type { CampaignPiece, CampaignPieceVariant } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
@@ -26,12 +26,14 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
+import { useElementSize } from "@/hooks/use-element-size";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { campaignRenderErrorText, isCompanyLogoError } from "@/lib/campaign-render-error";
 import { formatName } from "@/lib/campaign-template-copy";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { CompanyLogoError } from "./company-logo-error";
+import { PieceFrames, useSettledPiece } from "./piece-frames";
 import { imagesOfPieceCompanies, usePieceCompanies } from "./use-piece-companies";
 import { type ShownPiece, usePiecePreview } from "./use-piece-preview";
 
@@ -50,11 +52,26 @@ function failureText(error: unknown, t: Translate): string {
   }
 }
 
+export function PreviewError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useLocale();
+  const isLogo = isCompanyLogoError(error);
+  return (
+    <ContextualError
+      message={isLogo ? <CompanyLogoError error={error} /> : failureText(error, t)}
+      // A logo is put right in Empresas, and then the same piece can be drawn.
+      error={isLogo ? undefined : error}
+      onRetry={onRetry}
+      // A retry hides this message until it fails again.
+      retrying={false}
+    />
+  );
+}
+
 /**
  * Blank texts are not sent, as when the piece is saved. `fromCompanies` are the images that
  * companies fill.
  */
-function drawable(
+export function drawable(
   template: CampaignTemplateSpec,
   { fields, images, companies }: CampaignPieceVariant,
   fromCompanies: readonly string[],
@@ -87,10 +104,9 @@ export function PiecePreview({
   const preview = usePiecePreview(piece, { language, format, variant: ready });
   const { piece: shown, isCurrent, error } = preview;
   const updating = loading || preview.updating;
-  const isLogo = isCompanyLogoError(error);
 
   function retry() {
-    if (isLogo) void reload();
+    if (isCompanyLogoError(error)) void reload();
     preview.retry();
   }
   return (
@@ -113,16 +129,7 @@ export function PiecePreview({
       }
     >
       <div className="space-y-3">
-        {error !== null && (
-          <ContextualError
-            message={isLogo ? <CompanyLogoError error={error} /> : failureText(error, t)}
-            // A logo is put right in Empresas, and then the same piece can be drawn.
-            error={isLogo ? undefined : error}
-            onRetry={retry}
-            // A retry hides this message until it fails again.
-            retrying={false}
-          />
-        )}
+        {error !== null && <PreviewError error={error} onRetry={retry} />}
         {shown ? (
           <Stage
             piece={shown}
@@ -147,26 +154,13 @@ export function PiecePreview({
 
 /** The piece at its real size, scaled to the space there is. */
 function Stage({ piece, faded, title }: { piece: ShownPiece; faded: boolean; title: string }) {
-  const area = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(0);
-  // The last one stays in sight until the next has its letters, so writing never flashes.
-  const [settled, setSettled] = useState<ShownPiece | null>(null);
-  useLayoutEffect(() => {
-    const element = area.current;
-    if (!element) return;
-    const measure = () => setRoom(element.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const { width, height } = CAMPAIGN_FORMATS[(settled ?? piece).format];
-  const scale = Math.min(room / width, MAX_HEIGHT / height, 1);
-  const frames = settled && settled.key !== piece.key ? [settled, piece] : [piece];
+  const area = useElementSize<HTMLDivElement>();
+  const { shown, frames, onSettled } = useSettledPiece(piece);
+  const { width, height } = CAMPAIGN_FORMATS[(shown ?? piece).format];
+  const scale = Math.min(area.width / width, MAX_HEIGHT / height, 1);
   return (
     <Surface padding="compact" className="bg-muted">
-      <div ref={area}>
+      <div ref={area.ref}>
         <div
           className={cn(
             "relative mx-auto overflow-hidden rounded-control transition-opacity",
@@ -174,63 +168,15 @@ function Stage({ piece, faded, title }: { piece: ShownPiece; faded: boolean; tit
           )}
           style={{ width: Math.round(width * scale), height: Math.round(height * scale) }}
         >
-          {frames.map((frame) => (
-            <PieceFrame
-              key={frame.key}
-              piece={frame}
-              scale={scale}
-              title={title}
-              isShown={frame.key === (settled ?? piece).key}
-              onSettled={() => setSettled(frame)}
-            />
-          ))}
+          <PieceFrames
+            frames={frames}
+            shown={shown}
+            scale={scale}
+            title={title}
+            onSettled={onSettled}
+          />
         </div>
       </div>
     </Surface>
-  );
-}
-
-function PieceFrame({
-  piece: { html, stillAtSeconds, format },
-  scale,
-  title,
-  isShown,
-  onSettled,
-}: {
-  piece: ShownPiece;
-  scale: number;
-  title: string;
-  isShown: boolean;
-  onSettled: () => void;
-}) {
-  const { width, height } = CAMPAIGN_FORMATS[format];
-
-  async function settle(page: Document | null) {
-    await page?.fonts?.ready;
-    for (const animation of page?.getAnimations?.() ?? []) {
-      animation.pause();
-      animation.currentTime = stillAtSeconds * 1000;
-    }
-    onSettled();
-  }
-
-  return (
-    <iframe
-      title={title}
-      // No scripts. This page has to reach the animations to stop them, hence the origin.
-      sandbox="allow-same-origin"
-      referrerPolicy="no-referrer"
-      srcDoc={html}
-      width={width}
-      height={height}
-      tabIndex={-1}
-      aria-hidden={!isShown || undefined}
-      onLoad={(event) => void settle(event.currentTarget.contentDocument)}
-      className={cn(
-        "pointer-events-none absolute top-0 left-0 max-w-none origin-top-left border-0",
-        !isShown && "invisible",
-      )}
-      style={{ transform: `scale(${scale})` }}
-    />
   );
 }

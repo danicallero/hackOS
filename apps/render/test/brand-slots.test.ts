@@ -60,7 +60,8 @@ function drawn(
 }
 
 const unique = (slots: string[]) => [...new Set(slots)].sort();
-const TEMPLATE_IDS = [...TEMPLATES.keys()].filter((id) => id !== "brand-sheet");
+/** What `design` draws is in the piece and not in the template (`design.test.ts`). */
+const TEMPLATE_IDS = [...TEMPLATES.keys()].filter((id) => !["brand-sheet", "design"].includes(id));
 
 // #2138: the API sends only these, so a template that draws another would never render.
 describe("the slots each template says it draws", () => {

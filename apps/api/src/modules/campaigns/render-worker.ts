@@ -1,9 +1,10 @@
+import type { CampaignDesign } from "@hackos/shared/campaign-design";
 import type { CampaignRenderJob } from "@hackos/shared/campaign-render";
 import { type CampaignBrandUse, campaignBrandSlots } from "@hackos/shared/campaign-template-brand";
 import {
   type CampaignTemplateSpec,
+  campaignPieceTemplate,
   campaignRevealedFacts,
-  campaignTemplate,
 } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceContent, CampaignPieceVariant } from "@hackos/shared/campaigns";
 import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
@@ -50,13 +51,14 @@ interface TaskRow extends RenderTask {
   templateId: string;
   templateVersion: number;
   content: CampaignPieceContent;
+  design: CampaignDesign | null;
 }
 
 async function readTask(lease: RenderLease): Promise<TaskRow> {
   const { rows } = await pool.query<TaskRow>(
     `SELECT r.id, r.campaign_id AS "campaignId", r.language, r.format, r.output,
             p.name AS "pieceName", v.number AS version, v.template_id AS "templateId",
-            v.template_version AS "templateVersion", v.content
+            v.template_version AS "templateVersion", v.content, v.design
        FROM campaign_renders r
        JOIN campaign_piece_versions v ON v.id = r.version_id
        JOIN campaign_pieces p ON p.id = v.piece_id
@@ -70,8 +72,8 @@ async function readTask(lease: RenderLease): Promise<TaskRow> {
 const giveUp = (reason: ConstructorParameters<typeof RenderFailure>[1], message: string) =>
   new RenderFailure("give_up", reason, message);
 
-function templateFor({ templateId, templateVersion }: TaskRow): CampaignTemplateSpec {
-  const template = campaignTemplate(templateId);
+function templateFor({ templateId, templateVersion, design }: TaskRow): CampaignTemplateSpec {
+  const template = campaignPieceTemplate(templateId, design);
   if (template?.version === templateVersion) return template;
   throw giveUp(ERROR_REASONS.CAMPAIGN_TEMPLATE_CHANGED, "The template changed in the queue");
 }
@@ -140,17 +142,18 @@ async function jobFor(
   const template = templateFor(task);
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);
-  const { language: locale, format, output } = task;
+  const { language: locale, format, output, design } = task;
   const { fields, images } = variant;
   const { logos, companies } = await logosFor(template, task, variant);
   const job = {
     request: {
       ...{ template: template.id, format, locale, output, fields },
+      ...(design && { design }),
       ...(await statementsOf(template, variant)),
     },
     images: { ...(await readImages(images)), ...logos },
     colors: await readBrandColors(pool),
-    brand: await brandFor(template, { format, fields, images: Object.keys(images) }),
+    brand: await brandFor(template, { format, fields, images: Object.keys(images), design }),
   };
   return { job, companies };
 }

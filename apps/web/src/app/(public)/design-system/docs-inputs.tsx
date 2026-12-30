@@ -42,7 +42,7 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
+import { RadioGroup, RadioOption, RadioSwatch } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppForm } from "@/hooks/use-app-form";
 import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
@@ -1042,6 +1042,27 @@ function FoodQuestion({ preset = false, failed = false }: { preset?: boolean; fa
   );
 }
 
+function SwatchDemo() {
+  const { t } = useLocale();
+  return (
+    <Held initial="dark">
+      {(value, setValue) => (
+        <RadioGroup
+          label={t("campaignDesignColor")}
+          showLabel
+          layout="inline"
+          value={value}
+          onValueChange={setValue}
+        >
+          <RadioSwatch value="dark" label={t("brandColorDark")} background="var(--foreground)" />
+          <RadioSwatch value="light" label={t("brandColorLight")} background="var(--background)" />
+          <RadioSwatch value="sky" label={t("brandColorSky")} background="var(--accent)" />
+        </RadioGroup>
+      )}
+    </Held>
+  );
+}
+
 export const RADIO_GROUP_DOC: ComponentDoc = {
   purpose: "dsDocRadioGroupPurpose",
   usage: "dsDocRadioGroupUsage",
@@ -1065,6 +1086,7 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
     { label: "list", text: "dsVariantRadioList" },
     { label: "card", text: "dsVariantRadioCard" },
     { label: 'card, size="lg"', text: "dsPropRadioGroupSize" },
+    { label: "RadioSwatch", text: "dsVariantRadioSwatch" },
   ],
   variants: (
     <Preview className="block space-y-6">
@@ -1079,6 +1101,9 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
       </MatrixRow>
       <MatrixRow label={'layout="inline"'}>
         <RadioGroupDemo layout="inline" />
+      </MatrixRow>
+      <MatrixRow label="RadioSwatch">
+        <SwatchDemo />
       </MatrixRow>
     </Preview>
   ),
@@ -1131,6 +1156,9 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
     prop("RadioOption description", "ReactNode", "dsPropRadioOptionDescription"),
     prop("RadioOption icon", "Icon", "dsPropRadioOptionIcon"),
     { ...booleanProp("RadioOption disabled", "dsPropRadioOptionDisabled"), fixed: true },
+    requiredProp("RadioSwatch value", "string | number", "dsPropRadioOptionValue"),
+    requiredProp("RadioSwatch label", "string", "dsPropRadioSwatchLabel"),
+    requiredProp("RadioSwatch background", "string", "dsPropRadioSwatchBackground"),
   ],
   guidelines: [
     {

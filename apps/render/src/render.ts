@@ -3,6 +3,7 @@ import { createReadStream } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import type { BrandColors } from "@hackos/shared/brand-colors";
+import { CAMPAIGN_DESIGN_TEMPLATE } from "@hackos/shared/campaign-design";
 import {
   CAMPAIGN_FORMATS,
   type CampaignPublicFact,
@@ -16,6 +17,7 @@ import {
   campaignCompanyImages,
   campaignFieldProblems,
   campaignImageProblems,
+  campaignPieceTemplate,
   campaignRevealedFacts,
 } from "@hackos/shared/campaign-templates";
 import { measuredWith } from "./blocks/text-fit.js";
@@ -109,6 +111,18 @@ export interface ComposedPiece {
   fonts: OwnFonts["hashes"];
 }
 
+/** What it takes is what its layers do. A text or an image still to fill leaves its place empty. */
+function templateOf({ template: id, design }: CampaignRenderRequest): CampaignTemplate {
+  const template = TEMPLATES.get(id);
+  if (!template) throw new RenderRequestError(`Unknown template "${id}"`);
+  if ((id === CAMPAIGN_DESIGN_TEMPLATE) !== (design !== undefined)) {
+    throw new RenderRequestError(
+      design ? `Template "${id}" takes no design` : `Template "${id}" needs a design`,
+    );
+  }
+  return { ...template, ...campaignPieceTemplate(id, design, { isDraft: true }) };
+}
+
 /** Checks a request and writes its HTML: what a render plays and the lab shows. */
 export async function composePiece(
   input: unknown,
@@ -128,8 +142,7 @@ export async function composePiece(
     });
   }
   const request = parsed.data;
-  const template = TEMPLATES.get(request.template);
-  if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
+  const template = templateOf(request);
   refuse(template, "field", campaignFieldProblems(template, request.fields));
   checkReveals(template, request);
   const images = await readImages(template, imagePaths ?? {});
@@ -144,6 +157,7 @@ export async function composePiece(
       locale: request.locale,
       fields: withoutBlanks(request.fields),
       images,
+      design: request.design,
       brand: stage,
     }),
   );

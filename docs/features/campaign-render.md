@@ -15,7 +15,9 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `packages/shared/src/campaign-template-brand.ts` | Which slots of the edition's brand each template draws, by format, fields and images |
 | `apps/render/src/brand/` | The brand library and the stage that copies its files into a composition |
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the sponsors, notice and winners pieces |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `packages/shared/src/campaign-design.ts` | The layers of a piece laid out by hand and where each one goes in every format, for the API, the editor and the template `design` |
+| `packages/shared/src/campaign-formats.ts` | The size and safe zone of each format |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -408,6 +410,19 @@ permission to be published and never goes in the repo.
   settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
   matches the first, with the photo and Emilia, and a screen can loop the MP4.
 
+### `design`
+
+Draws the [design](./campaigns/designs.md) of a piece laid out by hand, over a flat color or one of the two
+skies. It has no fields of its own: each text and image layer takes its content by its id.
+
+- **Every layer is an element with `data-design-layer`**, its id. The editor shows this same page and moves those
+  elements, so what is seen there is what the file has. Keep the attribute, and keep the box of the layer
+  on that element. It cannot be called `data-layer`: HyperFrames refuses to make a video with that one.
+- **A text** starts at its size and shrinks to its box. One without words, or an image that is not chosen,
+  is left out.
+- **9 seconds**, with the still at 7 s. The flat Emilias make their gesture; a layer of any other kind only
+  comes in and leaves.
+
 ## What a piece reveals
 
 No campaign or screen may show the public a winner before its publication (H60), or a member's name
@@ -458,6 +473,14 @@ units to a format and gives its safe zone in those units, `fitText` measures a t
 The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
 tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
 the page HyperFrames plays.
+
+### Flat Emilias (`src/blocks/flat-emilia.ts`)
+
+The drawings of the empty states (`packages/shared/src/mascot-art.ts`) as inline SVG in the
+colors of a `FlatTone`, and `flatMotionCss`, which writes the gestures of `mascot-motion.ts` as CSS
+the engine can seek. They come from the repo, so they take no slot of the brand. **A change to one
+of those drawings or gestures changes the pieces laid out with it: raise the `version` of `design`.** `gesturesEnd` says when the last gesture is over, which has to be before the piece
+ends.
 
 ### QR code (`src/blocks/qr.ts`)
 
