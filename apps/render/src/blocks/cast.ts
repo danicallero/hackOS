@@ -106,7 +106,6 @@ export const CAST_CSS = `.cast { position: absolute; inset: 0; width: 100%; heig
 
 /** The color of a thing in a drawing, by how its outline starts. */
 export type Tint = readonly [outline: string, color: string];
-export const GRAPES: Tint = ["3.700", PAINT.grape];
 
 export function tinted(markup: string, tints: readonly Tint[]): string {
   return tints.reduce((all, [outline, color]) => {
@@ -177,6 +176,37 @@ function hatOf(id: string, { x, y, tilt, size }: Hat): string {
 }
 const EMILIA_HAT = hatOf("emilia", { x: 56.2, y: 2.7, tilt: 5, size: 0.74 });
 
+const grapeAt = ([x, y]: readonly [x: number, y: number]) =>
+  `<circle cx="${x}" cy="${y}" r="3.700" fill="${PAINT.grape}" stroke-width="2"/><path d="M${x - 1.6} ${y - 1.2}q.6-1 1.6-1" stroke="${shade("paper")}" stroke-width="1"/>`;
+
+/** With the one in her beak, the twelve that are eaten in Spain with the bells of midnight. */
+const GRAPES_IN_GLASS = [
+  ...([
+    [92.5, -2.5],
+    [99.5, -2.5],
+  ] as const),
+  ...([
+    [85.8, 4.5],
+    [92.6, 3.5],
+    [99.4, 3.5],
+    [106.2, 4.5],
+  ] as const),
+  ...([
+    [84.5, 11],
+    [90.3, 10.4],
+    [96, 10],
+    [101.7, 10.4],
+    [107.5, 11],
+  ] as const),
+];
+const BOWL = "M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z";
+const GLASS_STEM = "M96 31V46M87 48H105";
+const GLASS_OF_GRAPES = [
+  `<path d="${GLASS_STEM}" stroke-width="7.600"/><path d="${GLASS_STEM}" stroke="${shade("skyPlain")}" stroke-width="3"/>`,
+  ...GRAPES_IN_GLASS.map(grapeAt),
+  `<path d="${BOWL}" fill="${shade("skyPlain")}"/><path d="M86 19c1 4 3 6 5 7.500" stroke="${shade("paper")}" stroke-width="2.400"/><path d="${BOWL}" stroke="${shade("paper")}" stroke-width="1.600"/>`,
+].join("");
+
 /** Her parts are the same in every drawing, so painting each one paints all of them. */
 const PAINTED: readonly (readonly [part: string, painted: string])[] = [
   [
@@ -195,10 +225,8 @@ const PAINTED: readonly (readonly [part: string, painted: string])[] = [
     'M95 40v9M85 52h20" fill="none" />',
     `" fill="none"/><path d="M95 41V52M86 52h18" stroke-width="6.600"/><path d="M95 41V52M86 52h18" stroke="${GOLD}" stroke-width="2.200"/>`,
   ],
-  [
-    EMILIA_PARTS.glassFoot,
-    `<path d="M96 31V46M88 47.500H104" stroke-width="6.600"/><path d="M96 31V46M88 47.500H104" stroke="${shade("skyPlain")}" stroke-width="2.200"/>`,
-  ],
+  [EMILIA_PARTS.grapeInBeak, grapeAt([54.5, 23])],
+  [EMILIA_PARTS.glassOfGrapes, GLASS_OF_GRAPES],
 ];
 
 const EMILIA_COLORS = [shade("paper"), PAINT.shaded];

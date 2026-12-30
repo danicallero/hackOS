@@ -1,5 +1,5 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { EMILIA_SURROUNDINGS } from "@hackos/shared/mascot-art";
+import { EMILIA_PARTS, EMILIA_SURROUNDINGS } from "@hackos/shared/mascot-art";
 import {
   type Contact,
   edgeOf,
@@ -8,7 +8,6 @@ import {
   flatAt,
   flatSceneCss,
   friendAs,
-  GRAPES,
   rowOf,
   type Spot,
   suitcase,
@@ -195,7 +194,7 @@ const SCENES: Record<GreetingDrawing, Scene> = {
     border: shade("nightFront"),
     view: { left: 38, top: -26, width: 80, height: 115 },
     contacts: SOLO_FEET,
-    tints: [GRAPES, ["M80 14H112", shade("skyPlain")]],
+    without: [EMILIA_PARTS.grapeInTheAir],
     behind: (input, place) => {
       const { frame, taken } = place;
       const house = street(input, place, {

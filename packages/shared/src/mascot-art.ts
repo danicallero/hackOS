@@ -311,13 +311,9 @@ const firework = (x: number, y: number, size: number) =>
   `<g transform="translate(${x} ${y}) scale(${size})" stroke-width="${(2.4 / size).toFixed(3)}"><path d="M0-7V-17M0 7V17M-7 0H-17M7 0H17M5-5l5-5M-5-5l-5-5M5 5l5 5M-5 5l-5 5"/></g>`;
 const NEW_YEAR_HAT = `<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>`;
 const GLASS_FOOT = `<path d="M96 31V46M88 47.500H104" stroke-width="2.600"/>`;
-/** The grapes eaten at midnight on New Year's Eve in Spain: one in her beak, more in the glass. */
-const NEW_YEAR = `${BODY}
-${HAPPY_EYES}${BEAK}
-${NEW_YEAR_HAT}
-${grape(54.5, 23)}
-${FEET}
-<g class="turn-cheers">${(
+const GRAPE_IN_BEAK = grape(54.5, 23);
+const GRAPE_IN_THE_AIR = `<g class="turn-grape" opacity="0">${grape(96, -4)}</g>`;
+const GLASS_OF_GRAPES = `${(
   [
     [89, 4],
     [96, 2.5],
@@ -329,8 +325,15 @@ ${FEET}
   ] as const
 )
   .map(([x, y]) => grape(x, y))
-  .join("")}${GLASS_FOOT}${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}
-${HELD_WING}</g><g class="turn-grape" opacity="0">${grape(96, -4)}</g>
+  .join("")}${GLASS_FOOT}${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}`;
+/** The grapes eaten at midnight on New Year's Eve in Spain: one in her beak, more in the glass. */
+const NEW_YEAR = `${BODY}
+${HAPPY_EYES}${BEAK}
+${NEW_YEAR_HAT}
+${GRAPE_IN_BEAK}
+${FEET}
+<g class="turn-cheers">${GLASS_OF_GRAPES}
+${HELD_WING}</g>${GRAPE_IN_THE_AIR}
 <g class="turn-firework">${firework(10, 12, 1)}</g><g class="turn-firework-late">${firework(122, -2, 0.7)}</g>
 <g class="turn-confetti"><path d="M28 34l4 3M-6 44l1 5M22 58l5-2M118 58l4-3M80-13l3 4M124 34l1 5M34-12l-3 4M8 78l4 3M112 82l5 1" stroke-width="3"/><path d="M-4 66q3-4 5 0t5 0M116 70q3-4 5 0t5 0" stroke-width="2.200"/></g>`;
 
@@ -498,7 +501,9 @@ export const EMILIA_PARTS = {
   feet: FEET,
   hat: NEW_YEAR_HAT,
   partyHat: PARTY_HAT,
-  glassFoot: GLASS_FOOT,
+  grapeInBeak: GRAPE_IN_BEAK,
+  grapeInTheAir: GRAPE_IN_THE_AIR,
+  glassOfGrapes: GLASS_OF_GRAPES,
   /** The shaded side of her neck and belly. */
   shade: `<path d="M62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C70 72 74 62 66 54C56 45 56 32 58 25z"/>`,
 } as const;

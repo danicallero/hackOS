@@ -40,6 +40,18 @@ const GROUNDS = /^(folder|bar\d|line\d|floor)$/;
 /** What says A Coruña. A piece has one of them, or none. */
 const PLACES = /^(house|tower|lighthouse|streetlight|bay|gull)$/;
 
+const GRAPE = "#a9d36a";
+const RIM = 14;
+
+/** The grapes of a drawing in the order they are painted, by their middle in its units. */
+const grapesOf = ({ html }: Drawing) =>
+  [...html.matchAll(/<circle ([^>]*)>/g)]
+    .filter(([, all = ""]) => all.includes(`fill="${GRAPE}"`))
+    .map(([, all = ""]) => {
+      const read = (key: string) => Number(new RegExp(`\\b${key}="([^"]*)"`).exec(all)?.[1]);
+      return { x: read("cx"), y: read("cy"), r: read("r"), line: read("stroke-width") };
+    });
+
 interface Painted {
   /** Where it is in its drawing, whatever it is painted with. */
   place: string;
@@ -183,6 +195,28 @@ describe("the look of the pieces", () => {
       expect((crab?.box.left ?? 0) - rightOf((octopus as Drawing).box)).toBeGreaterThan(
         150 * frame.unit,
       );
+    }
+  });
+
+  // H55, #1420: twelve grapes, one for each bell of midnight in Spain. The two of the crab are apart.
+  it.each(FORMATS)("has twelve grapes to count, and two of the crab, in %s", (_name, format) => {
+    const { blocks } = sheetOf("greeting", casesOf("greeting").sample as SheetCase, format);
+    const grapes = (id: string) =>
+      grapesOf(blocks.find((block) => block.kind === "drawing" && block.id === id) as Drawing);
+    const inBeak = grapes("emilia").filter(({ x }) => x < 80);
+    const inGlass = grapes("emilia").filter(({ x }) => x >= 80);
+    expect([inBeak.length, inGlass.length, grapes("crab").length]).toEqual([1, 11, 2]);
+    for (const [index, { x, y, r, line }] of inGlass.entries()) {
+      const over = inGlass.slice(index + 1);
+      const isSeen = (left: number, top: number) =>
+        top < RIM - 1.4 &&
+        over.every((other) => Math.hypot(left - other.x, top - other.y) > other.r + other.line / 2);
+      const steps = Array.from({ length: 21 }, (_, step) => (step / 10 - 1) * (r - line / 2));
+      const inside = steps
+        .flatMap((across) => steps.map((down) => [across, down] as const))
+        .filter(([across, down]) => Math.hypot(across, down) <= r - line / 2);
+      const seen = inside.filter(([across, down]) => isSeen(x + across, y + down));
+      expect(seen.length / inside.length, `grape ${index + 1}`).toBeGreaterThan(0.55);
     }
   });
 
