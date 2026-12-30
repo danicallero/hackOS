@@ -34,8 +34,17 @@ export interface CampaignAuthor {
   surname: string | null;
 }
 
+/** What a campaign has, to tell one from another in a list. Canceled and archived things do not count. */
+export interface CampaignSummary extends Campaign {
+  emails: number;
+  posts: number;
+  pieces: number;
+  /** The next thing that goes out by itself. */
+  nextOutAt: string | null;
+}
+
 export interface CampaignPage {
-  items: Campaign[];
+  items: CampaignSummary[];
   total: number;
 }
 
@@ -300,6 +309,20 @@ export function isCampaignAudienceSurprise(confirmed: number, now: number): bool
 
 export interface CampaignDeliveryPage {
   items: CampaignDelivery[];
+  total: number;
+}
+
+/** A delivery seen from outside its campaign, to plan all of them together. */
+export interface CampaignOutgoing extends CampaignDelivery {
+  campaign: Pick<Campaign, "id" | "name">;
+  /** Only in a social delivery whose channel is chosen. */
+  network: CampaignNetwork | null;
+  /** When it goes out or went out; null while nobody chose a time. */
+  outAt: string | null;
+}
+
+export interface CampaignOutgoingPage {
+  items: CampaignOutgoing[];
   total: number;
 }
 

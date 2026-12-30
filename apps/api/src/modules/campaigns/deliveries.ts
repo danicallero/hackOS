@@ -89,6 +89,17 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
   }));
 }
 
+/** In no order. */
+export async function readDeliveries(
+  db: Queryable,
+  ids: readonly number[],
+): Promise<CampaignDelivery[]> {
+  const { rows } = await db.query<DeliveryRow>(`${SELECT_DELIVERY} AND d.id = ANY($1::int[])`, [
+    ids,
+  ]);
+  return present(db, rows);
+}
+
 const notFound = () =>
   new NotFoundError("Delivery not found", { code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND });
 

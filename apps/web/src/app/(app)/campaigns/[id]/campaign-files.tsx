@@ -46,7 +46,6 @@ export function CampaignFiles({
   onChanged,
   uploads,
   downloads,
-  uploadAction,
 }: {
   campaignId: number;
   /** Only looks and downloads. */
@@ -55,7 +54,6 @@ export function CampaignFiles({
   onChanged: () => void;
   uploads: Transfers;
   downloads: AssetDownloads;
-  uploadAction: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const list = useAssetList(campaignId, revision);
@@ -170,7 +168,7 @@ export function CampaignFiles({
         />
       </div>
       {limits}
-      <AssetGrid list={list} uploadAction={uploadAction}>
+      <AssetGrid list={list}>
         {items.map((asset) => (
           <AssetTile
             key={asset.id}
@@ -208,11 +206,9 @@ export function CampaignFiles({
 
 function AssetGrid({
   list,
-  uploadAction,
   children,
 }: {
   list: ReturnType<typeof useAssetList>;
-  uploadAction: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { t } = useLocale();
@@ -252,7 +248,7 @@ function AssetGrid({
       }
     />
   ) : (
-    <EmptyState art="folder" title={t("campaignNoFilesYet")} action={uploadAction} />
+    <EmptyState art="folder" title={t("campaignNoFilesYet")} />
   );
 }
 

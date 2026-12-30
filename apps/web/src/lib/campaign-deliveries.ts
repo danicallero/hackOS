@@ -22,6 +22,8 @@ import type { Language } from "@hackos/shared/locale";
 import { api } from "@/lib/api";
 import { audienceFits, sameAudience } from "@/lib/campaign-audience";
 import { showsImage } from "@/lib/campaign-email-body";
+import { OUTGOING_KEY } from "@/lib/campaign-outgoing";
+import { CAMPAIGN_LIST_KEY } from "@/lib/campaigns";
 import { LANGS } from "@/lib/i18n";
 import { expireServerStatePrefix, type ServerStateKey, writeServerState } from "@/lib/server-state";
 
@@ -115,6 +117,8 @@ export const deliveriesApi = {
 export function storeDelivery(delivery: CampaignDeliveryDetail): void {
   writeServerState(deliveryKey(delivery.campaignId, delivery.id), delivery);
   expireServerStatePrefix(listPrefix(delivery.campaignId));
+  expireServerStatePrefix(OUTGOING_KEY);
+  expireServerStatePrefix(CAMPAIGN_LIST_KEY);
 }
 
 export const contentOf = ({

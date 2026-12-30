@@ -45,7 +45,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: view.push, replace: vi.fn() }),
   useParams: () => ({ id: "7", pieceId: "3" }),
   usePathname: () => "/campaigns/7",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams("view=pieces"),
 }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
 vi.mock("@/lib/session", () => ({
@@ -243,8 +243,9 @@ describe("pieces of a campaign (#1420)", () => {
     let finish = (_created: CampaignPieceDetail) => {};
     post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
     await open(<CampaignPage />);
-    await press("createCampaignPiece");
-    await press("createCampaignPiece");
+    await press("create");
+    await choose("menuitem", "campaignGraphicPiece");
+    await press("create");
     expect(getAllByRole(document.body, "alert")).toHaveLength(2);
     expect(post).not.toHaveBeenCalled();
 
@@ -290,7 +291,7 @@ describe("pieces of a campaign (#1420)", () => {
     stored.pieces = listOf(piece());
     await open(<CampaignPage />);
     shows("Example Labs");
-    noButton("createCampaignPiece");
+    noButton("create");
     noButton(/rowActionsAria/);
   });
 });

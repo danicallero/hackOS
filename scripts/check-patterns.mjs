@@ -57,6 +57,8 @@ const tableGrids = [
   "apps/web/src/components/logistics/rsvp-matrix.tsx",
   // Its columns are the judges of one team, not fields of a record.
   "apps/web/src/components/common/evaluations-table.tsx",
+  // Its cells are the days of a month.
+  "apps/web/src/app/(app)/campaigns/campaign-calendar.tsx",
 ];
 // docs/design/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
 const editableGrids = [

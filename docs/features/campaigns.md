@@ -915,7 +915,8 @@ Request and response shapes are in `/documentation`.
 
 | Route | Capability | Result |
 |---|---|---|
-| `GET /api/campaigns` | `campaigns:read` | One page, newest first, with `total`. `status`, `limit` (1..200, 50 by default) and `offset` |
+| `GET /api/campaigns` | `campaigns:read` | One page, newest first, with `total`, how many emails, posts and pieces each one has and when it goes out next. `status`, `limit` (1..200, 50 by default) and `offset` |
+| `GET /api/campaigns/deliveries` | `campaigns:read` | What goes out in every campaign, by its time, each with its campaign and network. `from` and `to` keep some days, `dated=false` lists what has no time yet, `kind` keeps email or social |
 | `POST /api/campaigns` | `campaigns:write` | 201 with the new active campaign |
 | `GET /api/campaigns/channels` | `campaigns:read` | The connected social accounts, see [Social channels](#social-channels) |
 | `GET /api/campaigns/:id` | `campaigns:read` | The campaign, archived or not |

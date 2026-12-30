@@ -36,6 +36,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
+import { CreateMenu } from "../create-menu";
 import { useCampaignStatus } from "../use-campaign-status";
 import { CampaignFiles } from "./campaign-files";
 import { DeliveriesSection } from "./deliveries-section";
@@ -75,6 +76,8 @@ function CampaignLoader({ id }: { id: number }) {
   return <CampaignRecord key={data.id} campaign={data} onStale={refresh} />;
 }
 
+const OLD_VIEWS = { overview: "deliveries" } as const;
+
 function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: () => void }) {
   const { t, language } = useLocale();
   const canWrite = useCan(CAPABILITIES.CAMPAIGNS_WRITE);
@@ -83,8 +86,9 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
   const locked = !canWrite || archived;
   const { tab: view, setTab: setView } = useUrlTab({
     param: "view",
-    values: ["overview", "files"],
-    defaultValue: "overview",
+    values: ["deliveries", "pieces", "files"],
+    defaultValue: "deliveries",
+    aliases: OLD_VIEWS,
   });
   const inFiles = view === "files";
   const [filesRevision, setFilesRevision] = useState(0);
@@ -121,7 +125,8 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                 value={view}
                 onValueChange={setView}
                 items={[
-                  { value: "overview", label: t("campaignOverview") },
+                  { value: "deliveries", label: t("campaignDeliveries") },
+                  { value: "pieces", label: t("campaignPieces") },
                   { value: "files", label: t("campaignFiles") },
                 ]}
               />
@@ -146,8 +151,12 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
               )
             }
             primaryAction={
-              inFiles &&
-              !locked && <UploadButton accept={CAMPAIGN_ASSET_ACCEPT} onFiles={uploads.start} />
+              !locked &&
+              (inFiles ? (
+                <UploadButton accept={CAMPAIGN_ASSET_ACCEPT} onFiles={uploads.start} />
+              ) : (
+                <CreateMenu campaign={campaign} />
+              ))
             }
           />
         }
@@ -162,6 +171,16 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                 disabled={locked}
                 onSave={(name) => save({ name: campaignName(name ?? "") })}
               />
+              {(!locked || campaign.objective) && (
+                <TextProperty
+                  label={t("campaignObjective")}
+                  value={campaign.objective}
+                  maxLength={CAMPAIGN_OBJECTIVE_MAX_LENGTH}
+                  multiline
+                  disabled={locked}
+                  onSave={(objective) => save({ objective })}
+                />
+              )}
               <Property label={t("created")}>
                 {formatEventDate(campaign.createdAt, language, "dateTime")}
               </Property>
@@ -172,21 +191,11 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
           )
         }
       >
-        <TabsContent value="overview" className="space-y-(--page-section-gap)">
-          {(!locked || campaign.objective) && (
-            <PropertyList title={t("campaignObjective")} stacked>
-              <TextProperty
-                label={t("campaignObjective")}
-                value={campaign.objective}
-                maxLength={CAMPAIGN_OBJECTIVE_MAX_LENGTH}
-                multiline
-                disabled={locked}
-                onSave={(objective) => save({ objective })}
-              />
-            </PropertyList>
-          )}
-          <PiecesSection campaign={campaign} />
+        <TabsContent value="deliveries">
           <DeliveriesSection campaign={campaign} />
+        </TabsContent>
+        <TabsContent value="pieces">
+          <PiecesSection campaign={campaign} />
         </TabsContent>
         <TabsContent value="files">
           <CampaignFiles
@@ -196,15 +205,6 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
             onChanged={filesChanged}
             uploads={uploads.transfers}
             downloads={downloads}
-            uploadAction={
-              !locked && (
-                <UploadButton
-                  variant="outline"
-                  accept={CAMPAIGN_ASSET_ACCEPT}
-                  onFiles={uploads.start}
-                />
-              )
-            }
           />
         </TabsContent>
       </RecordLayout>

@@ -1,10 +1,16 @@
-import type { Campaign, CampaignPage, CampaignStatus } from "@hackos/shared/campaigns";
+import type {
+  Campaign,
+  CampaignPage,
+  CampaignStatus,
+  CampaignSummary,
+} from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { OUT_AT } from "./delivery-time.js";
 import { cancelScheduled } from "./publication-state.js";
 import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import { cancelScheduledSends } from "./scheduled-send-state.js";
@@ -20,10 +26,28 @@ interface CampaignRow {
   updated_at: Date;
 }
 
+interface SummaryRow extends CampaignRow {
+  emails: number;
+  posts: number;
+  pieces: number;
+  next_out_at: Date | null;
+}
+
+const SUMMARY = `LEFT JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE d.kind = 'email')::int AS emails,
+           count(*) FILTER (WHERE d.kind = 'social')::int AS posts,
+           min(${OUT_AT}) FILTER (WHERE ${OUT_AT} > now()) AS next_out_at
+      FROM campaign_deliveries d
+     WHERE d.campaign_id = c.id AND d.status <> 'canceled') deliveries ON true
+  LEFT JOIN LATERAL (
+    SELECT count(*)::int AS pieces FROM campaign_pieces p
+     WHERE p.campaign_id = c.id AND p.status = 'active') pieces ON true`;
+
 const COLUMNS = "c.id, c.name, c.objective, c.status, c.created_at, c.updated_at";
 
 /** H54: a campaign is on the review-fixture side of whoever created it; `$1` is the caller's. */
-const IN_SCOPE = `FROM campaigns c LEFT JOIN users author ON author.id = c.created_by
+const inScope = (joined = "") => `FROM campaigns c
+  LEFT JOIN users author ON author.id = c.created_by ${joined}
   WHERE c.event_key = current_edition() AND COALESCE(author.is_test_account, false) = $1`;
 
 function present(row: CampaignRow): Campaign {
@@ -37,6 +61,14 @@ function present(row: CampaignRow): Campaign {
   };
 }
 
+const presentSummary = (row: SummaryRow): CampaignSummary => ({
+  ...present(row),
+  emails: row.emails,
+  posts: row.posts,
+  pieces: row.pieces,
+  nextOutAt: row.next_out_at?.toISOString() ?? null,
+});
+
 async function findCampaign(
   db: Queryable,
   actorId: number,
@@ -44,7 +76,7 @@ async function findCampaign(
   lock: "" | "FOR UPDATE OF c",
 ): Promise<Campaign> {
   const { rows } = await db.query<CampaignRow>(
-    `SELECT ${COLUMNS} ${IN_SCOPE} AND c.id = $2 ${lock}`,
+    `SELECT ${COLUMNS} ${inScope()} AND c.id = $2 ${lock}`,
     [await isSyntheticOperator(db, actorId), id],
   );
   if (!rows[0]) {
@@ -79,17 +111,17 @@ export async function listCampaigns(
   actorId: number,
   query: CampaignListQuery,
 ): Promise<CampaignPage> {
-  const matching = `${IN_SCOPE} AND ($2::text IS NULL OR c.status = $2)`;
+  const matching = "AND ($2::text IS NULL OR c.status = $2)";
   const filter = [await isSyntheticOperator(pool, actorId), query.status ?? null];
-  const { rows } = await pool.query<CampaignRow>(
-    `SELECT ${COLUMNS} ${matching} ORDER BY c.created_at DESC, c.id DESC LIMIT $3 OFFSET $4`,
+  const { rows } = await pool.query<SummaryRow>(
+    `SELECT ${COLUMNS}, deliveries.*, pieces.pieces ${inScope(SUMMARY)} ${matching} ORDER BY c.created_at DESC, c.id DESC LIMIT $3 OFFSET $4`,
     [...filter, query.limit, query.offset],
   );
   const { rows: counted } = await pool.query<{ total: number }>(
-    `SELECT count(*)::int AS total ${matching}`,
+    `SELECT count(*)::int AS total ${inScope()} ${matching}`,
     filter,
   );
-  return { items: rows.map(present), total: counted[0]?.total ?? 0 };
+  return { items: rows.map(presentSummary), total: counted[0]?.total ?? 0 };
 }
 
 export async function getCampaign(actorId: number, id: number): Promise<Campaign> {

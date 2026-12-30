@@ -130,7 +130,7 @@ const answers = Object.keys(responses)
   .map((name) => `${JSON.stringify(name)}: ${JSON.stringify(responses[name])}`);
 writeFileSync(
   OUTPUT,
-  `{\n"paths": ${JSON.stringify([...found].sort(byName))},\n"responses": {\n${answers.join(",\n")}\n}\n}\n`,
+  `{\n"recordedAt": ${JSON.stringify(new Date().toISOString())},\n"paths": ${JSON.stringify([...found].sort(byName))},\n"responses": {\n${answers.join(",\n")}\n}\n}\n`,
 );
 console.log(`${found.size} screens, ${Object.keys(responses).length} answers in ${OUTPUT}`);
 if (untitled.length > 0) {
