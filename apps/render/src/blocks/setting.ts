@@ -184,7 +184,7 @@ export function celebration(
   return setting(
     "celebration",
     format,
-    `<g class="papers">${papers}</g>${bursts.map(firework).join("")}`,
+    `<g class="papers">${papers}</g>${bursts.map((spark, index) => firework(spark, index)).join("")}`,
   );
 }
 

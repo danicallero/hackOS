@@ -56,8 +56,9 @@ export function logoGrid(logos: readonly BrandAsset[], box: Box): Box[] {
   const grids = Array.from({ length: Math.min(MOST_COLUMNS, logos.length) }, (_, index) =>
     gridOf(logos, box, index + 1),
   );
-  const { columns, rows, area } = grids.reduce((best, grid) =>
-    grid.area > best.area ? grid : best,
+  const { columns, rows, area } = grids.reduce(
+    (best, grid) => (grid.area > best.area ? grid : best),
+    gridOf(logos, box, 1),
   );
   const step = { x: box.width / columns, y: box.height / rows };
   return logos.map(({ width, height }, index) => {

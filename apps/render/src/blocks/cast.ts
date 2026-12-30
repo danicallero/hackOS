@@ -67,6 +67,7 @@ const drawn = (
 ) =>
   `<svg class="cast" viewBox="${left} ${top} ${width} ${height}" aria-hidden="true" style="--background:${light};--muted:${dark}">${markup}</svg>`;
 
+const TAG = /<(\/?)(\w+)([^<>\w][^<>]*)?>/g;
 const attribute = (attributes: string, name: string) =>
   new RegExp(`\\s${name}="([^"]*)"`).exec(attributes)?.[1];
 
@@ -77,11 +78,13 @@ const attribute = (attributes: string, name: string) =>
 export function silhouette(markup: string, edge: number): string {
   const paper = shade("paper");
   const open = [{ scale: 1, line: LINE, stroke: "currentColor", fill: "none" }];
-  const shape = markup.replace(/<(\/?)(\w+)([^>]*?)(\/?)>/g, (tag, closes, name, all, ends) => {
+  const shape = markup.replace(TAG, (tag, closes, name, inside = "") => {
     if (closes) {
       open.pop();
       return tag;
     }
+    const ends = inside.endsWith("/") ? "/" : "";
+    const all = ends ? inside.slice(0, -1) : inside;
     const outer = open.at(-1) ?? { scale: 1, line: LINE, stroke: "currentColor", fill: "none" };
     const scale = /scale\((-?[\d.]+)/.exec(attribute(all, "transform") ?? "")?.[1] ?? 1;
     const own = {

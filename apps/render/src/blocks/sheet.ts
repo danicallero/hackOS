@@ -425,14 +425,11 @@ export function flatPicture(
   };
 }
 
-/** The largest box of these proportions in any of the places, at the bottom right of its place. */
-export function roomiest(ratio: number, places: readonly Box[]): Box {
-  const boxes = places.map((place) => {
-    const width = Math.max(0, Math.min(place.width, place.height * ratio));
-    const height = width / ratio;
-    return { left: rightOf(place) - width, top: bottomOf(place) - height, width, height };
-  });
-  return boxes.reduce((best, box) => (box.width > best.width ? box : best));
+/** The largest box of these proportions in a place, at its bottom right. */
+export function roomiest(ratio: number, place: Box): Box {
+  const width = Math.max(0, Math.min(place.width, place.height * ratio));
+  const height = width / ratio;
+  return { left: rightOf(place) - width, top: bottomOf(place) - height, width, height };
 }
 
 /** The box of a whole drawing, of which only this part, from 0 to 1, has to fill `box`. */
