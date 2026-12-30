@@ -235,7 +235,7 @@ describe("who an email is for (#1420)", () => {
   it("can go to everyone, also to who does not accept promotional email", async () => {
     stored.delivery = delivery();
     await open();
-    await choose("switch", "campaignAudienceEveryone");
+    await choose("checkbox", "campaignAudienceEveryone");
     patch.mockResolvedValue(delivery(undefined, { revision: 4 }));
     await save();
     expect(lastChanges()).toEqual({ basedOn: 3, audience: { ...audience, purpose: "event" } });
@@ -245,10 +245,10 @@ describe("who an email is for (#1420)", () => {
     stored.options = withPast;
     stored.delivery = delivery(undefined, ofEditions("e2027", "e2025"));
     await open();
-    await choose("switch", "campaignAudienceEveryone");
+    await choose("checkbox", "campaignAudienceEveryone");
     shows("campaignAudienceEveryonePast");
     expect(saveButton().disabled).toBe(true);
-    await choose("switch", "campaignAudienceEveryone");
+    await choose("checkbox", "campaignAudienceEveryone");
     hides("campaignAudienceEveryonePast");
   });
 

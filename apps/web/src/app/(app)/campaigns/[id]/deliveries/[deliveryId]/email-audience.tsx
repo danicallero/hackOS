@@ -12,7 +12,7 @@ import type { Language } from "@hackos/shared/locale";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { Property, PropertyList } from "@/components/common/property-list";
@@ -132,8 +132,7 @@ function AudienceFields({
   const isStarted = audienceOrNone(audience) !== null;
   return (
     <>
-      <SwitchRow
-        plain
+      <CheckboxRow
         label={t("campaignAudienceEveryone")}
         hint={t("campaignAudienceEveryoneHint")}
         checked={audience.purpose === "event"}
