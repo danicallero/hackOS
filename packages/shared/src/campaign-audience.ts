@@ -44,6 +44,10 @@ const editions = choices(
 ).optional();
 
 const groupSchema = z.discriminatedUnion("type", [
+  /** H8: whoever a role lets into the campaign's edition. */
+  z.object({ type: z.literal("access") }).strict(),
+  /** H15: whoever has a place, confirmed or not, thanks to an application. */
+  z.object({ type: z.literal("place") }).strict(),
   z
     .object({
       type: z.literal("attendance"),
@@ -71,6 +75,14 @@ const groupSchema = z.discriminatedUnion("type", [
     .strict(),
 ]);
 
+/** H51: what an email is, which decides whether it needs consent for promotional email. */
+export const CAMPAIGN_EMAIL_PURPOSES = ["promotional", "event"] as const;
+export type CampaignEmailPurpose = (typeof CAMPAIGN_EMAIL_PURPOSES)[number];
+
+/** Information about an event is for the people of that event, not for those of past ones. */
+const readsEditions = (group: z.infer<typeof groupSchema>) =>
+  "editions" in group && group.editions !== undefined;
+
 /**
  * Everyone in at least one `include` group, minus everyone in any `exclude` group, and, with
  * `languages`, only the people who use one of them. `include` is required, so nothing chosen is
@@ -82,10 +94,19 @@ export const campaignAudienceSchema = z
     include: z.array(groupSchema).min(1).max(CAMPAIGN_AUDIENCE_MAX_GROUPS),
     exclude: z.array(groupSchema).max(CAMPAIGN_AUDIENCE_MAX_GROUPS).default([]),
     languages: choices(z.enum(LANGS), LANGS.length).optional(),
+    /** H51: `event` also reaches who has not agreed to promotional email. Absent, promotional. */
+    purpose: z.literal("event").optional(),
   })
-  .strict();
+  .strict()
+  .refine(({ purpose, include }) => !purpose || !include.some(readsEditions), {
+    message: "An email about the event cannot go to past editions",
+    path: ["purpose"],
+  });
 
 export type CampaignAudience = z.infer<typeof campaignAudienceSchema>;
+
+export const campaignEmailPurpose = (audience: CampaignAudience | null): CampaignEmailPurpose =>
+  audience?.purpose ?? "promotional";
 export type CampaignAudienceGroup = z.infer<typeof groupSchema>;
 
 /** Why someone in the audience gets no email; each person counts once, under the first that applies. */
@@ -119,7 +140,7 @@ export interface CampaignAudienceCount {
    * chosen by hand are not in the numbers either, however many they are.
    */
   smallGroups: number;
-  /** True: people without consent for promotional email are in `leftOut`, not in `recipients`. */
+  /** Whether people without consent for promotional email are in `leftOut`, not in `recipients`. */
   promotionalConsentApplied: boolean;
 }
 

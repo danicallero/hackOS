@@ -1,5 +1,6 @@
 "use client";
 
+import type { CampaignEmailPurpose } from "@hackos/shared/campaign-audience";
 import type {
   CampaignAsset,
   CampaignDelivery,
@@ -50,11 +51,13 @@ export function useEmailPreview(
     language,
     content,
     files,
+    purpose,
   }: {
     language: Language;
     /** Null when there is nothing the API could show. */
     content: CampaignEmailContent | null;
     files: readonly CampaignAsset[];
+    purpose: CampaignEmailPurpose;
   },
 ) {
   const [shown, setShown] = useState<{ key: string; preview: LoadedPreview } | null>(null);
@@ -67,6 +70,7 @@ export function useEmailPreview(
     language,
     content,
     items: deliveryItems(files),
+    purpose,
   };
   const key = JSON.stringify(body);
   const request = useRef(body);

@@ -1,4 +1,4 @@
-import type { CampaignAudience } from "@hackos/shared/campaign-audience";
+import type { CampaignAudience, CampaignEmailPurpose } from "@hackos/shared/campaign-audience";
 import type {
   CampaignAsset,
   CampaignDelivery,
@@ -9,6 +9,7 @@ import type {
   CampaignEmail,
   CampaignEmailContent,
   CampaignEmailPreview,
+  CampaignEmailStart,
   CampaignMention,
   CampaignPlacement,
 } from "@hackos/shared/campaigns";
@@ -82,6 +83,7 @@ export const deliveriesApi = {
       kind: CampaignDeliveryKind;
       name: string;
       items?: NonNullable<PostChanges["items"]>;
+      startFrom?: CampaignEmailStart;
     },
   ) => api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), { items: [], ...delivery }),
   rename: (delivery: DeliveryId, basedOn: number, name: string) =>
@@ -99,7 +101,12 @@ export const deliveriesApi = {
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/cancel`),
   preview: (
     delivery: DeliveryId,
-    body: { language: Language; content: CampaignEmailContent; items: { assetId: number }[] },
+    body: {
+      language: Language;
+      content: CampaignEmailContent;
+      items: { assetId: number }[];
+      purpose: CampaignEmailPurpose;
+    },
     signal: AbortSignal,
   ) => api.post<CampaignEmailPreview>(`${deliveryPath(delivery)}/email-preview`, body, { signal }),
 };

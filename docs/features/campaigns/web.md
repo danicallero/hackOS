@@ -106,6 +106,11 @@ shows stays.
 - **Recipients** are part of the draft of the email. A group without values, or an audience that
   only excludes, stays on screen and cannot be saved. The page shows the ranges of
   `audience/count` two seconds after the last change.
+- **Also send to people who don't accept promotional email** makes it an email
+  [about the event](../campaigns.md#consent-h51). It starts off. With it on, a group of past editions
+  in "Include" has to go before saving.
+- **Place reminder**, next to the button for a new email, creates one that is already written and has its
+  recipients. Only for `applications:review`.
 - **Past editions** are a second list in the groups by attendee type and by accreditation, only for
   `campaigns:past-editions` and when there is one. Whoever cannot use them sees the ones somebody else
   chose, to take them away. The approved email names them, and so does the review before sending.

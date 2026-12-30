@@ -232,6 +232,26 @@ describe("who an email is for (#1420)", () => {
     expect(posts("/audience/count")[0]?.[1]).toEqual(audience);
   });
 
+  it("can go to everyone, also to who does not accept promotional email", async () => {
+    stored.delivery = delivery();
+    await open();
+    await choose("switch", "campaignAudienceEveryone");
+    patch.mockResolvedValue(delivery(undefined, { revision: 4 }));
+    await save();
+    expect(lastChanges()).toEqual({ basedOn: 3, audience: { ...audience, purpose: "event" } });
+  });
+
+  it("does not let past editions in without their consent", async () => {
+    stored.options = withPast;
+    stored.delivery = delivery(undefined, ofEditions("e2027", "e2025"));
+    await open();
+    await choose("switch", "campaignAudienceEveryone");
+    shows("campaignAudienceEveryonePast");
+    expect(saveButton().disabled).toBe(true);
+    await choose("switch", "campaignAudienceEveryone");
+    hides("campaignAudienceEveryonePast");
+  });
+
   it("does not tell nobody from a few", async () => {
     stored.count = counted({ recipients: range(0) });
     await open();

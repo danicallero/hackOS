@@ -1128,6 +1128,7 @@
     "leftOut": "Left out",
     "notSent": "Not sent",
     "promotionalMail": "Promotional email",
+    "withoutConsent": "Also without promotional consent",
     "discordSponsorRole": "Sponsor role in Discord",
     "discordOrganizerRole": "Organizer role in Discord",
     "discordOrganizerFrom": "Who gets the organizer role",

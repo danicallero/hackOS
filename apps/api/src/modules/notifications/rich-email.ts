@@ -18,6 +18,7 @@ import {
   EMAIL_INK,
   escapeHtml,
   type RenderedEmail,
+  secondaryButton,
 } from "./templates.js";
 
 const HEADING_STYLES = {
@@ -108,6 +109,8 @@ function blockText(block: EmailBlock): string {
 export interface PersonalParts {
   /** A line before the body, such as "Hi Noa,". */
   greeting?: string;
+  /** H15: where they give back their place at the event. */
+  placeUrl?: string;
   /** H51: only in promotional email, never in mail about an account or the event. */
   unsubscribeUrl?: string;
 }
@@ -128,19 +131,28 @@ export function renderRichEmail(email: RichEmail, language: Language): RenderedE
   const { blocks } = emailDocumentSchema.parse(email.body);
   const body = blocks.map(blockText).join("\n\n");
   const greeting = oneLine(email.greeting ?? "").trim();
-  const { unsubscribeUrl } = email;
+  const { unsubscribeUrl, placeUrl } = email;
+  const place = translateEmail("mail.place.text", language, {});
+  const release = translateEmail("mail.place.release", language, {});
   const unsubscribe = translateEmail("mail.unsubscribe", language, {});
   const html = brandWrapHtml(
     email.subject,
-    [...(greeting ? [paragraphHtml(escapeHtml(greeting))] : []), ...blocks.map(blockHtml)].join(
-      "\n",
-    ),
+    [
+      ...(greeting ? [paragraphHtml(escapeHtml(greeting))] : []),
+      ...blocks.map(blockHtml),
+      ...(placeUrl ? [paragraphHtml(escapeHtml(place)), secondaryButton(placeUrl, release)] : []),
+    ].join("\n"),
     email.preheader ?? excerpt(body),
     language,
     email.subject,
     unsubscribeUrl &&
       `<div style="margin-top:12px;"><a href="${escapeHtml(unsubscribeUrl)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">${escapeHtml(unsubscribe)}</a></div>`,
   );
-  const text = [greeting, body, unsubscribeUrl && `${unsubscribe}: ${unsubscribeUrl}`];
+  const text = [
+    greeting,
+    body,
+    placeUrl && `${place}\n\n${release}: ${placeUrl}`,
+    unsubscribeUrl && `${unsubscribe}: ${unsubscribeUrl}`,
+  ];
   return { subject: email.subject, html, text: text.filter(Boolean).join("\n\n") };
 }

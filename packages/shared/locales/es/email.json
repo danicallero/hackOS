@@ -3,6 +3,16 @@
     "footer": "Si no esperabas este correo, puedes ignorarlo y no pulsar ningún enlace.\n\nEste mensaje es automático.\nPara contactar con la organización, escribe a {{contactEmail}}.",
     "unsubscribe": "Dejar de recibir correo promocional",
     "testSubject": "[Prueba] {{subject}}",
+    "place": {
+      "text": "¿Al final no puedes venir? Libera tu plaza y se la damos a otra persona.",
+      "release": "Liberar mi plaza"
+    },
+    "placeReminder": {
+      "subject": "¿Vienes a {{eventName}}?",
+      "preheader": "Si no puedes venir, libera tu plaza.",
+      "when": ", que empieza el {{date}}",
+      "body": "Tienes plaza en {{eventName}}{{when}}.\n\nSi vienes, no tienes que hacer nada. Pero si ya sabes que no vas a poder, avísanos cuanto antes, por favor: hay más gente que quiere venir.\n\n¡Nos vemos allí!\n\nEl equipo de {{eventName}}"
+    },
     "event": {
       "reminder": {
         "subject": "Tu entrada para {{eventName}}",

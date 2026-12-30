@@ -1128,6 +1128,7 @@
     "leftOut": "Fuera del envío",
     "notSent": "Sin enviar",
     "promotionalMail": "Correo promocional",
+    "withoutConsent": "También sin consentimiento promocional",
     "discordSponsorRole": "Rol de sponsor en Discord",
     "discordOrganizerRole": "Rol de organizador en Discord",
     "discordOrganizerFrom": "Quién recibe el rol de organizador",
