@@ -35,7 +35,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         querystring: campaignListQuery,
         summary: "List campaigns",
         description:
-          "Campaigns of the viewed edition, newest first: one page (`limit` 1..200, 50 by default, and `offset`) plus `total`. `status` keeps only active or archived ones; without it both are listed (#1420).",
+          "Campaigns of the viewed edition, newest first: one page (`limit` 1..200, 50 by default, and `offset`) plus `total`. `status` keeps only active or archived ones; without it both are listed. Each one says how many `emails`, `posts` and `pieces` it has, without canceled or archived ones, and `nextOutAt`, when its next scheduled email or post goes out (#1420).",
       },
     },
     async (req) => listCampaigns(actorOf(req), req.query),

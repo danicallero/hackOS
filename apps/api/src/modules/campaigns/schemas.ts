@@ -208,15 +208,23 @@ export type RenderListQuery = z.infer<typeof renderListQuery>;
 export const deliveryParams = campaignParams.extend({ deliveryId: campaignParams.shape.id });
 export type DeliveryParams = z.infer<typeof deliveryParams>;
 
+const isTrue = z.enum(["true", "false"]).transform((value) => value === "true");
+
 export const deliveryListQuery = campaignListQuery.extend({
   status: z.enum(CAMPAIGN_DELIVERY_STATUSES).optional(),
   kind: z.enum(CAMPAIGN_DELIVERY_KINDS).optional(),
-  scheduled: z
-    .enum(["true", "false"])
-    .transform((value) => value === "true")
-    .optional(),
+  scheduled: isTrue.optional(),
 });
 export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
+
+export const outgoingListQuery = deliveryListQuery
+  .pick({ kind: true, limit: true, offset: true })
+  .extend({
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    dated: isTrue.default(true),
+  });
+export type OutgoingListQuery = z.infer<typeof outgoingListQuery>;
 
 const deliveryItem = z
   .object({

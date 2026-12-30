@@ -1,6 +1,6 @@
 "use client";
 
-import type { Campaign, CampaignStatus } from "@hackos/shared/campaigns";
+import type { CampaignStatus, CampaignSummary } from "@hackos/shared/campaigns";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
@@ -11,8 +11,18 @@ import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { CAMPAIGN_PAGE_SIZE, campaignListKey, campaignsApi } from "@/lib/campaigns";
 import { formatEventDate } from "@/lib/datetime";
-import { useLocale } from "@/lib/i18n";
+import { type Translate, useLocale } from "@/lib/i18n";
 import { useCampaignStatus } from "./use-campaign-status";
+
+/** Only what there is: a campaign of emails does not say that it has no posts. */
+const contents = ({ emails, posts, pieces }: CampaignSummary, t: Translate) =>
+  [
+    emails > 0 && t("campaignEmailCount", { count: emails }),
+    posts > 0 && t("campaignPostCount", { count: posts }),
+    pieces > 0 && t("campaignPieceCount", { count: pieces }),
+  ]
+    .filter(Boolean)
+    .join(", ") || t("campaignNothingYet");
 
 export function CampaignList({ status, canWrite }: { status: CampaignStatus; canWrite: boolean }) {
   const { t, language } = useLocale();
@@ -29,7 +39,7 @@ export function CampaignList({ status, canWrite }: { status: CampaignStatus; can
   if (page.data && offset > lastOffset) setOffset(lastOffset);
 
   const date = (value: string) => formatEventDate(value, language, "dateTime");
-  const columns: Column<Campaign>[] = [
+  const columns: Column<CampaignSummary>[] = [
     {
       id: "name",
       header: t("name"),
@@ -41,11 +51,17 @@ export function CampaignList({ status, canWrite }: { status: CampaignStatus; can
       ),
     },
     {
-      id: "created",
-      header: t("created"),
+      id: "contents",
+      header: t("campaignContents"),
+      width: "w-72",
+      cell: (campaign) => contents(campaign, t),
+    },
+    {
+      id: "next",
+      header: t("campaignNextOut"),
       width: "w-44",
       className: "tabular-nums",
-      cell: (campaign) => date(campaign.createdAt),
+      cell: (campaign) => campaign.nextOutAt && date(campaign.nextOutAt),
     },
     {
       id: "updated",
@@ -57,7 +73,7 @@ export function CampaignList({ status, canWrite }: { status: CampaignStatus; can
   ];
 
   const archived = status === "archived";
-  const rowActions = (campaign: Campaign): RowAction[] => [
+  const rowActions = (campaign: CampaignSummary): RowAction[] => [
     {
       id: "status",
       label: t(archived ? "restore" : "archive"),
@@ -107,9 +123,12 @@ export function CampaignList({ status, canWrite }: { status: CampaignStatus; can
             {campaign.objective && (
               <span className="line-clamp-2 w-full text-sm">{campaign.objective}</span>
             )}
-            <span className="tabular-nums">
-              {t("lastUpdated")}: {date(campaign.updatedAt)}
-            </span>
+            <span>{contents(campaign, t)}</span>
+            {campaign.nextOutAt && (
+              <span className="tabular-nums">
+                {t("campaignGoesOut", { date: date(campaign.nextOutAt) })}
+              </span>
+            )}
           </MobileLinkRow>
         )}
       />

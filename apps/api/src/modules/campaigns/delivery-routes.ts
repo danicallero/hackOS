@@ -11,6 +11,7 @@ import {
   updateDelivery,
   withdrawApproval,
 } from "./deliveries.js";
+import { listOutgoing } from "./delivery-overview.js";
 import { actorOf, canApprove, canRead, canWrite } from "./route-access.js";
 import {
   approveDeliveryBody,
@@ -18,6 +19,7 @@ import {
   createDeliveryBody,
   deliveryListQuery,
   deliveryParams,
+  outgoingListQuery,
   type UpdateDeliveryInput,
   updateDeliveryBody,
 } from "./schemas.js";
@@ -35,6 +37,20 @@ async function limitEmailSaves(req: FastifyRequest): Promise<void> {
 
 export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/api/campaigns/deliveries",
+    {
+      ...canRead,
+      schema: {
+        querystring: outgoingListQuery,
+        summary: "List what goes out in every campaign",
+        description:
+          "Emails and posts of all the campaigns of the viewed edition, each with its `campaign`, the `network` of a post and `outAt`, when it goes out or went out. By default only the ones with a time, the earliest first, `from` (included) and `to` (excluded) if given. `dated=false` lists the ones nobody has scheduled yet instead, of active campaigns and last changed first. Canceled ones are left out. One that failed keeps its time until somebody changes it. `kind` keeps email or social. One page (`limit` 1..200, 50 by default, and `offset`) plus `total` (#1420).",
+      },
+    },
+    async (req) => listOutgoing(actorOf(req), req.query),
+  );
 
   r.get(
     "/api/campaigns/:id/deliveries",

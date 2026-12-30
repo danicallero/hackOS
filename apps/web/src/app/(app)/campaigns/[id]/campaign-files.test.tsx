@@ -411,7 +411,7 @@ describe("downloading campaign files (#1420)", () => {
       window.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    await click("tab", "campaignOverview");
+    await click("tab", "campaignPieces");
     expect(queryByRole(dom.container, "progressbar")).toBeNull();
     expect(signal?.aborted).toBe(false);
     expect(leave()).toBe(true);

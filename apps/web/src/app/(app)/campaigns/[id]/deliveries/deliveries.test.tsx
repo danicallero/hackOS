@@ -179,8 +179,9 @@ describe("deliveries of a campaign (#1420)", () => {
 
   it("creates an email with its name and opens it", async () => {
     await openGuarded(<CampaignPage />);
-    await press("newCampaignEmail");
-    await act(async () => person.user.type(input("campaignEmailName"), " Welcome {Enter}"));
+    await press("create");
+    await choose("menuitem", "campaignDeliveryEmail");
+    await act(async () => person.user.type(input("name"), " Welcome {Enter}"));
     expect(posts("/deliveries").map(([, body]) => body)).toEqual([
       { kind: "email", name: "Welcome", items: [] },
     ]);
@@ -191,7 +192,9 @@ describe("deliveries of a campaign (#1420)", () => {
   it("starts a reminder to give the place back, already written", async () => {
     can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAPABILITIES.APPLICATIONS_REVIEW);
     await openGuarded(<CampaignPage />);
-    await press("newCampaignPlaceReminder");
+    await press("create");
+    await choose("menuitem", "newCampaignPlaceReminder");
+    await press("create");
     expect(posts("/deliveries").map(([, body]) => body)).toEqual([
       {
         kind: "email",
@@ -205,8 +208,9 @@ describe("deliveries of a campaign (#1420)", () => {
 
   it("offers no reminder to someone who cannot see applications", async () => {
     await open(<CampaignPage />);
-    button("newCampaignEmail");
-    noButton("newCampaignPlaceReminder");
+    await press("create");
+    expect(queryByRole(document.body, "menuitem", { name: "campaignDeliveryEmail" })).toBeTruthy();
+    expect(queryByRole(document.body, "menuitem", { name: "newCampaignPlaceReminder" })).toBeNull();
   });
 
   it.each([
@@ -218,7 +222,7 @@ describe("deliveries of a campaign (#1420)", () => {
     stored.deliveries = listOf(delivery());
     await open(<CampaignPage />);
     shows("Welcome");
-    noButton("newCampaignEmail");
+    noButton("create");
     noButton(/rowActionsAria/);
   });
 });

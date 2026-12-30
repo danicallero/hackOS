@@ -3,13 +3,25 @@
 What the screens in `apps/web/src/app/(app)/campaigns/` do. The model, the API and the permissions are in
 [Campaigns](../campaigns.md).
 
-Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
-campaigns a page, newest first, in two views: Active and Archived
-(`?view=archived`). `/campaigns/:id` is the campaign's page, with two views.
-Overview has the name and dates in the side panel, and the objective, the pieces and the
-deliveries in the main column. Files (`?view=files`) is the campaign's library.
+Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has three views:
 
-`campaigns:write` adds Create campaign, the edits in place, Archive and Restore.
+- **Calendar** (the first one): the emails and posts of every campaign, each on the day it goes out or
+  went out, on the event's clock, and beside it what has no date yet. It opens on the month this week
+  ends in, so the last days of a month already show what comes next. A failure keeps its day until
+  somebody changes it. A phone reads the same days as a list. It comes from
+  `GET /api/campaigns/deliveries`, page after page, so a day never hides anything.
+- **Active campaigns** (`?view=active`) and **Archived** (`?view=archived`), 50 a page, newest first, with
+  what each one has and when it goes out next.
+
+`/campaigns/:id` is the campaign's page: Emails and posts, Pieces (`?view=pieces`) and Files
+(`?view=files`), which is the campaign's library. The first two have the name, the objective and the dates
+in the side panel.
+
+**Create** (`create-menu.tsx`) is the only way to make anything, with the same menu and the same dialog
+in the section and in a campaign. Outside a campaign the dialog also asks for one, or for the name of a
+new one. If the new campaign is made and what goes in it fails, trying again uses that campaign.
+
+`campaigns:write` adds Create, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
 read. If someone archives a campaign while another person edits it, the save is
 refused, the text stays in the editor and Restore appears so it can be saved.
@@ -109,7 +121,7 @@ shows stays.
 - **Also send to people who don't accept promotional email** makes it an email
   [about the event](../campaigns.md#consent-h51). It starts off. With it on, a group of past editions
   in "Include" has to go before saving.
-- **Place reminder**, next to the button for a new email, creates one that is already written and has its
+- **Place reminder**, in Create, makes an email that is already written and has its
   recipients. Only for `applications:review`.
 - **Past editions** are a second list in the groups by attendee type and by accreditation, only for
   `campaigns:past-editions` and when there is one. Whoever cannot use them sees the ones somebody else

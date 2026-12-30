@@ -4,7 +4,11 @@ import { fileURLToPath } from "node:url";
 import { expect, shellUser, test } from "./fixtures";
 import { coherenceProblems } from "./screen-coherence";
 
-type Recorded = { paths: string[]; responses: Record<string, { status: number; body: unknown }> };
+type Recorded = {
+  recordedAt: string;
+  paths: string[];
+  responses: Record<string, { status: number; body: unknown }>;
+};
 const HERE = dirname(fileURLToPath(import.meta.url));
 const recorded: Recorded = JSON.parse(readFileSync(resolve(HERE, "screens.json"), "utf8"));
 const APP = resolve(HERE, "../../apps/web/src/app/(app)");
@@ -48,6 +52,8 @@ for (const { pattern, empty } of cases)
     expect(paths.length, `${pattern} has no recorded data; ${RECORD}`).toBeGreaterThan(0);
     test.setTimeout(20_000 + paths.length * 10_000);
     const unknown = new Set<string>();
+    // A calendar asks for the days around today, and the answers are saved with those days.
+    await page.clock.setFixedTime(recorded.recordedAt);
     await page.addInitScript(() => {
       localStorage.setItem("hackos-language", "en");
       localStorage.setItem("hackos.cookie-notice.dismissed", "true");
