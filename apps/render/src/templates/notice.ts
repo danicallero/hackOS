@@ -6,7 +6,6 @@ import {
   at,
   type Box,
   editionTag,
-  GALLERIES_OPACITY,
   header,
   huggedCard,
   img,
@@ -355,7 +354,7 @@ function tail({ panel, character: who }: NoticeLayout, level: Level): string {
 function styles(level: Level): string {
   const c = POSTER;
   return `
-      [id^="gallery-"] { opacity: ${GALLERIES_OPACITY}; }
+      [id^="gallery-"] { opacity: 0.32; }
       .card, #panel, .fact { border: 3px solid ${c.ink}; border-radius: 40px; background: ${c.cream}; }
       #panel { background: ${level.fill}; overflow: hidden; }
       #tape { position: absolute; left: 0; right: 0; top: 0; height: 30px; border-bottom: 3px solid ${c.ink};

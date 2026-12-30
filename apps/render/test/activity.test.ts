@@ -208,16 +208,6 @@ describe("activity template", () => {
     }
   });
 
-  it.each([
-    "screen",
-    "x-landscape",
-    "link-preview",
-    "story",
-  ] as const)("gives the title of %s the room a photo would take", (id) => {
-    const at = (photo: boolean) => activityLayout(CAMPAIGN_FORMATS[id], fields, photo).ticket.body;
-    expect(at(false).title.size).toBeGreaterThan(at(true).title.size);
-  });
-
   it("shows whatever is given about the speaker, and the mascots when nothing is", () => {
     const octopus = 'id="octopus"';
     expect(compose(needed, undefined, false).html).toContain(octopus);

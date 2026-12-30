@@ -8,7 +8,6 @@ import {
   header,
   img,
   need,
-  OPEN_SKY,
   POSTER,
   px,
   qrCard,
@@ -126,7 +125,7 @@ function styles(input: TemplateInput, layout: InformationLayout): string {
       ${input.brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${c.sky}; }
-      #sky { position: absolute; inset: 0; background: ${OPEN_SKY}; }
+      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, ${c.skyTop} 0%, ${c.sky} 100%); }
       #stage { position: absolute; left: 0; top: 0; width: ${px(layout.canvas.width)}; height: ${px(layout.canvas.height)};
         transform: scale(${layout.scale}); transform-origin: 0 0; color: ${c.ink}; font-family: Inter, sans-serif; }
       #stage > * { position: absolute; }

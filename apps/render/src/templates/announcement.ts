@@ -20,7 +20,6 @@ import {
   img,
   LOCKUP,
   need,
-  OPEN_SKY,
   POSTER,
   px,
   QR_CARD,
@@ -670,43 +669,8 @@ const collaboratorsOf = ({ images }: TemplateInput): BrandAsset[] =>
 /** A JPEG has no transparency: multiplied, its white background takes the color of the card. */
 const isOpaque = ({ source }: BrandAsset) => source.from === "input" && source.type === "jpg";
 
-/** Where the post is in the drawing of the streetlight, from its left edge. */
-const POST_CENTER = 0.35;
-const ALONE_WIDTH = 260;
-
-/** With nobody beside it, GPUL has a card of its size, which the streetlight stands on. */
-function organizerAlone({ footer: row, streetlight }: PosterLayout): Box {
-  const post = streetlight.left + streetlight.width * POST_CENTER;
-  const last = row.left + row.width - ALONE_WIDTH;
-  return {
-    ...row,
-    left: Math.max(row.left, Math.min(last, post - ALONE_WIDTH / 2)),
-    width: ALONE_WIDTH,
-  };
-}
-
 function footer(input: TemplateInput, layout: PosterLayout): string {
   const { brand, fields } = input;
-  if (collaboratorsOf(input).length === 0) {
-    const box = organizerAlone(layout);
-    const logo = need(brand.library.partners, "gpul", brand.library);
-    const size = fitSize("interSemibold", fields.organizer ?? "", {
-      max: LABEL_SIZE,
-      room: ALONE_WIDTH - 40,
-    });
-    const label = fields.organizer
-      ? `<span class="label alone" style="left:${px(box.left)};top:${px(box.top + 10)};width:${px(box.width)};font-size:${px(size)}">${escapeHtml(fields.organizer)}</span>`
-      : "";
-    const art = {
-      left: box.left + (box.width - 75) / 2,
-      top: box.top + (label ? 38 : (box.height - 76) / 2),
-      width: 75,
-      height: 76,
-    };
-    return `<div id="footer" class="card in" style="${at(box)}"></div>
-      ${label}
-      ${img(brand, logo, art, "gpul")}`;
-  }
   const { library } = brand;
   const f = layout.footer;
   const top = f.top;
@@ -864,7 +828,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       ${brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${c.sky}; }
-      #sky { position: absolute; inset: 0; background: ${OPEN_SKY}; }
+      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, ${c.skyTop} 0%, ${c.sky} 100%); }
       #stage { position: absolute; left: 0; top: 0; width: ${px(layout.canvas.width)}; height: ${px(layout.canvas.height)};
         transform: scale(${layout.scale}); transform-origin: 0 0; color: ${c.ink}; font-family: Inter, sans-serif; }
       #stage > * { position: absolute; }
@@ -898,7 +862,6 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       .label { font: 600 19px/1 Inter, sans-serif; }
       /* Inter's kerning widens some pairs, and these end where they were measured. */
       #edition, #cta, #info-label, #stamp, .label { font-kerning: none; }
-      .label.alone { text-align: center; }
       #divider { width: 2px; background: ${c.sky}; }
       #post { background: ${shade("redPost")}; }
       #emilia-wrap { transform-origin: 50% 100%; }

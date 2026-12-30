@@ -29,10 +29,8 @@ const HAZE = [
   haze("34% 30% at 100% 34%", 0.75),
 ].join(", ");
 
-/** The sky of the 2027 pieces: light banks of cloud over a plain blue. */
+/** The sky of the 2027 posts: light banks of cloud over a plain blue. */
 export const OPEN_SKY = `${HAZE}, ${shade("skyPlain")}`;
-/** A Coruña's galleries behind a piece: white enough to be seen, and its words still read. */
-export const GALLERIES_OPACITY = 0.5;
 
 export interface Box {
   left: number;

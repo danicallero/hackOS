@@ -5,12 +5,10 @@ import {
   type Box,
   EDITION_CSS,
   editionTag,
-  GALLERIES_OPACITY,
   header,
   LEAST_SCALE,
   LOCKUP,
   legible,
-  OPEN_SKY,
   POSTER,
   px,
   TITLE_CSS,
@@ -167,7 +165,7 @@ function columns(fields: Record<string, string>, area: Box, tableHeight: number)
   const sizes = dishes.map(({ name }) =>
     fitText("arvoBold", name, {
       max: dishes.length === 1 ? 84 : 62,
-      width: step - 48,
+      width: step - 72,
       height: tableHeight - 28,
       line: LINE.name,
       lines: 2,
@@ -181,7 +179,7 @@ function columns(fields: Record<string, string>, area: Box, tableHeight: number)
       const left = area.left + index * step;
       const fitted = fitText("arvoBold", name, {
         max,
-        width: step - 48,
+        width: step - 72,
         height: tableHeight - 28,
         line: LINE.name,
         lines: 2,
@@ -192,43 +190,33 @@ function columns(fields: Record<string, string>, area: Box, tableHeight: number)
           ? {
               name: drawing,
               box: standing(drawing, {
-                left: left + 10,
+                left: left + 24,
                 top: area.top,
-                width: step - 20,
+                width: step - 48,
                 height: area.height - tableHeight + 10,
               }),
             }
           : null,
-        name: { ...fitted, left: left + 24, top: table.top + (tableHeight - fitted.height) / 2 },
+        name: { ...fitted, left: left + 36, top: table.top + (tableHeight - fitted.height) / 2 },
       };
     }),
   };
 }
 
-/** What a shelf shows under the dish on it. */
-const SHELF_LIP = 16;
-
 /** A shelf for each dish, with the drawing on alternate sides of the name. */
 function rows(fields: Record<string, string>, area: Box) {
   const dishes = served(fields);
   const step = area.height / dishes.length;
-  const half = area.width * 0.42;
-  const height = Math.min(step - 30, 400);
-  // The dishes come out over the top of their shelves, and the names are written on them.
-  const shelf = Math.min(height * 0.72, 260);
-  const words = area.width - half - 68;
+  const half = area.width * 0.48;
+  const height = Math.min(step - 34, 400);
+  const words = area.width - half - 40;
   const sized = (name: string, max: number) =>
-    fitText("arvoBold", name, { max, width: words, height: shelf - 24, line: LINE.name });
-  const max = Math.min(...dishes.map(({ name }) => sized(name, 96).size));
-  const lines = dishes.map((_, index) => area.top + (index + 1) * step - SHELF_LIP);
+    fitText("arvoBold", name, { max, width: words, height: height * 0.8, line: LINE.name });
+  const max = Math.min(...dishes.map(({ name }) => sized(name, 92).size));
+  const lines = dishes.map((_, index) => area.top + (index + 1) * step - 6);
   return {
     table: null,
-    shelves: lines.map((bottom) => ({
-      left: area.left,
-      top: bottom - shelf,
-      width: area.width,
-      height: shelf + SHELF_LIP,
-    })),
+    shelves: lines.map((top) => ({ left: area.left, top, width: area.width, height: 6 })),
     dishes: dishes.map(({ slot, name, drawing }, index): Dish => {
       const bottom = lines[index] ?? 0;
       const flipped = index % 2 === 1;
@@ -239,7 +227,7 @@ function rows(fields: Record<string, string>, area: Box) {
           ? {
               name: drawing,
               box: standing(drawing, {
-                left: flipped ? area.left + area.width - half - 20 : area.left + 20,
+                left: flipped ? area.left + area.width - half : area.left,
                 top: bottom + 3 - height,
                 width: half,
                 height,
@@ -248,8 +236,8 @@ function rows(fields: Record<string, string>, area: Box) {
           : null,
         name: {
           ...fitted,
-          left: drawing && !flipped ? area.left + half + 36 : area.left + 32,
-          top: bottom - (shelf - SHELF_LIP) / 2 - fitted.height / 2,
+          left: flipped ? area.left + 20 : area.left + half + 20,
+          top: bottom - height / 2 - fitted.height / 2,
         },
       };
     }),
@@ -284,10 +272,7 @@ export function mealLayout(format: CampaignFormat, fields: Record<string, string
   const bottom = safe.top + safe.height;
   const headline = fields.headline ?? "";
   const smallestPlace = 2 * legible(0, canvas.scale) * LINE.place;
-  const short = !wide && ratio > 0.9;
-  const usualHead = short ? 230 : 180;
-  const head = wide ? Math.max(200, WHEN.box + WHEN.row + smallestPlace / WHEN.place) : usualHead;
-  const whenHeight = short ? 210 : 170;
+  const head = wide ? Math.max(200, WHEN.box + WHEN.row + smallestPlace / WHEN.place) : 180;
   const right = left + width;
   // The place gets more of the row when it would be too small to read in its usual part.
   const whenAt = (part: number) =>
@@ -308,9 +293,9 @@ export function mealLayout(format: CampaignFormat, fields: Record<string, string
         under: top + head + 34,
       }
     : {
-        title: middle(titleIn(headline, { left, top, width, height: head }, 190), head),
-        when: whenIn(fields, { left, top: top + head + 24, width, height: whenHeight }, "left"),
-        under: top + head + 24 + whenHeight + 30,
+        title: middle(titleIn(headline, { left, top, width, height: head }, 160), head),
+        when: whenIn(fields, { left, top: top + head + 24, width, height: 170 }, "left"),
+        under: top + head + 24 + 170 + 30,
       };
   const area = {
     left,
@@ -326,7 +311,7 @@ export function mealLayout(format: CampaignFormat, fields: Record<string, string
     tag: editionTag(fields.edition, lockup, safe.left + safe.width - (wide ? 58 : 0)),
     title: place.title,
     when: place.when,
-    ...(arrangement === "columns" ? columns(fields, area, wide ? 128 : 170) : rows(fields, area)),
+    ...(arrangement === "columns" ? columns(fields, area, wide ? 128 : 150) : rows(fields, area)),
   };
 }
 
@@ -349,7 +334,7 @@ function dish({ brand }: TemplateInput, { slot, drawing, name }: Dish, index: nu
 
 function styles({ arrangement }: MealLayout): string {
   const c = POSTER;
-  return `[id^="gallery-"] { opacity: ${GALLERIES_OPACITY}; }
+  return `[id^="gallery-"] { opacity: 0.26; }
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
       ${EDITION_CSS}
       ${TITLE_CSS}
@@ -360,7 +345,8 @@ function styles({ arrangement }: MealLayout): string {
       #where { display: flex; align-items: flex-start; gap: 0.25em; }
       #where svg { flex: none; width: 1.05em; height: 1.18em; fill: none; stroke: ${c.sky}; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       #place { font-family: Arvo, serif; font-weight: 700; line-height: ${LINE.place}; }
-      #table, .shelf { background: ${c.cream}; border: 4px solid ${c.ink}; border-radius: 26px; }
+      #table { background: ${c.cream}; border: 4px solid ${c.ink}; border-radius: 26px; }
+      .shelf { background: ${c.ink}; border-radius: 3px; }
       .name { font-family: Arvo, serif; font-weight: 700; line-height: ${LINE.name}; text-wrap: balance;
         ${arrangement === "columns" ? "text-align: center;" : ""} }
       /* Motion: the time and the place are on screen from the first frame to the last. The
@@ -389,7 +375,7 @@ function composeMeal(input: TemplateInput): string {
       ${layout.dishes.map((each, index) => dish(input, each, index)).join("")}`;
   return sceneDocument(input, layout, {
     seconds: DURATION,
-    sky: OPEN_SKY,
+    sky: `linear-gradient(180deg, ${POSTER.skyTop} 0%, ${POSTER.sky} 100%)`,
     css: styles(layout),
     stage,
   });

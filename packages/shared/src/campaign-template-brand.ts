@@ -1,6 +1,6 @@
 import { BRAND_SEQUENCES, BRAND_SLOTS } from "@hackos/shared/brand";
 import { type CampaignDesign, campaignDesignSlots } from "@hackos/shared/campaign-design";
-import { CAMPAIGN_FORMATS, type CampaignFormatId } from "@hackos/shared/campaign-render";
+import type { CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { CampaignTemplateId } from "@hackos/shared/campaign-templates";
 
 /** What decides which drawings a template puts in a piece. */
@@ -14,16 +14,6 @@ export interface CampaignBrandUse {
 
 const LOGO = "logos.horizontal-cream";
 const WAVES = "illustrations.gallery1";
-
-const NAVY_LOGO = "logos.horizontal-navy";
-
-const isWide = (format: CampaignFormatId) => {
-  const { width, height } = CAMPAIGN_FORMATS[format];
-  return width / height > 1.5;
-};
-
-/** Over the navy of the night and the red, the logo is the light one. */
-export const isDarkGreeting = (drawing: string) => ["newYear", "party", "gift"].includes(drawing);
 
 const NOTICE_CHARACTERS: Record<string, string> = {
   info: "characters.emilia",
@@ -46,13 +36,6 @@ const BEACON = Array.from(
   { length: BRAND_SEQUENCES.emiliaBeacon },
   (_, index) => `characters.emiliaBeacon${index + 1}`,
 );
-
-/** A tall tile takes the vertical logo and any other the compact one. */
-const mosaicLogo = (format: CampaignFormatId, hasHeadline: boolean) => {
-  const { width, height } = CAMPAIGN_FORMATS[format];
-  const isTall = width / height < 0.7 || (format === "square" && !hasHeadline);
-  return isTall ? "logos.vertical-navy" : "logos.compact-navy";
-};
 
 const isFilled = ({ fields }: CampaignBrandUse, name: string) => Boolean(fields[name]?.trim());
 
@@ -109,16 +92,6 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
   countdown: () => [...["illustrations.cloud", "illustrations.lighthouse", LOGO], ...GULL],
   information: informationSlots,
   "places-left": () => BEACON,
-  call: ({ format }) => [
-    ...["characters.emiliaKick", NAVY_LOGO],
-    isWide(format) ? "illustrations.gallery2" : WAVES,
-  ],
-  greeting: ({ fields }) => [
-    WAVES,
-    isDarkGreeting(fields.drawing?.trim() || "newYear") ? LOGO : NAVY_LOGO,
-  ],
-  mosaic: ({ format, fields }) => [mosaicLogo(format, Boolean(fields.headline?.trim()))],
-  statistics: ({ format }) => [NAVY_LOGO, ...(isWide(format) ? [] : [WAVES])],
 };
 
 /**
