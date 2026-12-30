@@ -1,9 +1,11 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   CAMPAIGN_PUBLIC_FACTS,
   type CampaignFormatId,
   type CampaignPublicFact,
   type CampaignRenderOutput,
 } from "@hackos/shared/campaign-render";
+import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import { campaignTemplate } from "@hackos/shared/campaign-templates";
 import {
   CAMPAIGN_RENDER_MAX_PENDING,
@@ -29,6 +31,7 @@ import {
 import { readBrandColors } from "../brand/colors.js";
 import { readBrandFonts } from "../brand/files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
+import { companiesOf, readCompanyLogos } from "./companies.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
 import { assertBrandComplete } from "./render-brand.js";
@@ -113,6 +116,8 @@ export async function assertEditionOpen(db: Queryable): Promise<void> {
 }
 
 type FileKey = Pick<CampaignRender, "language" | "format" | "output">;
+/** `companies` are the addresses of the logos it is drawn with: a new logo has another. */
+type WantedFile = FileKey & { companies: string[] | null };
 
 const isSame = (a: FileKey, b: FileKey) =>
   a.language === b.language && a.format === b.format && a.output === b.output;
@@ -137,6 +142,37 @@ async function assertWithinLimit(
   }
 }
 
+async function withCompanies(
+  client: Queryable,
+  { template, content }: { template: CampaignTemplateSpec; content: CampaignPieceContent },
+  files: readonly FileKey[],
+): Promise<WantedFile[]> {
+  const wanted: WantedFile[] = [];
+  for (const file of files) {
+    const { [file.language]: variant = { fields: {}, images: {} } } = content;
+    const drawn = await companiesOf(client, template, file.format, variant);
+    wanted.push({ ...file, companies: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
+  }
+  return wanted;
+}
+
+/** Before the campaign is locked, because it reads the files from storage (#2207). */
+async function assertLogosReadable(
+  actorId: number,
+  { id: campaignId, pieceId, number }: PieceVersionParams,
+  files: readonly FileKey[],
+): Promise<void> {
+  await getCampaign(actorId, campaignId);
+  await findPiece(pool, campaignId, pieceId);
+  const { template: saved, content } = await findVersion(pool, pieceId, number);
+  const template = templateOfVersion(saved);
+  for (const { language, format } of files) {
+    const { [language]: variant = { fields: {}, images: {} } } = content;
+    const companies = await companiesOf(pool, template, format, variant);
+    await readCompanyLogos(template, companies ?? []);
+  }
+}
+
 /**
  * Pending, or finished with a file nobody has archived or deleted and drawn with the brand as it
  * is now (#2138): asking again gives the same.
@@ -145,6 +181,7 @@ async function findReusable(
   client: PoolClient,
   campaignId: number,
   versionId: number,
+  wanted: readonly WantedFile[],
 ): Promise<CampaignRender[]> {
   const { rows } = await client.query<RenderRow>(
     `${SELECT_RENDER} AND r.version_id = $2
@@ -166,7 +203,17 @@ async function findReusable(
       ),
     ],
   );
-  return rows.map(present);
+  const { rows: made } = await client.query<{ id: number; companies: string[] | null }>(
+    `SELECT id, made_with->'companies' AS companies FROM campaign_renders
+      WHERE id = ANY($1::int[]) AND made_with IS NOT NULL`,
+    [rows.map(({ id }) => id)],
+  );
+  const drawnWith = new Map(made.map(({ id, companies }) => [id, companies]));
+  return rows.map(present).filter((render) => {
+    const file = wanted.find((one) => isSame(one, render));
+    const isPending = !drawnWith.has(render.id);
+    return isPending || isDeepStrictEqual(drawnWith.get(render.id), file?.companies ?? null);
+  });
 }
 
 async function insertRenders(
@@ -220,9 +267,10 @@ export async function requestRenders(
   { languages, formats, outputs }: RequestRendersInput,
 ): Promise<{ items: CampaignRender[] }> {
   assertRenderConfigured();
-  const wanted: FileKey[] = languages.flatMap((language) =>
+  const files: FileKey[] = languages.flatMap((language) =>
     formats.flatMap((format) => outputs.map((output) => ({ language, format, output }))),
   );
+  await assertLogosReadable(actorId, { id: campaignId, pieceId, number }, files);
   const { items, added } = await withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
     await assertEditionOpen(client);
@@ -238,8 +286,9 @@ export async function requestRenders(
         return formats.map((format) => ({ format, fields, images: Object.keys(images) }));
       }),
     );
+    const wanted = await withCompanies(client, { template, content: version.content }, files);
     const versionId = await versionIdOf(client, pieceId, number);
-    const reusable = await findReusable(client, campaignId, versionId);
+    const reusable = await findReusable(client, campaignId, versionId, wanted);
     const added = await insertRenders(
       client,
       actorId,

@@ -23,6 +23,7 @@ import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
 import { assertNotGoingOut, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { postToSave, readPost, savePost } from "./delivery-posts.js";
+import { PLACE_REMINDER_AUDIENCE, placeReminderEmail } from "./place-reminder.js";
 import { readLastPublication, readLastPublicationStates } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
 import { readLastScheduledSends } from "./scheduled-send-state.js";
@@ -195,9 +196,10 @@ const auditState = (delivery: CampaignDeliveryDetail) => ({
 });
 
 export async function createDelivery(
+  auth: AuthorizationContext,
   actorId: number,
   campaignId: number,
-  { kind, name, items = [] }: CreateDeliveryInput,
+  { kind, name, items = [], startFrom }: CreateDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
@@ -208,6 +210,11 @@ export async function createDelivery(
     );
     const { id: deliveryId } = rows[0] as { id: number };
     await insertItems(client, { id: deliveryId, campaignId, kind }, items);
+    if (startFrom) {
+      const empty = await findDelivery(client, { id: campaignId, deliveryId }, null);
+      await saveEmail(client, deliveryId, emailChanges(empty, await placeReminderEmail(client)));
+      await saveAudience(client, auth, empty, PLACE_REMINDER_AUDIENCE);
+    }
     const delivery = await findDelivery(client, { id: campaignId, deliveryId }, null);
     await audit(client, {
       actorId,

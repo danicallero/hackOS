@@ -40,6 +40,8 @@ export interface NotifyOptions {
   actorId?: number;
   /** For system fan-out without an actor. */
   fixtureMarker?: boolean;
+  /** H51: the caller has already decided that these people get it, whatever they chose. */
+  ignoresPreferences?: boolean;
 }
 
 export async function hasPushDevice(db: Queryable, userId: number): Promise<boolean> {
@@ -264,10 +266,13 @@ export async function notifyMany(db: Queryable, items: NotifyOptions[]): Promise
     })),
   );
 
+  const channels = items.map((item, index) =>
+    item.ignoresPreferences ? (item.channels ?? DEFAULT_CHANNELS) : (resolved[index] ?? []),
+  );
   const { rowItem, rowUser, rowCategory, rowChannel, rowPayload } = expandOutboxRows(
     items,
     userById,
-    resolved,
+    channels,
   );
   const ids: number[][] = items.map(() => []);
   if (rowItem.length === 0) return ids;

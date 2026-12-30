@@ -1,10 +1,26 @@
-import { CAMPAIGN_FIELD_MAX_LENGTH, type CampaignPublicFact } from "@hackos/shared/campaign-render";
+import {
+  CAMPAIGN_FIELD_MAX_LENGTH,
+  type CampaignFormatId,
+  type CampaignPublicFact,
+} from "@hackos/shared/campaign-render";
 
 /**
  * #1420: what each campaign template takes, without how it draws it. The render app adds the
  * composition to these same entries, so the API can check a piece without Chrome, HyperFrames
  * or the templates' HTML, and both sides always agree (docs/features/campaign-render.md § Templates).
  */
+export interface CampaignTemplateCompanies {
+  kinds: readonly ("sponsor" | "collaborator")[];
+  /**
+   * The images they fill, in order. The ones that are also in `requiredImages` or `optionalImages`
+   * can be uploaded to the campaign instead.
+   */
+  images: readonly string[];
+  /** Whether it takes all the visible ones until its author chooses, or waits for the choice. */
+  byDefault: "all" | "none";
+  notIn?: readonly CampaignFormatId[];
+}
+
 export interface CampaignTemplateSpec {
   id: string;
   /** Raise it whenever the output changes, so a stored result can be reproduced. */
@@ -14,6 +30,8 @@ export interface CampaignTemplateSpec {
   /** Images the request must or can bring; none when left out. */
   requiredImages?: readonly string[];
   optionalImages?: readonly string[];
+  /** The images it can take from the logos of Empresas (#2207). */
+  companies?: CampaignTemplateCompanies;
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
   /** Fields that choose between set values instead of showing words. */
@@ -29,10 +47,19 @@ export interface CampaignTemplateSpec {
   fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
 }
 
+const numbered = (name: string, count: number) =>
+  Array.from({ length: count }, (_, index) => `${name}${index + 1}`);
+
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 4,
+    version: 6,
+    companies: {
+      kinds: ["collaborator"],
+      images: numbered("collaborator", 12),
+      byDefault: "all",
+      notIn: ["link-preview"],
+    },
     requiredFields: ["headline"],
     optionalFields: [
       "edition",
@@ -100,6 +127,7 @@ export const CAMPAIGN_TEMPLATES = {
     requiredFields: ["headline", "sponsor"],
     optionalFields: ["package", "lead", "edition", "logoSurface"],
     requiredImages: ["logo"],
+    companies: { kinds: ["sponsor", "collaborator"], images: ["logo"], byDefault: "none" },
     fieldMaxLength: {
       headline: 40,
       sponsor: 40,
@@ -115,6 +143,7 @@ export const CAMPAIGN_TEMPLATES = {
     requiredFields: ["headline"],
     optionalFields: ["lead", "edition", "infoLabel", "cta", "logoSurface"],
     requiredImages: ["logo1", "logo2"],
+    companies: { kinds: ["sponsor"], images: numbered("logo", 12), byDefault: "all" },
     optionalImages: [
       "logo3",
       "logo4",
@@ -359,6 +388,35 @@ export function campaignFieldProblems(
       .filter((problem) => problem !== null),
   ];
 }
+
+/** The images that take the logos of companies, in the order they are drawn. */
+export const campaignCompanyImages = ({ companies }: CampaignTemplateSpec): readonly string[] =>
+  companies?.images ?? [];
+
+/**
+ * #2207: whether a piece takes its logos from Empresas. Not when its template has no place for
+ * them, its author uploaded the logos, or has still to choose.
+ */
+export function takesCampaignCompanies(
+  { companies: place }: CampaignTemplateSpec,
+  { companies: chosen, images }: { companies?: readonly number[]; images: object },
+): boolean {
+  const isUploaded = place?.images.some((name) => Object.hasOwn(images, name));
+  return place !== undefined && !isUploaded && (place.byDefault === "all" || chosen !== undefined);
+}
+
+/** Of the companies given, in their order, the ones that piece draws. */
+export const chosenCampaignCompanies = <
+  Company extends { enterpriseId: number; kind?: "sponsor" | "collaborator" },
+>(
+  { companies: place }: CampaignTemplateSpec,
+  chosen: readonly number[] | undefined,
+  companies: readonly Company[],
+): Company[] =>
+  companies.filter(
+    ({ enterpriseId, kind }) =>
+      kind !== undefined && place?.kinds.includes(kind) && (chosen?.includes(enterpriseId) ?? true),
+  );
 
 export function campaignImageProblems(
   { requiredImages = [], optionalImages = [] }: CampaignTemplateSpec,

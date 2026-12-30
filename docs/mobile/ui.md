@@ -107,7 +107,8 @@ fields passes `form`.
   offset.
 - **What is behind it.** A blur leaves shapes behind the words, so on iOS `ScrollBarTitle` paints a band with
   the page's own wash, solid to the bottom of the title's row and soft for 24 pt more. It comes in between 8
-  and 16 pt of scroll. On Schedule it stops where the pinned dates start (`pinnedAt`).
+  and 16 pt of scroll. Schedule paints none
+  (`systemEdge`): its pinned date carries the system's edge.
 - A page over a wash turns the system's scroll edge off: it has one colour and draws a stripe under the band.
 - There are 12 pt between Back and a title (`BACK_TITLE_GAP`). What we draw beside a native bar takes its
   height from `nativeBarHeight()`: 44 pt on iOS and 56 on Android. A page with its own round Back passes

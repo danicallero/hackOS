@@ -3,6 +3,16 @@
     "footer": "If you were not expecting this email, you can ignore it and avoid following any links.\n\nThis is an automated message.\nTo contact the organizers, email {{contactEmail}}.",
     "unsubscribe": "Stop receiving promotional email",
     "testSubject": "[Test] {{subject}}",
+    "place": {
+      "text": "Can't make it after all? Release your place and we'll give it to someone else.",
+      "release": "Release my place"
+    },
+    "placeReminder": {
+      "subject": "Are you coming to {{eventName}}?",
+      "preheader": "If you can't come, release your place.",
+      "when": ", which starts on {{date}}",
+      "body": "You have a place at {{eventName}}{{when}}.\n\nIf you're coming, there's nothing you need to do. But if you already know you can't, please tell us as soon as possible: more people want to come.\n\nSee you there!\n\nThe {{eventName}} team"
+    },
     "event": {
       "reminder": {
         "subject": "Your ticket for {{eventName}}",

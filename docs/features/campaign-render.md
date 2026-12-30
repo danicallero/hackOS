@@ -74,7 +74,6 @@ The files of HackUDC 2027 come from:
 | `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `gpul-cream.svg` | The mark on the laptop of the share images of hackudc.com |
-| `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
 
 `pnpm --filter @hackos/render brand:check --brand <folder>` checks that a folder has a file for
 every slot, with its proportions. The render tests check the repo files on every run. Templates
@@ -109,7 +108,7 @@ The registration piece, a copy of the 2027 registration poster @gpul_ published
 (`cartel-registro-16x9.svg`): the cream lockup on navy with the red edition tag, the
 headline in a speech bubble with its sparks, the facts with icons, the QR code with the
 shrimp on its card, Emilia on the red streetlight, the web address with its round stamp,
-the organizer and partner row (GPUL, UDC, AMTEGA) and the MLH 2027 badge. It uses the
+the organizer and collaborator row and the MLH 2027 badge. It uses the
 poster's own ink, `#141244`, and sky gradient. One template covers every registration state
 (waitlist, open, acceptances, last places), because only the words change.
 
@@ -122,7 +121,7 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
 | `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out, and a `story` never has them: it is read on the phone that would have to scan it |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
-| `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
+| `organizer`, `partners` | 16, 16 | The labels over GPUL and over the collaborators |
 
 A field over its maximum is refused before the engine starts, like an unknown one; a field
 left out is not drawn. The text is the request's, in its language; the template adds no
@@ -147,6 +146,12 @@ fields are accepted and not drawn there.
   the words larger, with the facts in one column: the screen docks its QR card beside the last
   ones, and the story gives that place to Emilia on a larger streetlight. The bubble's tail
   points at whoever is speaking: the shrimp, or Emilia where there is none.
+- **Collaborators (#2207).** Up to 12 logos, the images `collaborator1` to
+  `collaborator12` in that order. `logoRow` (`src/blocks/logo-row.ts`) keeps their proportions and
+  gives them about the same surface, on one row or two, whichever draws the smallest larger. A JPEG has no
+  transparency, so it is multiplied with the card and its white background does not show. Without
+  any, the row only has GPUL and MLH. They are not in the form of a piece: the API takes them
+  from the companies of the edition ([campaigns](./campaigns.md#logos-of-companies-2207)).
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
@@ -158,7 +163,8 @@ The welcome of one sponsor: the structure of the 2026 posts (a gold folder holdi
 the package as a code tag, a big welcome) in the look of the 2027 poster. The folder's cover
 carries the sponsor's name and its tab the package; the logo is on a sheet that comes out of
 it. The octopus, the crab with the laptop and the scallop are the cast, with A Coruña's
-galleries behind. It takes one image, `logo` (required).
+galleries behind. It takes one image, `logo` (required), uploaded or
+[of a company](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -191,7 +197,8 @@ Thanks to every sponsor at once (H50): the logos fill the piece, one white card 
 same size, in the look of the 2027 poster. Emilia stands on the address card,
 or on the frame when there is none. It takes from two to twelve images, `logo1` to `logo12`: the
 first two are required and they are drawn by their number, so the order of the sponsors is the
-one of the form.
+one of the form. Without any uploaded, they are the logos of [the sponsors of the
+edition](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|

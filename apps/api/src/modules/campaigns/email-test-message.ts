@@ -57,11 +57,15 @@ function assertImagesFit(images: readonly CampaignAsset[]): void {
  * the message because the public address of a draft's images does not work, and must not. The
  * problems that only matter to the audience do not stop it: seeing them is what a test is for.
  */
-export function testEmail(delivery: CampaignDeliveryDetail, language: Language): TestEmail {
+export function testEmail(
+  delivery: CampaignDeliveryDetail,
+  language: Language,
+  placeUrl?: string,
+): TestEmail {
   if (delivery.kind !== "email") throw deliveryNotEmail();
   assertNotCanceled(delivery);
   assertHasLanguage(delivery, language);
-  const { subject, html, text } = emailFor(delivery, language);
+  const { subject, html, text } = emailFor(delivery, language, { placeUrl });
   const source = ({ url }: { url: string }) => `src="${escapeHtml(url)}"`;
   const shown = emailImages(delivery).filter((image) => html.includes(source(image)));
   const isShown = (id: number | null) => shown.some(({ assetId }) => assetId === id);

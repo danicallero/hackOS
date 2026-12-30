@@ -1,3 +1,4 @@
+import { type CampaignEmailPurpose, campaignEmailPurpose } from "@hackos/shared/campaign-audience";
 import type { CampaignRecipientPage, CampaignSend } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
@@ -67,15 +68,18 @@ export async function listRecipients(
 /** Only people who can still receive it, whose accounts stay as they are until the commit. */
 async function freezeBatch(
   client: PoolClient,
-  sendId: number,
-  synthetic: boolean,
+  {
+    sendId,
+    synthetic,
+    purpose,
+  }: { sendId: number; synthetic: boolean; purpose: CampaignEmailPurpose },
   userIds: number[],
   leftOut: ExactAudience["leftOut"],
 ): Promise<number> {
   await client.query("SELECT 1 FROM users WHERE id = ANY($1::int[]) ORDER BY id FOR SHARE", [
     userIds,
   ]);
-  const gone = await leftOutNow(client, userIds, synthetic);
+  const gone = await leftOutNow(client, userIds, synthetic, purpose);
   for (const reason of gone.values()) leftOut[reason] += 1;
   const going = userIds.filter((id) => !gone.has(id));
   await client.query(
@@ -92,6 +96,8 @@ async function freezeBatch(
       channels: ["email"],
       payload,
       fixtureMarker: synthetic,
+      // `leftOutNow` has just asked for the consent that this email needs.
+      ignoresPreferences: true,
     })),
   );
   return going.length;
@@ -132,10 +138,12 @@ export async function startSend(
     [deliveryId, revision, actorId],
   );
   const { id: sendId } = rows[0] as { id: number };
+  const purpose = campaignEmailPurpose(audience);
+  const batchOf = { sendId, synthetic: scope.synthetic, purpose };
   let frozen = 0;
   for await (const batch of campaignAudienceRecipients(client, campaignId, audience)) {
     const userIds = batch.map(({ userId }) => userId);
-    frozen += await freezeBatch(client, sendId, scope.synthetic, userIds, leftOut);
+    frozen += await freezeBatch(client, batchOf, userIds, leftOut);
   }
   assertConfirmed(frozen, accepts(frozen));
   await client.query("UPDATE campaign_sends SET left_out = $2::jsonb WHERE id = $1", [
@@ -147,7 +155,13 @@ export async function startSend(
     entityType: "campaign_delivery",
     entityId: deliveryId,
     action: "send_started",
-    after: { campaignId, revision, recipients: frozen, leftOut: total(leftOut) },
+    after: {
+      campaignId,
+      revision,
+      ...(purpose === "event" && { withoutConsent: true }),
+      recipients: frozen,
+      leftOut: total(leftOut),
+    },
   });
 }
 

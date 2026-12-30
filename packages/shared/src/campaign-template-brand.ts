@@ -48,7 +48,7 @@ function announcementSlots(piece: CampaignBrandUse): string[] {
   const pointsAtSomething = isFilled(piece, "cta") || isFilled(piece, "qr");
   return [
     ...["characters.emilia", "illustrations.streetlight", LOGO],
-    ...["partners.amtega", "partners.gpul", "partners.mlh", "partners.udc"],
+    ...["partners.gpul", "partners.mlh"],
     ...(pointsAtSomething && piece.format !== "story" ? ["characters.shrimp"] : []),
   ];
 }

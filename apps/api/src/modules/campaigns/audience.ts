@@ -7,6 +7,8 @@ import {
   type CampaignAudienceLeftOutReason,
   type CampaignAudienceOptions,
   type CampaignAudienceRange,
+  type CampaignEmailPurpose,
+  campaignEmailPurpose,
 } from "@hackos/shared/campaign-audience";
 import type { CampaignRecipientPage } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -31,6 +33,7 @@ import {
   readEditions,
   readPastEditions,
 } from "./audience-editions.js";
+import { hasPlaceSql } from "./place-link.js";
 import { getCampaign } from "./service.js";
 
 export interface CampaignAudienceRecipient {
@@ -61,6 +64,10 @@ interface SingleGroup {
 
 /** `g` is the chosen group and `$2` the campaign's edition. */
 const MEMBERS_SQL: Record<GroupType, string> = {
+  access: `JOIN roles r ON r.event_access AND r.deleted_at IS NULL
+      JOIN user_roles k ON k.role_id = r.id AND (k.event_key IS NULL OR k.event_key = $2)`,
+  place: `JOIN applications a ON a.event_key = $2
+      JOIN application_responses k ON k.application_id = a.id AND ${hasPlaceSql("k")}`,
   attendance: `JOIN event_attendance_kinds k ON k.kind = g.kind
       AND k.event_key = COALESCE(g.edition, $2)`,
   application: `JOIN applications a ON a.id = g.id AND a.event_key = $2
@@ -82,12 +89,12 @@ const ADDRESS_SQL = "lower(btrim(u.email))";
  * message leaves read this same expression. Consent comes last, so it is only told of people who
  * could have received it, and before duplicates, so whoever said yes gets the message.
  */
-const leftOutSql = (synthetic: "$2" | "$3") => `CASE
+const leftOutSql = (synthetic: "$2" | "$3", purpose: CampaignEmailPurpose) => `CASE
     WHEN u.is_test_account <> ${synthetic} THEN 'review_account'
     WHEN NOT (${liveUserSql()}) THEN 'account_closed'
     WHEN NOT u.email_verified THEN 'no_verified_address'
     WHEN ${promotionalAddressFailedSql()} THEN 'address_bounced'
-    WHEN NOT ${promotionalConsentSql()} THEN 'no_consent'
+    ${purpose === "event" ? "" : `WHEN NOT ${promotionalConsentSql()} THEN 'no_consent'`}
   END`;
 
 function singleGroups(group: CampaignAudienceGroup): SingleGroup[] {
@@ -137,7 +144,7 @@ function audienceQuery(scope: AudienceScope, audience: CampaignAudience, counted
   ), chosen AS (
     SELECT * FROM members ${counted === "large" ? "WHERE n IN (SELECT n FROM large_groups)" : ""}
   ), people AS (
-    SELECT u.id, u.language, ${ADDRESS_SQL} AS email, ${leftOutSql("$3")} AS reason
+    SELECT u.id, u.language, ${ADDRESS_SQL} AS email, ${leftOutSql("$3", campaignEmailPurpose(audience))} AS reason
       FROM users u
      WHERE u.id IN (SELECT user_id FROM chosen WHERE NOT excluded)
        -- H54: a review account's campaign never tells how many real people there are.
@@ -246,6 +253,8 @@ export async function audienceProblem(
   return (await unavailableGroups(db, scope, audience)) && "audience_unavailable";
 }
 
+const NEEDS_APPLICATIONS: readonly GroupType[] = ["application", "applied", "place"];
+
 const canUseApplications = (auth: AuthorizationContext) =>
   userHasCapability(auth, CAPABILITIES.APPLICATIONS_REVIEW);
 
@@ -261,7 +270,7 @@ export async function assertCanUseAudience(
 ): Promise<void> {
   await assertCanUseEditions(auth, scope, audience);
   const groups = [...audience.include, ...audience.exclude];
-  if (!groups.some(({ type }) => type === "application" || type === "applied")) return;
+  if (!groups.some(({ type }) => NEEDS_APPLICATIONS.includes(type))) return;
   if (await canUseApplications(auth)) return;
   throw new ForbiddenError("Choosing people by their application needs applications:review", {
     code: ERROR_REASONS.CAMPAIGN_AUDIENCE_APPLICATION_FORBIDDEN,
@@ -326,9 +335,10 @@ export async function leftOutNow(
   db: Queryable,
   userIds: number[],
   synthetic: boolean,
+  purpose: CampaignEmailPurpose,
 ): Promise<Map<number, Exclude<CampaignAudienceLeftOutReason, "duplicate_address">>> {
   const { rows } = await db.query(
-    `SELECT id, reason FROM (SELECT u.id, ${leftOutSql("$2")} AS reason FROM users u
+    `SELECT id, reason FROM (SELECT u.id, ${leftOutSql("$2", purpose)} AS reason FROM users u
       WHERE u.id = ANY($1::int[])) people WHERE reason IS NOT NULL`,
     [userIds, synthetic],
   );
@@ -384,7 +394,7 @@ export async function countCampaignAudience(
       duplicate_address: range(counts.duplicate_address),
     },
     smallGroups: counts.small_groups,
-    promotionalConsentApplied: true,
+    promotionalConsentApplied: campaignEmailPurpose(audience) === "promotional",
   };
 }
 

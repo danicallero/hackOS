@@ -7,6 +7,7 @@ import {
   type CampaignDeliveryKind,
 } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ArmchairIcon } from "@phosphor-icons/react/dist/csr/Armchair";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { useRouter } from "next/navigation";
@@ -36,7 +37,29 @@ export function DeliveriesSection({ campaign }: { campaign: Campaign }) {
   const nameId = useId();
   const canChange = useCan(CAPABILITIES.CAMPAIGNS_WRITE) && campaign.status === "active";
   const [naming, setNaming] = useState<CampaignDeliveryKind | null>(null);
+  const canRemind = useCan(CAPABILITIES.APPLICATIONS_REVIEW) && canChange;
+  const [reminding, setReminding] = useState(false);
   const idOf = (kind: CampaignDeliveryKind) => `${nameId}-${kind}`;
+
+  /** H15: it comes written and with its recipients, to be edited like any other email. */
+  async function remind() {
+    if (reminding) return;
+    setReminding(true);
+    try {
+      const delivery = await deliveriesApi.create(campaign.id, {
+        kind: "email",
+        name: t("campaignPlaceReminderName"),
+        startFrom: "place_reminder",
+      });
+      storeDelivery(delivery);
+      if (mounted.current) router.push(`/campaigns/${campaign.id}/deliveries/${delivery.id}`);
+    } catch (err) {
+      const reason = apiErrorText(err, t, t("couldNotCreateCampaignEmail"));
+      toast.error(reason, t("newCampaignPlaceReminder"));
+    } finally {
+      if (mounted.current) setReminding(false);
+    }
+  }
 
   async function create(kind: CampaignDeliveryKind, name: string | null) {
     try {
@@ -79,6 +102,12 @@ export function DeliveriesSection({ campaign }: { campaign: Campaign }) {
                 </Button>
               );
             })}
+            {canRemind && (
+              <Button variant="outline" loading={reminding} onClick={() => void remind()}>
+                <ArmchairIcon aria-hidden="true" />
+                {t("newCampaignPlaceReminder")}
+              </Button>
+            )}
           </div>
         )
       }

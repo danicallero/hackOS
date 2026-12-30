@@ -336,5 +336,6 @@ export const AUDIT_FIELDS = {
   leftOut: "number",
   notSent: "number",
   promotionalMail: "bool",
+  withoutConsent: "bool",
 } as const satisfies Record<string, AuditFieldType>;
 export type AuditField = keyof typeof AUDIT_FIELDS;

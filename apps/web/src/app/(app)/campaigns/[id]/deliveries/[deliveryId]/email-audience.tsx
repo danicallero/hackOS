@@ -12,6 +12,7 @@ import type { Language } from "@hackos/shared/locale";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { Property, PropertyList } from "@/components/common/property-list";
@@ -33,8 +34,10 @@ import {
   audienceApi,
   audienceFits,
   audienceOptionsKey,
+  audienceOrNone,
   NEW_AUDIENCE,
   newGroup,
+  reachesPastWithoutConsent,
 } from "@/lib/campaign-audience";
 import { AUDIENCE_GROUP, groupText } from "@/lib/campaign-audience-copy";
 import { audienceProblems } from "@/lib/campaign-deliveries";
@@ -126,10 +129,18 @@ function AudienceFields({
   const { t } = useLocale();
   const id = useId();
   const nobody = audience.include.length === 0;
-  const isStarted = audience.exclude.length + (audience.languages?.length ?? 0) > 0;
+  const isStarted = audienceOrNone(audience) !== null;
   return (
     <>
-      <p className="text-sm text-muted-foreground text-pretty">{t("campaignAudienceRule")}</p>
+      <CheckboxRow
+        label={t("campaignAudienceEveryone")}
+        hint={t("campaignAudienceEveryoneHint")}
+        checked={audience.purpose === "event"}
+        onCheckedChange={(everyone) => onChange(withPurpose(audience, everyone))}
+      />
+      {reachesPastWithoutConsent(audience) && (
+        <FieldError>{t("campaignAudienceEveryonePast")}</FieldError>
+      )}
       {SIDES.map((side) => (
         <GroupList
           key={side}
@@ -153,6 +164,14 @@ function AudienceFields({
       </div>
     </>
   );
+}
+
+/** H51: promotional is not naming a purpose, which is how the API keeps it. */
+function withPurpose(
+  { purpose: _before, ...audience }: CampaignAudience,
+  everyone: boolean,
+): CampaignAudience {
+  return everyone ? { ...audience, purpose: "event" } : audience;
 }
 
 /** The API has no empty list of languages: any language is not having the list. */
@@ -190,6 +209,7 @@ function GroupList({
   const left = AUDIENCE_GROUP_TYPES.filter(
     (type) =>
       (type !== "people" || canSeePeople) &&
+      (type !== "place" || options.canUseApplications) &&
       (type === "application" || !groups.some((group) => group.type === type)),
   );
   return (
@@ -262,6 +282,13 @@ function AudienceSummary({
       )}
       <Property label={t("campaignAudienceLanguages")}>
         {audience.languages ? languageNames(audience.languages) : t("campaignAudienceAnyLanguage")}
+      </Property>
+      <Property label={t("campaignAudienceConsent")}>
+        {t(
+          audience.purpose === "event"
+            ? "campaignAudienceConsentNotNeeded"
+            : "campaignAudienceConsentNeeded",
+        )}
       </Property>
     </PropertyList>
   );

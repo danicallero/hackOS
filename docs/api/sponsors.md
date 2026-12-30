@@ -11,7 +11,9 @@ all works for a company is in [sponsors](../features/sponsors.md), and hours and
 - **The order** on the public site is `priority` (1 first), then `position`. `POST
   /api/enterprises/reorder` only takes companies of the same priority, or moves them all to the
   `priority` it receives.
-- `kind`, sponsor or collaborator, is only a label.
+- `kind`, sponsor or collaborator, is a label for people. The pieces of a campaign draw the logos of the
+  visible companies of the kinds their template takes
+  ([campaigns](../features/campaigns.md#logos-of-companies-2207)).
 - `description` keeps the first translation with text (en, es, gl), for older clients. Edit
   `descriptionI18n`.
 - **The profile** answers 404 for a hidden company, except to its representatives and to `sponsors:manage`.

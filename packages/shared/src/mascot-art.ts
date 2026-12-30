@@ -297,6 +297,34 @@ ${FEET}
 <g class="turn-aim"><g transform="rotate(12 95 27)">${solid("M85 5h20q4 0 4 4v36q0 4-4 4H85q-4 0-4-4V9q0-4 4-4z")}<path d="M92 10h6" stroke-width="2.200"/><path d="M87.500 17h5v5h-5zM97.500 17h5v5h-5zM97.500 27h5v5h-5z" stroke-width="2"/></g>
 ${HELD_WING}</g><g class="turn-read"><path d="M118 16q5 9 1 19M124 10q9 15 2 31" stroke-width="2.400"/></g><g class="turn-read-ok" opacity="0">${solid("M61-4a11 11 0 1 0 22 0a11 11 0 1 0-22 0z")}<path d="M66-4l4 4 8-9" stroke-width="3.200"/></g>${SPARK}</g>`;
 
+const grape = (x: number, y: number) =>
+  `<circle cx="${x}" cy="${y}" r="3.700" fill="var(--background)" stroke="none"/><circle cx="${x}" cy="${y}" r="3.700" fill="var(--muted)" stroke-width="2.200"/>`;
+/** Eight rays around an empty middle, every other one longer. */
+const firework = (x: number, y: number, size: number) =>
+  `<g transform="translate(${x} ${y}) scale(${size})" stroke-width="${(2.4 / size).toFixed(3)}"><path d="M0-7V-17M0 7V17M-7 0H-17M7 0H17M5-5l5-5M-5-5l-5-5M5 5l5 5M-5 5l-5 5"/></g>`;
+/** The grapes eaten at midnight on New Year's Eve in Spain: one in her beak, more in the glass. */
+const NEW_YEAR = `${BODY}
+${HAPPY_EYES}${BEAK}
+<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>
+${grape(54.5, 23)}
+${FEET}
+<g class="turn-cheers">${[
+  [89, 4],
+  [96, 2.5],
+  [103, 4],
+  [85.5, 11],
+  [92.5, 10],
+  [99.5, 10],
+  [106.5, 11],
+]
+  .map(([x, y]) => grape(x, y))
+  .join(
+    "",
+  )}<path d="M96 31V46M88 47.500H104" stroke-width="2.600"/>${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}
+${HELD_WING}</g><g class="turn-grape" opacity="0">${grape(96, -4)}</g>
+<g class="turn-firework">${firework(10, 12, 1)}</g><g class="turn-firework-late">${firework(122, -2, 0.7)}</g>
+<g class="turn-confetti"><path d="M28 34l4 3M-6 44l1 5M22 58l5-2M118 58l4-3M80-13l3 4M124 34l1 5M34-12l-3 4M8 78l4 3M112 82l5 1" stroke-width="3"/><path d="M-4 66q3-4 5 0t5 0M116 70q3-4 5 0t5 0" stroke-width="2.200"/></g>`;
+
 /** Hat and dark glasses, for what the others don't see. */
 const INCOGNITO = `<g transform="translate(4 7) scale(.92)" stroke-width="3.050">${BODY}
 <g transform="translate(-.5 2.500)"><g class="turn-spy">${BEAK}</g></g>
@@ -433,6 +461,7 @@ export const EMILIA_DRAWINGS = {
   trophy: TROPHY,
   hello: HELLO,
   party: PARTY,
+  newYear: NEW_YEAR,
   gift: GIFT,
   sad: SAD,
   goodbye: GOODBYE,
@@ -484,6 +513,7 @@ export const EMILIA_ART_NAMES = {
   challenges: ["trophy", "lostMap", "search"],
   hello: ["hello"],
   party: ["party"],
+  newYear: ["newYear"],
   gift: ["gift"],
   sad: ["sad"],
   goodbye: ["goodbye"],

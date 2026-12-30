@@ -24,10 +24,4 @@ describe("what places a pinned date again (H45, H47, #2018)", () => {
   ])("a change of the list's %s", (property, placing) => {
     expect(between(`scrollView.observe(\\.${property},`, "}\n")).toContain(`self?.${placing}`);
   });
-
-  it("the ground behind the date goes to the pin line with it", () => {
-    const placing = between("private func updatePinnedProtection", "private func clearPinned");
-    expect(placing).toContain("ground.frame = CGRect(x: 0, y: offsetY + pinnedY - naturalY,");
-    expect(between("private func clearPinned", "\n  }")).toContain("ground.frame = bounds");
-  });
 });

@@ -1,6 +1,6 @@
 import { act, waitFor } from "@testing-library/react-native";
 import type { ComponentType, ReactElement } from "react";
-import { Animated, Dimensions, SectionList, Text } from "react-native";
+import { Animated, Dimensions, SectionList, StyleSheet, Text } from "react-native";
 
 const mockSetOptions = jest.fn();
 const mockNotificationLoad = jest.fn();
@@ -122,7 +122,6 @@ jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 })
 
 import ScheduleScreen from "@/app/(tabs)/schedule";
 import { apiFetch } from "@/lib/api";
-import { colors } from "@/theme/colors";
 import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
@@ -382,7 +381,7 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
     }
   });
 
-  it("gives the pinned date the page's ground, so no card is read behind it", async () => {
+  it("paints nothing behind the pinned date, so only the system's edge is there", async () => {
     await renderMobile(<ScheduleScreen />);
 
     const render = mockListProps.renderSectionHeader as (info: {
@@ -391,7 +390,9 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
     const { getByTestId } = await renderMobile(
       render({ section: { title: "Monday, October 12" } }),
     );
-    expect(getByTestId("native-date").props.ground).toBe(colors.background);
+    const date = getByTestId("native-date");
+    expect(date.props.ground).toBeUndefined();
+    expect(StyleSheet.flatten(date.props.style).backgroundColor).toBeUndefined();
   });
 
   it("leaves the pinned date to the native module, whatever inset React Native last scrolled by (#2018)", async () => {

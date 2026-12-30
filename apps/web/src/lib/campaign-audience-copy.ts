@@ -10,6 +10,8 @@ import { type AudienceGroupType, type GroupFlaw, groupMax } from "@/lib/campaign
 import type { MessageKey, Translate } from "@/lib/i18n";
 
 export const AUDIENCE_GROUP: Record<AudienceGroupType, MessageKey> = {
+  access: "campaignAudience_access",
+  place: "campaignAudience_place",
   attendance: "campaignAudience_attendance",
   application: "campaignAudience_application",
   applied: "campaignAudience_applied",

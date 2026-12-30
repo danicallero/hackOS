@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   CAMPAIGN_TEMPLATES,
+  campaignCompanyImages,
   campaignFieldProblems,
   campaignImageProblems,
   campaignRevealedFacts,
   campaignTemplate,
+  chosenCampaignCompanies,
+  takesCampaignCompanies,
 } from "../src/campaign-templates.js";
 
 const { notice, sponsor, winners, sample } = CAMPAIGN_TEMPLATES;
@@ -48,6 +51,42 @@ describe("campaign template declarations (#1420)", () => {
       { name: "photo", reason: "unknown" },
       { name: "logo", reason: "missing" },
     ]);
+  });
+
+  it("fills images that the templates of sponsors take from an author too (#2207)", () => {
+    for (const template of [sponsor, CAMPAIGN_TEMPLATES.sponsors]) {
+      expect(campaignImageProblems(template, campaignCompanyImages(template))).toEqual([]);
+    }
+  });
+
+  it("does not let an author give the logos of the collaborators (#2207)", () => {
+    const { announcement } = CAMPAIGN_TEMPLATES;
+    expect(campaignCompanyImages(announcement)).toHaveLength(12);
+    expect(campaignCompanyImages(winners)).toEqual([]);
+    expect(campaignImageProblems(announcement, ["collaborator1"])).toEqual([
+      { name: "collaborator1", reason: "unknown" },
+    ]);
+  });
+
+  it("says which companies a piece takes its logos from (#2207)", () => {
+    const { sponsors } = CAMPAIGN_TEMPLATES;
+    expect(takesCampaignCompanies(winners, { images: {} })).toBe(false);
+    expect(takesCampaignCompanies(sponsors, { images: {} })).toBe(true);
+    expect(takesCampaignCompanies(sponsors, { images: { logo3: 5 }, companies: [1] })).toBe(false);
+    expect(takesCampaignCompanies(sponsor, { images: {} })).toBe(false);
+    expect(takesCampaignCompanies(sponsor, { images: {}, companies: [1] })).toBe(true);
+
+    const companies = [
+      { enterpriseId: 3, kind: "sponsor" as const },
+      { enterpriseId: 1, kind: "sponsor" as const },
+      { enterpriseId: 2, kind: "collaborator" as const },
+    ];
+    const ids = (template: typeof sponsor | typeof sponsors, chosen?: number[]) =>
+      chosenCampaignCompanies(template, chosen, companies).map(({ enterpriseId }) => enterpriseId);
+    expect(ids(sponsors)).toEqual([3, 1]);
+    expect(ids(sponsors, [1, 2, 9])).toEqual([1]);
+    expect(ids(sponsor, [2])).toEqual([2]);
+    expect(ids(sponsors, [])).toEqual([]);
   });
 
   it("knows what a piece tells the public", () => {

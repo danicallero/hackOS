@@ -46,6 +46,16 @@ export interface CampaignPage {
 export interface CampaignPieceVariant {
   fields: Record<string, string>;
   images: Record<string, number>;
+  /** #2207: ids of the companies to draw, from Empresas. Without it, what the template says. */
+  companies?: number[];
+}
+
+/** #2207: a company whose logo stops a piece from being drawn. */
+export interface CampaignCompanyProblem {
+  id: number;
+  name: string;
+  /** `unreadable`: it is not a file hackOS keeps, or not a drawing it can open safely. */
+  reason: "missing" | "unreadable";
 }
 
 export type CampaignPieceContent = Partial<Record<Language, CampaignPieceVariant>>;
@@ -203,6 +213,10 @@ export interface CampaignRenderChange {
 export const CAMPAIGN_DELIVERY_KINDS = ["email", "social"] as const;
 
 export type CampaignDeliveryKind = (typeof CAMPAIGN_DELIVERY_KINDS)[number];
+
+/** What a new email can be written from. `place_reminder` asks people to give back a place (H15). */
+export const CAMPAIGN_EMAIL_STARTS = ["place_reminder"] as const;
+export type CampaignEmailStart = (typeof CAMPAIGN_EMAIL_STARTS)[number];
 
 /** Whether it may go out, never whether it has: scheduling and sending are other records. */
 export const CAMPAIGN_DELIVERY_STATUSES = ["draft", "approved", "canceled"] as const;

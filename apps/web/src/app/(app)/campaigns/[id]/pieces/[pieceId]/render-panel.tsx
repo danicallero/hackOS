@@ -12,10 +12,11 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { piecesApi, type RenderChoice } from "@/lib/campaign-pieces";
-import { campaignRenderErrorText } from "@/lib/campaign-render-error";
+import { campaignRenderErrorText, isCompanyLogoError } from "@/lib/campaign-render-error";
 import { formatName, outputName } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { Choices } from "../../choices";
+import { CompanyLogoError } from "./company-logo-error";
 
 /** Which files to make of the saved version. Closing it keeps what was chosen. */
 export function RenderPanel({
@@ -94,7 +95,13 @@ export function RenderPanel({
       >
         {failure !== null && (
           <ContextualError
-            message={campaignRenderErrorText(failure, t, t("couldNotGenerateCampaignFiles"))}
+            message={
+              isCompanyLogoError(failure) ? (
+                <CompanyLogoError error={failure} />
+              ) : (
+                campaignRenderErrorText(failure, t, t("couldNotGenerateCampaignFiles"))
+              )
+            }
           />
         )}
         <Choices

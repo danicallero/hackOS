@@ -47,7 +47,7 @@ that is due it checks everything again and calls `startSend`:
 3. `startSend` checks what it checks by hand: campaign, approval, revision and problems, and, if the
    audience reads a past edition, that whoever scheduled it still has `campaigns:past-editions`.
 4. The audience is **the one of that moment**, not the one of when it was scheduled: people join and
-   leave, and the consent of each one is what counts. The confirmed number is only there to notice
+   leave, and the consent of each one, if the email is promotional, is what counts. The confirmed number is only there to notice
    a surprise. It fails with `campaign_send_recipients_changed` if there is nobody, or if the number
    differs from the confirmed one by more than half of it **and** by more than 5 people. With 100
    confirmed, it goes out to anything from 50 to 150; with 4, to anything from 1 to 9.

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { type Box, headlineSize } from "../src/blocks/poster.js";
 import { textWidth } from "../src/blocks/text-fit.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
-import { BrandStage } from "../src/brand/library.js";
+import { type BrandAsset, BrandStage } from "../src/brand/library.js";
 import {
   announcementTemplate,
   fitStamp,
@@ -32,14 +32,23 @@ const fields = {
   partners: "Colabora:",
 };
 
-function compose(formatId: CampaignFormatId, input: Record<string, string> = fields) {
+const logo = (name: string, type = "png"): BrandAsset => ({
+  source: { from: "input", name, path: `/${name}.${type}`, type },
+  ...{ width: 600, height: 200 },
+});
+
+function compose(
+  formatId: CampaignFormatId,
+  input: Record<string, string> = fields,
+  images: Record<string, BrandAsset> = {},
+) {
   const brand = new BrandStage(HACKUDC_2027, { repo: "/repo", files: standInFiles("/brand") });
   const html = announcementTemplate.compose({
     formatId,
     format: CAMPAIGN_FORMATS[formatId],
     locale: "gl",
     fields: input,
-    images: {},
+    images,
     brand,
   });
   return { html, brand };
@@ -337,7 +346,7 @@ describe("announcement template", () => {
     expect(brand.sources().some((source) => source.includes("shrimp"))).toBe(false);
   });
 
-  it("uses the poster's lockup, cast and partner logos", () => {
+  it("uses the poster's lockup and cast, and the logos of GPUL and MLH", () => {
     const { brand } = compose("screen");
     const art = brand.sources().filter((source) => !source.endsWith(".woff2"));
     expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
@@ -345,11 +354,56 @@ describe("announcement template", () => {
       "brand:characters.shrimp",
       "brand:illustrations.streetlight",
       "brand:logos.horizontal-cream",
-      "brand:partners.amtega",
       "brand:partners.gpul",
       "brand:partners.mlh",
-      "brand:partners.udc",
     ]);
+  });
+
+  it("draws the collaborators it is given, by their number (#2207)", () => {
+    const { html, brand } = compose("screen", fields, {
+      collaborator10: logo("collaborator10"),
+      collaborator2: logo("collaborator2"),
+      collaborator1: logo("collaborator1"),
+    });
+    const sources = brand.sources();
+    expect(sources.filter((source) => source.startsWith("input:"))).toEqual([
+      "input:collaborator1",
+      "input:collaborator2",
+      "input:collaborator10",
+    ]);
+    expect(html.match(/id="collaborator-\d"/g)).toHaveLength(3);
+  });
+
+  it("leaves the label out when there are no collaborators", () => {
+    const { html } = compose("screen");
+    expect(html).toContain("Organiza:");
+    expect(html).not.toContain("Colabora:");
+  });
+
+  it("blends the white of a JPEG logo into the card, and only that", () => {
+    const { html } = compose("screen", fields, {
+      collaborator1: logo("collaborator1", "jpg"),
+      collaborator2: logo("collaborator2"),
+    });
+    expect(html).toMatch(/id="collaborator-0" class="art opaque"/);
+    expect(html).toMatch(/id="collaborator-1" class="art"/);
+  });
+
+  it.each(POSTER_FORMAT_IDS)("keeps twelve collaborators inside the card of %s", (formatId) => {
+    const names = Array.from({ length: 12 }, (_, index) => `collaborator${index + 1}`);
+    const images = Object.fromEntries(names.map((name) => [name, logo(name)]));
+    const { html } = compose(formatId, fields, images);
+    const { footer } = layoutOf(formatId);
+    const boxes = [
+      ...html.matchAll(
+        /id="collaborator-\d+"[^>]*left:(-?\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px/g,
+      ),
+    ].map(([, left, top, width, height]) => ({
+      ...{ left: Number(left), top: Number(top) },
+      ...{ width: Number(width), height: Number(height) },
+    }));
+    expect(boxes).toHaveLength(12);
+    for (const box of boxes) expect(inside(box, footer)).toBe(true);
   });
 
   it("ends with the frame it starts on, so screens can loop it", () => {

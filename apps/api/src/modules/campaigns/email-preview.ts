@@ -1,11 +1,14 @@
+import { offersPlaceLink } from "@hackos/shared/campaign-audience";
 import type { CampaignEmailPreview } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { pool } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
+import { readScope } from "./audience.js";
 import { getDelivery } from "./deliveries.js";
 import { deliveryNotEmail } from "./delivery-errors.js";
 import { type EmailSource, emailFor, emailImages } from "./email-render.js";
+import { samplePlaceLink } from "./place-link.js";
 import type { DeliveryParams, PreviewEmailInput } from "./schemas.js";
 
 async function chosenItems(
@@ -25,7 +28,7 @@ async function chosenItems(
 export async function previewEmail(
   actorId: number,
   params: DeliveryParams,
-  { language, content, items }: PreviewEmailInput,
+  { language, content, items, placeLink }: PreviewEmailInput,
 ): Promise<CampaignEmailPreview> {
   const delivery = await getDelivery(actorId, params);
   if (delivery.kind !== "email") throw deliveryNotEmail();
@@ -34,5 +37,8 @@ export async function previewEmail(
     items: items ? await chosenItems(params.id, items) : delivery.items,
     email: content ? { [language]: content } : delivery.email,
   };
-  return { ...emailFor(source, language), images: emailImages(source) };
+  const { eventKey } = await readScope(pool, params.id);
+  const isOffered = placeLink ?? offersPlaceLink(delivery.audience ?? null);
+  const placeUrl = await samplePlaceLink(pool, eventKey, isOffered);
+  return { ...emailFor(source, language, { placeUrl }), images: emailImages(source) };
 }

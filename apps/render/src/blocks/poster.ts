@@ -32,9 +32,9 @@ export const px = (value: number) => `${Math.round(value)}px`;
 export const at = (box: Box) =>
   `left:${px(box.left)};top:${px(box.top)};width:${px(box.width)};height:${px(box.height)}`;
 
-export function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) {
+export function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string, kind = "art") {
   const placed = brand.use(asset);
-  return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
+  return `<img id="${id}" class="${kind}" src="${placed.src}" style="${at(box)}" alt="" />`;
 }
 
 export function need<T>(assets: Readonly<Record<string, T>>, name: string, library: BrandLibrary) {

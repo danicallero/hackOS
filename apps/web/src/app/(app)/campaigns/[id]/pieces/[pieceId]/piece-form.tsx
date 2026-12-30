@@ -15,6 +15,7 @@ import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { focusTabPanel } from "../../focus-tab-panel";
 import { MissingLanguage } from "../../missing-language";
+import { PieceCompanies } from "./piece-companies";
 import { inputNames, PieceContent } from "./piece-content";
 import { PieceImageField } from "./piece-image-field";
 import { PieceTextField } from "./piece-text-field";
@@ -121,6 +122,7 @@ function VariantInputs({
   variant: CampaignPieceVariant;
 }) {
   const names = inputNames(templateId, variant);
+  const logos = names.images.filter((name) => template.companies?.images.includes(name));
   const problemOf = ({ part, name }: PieceInput) =>
     draft.problems.find(
       (problem) => problem.language === language && problem.part === part && problem.name === name,
@@ -150,7 +152,17 @@ function VariantInputs({
         required={template.requiredImages?.includes(name) ?? false}
         problem={problemOf(input)}
         readOnly={readOnly}
-        onChange={(value) => draft.setInput(input, value)}
+        onChange={(value) => {
+          const { [name]: _removed, ...uploaded } = variant.images;
+          const isLast = !logos.some((logo) => uploaded[logo] !== undefined);
+          // Without its last upload the piece would go back to the logos of Empresas by itself.
+          const isAll = template.companies?.byDefault === "all";
+          if (value === null && isAll && logos.includes(name) && isLast) {
+            draft.setLogos(language, logos, { images: {}, companies: [] });
+          } else {
+            draft.setInput(input, value);
+          }
+        }}
       />
     );
   };
@@ -161,7 +173,24 @@ function VariantInputs({
   return (
     <div className="grid items-start gap-4 sm:grid-cols-2">
       {names.requiredFields.map(field)}
-      {names.images.map(image)}
+      {template.companies && (
+        <PieceCompanies
+          template={template}
+          place={template.companies}
+          language={language}
+          variant={variant}
+          problem={draft.problems.find(
+            (problem) =>
+              problem.language === language &&
+              problem.part === "image" &&
+              template.companies?.images.includes(problem.name ?? ""),
+          )}
+          readOnly={readOnly}
+          onChange={(next) => draft.setLogos(language, template.companies?.images ?? [], next)}
+          uploads={logos.length > 0 ? logos.map(image) : null}
+        />
+      )}
+      {names.images.filter((name) => !logos.includes(name)).map(image)}
       {names.optionalFields.map(field)}
       {names.fields.length + names.images.length === 0 && <NothingToFill />}
       {old.map((input) => (

@@ -48,6 +48,15 @@ const gesture = (
   tracks: [frames],
   ...more,
 });
+const BURST: readonly MotionFrame[] = [
+  [0, { scaleX: 0.2, scaleY: 0.2, opacity: 0 }],
+  [22, { scaleX: 1.15, scaleY: 1.15 }],
+  [40, {}],
+  [52, { scaleX: 1.2, scaleY: 1.2, opacity: 0 }],
+  [56, { scaleX: 0.2, scaleY: 0.2, opacity: 0 }],
+  [76, { scaleX: 1.15, scaleY: 1.15 }],
+  [100, {}],
+];
 const blower = (rest: MotionPose, out: MotionPose): PartMotion =>
   gesture(
     [
@@ -981,6 +990,35 @@ export const MASCOT_MOTION: Readonly<Record<string, PartMotion>> = {
       [100, { rotate: 360 }],
     ],
     [97, 22],
+    { duration: 3600 },
+  ),
+  "turn-grape": gesture(
+    [
+      [0, { opacity: 0 }],
+      [30, { opacity: 0 }],
+      [34, { opacity: 1 }],
+      [44, { x: -20, y: -8, opacity: 1 }],
+      [56, { x: -41, y: 27, opacity: 1 }],
+      [60, { x: -41, y: 27, opacity: 0 }],
+      [100, { opacity: 0 }],
+    ],
+    [96, -4],
+    { duration: 3600, hidden: true },
+  ),
+  "turn-firework": gesture(BURST, [10, 12], { duration: 3600 }),
+  "turn-firework-late": gesture(
+    BURST.map(([at, pose]) => [at === 0 || at === 100 ? at : at + 12, pose]),
+    [122, -2],
+    { duration: 3600 },
+  ),
+  "turn-confetti": gesture(
+    [
+      [0, { y: -5, opacity: 0 }],
+      [20, { y: -3, opacity: 1 }],
+      [70, {}],
+      [100, {}],
+    ],
+    [60, 40],
     { duration: 3600 },
   ),
   "turn-shine": gesture(
