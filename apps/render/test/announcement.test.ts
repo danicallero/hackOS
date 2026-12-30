@@ -380,6 +380,19 @@ describe("announcement template", () => {
     expect(html).not.toContain("Colabora:");
   });
 
+  it.each(POSTER_FORMAT_IDS)("gives GPUL alone a small card under the streetlight of %s", (id) => {
+    const { html } = compose(id);
+    const [, left, , width] = (
+      /id="footer"[^>]*left:(-?\d+)px;top:(\d+)px;width:(\d+)px/.exec(html) ?? []
+    ).map(Number) as [number, number, number, number];
+    const { footer, streetlight } = posterLayout(CAMPAIGN_FORMATS[id], fields, id !== "story");
+    const post = streetlight.left + streetlight.width * 0.35;
+    expect(width).toBeLessThan(footer.width / 3);
+    expect(left).toBeLessThan(post);
+    expect(left + width).toBeGreaterThan(post);
+    expect(html).not.toContain('id="divider"');
+  });
+
   it("blends the white of a JPEG logo into the card, and only that", () => {
     const { html } = compose("screen", fields, {
       collaborator1: logo("collaborator1", "jpg"),

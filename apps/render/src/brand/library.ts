@@ -54,6 +54,8 @@ export interface BrandLibrary {
   illustrations: Readonly<Record<string, BrandAsset>>;
   /** Drawings of one size that play in order and start over. */
   sequences: Readonly<Record<string, readonly BrandAsset[]>>;
+  /** Emilia in flat lines, as SVG markup that a piece colors (`blocks/flat-emilia.ts`). */
+  flat: Readonly<Record<string, string>>;
   /** Organizer, partner and league logos, used as published. */
   partners: Readonly<Record<string, BrandAsset>>;
 }

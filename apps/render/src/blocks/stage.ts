@@ -1,7 +1,7 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import type { Language } from "@hackos/shared/locale";
 import type { BrandStage } from "../brand/library.js";
-import { at, type Box, img, LEAST_SCALE, need, POSTER, px } from "./poster.js";
+import { at, type Box, img, LEAST_SCALE, need, OPEN_SKY, POSTER, px } from "./poster.js";
 import { fitSize, type MeasuredFont, wrappedLines } from "./text-fit.js";
 
 /**
@@ -108,7 +108,7 @@ export function page(
       ${brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${POSTER.sky}; }
-      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, ${POSTER.skyTop} 0%, ${POSTER.sky} 100%); }
+      #sky { position: absolute; inset: 0; background: ${OPEN_SKY}; }
       #stage { position: absolute; left: 0; top: 0; width: ${px(canvas.width)}; height: ${px(canvas.height)};
         transform: scale(${scale}); transform-origin: 0 0; color: ${POSTER.ink}; font-family: Inter, sans-serif; }
       #stage > * { position: absolute; }

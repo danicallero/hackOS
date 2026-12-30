@@ -109,7 +109,7 @@ The registration piece, a copy of the 2027 registration poster @gpul_ published
 headline in a speech bubble with its sparks, the facts with icons, the QR code with the
 shrimp on its card, Emilia on the red streetlight, the web address with its round stamp,
 the organizer and collaborator row and the MLH 2027 badge. It uses the
-poster's own ink, `#141244`, and sky gradient. One template covers every registration state
+poster's own ink, `#141244`, on the hazy sky of the 2027 posts. One template covers every registration state
 (waitlist, open, acceptances, last places), because only the words change.
 
 | Field | Max | Shown as |
@@ -150,7 +150,7 @@ fields are accepted and not drawn there.
   `collaborator12` in that order. `logoRow` (`src/blocks/logo-row.ts`) keeps their proportions and
   gives them about the same surface, on one row or two, whichever draws the smallest larger. A JPEG has no
   transparency, so it is multiplied with the card and its white background does not show. Without
-  any, the row only has GPUL and MLH. They are not in the form of a piece: the API takes them
+  any, GPUL has a card of its size that the streetlight stands on. They are not in the form of a piece: the API takes them
   from the companies of the edition ([campaigns](./campaigns.md#logos-of-companies-2207)).
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
@@ -272,7 +272,8 @@ a gull flies by and A Coruña's galleries are behind. It takes one optional imag
 | `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
 
 - **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
-  middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
+  middle works best. Without one, the row of the person is as tall as their words and the title
+  takes the rest. Without `speaker`, `role` and `photo`, the octopus and the scallop take
   that place on the ticket.
 - **Layout per shape.** Wide formats lay the ticket down across the piece, with the laptop
   between the words and the address under it. Near-square ones lay it down too, with the laptop
@@ -323,7 +324,7 @@ What there is to eat, when and where: one to three dishes, each drawn over its n
 | `edition` | 14 | Red tag beside the lockup |
 
 - **Layout per shape.** Wide and near-square formats stand the dishes on one table with their
-  names written on it. Taller ones give each dish a shelf, with the drawing on alternate sides;
+  names written on it. Taller ones give each dish a white shelf with its name on it, with the drawing on alternate sides;
   a single dish keeps the table and takes the whole width.
 - **8 seconds.** The day, the time and the place are on screen the whole time. The dishes are
   served one by one by 2 s and the still is taken at 4 s. From 7 s they are taken away, so the
@@ -357,8 +358,9 @@ character under it says them.
 
 ### `winners`
 
-One prize and the project that won it (H60), over a trophy drawn for it
-(`apps/render/art/trophy.png`). It takes one optional image, `project`, shown whole; without it the medal takes its place.
+One prize and the project that won it (H60). It takes one optional image, `project`, shown whole;
+without it a trophy drawn for the piece (`apps/render/art/trophy.png`) takes its place. The medal
+is on the corner of either.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -408,6 +410,71 @@ permission to be published and never goes in the repo.
   settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
   matches the first, with the photo and Emilia, and a screen can loop the MP4.
 
+### `call`
+
+A call for people, such as mentors, volunteers or sponsors, or any news that three facts back
+up, in the look of the waitlist posts of 2027: no frame and no cards, the navy logo straight on
+the sky with Emilia on its edition tag, few words set large and the white galleries.
+`announcement` is the registration poster, with its QR code and its collaborators.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | Arvo in sentence case, on up to three lines |
+| `lead` | 100 | A short paragraph under it |
+| `fact1`, `fact2`, `fact3` | 8 | The three facts in a row, all at one size: «500+», «36h» |
+| `fact1Label`, `fact2Label`, `fact3Label` | 20 | Small capitals under each; either one shows without the other |
+| `edition` | 14 | Red pointed tag over the end of the logo |
+| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+
+- **Layout per shape.** Wide formats put the words on the left and a tall building on the right,
+  with Emilia on its cornice. The others center everything over the galleries, which show as
+  whole as the words let them.
+- **8 seconds**, with the still at 4 s. The last frame is the first, the empty sky.
+
+### `greeting`
+
+A greeting for a date or a moment of the edition, with one flat Emilia as large as the piece
+allows, cut out with a light edge. `drawing` chooses her and the scene around her:
+
+| `drawing` | Scene |
+|---|---|
+| `newYear` (the default) | Night with fireworks and confetti; she eats the New Year grapes |
+| `party` | Night with confetti |
+| `gift` | Red with snow |
+| `favourite` | Yellow with confetti: a thank you |
+| `hello`, `goodbye`, `ship` | The daytime sky |
+
+The other fields are `headline` (required, 40), `lead` (100) and `edition` (14). Confetti and
+fireworks never go over the words. Wide formats put the words on the left. It takes 9 seconds, with the
+still at 5.5 s, once her gesture has ended.
+
+### `mosaic`
+
+A wall of flat Emilias on tiles of the brand's colors with the logo in the middle, for a cover, a
+teaser or the screen of an empty room. Its only field is `headline` (40, optional), on a red tile
+that crosses the wall. No two tiles that touch have the same color. The tiles go to the edges of the
+piece; the logo and the headline stay in the safe zone. In its 10 seconds each Emilia makes her
+gesture once and nothing leaves, so a screen never goes blank.
+
+### `statistics`
+
+Two to eight quantities compared with bars, such as where people come from. `information` is for
+points that are read, each with a figure that is not compared.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The question or the subject, beside the Emilia with the chart |
+| `bar1`, `bar2` (required), `bar3` … `bar8` | 28 | What each bar counts |
+| `bar1Value`, `bar2Value` (required), `bar3Value` … `bar8Value` | 1 to 99999 | A whole number, written with the language's separators |
+| `unit` | 4 | After every value: «%», «€» |
+| `lead` | 100 | Where the data comes from, or what it counts |
+| `edition` | 14 | Red pointed tag over the end of the logo |
+
+- **The bars start at zero and keep the proportion of the values**, in the order of the form. The
+  largest is red. A bar with a name and no value shows only its name, so what is missing is seen.
+- **Labels** go beside the bars, or over them when that sets them larger.
+- **9 seconds**, with the still at 5.5 s. The bars grow one after another by 3 s.
+
 ## What a piece reveals
 
 No campaign or screen may show the public a winner before its publication (H60), or a member's name
@@ -441,6 +508,24 @@ whoever approves the piece to catch.
 The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
 address card, with their CSS, so every 2027 piece draws them alike. `LEAST_SCALE` and
 `legible` keep small text readable in the short formats.
+
+`OPEN_SKY` and `GALLERIES_OPACITY` are the sky and the strength of the galleries behind the 2027
+pieces, so they all change together.
+
+### Open air (`src/blocks/open-air.ts`)
+
+What `call`, `greeting` and `statistics` share: the logo without a card and its pointed tag
+(`masthead`), the white galleries cut by the bottom edge, and `stacked`, which spreads blocks over
+a height.
+
+### Flat Emilias (`src/blocks/flat-emilia.ts`)
+
+The drawings of the empty states (`packages/shared/src/mascot-art.ts`) as inline SVG in the
+colors of a `FlatTone`, and `flatMotionCss`, which writes the gestures of `mascot-motion.ts` as CSS
+the engine can seek. They come from the repo, so they take no slot of the brand. **A change to one
+of those drawings or gestures changes `greeting`, `mosaic` or `statistics`: raise their
+`version`.** `gesturesEnd` says when the last gesture is over, which has to be before the piece
+ends.
 
 ### Motion (`src/blocks/motion.ts`)
 
@@ -548,6 +633,10 @@ pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --field item1="En bus urbano" --field item1Detail="Parada Facultades" \
   --field item2="En coche" --field item2Detail="Aparcamiento gratuito en el campus" \
   --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/travel.png
+
+pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+  --template greeting --format square --locale es --output mp4 --field drawing=newYear \
+  --field headline="¡Feliz 2027!" --field lead="Nos vemos en febrero." --out renders/new-year.mp4
 
 pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png

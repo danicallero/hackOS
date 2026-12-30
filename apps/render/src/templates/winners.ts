@@ -7,6 +7,7 @@ import {
   bubble,
   EDITION_CSS,
   editionTag,
+  GALLERIES_OPACITY,
   HEADLINE_LINE,
   header,
   headlineLines,
@@ -19,6 +20,7 @@ import {
   POSTER,
   px,
 } from "../blocks/poster.js";
+import { clamp } from "../blocks/scene.js";
 import {
   fitBox,
   galleries,
@@ -57,7 +59,7 @@ export const winnersTemplate: CampaignTemplate = {
   compose: composeWinners,
 };
 
-const PROJECT: TextStyle = { font: "arvoBold", max: 104, lineHeight: 1.06 };
+const PROJECT: TextStyle = { font: "arvoBold", max: 150, lineHeight: 1.06 };
 const TEAM: TextStyle = { font: "interBold", max: 50, lineHeight: 1.2 };
 const MEMBERS: TextStyle = { font: "interRegular", max: 36, lineHeight: 1.34 };
 const SPONSOR_SIZE = 36;
@@ -82,17 +84,8 @@ export interface WinnersLayout extends Scene {
   team: Text;
   members: Text;
   sponsor: Text & { lines: number };
-  /** Where the photo goes, or the medal alone when there is none. */
+  /** Where the photo goes, or the trophy when there is none. */
   showcase: Box;
-  trophy: Box;
-}
-
-const TROPHY_RATIO = 560 / 626;
-
-/** Alone in the middle, standing on the frame. */
-function trophyIn({ left, width: room }: Omit<Box, "height">, height: number, bottom: number): Box {
-  const width = height * TROPHY_RATIO;
-  return { left: left + (room - width) / 2, top: bottom - height, width, height };
 }
 
 type Credits = Pick<WinnersLayout, "credits" | "team" | "members" | "sponsor">;
@@ -202,19 +195,18 @@ function ribbonOf(fields: Record<string, string>, ribbon: Box) {
   };
 }
 
-/** Words over the trophy on the left, the photo or the medal over its sponsor on the right. */
+/** The words on the left, the photo or the trophy over its sponsor on the right. */
 function wideBlocks(fields: Record<string, string>, { safe, scale }: Scene) {
   const width = safe.width * 0.56;
   const bottom = safe.top + safe.height;
   const at = { left: safe.left + 28, top: safe.top + 148, width };
   const prize = prizeBubble(fields, at, { max: 90, pad: 42 });
-  const ribbonTop = bottomOf(prize.bubble) + 22;
-  const ribbon = { left: safe.left + 8, top: ribbonTop, width: width + 40, height: 150 };
+  const ribbon = { left: safe.left + 8, top: 0, width: width + 40, height: 150 };
   const left = safe.left + width + 88;
   const showcase = { left, top: safe.top + 100, width: safe.left + safe.width - 32 - left };
   const card = {
     left: ribbon.left + RIBBON_END / 2,
-    top: bottomOf(ribbon) + 40,
+    top: 0,
     width: ribbon.width - RIBBON_END,
   };
   const credits = creditsCard(fields, card, {
@@ -222,24 +214,28 @@ function wideBlocks(fields: Record<string, string>, { safe, scale }: Scene) {
     scale,
     sponsorAt: { ...showcase, bottom: bottom - 50 },
   });
-  const under = bottomOf(credits.credits) + 14;
+  const { height } = credits.credits;
+  // The project takes the height the other words leave, and what is still free opens the gaps.
+  const free = bottom - 44 - bottomOf(prize.bubble) - 22 - ribbon.height - 40 - height;
+  ribbon.height += clamp(free, 0, 90);
+  const gap = clamp((free - 90) / 2, 0, 30);
+  ribbon.top = bottomOf(prize.bubble) + 22 + gap;
+  const words = moved(credits, bottomOf(ribbon) + 40 + gap);
   return {
     ...prize,
     ...ribbonOf(fields, ribbon),
-    ...credits,
+    ...words,
+    sponsor: credits.sponsor,
     showcase: { ...showcase, height: credits.sponsor.top - 40 - showcase.top },
-    trophy: trophyIn(card, bottom - under, bottom),
   };
 }
 
-/** One under the other: prize, photo or medal, project, credits and trophy. */
-function stackBlocks(fields: Record<string, string>, { safe, scale, arrangement }: Scene) {
+/** One under the other: prize, photo or trophy, project and credits. */
+function stackBlocks(fields: Record<string, string>, { safe, scale }: Scene) {
   const short = safe.height < 1450;
   const at = { left: safe.left + 28, top: safe.top + 148, width: safe.width - 56 };
   const prize = prizeBubble(fields, at, short ? { max: 76, pad: 32 } : { max: 104, pad: 54 });
   const bottom = safe.top + safe.height;
-  const tall = short ? 220 : 270;
-  const trophyHeight = arrangement === "side" ? 190 : tall;
   const measured = creditsCard(
     fields,
     { left: safe.left + 36, top: 0, width: safe.width - 72 },
@@ -247,8 +243,8 @@ function stackBlocks(fields: Record<string, string>, { safe, scale, arrangement 
   );
   const { credits, sponsor } = measured;
   const height = Math.max(credits.height, sponsor.width > 0 ? bottomOf(sponsor) : 0);
-  const top = bottom - trophyHeight - 20 - height;
-  const ribbonHeight = short ? 150 : 210;
+  const top = bottom - 32 - height;
+  const ribbonHeight = short ? 176 : 240;
   const ribbon = {
     left: safe.left + 8,
     top: top - 36 - ribbonHeight,
@@ -266,7 +262,6 @@ function stackBlocks(fields: Record<string, string>, { safe, scale, arrangement 
       width: safe.width - 120,
       height: ribbon.top - 14 - showcaseTop,
     },
-    trophy: trophyIn(safe, trophyHeight, bottom),
   };
 }
 
@@ -289,26 +284,37 @@ export function winnersLayout(
 
 export interface Showcase {
   photo: Box | null;
+  trophy: Box | null;
   medal: Box;
 }
 
 const MEDAL_RATIO = 200 / 270;
+const TROPHY_RATIO = 560 / 626;
 
-/** The photo whole, in its own proportions, with the medal on its corner; or a big medal. */
+/** The photo whole, in its own proportions, or a big trophy, with the medal on its corner. */
 export function showcaseOf(
   area: Box,
   image: { width: number; height: number } | undefined,
 ): Showcase {
   if (!image) {
-    const height = Math.min(area.height - 20, 720, area.width / MEDAL_RATIO);
-    const width = height * MEDAL_RATIO;
+    // The medal comes out of the trophy by a fifth of its width, and the two are centered as one.
+    const height = Math.min(area.height - 20, 640, area.width / (TROPHY_RATIO * 1.2));
+    const width = height * TROPHY_RATIO;
+    const trophy = {
+      left: area.left + (area.width - width * 1.12) / 2,
+      top: area.top + (area.height - height) / 2,
+      width,
+      height,
+    };
+    const medalHeight = height * 0.58;
     return {
       photo: null,
+      trophy,
       medal: {
-        left: area.left + (area.width - width) / 2,
-        top: area.top + (area.height - height) / 2,
-        width,
-        height,
+        left: trophy.left + width * 0.72,
+        top: trophy.top + height - medalHeight,
+        width: medalHeight * MEDAL_RATIO,
+        height: medalHeight,
       },
     };
   }
@@ -328,6 +334,7 @@ export function showcaseOf(
   };
   return {
     photo,
+    trophy: null,
     medal: {
       left: photo.left + width - medalWidth * 0.62,
       top: photo.top + height - (medalWidth / MEDAL_RATIO) * 0.9,
@@ -424,7 +431,7 @@ function styles(layout: WinnersLayout): string {
   const reach = Math.hypot(canvas.width, canvas.height);
   const leave = "leave 400ms linear";
   return `
-      [id^="gallery-"] { opacity: 0.6; }
+      [id^="gallery-"] { opacity: ${GALLERIES_OPACITY}; }
       #rays { left: ${px(showcase.left + showcase.width / 2 - reach)}; top: ${px(showcase.top + showcase.height / 2 - reach)};
         width: ${px(2 * reach)}; height: ${px(2 * reach)}; border-radius: 50%;
         background: repeating-conic-gradient(rgb(255 255 255 / 0.38) 0 9deg, transparent 9deg 18deg);
@@ -461,6 +468,7 @@ function styles(layout: WinnersLayout): string {
       #photo { animation: pop 600ms ${POP} 1.5s both, ${leave} 7.2s forwards; }
       #medal { animation: stamp 500ms ${EASE_OUT} 1.9s both, ${leave} 7.2s forwards; }
       .late { animation: rise 600ms ${EASE_OUT} 2.1s both, ${leave} 7.2s forwards; }
+      #trophy { animation: pop 600ms ${POP} 1.5s both, ${leave} 7.2s forwards; }
       #trophy img { transform-origin: 50% 100%; animation: cheer 1s ease-in-out infinite; }
       @keyframes spin { to { transform: rotate(18deg); } }
       @keyframes fall { to { transform: translateY(${px(canvas.height + 120)}) rotate(720deg); } }
@@ -468,7 +476,7 @@ function styles(layout: WinnersLayout): string {
       @keyframes unroll { from { opacity: 0; transform: scaleX(0.1); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
       @keyframes stamp { from { opacity: 0; transform: scale(2) rotate(-25deg); } to { opacity: 1; transform: none; } }
       @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
-      @keyframes cheer { 50% { transform: translateY(-9%) rotate(3deg); } }
+      @keyframes cheer { 50% { transform: translateY(-4%) rotate(3deg); } }
       @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
       @keyframes leave { to { opacity: 0; } }`;
 }
@@ -492,8 +500,8 @@ function composeWinners(input: TemplateInput): string {
       ${bubble(fields.prize ?? "", layout.headline.size, layout.bubble, null)}
       ${photo(input, show)}
       ${ribbon(layout, fields.project ?? "")}
+      ${show.trophy ? trophy(brand, show.trophy) : ""}
       ${medal(fields.position, show.medal)}
-      ${credits(fields, layout)}
-      ${trophy(brand, layout.trophy)}`;
+      ${credits(fields, layout)}`;
   return page(input, layout, { duration: DURATION, css: styles(layout), stage });
 }
