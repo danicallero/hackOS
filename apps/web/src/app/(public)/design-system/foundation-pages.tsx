@@ -92,7 +92,7 @@ export const ART_GROUPS: readonly ArtGroup[] = [
     id: "guide",
     title: "dsArtGuideTitle",
     use: "dsArtGuide",
-    kinds: ["hello", "incognito", "robot", "robotConfused", "rack"],
+    kinds: ["hello", "newYear", "incognito", "robot", "robotConfused", "rack"],
   },
 ];
 

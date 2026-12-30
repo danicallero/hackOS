@@ -6606,7 +6606,7 @@
   "dsArtOutcomeTitle": "Resultado",
   "dsArtQueueTitle": "Turno en la cola",
   "dsArtGuideTitle": "Temas concretos",
-  "dsArtGuide": "Usa hello para dar la bienvenida, incognito para lo que no ven los demás, robot para lo que publica el bot, robotConfused cuando no se sabe si alguien es una persona o un bot y rack para los servidores. No los uses en el onboarding del móvil.",
+  "dsArtGuide": "Usa hello para dar la bienvenida, newYear para felicitar el año, incognito para lo que no ven los demás, robot para lo que publica el bot, robotConfused cuando no se sabe si alguien es una persona o un bot y rack para los servidores. No los uses en el onboarding del móvil.",
   "dsArtLogosTitle": "Empresas de ejemplo",
   "dsArtLogos": "Para tutoriales y ejemplos. Una empresa real sin logo muestra el edificio.",
   "dsArtOne": "Un dibujo por zona",
