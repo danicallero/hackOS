@@ -98,7 +98,7 @@ function toneFor(near: readonly (ToneName | undefined)[], used: Map<ToneName, nu
   const free = TONES.filter((tone) => !near.includes(tone));
   const tone = free.reduce(
     (best, each) => ((used.get(each) ?? 0) < (used.get(best) ?? 0) ? each : best),
-    free[0] ?? TONES[0],
+    free[0] ?? "navy",
   );
   used.set(tone, (used.get(tone) ?? 0) + 1);
   return tone;
