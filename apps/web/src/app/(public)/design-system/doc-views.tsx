@@ -291,6 +291,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "time-grid": TIME_GRID_DOC,
 };
 
+import { CampaignPiecesPage } from "./campaign-pieces-page";
 import {
   COLLAPSIBLE_DOC,
   ENTITY_COMBOBOX_DOC,
@@ -313,6 +314,7 @@ const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
   motion: "dsFoundationMotionPurpose",
   icons: "dsFoundationIconsPurpose",
   illustrations: "dsFoundationArtPurpose",
+  "campaign-pieces": "dsFoundationPiecesPurpose",
 };
 
 const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
@@ -328,6 +330,7 @@ const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
   motion: MotionPage,
   icons: IconsPage,
   illustrations: IllustrationsPage,
+  "campaign-pieces": CampaignPiecesPage,
 };
 
 export { PATTERN_SPECIMENS } from "./pattern-pages";

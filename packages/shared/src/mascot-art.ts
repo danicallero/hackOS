@@ -223,20 +223,21 @@ ${FEET}
 <g class="turn-cheers"><path d="M98 18L104 2L111 0" stroke-width="2.400"/>${solid("M82 16H108L104 42q0 3-3 3H89q-3 0-3-3z")}<path d="M84 25H107" stroke-width="2.200"/>
 ${HELD_WING}</g><g class="turn-blink"><path d="M114 14l5-4M116 23l7-1M32 9l-6-3M31 18l-7 1"/></g></g>`;
 
-const SPARK = `<path d="M32 9l-6-3M31 18l-7 1"/>`;
+/** What she has just noticed: small lines beside her head. */
+export const EMILIA_SPARK = `<path d="M32 9l-6-3M31 18l-7 1"/>`;
 
 const CALENDAR = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 ${solid("M82 9h28q4 0 4 4v30q0 4-4 4H82q-4 0-4-4V13q0-4 4-4z")}<path d="M78 20h36M87 4v9M105 4v9" /><g fill="currentColor" stroke="none"><g class="turn-day-1"><circle cx="87" cy="28" r="2"/></g><g class="turn-day-2"><circle cx="96" cy="28" r="2"/></g><g class="turn-day-3"><circle cx="105" cy="28" r="2"/></g></g><g class="turn-day-mark"><path d="M100 37l3 3 6-6" stroke-width="2.400"/></g>
-<g class="turn-day-arm">${HELD_WING}</g>${SPARK}`;
+<g class="turn-day-arm">${HELD_WING}</g>${EMILIA_SPARK}`;
 
 /** A lifebuoy, for the help desk. */
 const HELP = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 <g transform="translate(97 25)"><g class="turn-ring">${solid("M-19 0a19 19 0 1 0 38 0a19 19 0 1 0-38 0zM-8 0a8 8 0 1 1 16 0a8 8 0 1 1-16 0z")}<g fill="currentColor" stroke="none"><path d="M-5.500-18.200L-2.500-7.600h5L5.500-18.200q-5.500-1.600-11 0z"/><path d="M18.200-5.500L7.600-2.500v5L18.200 5.500q1.600-5.500 0-11z"/><path d="M-18.200-5.500L-7.600-2.500v5L-18.200 5.500q-1.600-5.500 0-11z"/><path d="M-5.500 18.200L-2.500 7.600h5L5.500 18.200q-5.500 1.600-11 0z"/></g></g></g>
-<g class="turn-ring-arm">${HELD_WING}</g>${SPARK}`;
+<g class="turn-ring-arm">${HELD_WING}</g>${EMILIA_SPARK}`;
 
 /** Badge on, meeting the crab. */
 const CONTACTS = `<g transform="translate(-24 0)">${BODY}
@@ -244,7 +245,7 @@ ${HAPPY_EYES}${BEAK}
 ${WING}
 <path d="M49.500 27C49 34 49 38 51 42C56 38 60 33 61 26" stroke-width="2.200"/>${solid("M44 42h14q2 0 2 2v13q0 2-2 2H44q-2 0-2-2V44q0-2 2-2z")}<path d="M46.500 54.500h9" stroke-width="2.200"/><circle cx="51" cy="48.500" r="2.400" fill="currentColor" stroke="none"/>
 ${FEET}
-${SPARK}</g>
+${EMILIA_SPARK}</g>
 <g transform="translate(96 86) scale(1.150)" stroke-width="2.440"><g class="turn-hop">${CRAB}</g></g>
 <path d="M80 32c-3-6-11-3-8 3 1.500 3 5 5 8 8 3-3 6.500-5 8-8 3-6-5-9-8-3z" fill="var(--muted)" stroke-width="2.200"/>`;
 
@@ -260,13 +261,13 @@ const LOCKED = `${BODY}
 <g class="eyes"><g class="turn-lock-eyes">${OPEN_EYES}</g></g><g class="turn-lock-eyes">${BEAK}</g>
 ${FEET}
 <g class="turn-lock-arm"><path d="M86 24V14c0-13 20-13 20 0v10" stroke-width="4"/>${solid("M82 22h28q4 0 4 4v18q0 4-4 4H82q-4 0-4-4V26q0-4 4-4z")}<circle cx="99" cy="32" r="3" fill="currentColor" stroke="none"/><path d="M99 33v6"/>
-${HELD_WING}</g>${SPARK}`;
+${HELD_WING}</g>${EMILIA_SPARK}`;
 
 const FAVOURITE = `${BODY}
 ${HAPPY_EYES}${BEAK}
 ${FEET}
 <g class="turn-raise"><g class="turn-whirl">${solid("M97 3L102.600 15.300L116 16.800L106 25.900L108.800 39.200L97 32.500L85.200 39.200L88 25.900L78 16.800L91.400 15.300z")}</g>
-${HELD_WING}</g>${SPARK}<g class="turn-shine"><path d="M117 6l4-4M119 33l5 2" stroke-width="2.400"/></g>`;
+${HELD_WING}</g>${EMILIA_SPARK}<g class="turn-shine"><path d="M117 6l4-4M119 33l5 2" stroke-width="2.400"/></g>`;
 
 /** Behind her own booth, for sponsors and stands. */
 const STAND = `<path d="M24 0v54M100 0v54"/>
@@ -281,21 +282,21 @@ ${HAPPY_EYES}${BEAK}
 ${FEET}
 ${solid("M46.500 27.500Q54 33 62 28L66 45Q54 54 43 44z")}<path d="M50 37.500l8 1.500M49 43l10 1.500" stroke-width="2"/>
 <g class="turn-bang"><g transform="rotate(12 95 30)">${solid("M92.500 17h5v36h-5z")}${solid("M85-6h3.500V7h4.500V-6h4V7h4.500V-6H105V9q0 9-10 9T85 9z")}</g>
-${HELD_WING}</g></g>${SPARK}<g class="turn-thud" opacity="0"><path d="M100 66l8 4M97 74l5 8M106 57l10 1" stroke-width="2.800"/></g>`;
+${HELD_WING}</g></g>${EMILIA_SPARK}<g class="turn-thud" opacity="0"><path d="M100 66l8 4M97 74l5 8M106 57l10 1" stroke-width="2.800"/></g>`;
 
 /** Kept for the web; the app's onboarding goes without her. */
 const HELLO = `<g class="turn-greet-hop">${BODY}
 ${HAPPY_EYES}${BEAK}
 ${FEET}
 <g transform="translate(59 57) rotate(-17) scale(1.260) translate(-59 -58)" stroke-width="2.220"><g class="turn-greet">${HELD_WING}</g></g>
-<g class="turn-greet-lines"><path d="M103 13q6 6 5 15M111 7q9 10 7 24" stroke-width="2.400"/></g>${SPARK}</g>`;
+<g class="turn-greet-lines"><path d="M103 13q6 6 5 15M111 7q9 10 7 24" stroke-width="2.400"/></g>${EMILIA_SPARK}</g>`;
 
 /** Phone out, reading a badge. */
 const SCAN = `<g transform="translate(-8 0)">${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 <g class="turn-aim"><g transform="rotate(12 95 27)">${solid("M85 5h20q4 0 4 4v36q0 4-4 4H85q-4 0-4-4V9q0-4 4-4z")}<path d="M92 10h6" stroke-width="2.200"/><path d="M87.500 17h5v5h-5zM97.500 17h5v5h-5zM97.500 27h5v5h-5z" stroke-width="2"/></g>
-${HELD_WING}</g><g class="turn-read"><path d="M118 16q5 9 1 19M124 10q9 15 2 31" stroke-width="2.400"/></g><g class="turn-read-ok" opacity="0">${solid("M61-4a11 11 0 1 0 22 0a11 11 0 1 0-22 0z")}<path d="M66-4l4 4 8-9" stroke-width="3.200"/></g>${SPARK}</g>`;
+${HELD_WING}</g><g class="turn-read"><path d="M118 16q5 9 1 19M124 10q9 15 2 31" stroke-width="2.400"/></g><g class="turn-read-ok" opacity="0">${solid("M61-4a11 11 0 1 0 22 0a11 11 0 1 0-22 0z")}<path d="M66-4l4 4 8-9" stroke-width="3.200"/></g>${EMILIA_SPARK}</g>`;
 
 const grape = (x: number, y: number) =>
   `<circle cx="${x}" cy="${y}" r="3.700" fill="var(--background)" stroke="none"/><circle cx="${x}" cy="${y}" r="3.700" fill="var(--muted)" stroke-width="2.200"/>`;
@@ -378,14 +379,14 @@ const UNPLUGGED = `${BODY}
 ${FEET}
 <g class="turn-plug-arm"><path d="M99 36c5 9 17 6 15 17s-13 9-11 19 8 13 19 12"/>
 <g transform="rotate(-14 97 22)">${solid("M88 14h18v11q0 9-9 9t-9-9z")}<path d="M93 14V4M101 14V4" stroke-width="3.200"/></g>
-${HELD_WING}</g>${SPARK}<g class="turn-plug-spark" opacity="0"><path d="M111 12l7-7M116 26h11M112 39l8 5" stroke-width="3"/></g>`;
+${HELD_WING}</g>${EMILIA_SPARK}<g class="turn-plug-spark" opacity="0"><path d="M111 12l7-7M116 26h11M112 39l8 5" stroke-width="3"/></g>`;
 
 /** A key, while the app checks who is coming in. */
 const KEY = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 <g class="turn-key"><g transform="rotate(16 95 40)">${solid("M91.500-8h7v38h-7z")}${solid("M98.500-6h12v6h-5v4h5v6h-12z")}${solid("M82 38a13 13 0 1 0 26 0a13 13 0 1 0-26 0zM90 38a5 5 0 1 1 10 0a5 5 0 1 1-10 0z")}</g></g>
-${HELD_WING}${SPARK}`;
+${HELD_WING}${EMILIA_SPARK}`;
 
 const SERVER_LIGHTS = `<path d="M108 6.500v.1M114 6.500v.1" stroke-width="3.600"/>`;
 const server = (y: number) =>

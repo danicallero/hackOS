@@ -51,6 +51,8 @@ export type Advances = (char: string) => number | null;
 export type FontAdvances = Record<MeasuredFont, Advances>;
 
 const FIRST = 32;
+/** A line never breaks at a no-break space, in the browser or here. */
+const BREAKS = /[^\S\u00a0]+/;
 
 function listed(widths: readonly number[]): Advances {
   return (char) => {
@@ -116,7 +118,7 @@ export function wrappedLines(
   const space = textWidth(font, " ", letterSpacing) * size;
   let lines = 1;
   let used = 0;
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(BREAKS).filter(Boolean)) {
     const width = textWidth(font, word, letterSpacing) * size;
     if (used > 0 && used + space + width > room) {
       lines += 1;
@@ -139,7 +141,7 @@ export function fitLines(
     letterSpacing = 0,
   }: { max: number; room: number; lines: number; letterSpacing?: number },
 ): number {
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = text.split(BREAKS).filter(Boolean);
   let size = Math.min(
     max,
     ...words.map((word) => fitSize(font, word, { max, room, letterSpacing })),

@@ -14,10 +14,10 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `packages/shared/src/campaign-template-brand.ts` | Which slots of the edition's brand each template draws, by format, fields and images |
 | `apps/render/src/brand/` | The brand library and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces, and `stage.ts`, the same for the sponsors, notice and winners pieces |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `sheet.ts`, what the pieces of one flat color are made of, `scene.ts`, a canvas scaled to each format, and `poster.ts`, the parts of the published 2027 poster |
 | `packages/shared/src/campaign-design.ts` | The layers of a piece laid out by hand and where each one goes in every format, for the API, the editor and the template `design` |
 | `packages/shared/src/campaign-formats.ts` | The size and safe zone of each format |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners` and `places-left` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners`, `places-left`, `call`, `greeting`, `mosaic` and `statistics` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -159,256 +159,212 @@ fields are accepted and not drawn there.
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
   7.2 s everything fades, so the last frame matches the first and a screen can loop the MP4.
 
+### The look of the pieces
+
+The rules, with their examples, are the `campaign-pieces` entry of `/design-system`: one message, at most one drawing
+that does something with it, one flat color, and a layout for each format. Every template below follows them.
+`announcement` copies the published poster, `mosaic` the published wall of Emilias, and `design` draws what somebody
+laid out.
+
+They are built with [the sheet](#sheet-srcblockssheetts), so they share this and nothing else:
+
+- **The words** are inside the safe zone. In `square` they are also inside the 3:4 that the grid of an Instagram
+  profile shows; `instagram-post` already is. The largest words shrink until none is cut.
+- **`edition`** is a line of small text, and `infoLabel` over `cta` plain text. `qr` draws a code on a light square, and
+  never in a `story`: it is read on the phone that would have to scan it.
+- **7 seconds, with the still at 6 s.** One short movement and everything else is there from the first frame. With a
+  flat Emilia the movement is her own gesture.
+- `test/look.test.ts` checks each template in every format, with usual, longest and widest texts: nothing leaves its
+  area or overlaps, there is one drawing at most, and no text with real words goes under 20 px. What it cannot check is whether the
+  piece is any good: look at it at its real size and as a 270 px thumbnail.
+
 ### `sponsor`
 
-The welcome of one sponsor: the structure of the 2026 posts (a gold folder holding the logo,
-the package as a code tag, a big welcome) in the look of the 2027 poster. The folder's cover
-carries the sponsor's name and its tab the package; the logo is on a sheet that comes out of
-it. The octopus, the crab with the laptop and the scallop are the cast, with A Coruña's
-galleries behind. It takes one image, `logo` (required), uploaded or
+The welcome of a sponsor: the folder of the 2026 posts, with its corners cut to leave room for the package, written as
+a tag that opens and closes. The logo is all there is in the folder. It takes one image, `logo` (required), uploaded or
 [of a company](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | The welcome in the speech bubble, as in `announcement` |
-| `sponsor` (required) | 40 | The name on the cover, in one line or two |
-| `package` | 12 | The code tag on the tab; `root`, `<root>` and `</root>` are the same. The tab is red for `root`, navy for `admin`, sky for `user` and cream for `collab`; any other name gets the red one, and without it the tab is plain |
-| `lead` | 140 | A short paragraph, shrunk to its box; without it the folder and the crab take its height |
-| `edition` | 14 | Red tag beside the lockup |
-| `logoSurface` | | `light` (white, the default) or `dark` (navy): the sheet behind the logo |
+| `headline` (required) | 40 | Under the folder, or on its left in the wide formats |
+| `sponsor` (required) | 40 | Not written, because the logo already says it: it is the folder's text for screen readers |
+| `package` | 12 | `<root>` and `</root>` in the two corners; `root`, `<root>` and `</root>` are the same. Without it the folder has a plain tab |
+| `lead` | 140 | Small text under the headline |
+| `edition` | 14 | Beside the logo of HackUDC |
+| `logoSurface` | | `light` (a light folder on navy, the default) or `dark` (a navy folder on sky), which a light logo without a background needs |
 
-- **No link.** The piece welcomes someone; it has no address and no QR code.
-- **The logo.** Any proportion: it is drawn whole, as large as the sheet allows with 36 units
-  clear on every side, above the tab or, when that makes it larger, down to the cover beside
-  it. White, so a logo saved on a white box shows no box; a light logo without a
-  background needs `logoSurface=dark`, which the template cannot find out by itself. Give it
-  cropped to the drawing, since empty margins make it look smaller, and at least 1000 px on
-  its long side.
-- **Layout per shape.** Wide formats put the text on the left and the folder as tall as the
-  frame on the right, with the crab under the text; the others put the folder across the whole
-  piece, with the text under it and the octopus saying the welcome. The choice
-  depends on the aspect ratio and the safe zone, not on the format's name. No text goes under
-  20 px in the seven formats, even at its maximum length.
-- **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
-  the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
-  everything goes back and the folder closes, so the last frame is the first.
+The logo is drawn whole at any proportion. Give it cropped to the drawing, since empty margins make it look smaller, and
+at least 1000 px on its long side.
 
 ### `sponsors`
 
-Thanks to every sponsor at once (H50): the logos fill the piece, one white card each and all the
-same size, in the look of the 2027 poster. Emilia stands on the address card,
-or on the frame when there is none. It takes from two to twelve images, `logo1` to `logo12`: the
-first two are required and they are drawn by their number, so the order of the sponsors is the
+Thanks to every sponsor at once (H50): the logos, straight on a plain ground. It takes from two to twelve images,
+`logo1` to `logo12`: the first two are required and they are drawn by their number, so the order of the sponsors is the
 one of the form. Without any uploaded, they are the logos of [the sponsors of the
 edition](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | The thanks, in Arvo capitals as large as their place allows |
-| `lead` | 100 | A short paragraph, shrunk to its box |
-| `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
-| `logoSurface` | | `light` (white, the default) or `dark` (navy): every card at once |
+| `headline` (required) | 40 | Over the logos, or on their left in the wide formats |
+| `lead` | 100 | Small text under it |
+| `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo of HackUDC |
+| `logoSurface` | | `light` (the default) or `dark`: the ground of the whole piece |
 
-- **The grid.** As many columns as make the logos largest for their number and the format; a
-  last row that is not full goes centered.
-- **The logos.** Whole and in their proportions, with about the same surface whatever their
-  shape, so a square one does not look bigger than a long one. Give them cropped to the
-  drawing, as in `sponsor`.
-- **8 seconds.** The logos come in one after another by 2.6 s; the still is taken at 4 s and
-  everything has left by 7.4 s, so the last frame is the first.
+They go in as many columns as make them largest, from the left, all with the same surface whatever their shape.
 
 ### `information`
 
-An informative post with 2 to 6 short numbered points: the mentors, the prizes, how to get
-there, where people come from. The points are the windows of one of A Coruña's galleries, drawn
-with the edition's own art, and a drawing stands on the cornice. It takes one optional image, `photo` (a group photo, a map).
+Two to six short points (the prizes, what to bring, how to get there) in rows with a line over each. It takes one
+optional image, `photo`, which runs off the edge.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | Arvo capitals, as large as their place allows |
-| `item1`, `item2` (required), `item3` … `item6` | 28 | The heading of each point |
-| `item1Detail` … `item6Detail` | 50 | A line under the heading |
-| `item1Figure` … `item6Figure` | 7 | A big red figure: a prize, a percentage |
-| `lead` | 100 | A short introduction |
-| `illustration` | | `lighthouse` (the default), `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`, for how to get there) |
-| `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
-| `qr` | 80 | What the QR code opens; without it, the web address. With neither there is no code. The shorter, the better it scans |
+| `headline` (required) | 40 | Over the rows, or on their left in the wide formats |
+| `item1`, `item2` (required), `item3` … `item6` | 28 | The title of each point, all at one size |
+| `item1Detail` … `item6Detail` | 50 | Small text under the title |
+| `item1Figure` … `item6Figure` | 7 | A large red figure before the title: a prize, a percentage |
+| `lead` | 100 | Small text under the headline |
+| `illustration` | | `lighthouse`, `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`), on the first line. None by default, or with a photo |
+| `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo |
+| `qr` | 80 | What the QR code opens. The shorter, the better it scans |
 
-- **Points.** Numbered in the order they come, without gaps: with `item4` left out, `item5` is
-  number 4. A point with only a detail or a figure is drawn too.
-- **The layout follows the text.** The piece is tried from its roomiest arrangement to its
-  densest, and the first one whose points read comfortably is used; if none does, the one with
-  the largest text. Between them change the size of the poster's parts, the height of the
-  drawings, the gallery's carved fans and balustrade, one or two columns, and the figure beside
-  the text or over it. A short list gives its spare height to the drawings. No text goes under
-  20 px in the seven formats with six points at their maximum length. When the points of a
-  `link-preview` would be smaller, it gives up the drawing over the gallery, and when that is
-  not enough, the details of the points that have a heading.
-- **Layout per shape.** Wide formats put the text on the left and the gallery on the right;
-  near-square ones put the drawings beside the headline; taller ones, under it.
-- **The photo** is shown whole, in its proportions; one more extreme than 2:1 or 7:10 gets a mat.
-  With a photo the drawing is only added when the request names one.
-- **10 seconds**, two more than the others, because there is more to read. The gallery is there
-  from the first frame with its windows unlit; they light up one by one by 2.6 s and the still is
-  taken at 5 s. From 8.8 s everything goes back, so the last frame is the first.
+A point needs its title; without it, its detail and figure are not drawn and the next one takes its place. When six
+points at their longest leave no room to read the details, the details are left out.
 
 ### `activity`
 
-One activity of the event (a talk, a workshop, a tournament, dinner) as a ticket in the look of
-the 2027 poster. The navy stub says when and where, with the time as the largest text of the
-piece; the rest of the ticket says what it is and who gives it. A laptop stands by the ticket,
-a gull flies by and A Coruña's galleries are behind. It takes one optional image, `photo`.
+One activity of the schedule. Emilia presents it at her board, unless there is a `photo` of who gives it, which takes
+her place.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `title` (required) | 60 | What it is, in Arvo, on as many lines as make it largest |
-| `day` (required) | 18 | «Sábado 27», in capitals on one line |
-| `time` (required) | 13 | «17:30», or «19:00 - 20:00» on one line or two |
-| `place` (required) | 32 | The room, with the map icon, on up to two lines |
-| `kind` | 20 | The pill over the title: talk, workshop, tournament |
-| `speaker`, `role` | 36, 48 | The person and what they do; either one shows without the other |
-| `lead` | 110 | A short paragraph under the ticket |
-| `edition` | 14 | Red tag beside the lockup |
-| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
-
-- **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
-  middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
-  that place on the ticket.
-- **Layout per shape.** Wide formats lay the ticket down across the piece, with the laptop
-  between the words and the address under it. Near-square ones lay it down too, with the laptop
-  on top; taller ones stand it up with the stub on top and have no room for the laptop.
-- **8 seconds.** The stub is on screen from the first frame to the last. The ticket comes out
-  of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
-  back into the stub, so the last frame is the first.
+| `title` (required) | 60 | As large as its place holds |
+| `time` (required) | 13 | «17:30», in red |
+| `day`, `place` (required) | 18, 32 | Under the time |
+| `kind` | 20 | Small text over the title: talk, workshop, tournament |
+| `speaker`, `role` | 36, 48 | Under the title; either one shows without the other |
+| `lead` | 110 | Small text under them |
+| `edition`, `infoLabel`, `cta` | 14, 24, 24 | The edition beside the logo, the address under the place |
 
 ### `countdown`
 
-How much is left until something, on a tear-off calendar that two gulls carry over the sea
-beside the Tower of Hercules, with the date in large letters. It is not the
-places-left counter: that one is a dark photo with an amber number, this one a light scene
-with a red number on paper.
+How much is left until something: an enormous number, and Emilia's head looking in from below.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `number` (required) | | A whole number from 1 to 999 |
-| `after` (required) | 16 | The unit under the number: «días», «horas», «days to go» |
-| `before` | 16 | The words over the number: «Faltan», «Falta»; without them the calendar's strip is thinner |
-| `date`, `place` | 28, 36 | The date in Arvo and the place under it; either one shows without the other |
-| `edition` | 14 | Red tag by the lockup |
-| `infoLabel`, `cta` | 24, 24 | The address card, as wide as its words |
+| `after` (required) | 16 | The unit: «días», «horas», «days to go» |
+| `before` | 16 | The words over the number: «Faltan», «Falta» |
+| `date`, `place`, `edition` | 28, 36, 14 | Small text beside her |
+| `infoLabel`, `cta` | 24, 24 | The address, after them |
 
-- **The number is the request's.** The template never reads the clock: the same request must
-  give the same file on any day, so whoever asks for the piece works out what is left. The words
-  around it are fields because their order and number change with the language: «Faltan 3
-  días», «Falta 1 día», «3 days to go».
-- **Layout per shape.** Wide formats go calendar, words, lighthouse from left to right; the
-  others put the calendar over the words, with the lighthouse along the right side.
-- **10 seconds.** The gulls bring the calendar in with the number plus two, tear off that page
-  and the next, and it lands on the real number at 3.3 s. The words around the number come with
-  that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
-  9.2 s the gulls take the calendar away, so the last frame is the first; the date
-  and the address are on screen the whole time.
+**The number is the request's.** The template never reads the clock: the same request must give the same file on any
+day, so whoever asks for the piece works out what is left. The words around it are fields because their order and number
+change with the language: «Faltan 3 días», «Falta 1 día», «3 days to go».
 
 ### `meal`
 
-What there is to eat, when and where: one to three dishes, each drawn over its name.
+What there is to eat, when and where, with the drawings of the dishes in a pile.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `headline` (required) | 32 | «¡A comer!», «Hora de cenar» |
-| `day`, `time` (required) | 18, 13 | On the navy card, with the time as its largest text |
-| `place` | 32 | On the same card, with the map icon |
-| `dish1` (required), `dish2`, `dish3` | 32 each | The name of each dish, all at one size |
-| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`; a dish without one shows its name alone |
-| `edition` | 14 | Red tag beside the lockup |
-
-- **Layout per shape.** Wide and near-square formats stand the dishes on one table with their
-  names written on it. Taller ones give each dish a shelf, with the drawing on alternate sides;
-  a single dish keeps the table and takes the whole width.
-- **8 seconds.** The day, the time and the place are on screen the whole time. The dishes are
-  served one by one by 2 s and the still is taken at 4 s. From 7 s they are taken away, so the
-  last frame is the first.
+| `time`, `day` (required) | 13, 18 | The time in yellow, with the day under it |
+| `place` | 32 | Under the day |
+| `dish1` (required), `dish2`, `dish3` | 32 each | One line each |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`, each once in the pile. With none, the piece is only words |
+| `edition` | 14 | Beside the logo |
 
 ### `notice`
 
-An operational notice during the event (H50): a room change, the wifi down, dinner served.
-The words fill a panel the size of the screen so it can be read from across a room, and the
-character under it says them.
+An operational notice during the event (H50): a room change, the wifi down, dinner served. The answer people look for is
+the largest thing in it: the `place`; without one, the `time`; without either, the notice itself. It has no drawing.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 48 | Arvo capitals, as large as the panel allows |
-| `level` (required) | | `info`, `change` or `urgent` |
-| `label` | 24 | A short word beside the sign, such as «Urgente» |
-| `detail` | 100 | One sentence under the headline |
-| `place`, `time` | 32, 24 | A card each, with a pin and a clock, as wide as its words |
-| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `announcement` |
-
-- **Levels.** Each has its own color, sign and character: a cream panel, a round «i» and
-  Emilia for `info`; yellow, a diamond with two arrows and Emilia on one leg for `change`;
-  red, a warning triangle, a striped tape and the crab with its claws up for `urgent`. The
-  shape says the level without the color.
-- **Motion.** The words are there from the first frame to the last, so a screen never shows
-  an empty notice; only the sign and the character move. No cycle is shorter than a second
-  and nothing blinks, below the three flashes a second that can trigger a seizure.
-- **Layout per shape.** Facts, character and QR code go in a row under the panel, the facts
-  side by side in wide formats and one over the other in the rest. The character stands on the
-  red streetlight and the panel's tail ends just over its head.
+| `headline` (required) | 48 | Over the answer, or as the answer |
+| `level` (required) | | The color: `info` sky, `change` yellow, `urgent` red |
+| `place`, `time` | 32, 24 | The answer; with a place, the time goes in the bottom corner |
+| `label` | 24 | Small text over the headline, such as «Urgente». Use it when the level has to be known without the color |
+| `detail` | 100 | Small text under the answer |
+| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address and the QR code |
 
 ### `winners`
 
-One prize and the project that won it (H60), over a trophy drawn for it
-(`apps/render/art/trophy.png`). It takes one optional image, `project`, shown whole; without it the medal takes its place.
+One prize and the project that won it (H60). Emilia holds the cup, unless there is an image of the project, `project`,
+which takes her place.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `prize` (required) | 40 | The prize or category, on its card |
-| `project` (required) | 40 | The project, on the ribbon |
-| `position` | | `1`, `2` or `3`: the number on a gold, silver or bronze medal; a star without it |
-| `team` | 40 | The team's name, over the members' names on the same card; either one shows without the other |
-| `members` | 120 | The members' names, written as they should read; see below |
+| `project` (required) | 40 | The largest words |
+| `prize` (required) | 40 | In yellow over the project |
+| `position` | | `1`, `2` or `3`: «1.º» or "1st" before the prize |
+| `team`, `members` | 40, 120 | Under the project; see below |
 | `sponsorLabel`, `sponsor` | 20, 32 | Who gives the prize, such as «Premio de Nimbora» |
-| `edition` | 14 | Red tag beside the lockup |
+| `edition` | 14 | After them |
 
 It **reveals a result**, so it needs `--confirm-public winners`, and `members` needs
-`--confirm-public member-names` too (next section). The prize comes in first, then the
-project and the medal, then who made it; from 7.2 s the words leave, while the rays, the
-confetti and the trophy close their own cycles, so a screen can loop it.
+`--confirm-public member-names` too ([what a piece reveals](#what-a-piece-reveals)).
 
 ### `places-left`
 
-How many places are left, a copy of the covers HackUDC made for the last weeks of the 2027
-registration: the group photo under navy, the status pill, a huge number in the amber of the
-beacon between its words, the date, place and red web address, and Emilia with the V16
-beacon lit.
+How many places are left: an enormous number with Emilia standing on its last digit. With a `photo`, the photo goes over
+the number instead. A photo of people needs their permission to be published and never goes in the repo.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
-| `before`, `after` | 20, 24 | The words over and under the number, in Arvo capitals of one size. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left" |
-| `status` | 32 | The amber pill at the top, with its light |
-| `dates` | 28 | The date, on one line |
-| `place` | 48 | The line under the date; on two lines when one would be too small |
-| `cta` | 24 | The web address, in the red pill |
-| `qr` | 120 | What a QR code opens. Unlike in `announcement`, the web address alone does not add a code, because the covers have none |
+| `before`, `after` | 20, 24 | The words before and after the number. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left". With a photo `before` is not drawn |
+| `status`, `dates`, `place` | 32, 28, 48 | Small text beside the logo |
+| `cta` | 24 | The web address, under them |
+| `qr` | 120 | What a QR code opens |
 
-The `photo` image is optional (`--image photo=group.jpg`). It fills the frame at any
-proportion, cropped around its center, and the navy over it follows the texts: at least 80 %
-opaque under each of them, which keeps 4.5:1 for the texts and 3:1 for the number over a plain
-white photo, and nearly clear over the people. Without it the ground is plain navy with the
-beam of the beacon, and Emilia grows into the free space. A photo of people needs their
-permission to be published and never goes in the repo.
+### `call`
 
-- **Layout by shape.** Wide formats put the texts on the left, the date and address in a row
-  at the bottom and Emilia on the right; the others stack them, with Emilia in the bottom
-  right corner. The sizes are the covers', and shrink to the safe zone. With a QR code Emilia
-  stands on its card, or beside it when wide.
-- **8 seconds.** The beacon turns once a second for the whole video, under the three flashes
-  a second of WCAG 2.3.1. The words come in, the number lands at 0.7 s and everything is
-  settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
-  matches the first, with the photo and Emilia, and a screen can loop the MP4.
+A call for people: mentors, volunteers, a jury. The crab comes up with its laptop.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | «Buscamos mentores» |
+| `lead` | 100 | Small text under it |
+| `fact1` … `fact3`, `fact1Label` … `fact3Label` | 8, 20 | Short facts with what they are: «36 h», «de hackathon» |
+| `infoLabel`, `cta` | 24, 24 | The address, under the lead |
+| `edition` | 14 | Small text at the bottom |
+
+### `greeting`
+
+A greeting for a date or a moment of the edition: a few words and a flat Emilia, very close.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | «¡Feliz 2027!» |
+| `drawing` | | `newYear` (the default), `party`, `gift`, `favourite`, `hello`, `goodbye` or `ship`. Each has its color |
+| `lead` | 100 | Small text under the headline |
+| `edition` | 14 | Small text over it |
+
+The fireworks and the confetti of the drawings are left out.
+
+### `mosaic`
+
+The published wall of flat Emilias with the logo, for when there is little to say: a cover, a teaser, the screen of an
+empty room. `headline` (40, optional) takes a band of the wall. No two tiles of one color touch. Everything is on screen
+the whole time, so a screen never goes blank. 10 seconds, with the still at 6.8 s.
+
+### `statistics`
+
+Two to eight quantities compared with bars that come out of the edge. The largest is yellow.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | What is compared |
+| `bar1`, `bar2` (required), `bar3` … `bar8` | 28 | The name of each one, over its bar or beside it in the wide formats |
+| `bar1Value`, `bar2Value` (required) … `bar8Value` | 99999 | A whole number, written as the language does. A name without one has no bar |
+| `unit` | 4 | After every number: `%`, `km` |
+| `lead` | 100 | Small text under the headline: the source, the year |
+| `edition` | 14 | Beside the logo |
+
+The bars are drawn in the order of the fields, to the scale of the largest. A long name on a short row can be small in the
+wide formats: with more than five quantities, prefer a tall one.
 
 ### `design`
 
@@ -454,25 +410,28 @@ whoever approves the piece to catch.
 ### Poster parts (`src/blocks/poster.ts`)
 
 The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
-address card, with their CSS, so every 2027 piece draws them alike. `LEAST_SCALE` and
+address card, with their CSS, for the two layouts of `announcement`. `LEAST_SCALE` and
 `legible` keep small text readable in the short formats.
 
 ### Motion (`src/blocks/motion.ts`)
 
 The entrances and the exit that the pieces share.
 
+### Sheet (`src/blocks/sheet.ts`)
+
+What the pieces of one flat color are made of. A template writes a function that returns a `Sheet`: its color, its blocks
+(`words` or drawings, each with its box in pixels) and its one movement. `sheetDocument` adds the logo and writes the page. As the
+layout is data, `test/look.test.ts` checks every template with the same code; a new one goes in `test/sheets.ts`.
+
+- `frameOf` gives the shape of the format, its units and the area for the words.
+- `words` and `stack` fit texts to a box; in a stack the one that `grows` takes the height the others leave.
+- `restOf` and `roomiest` find where a drawing is largest without touching the words or the logo.
+- `solid` says which parts of a drawing nothing can go over, and `touches` which words it is meant to touch.
+
 ### Scene (`src/blocks/scene.ts`)
 
-What `activity`, `countdown` and `meal` share around those parts: `canvasAt` scales a canvas in design
-units to a format and gives its safe zone in those units, `fitText` measures a text to a box
-(width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
-`sceneDocument` writes the composition.
-
-### Stage (`src/blocks/stage.ts`)
-
-The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
-tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
-the page HyperFrames plays.
+What the sheet, `mosaic` and `design` share: `canvasAt` scales a canvas in design units to a format, `fitText` measures a
+text to a box and `sceneDocument` writes the composition.
 
 ### Flat Emilias (`src/blocks/flat-emilia.ts`)
 

@@ -77,7 +77,10 @@ describe("the colors of an edition (#2138)", () => {
   it("does not save a color that a text cannot be read with, and says which", async () => {
     await open({});
     await choose("brandColorAccent", "#ffcc00");
-    getByText(dom.container, "brandColorUnreadable brandColorLight, brandColorSky");
+    getByText(
+      dom.container,
+      "brandColorUnreadable brandColorLight, brandColorSky, brandColorHighlight",
+    );
     expect(input("brandColorAccent").getAttribute("aria-invalid")).toBe("true");
     await submit();
     expect(api.patch).not.toHaveBeenCalled();

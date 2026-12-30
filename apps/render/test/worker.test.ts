@@ -17,6 +17,7 @@ import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { type BrandLibrary, findWorkspaceRoot } from "../src/brand/library.js";
 import { type EngineJob, EngineStoppedError } from "../src/engine.js";
 import { runProcess } from "../src/run-process.js";
+import { TEMPLATES } from "../src/templates/index.js";
 import { readWorkerConfig } from "../src/worker/config.js";
 import { type RenderWorker, startRenderWorker, type WorkerOptions } from "../src/worker/server.js";
 import { isAlive } from "./fixtures/is-alive.js";
@@ -201,17 +202,16 @@ describe("a render", () => {
     );
     expect(events.at(-1)?.type).toBe("rendered");
     expect(seen.some((name) => name.endsWith("logo.png"))).toBe(true);
-    expect(seen.some((name) => name.endsWith("octopus.png"))).toBe(true);
     expect(seen.some((name) => name.endsWith("horizontal-cream.svg"))).toBe(true);
   });
 
   it("names the files of the brand it was not sent", async () => {
     await start(real);
     await untilReady();
-    const { "characters.octopus": _octopus, ...brand } = brandOf("sponsor");
+    const { "logos.horizontal-cream": _logo, ...brand } = brandOf("sponsor");
     const images = { logo: PNG.toString("base64") };
     expect(await readRefusal(await post({ request: sponsor, images, brand }))).toMatchObject({
-      ...{ status: 422, code: "invalid_request", parts: { brand: ["characters.octopus"] } },
+      ...{ status: 422, code: "invalid_request", parts: { brand: ["logos.horizontal-cream"] } },
     });
   });
 
@@ -480,7 +480,7 @@ describe("a preview", () => {
     });
     expect(response.status).toBe(200);
     const { html, stillAtSeconds } = (await response.json()) as CampaignPiecePreview;
-    expect(stillAtSeconds).toBe(4);
+    expect(stillAtSeconds).toBe(TEMPLATES.get("sponsor")?.stillAtSeconds);
     expect(html).toContain(`src="data:image/png;base64,${PNG.toString("base64")}"`);
     expect(html).toContain('url("data:font/woff2;base64,');
     expect(html).not.toMatch(/(src="|url\(")assets/);

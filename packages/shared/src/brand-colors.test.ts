@@ -14,20 +14,20 @@ describe("the colors of an edition's brand (#2138)", () => {
     expect(unreadableBrandPairs({ accent: "#ff7755" })).toEqual([
       ["light", "accent"],
       ["accent", "sky"],
+      ["accent", "highlight"],
     ]);
     expect(unreadableBrandPairs({ dark: "#8899aa" })).toEqual([
       ["dark", "light"],
       ["dark", "sky"],
       ["dark", "highlight"],
-      ["beacon", "dark"],
     ]);
   });
 
-  it("reads the light of the beacon over the lightest tint of the dark color", () => {
-    expect(unreadableBrandPairs({ dark: "#005f73" })).toEqual([
-      ["dark", "sky"],
-      ["beacon", "dark"],
+  it("asks less of what is always written large", () => {
+    expect(unreadableBrandPairs({ highlight: "#eebb55" })).not.toContainEqual([
+      ...["accent", "highlight"],
     ]);
+    expect(unreadableBrandPairs({ highlight: "#d08a3a" })).toContainEqual(["accent", "highlight"]);
   });
 
   it("keeps the dark color under the others, although their contrast is enough", () => {
