@@ -38,9 +38,9 @@ export async function placeLinkOf(
 export async function samplePlaceLink(
   db: Queryable,
   eventKey: string,
-  purpose: CampaignEmailPurpose,
+  isOffered: boolean,
 ): Promise<string | undefined> {
-  if (purpose !== "event") return undefined;
+  if (!isOffered) return undefined;
   const { rows } = await db.query<{ upcoming: boolean }>(`SELECT ${notStartedSql} AS upcoming`, [
     eventKey,
   ]);

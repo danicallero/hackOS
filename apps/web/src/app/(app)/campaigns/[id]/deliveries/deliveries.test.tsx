@@ -582,7 +582,7 @@ describe("preview of an email (#1420)", () => {
       language: "en",
       content: text({ body: "See you there today" }),
       items: [],
-      purpose: "promotional",
+      placeLink: false,
     });
   });
 

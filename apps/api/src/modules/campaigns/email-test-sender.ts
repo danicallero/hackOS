@@ -1,4 +1,4 @@
-import { campaignEmailPurpose } from "@hackos/shared/campaign-audience";
+import { offersPlaceLink } from "@hackos/shared/campaign-audience";
 import type { CampaignAsset } from "@hackos/shared/campaigns";
 import { pool } from "../../db/pool.js";
 import { getObjectIfPresent } from "../../lib/storage.js";
@@ -51,8 +51,8 @@ async function messageFor(
   const reader = await findTestReader(pool, userId);
   const delivery = await findDelivery(pool, { id: campaignId, deliveryId }, null);
   const { eventKey } = await readScope(pool, campaignId);
-  const purpose = campaignEmailPurpose(delivery.audience ?? null);
-  const placeUrl = await samplePlaceLink(pool, eventKey, purpose);
+  const isOffered = offersPlaceLink(delivery.audience ?? null);
+  const placeUrl = await samplePlaceLink(pool, eventKey, isOffered);
   const { images, ...email } = testEmail(delivery, normalizeLanguage(payload.language), placeUrl);
   const attachments: Attachment[] = [];
   for (const image of images) attachments.push(await attach(campaignId, image));

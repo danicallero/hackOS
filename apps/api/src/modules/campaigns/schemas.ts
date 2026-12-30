@@ -1,6 +1,5 @@
 import {
   CAMPAIGN_AUDIENCE_MAX_PEOPLE,
-  CAMPAIGN_EMAIL_PURPOSES,
   campaignAudienceSchema,
 } from "@hackos/shared/campaign-audience";
 import {
@@ -338,7 +337,7 @@ export const previewEmailBody = z
     language: z.enum(LANGS),
     content: emailContent.optional(),
     items: deliveryItems.optional(),
-    purpose: z.enum(CAMPAIGN_EMAIL_PURPOSES).optional(),
+    placeLink: z.boolean().optional(),
   })
   .strict();
 export type PreviewEmailInput = z.infer<typeof previewEmailBody>;

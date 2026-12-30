@@ -173,10 +173,19 @@ describe("the link to give a place back (H14, H15, #1420)", () => {
   });
 
   it("is in the preview of an email about the event, saved or not", async () => {
-    const { headers, path } = await withEmail(english);
+    const { headers, path, producer } = await withEmail(english);
     const shown = async (body = {}) => (await preview(headers, path, body)).json().html;
     expect(await shown()).not.toContain("/my-applications");
-    expect(await shown({ purpose: "event" })).toContain("/my-applications");
+    expect(await shown({ placeLink: true })).toContain("/my-applications");
+    const choose = (basedOn: number, audience: CampaignAudience) =>
+      call(headers, "PATCH", path, { basedOn, audience });
+    await choose(2, TO_ALL);
+    expect(await shown()).toContain("/my-applications");
+    const reviewer = await createRole([CAPABILITIES.APPLICATIONS_REVIEW]);
+    await assignRole(producer, reviewer);
+    const res = await choose(3, { ...TO_ALL, exclude: [{ type: "place" }] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await shown()).not.toContain("/my-applications");
   });
 });
 

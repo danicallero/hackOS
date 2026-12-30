@@ -107,6 +107,10 @@ export type CampaignAudience = z.infer<typeof campaignAudienceSchema>;
 
 export const campaignEmailPurpose = (audience: CampaignAudience | null): CampaignEmailPurpose =>
   audience?.purpose ?? "promotional";
+
+/** H15: whether anybody in the audience may get the link to give back a place. */
+export const offersPlaceLink = (audience: CampaignAudience | null): boolean =>
+  audience?.purpose === "event" && !audience.exclude.some(({ type }) => type === "place");
 export type CampaignAudienceGroup = z.infer<typeof groupSchema>;
 
 /** Why someone in the audience gets no email; each person counts once, under the first that applies. */

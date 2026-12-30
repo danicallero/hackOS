@@ -505,7 +505,7 @@ Nobody is left out, and no email mixes languages. `campaignEmailLanguage` in
 back like this: each of its files is chosen one by one.
 
 **Preview.** `POST …/deliveries/:deliveryId/email-preview` returns the subject, the page, the
-plain text and the warnings, from what is saved or from `content`, `items` and `purpose` not saved yet. It
+plain text and the warnings, from what is saved or from `content`, `items` and `placeLink` not saved yet. It
 is made by `emailFor`, which is also what the sender uses. The page has no scripts, forms or
 frames, but show it only in a sandboxed frame. Reading a hostile body can take a second, so a
 person can ask for 30 a minute, and save content 30 times a minute. In a closed edition it
@@ -722,7 +722,7 @@ button under the body, in the language of the email. Nobody else sees them, not 
   in and releases nothing by itself.
 - It is asked when each message leaves. Once the event starts, nobody gets it.
 - When the text already links to `/my-applications`, it is not added again.
-- The preview and the tests always show it, because they are nobody's copy.
+- The preview and the tests show it, because they are nobody's copy, unless the audience excludes `place`.
 
 `POST /api/campaigns/:id/deliveries` with `startFrom: "place_reminder"` creates an email that asks
 people to give their place back: written in the three languages, for the group `place` and about the

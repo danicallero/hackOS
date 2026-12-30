@@ -1,4 +1,4 @@
-import type { CampaignAudience, CampaignEmailPurpose } from "@hackos/shared/campaign-audience";
+import type { CampaignAudience } from "@hackos/shared/campaign-audience";
 import type {
   CampaignAsset,
   CampaignDelivery,
@@ -105,7 +105,7 @@ export const deliveriesApi = {
       language: Language;
       content: CampaignEmailContent;
       items: { assetId: number }[];
-      purpose: CampaignEmailPurpose;
+      placeLink: boolean;
     },
     signal: AbortSignal,
   ) => api.post<CampaignEmailPreview>(`${deliveryPath(delivery)}/email-preview`, body, { signal }),
