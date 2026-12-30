@@ -1,3 +1,4 @@
+import { campaignEmailPurpose } from "@hackos/shared/campaign-audience";
 import type {
   CampaignDeliveryDetail,
   CampaignDeliveryProblem,
@@ -24,6 +25,7 @@ import {
 import { leftOutNow, readScope } from "./audience.js";
 import { findDelivery } from "./deliveries.js";
 import { emailFor } from "./email-render.js";
+import { placeLinkOf } from "./place-link.js";
 import { stopSends } from "./send-state.js";
 
 /**
@@ -95,11 +97,19 @@ const settle = (client: PoolClient, id: string, status: Outcome, reason: string 
     [id, status, reason],
   );
 
+interface Person {
+  email: string;
+  language: Language;
+  /** H15: only who has a place to give back. */
+  placeUrl?: string;
+}
+
 /** Marks the person as being sent to, unless they should not receive it any more. */
 async function claim(
   client: PoolClient,
-  { id, userId, campaignId }: Recipient,
-): Promise<{ email: string; language: Language } | string> {
+  { id, userId, campaignId, eventKey }: Recipient,
+  { audience = null }: CampaignDeliveryDetail,
+): Promise<Person | string> {
   // Withdrawing consent and removing the account wait for this lock or are seen by the check.
   const { rows: people } = await client.query<{ email: string; language: Language }>(
     "SELECT email, language FROM users WHERE id = $1 FOR SHARE",
@@ -117,18 +127,19 @@ async function claim(
   const [person] = people;
   if (status !== "waiting" || !person) return "The send was stopped";
   const { synthetic } = await readScope(client, campaignId);
-  const reason = (await leftOutNow(client, [userId], synthetic)).get(userId);
+  const purpose = campaignEmailPurpose(audience);
+  const reason = (await leftOutNow(client, [userId], synthetic, purpose)).get(userId);
   if (reason) {
     await settle(client, id, "left_out", reason);
     return `The person does not receive it any more: ${reason}`;
   }
   await settle(client, id, "sending");
-  return person;
+  return { ...person, placeUrl: await placeLinkOf(client, { userId, eventKey, purpose }) };
 }
 
 interface Claimed {
   delivery: CampaignDeliveryDetail;
-  person: { email: string; language: Language };
+  person: Person;
 }
 
 async function takeTurn(recipient: Recipient): Promise<Claimed> {
@@ -137,7 +148,7 @@ async function takeTurn(recipient: Recipient): Promise<Claimed> {
   const delivery = await findDelivery(pool, { id: campaignId, deliveryId }, null);
   if (delivery.problems.some(({ reason }) => HIDDEN.includes(reason)))
     return stopForEveryone(recipient, "not_public");
-  const person = await withTransaction((client) => claim(client, recipient));
+  const person = await withTransaction((client) => claim(client, recipient, delivery));
   if (typeof person === "string") throw new SupersededDispatchError(person);
   return { delivery, person };
 }
@@ -147,12 +158,16 @@ async function contactRelay(
   { userId, messageKey }: Recipient,
   { delivery, person }: Claimed,
 ): Promise<string | null> {
-  const unsubscribeUrl = unsubscribePageUrl(signUnsubscribeToken(userId));
-  const { subject, html, text } = emailFor(delivery, person.language, { unsubscribeUrl });
+  // H51: only promotional email can be unsubscribed from.
+  const isPromotional = campaignEmailPurpose(delivery.audience ?? null) === "promotional";
+  const { subject, html, text } = emailFor(delivery, person.language, {
+    placeUrl: person.placeUrl,
+    ...(isPromotional && { unsubscribeUrl: unsubscribePageUrl(signUnsubscribeToken(userId)) }),
+  });
   return sendRenderedEmail(
     {
       ...{ to: person.email, subject, html, text },
-      headers: promotionalMailHeaders(userId),
+      ...(isPromotional && { headers: promotionalMailHeaders(userId) }),
       trackingKey: messageKey ?? undefined,
     },
     CAMPAIGN_EMAIL_TEMPLATE,

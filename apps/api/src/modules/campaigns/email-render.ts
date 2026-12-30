@@ -15,6 +15,7 @@ import { type PersonalParts, renderRichEmail } from "../notifications/rich-email
 import { renderEmailFooter } from "../notifications/templates.js";
 import { deliveryNotReady } from "./delivery-errors.js";
 import { emailImageUrl, worksInEmail } from "./email-images.js";
+import { applicationsUrl } from "./place-link.js";
 
 export interface EmailSource extends Pick<CampaignDeliveryDetail, "id" | "email"> {
   items: readonly Pick<CampaignDeliveryItem, "asset">[];
@@ -85,6 +86,10 @@ export function emailProblems(source: EmailSource): CampaignDeliveryProblem[] {
   });
 }
 
+/** The author already says where to give a place back, so the email does not say it twice. */
+const linksToApplications = (document: EmailContent["document"]) =>
+  JSON.stringify(document).includes(`"href":"${applicationsUrl()}`);
+
 export type DeliveryEmail = Omit<CampaignEmailPreview, "images">;
 
 /**
@@ -105,7 +110,13 @@ export function emailFor(
   if (result instanceof BadRequestError) throw result;
   const { subject, preheader } = content;
   const { html, text } = renderRichEmail(
-    { ...person, subject, preheader: preheader ?? undefined, body: result.document },
+    {
+      ...person,
+      placeUrl: linksToApplications(result.document) ? undefined : person.placeUrl,
+      subject,
+      preheader: preheader ?? undefined,
+      body: result.document,
+    },
     language,
   );
   const wholeText = `${text}\n\n${renderEmailFooter(language)}`;

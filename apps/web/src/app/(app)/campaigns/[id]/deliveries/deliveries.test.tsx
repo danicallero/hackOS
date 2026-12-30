@@ -188,6 +188,27 @@ describe("deliveries of a campaign (#1420)", () => {
     hides("unsavedChanges");
   });
 
+  it("starts a reminder to give the place back, already written", async () => {
+    can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAPABILITIES.APPLICATIONS_REVIEW);
+    await openGuarded(<CampaignPage />);
+    await press("newCampaignPlaceReminder");
+    expect(posts("/deliveries").map(([, body]) => body)).toEqual([
+      {
+        kind: "email",
+        name: "campaignPlaceReminderName",
+        items: [],
+        startFrom: "place_reminder",
+      },
+    ]);
+    expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/5");
+  });
+
+  it("offers no reminder to someone who cannot see applications", async () => {
+    await open(<CampaignPage />);
+    button("newCampaignEmail");
+    noButton("newCampaignPlaceReminder");
+  });
+
   it.each([
     ["someone who only reads", "active", [CAMPAIGNS_READ, CAMPAIGNS_APPROVE]],
     ["an archived campaign", "archived", [CAMPAIGNS_READ, CAMPAIGNS_WRITE]],
@@ -561,6 +582,7 @@ describe("preview of an email (#1420)", () => {
       language: "en",
       content: text({ body: "See you there today" }),
       items: [],
+      placeLink: false,
     });
   });
 

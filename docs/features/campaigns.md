@@ -505,7 +505,7 @@ Nobody is left out, and no email mixes languages. `campaignEmailLanguage` in
 back like this: each of its files is chosen one by one.
 
 **Preview.** `POST …/deliveries/:deliveryId/email-preview` returns the subject, the page, the
-plain text and the warnings, from what is saved or from `content` and `items` not saved yet. It
+plain text and the warnings, from what is saved or from `content`, `items` and `placeLink` not saved yet. It
 is made by `emailFor`, which is also what the sender uses. The page has no scripts, forms or
 frames, but show it only in a sandboxed frame. Reading a hostile body can take a second, so a
 person can ask for 30 a minute, and save content 30 times a minute. In a closed edition it
@@ -544,8 +544,9 @@ The files have no metadata of the camera: see [metadata](#metadata-h54).
 ready to send. The text already has the footer: do not add it again.
 
 - `delivery` is what `lockDeliveryToSend` returned. `emailFor` does not check that it may go out.
-- `person` is all that changes between two people: `greeting`, a line such as "Hi Noa,", and
-  `unsubscribeUrl`, only for promotional email (H51). Both are optional.
+- `person` is all that changes between two people: `greeting`, a line such as "Hi Noa,", `placeUrl`,
+  where they [give their place back](#giving-a-place-back-h15), and `unsubscribeUrl`, only for
+  promotional email (H51). All are optional.
 
 #### Test send
 
@@ -644,6 +645,8 @@ an error and never means everyone.
 
 | Group | Who | Definition it reuses |
 |---|---|---|
+| `access` | Everyone a role lets into the event | Same rule as the view `user_event_access`, in the campaign's edition |
+| `place` | People with a place thanks to an application, `accepted` or `confirmed` | `hasPlaceSql` in `place-link.ts` |
 | `attendance` | `participant`, `mentor`, `sponsor` or `staff`. A person has one kind: someone who takes part and also mentors is a participant | View `event_attendance_kinds` |
 | `application` | People whose answer to one of `applicationIds` is in one of `statuses` | `application_responses`, with the states the applicant sees |
 | `applied` | People who sent an application to the campaign's edition, whatever became of it. A draft does not count | `application_responses` |
@@ -689,23 +692,48 @@ who get no email are counted under the first reason that applies:
 | `account_closed` | Accounts closed or being removed. `attendance` groups already leave them out, so they do not appear here |
 | `no_verified_address` | The address was never verified |
 | `address_bounced` | A campaign email to that address [bounced for good](#what-the-mail-service-reports) |
-| `no_consent` | They have not agreed to promotional email, or took it back (H51) |
+| `no_consent` | They have not agreed to promotional email, or took it back (H51). Never in an email [about the event](#consent-h51) |
 | `duplicate_address` | Another account in the audience has the same address |
 
 ### Consent (H51)
 
-Every campaign email counts as promotional, so it reaches only people who turned
-[promotional email](./notifications.md#promotional-email-needs-consent-h51-1420) on.
-There is no switch to call one "informative" and skip it: what everybody has to know
-is an announcement (H50). The rule is one expression, `leftOutSql` in `audience.ts`,
+A campaign email is promotional unless its audience says `purpose: "event"`.
+
+| | Promotional | About the event |
+|---|---|---|
+| Who gets it | Only people who turned [promotional email](./notifications.md#promotional-email-needs-consent-h51-1420) on | Everyone in the audience, whatever they chose |
+| Link and headers to unsubscribe | Yes | No: there is nothing to unsubscribe from |
+| Past editions in `include` | Yes, with `campaigns:past-editions` | Refused (400): those people are not in this event |
+| Link to give a place back | No | Only for [whoever has a place](#giving-a-place-back-h15) |
+
+An email about the event is information that its people need, never promotion. The purpose is part of
+the audience, so it is approved with it and changing it takes the approval back. The other reasons to
+leave somebody out are the same. The audit entry of the send says `withoutConsent`. The rule is one expression, `leftOutSql` in `audience.ts`,
 which the count, the recipients and the last check before each message share.
+
+### Giving a place back (H15)
+
+In an email about the event, whoever has a place thanks to an application gets a short text and a
+button under the body, in the language of the email. Nobody else sees them, not even that others do.
+
+- A place is an answer `accepted` or `confirmed` in the campaign's edition. An acceptance that was not
+  sent yet does not count, so the email reveals no decision (H14).
+- The button opens that application, or the list when the person has several places. It asks to sign
+  in and releases nothing by itself.
+- It is asked when each message leaves. Once the event starts, nobody gets it.
+- When the text already links to `/my-applications`, it is not added again.
+- The preview and the tests show it, because they are nobody's copy, unless the audience excludes `place`.
+
+`POST /api/campaigns/:id/deliveries` with `startFrom: "place_reminder"` creates an email that asks
+people to give their place back: written in the three languages, for the group `place` and about the
+event. It is a draft like any other. It needs `applications:review`, as that group does.
 
 ### What a count tells (H54)
 
 `POST /api/campaigns/:id/audience/count` stores nothing and gives no names or
 addresses. So that it says nothing about one person:
 
-- Choosing or excluding people by the state of their application, or because they applied, also needs
+- Choosing or excluding people by the state of their application, because they applied or because they have a place, also needs
   `applications:review`; without it the count answers 403
   `campaign_audience_application_forbidden`. Two counts of overlapping groups can
   differ in one person, so no range or minimum hides a decision from someone who
@@ -776,12 +804,13 @@ address. `send-sender.ts` does the rest when its turn comes:
 1. It stops the whole send if the edition closed or a file shows something that is not public any
    more (H18, H60), except a result whose approval says that it can go out.
 2. With the account and the recipient locked, it asks again what the audience asked: active account,
-   verified address, consent, the right side of the review-account boundary. If not, the
+   verified address, consent if the email is promotional, the right side of the review-account boundary. If not, the
    person becomes `left_out` with the reason.
 3. It marks the person as `sending`, commits and only then contacts the relay.
 
-It uses the address and the language the account has at that moment, and adds the unsubscribe link
-and the [one-click headers](./notifications.md#promotional-email-needs-consent-h51-1420). There is no
+It uses the address and the language the account has at that moment. Promotional email also has the
+unsubscribe link and the [one-click headers](./notifications.md#promotional-email-needs-consent-h51-1420),
+and email about the event, the link to [give a place back](#giving-a-place-back-h15). There is no
 greeting.
 
 **At most once.** The rest of the outbox prefers to repeat a message over losing it. Here it is the

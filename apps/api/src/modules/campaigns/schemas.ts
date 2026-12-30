@@ -14,6 +14,7 @@ import {
   CAMPAIGN_DELIVERY_MAX_ITEMS,
   CAMPAIGN_DELIVERY_STATUSES,
   CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
+  CAMPAIGN_EMAIL_STARTS,
   CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
   CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
   CAMPAIGN_FORUM_MAX_TAGS,
@@ -236,8 +237,17 @@ const deliveryItems = z
 const revision = z.number().int().positive().max(MAX_INT4);
 
 export const createDeliveryBody = z
-  .object({ kind: z.enum(CAMPAIGN_DELIVERY_KINDS), name, items: deliveryItems.optional() })
-  .strict();
+  .object({
+    kind: z.enum(CAMPAIGN_DELIVERY_KINDS),
+    name,
+    items: deliveryItems.optional(),
+    startFrom: z.enum(CAMPAIGN_EMAIL_STARTS).optional(),
+  })
+  .strict()
+  .refine(({ kind, startFrom }) => !startFrom || kind === "email", {
+    message: "Only an email can start from a text",
+    path: ["startFrom"],
+  });
 export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
 
 /** H52: the subject of an email is a header, so a line break in it could add another one. */
@@ -327,6 +337,7 @@ export const previewEmailBody = z
     language: z.enum(LANGS),
     content: emailContent.optional(),
     items: deliveryItems.optional(),
+    placeLink: z.boolean().optional(),
   })
   .strict();
 export type PreviewEmailInput = z.infer<typeof previewEmailBody>;

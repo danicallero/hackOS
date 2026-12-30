@@ -1,3 +1,4 @@
+import { offersPlaceLink } from "@hackos/shared/campaign-audience";
 import type { CampaignAsset } from "@hackos/shared/campaigns";
 import { pool } from "../../db/pool.js";
 import { getObjectIfPresent } from "../../lib/storage.js";
@@ -9,10 +10,12 @@ import { EMAIL_TEST_CATEGORY, registerEmailSender } from "../notifications/email
 import { SupersededDispatchError } from "../notifications/errors.js";
 import { type EmailPayload, normalizeLanguage } from "../notifications/templates.js";
 import { findAsset } from "./assets.js";
+import { readScope } from "./audience.js";
 import { findDelivery } from "./deliveries.js";
 import { emailImageName } from "./email-images.js";
 import { testEmail, testImageCid } from "./email-test-message.js";
 import { findTestReader } from "./email-test-readers.js";
+import { samplePlaceLink } from "./place-link.js";
 import { assertEditionOpen } from "./renders.js";
 
 /** The outbox row says only which delivery and language, never what they say or to which address. */
@@ -47,7 +50,10 @@ async function messageFor(
   await assertEditionOpen(pool);
   const reader = await findTestReader(pool, userId);
   const delivery = await findDelivery(pool, { id: campaignId, deliveryId }, null);
-  const { images, ...email } = testEmail(delivery, normalizeLanguage(payload.language));
+  const { eventKey } = await readScope(pool, campaignId);
+  const isOffered = offersPlaceLink(delivery.audience ?? null);
+  const placeUrl = await samplePlaceLink(pool, eventKey, isOffered);
+  const { images, ...email } = testEmail(delivery, normalizeLanguage(payload.language), placeUrl);
   const attachments: Attachment[] = [];
   for (const image of images) attachments.push(await attach(campaignId, image));
   return { ...email, to: reader.email, attachments };

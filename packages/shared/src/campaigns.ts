@@ -214,6 +214,10 @@ export const CAMPAIGN_DELIVERY_KINDS = ["email", "social"] as const;
 
 export type CampaignDeliveryKind = (typeof CAMPAIGN_DELIVERY_KINDS)[number];
 
+/** What a new email can be written from. `place_reminder` asks people to give back a place (H15). */
+export const CAMPAIGN_EMAIL_STARTS = ["place_reminder"] as const;
+export type CampaignEmailStart = (typeof CAMPAIGN_EMAIL_STARTS)[number];
+
 /** Whether it may go out, never whether it has: scheduling and sending are other records. */
 export const CAMPAIGN_DELIVERY_STATUSES = ["draft", "approved", "canceled"] as const;
 

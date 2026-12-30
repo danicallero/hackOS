@@ -237,7 +237,8 @@ settings: the privacy policy says permission for optional communications is
 requested separately and that accepting the terms is not blanket consent. The
 box of the sign-up form starts empty and is not required, and leaving it empty
 records nothing. A missing row therefore means no. It has no other channel, `notify()`
-sends nothing else for it, and it never touches operational email, whose content
+sends nothing else for it unless the caller passes `ignoresPreferences`, which only a campaign
+email [about the event](./campaigns.md#consent-h51) does to share its slow queue, and it never touches operational email, whose content
 stays the same and carries no unsubscribe control.
 
 The choice is a `notification_preferences` row like any other, plus the evidence a
