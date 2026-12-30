@@ -180,8 +180,26 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   any good: look at it at its real size and as a 270 px thumbnail.
 - **Two families of drawings.** The painted ones are the files of the brand and the flat ones the vectors of
   `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call` and `meal` are painted;
-  `activity`, `winners` and `greeting` are flat. `notice`, `information`, `statistics`, `sponsor` and `sponsors` have no
-  scene, so they are read at once.
+  `activity`, `winners` and `greeting` are flat.
+- **A Coruña is spread across the set.** A piece has one element of the city at most, and it says something about the
+  message or about where it happens. It stands at the foot or the edge with clear ground around it, never over the words
+  or a logo. The words are laid out first and do not shrink for it: `placeFor` in `src/blocks/setting.ts` looks for room
+  in what they leave, and with long texts the piece goes without it.
+
+  | Template | What it has |
+  |---|---|
+  | `places-left` | The lighthouse and the sea |
+  | `countdown` | A gallery |
+  | `call` | The beach, behind the desk |
+  | `greeting` | The seafront in `hello`, a gallery in `newYear` and `gift`; the others, only what their scene needs |
+  | `notice` | A small gull that flies in |
+  | `information` | The lighthouse in the corner, when there is no photo or illustration |
+  | `sponsors` | The front of a shop at the foot, in a tint of the ground |
+  | `meal` | The red streetlight behind the table |
+  | `statistics` | No place: the crab and the scallop stand on the longest bar |
+  | `activity`, `winners`, `sponsor` | No place |
+
+  `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
 - **One even edge around each flat character** (`silhouette` in `src/blocks/cast.ts`). It is a single light shape behind
   the whole character, with its hat, its legs and what it holds, of the same pixels for everyone in a piece whatever
   their size. The loose strokes of a gesture have no edge: they take a color of the scene. Everybody wears the same hat
@@ -290,7 +308,7 @@ What there is to eat, when and where. Everyone is behind a long table with the d
 ### `notice`
 
 An operational notice during the event (H50): a room change, the wifi down, dinner served. The answer people look for is
-the largest thing in it: the `place`; without one, the `time`; without either, the notice itself. It has no drawing.
+the largest thing in it: the `place`; without one, the `time`; without either, the notice itself. A small gull flies where the words leave it room.
 
 | Field | Max | Shown as |
 |---|---|---|

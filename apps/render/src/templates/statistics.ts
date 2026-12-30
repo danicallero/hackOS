@@ -1,16 +1,21 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type { Language } from "@hackos/shared/locale";
+import { paintedAt } from "../blocks/cast.js";
 import { EASE_OUT } from "../blocks/motion.js";
-import { type Box, SMALLEST_TEXT } from "../blocks/poster.js";
+import { type Box, need, SMALLEST_TEXT } from "../blocks/poster.js";
+import { placeFor } from "../blocks/setting.js";
 import {
+  arrives,
   type Block,
   besideLogo,
   bottomOf,
+  type Drawing,
   endOf,
   type Frame,
   frameOf,
   moved,
   rightOf,
+  rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
@@ -22,7 +27,10 @@ import {
 } from "../blocks/sheet.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
-/** #1420: two to eight quantities compared. The bars come out of the edge of the piece. */
+/**
+ * #1420: two to eight quantities compared. The bars come out of the edge of the piece, and who counts
+ * them stands on the longest one.
+ */
 export const statisticsTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.statistics,
   durationSeconds: SHEET_SECONDS,
@@ -141,6 +149,53 @@ function besideBar(frame: Frame, { label, value, written }: Quantity, place: Row
   ];
 }
 
+/** The crab with its laptop and the scallop, at the end of a bar, in what is free over it. */
+function counting(
+  input: TemplateInput,
+  { logo, unit }: Frame,
+  said: readonly Block[],
+  id: string,
+): Drawing[] {
+  const bar = said.find((block) => block.id === id)?.box;
+  if (!bar) return [];
+  const { characters } = input.brand.library;
+  const ratioOf = (name: string) => {
+    const { width, height } = need(characters, name, input.brand.library);
+    return width / height;
+  };
+  const scallop = 0.62;
+  const gap = 0.06;
+  const ratios = [ratioOf("scallop") * scallop, ratioOf("crabLaptop")] as const;
+  const both = placeFor(ratios[0] + gap + ratios[1], {
+    ...{ most: 250 * unit, least: 120 * unit, clear: 26 * unit },
+    taken: [
+      logo,
+      ...said
+        .filter((block) => block.id !== id)
+        .flatMap((block) => (block.kind === "words" ? rowsOf(block) : block.box)),
+    ].filter((box) => box.top < bar.top),
+    places: ({ width, height }) => {
+      const top = bar.top - height - 26 * unit;
+      return top < 0 ? [] : [{ left: rightOf(bar) - width - 24 * unit, top }];
+    },
+  });
+  if (!both) return [];
+  const stands = { ground: bar.top + 3 * unit };
+  const across = both.height * ratios[0];
+  // The thin legs of the crab are as dark as the piece, so they go over the bar, down to its figure.
+  const figure = said.find((block) => block.id === id.replace("bar", "value"))?.box ?? bar;
+  const legs = Math.max(0, Math.min(both.height * 0.075, figure.top - stands.ground - 2 * unit));
+  return [
+    paintedAt(input, "scallop", ["characters", "scallop"], {
+      ...{ ...stands, x: both.left + across / 2, height: both.height * scallop },
+    }),
+    paintedAt(input, "crab", ["characters", "crabLaptop"], {
+      ...{ x: rightOf(both) - (both.height * ratios[1]) / 2, height: both.height },
+      ground: stands.ground + legs,
+    }),
+  ];
+}
+
 export function statisticsSheet(input: TemplateInput): Sheet {
   const { fields } = input;
   const frame = frameOf(input);
@@ -151,7 +206,9 @@ export function statisticsSheet(input: TemplateInput): Sheet {
     { id: "lead", text: fields.lead, face: "text", max: 34, lines: 3, gap: 32 },
   ]);
   const quantities = quantitiesIn(input);
-  const top = endOf(says, body.top) + 60 * unit;
+  const hasRoom = (shape === "post" || shape === "tall") && quantities.length <= 5;
+  // A few bars are thick enough to give the ones who count them some height.
+  const top = endOf(says, body.top) + (hasRoom ? 116 : 60) * unit;
   const row = (bottomOf(body) - top) / quantities.length;
   const largest = Math.max(...quantities.map(({ value }) => value), 1);
   const blocks = quantities.flatMap((quantity, index) =>
@@ -162,17 +219,27 @@ export function statisticsSheet(input: TemplateInput): Sheet {
       share: quantity.value / largest,
     }),
   );
+  const said = [
+    ...blocks,
+    ...says,
+    ...besideLogo(frame, [
+      { id: "edition", text: fields.edition, face: "text", max: 30, lines: 1 },
+    ]),
+  ];
+  const longest = 1 + quantities.findIndex(({ value }) => value === largest);
+  const cast = counting(input, frame, said, `bar${longest}`);
   return {
     color: "navy",
     frame,
-    blocks: [
-      ...blocks,
-      ...says,
-      ...besideLogo(frame, [
-        { id: "edition", text: fields.edition, face: "text", max: 30, lines: 1 },
-      ]),
-    ],
-    motion: `[id^="bar"] { transform-origin: 0 50%; animation: grow 1100ms ${EASE_OUT} 300ms both; }
+    blocks: [...said, ...cast],
+    motion: `${cast
+      .map(({ id, box }, index) =>
+        arrives(id, `translateY(-${Math.round(bottomOf(box))}px)`, {
+          ...{ at: 1300 + index * 250, lasts: 700 },
+        }),
+      )
+      .join("\n      ")}
+      [id^="bar"] { transform-origin: 0 50%; animation: grow 1100ms ${EASE_OUT} 300ms both; }
       @keyframes grow { from { transform: scaleX(0); } to { transform: none; } }`,
   };
 }

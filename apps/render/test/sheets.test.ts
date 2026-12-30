@@ -4,7 +4,7 @@ import { type Drawing, type Sheet, type Words, words } from "../src/blocks/sheet
 import { logoGrid } from "../src/templates/sponsors.js";
 import { inside, overlap } from "./layout-checks.js";
 import { composeWith, FORMATS } from "./pieces.js";
-import { imagesOf, SHEETS, sheetOf, templateOf } from "./sheets.js";
+import { casesOf, imagesOf, SHEETS, type SheetCase, sheetOf, templateOf } from "./sheets.js";
 
 type Fields = Record<string, string>;
 
@@ -78,13 +78,18 @@ describe("notice", () => {
     expect(bySize(draw("notice", notice))[0]).toBe("headline");
   });
 
-  it("says how urgent it is with its color, and has no drawing", () => {
+  it("says how urgent it is with its color", () => {
     const colors = ["info", "change", "urgent"].map((level) => {
-      const sheet = draw("notice", { ...notice, level });
-      expect(sheet.blocks.filter((block) => block.kind === "drawing")).toEqual([]);
-      return sheet.color;
+      return draw("notice", { ...notice, level }).color;
     });
     expect(colors).toEqual(["sky", "yellow", "red"]);
+  });
+
+  it("has a gull only where the words leave it room", () => {
+    const short = { ...notice, place: "Aula 2.1", time: "17:30" };
+    expect(drawingOf(draw("notice", short), "gull")).toBeDefined();
+    const long = casesOf("notice")["the longest words"] as SheetCase;
+    expect(drawingOf(sheetOf("notice", long, CAMPAIGN_FORMATS.square), "gull")).toBeUndefined();
   });
 
   it("has no code in a story, which is read on the phone that would scan it", () => {

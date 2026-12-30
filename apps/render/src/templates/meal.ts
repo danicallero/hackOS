@@ -1,6 +1,7 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { paintedAt } from "../blocks/cast.js";
-import { need } from "../blocks/poster.js";
+import { type Box, need } from "../blocks/poster.js";
+import { along, placeFor } from "../blocks/setting.js";
 import {
   arrives,
   besideLogo,
@@ -10,6 +11,7 @@ import {
   frameOf,
   moves,
   picture,
+  rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
@@ -61,6 +63,35 @@ const PLACES: Record<number, readonly number[]> = {
 };
 /** A burger is as tall as a plate is wide. */
 const SHARE: Record<string, number> = { burger: 1, churros: 1.02, tortilla: 0.84 };
+
+/** The streetlight: its arms, which go over the heads, and its post, which goes behind the guests. */
+const LIGHT = [
+  { left: 0, top: 0, width: 1, height: 0.27 },
+  { left: 0.27, top: 0.27, width: 0.14, height: 0.1 },
+];
+
+/** The head and neck of Emilia, much narrower than the rest of her. */
+const partsOf = ({ left, top, width, height }: Box): Box[] => [
+  { left: left + width * 0.28, top, width: width * 0.52, height: height * 0.5 },
+  { left, top: top + height * 0.5, width, height: height * 0.5 },
+];
+
+/** On the terrace, behind the table, in the widest gap over the guests. */
+function streetlight(
+  input: TemplateInput,
+  { unit }: Frame,
+  ground: number,
+  { from, to, taken }: { from: number; to: number; taken: readonly Box[] },
+): Drawing | null {
+  const { library } = input.brand;
+  const art = need(library.illustrations, "streetlight", library);
+  const box = placeFor(art.width / art.height, {
+    ...{ most: 600 * unit, least: 250 * unit, clear: 26 * unit, taken, solid: LIGHT },
+    places: ({ width, height }) =>
+      along(to - width, from).map((left) => ({ left, top: ground - height })),
+  });
+  return box && picture(input, art, { id: "streetlight", box, solid: LIGHT });
+}
 
 /** The cloth: its checkered border on the top of the table, and the rest hanging down to the edge. */
 function table({ format, unit }: Frame, top: number): Drawing {
@@ -176,9 +207,21 @@ export function mealSheet(input: TemplateInput): Sheet {
     return [...title, ...stack(frame, { ...beside, height: heads - start }, rest)];
   }
 
+  const lamp = streetlight(input, frame, top + 10 * unit, {
+    ...{ from: 20 * unit, to: format.width - 20 * unit },
+    taken: [...words.flatMap(rowsOf), ...guests.map(({ box }) => box), ...partsOf(emilia.box)],
+  });
   return {
     ...{ color: "paper", ground: "red", frame },
-    blocks: [emilia, ...guests, table(frame, top), ...dishes, ...words, ...details],
+    blocks: [
+      ...(lamp ? [lamp] : []),
+      emilia,
+      ...guests,
+      table(frame, top),
+      ...dishes,
+      ...words,
+      ...details,
+    ],
     motion: [
       ...dishes.map(({ id, box }, index) =>
         arrives(id, `translateY(-${Math.round(box.top + box.height)}px)`, {

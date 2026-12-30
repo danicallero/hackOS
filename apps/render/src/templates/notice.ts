@@ -1,14 +1,19 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
+import { type Box, need } from "../blocks/poster.js";
+import { along, placeFor } from "../blocks/setting.js";
 import {
   arrives,
   bottomOf,
   type Color,
   code,
   type Drawing,
+  type Frame,
   frameOf,
   linkItems,
   moved,
+  picture,
   rightOf,
+  rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
@@ -21,7 +26,7 @@ import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
  * #1420: a notice during the event. The answer people look for is the piece: where, or when, or the
- * notice itself. The color says how urgent it is, and there is nobody in it.
+ * notice itself. The color says how urgent it is, and a gull brings it when the words leave it room.
  */
 export const noticeTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.notice,
@@ -93,10 +98,47 @@ export function noticeSheet(input: TemplateInput): Sheet {
     ...linkItems(fields, { max: 42, gap: 36 }),
   ];
   const blocks = stack(frame, { ...area, height: floor - area.top }, items);
+  const said = [...blocks, ...(corner ? [corner] : [])];
+  const gull = flying(input, frame, [...said.flatMap(rowsOf), ...(qr ? [qr.box] : []), logo]);
   return {
     color,
     frame,
-    blocks: [...blocks, ...(corner ? [corner] : []), ...(qr ? [qr] : [])],
-    motion: arrives(answer, "translateX(-110%)", { lasts: 700 }),
+    blocks: [...(gull ? [gull] : []), ...said, ...(qr ? [qr] : [])],
+    motion: [
+      arrives(answer, "translateX(-110%)", { lasts: 700 }),
+      ...(gull ? [arrives("gull", "translate(90%, -60%)", { at: 500, lasts: 1500 })] : []),
+    ].join("\n      "),
   };
 }
+
+/** Small, in the middle of the largest gap of the right side. */
+function flying(
+  input: TemplateInput,
+  { area, unit }: Frame,
+  taken: readonly Box[],
+): Drawing | null {
+  const { library } = input.brand;
+  const art = need(library.illustrations, "seagullWingsUp", library);
+  const box = placeFor(art.width / art.height, {
+    ...{ most: 230 * unit, least: 150 * unit, clear: 56 * unit, taken },
+    places: (size) => {
+      const room = (place: { left: number; top: number }) =>
+        Math.min(...taken.map((other) => distance({ ...place, ...size }, other)));
+      return along(area.top, bottomOf(area) - size.height)
+        .flatMap((top) =>
+          along(rightOf(area) - size.width, area.left + area.width / 2, 8).map((left) => ({
+            left,
+            top,
+          })),
+        )
+        .sort((one, other) => room(other) - room(one));
+    },
+  });
+  return box && picture(input, art, { id: "gull", box });
+}
+
+const distance = (one: Box, other: Box): number =>
+  Math.hypot(
+    Math.max(0, other.left - rightOf(one), one.left - rightOf(other)),
+    Math.max(0, other.top - bottomOf(one), one.top - bottomOf(other)),
+  );

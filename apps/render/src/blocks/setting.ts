@@ -49,6 +49,61 @@ export function emptiest(sky: Box, taken: readonly Box[], radii: readonly number
   return found;
 }
 
+/**
+ * The place of a drawing in what the words leave, as large as it can be, or null when it would be
+ * smaller than `least`: then the piece goes without it, and the words keep their size.
+ */
+export function placeFor(
+  ratio: number,
+  {
+    most,
+    least,
+    clear,
+    taken,
+    places,
+    solid = [WHOLE],
+  }: {
+    /** Of its height. */
+    most: number;
+    least: number;
+    /** How far it stays from what is taken. */
+    clear: number;
+    taken: readonly Box[];
+    /** Where its box can go for a size, the best first. */
+    places: (size: { width: number; height: number }) => readonly { left: number; top: number }[];
+    /** The parts of the drawing that cannot be over anything, from 0 to 1. */
+    solid?: readonly Box[];
+  },
+): Box | null {
+  for (let height = most; height >= least; height -= Math.max(2, most / 60)) {
+    const size = { width: height * ratio, height };
+    const isFree = (box: Box) =>
+      solid.every((part) => {
+        const left = box.left + part.left * box.width - clear;
+        const top = box.top + part.top * box.height - clear;
+        const right = left + part.width * box.width + clear * 2;
+        const bottom = top + part.height * box.height + clear * 2;
+        return taken.every(
+          (other) =>
+            right <= other.left ||
+            left >= rightOf(other) ||
+            bottom <= other.top ||
+            top >= bottomOf(other),
+        );
+      });
+    const found = places(size)
+      .map((place) => ({ ...place, ...size }))
+      .find(isFree);
+    if (found) return found;
+  }
+  return null;
+}
+const WHOLE: Box = { left: 0, top: 0, width: 1, height: 1 };
+
+/** Places along a line, from one end to the other. */
+export const along = (from: number, to: number, steps = 24): number[] =>
+  Array.from({ length: steps + 1 }, (_, index) => from + ((to - from) * index) / steps);
+
 /** Paper in the air, or lying flat on the ground. */
 function papersIn(
   { left, top, width, height }: Box,
@@ -186,7 +241,7 @@ export const drifts = (ids: readonly string[], length: number) =>
     )
     .join("\n      ");
 
-/** The first floor of the galleries: its windows, as shares of its width and height. */
+/** The first floor of `gallery1`: its windows, as shares of its width and height. */
 const WINDOWS = [0.0647, 0.2344, 0.648, 0.817];
 const WINDOW = { width: 0.1172, top: 0.245, height: 0.475 };
 export const GALLERY_RATIO = 441.4 / 989.53;
@@ -200,6 +255,7 @@ export interface GalleryLook {
   line?: string;
   lit?: readonly number[];
   light?: string;
+  art?: "gallery1" | "gallery5";
 }
 
 /** A front of galleries in the colors of the scene; what does not fit over the floor is not seen. */
@@ -208,11 +264,11 @@ export function gallery(
   id: string,
   { left, top, width }: { left: number; top: number; width: number },
   floor: number,
-  { front, wall, line, lit = [], light = shade("yellow") }: GalleryLook,
+  { front, wall, line, lit = [], light = shade("yellow"), art: name = "gallery1" }: GalleryLook,
 ): Drawing {
   const { library } = input.brand;
-  const art = need(library.illustrations, "gallery1", library);
-  const height = width * GALLERY_RATIO;
+  const art = need(library.illustrations, name, library);
+  const height = (width * art.height) / art.width;
   const shown = Math.min(height, floor - top);
   const lights = lit.map((index) => {
     const x = (WINDOWS[index] ?? 0) * width;

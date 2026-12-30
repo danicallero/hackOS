@@ -7,6 +7,7 @@ import {
   bottomOf,
   type Drawing,
   rightOf,
+  rowsOf,
   type Shape,
   shapeOf,
   type Words,
@@ -35,6 +36,9 @@ const solidOf = ({ box, solid = [{ left: 0, top: 0, width: 1, height: 1 }] }: Dr
 
 // Lines and bars carry words on them, and a folder carries the logo.
 const GROUNDS = /^(folder|bar\d|line\d|floor)$/;
+
+/** What says A Coruña. A piece has one of them, or none. */
+const PLACES = /^(house|tower|lighthouse|streetlight|bay|gull)$/;
 
 interface Painted {
   /** Where it is in its drawing, whatever it is painted with. */
@@ -119,7 +123,9 @@ describe("the look of the pieces", () => {
       for (const box of solidOf(drawing)) {
         expect(overlap(box, frame.logo), `${drawing.id} over the logo`).toBe(false);
         for (const block of said.filter(({ id: name }) => !drawing.touches?.includes(name))) {
-          expect(overlap(box, block.box), `${drawing.id} over ${block.id}`).toBe(false);
+          for (const row of rowsOf(block)) {
+            expect(overlap(box, row), `${drawing.id} over ${block.id}`).toBe(false);
+          }
         }
       }
     }
@@ -131,7 +137,7 @@ describe("the look of the pieces", () => {
     }
     const families = new Set(art.flatMap(({ family }) => family ?? []));
     expect(families.size, [...families].join(" and ")).toBeLessThanOrEqual(1);
-    expect(drawn.filter(({ id: name }) => name === "house").length).toBeLessThanOrEqual(1);
+    expect(drawn.filter(({ id: name }) => PLACES.test(name)).length).toBeLessThanOrEqual(1);
   });
 
   it.each(cases)("cuts out everyone in $id with one even edge in $name with $text", (test) => {

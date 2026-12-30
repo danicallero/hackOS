@@ -175,7 +175,7 @@ function hatOf(id: string, { x, y, tilt, size }: Hat): string {
   const band = `M${n(-14)} ${n(-5.5)}Q0 ${n(1)} ${n(14)} ${n(-5.5)}`;
   return `<g transform="translate(${x} ${y}) rotate(${tilt})"><clipPath id="${id}-hat"><path d="${cone}"/></clipPath><path d="${cone}" fill="${shade("red")}" stroke="none"/><g clip-path="url(#${id}-hat)"><path d="${band}" stroke="${shade("yellow")}" stroke-width="${n(4.6)}"/></g><path d="${cone}"/><circle cy="${n(-24.5)}" r="${n(4.2)}" fill="${shade("yellow")}"/></g>`;
 }
-const EMILIA_HAT = hatOf("emilia", { x: 57.6, y: 4.6, tilt: 11, size: 1.04 });
+const EMILIA_HAT = hatOf("emilia", { x: 56.2, y: 2.7, tilt: 5, size: 0.74 });
 
 /** Her parts are the same in every drawing, so painting each one paints all of them. */
 const PAINTED: readonly (readonly [part: string, painted: string])[] = [
@@ -257,7 +257,7 @@ export function emiliaAs(
 const FRIENDS = {
   crab: {
     view: { left: -25, top: -41, width: 50, height: 45 },
-    hat: { x: 0, y: -24.2, tilt: 3, size: 0.52 },
+    hat: { x: 0, y: -22.7, tilt: 0, size: 0.68 },
   },
   scallop: {
     view: { left: -21, top: -36, width: 43, height: 41 },
@@ -269,8 +269,8 @@ const FRIENDS = {
   },
 } as const satisfies Record<Friend, { view: Box; hat: Hat }>;
 
-/** Apart, on both sides of the hat, and over its brim. */
-const CRAB_EYES = FRIEND_PARTS.crabEyes.replace("M-6-22v.5M6-22v.5", "M-8.400-22v.5M8.400-22v.5");
+/** Its eyes stand on its shell, where the hat rests: with one, they are inside its face. */
+const CRAB_FACE = `<path d="M-4.600-15.600v.5M4.600-15.600v.5" stroke-width="4.600"/><path d="M-2.200-11.300q2.200 2.200 4.400 0" stroke-width="2"/>`;
 const HELD_GRAPES = [-18.5, 18.5]
   .map((x) => `<circle cx="${x}" cy="-38.500" r="4" fill="${PAINT.grape}" stroke-width="2.600"/>`)
   .join("");
@@ -283,9 +283,9 @@ export function friendAs(
   const drawing = hat
     ? FRIEND_DRAWINGS[name]
         .replace(FRIEND_PARTS.shrimpCap, "")
-        .replace(FRIEND_PARTS.crabEyes, CRAB_EYES)
+        .replace(FRIEND_PARTS.crabFace, CRAB_FACE)
     : FRIEND_DRAWINGS[name];
-  const worn = hat ? `${hatOf(name, place)}${name === "crab" ? CRAB_EYES : ""}` : "";
+  const worn = hat ? hatOf(name, place) : "";
   const more = `${worn}${grapes ? HELD_GRAPES : ""}`;
   const hatTop = place.y - 28.7 * place.size - LINE / 2 - ROOM;
   const rise = Math.max(hat ? view.top - hatTop : 0, grapes ? 6 : 0);

@@ -129,6 +129,44 @@ function Standing({ beside = false }: { beside?: boolean }) {
   );
 }
 
+const Tower = ({ className }: { className?: string }) => (
+  <svg aria-hidden="true" viewBox="0 0 40 80" className={cn("absolute", className)}>
+    <path d="M14 22h12l3 48H11zM15 12h10v8H15zM14 12l6-9 6 9z" fill={SHADES.skyPlain} />
+    <path d="M13 34l14-6v7l-14 6zM12 52l16-7v7l-16 7z" fill="currentColor" />
+    <path d="M0 80c4-10 14-12 24-12 8 0 16 2 16 12z" fill="currentColor" />
+  </svg>
+);
+
+function List({ crowded = false }: { crowded?: boolean }) {
+  return (
+    <Piece ground="yellow">
+      {["500", "300", "200"].map((figure, index) => (
+        <span
+          key={figure}
+          className="absolute left-3"
+          style={{ top: crowded ? 48 + index * 18 : 14 + index * 40 }}
+        >
+          <Digits height={crowded ? 10 : 26} className="top-0 left-0">
+            {figure}
+          </Digits>
+        </span>
+      ))}
+      <Tower className={crowded ? "right-12 bottom-0 h-28" : "right-0 bottom-0 h-16"} />
+      {crowded ? (
+        <>
+          <Tower className="top-2 left-14 h-10" />
+          <Emilia eyes="open" className="absolute right-2 bottom-3 h-14 text-inherit" />
+          <span
+            className="absolute inset-x-0 bottom-0 h-3"
+            style={{ backgroundColor: SHADES.seaFront }}
+          />
+        </>
+      ) : null}
+      <Mark className={crowded ? "bottom-5 w-8" : undefined} />
+    </Piece>
+  );
+}
+
 function Flat({ dressed = false }: { dressed?: boolean }) {
   const { t } = useLocale();
   const words = (
@@ -206,6 +244,17 @@ const RULES = [
       {
         do: { text: "dsPieceDrawingDo", demo: <Standing /> },
         dont: { text: "dsPieceDrawingDont", demo: <Standing beside /> },
+      },
+    ],
+  },
+  {
+    id: "place",
+    title: "dsPiecePlaceTitle",
+    rule: "dsPiecePlace",
+    items: [
+      {
+        do: { text: "dsPiecePlaceDo", demo: <List /> },
+        dont: { text: "dsPiecePlaceDont", demo: <List crowded /> },
       },
     ],
   },

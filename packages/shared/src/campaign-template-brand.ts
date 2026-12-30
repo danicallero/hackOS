@@ -69,19 +69,25 @@ function mosaicLogo({ format, ...piece }: CampaignBrandUse): string {
 const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> = {
   announcement: announcementSlots,
   "brand-sheet": () => BRAND_SLOTS.map(({ key }) => key),
-  notice: ({ fields }) => [fields.level === "urgent" ? LOGO : NAVY_LOGO],
+  notice: ({ fields }) => [
+    fields.level === "urgent" ? LOGO : NAVY_LOGO,
+    "illustrations.seagullWingsUp",
+  ],
   design: ({ design }) => (design ? campaignDesignSlots(design) : []),
   sample: () => [],
   sponsor: ({ fields }) => [fields.logoSurface === "dark" ? NAVY_LOGO : LOGO],
-  sponsors: ({ fields }) => [fields.logoSurface === "dark" ? LOGO : NAVY_LOGO],
+  sponsors: ({ fields }) => [
+    fields.logoSurface === "dark" ? LOGO : NAVY_LOGO,
+    "illustrations.gallery5",
+  ],
   winners: () => [LOGO],
   activity: () => [LOGO],
   // The dishes are not here: hackOS ships them.
-  meal: () => [LOGO, EMILIA, CRAB, ...FRIENDS],
+  meal: () => [LOGO, EMILIA, CRAB, ...FRIENDS, "illustrations.streetlight"],
   countdown: (piece) => [LOGO, GALLERIES, EMILIA, ...FRIENDS, ...inWidth(piece, CRAB)],
   information: (piece) => {
     const drawing = INFORMATION_DRAWINGS[piece.fields.illustration?.trim() ?? ""];
-    return [NAVY_LOGO, ...drawnWithout(piece, "photo", drawing ? [drawing] : [])];
+    return [NAVY_LOGO, ...drawnWithout(piece, "photo", [drawing ?? "illustrations.lighthouse"])];
   },
   "places-left": (piece) => [
     NAVY_LOGO,
@@ -99,7 +105,7 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
     ...(STREET_GREETINGS.includes(fields.drawing?.trim() ?? "") ? [GALLERIES] : []),
   ],
   mosaic: (piece) => [mosaicLogo(piece)],
-  statistics: () => [LOGO],
+  statistics: () => [LOGO, CRAB, "characters.scallop"],
 };
 
 /**

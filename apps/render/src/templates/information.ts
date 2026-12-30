@@ -1,5 +1,6 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { type Box, need } from "../blocks/poster.js";
+import { placeFor } from "../blocks/setting.js";
 import {
   arrives,
   type Block,
@@ -14,6 +15,7 @@ import {
   moved,
   picture,
   rightOf,
+  rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
@@ -25,7 +27,10 @@ import {
 } from "../blocks/sheet.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
-/** #1420: two to six points to read. What each one is worth goes first, when it has a figure. */
+/**
+ * #1420: two to six points to read. What each one is worth goes first, when it has a figure. The
+ * tower of the city closes the list when it leaves room at its foot.
+ */
 export const informationTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.information,
   durationSeconds: SHEET_SECONDS,
@@ -133,6 +138,22 @@ function standing(input: TemplateInput, place: Box): Drawing | null {
   return picture(input, art, { id: "illustration", box, touches: ["line1"] });
 }
 
+/** The tower in the corner, with the straight side of its rock on the edge of the piece. */
+function coast(
+  input: TemplateInput,
+  { format, logo, unit }: Frame,
+  said: readonly Block[],
+): Drawing | null {
+  const { library } = input.brand;
+  const art = need(library.illustrations, "lighthouse", library);
+  const box = placeFor(art.width / art.height, {
+    ...{ most: 520 * unit, least: 170 * unit, clear: 22 * unit },
+    taken: [logo, ...said.flatMap((block) => (block.kind === "words" ? rowsOf(block) : block.box))],
+    places: ({ width, height }) => [{ left: format.width - width, top: format.height - height }],
+  });
+  return box && picture(input, art, { id: "lighthouse", box }, "transform:scaleX(-1)");
+}
+
 export function informationSheet(input: TemplateInput): Sheet {
   const { fields, format, images } = input;
   const frame = frameOf(input);
@@ -203,13 +224,17 @@ export function informationSheet(input: TemplateInput): Sheet {
     photo && photoBox
       ? picture(input, photo, { id: "photo", box: photoBox }, "object-fit:cover")
       : drawing;
+  const list = table(frame, points, rows);
+  const said = [...head, ...list, ...details, ...(qr ? [qr] : [])];
+  const tower = art ? null : coast(input, frame, said);
   return {
     color: "paper",
     frame,
     blocks: [
       ...(art ? [art] : []),
+      ...(tower ? [tower] : []),
       ...head,
-      ...table(frame, points, rows),
+      ...list,
       ...details,
       ...(qr ? [qr] : []),
     ],
