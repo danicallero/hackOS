@@ -350,8 +350,8 @@ at the first match:
 | A record's own detail: several sections, something to link to or return to | A **route**, or a detail pane beside the list |
 | Secondary detail that belongs with a section | Inline disclosure |
 | Another view of the same subject | `UnderlineNav` |
-| Editing a record with the list kept visible | `SidePanelEditor` |
-| One short decision or small form | `Modal` / `AlertModal` |
+| A record of three fields or more, with the list kept visible | `SidePanelEditor` |
+| One decision, or a form of one or two fields | `Modal` / `AlertModal` |
 
 A dialog that scrolls on a laptop, or holds its own tabs, list and form, should be a route.
 Never put a table, live list or a record's primary content in one.
@@ -375,8 +375,7 @@ checks as the action and shows its error if it fails. Never offer one the API ca
   `transform`: a transform makes the panel the containing block of the lists it hosts.
 - Modal height is capped at `100dvh - 32px`, width at the viewport minus 32 px; only the body
   scrolls. Side panels keep a 12 px desktop inset and take the full viewport below `sm`,
-  respecting the bottom safe area. A short editor sets `fitContent`, so the panel ends with its
-  footer.
+  respecting the bottom safe area.
 - Outside click, Escape, X and Cancel dismiss through the same handler and restore focus to the
   trigger, or to the next row, then the page, when the trigger is gone. With unsaved text an
   outside click does nothing. A pending mutation can't be dismissed or submitted twice, and a

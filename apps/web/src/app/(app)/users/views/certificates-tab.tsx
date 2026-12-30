@@ -120,7 +120,7 @@ export function AttendanceCertificatesTab({ nav }: { nav: React.ReactNode }) {
         `attendance-${format}.csv`,
       );
     } catch (err) {
-      setError(apiErrorText(err, t, t("couldNotLoadCertificates")));
+      setError(apiErrorText(err, t, t("exportFailed")));
     } finally {
       setExporting(false);
     }

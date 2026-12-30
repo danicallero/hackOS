@@ -51,7 +51,7 @@ describe("removing an account from its record (H10)", () => {
   });
 
   it.each([
-    ["delete", "deleteAccount", "deleteAction", "DELETE /api/users/24", "accountDeleted"],
+    ["delete", "deleteAccount", "deleteAccount", "DELETE /api/users/24", "accountDeleted"],
     [
       "anonymize",
       "anonymizeAccount",
@@ -79,7 +79,7 @@ describe("removing an account from its record (H10)", () => {
     await screen.open(header, [CAPABILITIES.ADMIN_ALL]);
     await screen.click("button", text("moreActions"));
     await screen.click("menuitem", text("deleteAccount"));
-    await screen.click("button", text("deleteAction"));
+    await screen.click("button", text("deleteAccount"));
     await screen.shows(text("couldNotRemoveAccount"));
     expect(router.push).not.toHaveBeenCalled();
   });

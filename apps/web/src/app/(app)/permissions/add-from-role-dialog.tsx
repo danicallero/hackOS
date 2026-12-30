@@ -1,10 +1,10 @@
 "use client";
 
-import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useId, useState } from "react";
 import { AvatarStack } from "@/components/common/avatar-stack";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import {
@@ -73,13 +73,17 @@ export function AddFromRoleDialog({
       open={open}
       pending={pending}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-      icon={UsersThreeIcon}
       title={t("addFromRole")}
       size="sm"
       footer={
-        <SubmitButton form={`${id}-form`} pending={pending}>
-          {t("addAction")}
-        </SubmitButton>
+        <>
+          <Button type="button" variant="outline" disabled={pending} onClick={close}>
+            {t("cancel")}
+          </Button>
+          <SubmitButton form={`${id}-form`} pending={pending}>
+            {t("addAction")}
+          </SubmitButton>
+        </>
       }
     >
       <form id={`${id}-form`} onSubmit={submit} noValidate className="space-y-4 pb-1">

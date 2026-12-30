@@ -1,5 +1,6 @@
 "use client";
 
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -230,11 +231,11 @@ export function StatsVisibility({
 
   return (
     <SidePanelEditor
+      icon={EyeIcon}
       size="wide"
       open={open}
       onOpenChange={onOpenChange}
       title={t("panelVisibility")}
-      fitContent
     >
       {loading ? (
         <SkeletonRegion>

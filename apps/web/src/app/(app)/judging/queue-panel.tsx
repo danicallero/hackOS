@@ -653,7 +653,6 @@ function MoveToPositionDialog({
       }}
       title={t("queueMoveToPosition")}
       description={t("queueMoveToPositionDescription")}
-      icon={ListNumbersIcon}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

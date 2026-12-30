@@ -1,6 +1,7 @@
 "use client";
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
 import { type Column, DataTable, type DataTableProps } from "@/components/common/data-table";
@@ -381,6 +382,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       )}
       {detailRow && (
         <SidePanelEditor
+          icon={PencilSimpleIcon}
           key={detailKey}
           open={detailOpen}
           onOpenChange={(open) => !open && setOpenId(null)}
@@ -438,6 +440,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       )}
       {draft && add && (!inlineEditing || isMobile) && (
         <SidePanelEditor
+          icon={PlusIcon}
           open
           pending={saving}
           onOpenChange={(open) => !open && setDraft(null)}

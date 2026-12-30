@@ -2,14 +2,14 @@
 
 import { CAMPAIGN_NAME_MAX_LENGTH, CAMPAIGN_OBJECTIVE_MAX_LENGTH } from "@hackos/shared/campaigns";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BroadcastIcon } from "@phosphor-icons/react/dist/csr/Broadcast";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
+import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
@@ -38,7 +38,7 @@ const createSchema = (t: Translate) =>
   });
 type CreateValues = z.infer<ReturnType<typeof createSchema>>;
 
-/** Closing the panel keeps what was typed; only a created campaign clears it. */
+/** Closing the dialog keeps what was typed; only a created campaign clears it. */
 export function CreateCampaignPanel({
   open,
   onOpenChange,
@@ -82,16 +82,25 @@ export function CreateCampaignPanel({
   }
 
   return (
-    <SidePanelEditor
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
       pending={isSubmitting}
-      icon={BroadcastIcon}
       title={t("createCampaign")}
       footer={
-        <SubmitButton form={FORM_ID} pending={isSubmitting}>
-          {t("createCampaign")}
-        </SubmitButton>
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() => onOpenChange(false)}
+          >
+            {t("cancel")}
+          </Button>
+          <SubmitButton form={FORM_ID} pending={isSubmitting}>
+            {t("createCampaign")}
+          </SubmitButton>
+        </>
       }
     >
       <Form {...form}>
@@ -146,6 +155,6 @@ export function CreateCampaignPanel({
           />
         </form>
       </Form>
-    </SidePanelEditor>
+    </Modal>
   );
 }

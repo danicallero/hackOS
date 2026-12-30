@@ -4,7 +4,6 @@ import { ACTIVITY_KINDS, type ActivityKind } from "@hackos/shared/activity-kinds
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
-import { CalendarPlusIcon } from "@phosphor-icons/react/dist/csr/CalendarPlus";
 import { FunnelSimpleIcon } from "@phosphor-icons/react/dist/csr/FunnelSimple";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useState } from "react";
@@ -112,7 +111,6 @@ export function MoveToDateModal({
       pending={pending}
       onOpenChange={onOpenChange}
       title={t("moveToDateTitle")}
-      icon={CalendarPlusIcon}
       footer={
         <>
           <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>

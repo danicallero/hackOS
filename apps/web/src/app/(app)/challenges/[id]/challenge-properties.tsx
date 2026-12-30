@@ -4,13 +4,14 @@ import type { I18nText } from "@hackos/shared/questions";
 import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { Modal } from "@/components/common/modal";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { DialogProperty, Property, PropertyList } from "@/components/common/property-list";
 import { PublicationProperties } from "@/components/common/publication-properties";
 import { useOfferTranslations } from "@/components/common/saved-translation-review";
-import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { useConfiguredTimes } from "@/components/queue/queue-times";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import {
@@ -126,6 +127,10 @@ function TitleProperty({
   const dirty = open && JSON.stringify(draft) !== JSON.stringify(saved);
   useUnsavedChangesGuard(dirty);
 
+  async function close() {
+    if (await confirmDiscardUnsavedChanges(dirty)) setOpen(false);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!hasI18nText(draft)) {
@@ -157,18 +162,23 @@ function TitleProperty({
           setOpen(true);
         }}
       />
-      <SidePanelEditor
+      <Modal
         open={open}
         pending={pending}
         dirty={dirty}
         title={t("editChallengeTitle")}
-        onOpenChange={async (next) => {
-          if (!next && (await confirmDiscardUnsavedChanges(dirty))) setOpen(false);
+        onOpenChange={(next) => {
+          if (!next) void close();
         }}
         footer={
-          <SubmitButton form="challenge-title-form" pending={pending}>
-            {t("saveChanges")}
-          </SubmitButton>
+          <>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => void close()}>
+              {t("cancel")}
+            </Button>
+            <SubmitButton form="challenge-title-form" pending={pending}>
+              {t("saveChanges")}
+            </SubmitButton>
+          </>
         }
       >
         <form id="challenge-title-form" noValidate className="space-y-2" onSubmit={submit}>
@@ -187,7 +197,7 @@ function TitleProperty({
             <FieldError id="challenge-title-error">{t("challengeTitleRequired")}</FieldError>
           )}
         </form>
-      </SidePanelEditor>
+      </Modal>
     </>
   );
 }

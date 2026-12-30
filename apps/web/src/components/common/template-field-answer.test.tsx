@@ -40,6 +40,7 @@ describe("an answer to read (H13)", () => {
     screen.net.reply("GET /api/public/universities", { universities: [{ id: 7, name: "UDC" }] });
     await show("university", 7);
     await screen.shows("UDC");
+    expect(pageText()).not.toContain("7");
   });
 
   it("says when there is no answer, and tells it from a no", async () => {

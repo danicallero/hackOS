@@ -1,3 +1,4 @@
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -18,7 +19,7 @@ interface Guard {
 function Harness({ as: Overlay, ...guard }: { as: typeof Modal | typeof SidePanelEditor } & Guard) {
   const [open, setOpen] = useState(true);
   return (
-    <Overlay title="Rename" open={open} onOpenChange={setOpen} {...guard}>
+    <Overlay icon={UsersIcon} title="Rename" open={open} onOpenChange={setOpen} {...guard}>
       <input aria-label="Name" />
       <input aria-label="Search" type="search" />
     </Overlay>

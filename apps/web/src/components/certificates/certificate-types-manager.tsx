@@ -1,5 +1,6 @@
 "use client";
 
+import { CertificateIcon } from "@phosphor-icons/react/dist/csr/Certificate";
 import { useState } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -319,6 +320,7 @@ function DefinitionEditor({
   );
   return (
     <SidePanelEditor
+      icon={CertificateIcon}
       open={open}
       pending={pending}
       onOpenChange={(next) => !next && onClose()}

@@ -1,13 +1,11 @@
 "use client";
 
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-note";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
@@ -44,7 +42,7 @@ export function ActivityExportPanel({
   const [mode, setMode] = useState<ExportMode>("people");
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; cause?: unknown } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -63,8 +61,10 @@ export function ActivityExportPanel({
           : response.activities.map((activity) => String(activity.id));
       });
     } catch (loadError) {
-      const message = apiErrorText(loadError, t, t("activityExportCatalogFailed"));
-      setError(message);
+      setError({
+        message: apiErrorText(loadError, t, t("activityExportCatalogFailed")),
+        cause: loadError,
+      });
     } finally {
       setLoading(false);
     }
@@ -86,7 +86,7 @@ export function ActivityExportPanel({
 
   const exportData = async () => {
     if (selectedIds.length === 0) {
-      setError(t("activityExportNoSelection"));
+      setError({ message: t("activityExportNoSelection") });
       return;
     }
     setExporting(true);
@@ -99,9 +99,10 @@ export function ActivityExportPanel({
       );
       toast.success(t("activityExportDownloaded"), { compactTitle: t("toastExportActivities") });
     } catch (exportError) {
-      const message = apiErrorText(exportError, t, t("activityExportFailed"));
-      setError(message);
-      toast.error(message, t("toastExportActivities"));
+      setError({
+        message: apiErrorText(exportError, t, t("activityExportFailed")),
+        cause: exportError,
+      });
     } finally {
       setExporting(false);
     }
@@ -123,6 +124,7 @@ export function ActivityExportPanel({
       }
       title={t("activityAttendanceExport")}
       icon={CalendarCheckIcon}
+      footerNote={t("exportContainsPii")}
       footer={
         <Button
           onClick={() => void exportData()}
@@ -134,77 +136,76 @@ export function ActivityExportPanel({
         </Button>
       }
     >
-      <div className="flex justify-end">
-        <Button variant="outline" onClick={() => void load()} loading={loading}>
-          <ArrowsClockwiseIcon aria-hidden="true" />
-          {t("refreshActivities")}
-        </Button>
-      </div>
-      <ExportSensitivityNote />
-      {error && <ContextualError title={t("activityExportFailed")} message={error} />}
+      <div className="space-y-(--space-within-section)">
+        {error && (
+          <ContextualError
+            message={error.message}
+            error={error.cause}
+            onRetry={activities.length === 0 ? load : undefined}
+            retrying={loading}
+          />
+        )}
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="activity-export-selection" required>
-            {t("selectActivitiesToExport")}
-          </Label>
-          <div className="flex gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setSelectedIds(activities.map((activity) => String(activity.id)))}
-              disabled={loading || activities.length === 0}
-            >
-              {t("selectAll")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setSelectedIds([])}
-              disabled={loading || activities.length === 0}
-            >
-              {t("clearSelection")}
-            </Button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label htmlFor="activity-export-selection" required>
+              {t("selectActivitiesToExport")}
+            </Label>
+            <div className="flex gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setSelectedIds(activities.map((activity) => String(activity.id)))}
+                disabled={loading || activities.length === 0}
+              >
+                {t("selectAll")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setSelectedIds([])}
+                disabled={loading || activities.length === 0}
+              >
+                {t("clearSelection")}
+              </Button>
+            </div>
           </div>
+          <MultiSelect
+            id="activity-export-selection"
+            aria-required
+            options={options}
+            value={selectedIds}
+            onChange={setSelectedIds}
+            disabled={loading || activities.length === 0}
+            placeholder={t("selectActivitiesToExport")}
+            searchPlaceholder={t("searchActivitiesToExport")}
+            emptyText={t("noActivitiesToExport")}
+            aria-label={t("selectActivitiesToExport")}
+          />
         </div>
-        <MultiSelect
-          id="activity-export-selection"
-          aria-required
-          options={options}
-          value={selectedIds}
-          onChange={setSelectedIds}
-          disabled={loading || activities.length === 0}
-          placeholder={t("selectActivitiesToExport")}
-          searchPlaceholder={t("searchActivitiesToExport")}
-          emptyText={t("noActivitiesToExport")}
-          aria-label={t("selectActivitiesToExport")}
-        />
-        <p className="type-meta" role="status" aria-live="polite">
-          {t("activitiesSelected", { count: selectedIds.length })}
-        </p>
-      </div>
 
-      <RadioGroup
-        label={t("activityExportRows")}
-        showLabel
-        labelClassName="type-meta text-foreground"
-        name="activity-export-mode"
-        variant="card"
-        layout="grid"
-        value={mode}
-        onValueChange={setMode}
-      >
-        <RadioOption
-          value="people"
-          label={t("activityExportPeople")}
-          description={t("activityExportPeopleDesc")}
-        />
-        <RadioOption
-          value="scans"
-          label={t("activityExportScans")}
-          description={t("activityExportScansDesc")}
-        />
-      </RadioGroup>
+        <RadioGroup
+          label={t("activityExportRows")}
+          showLabel
+          labelClassName="type-meta text-foreground"
+          name="activity-export-mode"
+          variant="card"
+          layout="grid"
+          value={mode}
+          onValueChange={setMode}
+        >
+          <RadioOption
+            value="people"
+            label={t("activityExportPeople")}
+            description={t("activityExportPeopleDesc")}
+          />
+          <RadioOption
+            value="scans"
+            label={t("activityExportScans")}
+            description={t("activityExportScansDesc")}
+          />
+        </RadioGroup>
+      </div>
     </SidePanelEditor>
   );
 }

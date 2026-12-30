@@ -210,7 +210,6 @@ export default function ReviewDetailPage() {
         onOpenChange={setMessageOpen}
         title={t("messageTeam")}
         description={t("messageTeamDesc")}
-        icon={PaperPlaneTiltIcon}
         footer={
           <>
             <Button variant="outline" onClick={() => setMessageOpen(false)} disabled={sending}>

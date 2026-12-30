@@ -2,7 +2,6 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -124,7 +123,6 @@ export function CvViewer({
       onOpenChange={setOpen}
       trigger={trigger}
       title={title}
-      icon={FilePdfIcon}
       className="h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),72rem)] sm:max-w-none max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:gap-3 max-sm:rounded-none max-sm:border-0 max-sm:p-4"
       headerActions={
         state.status === "missing" ? undefined : (

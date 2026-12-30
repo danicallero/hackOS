@@ -41,7 +41,6 @@ export function SidePanelEditor({
   cancel = true,
   className,
   size = "default",
-  fitContent = false,
   pending = false,
   dirty,
   children,
@@ -56,7 +55,7 @@ export function SidePanelEditor({
   trigger?: React.ReactNode;
   title: string;
   description?: string;
-  icon?: PhosphorIcon;
+  icon: PhosphorIcon;
   /** The record's status, a `StatusBadge` right after the title. */
   state?: React.ReactNode;
   /** What runs the task. The panel puts Cancel before it. */
@@ -67,8 +66,6 @@ export function SidePanelEditor({
   cancel?: boolean;
   className?: string;
   size?: "default" | "wide" | "expanded";
-  /** For a short editor whose full-height panel would be mostly empty. */
-  fitContent?: boolean;
   children: React.ReactNode;
 } & DismissGuard) {
   const { t } = useLocale();
@@ -94,7 +91,6 @@ export function SidePanelEditor({
           "gap-0 p-0",
           size === "wide" && "sm:w-[min(var(--editor-width-wide),calc(100vw-1.5rem))]",
           size === "expanded" && "sm:w-[min(var(--editor-width-expanded),calc(100vw-1.5rem))]",
-          fitContent && "sm:bottom-auto sm:h-auto sm:max-h-[calc(100dvh-1.5rem)]",
           className,
         )}
       >
@@ -106,13 +102,13 @@ export function SidePanelEditor({
                   <ArrowLeftIcon />
                 </IconButton>
               )}
-              {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
+              <Icon className="size-4 shrink-0 text-muted-foreground" />
               <span className="heading-label min-w-0 break-words">{title}</span>
             </SheetTitle>
             {state}
           </div>
           {description && (
-            <SheetDescription className="max-h-[4.5rem] overflow-y-auto wrap-anywhere">
+            <SheetDescription className="max-h-24 overflow-y-auto wrap-anywhere">
               {description}
             </SheetDescription>
           )}

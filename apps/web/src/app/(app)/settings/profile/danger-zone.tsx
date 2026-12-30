@@ -256,12 +256,11 @@ export function DangerZone() {
             eligibility.securityPinRequired && !pinSent
               ? t("accountRemovalSendPin")
               : eligibility.action === "delete"
-                ? t("deleteAction")
+                ? t("deleteAccount")
                 : t("accountAnonymizeAction")
           }
           pending={pending}
           destructive
-          reverseActions
           onConfirm={removeAccount}
         >
           {eligibility.securityPinRequired || eligibility.reauthenticationRequired ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import type { ComponentProps, ReactNode } from "react";
 import { useId, useState } from "react";
@@ -275,6 +276,7 @@ export function EditorTrigger() {
       <EditorPreview
         open={open}
         onOpenChange={setOpen}
+        icon={FolderIcon}
         size={size}
         above={
           <div className="mb-6 space-y-2">
@@ -300,7 +302,7 @@ export function EditorTrigger() {
 
 export function EditorVariants() {
   const { t } = useLocale();
-  const [open, setOpen] = useState<"icon" | "back" | "fitContent" | null>(null);
+  const [open, setOpen] = useState<"icon" | "back" | null>(null);
   const [subview, setSubview] = useState(false);
   const panel = (id: typeof open) => ({
     open: open === id,
@@ -311,7 +313,7 @@ export function EditorVariants() {
   });
   return (
     <ActionGroup>
-      {(["icon", "back", "fitContent"] as const).map((id) => (
+      {(["icon", "back"] as const).map((id) => (
         <Button key={id} variant="outline" onClick={() => setOpen(id)}>
           {id}
         </Button>
@@ -324,6 +326,7 @@ export function EditorVariants() {
       </SidePanelEditor>
       <SidePanelEditor
         {...panel("back")}
+        icon={UsersIcon}
         title={subview ? t("notesLabel") : t("editProject")}
         back={subview ? { onClick: () => setSubview(false), label: t("editProject") } : undefined}
       >
@@ -334,9 +337,6 @@ export function EditorVariants() {
             {t("notesLabel")}
           </Button>
         )}
-      </SidePanelEditor>
-      <SidePanelEditor {...panel("fitContent")} fitContent title={t("designSystemSampleRename")}>
-        <EditorField label="name" value={t("designSystemSampleRoom")} />
       </SidePanelEditor>
     </ActionGroup>
   );

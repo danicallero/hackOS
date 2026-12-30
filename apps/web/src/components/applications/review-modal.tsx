@@ -8,7 +8,6 @@ import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useEffect, useRef, useState } from "react";
@@ -747,7 +746,6 @@ export function ReviewModal({
           files.length > 0 &&
             (effectiveViewerSide === "left" ? "2xl:left-[31rem]" : "2xl:right-[31rem]"),
         )}
-        icon={FileTextIcon}
         title={response.name ?? response.email}
         description={response.name ? response.email : undefined}
         headerNavigation={candidateNavigation}

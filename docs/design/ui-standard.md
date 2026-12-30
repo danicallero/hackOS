@@ -285,9 +285,16 @@ navigation, never on/off.
   section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a list. One save,
   in the footer, sends every field in one request; `check:patterns` refuses a second one.
-  The record's status goes in `state`.
-- `Modal` `sm`/`md` (384 / 512 px) is for a short decision; `lg`/`xl` (672 / 896) only for
-  the review tools.
+  The record's status goes in `state`. It always has the height of the window and the symbol
+  of its record (`icon` is required).
+- `Modal` `sm`/`md` (384 / 512 px) is for a short decision or a form of one or two fields;
+  `lg`/`xl` (672 / 896) only for the review tools. It has no symbol.
+- Cancel comes before the main button in every dialog (`modal-cancel.test.ts`), also in the
+  ones that delete.
+- An export is a `SidePanelEditor` titled "Export" and what it holds, whether it has one file or
+  several (`ExportRow`).
+- What fails in a dialog or panel whose form is still there is a `ContextualError` beside it, said once: no
+  drawing, no toast with the same words.
 - `AlertModal` is for an irreversible action (§4), with Cancel focused.
 - Never raw `ui/dialog`.
 

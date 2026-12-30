@@ -72,6 +72,16 @@ export function useFocusRestore({
       ].filter((node) => node != null);
       surface.current = event.target instanceof HTMLElement ? event.target : null;
       onOpenAutoFocus?.(event);
+      if (event.defaultPrevented) return;
+      // The language of a text sits before its field, and a person opens the form to write.
+      const first = surface.current?.querySelector<HTMLElement>(
+        "[data-writing-language], input, textarea, [role=combobox]",
+      );
+      if (!first?.matches("[data-writing-language]")) return;
+      const field = surface.current?.querySelector<HTMLElement>("input, textarea");
+      if (!field) return;
+      event.preventDefault();
+      field.focus();
     },
     onCloseAutoFocus(event: Event) {
       onCloseAutoFocus?.(event);

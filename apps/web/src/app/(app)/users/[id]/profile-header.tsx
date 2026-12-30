@@ -192,10 +192,9 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
             eligibility.action === "delete" ? user.email : t("accountAnonymizeDescription")
           }
           cancelLabel={t("cancel")}
-          confirmLabel={eligibility.action === "delete" ? t("deleteAction") : t("anonymizeAction")}
+          confirmLabel={eligibility.action === "delete" ? t("deleteAccount") : t("anonymizeAction")}
           pending={pending}
           destructive
-          reverseActions
           onConfirm={remove}
         >
           {eligibility.action === "anonymize" ? (

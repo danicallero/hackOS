@@ -1,5 +1,6 @@
 "use client";
 
+import { CertificateIcon } from "@phosphor-icons/react/dist/csr/Certificate";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -151,6 +152,7 @@ function IssueForm({
   }
   return (
     <SidePanelEditor
+      icon={CertificateIcon}
       open={open}
       pending={pending}
       dirty={issued ? false : undefined}

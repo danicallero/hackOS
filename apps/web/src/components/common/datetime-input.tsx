@@ -264,7 +264,7 @@ export function DateTimeInput({
         <label
           htmlFor={checkboxId}
           className={cn(
-            "text-muted-foreground flex items-center gap-2 text-sm",
+            "text-muted-foreground flex min-h-9 items-center gap-2 text-sm",
             disabled && "opacity-50",
           )}
         >

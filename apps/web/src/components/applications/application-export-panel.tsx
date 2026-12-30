@@ -210,9 +210,7 @@ export function ApplicationExportPanel({
       setWithoutPersonalData(remembered?.noPii === true);
       if (remembered?.documents) setDocuments(remembered.documents);
     } catch (error) {
-      const message = apiErrorText(error, t, t("applicationExportCatalogFailed"));
-      setCatalogError(message);
-      toast.error(message, t("toastExportApplications"));
+      setCatalogError(apiErrorText(error, t, t("applicationExportCatalogFailed")));
     } finally {
       setCatalogLoading(false);
     }
@@ -383,9 +381,7 @@ export function ApplicationExportPanel({
           t("exportFiles"),
         );
     } catch (error) {
-      const message = apiErrorText(error, t, t("applicationExportFailed"));
-      setExportError(message);
-      toast.error(message, t("toastExportApplications"));
+      setExportError(apiErrorText(error, t, t("applicationExportFailed")));
     } finally {
       setExporting(false);
     }

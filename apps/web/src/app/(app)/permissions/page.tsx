@@ -299,7 +299,7 @@ function PermissionsPageContent() {
                     <FormLabel>{t("permissionTemplate")}</FormLabel>
                     <Select value={field.value} onValueChange={field.onChange}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue placeholder={t("noneOptionLabel")} />
                         </SelectTrigger>
                       </FormControl>

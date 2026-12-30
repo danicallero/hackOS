@@ -195,9 +195,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       setDeleting(null);
       void refetch();
     } catch (err) {
-      const message = apiErrorText(err, t, t("couldNotDeleteNotification"));
-      setDeleteError(message);
-      toast.error(message, t("toastDeleteMessage"));
+      setDeleteError(apiErrorText(err, t, t("couldNotDeleteNotification")));
     } finally {
       setDeleteBusy(false);
     }

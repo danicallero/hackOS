@@ -3,7 +3,6 @@
 // H14
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
 import { CheckboxRow } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
@@ -95,7 +94,6 @@ export function SendDecisionsModal({
       open={open}
       pending={busy}
       onOpenChange={changeOpen}
-      icon={PaperPlaneTiltIcon}
       title={numbered ? t("sendDecisionWave", { wave }) : t("sendDecisions")}
       footer={
         <>
