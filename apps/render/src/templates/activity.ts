@@ -177,7 +177,7 @@ export function activitySheet(input: TemplateInput): Sheet {
   function speaks({ brand }: TemplateInput, box: Box) {
     const { photo } = images;
     if (photo) {
-      const portrait = roomiest(PORTRAIT, [box]);
+      const portrait = roomiest(PORTRAIT, box);
       return {
         drawing: picture(
           input,
