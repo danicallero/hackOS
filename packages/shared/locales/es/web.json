@@ -8294,7 +8294,7 @@
   "dsPieceDrawingDo": "Está de pie sobre el número y debajo está el mar.",
   "dsPieceDrawingDont": "No rellenes un hueco con personajes pequeños que no pisan nada.",
   "dsPiecePlaceTitle": "Un lugar, o ninguno",
-  "dsPiecePlace": "Una pieza lleva como mucho un elemento de A Coruña: una gaviota, el faro, una galería. Dice algo del mensaje, se apoya en el pie o en el borde y tiene espacio libre alrededor. El mensaje no encoge para hacerle sitio: con un texto largo, el elemento desaparece. Algunas piezas no llevan ninguno.",
+  "dsPiecePlace": "Una pieza lleva como mucho un elemento de A Coruña: una gaviota, el faro, una galería. Dice algo del mensaje, se apoya en el pie o en el borde y tiene espacio libre alrededor. El mensaje no encoge para hacerle sitio: con un texto largo, el elemento desaparece. Algunas piezas no llevan ninguno, como la de los logos de los patrocinadores.",
   "dsPiecePlaceDo": "El faro se queda en la esquina y la lista mantiene su tamaño.",
   "dsPiecePlaceDont": "No juntes toda la ciudad alrededor del texto.",
   "dsPieceFlatTitle": "Colores planos y un logo grande",

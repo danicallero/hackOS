@@ -8294,7 +8294,7 @@
   "dsPieceDrawingDo": "She stands on the number and the sea is under it.",
   "dsPieceDrawingDont": "Do not fill a gap with small characters that stand on nothing.",
   "dsPiecePlaceTitle": "One place, or none",
-  "dsPiecePlace": "A piece has one element of A Coruña at most: a gull, the lighthouse, a gallery. It says something about the message, stands at the foot or the edge, and has clear ground around it. The message does not shrink for it: with a long text, the element goes. Some pieces have none.",
+  "dsPiecePlace": "A piece has one element of A Coruña at most: a gull, the lighthouse, a gallery. It says something about the message, stands at the foot or the edge, and has clear ground around it. The message does not shrink for it: with a long text, the element goes. Some pieces have none, like the one with the sponsors' logos.",
   "dsPiecePlaceDo": "The lighthouse stays in the corner and the list keeps its size.",
   "dsPiecePlaceDont": "Do not gather the city around the words.",
   "dsPieceFlatTitle": "Flat colors and a large logo",

@@ -194,10 +194,10 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   | `greeting` | The seafront in `hello`, a gallery in `newYear` and `gift`; the others, only what their scene needs |
   | `notice` | A small gull that flies in |
   | `information` | The lighthouse in the corner, when there is no photo or illustration |
-  | `sponsors` | The front of a shop at the foot, in a tint of the ground |
   | `meal` | The red streetlight behind the table |
   | `statistics` | No place: the crab and the scallop stand on the longest bar |
   | `activity`, `winners`, `sponsor` | No place |
+  | `sponsors` | No place: the logos of the sponsors take all the room |
 
   `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
 - **One even edge around each flat character** (`silhouette` in `src/blocks/cast.ts`). It is a single light shape behind

@@ -160,8 +160,7 @@ ${FEET}</g>
 <g class="blocks-roof"><g transform="rotate(-10 82 31)"><path d="M72 31L82 15L92 31z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M72 31L82 15L92 31z" fill="var(--muted)" stroke="none"/></g><path d="M72 31L82 15L92 31z"/></g></g>
 <g transform="translate(-14 0)"><g class="blocks-wing">${HELD_WING}</g></g></g>`;
 /** Each creature stands on y = 0. */
-const CRAB_FACE = `<path d="M-6-22v.5M6-22v.5" stroke-width="5.500"/><path d="M-2.500-15.500q2.500 2.500 5 0" stroke-width="2"/>`;
-const CRAB = `<path d="M-9-5l-4 5M-4-4l-1 4M4-4l1 4M9-5l4 5" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z" fill="var(--muted)" stroke="none"/></g><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z"/><path d="M-13-14c-5-2-6-6-4-11M13-14c5-2 6-6 4-11"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200" transform="scale(-1 1)"/>${CRAB_FACE}`;
+const CRAB = `<path d="M-9-5l-4 5M-4-4l-1 4M4-4l1 4M9-5l4 5" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z" fill="var(--muted)" stroke="none"/></g><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z"/><path d="M-13-14c-5-2-6-6-4-11M13-14c5-2 6-6 4-11"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200" transform="scale(-1 1)"/><path d="M-6-22v.5M6-22v.5" stroke-width="5.500"/><path d="M-2.500-15.500q2.500 2.500 5 0" stroke-width="2"/>`;
 const SCALLOP_EYES = `<path d="M-2.500-18.500v2M2.500-18.500v2" stroke-width="3"/>`;
 const SCALLOP_BODY = `<g transform="translate(2.500 2.500)"><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z" fill="var(--muted)" stroke="none"/></g><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z"/><path d="M-10-20l-2-.5M-8-25l-1.500-2M8-25l1.500-2M10-20l2-.5" stroke-width="2"/><circle cx="0" cy="-16" r="7.500" fill="var(--background)" stroke-width="2.200"/><path d="M-1.500-12.500q1.500 1.200 3 0" stroke-width="1.800"/>`;
 const SCALLOP = `${SCALLOP_BODY}${SCALLOP_EYES}`;
@@ -529,8 +528,8 @@ export const FRIEND_DRAWINGS = {
   shrimp: opaque(SHRIMP),
 } as const;
 
-/** What a friend changes to wear a hat: the shrimp takes its cap off and the crab moves its face down. */
-export const FRIEND_PARTS = { shrimpCap: SHRIMP_CAP, crabFace: CRAB_FACE } as const;
+/** What a friend takes off to wear a hat. */
+export const FRIEND_PARTS = { shrimpCap: SHRIMP_CAP } as const;
 
 /** The drawings each situation takes turns with. */
 export const EMILIA_ART_NAMES = {

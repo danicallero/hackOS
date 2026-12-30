@@ -257,7 +257,8 @@ export function emiliaAs(
 const FRIENDS = {
   crab: {
     view: { left: -25, top: -41, width: 50, height: 45 },
-    hat: { x: 0, y: -22.7, tilt: 0, size: 0.68 },
+    // On top of its eyes, which stand on the edge of its shell.
+    hat: { x: 0, y: -26.9, tilt: 0, size: 0.68 },
   },
   scallop: {
     view: { left: -21, top: -36, width: 43, height: 41 },
@@ -269,8 +270,6 @@ const FRIENDS = {
   },
 } as const satisfies Record<Friend, { view: Box; hat: Hat }>;
 
-/** Its eyes stand on its shell, where the hat rests: with one, they are inside its face. */
-const CRAB_FACE = `<path d="M-4.600-15.600v.5M4.600-15.600v.5" stroke-width="4.600"/><path d="M-2.200-11.300q2.200 2.200 4.400 0" stroke-width="2"/>`;
 const HELD_GRAPES = [-18.5, 18.5]
   .map((x) => `<circle cx="${x}" cy="-38.500" r="4" fill="${PAINT.grape}" stroke-width="2.600"/>`)
   .join("");
@@ -281,9 +280,7 @@ export function friendAs(
 ): Pose {
   const { view, hat: place } = FRIENDS[name];
   const drawing = hat
-    ? FRIEND_DRAWINGS[name]
-        .replace(FRIEND_PARTS.shrimpCap, "")
-        .replace(FRIEND_PARTS.crabFace, CRAB_FACE)
+    ? FRIEND_DRAWINGS[name].replace(FRIEND_PARTS.shrimpCap, "")
     : FRIEND_DRAWINGS[name];
   const worn = hat ? hatOf(name, place) : "";
   const more = `${worn}${grapes ? HELD_GRAPES : ""}`;

@@ -241,7 +241,7 @@ export const drifts = (ids: readonly string[], length: number) =>
     )
     .join("\n      ");
 
-/** The first floor of `gallery1`: its windows, as shares of its width and height. */
+/** The first floor of the galleries: its windows, as shares of its width and height. */
 const WINDOWS = [0.0647, 0.2344, 0.648, 0.817];
 const WINDOW = { width: 0.1172, top: 0.245, height: 0.475 };
 export const GALLERY_RATIO = 441.4 / 989.53;
@@ -255,7 +255,6 @@ export interface GalleryLook {
   line?: string;
   lit?: readonly number[];
   light?: string;
-  art?: "gallery1" | "gallery5";
 }
 
 /** A front of galleries in the colors of the scene; what does not fit over the floor is not seen. */
@@ -264,11 +263,11 @@ export function gallery(
   id: string,
   { left, top, width }: { left: number; top: number; width: number },
   floor: number,
-  { front, wall, line, lit = [], light = shade("yellow"), art: name = "gallery1" }: GalleryLook,
+  { front, wall, line, lit = [], light = shade("yellow") }: GalleryLook,
 ): Drawing {
   const { library } = input.brand;
-  const art = need(library.illustrations, name, library);
-  const height = (width * art.height) / art.width;
+  const art = need(library.illustrations, "gallery1", library);
+  const height = width * GALLERY_RATIO;
   const shown = Math.min(height, floor - top);
   const lights = lit.map((index) => {
     const x = (WINDOWS[index] ?? 0) * width;
