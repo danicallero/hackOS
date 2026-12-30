@@ -258,22 +258,22 @@ export const pavement = (
     `<rect y="${floor}" width="${format.width}" height="${format.height - floor}" fill="${color}"/>${border ? `<path d="M0 ${floor}H${format.width}" stroke="${border}" stroke-width="${10 * unit}"/>` : ""}`,
   );
 
-/** The flat shadow of each one, which is what puts them on the ground. */
+/** The flat shadow of each one, which is what puts them on the ground: never over the wall behind. */
 export const shadows = (
   { format, unit }: Frame,
   cast: readonly Drawing[],
   darkness: number,
+  ground = 0,
 ): Drawing => {
-  const ellipses = cast.flatMap(({ stands }) =>
-    stands
-      ? [
-          `<ellipse cx="${stands.x}" cy="${stands.y}" rx="${stands.reach}" ry="${Math.min(stands.reach * 0.13, 20 * unit)}"/>`,
-        ]
-      : [],
-  );
+  const ellipses = cast
+    .flatMap(({ stands = [] }) => stands)
+    .map(
+      ({ x, y, reach }) =>
+        `<ellipse cx="${x}" cy="${y}" rx="${reach}" ry="${Math.min(reach * 0.13, 20 * unit)}"/>`,
+    );
   return setting(
     "shadows",
     format,
-    `<g fill="#000" fill-opacity="${darkness}">${ellipses.join("")}</g>`,
+    `<clipPath id="ground-only"><rect y="${ground}" width="${format.width}" height="${format.height - ground}"/></clipPath><g clip-path="url(#ground-only)" fill="#000" fill-opacity="${darkness}">${ellipses.join("")}</g>`,
   );
 };

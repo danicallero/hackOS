@@ -182,6 +182,12 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call` and `meal` are painted;
   `activity`, `winners` and `greeting` are flat. `notice`, `information`, `statistics`, `sponsor` and `sponsors` have no
   scene, so they are read at once.
+- **One even edge around each flat character** (`silhouette` in `src/blocks/cast.ts`). It is a single light shape behind
+  the whole character, with its hat, its legs and what it holds, of the same pixels for everyone in a piece whatever
+  their size. The loose strokes of a gesture have no edge: they take a color of the scene. Everybody wears the same hat
+  (`hatOf`). A scene with a ground of its own leaves out what the drawing brings to stand on, `EMILIA_SURROUNDINGS`:
+  the waves of the ship, or the rails and the suitcase of the station. `test/look.test.ts` measures the edge, and checks
+  that nobody covers Emilia's feet in a greeting or the empty chair in a call.
 
 ### `sponsor`
 

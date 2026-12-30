@@ -1,5 +1,8 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
+import { EMILIA_SURROUNDINGS } from "@hackos/shared/mascot-art";
 import {
+  type Contact,
+  edgeOf,
   emiliaAs,
   type Friend,
   flatAt,
@@ -7,6 +10,8 @@ import {
   friendAs,
   GRAPES,
   rowOf,
+  type Spot,
+  suitcase,
   type Tint,
 } from "../blocks/cast.js";
 import type { Box } from "../blocks/poster.js";
@@ -63,6 +68,7 @@ interface Place {
   taken: readonly Box[];
   /** The end of the words. */
   end: number;
+  emilia: Spot;
 }
 
 interface Scene {
@@ -72,10 +78,19 @@ interface Scene {
   view: Box;
   stands?: number;
   tints?: readonly Tint[];
+  /** What she and her things touch the ground with. */
+  contacts?: readonly Contact[];
+  strokes?: "yellow";
   /** How much of her drawing, from the left, is in the air, with room for the others under it. */
   under?: number;
+  /** How much of it, also from the left, the others may stand in front of: never her feet. */
+  shared?: number;
+  /** What her drawing brings and the scene draws in its place. */
+  without?: readonly string[];
+  /** Behind the pavement and part of what is there, so without a light edge. */
+  isBeyond?: boolean;
   hats?: boolean;
-  friends: readonly Friend[];
+  friends: readonly (Friend | "suitcase")[];
   /** The edge of the pavement, where the wall behind does not already end it. */
   border?: string;
   behind: (input: TemplateInput, place: Place) => Drawing[];
@@ -85,6 +100,7 @@ interface Scene {
 }
 
 const SOLO: Box = { left: 38, top: -2, width: 92, height: 91 };
+const SOLO_FEET: readonly Contact[] = [[64, 28]];
 
 /** One house along the street, as high as the words leave. */
 function street(
@@ -139,24 +155,46 @@ function promenade({ frame, floor }: Place): Drawing[] {
   ];
 }
 
-const sunset = ({ frame, floor }: Place): Drawing[] => {
-  const { format, unit } = frame;
-  const radius = (frame.shape === "wide" ? 330 : 380) * unit;
-  const x = format.width * (frame.shape === "wide" ? 0.7 : 0.56);
+/** Where every receding line of the train of her drawing goes, in its units. */
+const VANISHING = { x: 153.1, y: 28.9 };
+
+/** A hill up to the horizon and the track that the train takes to it. */
+function railway(
+  { frame, floor, emilia: { x, ground, scale } }: Place,
+  { view, stands = 0 }: Scene,
+): Drawing[] {
+  const { width } = frame.format;
+  const across = (unit: number) => x + (unit - view.left - view.width / 2) * scale;
+  const down = (unit: number) => ground + (unit - stands) * scale;
+  const horizon = down(VANISHING.y);
+  const near = 84;
+  const at = (start: number, y: number) =>
+    across(VANISHING.x + ((start - VANISHING.x) * (y - VANISHING.y)) / (near - VANISHING.y));
+  const end = `${across(VANISHING.x)} ${horizon}`;
+  const strip = (left: number, right: number, darkness: number) =>
+    `<path d="M${across(left)} ${down(near)}L${end}L${across(right)} ${down(near)}z" fill="#000" fill-opacity="${darkness}"/>`;
+  const sleepers = Array.from({ length: 9 }, (_, index) => {
+    const y = VANISHING.y + (near - VANISHING.y) * 0.84 ** index;
+    return `<path d="M${at(38, y)} ${down(y)}H${at(93, y)}" stroke-width="${3.4 * 0.84 ** index * scale}"/>`;
+  });
+  const rail = (start: number) =>
+    `<path d="M${across(start)} ${down(near)}L${end}" stroke-width="${2.4 * scale}"/>`;
+  const start = across(view.left);
   return [
     setting(
-      "sun",
-      format,
-      `<circle cx="${x}" cy="${floor}" r="${radius}" fill="${shade("paper")}"/>`,
+      "track",
+      frame.format,
+      `<path d="M0 ${floor}C${start * 0.8} ${floor} ${start} ${horizon} ${width} ${horizon}V${floor}z" fill="#000" fill-opacity="0.14"/>${strip(26, 104, 0.2)}<g stroke="${shade("navy")}">${sleepers.join("")}${rail(54)}${rail(81)}</g>${strip(42, 90, 0.4)}`,
     ),
   ];
-};
+}
 
 const SCENES: Record<GreetingDrawing, Scene> = {
   newYear: {
     ...{ color: "night", ground: "navy", hats: true, friends: ["shrimp", "scallop", "crab"] },
     border: shade("nightFront"),
     view: { left: 38, top: -26, width: 80, height: 115 },
+    contacts: SOLO_FEET,
     tints: [GRAPES, ["M80 14H112", shade("skyPlain")]],
     behind: (input, place) => {
       const { frame, taken } = place;
@@ -178,8 +216,8 @@ const SCENES: Record<GreetingDrawing, Scene> = {
     view: { left: -3, top: -21, width: 115, height: 112 },
     stands: 89,
     under: 56,
+    ...{ contacts: [[78, 26]], strokes: "yellow" },
     tints: [
-      ["M45 6.500C51-1", shade("yellow")],
       ["M0-5H60V5H0z", shade("yellow")],
       ["M0 0A10 10", shade("skyPlain")],
       ["M2-2L-9-3.500", shade("skyPlain")],
@@ -189,6 +227,11 @@ const SCENES: Record<GreetingDrawing, Scene> = {
   gift: {
     ...{ color: "red", ground: "navy", friends: ["scallop", "crab"] },
     view: { left: -8, top: -2, width: 125, height: 93 },
+    contacts: [
+      [24, 22],
+      [79, 28],
+    ],
+    strokes: "yellow",
     tints: [
       ["M9 58h34", shade("skyPlain")],
       ["M8 46h36", shade("skyPlain")],
@@ -200,7 +243,7 @@ const SCENES: Record<GreetingDrawing, Scene> = {
   },
   favourite: {
     ...{ color: "night", ground: "navy", friends: ["scallop", "crab", "shrimp"] },
-    view: SOLO,
+    ...{ view: SOLO, contacts: SOLO_FEET, strokes: "yellow" },
     tints: [["M97 3L102.600", shade("yellow")]],
     behind: (_input, { frame, floor, taken }) => {
       const { format, unit } = frame;
@@ -211,30 +254,30 @@ const SCENES: Record<GreetingDrawing, Scene> = {
   },
   hello: {
     ...{ color: "sky", ground: "navy", friends: ["crab", "scallop", "shrimp"] },
-    view: SOLO,
+    ...{ view: SOLO, contacts: SOLO_FEET },
     behind: (_input, place) => promenade(place),
   },
   goodbye: {
-    ...{ color: "yellow", ground: "navy", friends: ["scallop", "crab"] },
-    view: { left: -9, top: -6, width: 140, height: 98 },
-    stands: 90,
+    ...{ color: "yellow", ground: "navy", friends: ["suitcase", "scallop", "crab"] },
+    border: shade("paper"),
+    view: { left: 17, top: -6, width: 114, height: 88 },
+    stands: 80,
+    ...{ shared: 24, isBeyond: true, without: EMILIA_SURROUNDINGS.station },
     tints: [
       ["M88-8L136 7", shade("red")],
       ["M42 70V-2", shade("red")],
       ["M45 70V1", shade("red")],
       ["M14 25C9", shade("red")],
-      ["M-12 57h22", shade("skyPlain")],
     ],
-    behind: (_input, place) => sunset(place),
+    behind: (_input, place) => railway(place, SCENES.goodbye),
   },
   ship: {
     ...{ color: "sky", ground: "navy", friends: ["shrimp", "scallop"], swim: true },
-    view: { left: -6, top: -10, width: 139, height: 104 },
-    stands: 88,
-    tints: [
-      ["M8 48C15", shade("red")],
-      ["M-4 78q7", shade("seaMiddle")],
-    ],
+    view: { left: 3, top: -10, width: 130, height: 92 },
+    // The water hides the hull from here down, also when a wave lifts it.
+    stands: 70,
+    without: EMILIA_SURROUNDINGS.sea,
+    tints: [["M8 48C15", shade("red")]],
     behind: (_input, { frame, floor }) => [
       wave("sea-back", frame.format, {
         ...{ top: floor - 74 * frame.unit, length: 190 * frame.unit, rise: 24 * frame.unit },
@@ -299,6 +342,9 @@ const YEAR = { wide: 262, square: 250, post: 305, tall: 236 } as const;
 /** The most that the scene takes of the height, in units. */
 const HIGHEST = { wide: 660, square: 460, post: 600, tall: 760 } as const;
 
+/** Where the water reaches those who swim: over how they end below, also in the middle of a hop. */
+const SUNK = -4;
+
 export function greetingSheet(input: TemplateInput): Sheet {
   const { fields } = input;
   const frame = frameOf(input);
@@ -307,7 +353,8 @@ export function greetingSheet(input: TemplateInput): Sheet {
   const isWide = shape === "wide";
   const name = (fields.drawing || "newYear") as GreetingDrawing;
   const scene = SCENES[name];
-  const { view, stands, tints, ground, friends, hats = false, under = 0, swim = false } = scene;
+  const { view, stands, tints, without, ground, friends, hats = false, under = 0 } = scene;
+  const { contacts, strokes = "navy", swim = false, isBeyond = false, shared = 5 } = scene;
   const { line: floor, stand } = groundOf(frame);
   const withClock = name === "newYear" ? yearWithClock(fields.headline ?? "") : null;
   const glyphs = { [DIAL]: `<span class="clock">${CLOCK}</span>` };
@@ -341,47 +388,46 @@ export function greetingSheet(input: TemplateInput): Sheet {
   );
   const end = endOf(words, area.top);
 
-  const pose = emiliaAs(input, name, { view, tints, ...(stands && { ground: stands }) });
+  const pose = emiliaAs(input, name, {
+    ...{ view, tints, without, contacts, hasEdge: !isBeyond, strokes: shade(strokes) },
+    ...(stands && { ground: stands }),
+  });
   const right = width - 30 * unit;
   // Beside the logo there is room for the others too.
   const from = Math.max(
     ...words.map(({ box }) => rightOf(box) + 40 * unit),
     rightOf(frame.logo) + (isBroad && under === 0 ? 300 : 0) * unit,
   );
-  const feet = swim ? floor : stand;
+  const feet = swim || isBeyond ? floor : stand;
   const rise = isWide ? feet - 60 * unit : feet - end - 26 * unit;
   const scale = Math.min(
     rise / (pose.ground - view.top),
     (HIGHEST[shape] * unit) / (pose.ground - view.top),
     isWide ? (right - from) / view.width : (width * share) / view.width,
   );
-  const emilia = flatAt("emilia", pose, {
-    x: right - (view.width * scale) / 2,
-    ground: feet,
-    scale,
-  });
+  const spot = { x: right - (view.width * scale) / 2, ground: feet, scale, edge: edgeOf(unit) };
+  const emilia = flatAt("emilia", pose, spot);
   const start = isWide ? rightOf(frame.logo) + 24 * unit : 30 * unit;
-  const cast = friends.map(
-    (friend) =>
-      [
-        friend,
-        friendAs(friend, { hat: hats, grapes: name === "newYear" && friend === "crab" }),
-      ] as const,
-  );
+  const cast = friends.map((friend) => {
+    if (friend === "suitcase") return [friend, suitcase()] as const;
+    const grapes = name === "newYear" && friend === "crab";
+    const drawn = friendAs(friend, { hat: hats, grapes });
+    return [friend, swim ? { ...drawn, ground: SUNK } : drawn] as const;
+  });
   const row = rowOf(cast, {
     left: start,
-    width:
-      emilia.box.left +
-      (under || view.width * (shape === "tall" && !isBroad ? 0.36 : 0.08)) * scale -
-      start,
-    ground: swim ? floor - 8 * unit : stand,
+    width: emilia.box.left + (under || shared) * scale - start,
+    ground: swim ? floor : stand,
+    edge: edgeOf(unit),
     scale: Math.min(
       scale * (under > 0 ? 0.74 : 0.98),
       isWide ? (stand - end - 16 * unit) / 62 : Number.POSITIVE_INFINITY,
     ),
   });
+  // In the water a higher one would show how they end below.
+  const hop = `0%, 100% { transform: none; } 40% { transform: translateY(-${swim ? 5 : 9}%); }`;
   const taken = [...words.flatMap(rowsOf), emilia.box, ...row.map(({ box }) => box)];
-  const place = { frame, floor, stand, taken, end };
+  const place = { frame, floor, stand, taken, end, emilia: spot };
   const next = random(7);
   return {
     color: scene.color,
@@ -392,10 +438,11 @@ export function greetingSheet(input: TemplateInput): Sheet {
       ...(swim
         ? []
         : [
+            ...(isBeyond ? [emilia] : []),
             pavement(frame, floor, shade("navy"), scene.border),
-            shadows(frame, [emilia, ...row], 0.6),
+            shadows(frame, [...(isBeyond ? [] : [emilia]), ...row], 0.6),
           ]),
-      emilia,
+      ...(isBeyond ? [] : [emilia]),
       ...row,
       ...(scene.front?.(input, place) ?? []),
       ...words,
@@ -403,7 +450,7 @@ export function greetingSheet(input: TemplateInput): Sheet {
     motion: [
       flatSceneCss(input, "emilia", pose, name === "newYear" ? 2.2 : 0.8),
       ...row.map(({ id }) =>
-        moves(id, "hops", "0%, 100% { transform: none; } 40% { transform: translateY(-9%); }", {
+        moves(id, "hops", hop, {
           at: (name === "newYear" ? 2300 : 700) + Math.round(next() * 500),
           ...{ lasts: 620, turns: 3 },
         }),

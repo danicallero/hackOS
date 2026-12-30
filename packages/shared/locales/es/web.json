@@ -8290,7 +8290,7 @@
   "dsPieceMessageDo": "El número es la pieza.",
   "dsPieceMessageDont": "No des el mismo tamaño a todos los datos.",
   "dsPieceDrawingTitle": "Una escena que hace algo",
-  "dsPieceDrawing": "Los personajes de la marca y A Coruña cuentan el mensaje en una sola escena: el faro ilumina el número, una silla vacía espera en la mesa. Un solo estilo de dibujo por pieza. Pisan el mismo suelo, con una sombra plana, y nada toca el texto. Un aviso o una lista no llevan escena.",
+  "dsPieceDrawing": "Los personajes de la marca y A Coruña cuentan el mensaje en una sola escena: el faro ilumina el número, una silla vacía espera en la mesa. Un solo estilo de dibujo por pieza. Pisan el mismo suelo, con una sombra plana, y los planos llevan un único borde blanco igual de ancho en todos, y nada toca el texto. Un aviso o una lista no llevan escena.",
   "dsPieceDrawingDo": "Está de pie sobre el número y debajo está el mar.",
   "dsPieceDrawingDont": "No rellenes un hueco con personajes pequeños que no pisan nada.",
   "dsPieceFlatTitle": "Colores planos y un logo grande",

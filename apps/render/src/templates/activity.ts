@@ -1,11 +1,18 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { CAST_CSS, emiliaAs, flatAt, flatSceneCss, rowOf, silhouetteOf } from "../blocks/cast.js";
+import {
+  CAST_CSS,
+  edgeOf,
+  emiliaAs,
+  flatAt,
+  flatSceneCss,
+  rowOf,
+  silhouetteOf,
+} from "../blocks/cast.js";
 import type { Box } from "../blocks/poster.js";
 import { groundOf, pavement, shadows } from "../blocks/setting.js";
 import {
   arrives,
   besideLogo,
-  bottomOf,
   type Drawing,
   endOf,
   type Frame,
@@ -65,6 +72,11 @@ const whenItems = (fields: TemplateInput["fields"]): StackItem[] => [
 
 /** Emilia and her board, in the units of the drawing. */
 const VIEW: Box = { left: 22, top: -20, width: 108, height: 112 };
+/** Her feet and the legs of the board. */
+const CONTACTS = [
+  [50, 24],
+  [95, 17],
+] as const;
 
 /** How high the stage is, and how much of the one who speaks the audience can cover. */
 const STAGE = { wide: 92, square: 88, post: 100, tall: 124 } as const;
@@ -136,6 +148,7 @@ export function activitySheet(input: TemplateInput): Sheet {
     }),
     {
       ...{ left: 26 * unit, width: format.width - 52 * unit, ground: floor + 14 * unit },
+      edge: 0,
       scale: HEADS[shape] * unit,
     },
   ).map((drawing): Drawing => ({ ...drawing, role: "setting" }));
@@ -143,7 +156,7 @@ export function activitySheet(input: TemplateInput): Sheet {
     ...{ color: "yellow", ground: "navy", frame },
     blocks: [
       stage(frame, top, floor),
-      shadows(frame, [speaker.drawing], 0.28),
+      shadows(frame, [speaker.drawing], 0.28, top),
       speaker.drawing,
       ...audience,
       pavement(frame, floor, shade("navy")),
@@ -165,22 +178,24 @@ export function activitySheet(input: TemplateInput): Sheet {
     const { photo } = images;
     if (photo) {
       const portrait = roomiest(PORTRAIT, [box]);
-      const stands = { x: portrait.left + portrait.width / 2, y: bottomOf(portrait), reach: 0 };
       return {
         drawing: picture(
           input,
           photo,
-          { id: "photo", box: { ...portrait, height: top - portrait.top }, stands },
+          { id: "photo", box: { ...portrait, height: top - portrait.top }, stands: [] },
           "object-fit:cover;object-position:50% 25%",
         ),
         motion: `${CAST_CSS}\n      ${arrives("photo", `translateX(${Math.round(format.width - portrait.left)}px)`)}`,
       };
     }
-    const pose = emiliaAs({ brand }, "chart", { view: VIEW, ground: 90 });
+    const pose = emiliaAs({ brand }, "chart", {
+      ...{ view: VIEW, ground: 90, contacts: CONTACTS },
+    });
     const scale = Math.min(box.width / VIEW.width, box.height / (pose.ground - VIEW.top));
     return {
       drawing: flatAt("emilia", pose, {
         ...{ x: rightOf(box) - (VIEW.width * scale) / 2, ground: top + 8 * unit, scale },
+        edge: edgeOf(unit),
       }),
       motion: flatSceneCss(input, "emilia", pose, 0.6),
     };

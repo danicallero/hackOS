@@ -8290,7 +8290,7 @@
   "dsPieceMessageDo": "The number is the piece.",
   "dsPieceMessageDont": "Do not give every fact the same size.",
   "dsPieceDrawingTitle": "One scene with a job",
-  "dsPieceDrawing": "The brand's characters and A Coruña tell the message in one scene: the lighthouse lights the number, an empty chair waits at the desk. One drawing style per piece. They stand on the same ground with a flat shadow, and nothing touches the words. A notice or a list has no scene.",
+  "dsPieceDrawing": "The brand's characters and A Coruña tell the message in one scene: the lighthouse lights the number, an empty chair waits at the desk. One drawing style per piece. They stand on the same ground with a flat shadow, the flat ones have a single white edge of the same width in all of them, and nothing touches the words. A notice or a list has no scene.",
   "dsPieceDrawingDo": "She stands on the number and the sea is under it.",
   "dsPieceDrawingDont": "Do not fill a gap with small characters that stand on nothing.",
   "dsPieceFlatTitle": "Flat colors and a large logo",

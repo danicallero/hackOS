@@ -1,6 +1,7 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type { Language } from "@hackos/shared/locale";
 import {
+  edgeOf,
   emiliaAs,
   type Friend,
   flatAt,
@@ -161,18 +162,14 @@ export function winnersSheet(input: TemplateInput): Sheet {
     const half = (stands === "emilia" ? VIEW.width : 50) * scale * 0.5;
     const middle = left + width / 2 + (stands === "emilia" ? CUP_SIDE * scale : 0);
     const x = Math.min(Math.max(middle, half + 20 * unit), format.width - half - 20 * unit);
-    const spot = { x, ground: stand - height, scale };
+    const spot = { x, ground: stand - height, scale, edge: edgeOf(unit) };
     return stands === "emilia"
       ? flatAt("emilia", pose, spot)
       : flatAt(stands, friendAs(stands), { ...spot, scale: scale * 0.86 });
   });
   const emilia = cast.filter(({ id }) => id === "emilia");
   const friends = cast.filter(({ id }) => id !== "emilia");
-  const base = {
-    x: across.left + across.width / 2,
-    y: stand,
-    reach: across.width * 0.515,
-  };
+  const stands = [{ x: across.left + across.width / 2, y: stand, reach: across.width * 0.515 }];
   const steady = {
     ...podium(frame, steps, stand),
     role: "mark" as const,
@@ -184,7 +181,7 @@ export function winnersSheet(input: TemplateInput): Sheet {
     ...{ color: "red", ground: "navy", frame },
     blocks: [
       pavement(frame, line, shade("navy")),
-      shadows(frame, [{ ...steady, stands: base }], 0.55),
+      shadows(frame, [{ ...steady, stands }], 0.55),
       steady,
       ...friends,
       ...emilia,

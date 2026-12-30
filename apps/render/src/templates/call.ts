@@ -1,6 +1,6 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { paintedAt } from "../blocks/cast.js";
-import type { Box } from "../blocks/poster.js";
+import { type Box, need } from "../blocks/poster.js";
 import { drifts, groundOf, pavement, shadows, wave } from "../blocks/setting.js";
 import {
   type Drawing,
@@ -38,7 +38,7 @@ export const callTemplate: CampaignTemplate = {
 
 /** Where the desk is across the piece, its height, and the middle and the height of Emilia. */
 const PLACES = {
-  wide: { left: 0.455, right: 0.845, desk: 190, emilia: 0.912, height: 540 },
+  wide: { left: 0.44, right: 0.845, desk: 190, emilia: 0.912, height: 540 },
   square: { left: 0.09, right: 0.765, desk: 150, emilia: 0.875, height: 430 },
   post: { left: 0.04, right: 0.77, desk: 186, emilia: 0.885, height: 520 },
   tall: { left: 0.04, right: 0.77, desk: 220, emilia: 0.885, height: 640 },
@@ -85,11 +85,13 @@ function onDesk(frame: Frame, fields: Readonly<Record<string, string>>, desk: Bo
   return { hasLink: false, words };
 }
 
+const CHAIR = 150;
+
 /** The desk and, behind it, the chair that nobody has taken yet. */
 function furniture({ format, unit }: Frame, desk: Box, chair: number) {
   const { left, top, width, height } = desk;
-  const stands = { x: left + width / 2, y: top + height, reach: width * 0.52 };
-  const [wide, high] = [150 * unit, 190 * unit];
+  const stands = [{ x: left + width / 2, y: top + height, reach: width * 0.52 }];
+  const [wide, high] = [CHAIR * unit, 190 * unit];
   const x = chair - wide / 2;
   const y = top - high;
   const slots = [0.3, 0.52].map(
@@ -114,6 +116,52 @@ function furniture({ format, unit }: Frame, desk: Box, chair: number) {
       solid: [shareOf(format, desk)],
     },
   };
+}
+
+/** Who sits at the desk, and the place of the chair, which stays empty. */
+const SEATS = [
+  { id: "octopus", slot: "octopus", high: 1.08, sunk: 0.24 },
+  null,
+  { id: "crab", slot: "crabLaptop", high: 1.16, sunk: 0.22 },
+  { id: "scallop", slot: "scallop", high: 0.74, sunk: 0.08 },
+] as const;
+
+/** Side by side with the same room between them, so that nobody covers the empty chair. */
+function seated(input: TemplateInput, desk: Box, unit: number, highest: number) {
+  const { library } = input.brand;
+  const ratios = SEATS.map((seat) => {
+    if (!seat) return 0;
+    const { width, height } = need(library.characters, seat.slot, library);
+    return (seat.high * width) / height;
+  });
+  const all = ratios.reduce((sum, ratio) => sum + ratio, 0);
+  const least = 10 * unit;
+  const room = desk.width - CHAIR * unit;
+  const size = Math.min(highest, (room - least * (SEATS.length + 1)) / all);
+  const gap = (room - size * all) / (SEATS.length + 1);
+  let free = 0;
+  let left = desk.left + gap;
+  const friends = SEATS.flatMap((seat, index) => {
+    const width = (ratios[index] ?? 0) * size || CHAIR * unit;
+    const x = left + width / 2;
+    left += width + gap;
+    if (!seat) {
+      free = x;
+      return [];
+    }
+    const { id, slot, high, sunk } = seat;
+    const height = high * size;
+    return [
+      paintedAt(
+        input,
+        id,
+        ["characters", slot],
+        { x, ground: desk.top + height * sunk, height },
+        { solid: [{ left: 0, top: 0, width: 1, height: 1 - sunk }] },
+      ),
+    ];
+  });
+  return { friends, free };
 }
 
 export function callSheet(input: TemplateInput): Sheet {
@@ -147,22 +195,8 @@ export function callSheet(input: TemplateInput): Sheet {
   };
   const words = stack(frame, box, says, "middle");
 
-  const seat = (share: number) => desk.left + share * desk.width;
-  const sits = (id: string, slot: string, share: number, height: number, sunk: number) =>
-    paintedAt(
-      input,
-      id,
-      ["characters", slot],
-      { x: seat(share), ground: desk.top + height * unit * sunk, height: height * unit },
-      { solid: [{ left: 0, top: 0, width: 1, height: 1 - sunk }] },
-    );
-  const size = HEADS[shape];
-  const friends = [
-    sits("octopus", "octopus", 0.17, size * 1.08, 0.24),
-    sits("crab", "crabLaptop", 0.63, size * 1.16, 0.22),
-    sits("scallop", "scallop", 0.87, size * 0.74, 0.08),
-  ];
-  const { chair, desk: table } = furniture(frame, desk, seat(0.395));
+  const { friends, free } = seated(input, desk, unit, HEADS[shape] * unit);
+  const { chair, desk: table } = furniture(frame, desk, free);
   const emilia = paintedAt(input, "emilia", ["characters", "emilia"], {
     ...{ x: across(place.emilia), ground: stand + 10 * unit },
     height: Math.min(

@@ -153,13 +153,15 @@ export function placesLeftSheet(input: TemplateInput): Sheet {
   const isOverLogo =
     shape === "tall" ||
     (shape === "square" && Boolean(fields.status || fields.dates || fields.place || fields.cta));
+  // Under the number they would leave it no height.
+  const isAside = isWide || (shape === "square" && isOverLogo);
   const logo =
     isWide || isOverLogo ? start.logo : { ...start.logo, left: rightOf(area) - start.logo.width };
   const frame = { ...start, logo };
   const codeSide = fields.qr && shape !== "tall" ? 176 * unit : 0;
   const after: StackItem = {
-    ...{ id: "after", text: fields.after, lines: 2, max: isWide ? 200 : 112 },
-    ...(isWide ? { grows: true } : { color: "navy" }),
+    ...{ id: "after", text: fields.after, lines: 2, max: isWide ? 200 : isAside ? 96 : 112 },
+    ...(isAside ? { grows: true } : { color: "navy" }),
   };
   const ink = { color: "navy" } as const;
   const details: StackItem[] = [
@@ -184,7 +186,7 @@ export function placesLeftSheet(input: TemplateInput): Sheet {
             ? area.width - (codeSide ? codeSide + 30 * unit : 0)
             : logo.left - area.left - 40 * unit,
         },
-        [after, ...details],
+        [...(isAside ? [] : [after]), ...details],
         "bottom",
       );
   const scan =
@@ -213,8 +215,8 @@ export function placesLeftSheet(input: TemplateInput): Sheet {
       ? Math.max(format.height * 0.16, Math.min(format.height * 0.36, overWaves - 380 * unit))
       : area.top;
 
-  const beforeIn = (width: number) =>
-    stack(frame, { ...area, top, width, height: 210 * unit }, [
+  const beforeIn = (width: number, height = 210 * unit) =>
+    stack(frame, { ...area, top, width: Math.max(1, width), height: Math.max(1, height) }, [
       { id: "before", text: fields.before, max: (TITLE[shape] * unit) / type, lines: 2 },
     ]);
   const whole = beforeIn((right - area.left) * (isWide ? 0.6 : 1));
@@ -232,17 +234,18 @@ export function placesLeftSheet(input: TemplateInput): Sheet {
     return moved(count, { top: floor - count.box.height });
   };
   const width = right - area.left;
-  const numberAt = (floor: number) => numberOn(floor, width * (isWide && hasMore ? 0.54 : 1));
+  const numberAt = (floor: number) => numberOn(floor, width * (isAside && hasMore ? 0.54 : 1));
   // The number comes before the ones who swim: they leave when they would make it small.
   const isAlone =
-    Boolean(photo) || numberAt(overWaves).size > numberAt(overHeads).size * (isWide ? 2 : 1.3);
+    Boolean(photo) ||
+    numberAt(overWaves).size > numberAt(overHeads).size * (isWide ? 2 : isAside ? 1.1 : 1.3);
   const heads = isAlone ? overWaves : overHeads;
   const over = numberAt(heads);
   // In a wide piece everyone swims on the right, so a short number can go down to the water.
   const low = isWide && !photo ? numberOn(back - 24 * unit, format.width * 0.41 - area.left) : over;
   const number = low.size > over.size ? low : over;
 
-  const beside = isWide ? besideNumber(number) : [];
+  const beside = isAside ? besideNumber(number) : [];
   function besideNumber({ box }: Words): Words[] {
     const column = {
       left: rightOf(box) + 44 * unit,
@@ -256,18 +259,27 @@ export function placesLeftSheet(input: TemplateInput): Sheet {
   const digit = textWidth("arvoBold", number.text.slice(-1)) * number.size;
   const large = number.box.height * (isWide ? 0.56 : shape === "tall" ? 0.9 : 0.68);
   const high = Math.min(large, number.box.top - 24 * unit);
-  // She looks over the words when they leave her room, and stands under them when they do not.
-  const narrow = beforeIn(Math.max(1, rightOf(number.box) - digit / 2 - high * 0.2 - area.left));
-  const isBeside =
-    isWide &&
-    (narrow[0]?.size ?? 1) >= (whole[0]?.size ?? 0) * 0.7 &&
-    endOf(narrow, top) <= number.box.top - 14 * unit;
+  // She looks over the words when they leave her room, on her left or else over what follows the
+  // number, and stands under them when they do not.
+  const column = rightOf(number.box) + 44 * unit;
+  const follows = Math.min(...beside.map(({ box }) => box.top), bottomOf(number.box));
+  const places = [
+    beforeIn(
+      rightOf(number.box) - digit / 2 - high * 0.3 - area.left,
+      number.box.top - 14 * unit - top,
+    ),
+    beforeIn(right - column - 16 * unit, follows - 36 * unit - top).map((block) =>
+      moved(block, { left: column }),
+    ),
+  ];
+  const besideHer = isWide
+    ? places.find(([block]) => (block?.size ?? 0) >= (whole[0]?.size ?? 0) * 0.52)
+    : undefined;
+  const isBeside = besideHer !== undefined;
   const under = Math.min(large, number.box.top - from - 14 * unit);
   const height = isBeside ? high : under;
   const spare = isBeside || photo ? 0 : number.box.top - from - under - 14 * unit;
-  const before = (isBeside ? narrow : whole).map((block) =>
-    moved(block, { top: block.box.top + spare }),
-  );
+  const before = (besideHer ?? whole).map((block) => moved(block, { top: block.box.top + spare }));
   const emilia = photo ? null : onDigit(input, number, { height, right });
   const said = [...before, number, ...beside, ...written];
   // The code takes the place of the shrimp at the end of the water.

@@ -376,8 +376,8 @@ export interface Drawing {
   family?: Family;
   /** It is meant to go on past the edge of the piece. */
   leaves?: boolean;
-  /** Where it touches the ground, and half of what its shadow takes. */
-  stands?: { x: number; y: number; reach: number };
+  /** Each place where it touches the ground, and half of what its shadow takes. */
+  stands?: readonly { x: number; y: number; reach: number }[];
 }
 
 const INSIDE = "position:absolute;inset:0;width:100%;height:100%";
