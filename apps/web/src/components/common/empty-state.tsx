@@ -56,7 +56,7 @@ export function EmptyState({
   );
 }
 
-/** For places too dense for a drawing: repeated lanes, pickers, a chart's plot area. */
+/** For places too dense for a drawing: repeated lanes, pickers, a field, a chart's plot area. */
 export function EmptyLine({ children, className }: { children: string; className?: string }) {
   return (
     <p className={cn("text-muted-foreground px-4 py-6 text-center text-sm text-pretty", className)}>

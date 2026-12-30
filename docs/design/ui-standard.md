@@ -305,7 +305,8 @@ navigation, never on/off.
   and toolbar; a filtered one keeps them and offers "Clear filters". Inside a
   `PageSection`, a lane, a dialog or a side panel it takes the small size by itself;
   `inline` asks for it anywhere else. `EmptyLine`, without a drawing, is for repeated lanes,
-  pickers, search results in a popover and a chart's plot area.
+  pickers, search results in a popover, a chart's plot area and a field with nothing to choose,
+  under its label.
 - **A route with nothing to show** (not found, no access, failed to load, deleted record) is
   one column centred both ways: `EmptyArt`, the title in the display face, one muted line,
   the way out. No header row, nothing else. Inside the shell it is `PageState`, which

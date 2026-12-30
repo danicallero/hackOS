@@ -9,7 +9,7 @@ import type { Language } from "@hackos/shared/locale";
 import { useId, useRef, useState } from "react";
 import { CompanyMark } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import type { PublicSponsor } from "@/components/public/public-types";
@@ -171,8 +171,9 @@ function CompanyChoice({
   return (
     <div className="grid gap-2">
       {companies.length === 0 ? (
-        <div id={id} tabIndex={-1}>
-          <EmptyState inline art="list" title={t("campaignNoCompanies")} />
+        <div id={id} tabIndex={-1} className="grid gap-2">
+          <p className="type-label">{field.legend}</p>
+          <EmptyLine className="p-0 text-left">{t("campaignNoCompanies")}</EmptyLine>
           {problem && <FieldError>{problemText(problem, t)}</FieldError>}
         </div>
       ) : place.images.length === 1 ? (
