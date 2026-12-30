@@ -44,11 +44,21 @@ const declared = (part: "Fields" | "Images", name: string) =>
 export const templateName = (id: string, t: Translate): string =>
   campaignTemplate(id) ? t(`campaignTemplate_${id as CampaignTemplateId}`) : id;
 
-export const fieldName = (name: string, t: Translate): string =>
-  declared("Fields", name) ? t(`campaignField_${name as TemplateField}`) : name;
+/** The layers of a piece laid out by hand are told apart by their number. */
+const layerNumber = (kind: "text" | "image", name: string) =>
+  new RegExp(`^${kind}(\\d+)$`).exec(name)?.[1];
 
-export const imageName = (name: string, t: Translate): string =>
-  declared("Images", name) ? t(`campaignImage_${name as TemplateImage}`) : name;
+export function fieldName(name: string, t: Translate): string {
+  if (declared("Fields", name)) return t(`campaignField_${name as TemplateField}`);
+  const number = layerNumber("text", name);
+  return number ? t("campaignDesignTextNumber", { number }) : name;
+}
+
+export function imageName(name: string, t: Translate): string {
+  if (declared("Images", name)) return t(`campaignImage_${name as TemplateImage}`);
+  const number = layerNumber("image", name);
+  return number ? t("campaignDesignImageNumber", { number }) : name;
+}
 
 /** Words are shown as they were written; only a set value has a name of its own. */
 export function valueName(templateId: string, field: string, value: string, t: Translate): string {

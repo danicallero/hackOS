@@ -1,3 +1,4 @@
+import type { CampaignDesign } from "@hackos/shared/campaign-design";
 import type {
   CampaignFormatId,
   CampaignPiecePreview,
@@ -7,6 +8,7 @@ import type {
   CampaignAsset,
   CampaignAssetPage,
   CampaignAuthor,
+  CampaignBrandResources,
   CampaignPiece,
   CampaignPieceContent,
   CampaignPieceDetail,
@@ -18,12 +20,14 @@ import type {
   CampaignRenderPage,
   CampaignRenderProblem,
   CampaignStatus,
+  CampaignTemplatePiecePage,
 } from "@hackos/shared/campaigns";
 import { apiErrorCopyKey, ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import commonEn from "@hackos/shared/locales/en/common.json";
 import { type ApiError, api, apiDownload, apiUpload } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
+import { sameDesign } from "@/lib/design-edit";
 import { LANGS, languageName, type Translate } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
 import {
@@ -33,6 +37,7 @@ import {
   type ServerStateKey,
   writeServerState,
 } from "@/lib/server-state";
+import { viewedFileUrl } from "@/lib/viewed-file-url";
 
 export const PIECE_PAGE_SIZE = 50;
 export const VERSION_PAGE_SIZE = 20;
@@ -76,11 +81,19 @@ export const campaignImagesKey = (campaignId: number): ServerStateKey => [
   campaignId,
 ];
 
+export const templatePiecesKey: ServerStateKey = ["campaigns", "template-pieces"];
+export const campaignBrandKey: ServerStateKey = ["campaigns", "brand"];
+
 export interface RenderChoice {
   languages: Language[];
   formats: CampaignFormatId[];
   outputs: CampaignRenderOutput[];
 }
+
+const BRAND = "/api/campaigns/brand";
+/** The hash makes a replaced file a new address. */
+export const campaignBrandUrl = ({ slot, sha256 }: CampaignBrandResources["files"][number]) =>
+  viewedFileUrl(`${BRAND}/${encodeURIComponent(slot)}`, { v: sha256 });
 
 const piecesPath = (campaignId: number) => `/api/campaigns/${campaignId}/pieces`;
 const piecePath = (campaignId: number, pieceId: number) => `${piecesPath(campaignId)}/${pieceId}`;
@@ -99,12 +112,22 @@ export const piecesApi = {
     api.get<CampaignPieceDetail>(piecePath(campaignId, pieceId), { signal }),
   create: (
     campaignId: number,
-    body: {
-      name: string;
-      template: { id: string; version: number };
-      content: CampaignPieceContent;
-    },
+    body:
+      | {
+          name: string;
+          template: { id: string; version: number };
+          content: CampaignPieceContent;
+          design?: CampaignDesign;
+        }
+      | { name: string; copyFrom: { campaignId: number; pieceId: number } },
   ) => api.post<CampaignPieceDetail>(piecesPath(campaignId), body),
+  /** What the templates have, to start another one from it. */
+  inTemplates: (signal?: AbortSignal) =>
+    api.get<CampaignTemplatePiecePage>("/api/campaigns/template-pieces", {
+      signal,
+      query: { limit: 200 },
+    }),
+  brand: (signal?: AbortSignal) => api.get<CampaignBrandResources>(BRAND, { signal }),
   rename: (campaignId: number, pieceId: number, name: string) =>
     api.patch<CampaignPiece>(piecePath(campaignId, pieceId), { name }),
   setStatus: (campaignId: number, pieceId: number, status: CampaignStatus) =>
@@ -114,7 +137,12 @@ export const piecesApi = {
   save: (
     campaignId: number,
     pieceId: number,
-    body: { basedOn: number; templateVersion: number; content: CampaignPieceContent },
+    body: {
+      basedOn: number;
+      templateVersion: number;
+      content: CampaignPieceContent;
+      design?: CampaignDesign;
+    },
   ) => api.post<CampaignPieceDetail>(`${piecePath(campaignId, pieceId)}/versions`, body),
   versions: (campaignId: number, pieceId: number, offset: number, signal?: AbortSignal) =>
     api.get<CampaignPieceVersionPage>(`${piecePath(campaignId, pieceId)}/versions`, {
@@ -137,7 +165,12 @@ export const piecesApi = {
     ),
   preview: (
     { campaignId, id }: Pick<CampaignPiece, "campaignId" | "id">,
-    body: { language: Language; format: CampaignFormatId; variant: CampaignPieceVariant },
+    body: {
+      language: Language;
+      format: CampaignFormatId;
+      variant: CampaignPieceVariant;
+      design?: CampaignDesign;
+    },
     signal?: AbortSignal,
   ) => api.post<CampaignPiecePreview>(`${piecePath(campaignId, id)}/preview`, body, { signal }),
   cancelRender: (campaignId: number, renderId: number) =>
@@ -169,6 +202,7 @@ export function storePiece(piece: CampaignPiece & { version?: CampaignPieceVersi
   if (version?.number === piece.latestVersion) writeServerState(key, { ...piece, version });
   else expireServerState(key);
   expireServerStatePrefix(listPrefix(piece.campaignId));
+  expireServerState(templatePiecesKey);
   expireServerStatePrefix(versionsPrefix(piece.id));
 }
 
@@ -192,6 +226,11 @@ export const sameVariant = (left?: CampaignPieceVariant, right?: CampaignPieceVa
 
 export const sameContent = (left: CampaignPieceContent, right: CampaignPieceContent): boolean =>
   LANGS.every((language) => sameVariant(left[language], right[language]));
+
+/** What a version says, and where a piece laid out by hand puts it. */
+export type PieceWork = Pick<CampaignPieceVersion, "content" | "design">;
+export const sameWork = (left: PieceWork, right: PieceWork): boolean =>
+  sameContent(left.content, right.content) && sameDesign(left.design, right.design);
 
 /** Empty unless the API refused to render a version because of its content. */
 export function renderProblems(error: unknown): CampaignRenderProblem[] {

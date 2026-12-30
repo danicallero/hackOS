@@ -184,7 +184,7 @@ describe("starting a piece from another one (#1420)", () => {
     const { producer, headers, id, piece } = await designer();
     const copyFrom = { campaignId: id, pieceId: piece.id };
     await expectIdempotentReplay(
-      getApp(),
+      await getApp(),
       producer,
       {
         ...{ method: "POST", url: `/api/campaigns/${id}/pieces`, key: "copy-a-piece" },

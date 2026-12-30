@@ -167,10 +167,40 @@ export type CampaignDesign = z.infer<typeof campaignDesignSchema>;
 
 export const emptyDesign = (format: CampaignFormatId = "instagram-post"): CampaignDesign => ({
   format,
-  background: "openSky",
+  background: "sky",
   layers: [],
   placements: {},
 });
+
+const STARTER_LOGO = "logos.horizontal-navy";
+
+/**
+ * What a piece somebody lays out starts with: a flat ground, a headline (`text1`), one big drawing
+ * and the logo, when the edition has it.
+ */
+export function starterDesign(slots: readonly string[]): CampaignDesign {
+  const look = { opacity: 100, lock: "none", hidden: false } as const;
+  const drawing = { ...look, kind: "brand", tone: "sky", outline: false } as const;
+  const logo: DesignLayer = {
+    ...{ ...drawing, id: "brand2", art: STARTER_LOGO },
+    box: { left: 80, top: 1215, width: 360, height: 55 },
+  };
+  return {
+    ...emptyDesign(),
+    layers: [
+      {
+        ...{ ...drawing, id: "brand1", art: `${FLAT}hello` },
+        box: { left: 105, top: 484, width: 870, height: 667 },
+      },
+      {
+        ...{ ...look, kind: "text", id: "text1", font: "heading", weight: 700, size: 150 },
+        ...{ align: "left", verticalAlign: "top", color: "dark" },
+        box: { left: 80, top: 80, width: 920, height: 380 },
+      },
+      ...(slots.includes(STARTER_LOGO) ? [logo] : []),
+    ],
+  };
+}
 
 /** The first number free, so undoing and repeating a step gives the same ids. */
 export function nextLayerId(

@@ -1,5 +1,6 @@
 "use client";
 
+import { CAMPAIGN_DESIGN_TEMPLATE } from "@hackos/shared/campaign-design";
 import { CAMPAIGN_FIELD_MAX_LENGTH } from "@hackos/shared/campaign-render";
 import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import {
@@ -99,11 +100,17 @@ export function PieceTextField({
       ) : !isLong ? (
         <Input {...text} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        // It wraps to be read whole, but a template draws it as one text.
+        // It wraps to be read whole, but only a piece laid out by hand draws the lines apart.
         <Textarea
           {...text}
           rows={2}
-          onChange={(event) => onChange(event.target.value.replace(/\n\s*/g, " "))}
+          onChange={(event) =>
+            onChange(
+              template.id === CAMPAIGN_DESIGN_TEMPLATE
+                ? event.target.value
+                : event.target.value.replace(/\n\s*/g, " "),
+            )
+          }
         />
       )}
       <div id={`${id}-note`} className="grid gap-1 type-meta">

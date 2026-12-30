@@ -123,7 +123,7 @@ describe("asking for renders (H53, #1420)", () => {
   it("makes another file for another version of the piece", async () => {
     const { headers, piece, renderId } = await producerWithRender();
     const saved = await call(headers, "POST", `${piece}/versions`, {
-      ...{ basedOn: 1, templateVersion: 2 },
+      ...{ basedOn: 1, templateVersion: CAMPAIGN_TEMPLATES.notice.version },
       content: { es: notice("Otra aula") },
     });
     expect(saved.statusCode).toBe(201);

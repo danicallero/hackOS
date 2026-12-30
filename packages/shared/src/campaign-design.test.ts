@@ -10,6 +10,7 @@ import {
   designPlacements,
   emptyDesign,
   nextLayerId,
+  starterDesign,
 } from "@hackos/shared/campaign-design";
 import {
   CAMPAIGN_FORMAT_IDS,
@@ -206,5 +207,18 @@ describe("the places of its layers", () => {
   it("never make a text too small to read", () => {
     const own = design([text("text1", box(80, 80, 920, 200), { size: 22 })]);
     expect(designPlacements(own, "link-preview").get("text1")?.size).toBe(20);
+  });
+});
+
+describe("what a piece somebody lays out starts with (H55, #1420)", () => {
+  it("is a flat ground, a headline, one drawing and the logo the edition has", () => {
+    const { layers, ...rest } = starterDesign(["logos.horizontal-navy"]);
+    expect(rest).toEqual({ format: "instagram-post", background: "sky", placements: {} });
+    expect(layers.map(({ id }) => id)).toEqual(["brand1", "text1", "brand2"]);
+    expect(campaignDesignSchema.parse({ ...rest, layers })).toEqual({ ...rest, layers });
+  });
+
+  it("leaves out a logo the edition does not have, which could not be drawn", () => {
+    expect(campaignDesignSlots(starterDesign([]))).toEqual([]);
   });
 });

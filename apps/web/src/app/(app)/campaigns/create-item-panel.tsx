@@ -1,5 +1,6 @@
 "use client";
 
+import { CAMPAIGN_DESIGN_TEMPLATE, starterDesign } from "@hackos/shared/campaign-design";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { CAMPAIGN_NAME_MAX_LENGTH, type Campaign } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -25,7 +26,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { deliveriesApi, storeDelivery } from "@/lib/campaign-deliveries";
 import { outgoingApi, templateItemsKey } from "@/lib/campaign-outgoing";
-import { piecesApi, storePiece } from "@/lib/campaign-pieces";
+import { piecesApi, storePiece, templatePiecesKey } from "@/lib/campaign-pieces";
 import { templateName } from "@/lib/campaign-template-copy";
 import { campaignChoicesKey, campaignName, campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -43,7 +44,11 @@ const FAILURE: Record<CreateKind, MessageKey> = {
   social: "couldNotCreateCampaignPost",
   piece: "couldNotCreateCampaignPiece",
 };
-const TEMPLATES = Object.values(CAMPAIGN_TEMPLATES);
+/** The one that starts with nothing decided goes first. */
+const TEMPLATES = [
+  CAMPAIGN_TEMPLATES.design,
+  ...Object.values(CAMPAIGN_TEMPLATES).filter(({ id }) => id !== CAMPAIGN_DESIGN_TEMPLATE),
+];
 const NEW_CAMPAIGN = "new";
 const BLANK = "blank";
 const PLACE_REMINDER = "place_reminder";
@@ -85,7 +90,13 @@ export function CreateItemPanel({
     (signal) => outgoingApi.inTemplates(deliveryKind, signal),
     { enabled: open && kind !== "piece" },
   );
-  const starts = templates.data?.items ?? [];
+  const templatePieces = useServerResource(
+    templatePiecesKey,
+    (signal) => piecesApi.inTemplates(signal),
+    { enabled: open && kind === "piece" },
+  );
+  const source = kind === "piece" ? templatePieces : templates;
+  const starts = source.data?.items ?? [];
   const campaigns = choices.data?.items ?? [];
   // With no campaign to choose from, the only thing left to say is the name of the first one.
   const target = chosen || (choices.data && campaigns.length === 0 ? NEW_CAMPAIGN : "");
@@ -100,7 +111,7 @@ export function CreateItemPanel({
     name: campaignName(name) === "",
     campaign: !campaign && target === "",
     newName: !campaign && target === NEW_CAMPAIGN && campaignName(newName) === "",
-    template: kind === "piece" && !template,
+    template: kind === "piece" && !original && !template,
   };
 
   /** Its name is the best guess until somebody writes one. */
@@ -124,14 +135,27 @@ export function CreateItemPanel({
     return created.id;
   }
 
+  async function newPiece(): Promise<Parameters<typeof piecesApi.create>[1]> {
+    const own = campaignName(name);
+    if (original) {
+      return { name: own, copyFrom: { campaignId: original.campaign.id, pieceId: original.id } };
+    }
+    const { id: chosenId, version } = template ?? CAMPAIGN_TEMPLATES.design;
+    const isDesign = chosenId === CAMPAIGN_DESIGN_TEMPLATE;
+    return {
+      name: own,
+      template: { id: chosenId, version },
+      // The API asks for a language: the author starts in their own and adds the others.
+      content: { [language]: { fields: isDesign ? { text1: own } : {}, images: {} } },
+      ...(isDesign && {
+        design: starterDesign((await piecesApi.brand()).files.map(({ slot }) => slot)),
+      }),
+    };
+  }
+
   async function createIn(owner: number): Promise<string> {
-    if (kind === "piece" && template) {
-      const piece = await piecesApi.create(owner, {
-        name: campaignName(name),
-        template: { id: template.id, version: template.version },
-        // The API asks for a language: the author starts in their own and adds the others.
-        content: { [language]: { fields: {}, images: {} } },
-      });
+    if (kind === "piece") {
+      const piece = await piecesApi.create(owner, await newPiece());
       storePiece(piece);
       return `/campaigns/${owner}/pieces/${piece.id}`;
     }
@@ -140,7 +164,7 @@ export function CreateItemPanel({
       name: campaignName(name),
       ...(start === PLACE_REMINDER && { startFrom: start }),
       ...(original && {
-        copyFrom: { campaignId: original.campaignId, deliveryId: original.id },
+        copyFrom: { campaignId: original.campaign.id, deliveryId: original.id },
       }),
     });
     storeDelivery(delivery);
@@ -211,11 +235,11 @@ export function CreateItemPanel({
         {failure !== null && (
           <ContextualError message={apiErrorText(failure, t, t(FAILURE[kind]))} />
         )}
-        {templates.error !== null && (
+        {source.error !== null && (
           <ContextualError
-            message={apiErrorText(templates.error, t, t("couldNotLoadCampaignTemplates"))}
-            error={templates.error}
-            onRetry={templates.reload}
+            message={apiErrorText(source.error, t, t("couldNotLoadCampaignTemplates"))}
+            error={source.error}
+            onRetry={source.reload}
           />
         )}
         {choices.error !== null && (
@@ -262,7 +286,7 @@ export function CreateItemPanel({
           />
           {error("name")}
         </div>
-        {kind === "piece" && (
+        {kind === "piece" && !original && (
           <div className="grid gap-2">
             <Label htmlFor={`${id}-template`} required>
               {t("campaignPieceTemplate")}
