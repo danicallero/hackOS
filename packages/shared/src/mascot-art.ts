@@ -305,7 +305,7 @@ const firework = (x: number, y: number, size: number) =>
 /** The grapes eaten at midnight on New Year's Eve in Spain: one in her beak, more in the glass. */
 const NEW_YEAR = `${BODY}
 ${HAPPY_EYES}${BEAK}
-<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-2M62-17l4-2" stroke-width="2.400"/>
+<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>
 ${grape(54.5, 23)}
 ${FEET}
 <g class="turn-cheers">${[
@@ -323,7 +323,7 @@ ${FEET}
   )}<path d="M96 31V46M88 47.500H104" stroke-width="2.600"/>${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}
 ${HELD_WING}</g><g class="turn-grape" opacity="0">${grape(96, -4)}</g>
 <g class="turn-firework">${firework(10, 12, 1)}</g><g class="turn-firework-late">${firework(122, -2, 0.7)}</g>
-<g class="turn-confetti"><path d="M28 34l4 3M-6 44l1 5M22 58l5-2M118 58l4-3M80-14l3 4M124 34l1 5M34-12l-3 4M8 78l4 3M112 82l5 1" stroke-width="3"/><path d="M-4 66q3-4 5 0t5 0M116 70q3-4 5 0t5 0" stroke-width="2.200"/></g>`;
+<g class="turn-confetti"><path d="M28 34l4 3M-6 44l1 5M22 58l5-2M118 58l4-3M80-13l3 4M124 34l1 5M34-12l-3 4M8 78l4 3M112 82l5 1" stroke-width="3"/><path d="M-4 66q3-4 5 0t5 0M116 70q3-4 5 0t5 0" stroke-width="2.200"/></g>`;
 
 /** Hat and dark glasses, for what the others don't see. */
 const INCOGNITO = `<g transform="translate(4 7) scale(.92)" stroke-width="3.050">${BODY}
