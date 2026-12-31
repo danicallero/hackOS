@@ -2,13 +2,14 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { getRequestAuthorizationContext } from "../../lib/capabilities.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
-import { createDeliveryCopy } from "./copies.js";
+import { createDeliveryCopy, createOutgoing } from "./copies.js";
 import {
   approveDelivery,
   cancelDelivery,
   createDelivery,
   getDelivery,
   listDeliveries,
+  planDelivery,
   updateDelivery,
   withdrawApproval,
 } from "./deliveries.js";
@@ -18,9 +19,11 @@ import {
   approveDeliveryBody,
   campaignParams,
   createDeliveryBody,
+  createOutgoingBody,
   deliveryListQuery,
   deliveryParams,
   outgoingListQuery,
+  planDeliveryBody,
   type UpdateDeliveryInput,
   updateDeliveryBody,
 } from "./schemas.js";
@@ -47,10 +50,29 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         querystring: outgoingListQuery,
         summary: "List what goes out in every campaign",
         description:
-          "Emails and posts of all the campaigns of the viewed edition, each with its `campaign`, the `network` of a post and `outAt`, when it goes out or went out. By default only the ones with a time, the earliest first, `from` (included) and `to` (excluded) if given. `dated=false` lists the ones nobody has scheduled yet instead, of active campaigns and last changed first. Canceled ones are left out. One that failed keeps its time until somebody changes it. `kind` keeps email or social. `template=true` lists the ones of the templates instead, which are never among the others. One page (`limit` 1..200, 50 by default, and `offset`) plus `total` (#1420).",
+          "Emails and posts of all the campaigns of the viewed edition, each with its `campaign`, the `network` of a post and `outAt`, when it goes out or went out. By default only the ones with a time or, until they have one, a planned day (`plannedOn`, which counts from midnight on the event's clock), the earliest first, `from` (included) and `to` (excluded) if given. `dated=false` lists the ones with neither instead, of active campaigns and last changed first, and `dated=any` all of them, last changed first, of active campaigns or, with `archived=true`, of archived ones. Canceled ones are left out. One that failed keeps its time until somebody changes it. `kind` keeps email or social. `template=true` lists the ones of the templates instead, which are otherwise never among the others, and `template=any` both. One page (`limit` 1..200, 50 by default, and `offset`) plus `total` (#1420).",
       },
     },
     async (req) => listOutgoing(actorOf(req), req.query),
+  );
+
+  r.post(
+    "/api/campaigns/deliveries",
+    {
+      ...canWrite,
+      schema: {
+        body: createOutgoingBody,
+        summary: "Create an email or a post on its own",
+        description:
+          "Creates a draft of one `kind` with a name, and in the same step the campaign that keeps its files, with that name, so nobody has to choose one. `plannedOn`, `startFrom` and `copyFrom` work as when creating a delivery in a campaign. `isTemplate` makes a template with it, which takes no `plannedOn`. If anything fails, neither is created. A retry with the same `Idempotency-Key` returns the same one. Both are audited (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      const auth = getRequestAuthorizationContext(req);
+      const delivery = await createOutgoing(auth, actorOf(req), req.body);
+      reply.code(201);
+      return delivery;
+    },
   );
 
   r.get(
@@ -77,7 +99,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: createDeliveryBody,
         summary: "Create a delivery",
         description:
-          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. Each file of a social delivery can have an `altText`; an email answers 400 `campaign_delivery_not_social`. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. `startFrom` writes an email in the three languages and chooses who it is for: `place_reminder` asks whoever has a place thanks to an application to give it back if they are not coming, and needs `applications:review` (403 `campaign_audience_application_forbidden`) (H15). `copyFrom` writes it as another delivery of the same kind, of this campaign or of any other in the edition, templates too: its content, its channel, its audience and copies of its uploaded files. Rendered files stay out when it comes from another campaign, and an audience the caller could not choose leaves the email without one. Audited (H53, #1420).",
+          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. Each file of a social delivery can have an `altText`; an email answers 400 `campaign_delivery_not_social`. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. `startFrom` writes an email in the three languages and chooses who it is for: `place_reminder` asks whoever has a place thanks to an application to give it back if they are not coming, and needs `applications:review` (403 `campaign_audience_application_forbidden`) (H15). `plannedOn` is the day it is meant for, as in the plan. `copyFrom` writes it as another delivery of the same kind, of this campaign or of any other in the edition, templates too: its content, its channel, its audience and copies of its uploaded files. Rendered files stay out when it comes from another campaign, and an audience the caller could not choose leaves the email without one. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {
@@ -120,6 +142,21 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
     },
     async (req) =>
       updateDelivery(getRequestAuthorizationContext(req), actorOf(req), req.params, req.body),
+  );
+
+  r.put(
+    "/api/campaigns/:id/deliveries/:deliveryId/plan",
+    {
+      ...canWrite,
+      schema: {
+        params: deliveryParams,
+        body: planDeliveryBody,
+        summary: "Plan the day of a delivery",
+        description:
+          "`plannedOn` is the day it is meant to go out, `YYYY-MM-DD` on the event's clock, or null for none. It is only a plan: nothing is sent because of it, and the revision and the approval stay. Repeating it changes nothing. A canceled delivery answers 409 `campaign_delivery_canceled`, one whose send started 409 `campaign_delivery_sent`, one that is scheduled 409 `campaign_delivery_scheduled` and one of a template 409 `campaign_is_template`. Audited (H53, #1420).",
+      },
+    },
+    async (req) => planDelivery(actorOf(req), req.params, req.body),
   );
 
   r.post(

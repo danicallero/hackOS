@@ -18,7 +18,7 @@ import {
 } from "@/lib/campaign-posts";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
-import { CreateItemPanel } from "../../../create-item-panel";
+import { CreateDesignPanel } from "../../../create-design-panel";
 import { CorrectPost } from "./correct-post";
 import { DeliveryApproval } from "./delivery-approval";
 import { DeliveryEditor, useReopening } from "./delivery-editor";
@@ -151,10 +151,9 @@ export function PostEditor({
       }
     >
       {!readOnly && (
-        <CreateItemPanel
-          kind="piece"
-          campaign={campaign}
-          forPost={{
+        <CreateDesignPanel
+          campaignId={campaign.id}
+          post={{
             id: delivery.id,
             name: delivery.name,
             language: post?.language ?? language,

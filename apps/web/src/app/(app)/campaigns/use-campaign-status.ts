@@ -50,6 +50,22 @@ function useArchiving<T extends { id: number; status: CampaignStatus }>({
   };
 }
 
+/** From a row, which only knows which one it is. */
+export function useCampaignStatusOf(onChanged: () => void) {
+  const { t } = useLocale();
+  const { pendingId, toggle } = useCampaignStatus(onChanged);
+  return {
+    pendingId,
+    toggle: async (id: number, action: "archive" | "restore") => {
+      try {
+        await toggle(await campaignsApi.get(id));
+      } catch (error) {
+        toast.error(apiErrorText(error, t, t("couldNotUpdateCampaign")), t(action));
+      }
+    },
+  };
+}
+
 export function useCampaignStatus(onChanged?: () => void) {
   return useArchiving<Campaign>({
     request: async ({ id }, status) => {

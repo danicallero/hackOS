@@ -31,7 +31,7 @@ Common to all:
   Company pages are the exception: their header also holds the company's data. The `h1`
   top is the same on every page.
 - **Sidebar.** Floating, 240 px, an inset card with the frame radius and the floating
-  shadow. Labels are one or two words (`navTitle`) and never truncated; group labels are
+  shadow. Labels are one or two words, or two joined by "and" (`navTitle`), and never truncated; group labels are
   `type-label`, muted, never uppercase; items are 14/20 and 32 px high. A group header folds
   its group; the group holding the current page stays open, and folded groups are remembered
   per account.

@@ -160,7 +160,7 @@
       },
       "scheduleFailed": {
         "subject": "Your scheduled email \"{{deliveryName}}\" wasn't sent",
-        "body": "{{reason}}\n\nOpen the campaign in hackOS to schedule it again or send it now."
+        "body": "{{reason}}\n\nOpen the email in hackOS to schedule it again or send it now."
       }
     },
     "rsvp": {

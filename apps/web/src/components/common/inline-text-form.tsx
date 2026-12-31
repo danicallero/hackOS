@@ -70,8 +70,8 @@ export function InlineTextForm({
   multiline?: boolean;
   /** A blank value is explained under the field and never reaches `onSave`. */
   required?: boolean;
-  /** `value` is the event's wall clock, as `DateTimeInput` takes it. */
-  date?: boolean;
+  /** `value` is the event's wall clock, as `DateTimeInput` takes it; `day` has no time. */
+  date?: boolean | "day";
   /** Asks a phone for its number keys; the value stays text. */
   numeric?: boolean;
   /** Why a filled value cannot be saved, shown under the field. Null when it can. */
@@ -212,6 +212,7 @@ export function InlineTextForm({
           })
         ) : date ? (
           <DateTimeInput
+            type={date === "day" ? "date" : "datetime-local"}
             {...control}
             onChange={setDraft}
             className="h-8 pr-0.5 pl-[5px] shadow-none has-[input:focus-visible]:ring-1 pointer-coarse:h-control"

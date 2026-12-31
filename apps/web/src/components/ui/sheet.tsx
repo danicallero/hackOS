@@ -88,7 +88,7 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          "fixed z-overlay flex flex-col gap-4 border-border bg-popover shadow-overlay",
+          "fixed z-overlay flex flex-col gap-4 border-border bg-popover shadow-overlay [--list-pager-bg:var(--popover)]",
           side === "right" &&
             "inset-y-0 right-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-l sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           side === "left" &&

@@ -13,6 +13,8 @@ import {
 } from "@/lib/campaign-deliveries";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { sendsApi } from "@/lib/campaign-sends";
+import { nameFrom } from "@/lib/campaigns";
+import { LANGS, useLocale } from "@/lib/i18n";
 import { useDeliveryActions } from "./use-delivery-actions";
 import type { EmailDraft } from "./use-email-draft";
 
@@ -24,18 +26,25 @@ const AUDIENCE_REFUSED: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_AUDIENCE_EDITIONS_FORBIDDEN,
 ];
 
+const firstSubject = ({ email }: EmailDraftContent) =>
+  LANGS.map((language) => email[language]?.subject.trim()).find(Boolean);
+
 export function useEmailActions(
   delivery: CampaignDeliveryDetail,
   draft: EmailDraft,
   onStale: () => void,
 ) {
+  const { t } = useLocale();
   // A retry goes on with the copy that was already created.
   const copy = useRef<CampaignDeliveryDetail | null>(null);
 
   return useDeliveryActions(delivery, draft, onStale, {
     save: async (onto) => {
       const sent = draft.content;
-      const saved = await deliveriesApi.save(delivery, onto.revision, draft.changes(onto));
+      const saved = await deliveriesApi.save(delivery, onto.revision, {
+        ...draft.changes(onto),
+        ...nameFrom(delivery.name === t("campaignUntitledEmail"), firstSubject(sent)),
+      });
       draft.saved(saved, sent);
       return saved;
     },

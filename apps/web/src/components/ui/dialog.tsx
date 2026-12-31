@@ -103,7 +103,7 @@ function DialogContent({
         data-instant={instant || undefined}
         className={cn(
           overlayVariants({ elevation: "modal" }),
-          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border bg-popover p-(--inset-overlay) sm:max-w-lg",
+          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border bg-popover p-(--inset-overlay) [--list-pager-bg:var(--popover)] sm:max-w-lg",
           className
         )}
         {...dismiss.contentProps}

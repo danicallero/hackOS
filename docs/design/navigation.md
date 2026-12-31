@@ -70,7 +70,7 @@ Each part shows only when its API serves the account, and a tab left empty is dr
 | | Judging (`/judging`) | `queue:operate`, `queue:admin`, `judge:panel` or `isSponsorRep` |
 | Event | Schedule (`/schedule`) | Any capability of one of its [views](#object-views) |
 | | Announcements (`/announcements`) | `announcements:manage` |
-| | Campaigns (`/campaigns`) | `campaigns:read` |
+| | Emails and social (`/campaigns`) | `campaigns:read` |
 | | Screens (`/tv/control`) | `tv:control` |
 | Control | Reports (`/reports`) | `users:write` or `projects:edit` |
 | | Audit log (`/audit`) | `audit:read` |
@@ -79,7 +79,7 @@ Each part shows only when its API serves the account, and a tab left empty is dr
 | | Translations (`/translations`) | Any capability that edits multilingual content; each content type checks its own |
 | | Roles (`/permissions`) | `permissions:manage` |
 
-A sidebar label is one or two words in every language; a longer page title gets a `navTitle`. A page without
+A sidebar label is one or two words in every language, not counting an "and" between them; a longer page title gets a `navTitle`. A page without
 an entry of its own is listed in the `activePaths` of the one it belongs to. `nav.test.ts` checks both.
 
 An object's settings live with the object, behind its gear: projects (`/projects/settings`), certificates
@@ -210,7 +210,7 @@ The parent is the list the record belongs to. The ones that are not obvious:
 | --- | --- |
 | `/challenge/:id`, `/companies/:id` | `/event`; the landing for an anonymous visitor to a challenge |
 | `/challenges/:id` | `/challenges` for staff, `/sponsor-logistics?tab=challenges` for representatives |
-| `/campaigns/:id/deliveries/:deliveryId`, `/campaigns/:id/pieces/:pieceId` | `/campaigns/:id` |
+| `/campaigns/:id`, `/campaigns/:id/deliveries/:deliveryId`, `/campaigns/:id/pieces/:pieceId` | `/campaigns`, or its Templates for one of a template |
 | `/enterprises/:id` | `/enterprises`; none on a representative's only company |
 | `/my-project/:id` | `/my-project?view=all` |
 | `/queue/reviews/:entryId` | `/projects` |

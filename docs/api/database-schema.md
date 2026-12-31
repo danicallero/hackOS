@@ -542,7 +542,7 @@ erDiagram
 | `campaign_piece_versions` | The content of a piece in each language at one save. Only its author can change | campaigns |
 | `campaign_assets` | An image or video, `uploaded` or `generated`. The file is in private storage | campaigns |
 | `campaign_renders` | A file asked for from a version, in one language, format and output. It is also the job the render worker leases | campaigns; the render worker |
-| `campaign_deliveries` | What goes out to one destination, `email` or `social`: `draft`, `approved` or `canceled` | campaigns |
+| `campaign_deliveries` | What goes out to one destination, `email` or `social`: `draft`, `approved` or `canceled`, with the day it is planned for | campaigns |
 | `campaign_delivery_items` | A file of a delivery, in order, pinned to the version it came from | campaigns |
 | `campaign_delivery_emails` | The subject and body of an email delivery in one language | campaigns |
 | `campaign_delivery_audiences` | Who an email delivery is for, kept as filters and not as people | campaigns |

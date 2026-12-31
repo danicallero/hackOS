@@ -81,7 +81,13 @@ export const campaignImagesKey = (campaignId: number): ServerStateKey => [
   campaignId,
 ];
 
-export const templatePiecesKey: ServerStateKey = ["campaigns", "template-pieces"];
+export const templatePiecesKey: ServerStateKey = ["campaigns", "pieces", "choices"];
+export const allPiecesKey = (ofTemplates: boolean, offset: number): ServerStateKey => [
+  "campaigns",
+  "pieces",
+  ofTemplates ? "templates" : "own",
+  offset,
+];
 export const campaignBrandKey: ServerStateKey = ["campaigns", "brand"];
 
 export interface RenderChoice {
@@ -123,9 +129,14 @@ export const piecesApi = {
   ) => api.post<CampaignPieceDetail>(piecesPath(campaignId), body),
   /** What the templates have, to start another one from it. */
   inTemplates: (signal?: AbortSignal) =>
-    api.get<CampaignTemplatePiecePage>("/api/campaigns/template-pieces", {
+    api.get<CampaignTemplatePiecePage>("/api/campaigns/pieces", {
       signal,
       query: { limit: 200 },
+    }),
+  all: (ofTemplates: boolean, offset: number, signal?: AbortSignal) =>
+    api.get<CampaignTemplatePiecePage>("/api/campaigns/pieces", {
+      signal,
+      query: { template: ofTemplates, limit: PIECE_PAGE_SIZE, offset },
     }),
   brand: (signal?: AbortSignal) => api.get<CampaignBrandResources>(BRAND, { signal }),
   rename: (campaignId: number, pieceId: number, name: string) =>

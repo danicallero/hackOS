@@ -5,20 +5,27 @@ import type {
   CampaignPieceContent,
   CampaignPieceDetail,
 } from "@hackos/shared/campaigns";
+import { CAMPAIGN_NAME_MAX_LENGTH } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import type { AuthorizationContext } from "../../lib/capabilities.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets, type StoredAsset } from "./assets.js";
-import { auditCreated, findDelivery, insertDelivery, itemsOf } from "./deliveries.js";
+import { auditCreated, createIn, findDelivery, insertDelivery, itemsOf } from "./deliveries.js";
 import { audienceToCopy, saveAudience } from "./delivery-audiences.js";
 import { emailChanges, saveEmail } from "./delivery-emails.js";
 import { insertItems } from "./delivery-items.js";
 import { savePost } from "./delivery-posts.js";
-import { copyFiles, withNewObjects } from "./file-copies.js";
+import { copyFiles, type NewObjects, withNewObjects } from "./file-copies.js";
 import { findPiece, findVersion, getPiece, insertPiece } from "./pieces.js";
-import type { CopyCampaignInput, CreateDeliveryInput, PieceCopyInput } from "./schemas.js";
+import type {
+  CopyCampaignInput,
+  CreateDeliveryInput,
+  CreateOutgoingInput,
+  NewDeliveryInput,
+  PieceCopyInput,
+} from "./schemas.js";
 import { findCampaign, insertCampaign, lockActiveCampaign } from "./service.js";
 
 type FileIds = ReadonlyMap<number, number>;
@@ -65,10 +72,12 @@ async function copyDelivery(
   client: PoolClient,
   source: CampaignDeliveryDetail,
   { auth, actorId, campaignId, ids }: Target,
-  name = source.name,
+  { name = source.name, plannedOn }: { name?: string; plannedOn?: string } = {},
 ): Promise<CampaignDeliveryDetail> {
   const { kind, email, audience, post } = source;
-  const deliveryId = await insertDelivery(client, actorId, { campaignId, kind, name });
+  const deliveryId = await insertDelivery(client, actorId, {
+    ...{ campaignId, kind, name, plannedOn },
+  });
   const items = itemsOf(source).flatMap(({ assetId, ...item }) => {
     const copy = ids.get(assetId);
     return copy === undefined ? [] : [{ ...item, assetId: copy }];
@@ -99,24 +108,49 @@ export async function createDeliveryCopy(
   auth: AuthorizationContext,
   actorId: number,
   campaignId: number,
-  { kind, name }: CreateDeliveryInput,
-  { campaignId: fromId, deliveryId }: NonNullable<CreateDeliveryInput["copyFrom"]>,
+  input: CreateDeliveryInput,
+  copyFrom: NonNullable<CreateDeliveryInput["copyFrom"]>,
 ): Promise<CampaignDeliveryDetail> {
   return withNewObjects(async (client, objects) => {
     await lockActiveCampaign(client, actorId, campaignId);
-    await findCampaign(client, actorId, fromId);
-    const source = await findDelivery(client, { id: fromId, deliveryId }, null);
-    if (source.kind !== kind) {
-      throw new NotFoundError("Delivery not found", {
-        code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND,
-      });
-    }
-    const ids =
-      fromId === campaignId
-        ? new Map(source.items.map(({ asset }) => [asset.id, asset.id]))
-        : await copyFiles(client, objects, { actorId, campaignId }, await filesOf(client, source));
-    return copyDelivery(client, source, { auth, actorId, campaignId, ids }, name);
+    return copyInto(client, objects, { auth, actorId, campaignId }, input, copyFrom);
   });
+}
+
+/** #1420: an email or a post on its own. Its campaign is only where its files are kept. */
+export async function createOutgoing(
+  auth: AuthorizationContext,
+  actorId: number,
+  { isTemplate, copyFrom, ...input }: CreateOutgoingInput,
+): Promise<CampaignDeliveryDetail> {
+  return withNewObjects(async (client, objects) => {
+    const { name } = input;
+    const { id: campaignId } = await insertCampaign(client, actorId, { name, isTemplate });
+    return copyFrom
+      ? copyInto(client, objects, { auth, actorId, campaignId }, input, copyFrom)
+      : createIn(client, auth, actorId, campaignId, input);
+  });
+}
+
+async function copyInto(
+  client: PoolClient,
+  objects: NewObjects,
+  { auth, actorId, campaignId }: Omit<Target, "ids">,
+  { kind, name, plannedOn }: NewDeliveryInput,
+  { campaignId: fromId, deliveryId }: NonNullable<CreateDeliveryInput["copyFrom"]>,
+): Promise<CampaignDeliveryDetail> {
+  await findCampaign(client, actorId, fromId);
+  const source = await findDelivery(client, { id: fromId, deliveryId }, null);
+  if (source.kind !== kind) {
+    throw new NotFoundError("Delivery not found", {
+      code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND,
+    });
+  }
+  const ids =
+    fromId === campaignId
+      ? new Map(source.items.map(({ asset }) => [asset.id, asset.id]))
+      : await copyFiles(client, objects, { actorId, campaignId }, await filesOf(client, source));
+  return copyDelivery(client, source, { auth, actorId, campaignId, ids }, { name, plannedOn });
 }
 
 async function copyPiece(
@@ -179,6 +213,10 @@ const ACTIVE = {
            ORDER BY a.created_at, a.id`,
 } as const;
 
+/** Several from one template are told apart in the lists, where nothing else says they go together. */
+const nameInGroup = (group: string, own: string): string =>
+  own.startsWith(group) ? own : `${group}: ${own}`.slice(0, CAMPAIGN_NAME_MAX_LENGTH);
+
 /**
  * #1420: a new campaign, or a template, with all another one has: files, pieces in their latest
  * version, emails and posts. Everything is a draft, and nothing goes out.
@@ -187,7 +225,7 @@ export async function copyCampaign(
   auth: AuthorizationContext,
   actorId: number,
   fromId: number,
-  { name, isTemplate }: CopyCampaignInput,
+  { name, isTemplate, plannedOn }: CopyCampaignInput,
 ): Promise<Campaign> {
   return withNewObjects(async (client, objects) => {
     // Nobody changes it halfway through the copy.
@@ -200,9 +238,18 @@ export async function copyCampaign(
     for (const pieceId of await idsOf(client, ACTIVE.pieces, fromId)) {
       await copyPiece(client, { campaignId: fromId, pieceId }, { actorId, campaignId, ids });
     }
-    for (const deliveryId of await idsOf(client, ACTIVE.deliveries, fromId)) {
+    const deliveryIds = await idsOf(client, ACTIVE.deliveries, fromId);
+    for (const deliveryId of deliveryIds) {
       const source = await findDelivery(client, { id: fromId, deliveryId }, null);
-      await copyDelivery(client, source, { auth, actorId, campaignId, ids });
+      await copyDelivery(
+        client,
+        source,
+        { auth, actorId, campaignId, ids },
+        {
+          plannedOn,
+          ...(!isTemplate && deliveryIds.length > 1 && { name: nameInGroup(name, source.name) }),
+        },
+      );
     }
     return campaign;
   });
