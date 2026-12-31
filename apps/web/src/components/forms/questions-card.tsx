@@ -10,6 +10,11 @@ import {
   pointerWithin,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  logisticsPreviewFields,
+  storedSections,
+  withLogisticsSection,
+} from "@hackos/shared/application-form";
 import { LOGISTICS_SECTION_KEY, RESERVED_FIELD_KEYS } from "@hackos/shared/applications";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -51,11 +56,6 @@ import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { hasI18nText, serializeApplicationField } from "@/lib/application-field-serialize";
-import {
-  logisticsPreviewFields,
-  storedSections,
-  withLogisticsSection,
-} from "@/lib/application-form";
 import { generatedFieldKey } from "@/lib/application-workflow";
 import {
   type ApplicationForm,

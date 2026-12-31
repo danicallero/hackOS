@@ -1,10 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import en from "@hackos/shared/locales/en/web.json";
-import es from "@hackos/shared/locales/es/web.json";
-import gl from "@hackos/shared/locales/gl/web.json";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { MESSAGES } from "@/lib/messages";
 
 // docs/design/ui-standard.md §4: a confirmation asks a question, so the person reads what will happen
 // before pressing the button. This one is a prompt, not the confirmation of an action.
@@ -67,7 +65,7 @@ describe("confirmation titles", () => {
   it("are questions in every language", () => {
     const keys = new Set(sourceFiles(SRC).flatMap((f) => alertTitleKeys(readFileSync(f, "utf8"))));
     expect(keys.size).toBeGreaterThan(30);
-    const messages: Record<string, Record<string, string>> = { es, gl, en };
+    const messages: Record<string, Record<string, string>> = MESSAGES;
     const statements = [...keys]
       .filter((key) => !PROMPTS.has(key))
       .flatMap((key) =>

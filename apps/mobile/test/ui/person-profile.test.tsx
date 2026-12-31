@@ -76,6 +76,7 @@ jest.mock("expo-sharing", () => ({
   isAvailableAsync: async () => true,
   shareAsync: (...args: unknown[]) => mockShare(...args),
 }));
+jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { capabilities: [] } }) }));
 let mockTint: string | null = null;
 jest.mock("@/lib/image-tint", () => ({
   prefetchImageTint: jest.fn(),

@@ -610,6 +610,16 @@ function RootLayoutNav({
           <Stack.Screen name="others/statistics" options={washPageOptions} />
           <Stack.Screen name="others/stands" options={titledPageOptions(t("standsTitle"))} />
           <Stack.Screen name="others/stand/[id]" options={titledPageOptions("")} />
+          <Stack.Screen
+            name="others/my-applications/index"
+            options={titledPageOptions(t("myApplications"))}
+          />
+          <Stack.Screen name="others/my-applications/[id]" options={titledPageOptions("")} />
+          <Stack.Screen
+            name="others/applications/index"
+            options={titledPageOptions(t("applications"))}
+          />
+          <Stack.Screen name="others/applications/[id]" options={titledPageOptions("")} />
           <Stack.Screen name="others/storage" options={washPageOptions} />
           <Stack.Screen name="others/legal" options={washPageOptions} />
           <Stack.Screen

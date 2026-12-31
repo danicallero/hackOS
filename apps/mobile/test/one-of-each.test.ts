@@ -467,6 +467,9 @@ it("a text or icon button is ActionButton or IconButton (H55)", () => {
     "components/scanner-nfc-surface.tsx": 1,
     "components/schedule-swipe-row.tsx": 1,
     "components/segmented-control.tsx": 1,
+    // One choice of a row of them: a score, a view of a list.
+    "components/application-score.tsx": 1,
+    "components/view-tabs.tsx": 1,
     "components/swipe-action-row.tsx": 1,
     // Parts of a field, and the trigger of a date.
     "components/date-time-field.tsx": 1,

@@ -8,6 +8,7 @@ import { createApplication, createFoodIntolerance, createResponse } from "./fixt
 const getApp = useTestApp();
 
 interface Row {
+  photo_url: string | null;
   id: number;
   name: string | null;
   status: string;
@@ -302,4 +303,29 @@ it("requires a review or decide capability for counts and ids (H8)", async () =>
     });
     expect(res.statusCode, path).toBe(403);
   }
+});
+
+it("links a photo only for who may open it (H13, #934)", async () => {
+  const app = await getApp();
+  const appId = await createApplication();
+  const applicant = await createUser({ name: "Ana" });
+  await pool.query(
+    `UPDATE users SET photo_key = 'profiles/' || id || '/photo/' || repeat('a', 32) || '.jpg',
+            photo_updated_at = now()
+      WHERE id = $1`,
+    [applicant],
+  );
+  const responseId = await createResponse(applicant, appId, { status: "review" });
+  const photosFor = async (capabilities: Parameters<typeof createUserWithCapabilities>[0]) => {
+    const headers = asUser(await createUserWithCapabilities(capabilities));
+    const list = await app.inject({ url: `/api/applications/${appId}/responses`, headers });
+    const detail = await app.inject({ url: `/api/responses/${responseId}`, headers });
+    return [list.json<Body>().responses[0]?.photo_url, detail.json().user.photo_url];
+  };
+  const link = `/api/users/${applicant}/photo?v=aaaaaaaaaaaa`;
+  expect(await photosFor([CAPABILITIES.APPLICATIONS_REVIEW, CAPABILITIES.USERS_READ])).toEqual([
+    link,
+    link,
+  ]);
+  expect(await photosFor([CAPABILITIES.APPLICATIONS_REVIEW])).toEqual([null, null]);
 });

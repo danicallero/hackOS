@@ -1,9 +1,12 @@
 import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, type ScrollViewProps, Text, View, type ViewProps } from "react-native";
+import { type ScrollView, type ScrollViewProps, Text, View, type ViewProps } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
+import { ACTION_HEIGHT } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonProfileHeader } from "@/components/skeleton";
@@ -45,6 +48,7 @@ export function PersonHeroPage({
   viewportRef,
   viewportProps,
   wholeName = false,
+  dock,
   ...scrollProps
 }: {
   userId: number;
@@ -60,6 +64,8 @@ export function PersonHeroPage({
   viewportRef?: Ref<View>;
   viewportProps?: Pick<ViewProps, "accessibilityElementsHidden" | "importantForAccessibility">;
   wholeName?: boolean;
+  /** Actions that stay in reach at the bottom while the page scrolls. */
+  dock?: ReactNode;
 } & Pick<
   ScrollViewProps,
   | "onScroll"
@@ -77,6 +83,7 @@ export function PersonHeroPage({
   const { content: column } = useParticipantLayout("detail");
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const [viewportWidth, setViewportWidth] = useState(measured.viewport);
+  const [dockHeight, setDockHeight] = useState(ACTION_HEIGHT);
   const [headerWidth, setHeaderWidth] = useState(measured.header);
   // H44, H48: the photo's colors, or the assigned mascot's color without one.
   const noPhotoTint = mascotBackgroundRgb(userId);
@@ -122,7 +129,7 @@ export function PersonHeroPage({
           style={{ backgroundColor: colors.background, flex: 1 }}
         />
       </SideBleed>
-      <ScrollView
+      <KeyboardScrollView
         testID="person-operations-scroll"
         alwaysBounceVertical
         ref={scrollRef}
@@ -132,7 +139,9 @@ export function PersonHeroPage({
           alignSelf: embedded ? "stretch" : column.alignSelf,
           gap: space.xxl,
           maxWidth: embedded ? undefined : column.maxWidth,
-          paddingBottom: Math.max(40, tabBarBottomInset + 16),
+          paddingBottom: dock
+            ? dockClearance(dockHeight) + space.lg
+            : Math.max(40, tabBarBottomInset + 16),
           paddingLeft: CONTENT_PADDING + contentSideInsets.left,
           paddingRight: CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
           width: column.width,
@@ -230,7 +239,22 @@ export function PersonHeroPage({
         >
           {children}
         </InkContext.Provider>
-      </ScrollView>
+      </KeyboardScrollView>
+      {dock ? (
+        <FloatingDock
+          height={dockHeight}
+          onHeight={setDockHeight}
+          style={{
+            left: 0,
+            paddingBottom: Math.max(space.lg, tabBarBottomInset),
+            paddingLeft: CONTENT_PADDING + contentSideInsets.left,
+            paddingRight: CONTENT_PADDING + contentSideInsets.right,
+            right: 0,
+          }}
+        >
+          {dock}
+        </FloatingDock>
+      ) : null}
     </View>
   );
 }

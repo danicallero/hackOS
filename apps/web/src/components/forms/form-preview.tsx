@@ -6,6 +6,7 @@ import { MultiSelect } from "@/components/common/multi-select";
 
 // H11
 
+import { LOCALES } from "@hackos/shared/application-form";
 import { useState } from "react";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -20,7 +21,6 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { groupApplicationFields } from "@/lib/application-field-groups";
-import { LOCALES } from "@/lib/application-form";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";

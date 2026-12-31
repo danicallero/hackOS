@@ -1,13 +1,13 @@
+import {
+  type ApplicationWorkspace,
+  applicationStatusNeedsAction,
+  applicationStatusTone,
+} from "@hackos/shared/application-workflow";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import type { Column } from "@/components/common/data-table";
 import { StatusBadge } from "@/components/common/status-badge";
-import {
-  type ApplicationWorkspace,
-  applicationStatusLabel,
-  applicationStatusNeedsAction,
-  applicationStatusTone,
-} from "@/lib/application-workflow";
+import { applicationStatusLabel } from "@/lib/application-workflow";
 import { fmtScore, type ResponseRow } from "@/lib/applications";
 import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";

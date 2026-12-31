@@ -14,6 +14,8 @@
     "./translation": "./src/translation.ts",
     "./misfiled-text": "./src/misfiled-text.ts",
     "./activity-kinds": "./src/activity-kinds.ts",
+    "./application-form": "./src/application-form.ts",
+    "./application-workflow": "./src/application-workflow.ts",
     "./applications": "./src/applications.ts",
     "./brand": "./src/brand.ts",
     "./brand-colors": "./src/brand-colors.ts",

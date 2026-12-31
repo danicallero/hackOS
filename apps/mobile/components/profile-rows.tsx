@@ -28,6 +28,7 @@ export function ProfileRow({
   inset,
   selectable,
   trailing,
+  trailingLabel,
   subtitleColor,
   onPress,
 }: {
@@ -37,6 +38,7 @@ export function ProfileRow({
   inset?: boolean;
   selectable?: boolean;
   trailing?: ReactNode;
+  trailingLabel?: string;
   subtitleColor?: ColorValue;
   onPress?: () => void;
 }) {
@@ -47,6 +49,7 @@ export function ProfileRow({
       inset={inset}
       selectable={selectable}
       trailing={trailing}
+      trailingLabel={trailingLabel}
       title={item.name}
       subtitle={item.subtitle}
       subtitleColor={subtitleColor}
