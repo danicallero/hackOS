@@ -73,6 +73,25 @@ async function loadStepStates(db: Queryable, userId: number, eventKey: string) {
   );
 }
 
+/**
+ * H9, H10: what an invitation form just asked is this edition's answer, so the journey does not ask
+ * for it again. Data from an earlier edition stays undecided and is still read back.
+ */
+export async function recordInviteAnswers(
+  db: Queryable,
+  userId: number,
+  steps: readonly ("profile" | "dietary")[],
+): Promise<void> {
+  await db.query(
+    `INSERT INTO onboarding_step_states (user_id,event_key,step,status,config_revision)
+     SELECT $1,e.event_key,answered.step,'completed',e.onboarding_revision
+       FROM editions e CROSS JOIN unnest($2::text[]) AS answered(step)
+      WHERE e.event_key=current_edition()
+     ON CONFLICT (user_id,event_key,step) DO NOTHING`,
+    [userId, steps],
+  );
+}
+
 export async function readOnboarding(db: Queryable = pool, userId: number) {
   const event = await readEventSettings(db, "viewed");
   const kind = await attendanceKind(db, userId);

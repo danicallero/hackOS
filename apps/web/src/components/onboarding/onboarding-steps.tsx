@@ -41,7 +41,13 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
-import { companyHome, type OnboardingState, readOnboarding, stillOpen } from "@/lib/onboarding";
+import {
+  companyHome,
+  joinsAsSponsor,
+  type OnboardingState,
+  readOnboarding,
+  stillOpen,
+} from "@/lib/onboarding";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -247,12 +253,12 @@ export function ShareCard({
   );
 }
 
-/** H8: the same role the Wallet pass shows, except that a sole representative carries the company. */
+/** H8: the role the Wallet pass shows, with the company in the place of Sponsor. */
 function useShareRoleLabel(): string | null {
   const { me } = useSessionContext();
   const journey = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal));
   const companies = journey.data?.companies ?? [];
-  if (me?.attendanceKind === "sponsor" && companies.length === 1) return companies[0].name;
+  if (joinsAsSponsor(me) && companies.length === 1) return companies[0].name;
   return me?.visibleRoleName ?? null;
 }
 

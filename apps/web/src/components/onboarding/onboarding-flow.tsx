@@ -52,6 +52,7 @@ import {
   forPerson,
   guideParts,
   guidePlace,
+  joinsAsSponsor,
   keepGuidePlace,
   markOnboardingOffered,
   needsReview,
@@ -249,8 +250,10 @@ export function OnboardingFlow() {
     (overview === "entry" && (next?.step !== "completion" || openSteps(data).length > 0)) ||
     step.step === "welcome";
   if (shownOverview) {
-    // Data from the invite form is not progress: only an answer given here makes this a return.
-    const resuming = steps.some((item) => item.decided);
+    // The invitation form answers these two before anybody has been here.
+    const resuming = steps.some(
+      (item) => item.decided && item.step !== "profile" && item.step !== "dietary",
+    );
     const done = steps.filter(answered).length;
     // An edition nobody has named yet carries its key as the name.
     const event = me?.edition?.name === me?.edition?.eventKey ? undefined : me?.edition?.name;
@@ -407,7 +410,7 @@ function joiningLine(
   language: Language,
   t: Translate,
 ): string | undefined {
-  if (me?.attendanceKind === "sponsor" && companies.length > 0) {
+  if (me && joinsAsSponsor(me) && companies.length > 0) {
     const names = joinNames(
       language,
       companies.map((company) => company.name),

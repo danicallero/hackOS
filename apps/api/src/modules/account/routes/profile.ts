@@ -93,6 +93,7 @@ const assignedRoleSchema = z.object({
   position: z.number(),
   isVisible: z.boolean(),
   eventAccess: z.boolean(),
+  seedKey: z.string().nullable(),
 });
 
 const selfPatchSchema = z

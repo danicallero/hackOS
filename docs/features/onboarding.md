@@ -32,6 +32,7 @@ audited.
 - What the person already filled in elsewhere (profile, diet, notifications, sharing,
   mentor, RSVP) reads as completed even without a stored decision, or after deferring or
   declining it. If that data goes away, the step opens again.
+- Accepting an invitation stores the steps its form asked: details with a shirt size, and diet (H9, H10).
 - **Deferred** steps are still owed. Each client decides when to offer them again: mobile
   once each time the app is opened from scratch, and not when a link, widget, shortcut
   or notification opened it; the web at the next sign-in or browser session.

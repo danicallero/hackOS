@@ -9,11 +9,16 @@ import { withReturnPath } from "./return-path";
 import { writeServerState } from "./server-state";
 import type { Me } from "./types";
 
+export interface JourneyStep extends ResolvedOnboardingStep {
+  /** H7: the person can no longer change what the step asks. */
+  locked?: boolean;
+}
+
 /** The server resolves every step; the client never re-derives status. */
 export interface OnboardingState {
   eventKey: string;
   revision: number;
-  steps: ResolvedOnboardingStep[];
+  steps: JourneyStep[];
   welcomeMessage?: Partial<Record<"es" | "gl" | "en", string>> | null;
   /** H73 */
   companies?: { id: number; name: string }[];
@@ -32,7 +37,7 @@ export const readOnboarding = async (signal?: AbortSignal): Promise<OnboardingSt
 export const decideStep = (step: OnboardingStep, action: OnboardingAction) =>
   api.put<OnboardingState | undefined>(`/api/me/onboarding/${step}`, { action });
 
-export function pendingSteps(state: OnboardingState | null): ResolvedOnboardingStep[] {
+export function pendingSteps(state: OnboardingState | null): JourneyStep[] {
   return state?.steps.filter((step) => step.status === "pending") ?? [];
 }
 
@@ -41,9 +46,10 @@ export function hasPendingOnboarding(state: OnboardingState | null): boolean {
   return pendingSteps(state).length > 0 || openSteps(state).length > 0;
 }
 
-/** Details given elsewhere (the invite form): read back once, never opening the journey on their own. */
-export function needsReview(step: ResolvedOnboardingStep): boolean {
+/** Details from another edition or form: read back once if they can still change, never opening the journey. */
+export function needsReview(step: JourneyStep): boolean {
   return (
+    !step.locked &&
     (step.step === "profile" || step.step === "dietary") &&
     step.status === "completed" &&
     step.decided === false
@@ -51,13 +57,10 @@ export function needsReview(step: ResolvedOnboardingStep): boolean {
 }
 
 /** Order: next to answer or read back, then an earlier one, then deferred further on. */
-export function nextStep(
-  state: OnboardingState,
-  from?: OnboardingStep,
-): ResolvedOnboardingStep | null {
+export function nextStep(state: OnboardingState, from?: OnboardingStep): JourneyStep | null {
   const index = state.steps.findIndex((step) => step.step === from);
   const after = state.steps.slice(index + 1);
-  const waits = (step: ResolvedOnboardingStep) =>
+  const waits = (step: JourneyStep) =>
     step.step !== "completion" && (step.status === "pending" || needsReview(step));
   return (
     after.find(waits) ??
@@ -68,10 +71,7 @@ export function nextStep(
   );
 }
 
-export function currentStep(
-  state: OnboardingState,
-  requested: string | null,
-): ResolvedOnboardingStep | null {
+export function currentStep(state: OnboardingState, requested: string | null): JourneyStep | null {
   return (
     state.steps.find((step) => step.step === requested) ??
     nextStep(state) ??
@@ -80,7 +80,7 @@ export function currentStep(
   );
 }
 
-export function questionSteps(state: OnboardingState): ResolvedOnboardingStep[] {
+export function questionSteps(state: OnboardingState): JourneyStep[] {
   return state.steps.filter((step) => step.step !== "welcome" && step.step !== "completion");
 }
 
@@ -138,7 +138,7 @@ export function resetOnboardingOffered(): void {
 }
 
 /** Skipped and declined are choices, so they are not offered again. */
-export function stillOpen(state: OnboardingState): ResolvedOnboardingStep[] {
+export function stillOpen(state: OnboardingState): JourneyStep[] {
   return state.steps.filter(
     (step) =>
       step.step !== "completion" &&
@@ -147,7 +147,7 @@ export function stillOpen(state: OnboardingState): ResolvedOnboardingStep[] {
   );
 }
 
-export function openSteps(state: OnboardingState | null): ResolvedOnboardingStep[] {
+export function openSteps(state: OnboardingState | null): JourneyStep[] {
   return (
     state?.steps.filter(
       (step) =>
@@ -164,7 +164,7 @@ export function markOnboardingOffered(userId: number): void {
   }
 }
 
-/** Data the person can no longer change (H7) is only read back, never owed. */
+/** Data the person can no longer change (H7) is neither owed nor read back. */
 export function forPerson(
   state: OnboardingState,
   me: Pick<Me, "profileLocked" | "dietaryLocked">,
@@ -178,11 +178,12 @@ export function forPerson(
     ...state,
     steps: state.steps
       .filter((step) => step.step !== "welcome" || welcomes)
-      .map((step) =>
-        locked.has(step.step) && (step.status === "pending" || step.status === "deferred")
-          ? { ...step, status: "completed", decided: false, actions: [] }
-          : step,
-      ),
+      .map((step) => {
+        if (!locked.has(step.step)) return step;
+        return step.status === "pending" || step.status === "deferred"
+          ? { ...step, locked: true, status: "completed", decided: false, actions: [] }
+          : { ...step, locked: true };
+      }),
   };
 }
 
@@ -203,6 +204,11 @@ export async function onboardingAfterConfirm(
   } catch {
     return null;
   }
+}
+
+/** H8: Sponsor is their highest visible role; an organizer who also represents a company is not one. */
+export function joinsAsSponsor(me: Pick<Me, "roles"> | null): boolean {
+  return me?.roles.find((role) => role.isVisible)?.seedKey === "sponsor";
 }
 
 /** Unknown attendance counts as participant: applicants are participants-to-be. */

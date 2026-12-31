@@ -419,7 +419,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Still editable while open; only staff can change it once locked. */
+/** Asked only while the person can still change it. */
 function DietaryReviewStep({ onDone }: { onDone: () => void }) {
   const { t, language } = useLocale();
   const { me } = useMeContext();
@@ -444,11 +444,7 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
             label: t("onboardingContinue"),
             onPress: () => void markDeviceStep(me.id, "dietary_review").finally(onDone),
           }}
-          secondary={
-            me.dietaryLocked
-              ? undefined
-              : { label: t("onboardingDietaryChange"), onPress: () => setChanging(true) }
-          }
+          secondary={{ label: t("onboardingDietaryChange"), onPress: () => setChanging(true) }}
         />
       }
     >
@@ -472,11 +468,6 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
           </View>
         ))}
       </Points>
-      {me.dietaryLocked ? (
-        <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
-          {t("onboardingDietaryReviewHelp")}
-        </Text>
-      ) : null}
     </StepPage>
   );
 }

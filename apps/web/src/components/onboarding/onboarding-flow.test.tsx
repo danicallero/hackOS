@@ -38,6 +38,7 @@ vi.mock("@/lib/session", () => ({
       edition: { eventKey: "hacktest", name: "HackTest" },
       visibleRoleName: mocks.role,
       hasEventAccess: true,
+      roles: [],
       ...mocks.locks,
       ...mocks.attendance,
     },
@@ -339,9 +340,10 @@ describe("OnboardingFlow", () => {
   });
 
   it("resumes with what is done, and opens a finished step to edit it without losing the way", async () => {
+    mocks.read.mockResolvedValue(journey({ mentor_profile: step("mentor_profile", "declined") }));
     await mountIntro();
     expect(container.querySelector("h1")?.textContent).toBe("onboardingResumeTitle");
-    expect(container.textContent).toContain('onboardingResumeSub:{"done":1,"total":3}');
+    expect(container.textContent).toContain('onboardingResumeSub:{"done":2,"total":3}');
     await click("edit title:profile");
     expect(container.querySelector("h1")?.textContent).toBe("title:profile");
     expect(address()).toBe("/onboarding?step=profile");
@@ -362,7 +364,10 @@ describe("OnboardingFlow", () => {
   });
 
   it("says who a first visit joins as, naming a representative's companies", async () => {
-    mocks.attendance = { attendanceKind: "sponsor" };
+    mocks.attendance = {
+      attendanceKind: "sponsor",
+      roles: [{ name: "Sponsor", isVisible: true, seedKey: "sponsor" }],
+    };
     mocks.read.mockResolvedValue({
       ...journey({ profile: { ...step("profile", "completed"), decided: false } }),
       companies: [
@@ -442,7 +447,7 @@ describe("OnboardingFlow", () => {
     window.history.replaceState(null, "", "/onboarding?next=/event/7");
     await mountIntro();
     expect(finishLater()).toBeDefined();
-    await click("onboardingContinue");
+    await click("onboardingStart");
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
     expect(finishLater()).toBeUndefined();
 
@@ -458,7 +463,7 @@ describe("OnboardingFlow", () => {
   it("moves focus to the new step's title", async () => {
     await mountIntro();
     expect(document.activeElement).toBe(document.body);
-    await click("onboardingContinue");
+    await click("onboardingStart");
     expect(document.activeElement?.textContent).toBe("title:networking");
   });
 
@@ -474,7 +479,15 @@ describe("OnboardingFlow", () => {
     expect(mocks.replace).toHaveBeenCalledWith("/event");
   });
 
-  it("reads locked data back once instead of asking for it", async () => {
+  it("welcomes somebody whose invitation form already answered steps, and does not ask again (H9)", async () => {
+    await mountIntro();
+    expect(container.querySelector("h1")?.textContent).toContain("onboardingWelcomeTitle");
+    expect(container.textContent).toContain("edit title:profile");
+    await click("onboardingStart");
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+  });
+
+  it("neither asks for locked data nor walks through it, but lets it be opened (H7)", async () => {
     mocks.locks = { profileLocked: true, dietaryLocked: true };
     mocks.read.mockResolvedValue(
       journey({ profile: step("dietary", "pending"), welcome: undefined }),
@@ -483,11 +496,9 @@ describe("OnboardingFlow", () => {
     const row = [...container.querySelectorAll("li")].find((li) =>
       li.textContent?.includes("title:dietary"),
     );
-    expect(row?.querySelector("button")).toBeNull();
+    expect(row?.querySelector("button")?.textContent).toBe("onboardingReview title:dietary");
     await click("onboardingStart");
-    expect(container.querySelector("h1")?.textContent).toBe("title:dietary");
-    await click("dietary-correct");
-    expect(mocks.decide).toHaveBeenCalledWith("dietary", "complete");
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
   it("shows the organizer's message on the welcome and records it on the way in", async () => {

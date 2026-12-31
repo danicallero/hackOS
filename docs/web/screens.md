@@ -97,7 +97,7 @@ Decisions a cleanup could undo by mistake:
 | Tags | Staff only |
 
 - **Pending** holds each challenge with its next step, the talk, the merchandising and, for representatives
-  who may offer help (H61), whether their helper profile is published. A company cannot publish, so its
+  who may offer help (H61), their helper profile while their onboarding still asks for it. A company cannot publish, so its
   finished challenge reads as ready instead (H45). A talk asks for an hour only while there is one to give.
 - A deadline is a calendar day (`sponsor_page_instructions.due_on`, `dueDate` in `/api/sponsor-pages/:page`),
   set in the settings of each portal page (H71). Home shows a representative of one company the pending row

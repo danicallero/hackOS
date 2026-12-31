@@ -87,6 +87,18 @@ describe("journeySteps", () => {
     expect(journeySteps(journey(step("dietary", "pending")), locked, local)).toEqual([]);
   });
 
+  it("reads dietary data back only when it was not answered for this edition and can change", () => {
+    const answered = {
+      ...me,
+      foodIntolerances: [],
+      dietaryConfirmedAt: "2026-01-01",
+    } as unknown as Me;
+    const undecided = journey({ ...step("dietary", "completed"), decided: false });
+    expect(journeySteps(undecided, answered, local)).toEqual(["dietary_review"]);
+    expect(journeySteps(journey(step("dietary", "completed")), answered, local)).toEqual([]);
+    expect(journeySteps(undecided, { ...answered, dietaryLocked: true } as Me, local)).toEqual([]);
+  });
+
   it("is empty until the journey and the person are known", () => {
     expect(journeySteps(null, me, local)).toEqual([]);
     expect(journeySteps(journey(step("dietary", "pending")), null, local)).toEqual([]);
