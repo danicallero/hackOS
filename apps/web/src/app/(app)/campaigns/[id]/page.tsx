@@ -23,7 +23,6 @@ import { RecordLayout } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
-import { UploadButton } from "@/components/common/upload-button";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -31,7 +30,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
-import { CAMPAIGN_ASSET_ACCEPT, expireCampaignAssets } from "@/lib/campaign-assets";
+import { expireCampaignAssets } from "@/lib/campaign-assets";
 import { campaignKey, campaignName, campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -78,7 +77,7 @@ function CampaignLoader({ id }: { id: number }) {
   return <CampaignRecord key={data.id} campaign={data} onStale={refresh} />;
 }
 
-const OLD_VIEWS = { overview: "deliveries" } as const;
+const OLD_VIEWS = { overview: "deliveries", pieces: "media", files: "media" } as const;
 
 function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: () => void }) {
   const { t, language } = useLocale();
@@ -90,11 +89,11 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
   const locked = !canWrite || archived;
   const { tab: view, setTab: setView } = useUrlTab({
     param: "view",
-    values: ["deliveries", "pieces", "files"],
+    values: ["deliveries", "media"],
     defaultValue: "deliveries",
     aliases: OLD_VIEWS,
   });
-  const inFiles = view === "files";
+  const inMedia = view === "media";
   const [filesRevision, setFilesRevision] = useState(0);
   const filesChanged = () => {
     expireCampaignAssets(campaign.id);
@@ -120,7 +119,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
   return (
     <Tabs value={view} onValueChange={setView} className="block">
       <RecordLayout
-        wide={inFiles}
+        wide={inMedia}
         header={
           <PageHeader
             nav={
@@ -130,8 +129,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                 onValueChange={setView}
                 items={[
                   { value: "deliveries", label: t("campaignDeliveries") },
-                  { value: "pieces", label: t("campaignPieces") },
-                  { value: "files", label: t("campaignFiles") },
+                  { value: "media", label: t("campaignFiles") },
                 ]}
               />
             }
@@ -170,17 +168,13 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                     )}
                     {t(archived ? "restore" : "archive")}
                   </Button>
-                  {isTemplate && !locked && !inFiles && (
-                    <CreateMenu campaign={campaign} variant="outline" />
-                  )}
+                  {isTemplate && !locked && <CreateMenu campaign={campaign} variant="outline" />}
                 </>
               )
             }
             primaryAction={
               !locked &&
-              (inFiles ? (
-                <UploadButton accept={CAMPAIGN_ASSET_ACCEPT} onFiles={uploads.start} />
-              ) : isTemplate ? (
+              (isTemplate ? (
                 <Button onClick={() => setCopying(true)}>{t("campaignUseTemplate")}</Button>
               ) : (
                 <CreateMenu campaign={campaign} />
@@ -189,7 +183,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
           />
         }
         aside={
-          !inFiles && (
+          !inMedia && (
             <PropertyList title={t("campaignDetails")}>
               <TextProperty
                 label={t("name")}
@@ -222,16 +216,14 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
         <TabsContent value="deliveries">
           <DeliveriesSection campaign={campaign} />
         </TabsContent>
-        <TabsContent value="pieces">
+        <TabsContent value="media" className="space-y-(--page-section-gap)">
           <PiecesSection campaign={campaign} />
-        </TabsContent>
-        <TabsContent value="files">
           <CampaignFiles
             campaignId={campaign.id}
             locked={locked}
             revision={filesRevision}
             onChanged={filesChanged}
-            uploads={uploads.transfers}
+            uploads={uploads}
             downloads={downloads}
           />
         </TabsContent>

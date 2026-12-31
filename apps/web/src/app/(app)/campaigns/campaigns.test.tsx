@@ -1,9 +1,4 @@
-import {
-  CAMPAIGN_OBJECTIVE_MAX_LENGTH,
-  type Campaign,
-  type CampaignOutgoing,
-  type CampaignSummary,
-} from "@hackos/shared/campaigns";
+import type { Campaign, CampaignOutgoing, CampaignSummary } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { getAllByRole, getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
@@ -206,30 +201,13 @@ describe("creating a campaign (#1420)", () => {
     post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
     await type(field("name"), " Sponsors{Enter}{Enter}");
     await act(async () => finish(campaign({ id: 9 })));
-    expect(post.mock.calls).toEqual([
-      ["/api/campaigns", { name: "Sponsors", objective: null, isTemplate: false }],
-    ]);
+    expect(post.mock.calls).toEqual([["/api/campaigns", { name: "Sponsors", objective: null }]]);
     expect(view.push).toHaveBeenCalledWith("/campaigns/9");
-  });
-
-  it("keeps an objective over the limit whole and does not send it", async () => {
-    await type(field("name"), "Sponsors");
-    const objective = field("campaignObjective") as HTMLTextAreaElement;
-    const text = "a".repeat(CAMPAIGN_OBJECTIVE_MAX_LENGTH + 1);
-    await act(async () => {
-      objective.focus();
-      await user.paste(text);
-    });
-    await click(document.body, "button", "create");
-    expect(objective.value).toBe(text);
-    expect(objective.getAttribute("aria-invalid")).toBe("true");
-    expect(post).not.toHaveBeenCalled();
   });
 
   it("keeps the text when it fails, and when the panel is closed", async () => {
     post.mockRejectedValue(refusal(409, "edition_closed"));
     await type(field("name"), "Sponsors");
-    await type(field("campaignObjective"), "Ten talks");
     await click(document.body, "button", "create");
     expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
     await click(document.body, "button", "cancel");
@@ -308,21 +286,40 @@ describe("campaign calendar (#1420)", () => {
     await click(dom.container, "button", "create");
     await click(document.body, "menuitem", "campaignDeliveryEmail");
     await type(field("name"), "Welcome");
-    await type(field("campaignNameOf"), "Sponsors");
-    post.mockResolvedValueOnce(campaign({ id: 9, name: "Sponsors" }));
+    post.mockResolvedValueOnce(campaign({ id: 9, name: "Welcome" }));
     post.mockRejectedValueOnce(refusal(409, "edition_closed"));
-    get.mockResolvedValue(page(summary({ id: 9, name: "Sponsors" })));
+    get.mockResolvedValue(page(summary({ id: 9, name: "Welcome" })));
     await click(document.body, "button", "create");
     expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
     post.mockResolvedValueOnce({ id: 4, campaignId: 9 });
     await click(document.body, "button", "create");
     const email = { kind: "email", name: "Welcome" };
     expect(post.mock.calls).toEqual([
-      ["/api/campaigns", { name: "Sponsors", objective: null }],
+      ["/api/campaigns", { name: "Welcome", objective: null }],
       ["/api/campaigns/9/deliveries", email],
       ["/api/campaigns/9/deliveries", email],
     ]);
     expect(view.push).toHaveBeenCalledWith("/campaigns/9/deliveries/4");
+  });
+});
+
+describe("creating from the calendar (#1420)", () => {
+  it("puts it in a campaign there is when somebody chooses one", async () => {
+    get.mockImplementation((async (path: string) =>
+      path === "/api/campaigns"
+        ? page(summary({ id: 9, name: "Sponsors" }))
+        : { items: [] }) as typeof api.get);
+    await render(<CampaignsPage />);
+    await click(dom.container, "button", "create");
+    await click(document.body, "menuitem", "campaignDeliverySocial");
+    await type(field("name"), "Teaser");
+    await click(document.body, "combobox", "campaignLabel");
+    await click(document.body, "option", "Sponsors");
+    post.mockResolvedValueOnce({ id: 4, campaignId: 9 });
+    await click(document.body, "button", "create");
+    expect(post.mock.calls).toEqual([
+      ["/api/campaigns/9/deliveries", { kind: "social", name: "Teaser" }],
+    ]);
   });
 });
 
@@ -370,7 +367,6 @@ describe("campaign templates (#1420)", () => {
     await click(document.body, "menuitem", "campaignLabel");
     await click(document.body, "combobox", "campaignStartFrom");
     await click(document.body, "option", "campaignStarter_new_year");
-    expect(queryByText(document.body, "campaignObjective")).toBeNull();
     await type(field("name"), "campaignStarter_new_year");
     await usesReadyMade();
   });
@@ -392,7 +388,6 @@ describe("campaign templates (#1420)", () => {
     await click(document.body, "menuitem", "campaignLabel");
     await click(document.body, "combobox", "campaignStartFrom");
     await click(document.body, "option", "Happy New Year");
-    expect(queryByText(document.body, "campaignObjective")).toBeNull();
     await type(field("name"), "Happy 2027");
     post.mockResolvedValue(campaign({ id: 9 }));
     await click(document.body, "button", "create");

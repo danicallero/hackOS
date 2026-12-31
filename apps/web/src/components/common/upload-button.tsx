@@ -32,7 +32,7 @@ export function UploadButton({
           event.target.value = "";
         }}
       />
-      <Button variant={variant} onClick={() => input.current?.click()}>
+      <Button type="button" variant={variant} onClick={() => input.current?.click()}>
         <UploadSimpleIcon aria-hidden="true" />
         {t("uploadFiles")}
       </Button>

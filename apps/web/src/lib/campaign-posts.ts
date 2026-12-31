@@ -4,6 +4,7 @@ import {
   CAMPAIGN_POST_TEXT_MAX_LENGTH,
   campaignPostProblems,
 } from "@hackos/shared/campaign-networks";
+import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
 import {
   CAMPAIGN_MAX_MENTIONS,
   CAMPAIGN_PLACEMENTS,
@@ -107,6 +108,24 @@ export const placementsOf = (network: CampaignNetwork): CampaignPlacement[] =>
 
 export const placementRule = ({ channel, placement }: CampaignPost) =>
   CAMPAIGN_NETWORK_RULES[channel.network][placement];
+
+const FEED_FORMAT: Record<CampaignNetwork, CampaignFormatId> = {
+  instagram: "instagram-post",
+  linkedin: "link-preview",
+  x: "x-landscape",
+  discord: "x-landscape",
+};
+
+/** The file a design has to become for this post. */
+export function postFileShape(post: CampaignPost | null | undefined): {
+  format: CampaignFormatId;
+  output: CampaignRenderOutput;
+} {
+  if (!post) return { format: "square", output: "png" };
+  const { placement, channel } = post;
+  if (placement === "feed") return { format: FEED_FORMAT[channel.network], output: "png" };
+  return { format: "story", output: placement === "reel" ? "mp4" : "png" };
+}
 
 type Reason = CampaignDeliveryProblem["reason"];
 
