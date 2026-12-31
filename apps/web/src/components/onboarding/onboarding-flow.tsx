@@ -407,23 +407,15 @@ function joiningLine(
   language: Language,
   t: Translate,
 ): string | undefined {
-  const kind = me?.attendanceKind ?? null;
-  if (kind === "sponsor" && companies.length > 0) {
+  if (me?.attendanceKind === "sponsor" && companies.length > 0) {
     const names = joinNames(
       language,
       companies.map((company) => company.name),
     );
     return t("onboardingJoiningAsRep", { companies: names });
   }
-  return kind ? t(JOINING_AS[kind]) : undefined;
+  return me?.visibleRoleName ? t("onboardingJoiningAs", { role: me.visibleRoleName }) : undefined;
 }
-
-const JOINING_AS: Record<NonNullable<Me["attendanceKind"]>, MessageKey> = {
-  participant: "onboardingJoiningAsParticipant",
-  mentor: "onboardingJoiningAsMentor",
-  sponsor: "onboardingJoiningAsSponsor",
-  staff: "onboardingJoiningAsStaff",
-};
 
 function welcomeText(state: OnboardingState, language: Language): string {
   const message = state.welcomeMessage;

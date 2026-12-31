@@ -377,6 +377,16 @@ describe("OnboardingFlow", () => {
     mocks.attendance = {};
   });
 
+  it("says the highest visible role a first visit joins with, not the attendance kind (H8)", async () => {
+    mocks.attendance = { attendanceKind: "participant", visibleRoleName: "Mentor" };
+    mocks.read.mockResolvedValue(
+      journey({ profile: { ...step("profile", "completed"), decided: false } }),
+    );
+    await mountIntro();
+    expect(container.textContent).toContain('onboardingJoiningAs:{"role":"Mentor"}');
+    mocks.attendance = {};
+  });
+
   it("lets the person leave the intro for the app", async () => {
     await mountIntro();
     await click("onboardingFinishLater");
