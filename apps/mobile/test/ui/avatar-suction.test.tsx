@@ -72,6 +72,11 @@ describe("what the photo of a page hides in (H7, H22, H55, #935)", () => {
     expect(await islandAt({ x: 400, y: 0 }, 200)).toMatchObject({ left: 125, top: -30 });
   });
 
+  it("is nothing with Reduce Motion", async () => {
+    mockReduceMotion = true;
+    expect(await islandAt({ x: 0, y: 0 }, 375)).toBeNull();
+  });
+
   it("is nothing in a sheet or in a window on a Mac, which have no black frame", async () => {
     expect(await islandAt({ x: 0, y: 32 }, 375)).toBeNull();
     mockOnMac = true;

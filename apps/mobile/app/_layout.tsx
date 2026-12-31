@@ -483,7 +483,13 @@ function RootLayoutNav({
   // Help desk pickers are the activity creator's glass sheet: the wash shows the page through.
   const helpGlassSheetOptions = glassSheetOptions(noSidePadding);
   // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
-  const profileOptions = { ...transparentDetailHeaderOptions, contentStyle: noSidePadding };
+  const profileOptions = {
+    ...transparentDetailHeaderOptions,
+    contentStyle: noSidePadding,
+    // The page's own `ScrollEdge` turns the edge on. The screen's default blurs the black of a photo
+    // on its way into the camera, as a shadow around it (H55).
+    scrollEdgeEffects: { top: "hidden" },
+  } as const;
   // Every whole-screen form (`FormCard`): a card that animates and drags itself over the page below.
   const formCardOptions = {
     animation: "none",

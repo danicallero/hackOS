@@ -1,24 +1,15 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
-import Animated, {
+import {
   runOnJS,
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
-  useReducedMotion,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  SuctionNeck,
-  SuctionVeil,
-  softCopySource,
-  suctionBlur,
-  useAvatarIsland,
-} from "@/components/avatar-suction";
+import { SuctionAvatar, useAvatarIsland } from "@/components/avatar-suction";
 import { PersonAvatar } from "@/components/person-avatar";
-import { apiImageSource } from "@/lib/directory";
-import { mascotAvatar } from "@/lib/mascot-avatar";
 import { type ProfileRect, profileSuctionDistance, profileSuctionPose } from "@/lib/profile-page";
 import { radius } from "@/theme";
 
@@ -49,18 +40,15 @@ export function PersonHeroAvatar({
   scroll: SharedValue<number>;
   /** The page's content starts at offset 0, so a short way to the island is known. */
   startsAtTop: boolean;
-  /** A sheet's own window hides that it starts under the display's edge, so its page tells. */
   inSheet: boolean;
   /** Changes when something above moves the avatar, whose own layout then stays the same. */
   placement: string;
   onDrained: (drained: boolean) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
   const holder = useRef<View>(null);
   const [rest, setRest] = useState<ProfileRect | null>(null);
   const [origin, setOrigin] = useState(WINDOW_ORIGIN);
-  const [sourceWidth, setSourceWidth] = useState(0);
   const measure = useCallback(() => {
     if (!page.current) return;
     holder.current?.measureLayout(page.current, (left, top, width, height) =>
@@ -77,15 +65,8 @@ export function PersonHeroAvatar({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new placement is a new measure.
   useEffect(measure, [measure, placement]);
   const centreX = rest ? rest.left + rest.width / 2 : 0;
-  const island = useAvatarIsland({ origin, centreX, safeTop: insets.top });
-  const picture = useMemo(
-    () => ({
-      source: uri ? softCopySource(apiImageSource(uri)) : mascotAvatar(userId, name),
-      blur: suctionBlur(sourceWidth, size),
-    }),
-    [uri, userId, name, sourceWidth, size],
-  );
-  const active = rest !== null && island !== null && !inSheet && !reduceMotion;
+  const island = useAvatarIsland({ origin, centreX, safeTop: insets.top, inSheet });
+  const active = rest !== null && island !== null;
   const frame = island ?? NOWHERE;
   const own = rest ?? NOWHERE;
   const reach = Math.max(
@@ -138,32 +119,28 @@ export function PersonHeroAvatar({
   );
   return (
     <View ref={holder} collapsable={false} onLayout={measure} style={{ height: size, width: size }}>
-      {active ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[{ left: -own.left, position: "absolute", top: -own.top }, pageSpace]}
-        >
-          <SuctionNeck pose={pose} island={frame} picture={picture} />
-        </Animated.View>
-      ) : null}
-      <Animated.View
-        style={[
-          { borderRadius: radius.full, height: size, overflow: "hidden", width: size },
-          placed,
-        ]}
-      >
-        <PersonAvatar
-          testID="person-avatar"
-          userId={userId}
-          name={name}
-          uri={uri}
-          size={size}
-          onPhotoWidth={setSourceWidth}
-        />
-        {active ? (
-          <SuctionVeil pose={pose} island={frame} top={top} scale={scale} picture={picture} />
-        ) : null}
-      </Animated.View>
+      <SuctionAvatar
+        uri={uri}
+        userId={userId}
+        name={name}
+        size={size}
+        island={active ? island : null}
+        pose={pose}
+        top={top}
+        scale={scale}
+        space={[{ left: -own.left, top: -own.top }, pageSpace]}
+        frame={[{ borderRadius: radius.full, height: size, width: size }, placed]}
+        renderPhoto={(onPhotoWidth) => (
+          <PersonAvatar
+            testID="person-avatar"
+            userId={userId}
+            name={name}
+            uri={uri}
+            size={size}
+            onPhotoWidth={onPhotoWidth}
+          />
+        )}
+      />
     </View>
   );
 }

@@ -251,7 +251,7 @@ it("no new colour hides from the check (H55)", () => {
     "components/person-avatar.tsx": 1,
     "components/photo-carousel.tsx": 1,
     "components/presence-management.tsx": 1,
-    "components/profile-page.tsx": 3,
+    "components/profile-page.tsx": 2,
     "components/project-cover.tsx": 1,
     "components/project-ui.tsx": 4,
     "components/queue-place.tsx": 3,

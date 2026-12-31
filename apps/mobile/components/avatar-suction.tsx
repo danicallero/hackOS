@@ -1,14 +1,19 @@
 import MaskedView from "@react-native-masked-view/masked-view";
 import * as Device from "expo-device";
 import { Image, type ImageProps } from "expo-image";
-import { useMemo } from "react";
-import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { type ReactNode, useMemo, useState } from "react";
+import { Platform, StyleSheet, useWindowDimensions, View, type ViewProps } from "react-native";
+import { GestureDetector, type GestureType } from "react-native-gesture-handler";
 import Animated, {
+  type AnimatedProps,
   type SharedValue,
   useAnimatedProps,
   useAnimatedStyle,
+  useReducedMotion,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
+import { apiImageSource } from "@/lib/directory";
+import { mascotAvatar } from "@/lib/mascot-avatar";
 import {
   PROFILE_SUCTION_SOFT_BLUR,
   PROFILE_SUCTION_SOFT_DIM,
@@ -81,21 +86,26 @@ function useCameraTarget(safeTop: number) {
 /**
  * H7, H22, H55, #935: what the photo of a page drains into, in the page's coordinates: the camera
  * above it, or the display's top edge when there is none there (an iPad, a foldable, a pane beside
- * the camera). Null where there is no black frame to hide in: a sheet, or a window on a Mac.
+ * the camera). Null where there is no black frame to hide in (a sheet, a window on a Mac) and with
+ * Reduce Motion.
  */
 export function useAvatarIsland({
   origin,
   centreX,
   safeTop,
+  inSheet = false,
 }: {
   /** Where the page starts in the window. */
   origin: { x: number; y: number };
   centreX: number;
   safeTop: number;
+  /** A sheet's own window hides that it starts under the display's edge, so its page tells. */
+  inSheet?: boolean;
 }): ProfileRect | null {
+  const reduceMotion = useReducedMotion();
   const { target, lateral } = useCameraTarget(safeTop);
   return useMemo(() => {
-    if (isIPadAppOnMac()) return null;
+    if (reduceMotion || inSheet || isIPadAppOnMac()) return null;
     const left = target.left - origin.x;
     const above = Math.abs(left + target.width / 2 - centreX) <= 40;
     if (target.hasCutout && !lateral && above)
@@ -107,20 +117,20 @@ export function useAvatarIsland({
       top: -TOP_EDGE_SLIT.height,
       ...TOP_EDGE_SLIT,
     };
-  }, [target, lateral, origin, centreX]);
+  }, [target, lateral, origin, centreX, inSheet, reduceMotion]);
 }
 
 type SuctionPose = SharedValue<ProfileSuctionPose | null>;
 type Circle = { centreX: number; centreY: number; radius: number };
 
-export interface SuctionPicture {
+interface SuctionPicture {
   source: ImageProps["source"];
   /** The soft copy's blur, in the source's pixels. */
   blur: number;
 }
 
 /** The soft copy is blurred by 12 pt of the avatar at rest, whatever the size of its file. */
-export function suctionBlur(sourceWidth: number, avatarWidth: number): number {
+function suctionBlur(sourceWidth: number, avatarWidth: number): number {
   return PROFILE_SUCTION_SOFT_BLUR * Math.max(1, sourceWidth / Math.max(1, avatarWidth));
 }
 
@@ -128,17 +138,18 @@ export function suctionBlur(sourceWidth: number, avatarWidth: number): number {
  * A blurred copy stored under the photo's cache key was served as the photo, on disk across
  * launches: it has a key of its own.
  */
-export function softCopySource<T extends { cacheKey?: string; uri?: string }>(source: T): T {
+function softCopySource<T extends { cacheKey?: string; uri?: string }>(source: T): T {
   return { ...source, cacheKey: `${source.cacheKey ?? source.uri}:soft` };
 }
 
 /** The neck that joins the avatar to the island, in the page's coordinates. Goes under the avatar. */
-export function SuctionNeck({
+function SuctionNeck({
   pose,
   circle,
   visibility,
   island,
   picture,
+  space,
 }: {
   pose: SuctionPose;
   /** The avatar's circle now, when it is not the pose's own. */
@@ -146,6 +157,7 @@ export function SuctionNeck({
   visibility?: SharedValue<number>;
   island: ProfileRect;
   picture: SuctionPicture;
+  space?: AnimatedProps<ViewProps>["style"];
 }) {
   const window = useWindowDimensions();
   const size = { height: window.height, width: window.width };
@@ -185,7 +197,7 @@ export function SuctionNeck({
   return (
     <Animated.View
       pointerEvents="none"
-      style={[{ ...size, left: 0, position: "absolute", top: 0 }, shown]}
+      style={[{ ...size, left: 0, position: "absolute", top: 0 }, space, shown]}
     >
       {Platform.OS === "android" ? (
         // Android's mask view does not redraw an animated mask: the neck is the shape itself.
@@ -224,7 +236,7 @@ export function SuctionNeck({
 }
 
 /** What darkens and blurs the photo on its way in. Goes over it, inside its clipped circle. */
-export function SuctionVeil({
+function SuctionVeil({
   pose,
   visibility,
   island,
@@ -297,6 +309,98 @@ export function SuctionVeil({
           shade,
         ]}
       />
+    </>
+  );
+}
+
+/**
+ * H7, H22, H55, #935: the round photo of every page that has one, and all it is drawn with on its way
+ * into `useAvatarIsland`. The page only says where the photo is (`pose`, `frame`).
+ */
+export function SuctionAvatar({
+  uri,
+  userId,
+  name,
+  size,
+  island,
+  pose,
+  circle,
+  visibility,
+  top,
+  scale,
+  space,
+  frame,
+  gesture,
+  renderPhoto,
+  children,
+  ...photoProps
+}: {
+  uri: string | null | undefined;
+  userId?: string | number;
+  name: string;
+  /** The avatar's width at rest. */
+  size: number;
+  /** Null draws the photo alone. */
+  island: ProfileRect | null;
+  pose: SuctionPose;
+  circle?: SharedValue<Circle | null>;
+  visibility?: SharedValue<number>;
+  top: SharedValue<number>;
+  scale?: SharedValue<number>;
+  /** Places the page's coordinates, where the photo is not already drawn in them. */
+  space?: AnimatedProps<ViewProps>["style"];
+  /** The photo's own box now. */
+  frame: AnimatedProps<ViewProps>["style"];
+  gesture?: GestureType;
+  renderPhoto: (onPhotoWidth: (width: number) => void) => ReactNode;
+  /** Over the photo, inside its box. */
+  children?: ReactNode;
+} & Pick<
+  AnimatedProps<ViewProps>,
+  "testID" | "accessible" | "accessibilityRole" | "accessibilityLabel" | "onAccessibilityEscape"
+>) {
+  const [loaded, setLoaded] = useState<{ uri: string; width: number } | null>(null);
+  // Until the photo loads, and if it never does, what shows is the mascot.
+  const width = uri && loaded?.uri === uri ? loaded.width : null;
+  const picture = useMemo(
+    () => ({
+      source:
+        uri && width !== null ? softCopySource(apiImageSource(uri)) : mascotAvatar(userId, name),
+      blur: suctionBlur(width ?? 0, size),
+    }),
+    [uri, width, userId, name, size],
+  );
+  const photo = (
+    <Animated.View {...photoProps} style={[{ overflow: "hidden" }, frame]}>
+      {renderPhoto((next) => {
+        if (uri) setLoaded({ uri, width: next });
+      })}
+      {island ? (
+        <SuctionVeil
+          pose={pose}
+          visibility={visibility}
+          island={island}
+          top={top}
+          scale={scale}
+          picture={picture}
+        />
+      ) : null}
+      {children}
+    </Animated.View>
+  );
+  return (
+    <>
+      {island ? (
+        <SuctionNeck
+          pose={pose}
+          circle={circle}
+          visibility={visibility}
+          island={island}
+          picture={picture}
+          space={space}
+        />
+      ) : null}
+      {gesture ? <GestureDetector gesture={gesture}>{photo}</GestureDetector> : photo}
     </>
   );
 }
