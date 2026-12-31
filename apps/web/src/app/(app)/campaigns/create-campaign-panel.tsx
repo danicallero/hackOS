@@ -3,7 +3,9 @@
 import {
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_STARTERS,
   type Campaign,
+  type CampaignStarter,
 } from "@hackos/shared/campaigns";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -40,8 +42,10 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { campaignName, campaignsApi, storeCampaign, templateChoicesKey } from "@/lib/campaigns";
 import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { STARTER_NAME, useStarters } from "./use-starters";
 
 const BLANK = "blank";
+const starterValue = (starter: CampaignStarter) => `starter:${starter}`;
 
 const titleOf = (isTemplate: boolean, copies: boolean): MessageKey => {
   if (copies) return isTemplate ? "campaignSaveAsTemplate" : "campaignUseTemplate";
@@ -59,12 +63,15 @@ type CreateValues = z.infer<ReturnType<typeof createSchema>>;
 /** Closing the dialog keeps what was typed; only a created campaign clears it. */
 export function CreateCampaignPanel({
   from,
+  starter,
   isTemplate = false,
   open,
   onOpenChange,
 }: {
   /** What to copy. Without it, a campaign can still start from a template. */
   from?: Campaign;
+  /** The ready-made template of hackOS to use. */
+  starter?: CampaignStarter;
   isTemplate?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -75,21 +82,25 @@ export function CreateCampaignPanel({
   const router = useRouter();
   const mounted = useMounted();
   const [templateId, setTemplateId] = useState(BLANK);
+  const asksForStart = !from && !starter && !isTemplate;
   const templates = useServerResource(
     templateChoicesKey,
     (signal) => campaignsApi.templateChoices(signal),
-    { enabled: open && !from && !isTemplate },
+    { enabled: open && asksForStart },
   );
+  const { left: starters } = useStarters(open && asksForStart);
   const choices = templates.data?.items ?? [];
+  const readyMade =
+    starter ?? CAMPAIGN_STARTERS.find((candidate) => starterValue(candidate) === templateId);
   const original = from ?? choices.find(({ id }) => String(id) === templateId);
-  const title = t(titleOf(isTemplate, from !== undefined));
+  const title = t(titleOf(isTemplate, from !== undefined || starter !== undefined));
   const [failure, setFailure] = useState<unknown>(null);
   // Two Enter presses can both arrive before the button renders as disabled.
   const creating = useRef(false);
   const schema = useMemo(() => createSchema(t), [t]);
   const form = useAppForm<CreateValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: from?.name ?? "", objective: "" },
+    defaultValues: { name: starter ? t(STARTER_NAME[starter]) : (from?.name ?? ""), objective: "" },
   });
   const { isDirty, isSubmitting } = form.formState;
   useUnsavedChangesGuard((isDirty || templateId !== BLANK) && !isSubmitting);
@@ -100,8 +111,10 @@ export function CreateCampaignPanel({
     setFailure(null);
     try {
       const name = campaignName(values.name);
-      const campaign = original
-        ? await campaignsApi.copy(original.id, { name, isTemplate })
+      // Adding it again gives the same one, so trying again after a failure is safe.
+      const source = readyMade ? await campaignsApi.addStarter(readyMade) : original;
+      const campaign = source
+        ? await campaignsApi.copy(source.id, { name, isTemplate })
         : await campaignsApi.create({
             name,
             objective: values.objective.trim() || null,
@@ -154,7 +167,7 @@ export function CreateCampaignPanel({
           {failure !== null && (
             <ContextualError message={apiErrorText(failure, t, t("couldNotCreateCampaign"))} />
           )}
-          {choices.length > 0 && !from && !isTemplate && (
+          {choices.length + starters.length > 0 && asksForStart && (
             <div className="grid gap-2">
               <Label htmlFor={`${formId}-template`}>{t("campaignStartFrom")}</Label>
               <Select value={templateId} onValueChange={setTemplateId} disabled={isSubmitting}>
@@ -166,6 +179,11 @@ export function CreateCampaignPanel({
                   {choices.map(({ id, name }) => (
                     <SelectItem key={id} value={String(id)}>
                       {name}
+                    </SelectItem>
+                  ))}
+                  {starters.map((candidate) => (
+                    <SelectItem key={candidate} value={starterValue(candidate)}>
+                      {t(STARTER_NAME[candidate])}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -190,7 +208,7 @@ export function CreateCampaignPanel({
               </FormItem>
             )}
           />
-          {!original && (
+          {!original && !readyMade && (
             <FormField
               control={form.control}
               name="objective"

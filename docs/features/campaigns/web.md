@@ -12,7 +12,8 @@ Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has four 
   `GET /api/campaigns/deliveries`, page after page, so a day never hides anything.
 - **Active campaigns** (`?view=active`), 50 a page, newest first, with what each one has and when it
   goes out next.
-- **Templates** (`?view=templates`), and below them the ready-made ones the edition has not added yet.
+- **Templates** (`?view=templates`), and below them the ready-made ones the edition has not used
+  yet. **Use template** makes the campaign at once; the template then stays in the edition, to change it.
 - **Archived** (`?view=archived`): campaigns and templates together.
 
 `/campaigns/:id` is the campaign's page: Emails and posts, Pieces (`?view=pieces`) and Files
@@ -21,7 +22,7 @@ in the side panel.
 
 **Create** (`create-menu.tsx`) is the only way to make anything, with the same menu and the same dialog
 in the section and in a campaign. Outside a campaign the dialog also asks for one, or for the name of a
-new one, and an email, a post or a campaign can start from a template. If the new campaign is made and what goes in it fails, trying again uses that campaign.
+new one, and an email, a post or a campaign can start from a template. A campaign can also start from a ready-made one. If the new campaign is made and what goes in it fails, trying again uses that campaign.
 
 A template has the same page and editors. Its main action is **Use template**, which copies it to a new
 campaign, and nothing in it offers to approve, schedule or send. A campaign has **Save as template**.

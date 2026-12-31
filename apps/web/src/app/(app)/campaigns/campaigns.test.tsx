@@ -337,16 +337,42 @@ describe("campaign templates (#1420)", () => {
       return page(...(options?.query?.template ? templates : []));
     }) as typeof api.get);
 
-  it("offers the ready-made one, and opens it once added", async () => {
+  const usesReadyMade = async () => {
+    post.mockResolvedValueOnce(template).mockRejectedValueOnce(new Error("offline"));
+    await click(document.body, "button", "create");
+    getByText(document.body, "couldNotCreateCampaign");
+    expect(view.push).not.toHaveBeenCalled();
+
+    post.mockResolvedValueOnce(template).mockResolvedValueOnce(campaign({ id: 9 }));
+    await click(document.body, "button", "create");
+    const both = [
+      ["/api/campaigns/starters/new_year"],
+      ["/api/campaigns/3/copy", { name: "campaignStarter_new_year", isTemplate: false }],
+    ];
+    expect(post.mock.calls).toEqual([...both, ...both]);
+    expect(view.push).toHaveBeenCalledWith("/campaigns/9");
+  };
+
+  it("makes a campaign from the ready-made one in one step, also after a failure", async () => {
     view.search = "view=templates";
     serve([], null);
     await render(<CampaignsPage />);
     expect(queryByText(dom.container, "noCampaignTemplates")).toBeNull();
     getByText(dom.container, "campaignStarter_new_year");
-    post.mockResolvedValue(template);
-    await click(dom.container, "button", "campaignStarterAdd");
-    expect(post.mock.calls[0]?.[0]).toBe("/api/campaigns/starters/new_year");
-    expect(view.push).toHaveBeenCalledWith("/campaigns/3");
+    await click(dom.container, "button", "campaignUseTemplate");
+    await usesReadyMade();
+  });
+
+  it("offers the ready-made one when creating a campaign", async () => {
+    serve([], null);
+    await render(<CampaignsPage />);
+    await click(dom.container, "button", "create");
+    await click(document.body, "menuitem", "campaignLabel");
+    await click(document.body, "combobox", "campaignStartFrom");
+    await click(document.body, "option", "campaignStarter_new_year");
+    expect(queryByText(document.body, "campaignObjective")).toBeNull();
+    await type(field("name"), "campaignStarter_new_year");
+    await usesReadyMade();
   });
 
   it("lists the ones there are, without offering again what is already there", async () => {
