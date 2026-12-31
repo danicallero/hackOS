@@ -2274,6 +2274,7 @@ Table wallet_passes {
   last_updated_at "timestamp with time zone" [not null, default: `now()`]
   platform text [not null]
   purpose text [not null]
+  role_name text [note: 'H28: role the installed pass was last told to show, empty for none. NULL on passes older than the column, which are refreshed once.']
   serial_number text [not null]
   status text [not null, default: `'active'::text`]
   update_tag text [not null, default: `(((EXTRACT(epoch FROM now()) * (1000)::numeric))::bigint)::text`]

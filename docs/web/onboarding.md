@@ -92,7 +92,7 @@ profile › Wallet, and `ShareCardPreview` shows a sample on the confirmation pa
 
 **Role.** The image and the overview show the person's highest visible role (H8), as the Wallet pass does, or
 the company of a sponsor representative (the image, only when there is one). `attendanceKind` is not a label:
-a mentor whose form counts as participant would read as a participant.
+somebody who takes part and also mentors is a participant there, whatever role is shown.
 
 **Privacy.** The image never carries an email, QR, badge or ticket credential. `publicEventUrl` removes user,
 query and fragment from the event link, so no token travels in it. There is no personal link preview, because

@@ -63,14 +63,23 @@ async function readPeoplePerTeam(client: Queryable, repoIds: number[]): Promise<
   return rows[0]?.average ?? null;
 }
 
-/** The places of the forms for participants, or who has one while a form has no limit. */
+/**
+ * The places of the forms for participants, or who has one while a form has no limit. The role a
+ * form gives says who it is for (H8); its own kind only when it gives no default role.
+ */
 async function readPeople(client: Queryable): Promise<number | null> {
   const { rows } = await client.query<{ people: number | null }>(
     `SELECT sum(COALESCE(a.capacity, (
               SELECT count(*) FROM application_responses ar
                WHERE ar.application_id = a.id AND ar.status IN ('accepted', 'confirmed'))))::int AS people
        FROM applications a
-      WHERE a.event_key = current_edition() AND a.attendance_kind = 'participant'`,
+      WHERE a.event_key = current_edition()
+        AND COALESCE(
+          (SELECT bool_or(r.seed_key = 'participant')
+             FROM application_grants_roles g
+             JOIN roles r ON r.id = g.role_id AND r.deleted_at IS NULL
+            WHERE g.application_id = a.id AND r.event_access AND r.seed_key IS NOT NULL),
+          a.attendance_kind = 'participant')`,
   );
   return rows[0]?.people || null;
 }

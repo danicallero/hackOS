@@ -1,7 +1,7 @@
 import type { AttendanceKind } from "@hackos/shared/onboarding";
 import { pool, type Queryable } from "../../db/pool.js";
 
-/** Participant evidence wins over mentor, sponsor and staff evidence. */
+/** H8: the role held in the edition decides; participant wins over mentor, sponsor and staff. */
 export async function attendanceKind(
   db: Queryable = pool,
   userId: number,

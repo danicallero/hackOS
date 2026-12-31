@@ -111,6 +111,10 @@ describe("reading the planner", () => {
     expect((await planner()).people).toBe(2);
     await createApplication({ capacity: 90 });
     expect((await planner()).people).toBe(92);
+    await createApplication({ type: "mentor", capacity: 30 });
+    expect((await planner()).people).toBe(92);
+    await query(`DELETE FROM application_grants_roles`);
+    expect((await planner()).people).toBe(122);
     await query(`UPDATE applications SET attendance_kind = 'mentor'`);
     expect((await planner()).people).toBeNull();
   });

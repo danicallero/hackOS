@@ -11,7 +11,7 @@ import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { putObject } from "../../lib/storage.js";
 import { BadRequestError } from "../../runtime/errors.js";
-import { bumpAllAppleWalletUpdateTags, listActiveWalletPassIds } from "./wallet-passes.js";
+import { bumpAppleWalletUpdateTags, listActiveWalletPassIds } from "./wallet-passes.js";
 import { deploymentDefaults, ensureWalletSettings, readWalletSettings } from "./wallet-settings.js";
 import { enqueueWalletSync } from "./wallet-sync-queue.js";
 
@@ -66,7 +66,7 @@ export async function saveWalletSettings(
       before: rows[0],
       after: settings,
     });
-    await bumpAllAppleWalletUpdateTags(client);
+    await bumpAppleWalletUpdateTags(client);
   });
   await syncWalletSettings();
   return readWalletSettings();
@@ -91,7 +91,7 @@ export async function resetWalletSettings(actorId: number): Promise<WalletSettin
       action: "reset_to_environment",
       before: rows[0],
     });
-    await bumpAllAppleWalletUpdateTags(client);
+    await bumpAppleWalletUpdateTags(client);
   });
   await syncWalletSettings();
   return readWalletSettings();
@@ -183,7 +183,7 @@ export async function uploadWalletArtwork(
       action: "uploaded",
       after: { slot, suppliedScales: sources.map((source) => source.scale) },
     });
-    await bumpAllAppleWalletUpdateTags(client);
+    await bumpAppleWalletUpdateTags(client);
   });
   await syncWalletSettings();
   return readWalletSettings();
@@ -205,7 +205,7 @@ export async function resetWalletArtwork(
       action: "artwork_reset",
       after: { slot },
     });
-    await bumpAllAppleWalletUpdateTags(client);
+    await bumpAppleWalletUpdateTags(client);
   });
   await syncWalletSettings();
   return readWalletSettings();
