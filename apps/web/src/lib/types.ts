@@ -45,7 +45,7 @@ export interface Me {
   /** H46/H55: every member of a company judges its challenges. */
   isSponsorRep: boolean;
   soleSponsorEnterpriseId: number | null;
-  /** Participant confirmation wins over mentor, sponsor and staff. */
+  /** H8: from the roles held; participant wins over mentor, sponsor and staff. */
   attendanceKind?: "participant" | "mentor" | "sponsor" | "staff" | null;
   /** Role-derived; gates ticket, wallet and participant-only nav. */
   hasEventAccess: boolean;

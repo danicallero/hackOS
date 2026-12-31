@@ -90,6 +90,10 @@ and each step gives its content and a `JourneyDock` with its own actions. Styles
 `SocialSharing` (`social-sharing.tsx`) makes a personal "I'm going" image. It is in the share step and in My
 profile › Wallet, and `ShareCardPreview` shows a sample on the confirmation page with an invented person.
 
+**Role.** The image and the overview show the person's highest visible role (H8), as the Wallet pass does, or
+the company of a sponsor representative (the image, only when there is one). `attendanceKind` is not a label:
+somebody who takes part and also mentors is a participant there, whatever role is shown.
+
 **Privacy.** The image never carries an email, QR, badge or ticket credential. `publicEventUrl` removes user,
 query and fragment from the event link, so no token travels in it. There is no personal link preview, because
 it would need a public URL for each person.

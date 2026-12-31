@@ -3,7 +3,7 @@ import type pg from "pg";
 import { config } from "../../config.js";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
-import { hasEventAccess } from "../access/role.js";
+import { hasEventAccess, highestVisibleRoleNameSql } from "../access/role.js";
 import { lockRoleGraph } from "../access/role-authority.js";
 
 /** H28 */
@@ -117,8 +117,8 @@ async function createPassRecord(
   const created = await client.query(
     `INSERT INTO wallet_passes
        (user_id, purpose, platform, serial_number, authentication_token,
-        google_object_id, google_object_type, update_tag)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        google_object_id, google_object_type, update_tag, role_name)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE(${highestVisibleRoleNameSql("$1")}, ''))
      RETURNING id, user_id, purpose, platform, serial_number, authentication_token,
                google_object_id, google_object_type, status, update_tag, event_key`,
     [
@@ -239,9 +239,12 @@ export async function ensureGooglePassRecord(
 /**
  * Content is rebuilt on every fetch, so bumping the tag is the only state change; the caller
  * must still `enqueueWalletSync`. Voided passes are included because they can still be
- * re-fetched.
+ * re-fetched. Without `passIds` it is every pass of the edition.
  */
-export async function bumpAllAppleWalletUpdateTags(db: Queryable = pool): Promise<number[]> {
+export async function bumpAppleWalletUpdateTags(
+  db: Queryable = pool,
+  passIds: number[] | null = null,
+): Promise<number[]> {
   // H28, #896: a device cursor is the max tag across its passes, so advance beyond every Apple
   // tag even if the DB clock lags Node's. Numeric casts accept old fractional tags.
   const { rows } = await db.query(
@@ -252,7 +255,9 @@ export async function bumpAllAppleWalletUpdateTags(db: Queryable = pool): Promis
            FROM wallet_passes WHERE platform = 'apple')
       )::text
       WHERE platform = 'apple' AND event_key = current_edition()
+        AND ($1::int[] IS NULL OR id = ANY($1))
       RETURNING id`,
+    [passIds],
   );
   return rows.map((r: { id: number }) => r.id);
 }
