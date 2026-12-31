@@ -429,7 +429,6 @@ function LinkFields({
     <LinksEditor
       links={draft.socials.length > 0 ? draft.socials : [blankLink()]}
       onChange={(socials) => onChange({ socials })}
-      maximum={1}
       invalid={invalid}
       accounts={withAccounts ? accounts : []}
       shown={draft}

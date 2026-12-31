@@ -504,7 +504,6 @@ function LinkFields({
       <SocialLinksEditor
         links={draft.socials}
         invalid={invalid}
-        maximum={1}
         accounts={withAccounts ? linked.accounts : []}
         shown={draft}
         onShown={onChange}

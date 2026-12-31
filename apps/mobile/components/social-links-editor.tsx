@@ -264,7 +264,6 @@ export function SocialLinksEditor({
   accounts = [],
   shown,
   onShown,
-  maximum = SOCIALS_MAX,
   onChange,
 }: {
   links: NetworkingDraft["socials"];
@@ -273,8 +272,6 @@ export function SocialLinksEditor({
   accounts?: readonly LinkedAccount[];
   shown: ShownAccounts;
   onShown: (change: Partial<ShownAccounts>) => void;
-  /** Stops offering another link; the ones already there stay. */
-  maximum?: number;
   onChange: (links: NetworkingDraft["socials"]) => void;
 }) {
   const { t } = useLocale();
@@ -372,7 +369,7 @@ export function SocialLinksEditor({
           />
         </View>
       ))}
-      {links.length < maximum ? (
+      {links.length < SOCIALS_MAX ? (
         <>
           {links.length + accounts.length > 0 ? <Separator inset={PROFILE_ROW_INSET} /> : null}
           <PressableFeedback
