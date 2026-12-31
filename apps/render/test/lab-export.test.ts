@@ -268,9 +268,11 @@ describe("stopping an export", () => {
 
   it("ends when its page closes, and the lab takes another", async () => {
     const page = new AbortController();
-    await start(withVideo, { signal: page.signal });
+    // Read at the end: a response that nothing holds is collected, which closes its connection.
+    const running = await start(withVideo, { signal: page.signal });
     await whenRendering();
     page.abort();
+    await expect(running.text()).rejects.toThrow();
     await eventually(() => expect(ended).toBe(1));
     render = writeOutput;
     await eventually(async () => expect((await start()).status).toBe(200));
