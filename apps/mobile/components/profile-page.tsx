@@ -37,13 +37,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  SuctionNeck,
-  SuctionVeil,
-  softCopySource,
-  suctionBlur,
-  useAvatarIsland,
-} from "@/components/avatar-suction";
+import { SuctionAvatar, useAvatarIsland } from "@/components/avatar-suction";
 import { TapSurface } from "@/components/pressable-feedback";
 import { ProfilePhotoViewer } from "@/components/profile-photo-viewer";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
@@ -182,7 +176,7 @@ export function useProfilePage({
     safeTop: insets.top,
   });
   const island = frame ?? NO_ISLAND;
-  const suction = frame !== null && !reduceMotion;
+  const suction = frame !== null;
   const suctionDistance = profileSuctionDistance(layout.avatar, island);
   const maxOffset = Math.max(
     0,
@@ -623,14 +617,12 @@ function ProfileHeader({
     expandable,
   } = controller;
   const [failed, setFailed] = useState<string | null>(null);
-  const [sourceWidth, setSourceWidth] = useState(0);
   const photo = image && failed !== image ? image : null;
   const source = useMemo(() => {
     if (!photo) return null;
     const base = apiImageSource(photo);
     return { ...base, cacheKey: `${base.cacheKey ?? base.uri}:sharp` };
   }, [photo]);
-  const softSource = useMemo(() => (source ? softCopySource(source) : null), [source]);
   const mascot = mascotAvatar(userId, name);
   const ground = mascotAvatarChoice(userId, name).background;
   const [overPhoto, setOverPhoto] = useState(false);
@@ -659,10 +651,6 @@ function ProfileHeader({
   });
   const suctionVisibility = useDerivedValue(() => pose.value.suctionVisibility);
   const photoTop = useDerivedValue(() => pose.value.rect.top);
-  const picture = {
-    source: softSource ?? mascot,
-    blur: suctionBlur(sourceWidth, layout.avatar.width),
-  };
 
   const frame = useAnimatedStyle(() => {
     const p = pose.value;
@@ -764,33 +752,24 @@ function ProfileHeader({
           dim,
         ]}
       />
-      {suction ? (
-        <SuctionNeck
-          pose={suctionPose}
-          circle={neckCircle}
-          visibility={suctionVisibility}
-          island={island}
-          picture={picture}
-        />
-      ) : null}
-      <GestureDetector gesture={pinch}>
-        <Animated.View
-          testID="profile-photo"
-          accessible={open}
-          accessibilityRole={open ? "imagebutton" : undefined}
-          accessibilityLabel={open ? t("profilePhotoShrink") : undefined}
-          onAccessibilityEscape={() => setExpanded(false)}
-          style={[
-            {
-              backgroundColor: ground,
-              left: 0,
-              overflow: "hidden",
-              position: "absolute",
-              top: 0,
-            },
-            frame,
-          ]}
-        >
+      <SuctionAvatar
+        testID="profile-photo"
+        accessible={open}
+        accessibilityRole={open ? "imagebutton" : undefined}
+        accessibilityLabel={open ? t("profilePhotoShrink") : undefined}
+        onAccessibilityEscape={() => setExpanded(false)}
+        uri={photo}
+        userId={userId}
+        name={name}
+        size={layout.avatar.width}
+        island={suction ? island : null}
+        pose={suctionPose}
+        circle={neckCircle}
+        visibility={suctionVisibility}
+        top={photoTop}
+        gesture={pinch}
+        frame={[{ backgroundColor: ground, left: 0, position: "absolute", top: 0 }, frame]}
+        renderPhoto={(onPhotoWidth) => (
           <Animated.View style={[StyleSheet.absoluteFill, pinched]}>
             {source ? (
               // Decoded once at full size: the circle shrinking into the island or growing into
@@ -804,7 +783,7 @@ function ProfileHeader({
                 contentFit="cover"
                 transition={0}
                 onError={() => setFailed(image ?? null)}
-                onLoad={({ source: loaded }) => setSourceWidth(loaded.width)}
+                onLoad={({ source: loaded }) => onPhotoWidth(loaded.width)}
                 style={StyleSheet.absoluteFill}
               />
             ) : (
@@ -816,67 +795,59 @@ function ProfileHeader({
               />
             )}
           </Animated.View>
-          {suction ? (
-            <SuctionVeil
-              pose={suctionPose}
-              visibility={suctionVisibility}
-              island={island}
-              top={photoTop}
-              picture={picture}
-            />
-          ) : null}
+        )}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              bottom: 0,
+              height: FOOT.height,
+              left: 0,
+              position: "absolute",
+              right: 0,
+            },
+            foot,
+          ]}
+        >
+          <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: FOOT_SHADE }]} />
+        </Animated.View>
+        {footShown && Platform.OS !== "android" ? (
+          <TopEdgeBlur
+            edge="bottom"
+            dark
+            firm
+            height={PROFILE_PHOTO_FOOT_BLUR}
+            progress={footBlur}
+          />
+        ) : null}
+        {/* Under iOS's status bar; Android hides its own over the photo. */}
+        {Platform.OS === "android" ? null : (
           <Animated.View
             pointerEvents="none"
             style={[
               {
-                bottom: 0,
-                height: FOOT.height,
+                experimental_backgroundImage: TOP_SCRIM,
+                height: insets.top + 64,
                 left: 0,
                 position: "absolute",
                 right: 0,
+                top: 0,
               },
-              foot,
+              scrim,
             ]}
-          >
-            <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: FOOT_SHADE }]} />
-          </Animated.View>
-          {footShown && Platform.OS !== "android" ? (
-            <TopEdgeBlur
-              edge="bottom"
-              dark
-              firm
-              height={PROFILE_PHOTO_FOOT_BLUR}
-              progress={footBlur}
-            />
-          ) : null}
-          {/* Under iOS's status bar; Android hides its own over the photo. */}
-          {Platform.OS === "android" ? null : (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                {
-                  experimental_backgroundImage: TOP_SCRIM,
-                  height: insets.top + 64,
-                  left: 0,
-                  position: "absolute",
-                  right: 0,
-                  top: 0,
-                },
-                scrim,
-              ]}
-            />
-          )}
-          <TapSurface
-            testID="profile-photo-press"
-            accessible={false}
-            onPress={() => {
-              if (open) setExpanded(false);
-              else if (!avatarControl && expandable) setExpanded(true);
-            }}
-            style={StyleSheet.absoluteFill}
           />
-        </Animated.View>
-      </GestureDetector>
+        )}
+        <TapSurface
+          testID="profile-photo-press"
+          accessible={false}
+          onPress={() => {
+            if (open) setExpanded(false);
+            else if (!avatarControl && expandable) setExpanded(true);
+          }}
+          style={StyleSheet.absoluteFill}
+        />
+      </SuctionAvatar>
       {avatarControl ? (
         <Animated.View
           pointerEvents={open ? "none" : "box-none"}

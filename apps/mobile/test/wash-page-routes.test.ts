@@ -33,3 +33,11 @@ describe("the route of a wash page pads it clear of the side column (H55)", () =
     expect(options).not.toContain("contentStyle");
   });
 });
+
+/** The system's edge blurred the black of a photo entering the camera into a shadow around it. */
+it("the route of a profile leaves the scroll edge to its page (H55)", () => {
+  const options = layout.split("const profileOptions = {")[1]?.split("} as const;")[0];
+  expect(options).toContain('scrollEdgeEffects: { top: "hidden" }');
+  for (const route of ["people/[id]", "help-desk/helper/[id]", "help-desk/requester/[id]"])
+    expect(layout.split(`name="${route}"`)[1]?.split("/>")[0]).toContain("profileOptions");
+});
