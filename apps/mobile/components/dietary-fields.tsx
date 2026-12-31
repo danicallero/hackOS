@@ -55,7 +55,7 @@ export function DietaryFields({
         </Section>
       ) : null}
       {dietary.noRestrictions ? null : (
-        <Section footer={t("dietaryDataHandlingNote")}>
+        <Section>
           <FieldRow label={t("accountDietaryNotes")}>
             <FieldInput
               accessibilityLabel={t("accountDietaryNotes")}

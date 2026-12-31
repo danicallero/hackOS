@@ -55,7 +55,7 @@ export default function DietaryScreen() {
       wash="meal"
       symbol="fork.knife"
       title={t("accountFoodIntolerances")}
-      lead={t(locked ? "onboardingDietaryReviewHelp" : "onboardingDietaryLead")}
+      lead={t(locked ? "onboardingDietaryReviewHelp" : "dietaryDataHandlingNote")}
       dock={
         changed && !locked ? (
           <StepNavigationRow

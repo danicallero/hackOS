@@ -18,8 +18,21 @@ import { cn } from "@/lib/utils";
 /** The control that opens a row editor carries this id, so focus can go back to it. */
 export const inlineEditorTriggerId = (editorId: string) => `${editorId}-trigger`;
 
-/** 5px plus the border equals the value's 6px, so opening the editor does not move the text. */
-export const VALUE_FIELD = "min-h-8 p-[5px] leading-5 shadow-none focus-visible:ring-1";
+/**
+ * 5px plus the border equals the value's 6px, so opening the editor does not move the text.
+ * The line height is important because the touch font rule in globals.css is unlayered.
+ */
+export const VALUE_FIELD = "min-h-8 p-[5px] leading-5! shadow-none focus-visible:ring-1";
+
+/** What a field of its own needs to stand in for the input. */
+export interface InlineField {
+  id: string;
+  value: string;
+  onChange: (next: string) => void;
+  disabled: boolean;
+  required: boolean;
+  errorId?: string;
+}
 
 export interface InlineTextFormHandle {
   closeIfUnchanged: () => void;
@@ -41,6 +54,7 @@ export function InlineTextForm({
   maxLength,
   placeholder,
   closesOnLeave = false,
+  renderField,
   className,
   actionsClassName,
 }: {
@@ -66,6 +80,8 @@ export function InlineTextForm({
   placeholder?: string;
   /** Closes on leaving with nothing changed; a changed draft always stays open. */
   closesOnLeave?: boolean;
+  /** For a value that needs more than one input, over the whole width. */
+  renderField?: (field: InlineField) => React.ReactNode;
   className?: string;
   actionsClassName?: string;
 }) {
@@ -142,13 +158,15 @@ export function InlineTextForm({
     autoFocus: true,
     disabled: pending,
   };
+  const write = (text: string) => {
+    setDraft(text);
+    setSaveError(null);
+  };
   const typed = {
     maxLength: counted ? undefined : maxLength,
     placeholder,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setDraft(event.target.value);
-      setSaveError(null);
-    },
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      write(event.target.value),
     onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const end = event.currentTarget.value.length;
       event.currentTarget.setSelectionRange(end, end);
@@ -160,20 +178,39 @@ export function InlineTextForm({
       noValidate
       ref={form}
       data-inline-editor=""
-      className={cn("relative flex items-start gap-1", date && "flex-wrap justify-end", className)}
-      onSubmit={(event) => void submit(event)}
+      className={cn(
+        "relative flex items-start gap-1",
+        (date || renderField) && "flex-wrap justify-end",
+        className,
+      )}
+      onSubmit={(event) => {
+        // React also sends here what a menu or a dialog opened from the field submits.
+        if (event.target === event.currentTarget) void submit(event);
+      }}
       onBlur={(event) => {
         if (!closesOnLeave || changed || pending) return;
         if (!event.currentTarget.contains(event.relatedTarget)) onClose(false);
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || pending) return;
+        if (!event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
         close();
       }}
     >
-      <div className={cn("min-w-0 flex-1 space-y-1", date && "basis-60")}>
-        {date ? (
+      <div
+        className={cn("min-w-0 flex-1 space-y-1", date && "basis-60", renderField && "basis-full")}
+      >
+        {renderField ? (
+          renderField({
+            id,
+            value: draft,
+            onChange: write,
+            disabled: pending,
+            required,
+            errorId: error ? errorId : undefined,
+          })
+        ) : date ? (
           <DateTimeInput
             {...control}
             onChange={setDraft}

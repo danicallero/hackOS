@@ -524,7 +524,7 @@ export async function leaderboard() {
     series.set(row.id, line);
   }
   const challengeScope =
-    "ch.mandatory = false AND ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
+    "ch.mandatory = false AND ch.visibility = 'visible' AND ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
   const challengeRows = await pool.query(
     `SELECT ch.id, ch.title, count(DISTINCT pc.repo_id)::int AS projects, count(DISTINCT (c.repo_id, c.sha)) FILTER (WHERE c.sha IS NOT NULL)::int AS commits,
             count(DISTINCT (p.repo_id, p.number)) FILTER (WHERE p.number IS NOT NULL)::int AS "pullRequests"

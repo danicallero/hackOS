@@ -1,5 +1,5 @@
 /**
- * Customizable caption text shown on Apple/Google Wallet passes (H28) — e.g.
+ * Customizable caption text shown on Apple/Google Wallet passes (H28), e.g.
  * "Participant", "Role", "University". Organizers override these from the
  * event settings page instead of a developer editing wallet.ts; add new
  * customizable captions HERE, never as inline string literals in wallet.ts
@@ -35,7 +35,7 @@ export const DEFAULT_PASS_FIELD_LABELS: Record<PassFieldLabelKey, string> = {
 
 export type PassFieldLabels = Partial<Record<PassFieldLabelKey, string>>;
 
-/** Blank/whitespace overrides fall back to the default — same "clear the field to reset" convention as the rest of the event settings. */
+/** Blank/whitespace overrides fall back to the default, same "clear the field to reset" convention as the rest of the event settings. */
 export function resolvePassFieldLabels(
   overrides: PassFieldLabels | null | undefined,
 ): Record<PassFieldLabelKey, string> {
@@ -65,7 +65,7 @@ export type PassFieldVisibilityKey = (typeof PASS_FIELD_VISIBILITY_KEYS)[number]
 
 export type PassFieldVisibility = Partial<Record<PassFieldVisibilityKey, boolean>>;
 
-/** Missing keys default to visible — hiding a field is always an explicit opt-out. */
+/** Missing keys default to visible; hiding a field is always an explicit opt-out. */
 export function resolvePassFieldVisibility(
   overrides: PassFieldVisibility | null | undefined,
 ): Record<PassFieldVisibilityKey, boolean> {

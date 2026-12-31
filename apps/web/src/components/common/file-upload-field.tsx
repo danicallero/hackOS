@@ -84,15 +84,11 @@ export function FileUploadField({
     const file = await shrinkPhoto(picked, allowedTypes, maxMb);
     const ext = `.${(file.name.split(".").pop() ?? "").toLowerCase()}`;
     if (allowedTypes?.length && !allowedTypes.includes(ext)) {
-      const message = t("fileTypeNotAllowed", { ext, allowed: allowedTypes.join(", ") });
-      setUploadError(message);
-      toast.error(message, t("toastUploadFile"));
+      setUploadError(t("fileTypeNotAllowed", { ext, allowed: allowedTypes.join(", ") }));
       return;
     }
     if (file.size > maxMb * 1024 * 1024) {
-      const message = t("fileTooLarge", { maxMb });
-      setUploadError(message);
-      toast.error(message, t("toastUploadFile"));
+      setUploadError(t("fileTooLarge", { maxMb }));
       return;
     }
     setUploading(true);
@@ -125,8 +121,7 @@ export function FileUploadField({
       onBlur?.();
       setUploadError(null);
     } catch (error) {
-      const message = apiErrorText(error, t, t("uploadFailed"));
-      setUploadError(message);
+      setUploadError(apiErrorText(error, t, t("uploadFailed")));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";

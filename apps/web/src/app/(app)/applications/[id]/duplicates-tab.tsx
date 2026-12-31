@@ -7,6 +7,7 @@ import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { useEffect, useMemo, useState } from "react";
 import {
   fieldValueText,
@@ -459,6 +460,7 @@ function ComparePanel({
 
   return (
     <SidePanelEditor
+      icon={CopyIcon}
       open={open}
       pending={pending !== null}
       onOpenChange={(open) => !open && onClose()}

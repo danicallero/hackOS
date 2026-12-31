@@ -63,7 +63,7 @@ export function resetRosterKey(): Promise<void> {
 /**
  * Each signed-in user's offline scan queue is encrypted with its own key, so
  * a different staff member signing in on the same device cannot decrypt (or
- * even meaningfully query — see scanner-db's created_by_user_id scoping) a
+ * even meaningfully query; see scanner-db's created_by_user_id scoping) a
  * predecessor's still-unsynced scans. The key is never deleted on logout:
  * that's what lets the same user sign back in later and recover their own
  * queued conflicts.
@@ -91,7 +91,7 @@ const BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
  * expo-crypto's TS types claim `AESSealedData.fromCombined` accepts a plain
  * base64 string (`BinaryInput = string | Uint8Array | ArrayBuffer`), and
  * that's true for the iOS native bridge. On Android, though, the
- * native bridge throws `"Value is a string, expected an Object"` — it only
+ * native bridge throws `"Value is a string, expected an Object"`; it only
  * accepts decoded bytes. Decoding to a `Uint8Array` ourselves before calling
  * into the bridge works identically on both platforms, so we always do
  * it rather than relying on the (Android-incompatible) string overload.

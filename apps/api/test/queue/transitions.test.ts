@@ -999,7 +999,7 @@ describe("no_show / skip / disqualify (H34)", () => {
     });
     expect(res.statusCode).toBe(200);
     // Read the transition result from the response: the freed slot is then
-    // auto-refilled (H29), which — as the only room here — may immediately
+    // auto-refilled (H29), which, as the only room here, may immediately
     // re-call this same team; the no_show transition itself sent it to waiting.
     const entry = res.json();
     expect(entry.status).toBe("waiting"); // Never eliminated.
@@ -1463,7 +1463,7 @@ describe("move_to_top (H37, H58)", () => {
     const { repoId: r2 } = await createRepoWithTeam();
     const { repoId: r3 } = await createRepoWithTeam();
     const { repoId: r4 } = await createRepoWithTeam();
-    // r1 is already called (position 1, ahead of every waiting team) — H30
+    // r1 is already called (position 1, ahead of every waiting team); H30
     // skips leave a called team's position untouched, so waiting and called
     // rows are genuinely interleaved by position, not front-loaded.
     await pool.query(

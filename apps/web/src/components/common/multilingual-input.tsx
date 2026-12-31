@@ -61,6 +61,7 @@ export function MultilingualInput({
   const tooLong = counted !== undefined && overLimit(value[writingLanguage], counted);
   const menu = (
     <WritingLanguageMenu
+      field={label}
       size={hideLabel ? "xs" : undefined}
       flush={hideLabel ? undefined : "end"}
       writing={writingLanguage}

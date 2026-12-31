@@ -688,7 +688,7 @@ describe("applications CRUD (H11)", () => {
       [manager],
     );
     // roles.position is unique, so "at or above" can only be exercised as
-    // strictly above here (an exact tie is impossible by constraint) — the
+    // strictly above here (an exact tie is impossible by constraint); the
     // strict `<` in requireRoleMutationAuthority already covers both.
     const aboveCeiling = await createRole([], { name: "grant-authority-above-ceiling" });
     await pool.query(`UPDATE roles SET position = 900 WHERE id = $1`, [aboveCeiling]);
@@ -721,7 +721,7 @@ describe("applications CRUD (H11)", () => {
     expect(ok.statusCode).toBe(201);
     const id = ok.json().id;
 
-    // Same rule on update — and it must reject the whole request, not apply
+    // Same rule on update, and it must reject the whole request, not apply
     // the allowed role while dropping the disallowed one.
     const patch = await a.inject({
       method: "PATCH",

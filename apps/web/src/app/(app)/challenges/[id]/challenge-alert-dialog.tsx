@@ -1,6 +1,7 @@
 "use client";
 
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -83,6 +84,7 @@ export function ChallengeAlertDialog({
         {t("sendChallengeAlert")}
       </Button>
       <SidePanelEditor
+        icon={PaperPlaneTiltIcon}
         open={open}
         pending={sending}
         onOpenChange={setOpen}

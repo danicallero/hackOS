@@ -32,7 +32,7 @@ export default function HelperPage() {
   );
   const helper = resource.data;
   const backHref = requestBack ?? `/help-desk/helpers${suffix}`;
-  const backLabel = t(requestBack ? "helpDeskViewRequest" : "helpDeskHelpers");
+  const backLabel = t(requestBack ? "helpDeskRequest" : "helpDeskHelpers");
   const back = <BackLink href={backHref} label={backLabel} />;
   if (!helper) {
     if (resource.error) {

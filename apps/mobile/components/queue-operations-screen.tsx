@@ -565,83 +565,86 @@ const RoomCard = memo(function RoomCard({
                 selectable
                 style={{ ...type.footnote, color: colors.secondaryLabel, fontWeight: "700" }}
               >
-                {t("queueOpsAtDoor", { count: String(room.called.length) })}
+                {room.called.length
+                  ? t("queueOpsAtDoor", { count: String(room.called.length) })
+                  : t("queueOpsNoTeamsAtDoor")}
               </Text>
             </View>
-            {room.called.length ? (
-              room.called.map((entry) => {
-                const justCalled = justCalledEntryIds.has(entry.id);
-                return (
-                  <View
-                    key={entry.id}
-                    style={{
-                      backgroundColor: colors.accentSurface,
-                      borderColor: justCalled ? colors.accent : "transparent",
-                      borderCurve: "continuous",
-                      borderRadius: radius.control,
-                      borderWidth: 2,
-                      gap: 4,
-                      padding: 12,
-                    }}
-                  >
-                    <PressableFeedback
-                      feedback="opacity"
-                      accessibilityRole="button"
-                      accessibilityHint={t("queueOpsViewTeamHint")}
-                      onPress={() => onOpenTeam(entry.id, room.room.id)}
+            {room.called.length
+              ? room.called.map((entry) => {
+                  const justCalled = justCalledEntryIds.has(entry.id);
+                  return (
+                    <View
+                      key={entry.id}
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 6,
+                        backgroundColor: colors.accentSurface,
+                        borderColor: justCalled ? colors.accent : "transparent",
+                        borderCurve: "continuous",
+                        borderRadius: radius.control,
+                        borderWidth: 2,
+                        gap: 4,
+                        padding: 12,
                       }}
                     >
-                      <Text
-                        selectable={accessibilityText || SELECTABLE_WHEN_CUT}
-                        numberOfLines={accessibilityText ? undefined : 1}
-                        style={{ ...type.subhead, color: colors.label, flex: 1, fontWeight: "700" }}
+                      <PressableFeedback
+                        feedback="opacity"
+                        accessibilityRole="button"
+                        accessibilityHint={t("queueOpsViewTeamHint")}
+                        onPress={() => onOpenTeam(entry.id, room.room.id)}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                        }}
                       >
-                        {entry.repo_name ?? t("queueOpsUnnamedTeam")}
-                      </Text>
-                      {justCalled ? (
+                        <Text
+                          selectable={accessibilityText || SELECTABLE_WHEN_CUT}
+                          numberOfLines={accessibilityText ? undefined : 1}
+                          style={{
+                            ...type.subhead,
+                            color: colors.label,
+                            flex: 1,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {entry.repo_name ?? t("queueOpsUnnamedTeam")}
+                        </Text>
+                        {justCalled ? (
+                          <SymbolView
+                            name="bell.badge.fill"
+                            tintColor={colors.accent}
+                            size={14}
+                            accessible={false}
+                          />
+                        ) : null}
                         <SymbolView
-                          name="bell.badge.fill"
-                          tintColor={colors.accent}
-                          size={14}
-                          accessible={false}
+                          name="chevron.right"
+                          tintColor={colors.tertiaryLabel}
+                          size={CHEVRON_SIZE}
                         />
-                      ) : null}
-                      <SymbolView
-                        name="chevron.right"
-                        tintColor={colors.tertiaryLabel}
-                        size={CHEVRON_SIZE}
+                      </PressableFeedback>
+                      <ActionButton
+                        busy={busyEntryId === entry.id}
+                        haptic={false}
+                        icon="bell.badge.fill"
+                        label={t("queueOpsNotifyTeam")}
+                        onPress={() => onNotify(entry.id)}
+                        size="compact"
+                        style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
                       />
-                    </PressableFeedback>
-                    <ActionButton
-                      busy={busyEntryId === entry.id}
-                      haptic={false}
-                      icon="bell.badge.fill"
-                      label={t("queueOpsNotifyTeam")}
-                      onPress={() => onNotify(entry.id)}
-                      size="compact"
-                      style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
-                    />
-                    {notifiedEntryId === entry.id ? (
-                      <Text
-                        accessibilityLiveRegion="polite"
-                        selectable
-                        style={{ ...type.footnote, color: colors.successText }}
-                      >
-                        {t("queueOpsTeamNotified")}
-                      </Text>
-                    ) : null}
-                  </View>
-                );
-              })
-            ) : (
-              <Text selectable style={{ ...type.compact, color: colors.secondaryLabel }}>
-                {t("queueOpsNoTeamsAtDoor")}
-              </Text>
-            )}
+                      {notifiedEntryId === entry.id ? (
+                        <Text
+                          accessibilityLiveRegion="polite"
+                          selectable
+                          style={{ ...type.footnote, color: colors.successText }}
+                        >
+                          {t("queueOpsTeamNotified")}
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+                })
+              : null}
           </View>
 
           <QueueSlot
@@ -649,7 +652,6 @@ const RoomCard = memo(function RoomCard({
             label={t("queueOpsFirstInQueue")}
             entry={next}
             empty={t("queueOpsNoTeamWaiting")}
-            showPosition
             onPress={next ? () => onOpenTeam(next.id, room.room.id) : undefined}
           />
         </View>
@@ -663,7 +665,6 @@ function QueueSlot({
   label,
   entry,
   empty,
-  showPosition = false,
   highlighted = false,
   onPress,
 }: {
@@ -671,7 +672,6 @@ function QueueSlot({
   label: string;
   entry: QueueEntry | null;
   empty: string;
-  showPosition?: boolean;
   highlighted?: boolean;
   onPress?: () => void;
 }) {
@@ -703,14 +703,6 @@ function QueueSlot({
       >
         {entry?.repo_name ?? empty}
       </Text>
-      {showPosition && entry?.position != null ? (
-        <Text
-          selectable
-          style={{ ...type.footnote, color: colors.secondaryLabel, fontVariant: ["tabular-nums"] }}
-        >
-          {t("queueOpsPosition", { position: String(entry.position) })}
-        </Text>
-      ) : null}
     </>
   );
 

@@ -283,10 +283,7 @@ export function PresenceManagement({
                 style={{
                   ...type.footnote,
                   color: colors.secondaryLabel,
-
-                  fontWeight: "700",
-                  letterSpacing: 0.4,
-                  textTransform: "uppercase",
+                  fontWeight: "600",
                 }}
               >
                 {group.label}
@@ -601,7 +598,6 @@ function SignalCard({
                 style={{
                   ...type.footnote,
                   color: colors.secondaryLabel,
-
                   fontVariant: ["tabular-nums"],
                 }}
               >

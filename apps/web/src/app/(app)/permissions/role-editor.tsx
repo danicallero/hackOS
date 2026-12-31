@@ -14,7 +14,7 @@ import { InfoHint } from "@/components/common/info-hint";
 import { SelectionBar, SelectionStatus } from "@/components/common/list-toolbar";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
-import { PageSection } from "@/components/common/page-section";
+import { PageRow, PageSection } from "@/components/common/page-section";
 import {
   PermissionStateControl,
   permissionStateMessageKey,
@@ -187,7 +187,9 @@ export function RoleEditor({
     }
   }
 
-  const capabilitiesSection = (
+  const capabilitiesSection = isProtected ? (
+    <PageRow href={null} title={t("roleCanDoEverything")} subtitle={t("superadminLockedDesc")} />
+  ) : (
     <>
       {seedDiff?.hasDrifted && (
         <PageSection
@@ -210,7 +212,6 @@ export function RoleEditor({
               onValueChange={setCapQuery}
             />
           </div>
-          {isProtected && <LockedNote />}
         </div>
         {groups.length === 0 ? (
           <EmptyState
@@ -224,35 +225,33 @@ export function RoleEditor({
           />
         ) : (
           <div className="divide-border divide-y border-y">
-            {groups.map((group) => (
+            {groups.map((group, index) => (
               <CapabilityGroup
                 key={group.label}
                 label={t(group.label)}
+                explains={index === 0}
                 capabilities={group.capabilities}
                 caps={caps}
-                inheritedFrom={isProtected ? undefined : inheritedFrom}
-                disabled={isProtected}
+                inheritedFrom={inheritedFrom}
                 onChange={(cap, state) => setCaps((prev) => ({ ...prev, [cap]: state }))}
               />
             ))}
           </div>
         )}
-        {!isProtected && (
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submitCaps();
-            }}
-          >
-            <ContextualSaveBar
-              dirty={capsDirty}
-              pending={savingCaps}
-              error={saveError}
-              onDiscard={() => setCaps(toStateMap(role))}
-            />
-          </form>
-        )}
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitCaps();
+          }}
+        >
+          <ContextualSaveBar
+            dirty={capsDirty}
+            pending={savingCaps}
+            error={saveError}
+            onDiscard={() => setCaps(toStateMap(role))}
+          />
+        </form>
       </div>
     </>
   );
@@ -417,17 +416,18 @@ function LockedNote() {
 
 function CapabilityGroup({
   label,
+  explains,
   capabilities,
   caps,
   inheritedFrom,
-  disabled,
   onChange,
 }: {
   label: string;
+  /** The rule is the same in every group, so only the first one says it. */
+  explains: boolean;
   capabilities: readonly string[];
   caps: CapabilityStateMap;
-  inheritedFrom?: (cap: string) => string | undefined;
-  disabled: boolean;
+  inheritedFrom: (cap: string) => string | undefined;
   onChange: (cap: string, state: PermissionState) => void;
 }) {
   const { t } = useLocale();
@@ -436,7 +436,9 @@ function CapabilityGroup({
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger
         trailing={
-          <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
+          explains ? (
+            <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
+          ) : undefined
         }
       >
         {label}
@@ -444,7 +446,7 @@ function CapabilityGroup({
       <CollapsibleContent className="divide-border divide-y border-t border-border">
         {capabilities.map((cap) => {
           const state = caps[cap] ?? "inherit";
-          const source = state === "inherit" ? inheritedFrom?.(cap) : undefined;
+          const source = state === "inherit" ? inheritedFrom(cap) : undefined;
           return (
             <div
               key={cap}
@@ -457,7 +459,6 @@ function CapabilityGroup({
               <PermissionStateControl
                 label={capabilityTitle(cap, t)}
                 state={state}
-                disabled={disabled}
                 onChange={(next) => onChange(cap, next)}
               />
             </div>

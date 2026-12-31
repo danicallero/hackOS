@@ -92,7 +92,8 @@ export interface RoomView {
   challenge: {
     id: number;
     title: string;
-    enterprise_name: string;
+    /** The public TV projection leaves a hidden company out (H45). */
+    enterprise_name: string | null;
     queue_group_id: number;
     /** The public TV projection omits both. */
     challenge_count?: number;

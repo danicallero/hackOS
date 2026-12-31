@@ -14,8 +14,8 @@ export function registerSignOutListener(listener: SignOutListener): () => void {
 /**
  * Runs every listener synchronously. The returned promise settles once their
  * asynchronous cleanup has finished (or failed, or timed out), so a caller can
- * revoke the server session only after requests that still need it — such as
- * turning off this device's Live Activity delivery (#966) — have been sent.
+ * revoke the server session only after requests that still need it, such as
+ * turning off this device's Live Activity delivery (#966), have been sent.
  */
 export function notifySignOut(): Promise<void> {
   const pending: Promise<unknown>[] = [];

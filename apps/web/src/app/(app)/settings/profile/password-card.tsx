@@ -119,7 +119,6 @@ export function PasswordRow() {
         pending={form.formState.isSubmitting}
         onOpenChange={changeOpen}
         title={t("changePassword")}
-        icon={KeyIcon}
         footer={
           <>
             <Button

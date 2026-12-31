@@ -179,13 +179,39 @@ describe("deliveries of a campaign (#1420)", () => {
 
   it("creates an email with its name and opens it", async () => {
     await openGuarded(<CampaignPage />);
-    await press("newCampaignEmail");
-    await act(async () => person.user.type(input("campaignEmailName"), " Welcome {Enter}"));
+    await press("create");
+    await choose("menuitem", "campaignDeliveryEmail");
+    await act(async () => person.user.type(input("name"), " Welcome {Enter}"));
     expect(posts("/deliveries").map(([, body]) => body)).toEqual([
-      { kind: "email", name: "Welcome", items: [] },
+      { kind: "email", name: "Welcome" },
     ]);
     expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/5");
     hides("unsavedChanges");
+  });
+
+  it("starts a reminder to give the place back, already written", async () => {
+    can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAPABILITIES.APPLICATIONS_REVIEW);
+    await openGuarded(<CampaignPage />);
+    await press("create");
+    await choose("menuitem", "campaignDeliveryEmail");
+    await choose("combobox", "campaignStartFrom");
+    await choose("option", "newCampaignPlaceReminder");
+    await press("create");
+    expect(posts("/deliveries").map(([, body]) => body)).toEqual([
+      {
+        kind: "email",
+        name: "campaignPlaceReminderName",
+        startFrom: "place_reminder",
+      },
+    ]);
+    expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/5");
+  });
+
+  it("offers no reminder to someone who cannot see applications", async () => {
+    await open(<CampaignPage />);
+    await press("create");
+    await choose("menuitem", "campaignDeliveryEmail");
+    expect(queryByRole(document.body, "combobox", { name: "campaignStartFrom" })).toBeNull();
   });
 
   it.each([
@@ -197,7 +223,7 @@ describe("deliveries of a campaign (#1420)", () => {
     stored.deliveries = listOf(delivery());
     await open(<CampaignPage />);
     shows("Welcome");
-    noButton("newCampaignEmail");
+    noButton("create");
     noButton(/rowActionsAria/);
   });
 });
@@ -561,6 +587,7 @@ describe("preview of an email (#1420)", () => {
       language: "en",
       content: text({ body: "See you there today" }),
       items: [],
+      placeLink: false,
     });
   });
 

@@ -1,39 +1,20 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { ExportRow } from "@/components/exports/export-row";
 import { Button } from "@/components/ui/button";
-import { LinkButton } from "@/components/ui/link-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { API_URL } from "@/lib/env";
-import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
-
-function errorMessage(error: unknown, t: Translate, fallback: string): string {
-  return apiErrorText(error, t, fallback);
-}
-
-function ExportRow({ name, href }: { name: string; href: string }) {
-  const { t } = useLocale();
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="type-label min-w-0">{name}</span>
-      <LinkButton variant="outline" aria-label={t("exportNamed", { name })} href={href}>
-        <DownloadSimpleIcon aria-hidden="true" />
-        {t("export")}
-      </LinkButton>
-    </div>
-  );
-}
 
 export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
   const { t, language } = useLocale();
@@ -43,7 +24,7 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [selectedChallenge, setSelectedChallenge] = useState("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; cause?: unknown } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,7 +34,10 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
       setChallenges(response.challenges);
       setSelectedChallenge((current) => current || String(response.challenges[0]?.id ?? ""));
     } catch (loadError) {
-      setError(errorMessage(loadError, t, t("judgingExportLoadFailed")));
+      setError({
+        message: apiErrorText(loadError, t, t("judgingExportLoadFailed")),
+        cause: loadError,
+      });
     } finally {
       setLoading(false);
     }
@@ -78,22 +62,23 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
       title={t("judgingExportTitle")}
       icon={GavelIcon}
     >
-      <div className="space-y-4">
+      <div className="space-y-(--space-within-section)">
         {canExportAll && (
-          <div className="border-b border-border pb-4">
+          <div className="border-b border-border pb-1">
             <ExportRow
               name={t("allJudgingQueues")}
               href={`${API_URL}/api/queue/export/queues.csv`}
             />
           </div>
         )}
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={() => void load()} loading={loading}>
-            <ArrowsClockwiseIcon aria-hidden="true" />
-            {t("refreshChallenges")}
-          </Button>
-        </div>
-        {error && <ContextualError title={t("judgingExportLoadFailed")} message={error} />}
+        {error && (
+          <ContextualError
+            message={error.message}
+            error={error.cause}
+            onRetry={load}
+            retrying={loading}
+          />
+        )}
         <div className="space-y-2">
           <label htmlFor="judging-export-challenge" className="type-label">
             {t("selectChallengeToExport")}
@@ -111,20 +96,18 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
             emptyText={t("noChallengesToExport")}
           />
         </div>
-        <div className="space-y-3 border-t border-border pt-4">
-          {challengeId > 0 && (
-            <>
-              <ExportRow
-                name={t("judgingQueue")}
-                href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}
-              />
-              <ExportRow
-                name={t("judgingEvaluations")}
-                href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}
-              />
-            </>
-          )}
-        </div>
+        {challengeId > 0 && (
+          <div>
+            <ExportRow
+              name={t("judgingQueue")}
+              href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}
+            />
+            <ExportRow
+              name={t("judgingEvaluations")}
+              href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}
+            />
+          </div>
+        )}
       </div>
     </SidePanelEditor>
   );

@@ -304,7 +304,7 @@ describe("room view (H41)", () => {
       return repoId;
     };
     // H30 skip: a busy team stays waiting at a lower position while the next
-    // eligible team is called without moving its own position — so `called`
+    // eligible team is called without moving its own position, so `called`
     // ends up interleaved between two `waiting` rows, not front-loaded.
     const waitingLow = await mk("waiting", 1, null);
     const called = await mk("called", 2, roomId);
@@ -651,7 +651,7 @@ describe("participant view (H38)", () => {
     expect(called.statusCode).toBe(200);
     const calledEntry = called.json()[0];
     // Once called, the human-readable room name/location is the concrete one
-    // the team was actually assigned to (H38) — not an opaque room id.
+    // the team was actually assigned to (H38), not an opaque room id.
     expect(calledEntry.room).toEqual({
       id: roomA,
       name: "Room A",

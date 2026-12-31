@@ -1,10 +1,31 @@
-import { CAMPAIGN_FIELD_MAX_LENGTH, type CampaignPublicFact } from "@hackos/shared/campaign-render";
+import {
+  CAMPAIGN_DESIGN_TEMPLATE,
+  type CampaignDesign,
+  campaignDesignInputs,
+} from "@hackos/shared/campaign-design";
+import {
+  CAMPAIGN_FIELD_MAX_LENGTH,
+  type CampaignFormatId,
+  type CampaignPublicFact,
+} from "@hackos/shared/campaign-render";
 
 /**
  * #1420: what each campaign template takes, without how it draws it. The render app adds the
  * composition to these same entries, so the API can check a piece without Chrome, HyperFrames
  * or the templates' HTML, and both sides always agree (docs/features/campaign-render.md § Templates).
  */
+export interface CampaignTemplateCompanies {
+  kinds: readonly ("sponsor" | "collaborator")[];
+  /**
+   * The images they fill, in order. The ones that are also in `requiredImages` or `optionalImages`
+   * can be uploaded to the campaign instead.
+   */
+  images: readonly string[];
+  /** Whether it takes all the visible ones until its author chooses, or waits for the choice. */
+  byDefault: "all" | "none";
+  notIn?: readonly CampaignFormatId[];
+}
+
 export interface CampaignTemplateSpec {
   id: string;
   /** Raise it whenever the output changes, so a stored result can be reproduced. */
@@ -14,6 +35,8 @@ export interface CampaignTemplateSpec {
   /** Images the request must or can bring; none when left out. */
   requiredImages?: readonly string[];
   optionalImages?: readonly string[];
+  /** The images it can take from the logos of Empresas (#2207). */
+  companies?: CampaignTemplateCompanies;
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
   /** Fields that choose between set values instead of showing words. */
@@ -29,10 +52,19 @@ export interface CampaignTemplateSpec {
   fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
 }
 
+const numbered = (name: string, count: number) =>
+  Array.from({ length: count }, (_, index) => `${name}${index + 1}`);
+
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 4,
+    version: 6,
+    companies: {
+      kinds: ["collaborator"],
+      images: numbered("collaborator", 12),
+      byDefault: "all",
+      notIn: ["link-preview"],
+    },
     requiredFields: ["headline"],
     optionalFields: [
       "edition",
@@ -73,7 +105,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   notice: {
     id: "notice",
-    version: 2,
+    version: 3,
     requiredFields: ["headline", "level"],
     optionalFields: ["label", "detail", "place", "time", "infoLabel", "cta", "qr"],
     fieldMaxLength: {
@@ -88,6 +120,13 @@ export const CAMPAIGN_TEMPLATES = {
     },
     fieldValues: { level: ["info", "change", "urgent"] },
   },
+  /** #1420: laid out by whoever makes the piece. What it takes depends on its own layers. */
+  design: {
+    id: CAMPAIGN_DESIGN_TEMPLATE,
+    version: 1,
+    requiredFields: [],
+    optionalFields: [],
+  },
   sample: {
     id: "sample",
     version: 1,
@@ -96,10 +135,11 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsor: {
     id: "sponsor",
-    version: 2,
+    version: 3,
     requiredFields: ["headline", "sponsor"],
     optionalFields: ["package", "lead", "edition", "logoSurface"],
     requiredImages: ["logo"],
+    companies: { kinds: ["sponsor", "collaborator"], images: ["logo"], byDefault: "none" },
     fieldMaxLength: {
       headline: 40,
       sponsor: 40,
@@ -111,10 +151,11 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsors: {
     id: "sponsors",
-    version: 1,
+    version: 2,
     requiredFields: ["headline"],
     optionalFields: ["lead", "edition", "infoLabel", "cta", "logoSurface"],
     requiredImages: ["logo1", "logo2"],
+    companies: { kinds: ["sponsor"], images: numbered("logo", 12), byDefault: "all" },
     optionalImages: [
       "logo3",
       "logo4",
@@ -138,7 +179,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   winners: {
     id: "winners",
-    version: 2,
+    version: 3,
     requiredFields: ["prize", "project"],
     optionalFields: ["position", "team", "members", "sponsorLabel", "sponsor", "edition"],
     optionalImages: ["project"],
@@ -157,7 +198,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   activity: {
     id: "activity",
-    version: 2,
+    version: 3,
     requiredFields: ["title", "day", "time", "place"],
     optionalFields: ["kind", "speaker", "role", "lead", "edition", "infoLabel", "cta"],
     optionalImages: ["photo"],
@@ -177,7 +218,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   meal: {
     id: "meal",
-    version: 1,
+    version: 2,
     requiredFields: ["headline", "day", "time", "dish1"],
     optionalFields: [
       "place",
@@ -206,7 +247,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   countdown: {
     id: "countdown",
-    version: 2,
+    version: 3,
     requiredFields: ["number", "after"],
     optionalFields: ["before", "date", "place", "edition", "infoLabel", "cta"],
     fieldMaxLength: {
@@ -222,7 +263,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   information: {
     id: "information",
-    version: 2,
+    version: 3,
     requiredFields: ["headline", "item1", "item2"],
     optionalFields: [
       "lead",
@@ -281,7 +322,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   "places-left": {
     id: "places-left",
-    version: 1,
+    version: 2,
     requiredFields: ["count"],
     optionalFields: ["status", "before", "after", "dates", "place", "cta", "qr"],
     optionalImages: ["photo"],
@@ -296,6 +337,99 @@ export const CAMPAIGN_TEMPLATES = {
     },
     fieldMaxNumber: { count: 9999 },
   },
+  call: {
+    id: "call",
+    version: 1,
+    requiredFields: ["headline"],
+    optionalFields: [
+      "lead",
+      "fact1",
+      "fact1Label",
+      "fact2",
+      "fact2Label",
+      "fact3",
+      "fact3Label",
+      "edition",
+      "infoLabel",
+      "cta",
+    ],
+    fieldMaxLength: {
+      headline: 40,
+      lead: 100,
+      fact1: 8,
+      fact1Label: 20,
+      fact2: 8,
+      fact2Label: 20,
+      fact3: 8,
+      fact3Label: 20,
+      edition: 14,
+      infoLabel: 24,
+      cta: 24,
+    },
+  },
+  greeting: {
+    id: "greeting",
+    version: 1,
+    requiredFields: ["headline"],
+    optionalFields: ["drawing", "lead", "edition"],
+    fieldMaxLength: { headline: 40, lead: 100, edition: 14 },
+    fieldValues: {
+      drawing: ["newYear", "party", "gift", "favourite", "hello", "goodbye", "ship"],
+    },
+  },
+  mosaic: {
+    id: "mosaic",
+    version: 1,
+    requiredFields: [],
+    optionalFields: ["headline"],
+    fieldMaxLength: { headline: 40 },
+  },
+  statistics: {
+    id: "statistics",
+    version: 1,
+    requiredFields: ["headline", "bar1", "bar1Value", "bar2", "bar2Value"],
+    optionalFields: [
+      "lead",
+      "bar3",
+      "bar3Value",
+      "bar4",
+      "bar4Value",
+      "bar5",
+      "bar5Value",
+      "bar6",
+      "bar6Value",
+      "bar7",
+      "bar7Value",
+      "bar8",
+      "bar8Value",
+      "unit",
+      "edition",
+    ],
+    fieldMaxLength: {
+      headline: 40,
+      lead: 100,
+      bar1: 28,
+      bar2: 28,
+      bar3: 28,
+      bar4: 28,
+      bar5: 28,
+      bar6: 28,
+      bar7: 28,
+      bar8: 28,
+      unit: 4,
+      edition: 14,
+    },
+    fieldMaxNumber: {
+      bar1Value: 99999,
+      bar2Value: 99999,
+      bar3Value: 99999,
+      bar4Value: 99999,
+      bar5Value: 99999,
+      bar6Value: 99999,
+      bar7Value: 99999,
+      bar8Value: 99999,
+    },
+  },
 } as const satisfies Record<string, CampaignTemplateSpec>;
 
 export type CampaignTemplateId = keyof typeof CAMPAIGN_TEMPLATES;
@@ -304,6 +438,20 @@ export function campaignTemplate(id: string): CampaignTemplateSpec | null {
   return Object.hasOwn(CAMPAIGN_TEMPLATES, id)
     ? CAMPAIGN_TEMPLATES[id as CampaignTemplateId]
     : null;
+}
+
+/**
+ * The template of one piece. `isDraft` takes a design with texts or images still to fill, to look
+ * at it while it is made.
+ */
+export function campaignPieceTemplate(
+  id: string,
+  design: CampaignDesign | null | undefined,
+  { isDraft = false } = {},
+): CampaignTemplateSpec | null {
+  const template = campaignTemplate(id);
+  if (!template || !design || id !== CAMPAIGN_DESIGN_TEMPLATE) return template;
+  return { ...template, ...campaignDesignInputs(design, isDraft) };
 }
 
 export interface CampaignInputProblem {
@@ -359,6 +507,35 @@ export function campaignFieldProblems(
       .filter((problem) => problem !== null),
   ];
 }
+
+/** The images that take the logos of companies, in the order they are drawn. */
+export const campaignCompanyImages = ({ companies }: CampaignTemplateSpec): readonly string[] =>
+  companies?.images ?? [];
+
+/**
+ * #2207: whether a piece takes its logos from Empresas. Not when its template has no place for
+ * them, its author uploaded the logos, or has still to choose.
+ */
+export function takesCampaignCompanies(
+  { companies: place }: CampaignTemplateSpec,
+  { companies: chosen, images }: { companies?: readonly number[]; images: object },
+): boolean {
+  const isUploaded = place?.images.some((name) => Object.hasOwn(images, name));
+  return place !== undefined && !isUploaded && (place.byDefault === "all" || chosen !== undefined);
+}
+
+/** Of the companies given, in their order, the ones that piece draws. */
+export const chosenCampaignCompanies = <
+  Company extends { enterpriseId: number; kind?: "sponsor" | "collaborator" },
+>(
+  { companies: place }: CampaignTemplateSpec,
+  chosen: readonly number[] | undefined,
+  companies: readonly Company[],
+): Company[] =>
+  companies.filter(
+    ({ enterpriseId, kind }) =>
+      kind !== undefined && place?.kinds.includes(kind) && (chosen?.includes(enterpriseId) ?? true),
+  );
 
 export function campaignImageProblems(
   { requiredImages = [], optionalImages = [] }: CampaignTemplateSpec,

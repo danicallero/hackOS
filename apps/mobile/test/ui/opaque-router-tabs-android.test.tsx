@@ -221,7 +221,7 @@ async function renderTabs() {
   return render(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
 }
 
-describe("OpaqueRouterTabs — account photo (#934)", () => {
+describe("OpaqueRouterTabs: account photo (#934)", () => {
   beforeEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
     mockUsePathname.mockReturnValue("/(tabs)/schedule");
@@ -302,7 +302,7 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
   });
 });
 
-describe("OpaqueRouterTabs — direct Account tab selection", () => {
+describe("OpaqueRouterTabs: direct Account tab selection", () => {
   beforeEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
     mockPrimaryTabs.mockReturnValue(["schedule", "account"]);
@@ -327,7 +327,7 @@ describe("OpaqueRouterTabs — direct Account tab selection", () => {
   });
 });
 
-describe("OpaqueRouterTabs — Account is the bottom-most Others entry (H55)", () => {
+describe("OpaqueRouterTabs: Account is the bottom-most Others entry (H55)", () => {
   const SETS: [string, string[]][] = [
     ["operator", ["diary", "operations", "account"]],
     ["queue operator", ["queue", "diary", "account"]],
@@ -371,7 +371,7 @@ describe("OpaqueRouterTabs — Account is the bottom-most Others entry (H55)", (
   });
 });
 
-describe("OpaqueRouterTabs — Dynamic Type", () => {
+describe("OpaqueRouterTabs: Dynamic Type", () => {
   beforeEach(() => {
     mockUsePathname.mockReturnValue("/(tabs)/schedule");
   });

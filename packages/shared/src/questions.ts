@@ -131,7 +131,7 @@ export type Questionnaire = z.infer<typeof questionnaireSchema>;
 
 /**
  * Headline numeric score for a panel ("nota"): the first question in author
- * order whose kind carries a plain number, rather than a reserved key name —
+ * order whose kind carries a plain number, rather than a reserved key name:
  * sponsors author their own panel (H44) and forcing a fixed key like "nota"
  * would be a silent footgun for existing/typo'd panels. Used by the reviews
  * overview and by the project-detail evaluation badge so both derive the same
@@ -154,7 +154,7 @@ const isBlank = (v: unknown): boolean =>
   v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
 
 /**
- * Validate a set of answers against a questionnaire. Pure — no I/O — so it is
+ * Validate a set of answers against a questionnaire. Pure (no I/O), so it is
  * reused by the judging submit path and by tests.
  *
  * - Unknown keys always error (defends against panel drift).

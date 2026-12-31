@@ -3,6 +3,16 @@
     "footer": "Si no esperabas este correo, puedes ignorarlo y no pulsar ningún enlace.\n\nEste mensaje es automático.\nPara contactar con la organización, escribe a {{contactEmail}}.",
     "unsubscribe": "Dejar de recibir correo promocional",
     "testSubject": "[Prueba] {{subject}}",
+    "place": {
+      "text": "¿Al final no puedes venir? Libera tu plaza y se la damos a otra persona.",
+      "release": "Liberar mi plaza"
+    },
+    "placeReminder": {
+      "subject": "¿Vienes a {{eventName}}?",
+      "preheader": "Si no puedes venir, libera tu plaza.",
+      "when": ", que empieza el {{date}}",
+      "body": "Tienes plaza en {{eventName}}{{when}}.\n\nSi vienes, no tienes que hacer nada. Pero si ya sabes que no vas a poder, avísanos cuanto antes, por favor: hay más gente que quiere venir.\n\n¡Nos vemos allí!\n\nEl equipo de {{eventName}}"
+    },
     "event": {
       "reminder": {
         "subject": "Tu entrada para {{eventName}}",
@@ -38,15 +48,15 @@
       },
       "verifyReminder1": {
         "subject": "Verifica tu correo para usar hackOS",
-        "body": "Hola {{name}}:\n\nCreaste una cuenta de hackOS con esta dirección, pero todavía no la has verificado. Hasta que lo hagas, no podrás enviar solicitudes, consultar información ni tomar decisiones en la plataforma.\n\n[Confirmar correo]({{verifyUrl}})\n\nEl enlace funciona durante tres días. Si ha caducado, puedes pedir uno nuevo desde hackOS.\n\n¿No has creado tú esta cuenta? Puedes borrarla:\n\n[Borrar esta cuenta]({{deleteUrl}})\n\nSi la cuenta tiene contraseña, tendrás que introducirla para confirmarlo."
+        "body": "Hola {{name}}:\n\nCreaste una cuenta de hackOS con esta dirección, pero todavía no la has verificado. Hasta que lo hagas, no podrás presentar solicitudes ni usar la plataforma.\n\n[Confirmar correo]({{verifyUrl}})\n\nEl enlace funciona durante tres días. Si ha caducado, puedes pedir uno nuevo desde hackOS.\n\n¿No has creado tú esta cuenta? Puedes borrarla:\n\n[Borrar esta cuenta]({{deleteUrl}})\n\nSi la cuenta tiene contraseña, tendrás que introducirla para confirmarlo."
       },
       "verifyReminder2": {
         "subject": "Aún no has verificado tu correo de hackOS",
-        "body": "Hola {{name}}:\n\nTe escribimos de nuevo porque tu cuenta de hackOS sigue con el correo sin verificar. Sin verificarlo no puedes enviar solicitudes, consultar información ni usar la plataforma.\n\n[Confirmar correo]({{verifyUrl}})\n\nEl enlace funciona durante tres días. Si ha caducado, puedes pedir uno nuevo desde hackOS.\n\n¿No has creado tú esta cuenta? Puedes borrarla:\n\n[Borrar esta cuenta]({{deleteUrl}})\n\nSi la cuenta tiene contraseña, tendrás que introducirla para confirmarlo."
+        "body": "Hola {{name}}:\n\nTe escribimos de nuevo porque tu cuenta de hackOS sigue con el correo sin verificar. Sin verificarlo no puedes presentar solicitudes ni usar la plataforma.\n\n[Confirmar correo]({{verifyUrl}})\n\nEl enlace funciona durante tres días. Si ha caducado, puedes pedir uno nuevo desde hackOS.\n\n¿No has creado tú esta cuenta? Puedes borrarla:\n\n[Borrar esta cuenta]({{deleteUrl}})\n\nSi la cuenta tiene contraseña, tendrás que introducirla para confirmarlo."
       },
       "verifyReminder3": {
         "subject": "Último recordatorio: verifica tu correo de hackOS",
-        "body": "Hola {{name}}:\n\nEste es el último recordatorio que te enviamos. Tu cuenta de hackOS sigue sin verificar, así que no puedes enviar solicitudes, consultar información ni usar la plataforma.\n\nSi quieres conservarla, verifícala ahora:\n\n[Confirmar correo]({{verifyUrl}})\n\nEl enlace funciona durante tres días. Si ha caducado, puedes pedir uno nuevo desde hackOS.\n\n¿No has creado tú esta cuenta? Puedes borrarla:\n\n[Borrar esta cuenta]({{deleteUrl}})\n\nSi la cuenta tiene contraseña, tendrás que introducirla para confirmarlo."
+        "body": "Hola {{name}}:\n\nEste es el último recordatorio que te enviamos. Tu cuenta de hackOS sigue sin verificar, así que no puedes presentar solicitudes ni usar la plataforma.\n\nSi quieres conservarla, verifícala ahora:\n\n[Confirmar correo]({{verifyUrl}})\n\nEl enlace funciona durante tres días. Si ha caducado, puedes pedir uno nuevo desde hackOS.\n\n¿No has creado tú esta cuenta? Puedes borrarla:\n\n[Borrar esta cuenta]({{deleteUrl}})\n\nSi la cuenta tiene contraseña, tendrás que introducirla para confirmarlo."
       }
     },
     "project": {
@@ -85,7 +95,7 @@
         },
         "rejected": {
           "subject": "Sobre tu solicitud de {{applicationName}} para {{eventName}}",
-          "body": "Hola {{name}},\n\nLamentablemente, tu solicitud de {{applicationName}} para {{eventName}} no ha sido seleccionada en esta ocasión. Sabemos que no es la noticia que esperabas.{{rejectionDetails}}\n\nGracias por tu interés y por el tiempo que has dedicado a tu solicitud. Esperamos verte en próximas ediciones.\n\nUn saludo,\nEl equipo de {{eventName}}"
+          "body": "Hola {{name}},\n\nLamentablemente, no hemos podido aceptar tu solicitud de {{applicationName}} para {{eventName}}.{{rejectionDetails}}\n\nGracias por tu interés y por el tiempo que has dedicado a tu solicitud. Esperamos verte en próximas ediciones.\n\nUn saludo,\nEl equipo de {{eventName}}"
         },
         "rejectionDetails": "\n\nMotivo: {{reason}}",
         "confirmationDetails": "\n\n{{deadlineNotice}}\n\n[Confirmar mi plaza]({{confirmUrl}})\n\nSi no puedes asistir, puedes renunciar a tu plaza:\n\n[Renunciar a mi plaza]({{declineUrl}})\n\nSi pasa el plazo sin que confirmes, la plaza se liberará automáticamente.",
@@ -109,7 +119,7 @@
       },
       "waitlisted": {
         "subject": "Estás en la lista de reserva de {{applicationName}}",
-        "body": "Hola {{name}}:\n\n¡Muchísimas gracias por apuntarte a {{applicationName}} para {{eventName}}! De verdad, nos hace mucha ilusión que tanta gente quiera ser parte de esto.\n\nTe lo contamos sin rodeos: las plazas ya están todas ocupadas y, por desgracia, físicamente no podemos albergar a más gente este año. Por eso tu solicitud ha quedado en lista de reserva.\n\nSi se liberase alguna plaza, es posible que te avisemos, pero no cuentes con ello: lo más probable es que esta vez no pueda ser.\n\nEso sí, el año que viene te esperamos con los brazos abiertos. Apúntate cuanto antes y cuéntanos bien quién eres y qué quieres hacer: cuanto mejor te vendas, más opciones tendrás.\n\nGracias otra vez por tu interés. ¡Nos vemos pronto!\n\n[Ver mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
+        "body": "Hola {{name}}:\n\n¡Gracias por apuntarte a {{applicationName}} para {{eventName}}!\n\nLas plazas ya están todas ocupadas y en el recinto no cabe más gente, así que tu solicitud ha quedado en lista de reserva.\n\nSi se libera alguna plaza, puede que te avisemos, pero lo más probable es que este año no pueda ser.\n\nNos gustaría verte el año que viene. Apúntate pronto y cuéntanos quién eres y qué quieres hacer: así tendrás más opciones.\n\n[Ver mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
       },
       "confirmationReminder": {
         "subject": "Confirma tu plaza en {{eventName}}",
@@ -157,6 +167,25 @@
       "reminder": {
         "subject": "Dinos si vienes",
         "body": "Dinos si vienes a estas actividades. El plazo para responder va entre paréntesis.\n\n{{items}}\n\n[Responder]({{url}})"
+      }
+    },
+    "newYear": {
+      "name": "Feliz año nuevo",
+      "objective": "Felicitar el año a todas las personas con acceso y pedir a quien no pueda venir que libere su plaza.",
+      "subject": "¡Feliz {{year}} de parte de {{eventName}}!",
+      "inMonth": "en {{month}}",
+      "soon": "muy pronto",
+      "alt": "Emilia, la gaviota de HackUDC, con un gorro de fiesta y una copa de uvas junto al reloj de la Puerta del Sol, entre confeti y fuegos artificiales",
+      "greeting": "¡Feliz año! Esperamos que estés pasando unos días muy buenos con tu gente y que hayas podido descansar un poco.\n\nNosotros estamos preparando {{eventName}} con muchísimas ganas. Por fin nos vemos {{when}}, y nos hace mucha ilusión que vayas a estar.\n\nLa de las uvas es Emilia, nuestra mascota. Ella también tiene muchas ganas de conocerte.\n\nOjalá {{year}} te trate muy bien.",
+      "place": {
+        "name": "Con plaza por solicitud",
+        "preheader": "Nos vemos {{when}}. Si al final no puedes venir, libera tu plaza para alguien de la lista de espera.",
+        "body": "{{image}}\n\n{{greeting}}\n\n## ¿Y si no puedes venir?\n\nEs normal que todavía no lo sepas, no te preocupes. Pero si ya sabes que no vas a poder, libera tu plaza, por favor. Hay bastante gente en lista de espera y a alguien le vas a dar una alegría.\n\nNos dará pena no verte, pero lo entendemos perfectamente. Ojalá puedas venir a la próxima.\n\nEntra en tu solicitud y pulsa **Liberar plaza**. No se puede deshacer, así que hazlo solo si lo tienes claro.\n\n[Ver mi solicitud]({{url}})\n\nSi vas a venir, no tienes que hacer nada.\n\nUn abrazo muy grande, y nos vemos {{when}}.\n\nEl equipo de {{eventName}}"
+      },
+      "access": {
+        "name": "Resto con acceso al evento",
+        "preheader": "Ya queda muy poco para vernos.",
+        "body": "{{image}}\n\n{{greeting}}\n\nUn abrazo muy grande, y nos vemos {{when}}.\n\nEl equipo de {{eventName}}"
       }
     }
   },

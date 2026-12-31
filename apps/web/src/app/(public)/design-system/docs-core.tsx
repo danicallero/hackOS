@@ -1083,10 +1083,9 @@ export const SPLIT_VIEW_DOC: ComponentDoc = {
     requiredProp("renderDetail", "(item: T) => ReactNode", "dsPropSplitViewRenderDetail"),
     requiredProp("selectedKey", "string | null", "dsPropSplitViewSelected"),
     requiredProp("onSelectedKeyChange", "(key: string | null) => void", "dsPropSplitViewChange"),
-    prop("toolbar", "ReactNode", "dsPropSplitViewToolbar"),
-    prop("ruled", "boolean", "dsPropSplitViewRuled", "true"),
     requiredProp("empty", "ReactNode", "dsPropSplitViewEmpty"),
     requiredProp("storageKey", "string", "dsPropSplitViewStorage"),
+    prop("toolbar", "ReactNode", "dsPropSplitViewToolbar"),
     requiredProp("SplitViewItem title", "ReactNode", "dsPropSplitViewItemTitle"),
     prop("SplitViewItem status", "ReactNode", "dsPropSplitViewItemStatus"),
     prop("SplitViewItem meta", "ReactNode", "dsPropSplitViewItemMeta"),
@@ -1485,7 +1484,6 @@ export const CONTEXTUAL_SAVE_BAR_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleSaveBarDirty",
-      why: "dsRuleSaveBarDirtyWhy",
       do: { text: "dsDocSaveBarDo1", demo: <StillSaveBar /> },
       dont: { text: "dsDocSaveBarDont1", demo: <StillSaveBar edited={false} /> },
     },
@@ -1652,7 +1650,6 @@ export const ANNOTATED_SECTION_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleAnnotatedGroup",
-      why: "dsRuleAnnotatedGroupWhy",
       do: { text: "dsDocAnnotatedDo1", demo: <GroupedSettings /> },
       dont: { text: "dsDocAnnotatedDont1", demo: <GroupedSettings split /> },
     },
@@ -1741,7 +1738,6 @@ export const ACTION_GROUP_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleActionsTogether",
-      why: "dsRuleActionsTogetherWhy",
       do: { text: "dsDocActionGroupDo1", demo: <ActionGroupDemo /> },
       dont: { text: "dsDocActionGroupDont1", demo: <ActionGroupDemo loose /> },
     },

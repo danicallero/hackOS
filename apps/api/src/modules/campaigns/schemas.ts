@@ -2,6 +2,7 @@ import {
   CAMPAIGN_AUDIENCE_MAX_PEOPLE,
   campaignAudienceSchema,
 } from "@hackos/shared/campaign-audience";
+import { CAMPAIGN_DESIGN_TEMPLATE, campaignDesignSchema } from "@hackos/shared/campaign-design";
 import {
   CAMPAIGN_ALT_TEXT_MAX_LENGTH,
   CAMPAIGN_POST_TEXT_MAX_LENGTH,
@@ -14,6 +15,7 @@ import {
   CAMPAIGN_DELIVERY_MAX_ITEMS,
   CAMPAIGN_DELIVERY_STATUSES,
   CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
+  CAMPAIGN_EMAIL_STARTS,
   CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
   CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS,
   CAMPAIGN_FORUM_MAX_TAGS,
@@ -25,6 +27,7 @@ import {
   CAMPAIGN_PLACEMENTS,
   CAMPAIGN_PUBLICATION_RISKS,
   CAMPAIGN_RENDER_STATUSES,
+  CAMPAIGN_STARTERS,
   CAMPAIGN_STATUSES,
   CAMPAIGN_THREAD_TITLE_MAX_LENGTH,
 } from "@hackos/shared/campaigns";
@@ -64,10 +67,24 @@ export const campaignListQuery = z.object({
 });
 export type CampaignListQuery = z.infer<typeof campaignListQuery>;
 
-export const createCampaignBody = z.object({ name, objective: objective.optional() }).strict();
+const isTrue = z.enum(["true", "false"]).transform((value) => value === "true");
+
+export const campaignsQuery = campaignListQuery.extend({
+  template: z.enum(["true", "false", "all"]).default("false"),
+});
+export type CampaignsQuery = z.infer<typeof campaignsQuery>;
+
+const campaignText = z.object({ name, objective: objective.optional() }).strict();
+
+export const createCampaignBody = campaignText.extend({ isTemplate: z.boolean().default(false) });
 export type CreateCampaignInput = z.infer<typeof createCampaignBody>;
 
-export const updateCampaignBody = createCampaignBody
+export const copyCampaignBody = z.object({ name, isTemplate: z.boolean().default(false) }).strict();
+export type CopyCampaignInput = z.infer<typeof copyCampaignBody>;
+
+export const starterParams = z.object({ starter: z.enum(CAMPAIGN_STARTERS) });
+
+export const updateCampaignBody = campaignText
   .partial()
   .refine((body) => body.name !== undefined || body.objective !== undefined, {
     message: "Nothing to update",
@@ -136,6 +153,7 @@ const variant = z
       .record(inputName, z.number().int().positive().max(MAX_INT4))
       .refine(withinNames, tooManyNames)
       .default({}),
+    companies: z.array(z.number().int().positive().max(MAX_INT4)).max(MAX_NAMES).optional(),
   })
   .strict();
 
@@ -155,26 +173,56 @@ export type PieceVersionParams = z.infer<typeof pieceVersionParams>;
 export const pieceVersionListQuery = campaignListQuery.omit({ status: true });
 export type PieceVersionListQuery = z.infer<typeof pieceVersionListQuery>;
 
-export const createPieceBody = z
+const newPiece = z
   .object({
     name,
     template: z
       .object({ id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), version: templateVersion })
       .strict(),
     content,
+    design: campaignDesignSchema.optional(),
+  })
+  .strict()
+  .refine(({ template, design }) => (template.id === CAMPAIGN_DESIGN_TEMPLATE) === !!design, {
+    message: "Goes with the design template, and only with it",
+    path: ["design"],
+  });
+export type NewPieceInput = z.infer<typeof newPiece>;
+
+const pieceCopy = z
+  .object({
+    name,
+    copyFrom: z
+      .object({ campaignId: campaignParams.shape.id, pieceId: campaignParams.shape.id })
+      .strict(),
   })
   .strict();
-export type CreatePieceInput = z.infer<typeof createPieceBody>;
+export type PieceCopyInput = z.infer<typeof pieceCopy>;
+
+export const createPieceBody = z.union([newPiece, pieceCopy]);
+
+export const templatePieceListQuery = campaignListQuery.omit({ status: true });
+export type TemplatePieceListQuery = z.infer<typeof templatePieceListQuery>;
 
 export const renamePieceBody = z.object({ name }).strict();
 
 export const savePieceVersionBody = z
-  .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })
+  .object({
+    basedOn: z.number().int().positive().max(MAX_INT4),
+    templateVersion,
+    content,
+    design: campaignDesignSchema.optional(),
+  })
   .strict();
 export type SavePieceVersionInput = z.infer<typeof savePieceVersionBody>;
 
 export const previewPieceBody = z
-  .object({ language: z.enum(LANGS), format: z.enum(CAMPAIGN_FORMAT_IDS), variant })
+  .object({
+    language: z.enum(LANGS),
+    format: z.enum(CAMPAIGN_FORMAT_IDS),
+    variant,
+    design: campaignDesignSchema.optional(),
+  })
   .strict();
 export type PreviewPieceInput = z.infer<typeof previewPieceBody>;
 
@@ -209,12 +257,19 @@ export type DeliveryParams = z.infer<typeof deliveryParams>;
 export const deliveryListQuery = campaignListQuery.extend({
   status: z.enum(CAMPAIGN_DELIVERY_STATUSES).optional(),
   kind: z.enum(CAMPAIGN_DELIVERY_KINDS).optional(),
-  scheduled: z
-    .enum(["true", "false"])
-    .transform((value) => value === "true")
-    .optional(),
+  scheduled: isTrue.optional(),
 });
 export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
+
+export const outgoingListQuery = deliveryListQuery
+  .pick({ kind: true, limit: true, offset: true })
+  .extend({
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    dated: isTrue.default(true),
+    template: isTrue.default(false),
+  });
+export type OutgoingListQuery = z.infer<typeof outgoingListQuery>;
 
 const deliveryItem = z
   .object({
@@ -235,8 +290,25 @@ const deliveryItems = z
 const revision = z.number().int().positive().max(MAX_INT4);
 
 export const createDeliveryBody = z
-  .object({ kind: z.enum(CAMPAIGN_DELIVERY_KINDS), name, items: deliveryItems.optional() })
-  .strict();
+  .object({
+    kind: z.enum(CAMPAIGN_DELIVERY_KINDS),
+    name,
+    items: deliveryItems.optional(),
+    startFrom: z.enum(CAMPAIGN_EMAIL_STARTS).optional(),
+    copyFrom: z
+      .object({ campaignId: campaignParams.shape.id, deliveryId: campaignParams.shape.id })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(({ kind, startFrom }) => !startFrom || kind === "email", {
+    message: "Only an email can start from a text",
+    path: ["startFrom"],
+  })
+  .refine(({ copyFrom, startFrom, items }) => !copyFrom || !(startFrom || items), {
+    message: "A copy has what the original has",
+    path: ["copyFrom"],
+  });
 export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
 
 /** H52: the subject of an email is a header, so a line break in it could add another one. */
@@ -326,6 +398,7 @@ export const previewEmailBody = z
     language: z.enum(LANGS),
     content: emailContent.optional(),
     items: deliveryItems.optional(),
+    placeLink: z.boolean().optional(),
   })
   .strict();
 export type PreviewEmailInput = z.infer<typeof previewEmailBody>;

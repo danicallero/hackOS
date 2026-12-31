@@ -12,7 +12,7 @@ import {
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { useId, useState } from "react";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
-import { FieldRow, RowGroup } from "@/components/common/form-rows";
+import { FieldRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { IconButton } from "@/components/ui/icon-button";
@@ -29,13 +29,12 @@ import { useSettingsDraft } from "./use-settings-draft";
 
 const PATH = "/api/brand/colors";
 
-const NAMES: Record<BrandColor | "beacon", MessageKey> = {
+const NAMES: Record<BrandColor, MessageKey> = {
   dark: "brandColorDark",
   light: "brandColorLight",
   sky: "brandColorSky",
   accent: "brandColorAccent",
   highlight: "brandColorHighlight",
-  beacon: "brandColorBeacon",
 };
 
 /** Of what was edited here, what is not already saved. */
@@ -54,7 +53,7 @@ const isRefused = (colors: BrandColors) =>
 
 /** The colors of the edition that a text would not be read with, by the one that causes it. */
 function clashesOf(colors: BrandColors) {
-  const clashes = new Map<string, (BrandColor | "beacon")[]>();
+  const clashes = new Map<string, BrandColor[]>();
   for (const [text, ground] of unreadableBrandPairs(colors)) {
     const [color, other] = colors[ground] ? [ground, text] : [text, ground];
     clashes.set(color, [...(clashes.get(color) ?? []), other]);
@@ -118,7 +117,7 @@ export function BrandColorsForm({
   const clashes = clashesOf(colors);
   const underDark = brandColorsUnderDark(colors);
   const errorOf = (color: BrandColor) => {
-    const [key, others]: [MessageKey, readonly (BrandColor | "beacon")[]] =
+    const [key, others]: [MessageKey, readonly BrandColor[]] =
       color === "dark" && underDark.length > 0
         ? ["brandColorDarkTooLight", underDark]
         : ["brandColorUnreadable", clashes.get(color) ?? []];
@@ -129,7 +128,7 @@ export function BrandColorsForm({
       <form id={id} onSubmit={submit} noValidate className="min-w-0">
         <AnnotatedSection title={t("brandColors")}>
           {edits ? (
-            <RowGroup>
+            <div className="grid grid-cols-2 gap-x-(--column-gap) sm:grid-cols-3">
               {BRAND_COLORS.map((color) => (
                 <FieldRow
                   key={color}
@@ -163,7 +162,7 @@ export function BrandColorsForm({
                   )}
                 </FieldRow>
               ))}
-            </RowGroup>
+            </div>
           ) : (
             <SettingsLoadState error={error} errorKey="couldNotLoadBrandColors" onRetry={reload}>
               <SkeletonRows rows={BRAND_COLORS.length} compact />

@@ -85,11 +85,11 @@ export async function rolesOutsideInviteAuthority(
 }
 
 /**
- * A reusable staff link must result in at least one effective capability —
+ * A reusable staff link must result in at least one effective capability;
  * the visible role shown by identity is derived from assigned roles; this
  * check prevents a link that claims to create staff while granting no
  * operational access. A role's OWN direct ALLOW rows are enough here (the
- * link grants exactly these roles fresh — there's no other role in the
+ * link grants exactly these roles fresh; there's no other role in the
  * chain yet to inherit from).
  */
 export async function roleIdsGrantCapability(

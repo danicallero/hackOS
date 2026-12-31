@@ -41,7 +41,7 @@ const message = await withClientTransaction(async (client) => {
     `SELECT COALESCE(MAX(position), 0) + 1000 AS position FROM roles WHERE name <> 'system:superadmin'`,
   );
   const position = positionRows[0].position;
-  // H8: system:superadmin must never be a user's shown "public role" — it is
+  // H8: system:superadmin must never be a user's shown "public role"; it is
   // real, auditable state (who holds it), but is_visible = false keeps it out
   // of the highest-position-visible-role computation (role.ts) permanently.
   const { rows: roles } = await client.query(

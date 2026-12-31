@@ -272,7 +272,6 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     },
     {
       rule: "dsRuleViewsShared",
-      why: "dsRuleViewsSharedWhy",
       do: { text: "dsRuleViewsSharedDo", demo: <SharedState /> },
       dont: { text: "dsRuleViewsSharedDont", demo: <SharedState buried /> },
     },
@@ -877,7 +876,6 @@ export const RANGE_PAGER_DOC: ComponentDoc = {
     },
     {
       rule: "dsRulePagerShort",
-      why: "dsRulePagerShortWhy",
       do: { text: "dsDocRangePagerDo1", demo: <PagerDemo /> },
       dont: { text: "dsDocRangePagerDont1", demo: <DeadArrows /> },
     },

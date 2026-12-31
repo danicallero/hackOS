@@ -17,7 +17,6 @@ export interface DesignSystemEntry {
   /** Components are named by their code identifier instead. */
   label?: MessageKey;
   name?: string;
-  anatomy?: MessageKey;
   /** The entry that lists it; the navigation nests it there. */
   family?: string;
   /** Other names people search for. */
@@ -157,16 +156,10 @@ const COMPONENTS = Object.entries(COMPONENT_FAMILIES).flatMap(([group, families]
     }));
   }),
 );
-const pattern = (
-  id: string,
-  label: MessageKey,
-  anatomy: MessageKey,
-  keywords?: string,
-): DesignSystemEntry => ({
+const pattern = (id: string, label: MessageKey, keywords?: string): DesignSystemEntry => ({
   id,
   group: "patterns",
   label,
-  anatomy,
   keywords,
 });
 
@@ -183,22 +176,23 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   foundation("motion", "designSystemFoundationMotion"),
   foundation("icons", "designSystemFoundationIcons", "phosphor glyph"),
   foundation("illustrations", "designSystemFoundationArt"),
-  ...COMPONENTS,
-  pattern("index", "designSystemViewIndex", "designSystemAnatomyIndex"),
-  pattern("short-index", "designSystemViewShortIndex", "designSystemAnatomyShortIndex"),
-  pattern("record", "designSystemViewRecord", "designSystemAnatomyRecord"),
-  pattern("inbox", "designSystemViewInbox", "designSystemAnatomyInbox"),
-  pattern("settings", "designSystemViewSettings", "designSystemAnatomySettings"),
-  pattern("dashboard", "designSystemViewDashboard", "designSystemAnatomyDashboard"),
-  pattern("console", "designSystemViewConsole", "designSystemAnatomyConsole"),
-  pattern("planner", "designSystemViewPlanner", "designSystemAnatomyPlanner"),
-  pattern("auth", "designSystemViewAuth", "designSystemAnatomyAuth"),
-  pattern(
-    "messages",
-    "designSystemViewMessages",
-    "designSystemAnatomyMessages",
-    "notification error warning banner feedback",
+  foundation(
+    "campaign-pieces",
+    "designSystemFoundationPieces",
+    "social media posts templates poster instagram",
   ),
+  ...COMPONENTS,
+  pattern("index", "designSystemViewIndex"),
+  pattern("short-index", "designSystemViewShortIndex"),
+  pattern("record", "designSystemViewRecord"),
+  pattern("inbox", "designSystemViewInbox"),
+  pattern("settings", "designSystemViewSettings"),
+  pattern("dashboard", "designSystemViewDashboard"),
+  pattern("console", "designSystemViewConsole"),
+  pattern("planner", "designSystemViewPlanner"),
+  pattern("canvas", "designSystemViewCanvas", "editor drag resize snap layers design"),
+  pattern("auth", "designSystemViewAuth"),
+  pattern("messages", "designSystemViewMessages", "notification error warning banner feedback"),
 ];
 
 export const DESIGN_SYSTEM_GROUPS: readonly { id: DesignSystemGroup; title: MessageKey }[] = [

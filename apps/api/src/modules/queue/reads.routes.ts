@@ -220,7 +220,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Sanitized venue room snapshot",
         description:
-          "Public TV projection containing only room, challenge and visible team-status fields. It intentionally omits team members, account identifiers, project links and operational cross-room diagnostics. Every room of the edition is listed. A room judging has not reached yet is `idle`, with no team or queue in it; `host` names its company and challenges only where they are public (H41, H45).",
+          "Public TV projection containing only room, challenge and visible team-status fields. It intentionally omits team members, account identifiers, project links and operational cross-room diagnostics. Every room of the edition is listed. A room judging has not reached yet is `idle`, with no team or queue in it; `host` names its company and challenges only where they are public (H41, H45). `challenge` is null while every challenge of the queue is hidden, and its title names only the public ones while some are.",
       },
     },
     () => sharedCache("tv", "rooms", 2, publicRoomViews),
@@ -398,7 +398,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Set the language every venue screen renders in.",
         description:
-          "Persists the wall's display language, overriding the default. Applies regardless of who — if anyone — is signed into a kiosk browser; a null language clears the override.",
+          "Persists the wall's display language, overriding the default. Applies regardless of who, if anyone, is signed into a kiosk browser; a null language clears the override.",
         body: tvConfigBody,
       },
     },

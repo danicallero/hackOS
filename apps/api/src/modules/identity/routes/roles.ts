@@ -258,7 +258,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List roles by position",
         description:
-          "Lists non-deleted roles highest-position first (H8), excluding the dedicated internal Store-review operator roles from both active and deleted catalogs. seedKey identifies a default role whatever its name, and is null for any other. Each role's memberIds contains active, non-anonymized real accounts only; synthetic Store-review fixtures are excluded. Invitation managers get this same read access to choose deferred role pre-assignments; only PERMISSIONS_MANAGE can mutate. Pass includeDeleted=true (PERMISSIONS_MANAGE only) to ALSO list soft-deleted roles, scoped to is_seeded=true ones only — the trash/restore panel only ever offers back roles from the seeded default catalog, never a custom role an admin created and later deleted. Non-deleted roles in the response are unaffected by this scoping.",
+          "Lists non-deleted roles highest-position first (H8), excluding the dedicated internal Store-review operator roles from both active and deleted catalogs. seedKey identifies a default role whatever its name, and is null for any other. Each role's memberIds contains active, non-anonymized real accounts only; synthetic Store-review fixtures are excluded. Invitation managers get this same read access to choose deferred role pre-assignments; only PERMISSIONS_MANAGE can mutate. Pass includeDeleted=true (PERMISSIONS_MANAGE only) to ALSO list soft-deleted roles, scoped to is_seeded=true ones only; the trash/restore panel only ever offers back roles from the seeded default catalog, never a custom role an admin created and later deleted. Non-deleted roles in the response are unaffected by this scoping.",
         querystring: z.object({ includeDeleted: z.coerce.boolean().default(false) }),
         response: { 200: z.array(roleResponse) },
       },
@@ -385,7 +385,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Rename or toggle visibility of a role",
         description:
-          "Updates a role's name, public visibility, and independent event-access entitlement (H8/H15). A role's public display label — badges, wallet passes, scanner UI, stats — is simply its name; eventAccess controls whether holders can use the event app and receive an entrance ticket.",
+          "Updates a role's name, public visibility, and independent event-access entitlement (H8/H15). A role's public display label (badges, wallet passes, scanner UI, stats) is simply its name; eventAccess controls whether holders can use the event app and receive an entrance ticket.",
         params: roleIdParams,
         body: z.object({
           name: z.string().min(1).max(200).optional(),
@@ -558,7 +558,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Soft-delete a role",
         description:
-          "Soft-deletes a role (H8): sets deleted_at instead of removing the row, so its history, capability set, and member list survive for POST .../restore. A deleted role stops granting access immediately. Every default role (Platform administrator included) is deletable this way — the only role this route always refuses is system:superadmin, which is CLI-only.",
+          "Soft-deletes a role (H8): sets deleted_at instead of removing the row, so its history, capability set, and member list survive for POST .../restore. A deleted role stops granting access immediately. Every default role (Platform administrator included) is deletable this way; the only role this route always refuses is system:superadmin, which is CLI-only.",
         params: roleIdParams,
         response: { 200: z.object({ deleted: z.literal(true) }) },
       },
@@ -600,7 +600,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Restore a soft-deleted role",
         description:
-          "Clears deleted_at on a soft-deleted role (H8), reinstating its capability grants and member list immediately. The role keeps its original position; if another role has since taken that exact slot, this 409s instead of silently picking a new one — move the colliding role, or the one being restored, via PATCH .../position first, then retry.",
+          "Clears deleted_at on a soft-deleted role (H8), reinstating its capability grants and member list immediately. The role keeps its original position; if another role has since taken that exact slot, this 409s instead of silently picking a new one; move the colliding role, or the one being restored, via PATCH .../position first, then retry.",
         params: roleIdParams,
         response: { 200: roleResponse },
       },
@@ -701,7 +701,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Reset a seeded role's capabilities to its seed-time snapshot",
         description:
-          "Replaces this role's live role_capabilities with exactly its role_seed_defaults snapshot (H8) — the ALLOW set it was seeded with; nothing outside that set survives, everything else reverts to implicit INHERIT. Only valid for is_seeded=true roles that still carry a snapshot; system:superadmin is never seeded so this always 404s/403s for it. Guarded the same as PUT .../capabilities: the actor's highest role must sit above this role's position, and — since a reset can re-grant capabilities the role had drifted away from — the actor must already possess every capability that would newly become ALLOW as a result of the reset (or hold the wildcard). That means an admin who lost a capability since this role's last edit cannot use reset to hand it back to themselves via this role; they would need someone who still holds it to do so, or to edit the role's capabilities directly for whichever subset they do possess.",
+          "Replaces this role's live role_capabilities with exactly its role_seed_defaults snapshot (H8): the ALLOW set it was seeded with; nothing outside that set survives, everything else reverts to implicit INHERIT. Only valid for is_seeded=true roles that still carry a snapshot; system:superadmin is never seeded so this always 404s/403s for it. Guarded the same as PUT .../capabilities: the actor's highest role must sit above this role's position, and, since a reset can re-grant capabilities the role had drifted away from, the actor must already possess every capability that would newly become ALLOW as a result of the reset (or hold the wildcard). That means an admin who lost a capability since this role's last edit cannot use reset to hand it back to themselves via this role; they would need someone who still holds it to do so, or to edit the role's capabilities directly for whichever subset they do possess.",
         params: roleIdParams,
         response: { 200: roleResponse },
       },
@@ -734,7 +734,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         const defaultEventAccess = Boolean(snapshotRows[0].event_access);
         await requireRoleMutationAuthority(client, actorId, before.position);
         // H8: possession guard applies only to capabilities the reset would
-        // newly grant — one already ALLOW on the live role isn't "new".
+        // newly grant; one already ALLOW on the live role isn't "new".
         const currentAllow = new Set(
           before.capabilities.filter((c) => c.state === "allow").map((c) => c.capability),
         );

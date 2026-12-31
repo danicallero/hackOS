@@ -1,6 +1,6 @@
 /**
  * Dev seed: a bootstrap admin user holding a "Platform administrator" role
- * (the `*` wildcard, H8). Idempotent — safe to re-run. A fresh dev database
+ * (the `*` wildcard, H8). Idempotent, safe to re-run. A fresh dev database
  * may not have this role yet, so the script creates it on demand instead of
  * requiring it to pre-exist. The admin's credentials are created via Better
  * Auth once the identity module lands; until then the user row exists for

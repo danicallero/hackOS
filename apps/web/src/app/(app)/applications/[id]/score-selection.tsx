@@ -80,14 +80,12 @@ export function ScoreSelection({
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor={`${id}-comparison`} required>
-              {t("averageScore")}
-            </Label>
+            <Label htmlFor={`${id}-comparison`}>{t("averageScore")}</Label>
             <Select
               value={comparison}
               onValueChange={(value) => setComparison(value as ScoreComparison)}
             >
-              <SelectTrigger id={`${id}-comparison`} aria-required className="w-full">
+              <SelectTrigger id={`${id}-comparison`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

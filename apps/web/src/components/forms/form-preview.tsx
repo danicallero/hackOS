@@ -1,5 +1,6 @@
 "use client";
 
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EmptyLine } from "@/components/common/empty-state";
 import { MultiSelect } from "@/components/common/multi-select";
 
@@ -42,6 +43,7 @@ export function FormPreviewSheet({
   const [locale, setLocale] = useState<Language>(language);
   return (
     <SidePanelEditor
+      icon={EyeIcon}
       open={open}
       onOpenChange={onOpenChange}
       title={t("previewTitle", { name })}

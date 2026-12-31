@@ -516,7 +516,7 @@ describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {
         ])
       ).rows,
     ).toHaveLength(0);
-    // The room is still pooled into the enterprise — Judging queues resolves
+    // The room is still pooled into the enterprise; Judging queues resolves
     // which of its several queues the room actually serves, if any.
     expect(
       (await pool.query(`SELECT enterprise_id FROM rooms WHERE id = $1`, [roomId])).rows,

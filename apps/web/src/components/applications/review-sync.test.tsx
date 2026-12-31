@@ -97,7 +97,7 @@ describe("useReviewSync", () => {
     expect(onMessageA).not.toHaveBeenCalledWith(expect.objectContaining({ score: 4 }));
   });
 
-  it("never crosses applications — a different applicationId is a different channel", async () => {
+  it("never crosses applications: a different applicationId is a different channel", async () => {
     const onMessageA = vi.fn();
     const onMessageB = vi.fn();
 

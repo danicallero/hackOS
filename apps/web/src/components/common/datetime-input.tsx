@@ -101,7 +101,7 @@ export function DateTimeInput({
   const [datePart, timePart] = splitDateTimeLocal(value);
   const shownDate = datePart || suggestedDate;
   const shownTime = seconds ? timePart : timePart.slice(0, 5);
-  const isDisabled = disabled || (nullOption ? isBlank : false);
+  const hidden = Boolean(nullOption) && isBlank;
   const field = useFieldControlProps({ ...props, id: inputId });
   const describedBy =
     [field["aria-describedby"], problem && explains && errorId, showsZone && `${inputId}-zone`]
@@ -205,7 +205,7 @@ export function DateTimeInput({
   const typed = (part: Part, shown: string) => ({
     type: "text",
     value: drafts[part] ?? shown,
-    disabled: isDisabled,
+    disabled: disabled || hidden,
     autoComplete: "off",
     spellCheck: false,
     "aria-describedby": describedBy,
@@ -264,7 +264,7 @@ export function DateTimeInput({
         <label
           htmlFor={checkboxId}
           className={cn(
-            "text-muted-foreground flex items-center gap-2 text-sm",
+            "text-muted-foreground flex min-h-9 items-center gap-2 text-sm",
             disabled && "opacity-50",
           )}
         >
@@ -284,11 +284,11 @@ export function DateTimeInput({
         </label>
       )}
       <Popover open={open} onOpenChange={setOpen}>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className={cn("flex min-w-0 items-center gap-2", hidden && "hidden")}>
           <PopoverAnchor asChild>
             <div
               data-slot="datetime-input"
-              data-disabled={isDisabled || undefined}
+              data-disabled={disabled || undefined}
               data-invalid={(invalid && invalid !== "false") || undefined}
               className={cn(fieldShell, "gap-1 pr-1 pl-3", className)}
             >
@@ -354,7 +354,7 @@ export function DateTimeInput({
                     variant="ghost"
                     size="icon-xs"
                     label={t(timed ? "chooseDateAndTime" : "chooseDate")}
-                    disabled={isDisabled}
+                    disabled={disabled}
                   >
                     <CalendarBlankIcon aria-hidden="true" />
                   </IconButton>

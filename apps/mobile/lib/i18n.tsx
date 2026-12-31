@@ -33,7 +33,7 @@ instance.init({
   interpolation: { escapeValue: false, prefix: "{", suffix: "}" },
   returnNull: false,
   // Resources are bundled statically, so finish init synchronously instead
-  // of deferring a tick — avoids a flash of raw keys on first render.
+  // of deferring a tick, which avoids a flash of raw keys on first render.
   initAsync: false,
   // Dev-only: surface missing/unresolved keys (e.g. wrong namespace, typo)
   // as a console warning instead of silently rendering the raw key.

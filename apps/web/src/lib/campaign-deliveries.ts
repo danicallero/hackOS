@@ -9,6 +9,7 @@ import type {
   CampaignEmail,
   CampaignEmailContent,
   CampaignEmailPreview,
+  CampaignEmailStart,
   CampaignMention,
   CampaignPlacement,
 } from "@hackos/shared/campaigns";
@@ -21,6 +22,8 @@ import type { Language } from "@hackos/shared/locale";
 import { api } from "@/lib/api";
 import { audienceFits, sameAudience } from "@/lib/campaign-audience";
 import { showsImage } from "@/lib/campaign-email-body";
+import { OUTGOING_KEY } from "@/lib/campaign-outgoing";
+import { CAMPAIGN_LIST_KEY } from "@/lib/campaigns";
 import { LANGS } from "@/lib/i18n";
 import { expireServerStatePrefix, type ServerStateKey, writeServerState } from "@/lib/server-state";
 
@@ -82,8 +85,10 @@ export const deliveriesApi = {
       kind: CampaignDeliveryKind;
       name: string;
       items?: NonNullable<PostChanges["items"]>;
+      startFrom?: CampaignEmailStart;
+      copyFrom?: { campaignId: number; deliveryId: number };
     },
-  ) => api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), { items: [], ...delivery }),
+  ) => api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), delivery),
   rename: (delivery: DeliveryId, basedOn: number, name: string) =>
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, name }),
   save: (delivery: DeliveryId, basedOn: number, changes: EmailChanges | PostChanges) =>
@@ -99,7 +104,12 @@ export const deliveriesApi = {
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/cancel`),
   preview: (
     delivery: DeliveryId,
-    body: { language: Language; content: CampaignEmailContent; items: { assetId: number }[] },
+    body: {
+      language: Language;
+      content: CampaignEmailContent;
+      items: { assetId: number }[];
+      placeLink: boolean;
+    },
     signal: AbortSignal,
   ) => api.post<CampaignEmailPreview>(`${deliveryPath(delivery)}/email-preview`, body, { signal }),
 };
@@ -108,6 +118,8 @@ export const deliveriesApi = {
 export function storeDelivery(delivery: CampaignDeliveryDetail): void {
   writeServerState(deliveryKey(delivery.campaignId, delivery.id), delivery);
   expireServerStatePrefix(listPrefix(delivery.campaignId));
+  expireServerStatePrefix(OUTGOING_KEY);
+  expireServerStatePrefix(CAMPAIGN_LIST_KEY);
 }
 
 export const contentOf = ({

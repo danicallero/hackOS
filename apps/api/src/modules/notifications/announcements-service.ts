@@ -135,7 +135,7 @@ function assertTargetingExclusivity(
   }
   if (screenPlacement !== "none") {
     throw new BadRequestError(
-      "A screen-placed announcement can't be targeted to specific recipients — the TV feed is anonymous",
+      "A screen-placed announcement can't be targeted to specific recipients: the TV feed is anonymous",
     );
   }
 }

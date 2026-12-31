@@ -10,6 +10,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
+import { PageHeader } from "@/components/common/page-header";
+import { PageLayout } from "@/components/common/page-layout";
 import { RangePager } from "@/components/common/range-pager";
 import { SplitButton } from "@/components/common/split-button";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -31,6 +33,7 @@ import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
 import { personCertificatesHref } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
+import { CertificatesMenu } from "./certificates-menu";
 
 const personName = (person: CertificateParticipant) =>
   [person.name, person.surname].filter(Boolean).join(" ") || `#${person.userId}`;
@@ -52,7 +55,7 @@ const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** #1083. The filters survive opening a record and coming back. */
-export function AttendanceCertificatesTab() {
+export function AttendanceCertificatesTab({ nav }: { nav: React.ReactNode }) {
   const { t } = useLocale();
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canExportActivities = useCan(CAPABILITIES.EXPORTS_RUN);
@@ -117,7 +120,7 @@ export function AttendanceCertificatesTab() {
         `attendance-${format}.csv`,
       );
     } catch (err) {
-      setError(apiErrorText(err, t, t("couldNotLoadCertificates")));
+      setError(apiErrorText(err, t, t("exportFailed")));
     } finally {
       setExporting(false);
     }
@@ -158,39 +161,45 @@ export function AttendanceCertificatesTab() {
     },
   ];
   return (
-    <div className="space-y-4">
-      <ListToolbar
-        search={{
-          id: "certificate-search",
-          label: t("certificateSearchParticipants"),
-          value: search,
-          onValueChange: setSearch,
-        }}
-        filters={[
-          {
-            id: "status",
-            label: t("statusColumn"),
-            icon: SealCheckIcon,
-            type: "single",
-            value: status,
-            resetValue: "all",
-            onChange: (value) => setStatus(value as ParticipantStatus),
-            options: statusOptions,
-          },
-          {
-            id: "university",
-            label: t("certificateUniversity"),
-            icon: BuildingsIcon,
-            type: "single",
-            value: university,
-            resetValue: "",
-            onChange: setUniversity,
-            options: universities.map((u) => ({ value: String(u.id), label: u.name })),
-          },
-        ]}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {(canExport || canExportActivities) && (
+    <PageLayout width="workspace">
+      <PageHeader
+        title={t("users")}
+        nav={nav}
+        secondaryActions={<CertificatesMenu />}
+        primaryAction={<IssueCertificatePanel variant="default" onIssued={roster.reload} />}
+      />
+      <div className="space-y-4">
+        <ListToolbar
+          search={{
+            id: "certificate-search",
+            label: t("certificateSearchParticipants"),
+            value: search,
+            onValueChange: setSearch,
+          }}
+          filters={[
+            {
+              id: "status",
+              label: t("statusColumn"),
+              icon: SealCheckIcon,
+              type: "single",
+              value: status,
+              resetValue: "all",
+              onChange: (value) => setStatus(value as ParticipantStatus),
+              options: statusOptions,
+            },
+            {
+              id: "university",
+              label: t("certificateUniversity"),
+              icon: BuildingsIcon,
+              type: "single",
+              value: university,
+              resetValue: "",
+              onChange: setUniversity,
+              options: universities.map((u) => ({ value: String(u.id), label: u.name })),
+            },
+          ]}
+          actions={
+            (canExport || canExportActivities) && (
               <SplitButton
                 loading={exporting}
                 onClick={() => (canExport ? void download("general") : setActivityExportOpen(true))}
@@ -219,61 +228,60 @@ export function AttendanceCertificatesTab() {
                 }
               >
                 <DownloadSimpleIcon aria-hidden="true" />
-                {t(canExport ? "exportCsv" : "activityAttendanceExport")}
+                {t(canExport ? "export" : "activityAttendanceExport")}
               </SplitButton>
-            )}
-            <IssueCertificatePanel onIssued={roster.reload} />
-          </div>
-        }
-      />
-      {canExport && (
-        <PresenceExportPanel open={presenceExportOpen} onOpenChange={setPresenceExportOpen} />
-      )}
-      {canExportActivities && (
-        <ActivityExportPanel open={activityExportOpen} onOpenChange={setActivityExportOpen} />
-      )}
-      {error && <ContextualError message={error} />}
-      <DataTable
-        label={t("certificates")}
-        hideConstantColumns
-        columns={columns}
-        data={people}
-        getRowId={(p) => String(p.userId)}
-        getRowHref={(p) => personCertificatesHref(p.userId)}
-        renderMobileRow={(p) => (
-          <MobileLinkRow title={personName(p)} href={personCertificatesHref(p.userId)}>
-            {p.universityName && <span>{p.universityName}</span>}
-            <span className="tabular-nums">
-              {t("certificateMeasuredHours")}: {p.eligibility.hours}
-            </span>
-            {p.eligibility.certifiedHours !== null && (
-              <span className="tabular-nums">
-                {t("certificateCertifiedHours")}: {p.eligibility.certifiedHours}
-              </span>
-            )}
-            <AwardStatus eligibility={p.eligibility} />
-          </MobileLinkRow>
+            )
+          }
+        />
+        {canExport && (
+          <PresenceExportPanel open={presenceExportOpen} onOpenChange={setPresenceExportOpen} />
         )}
-        loading={roster.initialLoading}
-        empty={{ title: t("noPeopleYet"), art: "contacts" }}
-        sort={sort}
-        onSortChange={setSort}
-        error={
-          roster.error
-            ? {
-                title: t("couldNotLoadCertificates"),
-                cause: roster.error,
-                onRetry: roster.reload,
-              }
-            : undefined
-        }
-      />
-      <RangePager
-        offset={offset}
-        pageSize={PAGE_SIZE}
-        total={page?.total ?? 0}
-        onOffsetChange={setOffset}
-      />
-    </div>
+        {canExportActivities && (
+          <ActivityExportPanel open={activityExportOpen} onOpenChange={setActivityExportOpen} />
+        )}
+        {error && <ContextualError message={error} />}
+        <DataTable
+          label={t("certificates")}
+          hideConstantColumns
+          columns={columns}
+          data={people}
+          getRowId={(p) => String(p.userId)}
+          getRowHref={(p) => personCertificatesHref(p.userId)}
+          renderMobileRow={(p) => (
+            <MobileLinkRow title={personName(p)} href={personCertificatesHref(p.userId)}>
+              {p.universityName && <span>{p.universityName}</span>}
+              <span className="tabular-nums">
+                {t("certificateMeasuredHours")}: {p.eligibility.hours}
+              </span>
+              {p.eligibility.certifiedHours !== null && (
+                <span className="tabular-nums">
+                  {t("certificateCertifiedHours")}: {p.eligibility.certifiedHours}
+                </span>
+              )}
+              <AwardStatus eligibility={p.eligibility} />
+            </MobileLinkRow>
+          )}
+          loading={roster.initialLoading}
+          empty={{ title: t("noPeopleYet"), art: "contacts" }}
+          sort={sort}
+          onSortChange={setSort}
+          error={
+            roster.error
+              ? {
+                  title: t("couldNotLoadCertificates"),
+                  cause: roster.error,
+                  onRetry: roster.reload,
+                }
+              : undefined
+          }
+        />
+        <RangePager
+          offset={offset}
+          pageSize={PAGE_SIZE}
+          total={page?.total ?? 0}
+          onOffsetChange={setOffset}
+        />
+      </div>
+    </PageLayout>
   );
 }

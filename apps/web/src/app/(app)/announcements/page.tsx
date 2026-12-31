@@ -144,9 +144,7 @@ export default function AnnouncementsPage() {
       setDeleting(null);
       void load();
     } catch (err) {
-      const message = apiErrorText(err, t, t("couldNotDeleteAnnouncement"));
-      setDeleteError(message);
-      toast.error(message, t("deleteAnnouncementAria"));
+      setDeleteError(apiErrorText(err, t, t("couldNotDeleteAnnouncement")));
     } finally {
       setBusy(false);
     }

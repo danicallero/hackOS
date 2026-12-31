@@ -350,8 +350,8 @@ at the first match:
 | A record's own detail: several sections, something to link to or return to | A **route**, or a detail pane beside the list |
 | Secondary detail that belongs with a section | Inline disclosure |
 | Another view of the same subject | `UnderlineNav` |
-| Editing a record with the list kept visible | `SidePanelEditor` |
-| One short decision or small form | `Modal` / `AlertModal` |
+| A record of three fields or more, with the list kept visible | `SidePanelEditor` |
+| One decision, or a form of one or two fields | `Modal` / `AlertModal` |
 
 A dialog that scrolls on a laptop, or holds its own tabs, list and form, should be a route.
 Never put a table, live list or a record's primary content in one.
@@ -375,8 +375,7 @@ checks as the action and shows its error if it fails. Never offer one the API ca
   `transform`: a transform makes the panel the containing block of the lists it hosts.
 - Modal height is capped at `100dvh - 32px`, width at the viewport minus 32 px; only the body
   scrolls. Side panels keep a 12 px desktop inset and take the full viewport below `sm`,
-  respecting the bottom safe area. A short editor sets `fitContent`, so the panel ends with its
-  footer.
+  respecting the bottom safe area.
 - Outside click, Escape, X and Cancel dismiss through the same handler and restore focus to the
   trigger, or to the next row, then the page, when the trigger is gone. With unsaved text an
   outside click does nothing. A pending mutation can't be dismissed or submitted twice, and a
@@ -466,7 +465,7 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
 
 - The browser never validates: every `<form>` has `noValidate`. A required field is marked with
   `required` on its `Label`, `FormLabel` or `FieldRow`; required is what the zod or API schema
-  refuses. In an `AuthCard` one CSS rule hides the marks while every visible field is required.
+  refuses and can be left blank, so a `Select` that always holds a value has no mark. In an `AuthCard` one CSS rule hides the marks while every visible field is required.
   `pnpm check:forms` guards both.
 - Uncommon or technical settings go behind "More options"; internal keys are generated from the
   primary label, never asked for.
@@ -474,6 +473,7 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
   application form).
 - An optional date whose absence has a meaning ("opens immediately", "never closes") gets an
   explicit checkbox (`DateTimeInput`'s `nullOption`), never a hint to leave it blank.
+  The date shows only while the box is unchecked.
 
 ### Persistent actions and save feedback
 
@@ -501,7 +501,8 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
   the bar (`@container`). `e2e/browser/phone-action-bars.spec.ts` checks it in the three languages.
 - The cookie notice floats over the viewport and publishes its height as `--cookie-notice-inset` on
   `<html>`. Anything sticky or floating at the bottom edge adds it to its offset, so a primary
-  action is never hidden behind the notice (#1179).
+  action is never hidden behind the notice (#1179). A frame as tall as the window uses
+  `frame-window` instead of `h-dvh`: the page would scroll by the height of the notice.
 
 ## Empty, error and status
 
@@ -511,7 +512,8 @@ How forms, pickers and validation are wired: [`docs/web/forms.md`](../web/forms.
 
 **Drawings**
 
-- The kinds are those of `EMILIA_ART` (`packages/shared/src/mascot-art.ts`), one set for the web and
+- `EMILIA_DRAWINGS` (`packages/shared/src/mascot-art.ts`) names each drawing by what it shows, and
+  `EMILIA_ART_NAMES` lists the ones each situation takes turns with. They are one set for the web and
   the app: add a drawing there, never a web-only one. A deployment without a mascot gets the line art
   of `empty-art.tsx` and `empty-icons.ts`; mascot drawings are reached only through
   `brand-artwork.ts`.

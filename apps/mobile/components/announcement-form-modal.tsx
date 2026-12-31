@@ -124,7 +124,7 @@ export function AnnouncementFormModal({
   const [scheduledSend, setScheduledSend] = useState(Boolean(initial?.publishAt));
   const [scheduledExpiry, setScheduledExpiry] = useState(Boolean(initial?.expiresAt));
   // Lets each language's Title field's "next" key jump straight into its own
-  // Message field — a multiline field's own return key inserts a newline
+  // Message field; a multiline field's own return key inserts a newline
   // instead, so chaining stops there rather than trying to jump languages.
   const bodyRefs = useRef<Record<AnnouncementLanguage, InkTextInputRef | null>>({
     es: null,

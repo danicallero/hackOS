@@ -114,13 +114,13 @@ async function main(): Promise<void> {
     await lockRoleGraph(client);
     const roleName = "system:superadmin";
     // Always keep this role above every other role, even one added after the
-    // last time this script ran — recompute its position on every invocation.
+    // last time this script ran; recompute its position on every invocation.
     const { rows: positionRows } = await client.query(
       `SELECT COALESCE(MAX(position), 0) + 1000 AS position FROM roles WHERE name <> $1`,
       [roleName],
     );
     const position = Number(positionRows[0].position);
-    // H8: system:superadmin must never be a user's shown "public role" — it is
+    // H8: system:superadmin must never be a user's shown "public role"; it is
     // real, auditable state (who holds it), but is_visible = false keeps it
     // out of the highest-position-visible-role computation (role.ts).
     const { rows: roleRows } = await client.query(

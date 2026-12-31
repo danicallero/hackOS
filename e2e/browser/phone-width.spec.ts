@@ -113,7 +113,7 @@ test("a button flush with the edge of the page does not make it scroll sideways"
   await auditFixture(page, true, "light");
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/challenges/1");
-  const language = page.getByRole("button", { name: /^Writing language/ }).first();
+  const language = page.getByRole("button", { name: /Writing language/ }).first();
   await expect(language).toBeVisible();
   const { right, scroll } = await language.evaluate((node) => ({
     right: node.getBoundingClientRect().right,

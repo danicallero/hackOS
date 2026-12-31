@@ -50,11 +50,14 @@ export function useEmailPreview(
     language,
     content,
     files,
+    placeLink,
   }: {
     language: Language;
     /** Null when there is nothing the API could show. */
     content: CampaignEmailContent | null;
     files: readonly CampaignAsset[];
+    /** Whether some of its recipients get the link to give back their place (H15). */
+    placeLink: boolean;
   },
 ) {
   const [shown, setShown] = useState<{ key: string; preview: LoadedPreview } | null>(null);
@@ -67,6 +70,7 @@ export function useEmailPreview(
     language,
     content,
     items: deliveryItems(files),
+    placeLink,
   };
   const key = JSON.stringify(body);
   const request = useRef(body);

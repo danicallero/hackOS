@@ -28,7 +28,7 @@ export function useFoodIntolerances(enabled = true) {
       void writeCachedValue(INTOLERANCES_CACHE_KEY, list);
     } catch (cause) {
       setError(toError(cause));
-      // The rest of the profile remains usable without intolerance labels —
+      // The rest of the profile remains usable without intolerance labels;
       // fall back to whatever was cached from the last successful fetch so
       // an offline first launch shows labels instead of raw numeric ids.
       try {

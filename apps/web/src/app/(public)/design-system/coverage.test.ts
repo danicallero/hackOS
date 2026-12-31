@@ -17,7 +17,6 @@ const INTERNAL: Record<string, string> = {
   FixedDigits: "fixed-width digit cells used only by the TV clock and countdown",
   AuthFrame: "owns the window with its header and footer; the sign-in pattern shows it in a frame",
   FooterMascot: "stands on the AuthFrame footer; the sign-in pattern shows it",
-  Emilia: "the standing mascot; the sign-in pattern and the motion page show it",
   CardMascot: "looks over the card on a phone; AuthFrame places it",
   AuthLoading: "placeholder card while an invitation or link is checked",
   AuthCardFooter: "link to another card's route; the AuthCard page changes cards in place",

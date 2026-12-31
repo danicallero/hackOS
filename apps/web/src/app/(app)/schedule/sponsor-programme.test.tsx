@@ -242,7 +242,7 @@ describe("SponsorProgramme (H68, H69)", () => {
   it("only reads the talks without the capability that governs them", async () => {
     await render();
     expect(container.querySelectorAll("li button")).toHaveLength(0);
-    expect(container.textContent).not.toContain("Nueva charla");
+    expect(container.textContent).not.toContain("Crear charla");
   });
 
   it("does not let a sponsor manager who does not assign hours press them", async () => {
@@ -271,7 +271,7 @@ describe("SponsorProgramme (H68, H69)", () => {
   it("creates a draft for the chosen company, which it asks for", async () => {
     query.data = editable;
     await render();
-    await click("Nueva charla");
+    await click("Crear charla");
     await typeTitle("Written for them");
     await click("Guardar borrador");
     expect(slotsApi.createActivity).not.toHaveBeenCalled();

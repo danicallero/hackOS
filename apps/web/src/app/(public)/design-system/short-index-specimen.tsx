@@ -31,7 +31,7 @@ export function ShortIndexSpecimen() {
         primaryAction={
           <Button onClick={() => setOpen(true)}>
             <PlusIcon aria-hidden="true" />
-            {t("newForm")}
+            {t("createForm")}
           </Button>
         }
       />
@@ -55,7 +55,7 @@ export function ShortIndexSpecimen() {
         size="sm"
         open={open}
         onOpenChange={setOpen}
-        title={t("newForm")}
+        title={t("createForm")}
         footer={
           <>
             <Button variant="outline" onClick={() => setOpen(false)}>

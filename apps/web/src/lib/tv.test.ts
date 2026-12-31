@@ -101,7 +101,7 @@ describe("upcomingWindow", () => {
     new Date(`2026-03-01T${String(hour).padStart(2, "0")}:30:00Z`).getTime();
 
   it("parks on the first activity that hasn't finished", () => {
-    // 11:30 — activity 2 is running, so it stays in view rather than scrolling off.
+    // 11:30: activity 2 is running, so it stays in view rather than scrolling off.
     const window = upcomingWindow(day, at(11), 2);
     expect(window.startIndex).toBe(1);
     expect(window.firstUpcomingIndex).toBe(1);
@@ -112,7 +112,7 @@ describe("upcomingWindow", () => {
   });
 
   it("keeps the block full at the end of the day instead of showing blank rows", () => {
-    // 15:30 — only activity 4 is left, but two rows still fit, so the block
+    // 15:30: only activity 4 is left, but two rows still fit, so the block
     // scrolls no further than the last full page.
     const window = upcomingWindow(day, at(15), 2);
     expect(window.startIndex).toBe(2);
@@ -140,7 +140,7 @@ describe("bestSponsorColumns", () => {
   const grid = (over: Partial<Parameters<typeof bestSponsorColumns>[0]> = {}) =>
     bestSponsorColumns({ count: 6, width: 1200, height: 700, gap: 12, maxColumns: 6, ...over });
 
-  it("takes the fewest columns whose rows still fit — the biggest logos", () => {
+  it("takes the fewest columns whose rows still fit: the biggest logos", () => {
     // Two columns would need three rows of tall tiles and overflow.
     expect(grid({ width: 1200, height: 700 })).toBe(3);
     expect(grid({ width: 1200, height: 1400 })).toBe(2);

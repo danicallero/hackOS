@@ -171,7 +171,7 @@ async function apply(
       .catch(() => undefined)
       .finally(() => reportingDismissals.delete(report));
   }
-  // Every running activity — including ones APNs started — reports its
+  // Every running activity, including ones APNs started, reports its
   // per-activity token so the server can update it.
   if (liveActivityHost.platform === "ios") {
     for (const [, surface] of result.running) {

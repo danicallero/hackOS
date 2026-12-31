@@ -169,7 +169,7 @@ export async function renderSchemaDbml(databaseUrl?: string): Promise<string> {
 
     const tableNames = [...new Set(columns.map((column) => column.table_name))];
     const output: string[] = [
-      "// GENERATED FILE — do not edit manually.",
+      "// GENERATED FILE. Do not edit manually.",
       "// Refresh with: pnpm schema:dump",
       "// Source: the public schema after applying apps/api/db/migrations/*.sql.",
       "// This is a human-facing ERD snapshot, not an executable migration.",

@@ -113,7 +113,7 @@ describe("rendering in the background (H53, #1420)", () => {
 
   it("gives up when the brand lost a file while the piece waited (#2138)", async () => {
     const { headers, path } = await producerWithRender();
-    await emptySlot("characters.emilia");
+    await emptySlot("logos.horizontal-navy");
     await work();
     expect(await read(headers, path)).toMatchObject({
       ...{ status: "failed", error: "campaign_brand_missing" },
@@ -125,7 +125,7 @@ describe("rendering in the background (H53, #1420)", () => {
     const { renderId } = await producerWithRender();
     await pool.query(
       "UPDATE edition_brand_files SET storage_key = 'brand-stand-in/none' WHERE slot = $1",
-      ["characters.emilia"],
+      ["logos.horizontal-navy"],
     );
     await work();
     expect(await renderState(renderId)).toMatchObject({ status: "queued", attempts: 0 });
@@ -501,7 +501,8 @@ describe("restarts and races (H53, #1420)", () => {
       ...{ id: renderId, campaignId: id, pieceName: "Aviso", version: 1 },
       ...{ language: "es", format: "square", output: "png" },
     };
-    const made = resultOf({ request: {} } as never) as unknown as MadeFile;
+    const file = resultOf({ request: {} } as never) as unknown as MadeFile;
+    const made = { ...file, companies: null };
     await expect(storeRender(lost, task, made, (async function* () {})())).rejects.toThrow(
       RenderLost,
     );

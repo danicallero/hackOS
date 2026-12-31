@@ -1,9 +1,11 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { usePathname } from "next/navigation";
 import { PageHeader } from "@/components/common/page-header";
 import { UnderlineNav } from "@/components/common/underline-nav";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
@@ -85,6 +87,17 @@ export function HomeSectionHeader() {
             : "eventInformation",
       )}
       nav={<HomeNavigation />}
+      secondaryActions={
+        pathname === "/inbox" && (
+          <LinkIconButton
+            label={t("notificationSettings")}
+            variant="outline"
+            href="/inbox/preferences"
+          >
+            <GearSixIcon aria-hidden="true" />
+          </LinkIconButton>
+        )
+      }
     />
   );
 }

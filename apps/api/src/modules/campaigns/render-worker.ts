@@ -1,21 +1,23 @@
+import type { CampaignDesign } from "@hackos/shared/campaign-design";
 import type { CampaignRenderJob } from "@hackos/shared/campaign-render";
 import { type CampaignBrandUse, campaignBrandSlots } from "@hackos/shared/campaign-template-brand";
 import {
   type CampaignTemplateSpec,
+  campaignPieceTemplate,
   campaignRevealedFacts,
-  campaignTemplate,
 } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceContent, CampaignPieceVariant } from "@hackos/shared/campaigns";
-import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { editionClosedFromDatabase } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
-import { ServiceUnavailableError } from "../../runtime/errors.js";
+import { ConflictError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import { readBrandColors } from "../brand/colors.js";
 import { emptyBrandSlots, readPieceBrand } from "../brand/files.js";
+import { companiesOf, readCompanyLogos } from "./companies.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
 import {
@@ -49,13 +51,14 @@ interface TaskRow extends RenderTask {
   templateId: string;
   templateVersion: number;
   content: CampaignPieceContent;
+  design: CampaignDesign | null;
 }
 
 async function readTask(lease: RenderLease): Promise<TaskRow> {
   const { rows } = await pool.query<TaskRow>(
     `SELECT r.id, r.campaign_id AS "campaignId", r.language, r.format, r.output,
             p.name AS "pieceName", v.number AS version, v.template_id AS "templateId",
-            v.template_version AS "templateVersion", v.content
+            v.template_version AS "templateVersion", v.content, v.design
        FROM campaign_renders r
        JOIN campaign_piece_versions v ON v.id = r.version_id
        JOIN campaign_pieces p ON p.id = v.piece_id
@@ -69,8 +72,8 @@ async function readTask(lease: RenderLease): Promise<TaskRow> {
 const giveUp = (reason: ConstructorParameters<typeof RenderFailure>[1], message: string) =>
   new RenderFailure("give_up", reason, message);
 
-function templateFor({ templateId, templateVersion }: TaskRow): CampaignTemplateSpec {
-  const template = campaignTemplate(templateId);
+function templateFor({ templateId, templateVersion, design }: TaskRow): CampaignTemplateSpec {
+  const template = campaignPieceTemplate(templateId, design);
   if (template?.version === templateVersion) return template;
   throw giveUp(ERROR_REASONS.CAMPAIGN_TEMPLATE_CHANGED, "The template changed in the queue");
 }
@@ -114,21 +117,45 @@ async function statementsOf(template: CampaignTemplateSpec, { fields }: Campaign
   };
 }
 
-async function jobFor(task: TaskRow): Promise<CampaignRenderJob> {
+/** The logos can change while the piece waits, like the files of the brand. */
+async function logosFor(
+  template: CampaignTemplateSpec,
+  { format }: TaskRow,
+  variant: CampaignPieceVariant,
+) {
+  try {
+    const companies = await companiesOf(pool, template, format, variant);
+    return {
+      logos: await readCompanyLogos(template, companies ?? []),
+      companies: companies?.map(({ logoUrl }) => logoUrl) ?? null,
+    };
+  } catch (error) {
+    if (!(error instanceof ConflictError)) throw error;
+    const { code } = error.details as { code: ErrorReason };
+    throw giveUp(code, error.message);
+  }
+}
+
+async function jobFor(
+  task: TaskRow,
+): Promise<{ job: CampaignRenderJob; companies: string[] | null }> {
   const template = templateFor(task);
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);
-  const { language: locale, format, output } = task;
+  const { language: locale, format, output, design } = task;
   const { fields, images } = variant;
-  return {
+  const { logos, companies } = await logosFor(template, task, variant);
+  const job = {
     request: {
       ...{ template: template.id, format, locale, output, fields },
+      ...(design && { design }),
       ...(await statementsOf(template, variant)),
     },
-    images: await readImages(images),
+    images: { ...(await readImages(images)), ...logos },
     colors: await readBrandColors(pool),
-    brand: await brandFor(template, { format, fields, images: Object.keys(images) }),
+    brand: await brandFor(template, { format, fields, images: Object.keys(images), design }),
   };
+  return { job, companies };
 }
 
 /** Holds a render while it is made, and calls `onLost` as soon as it is someone else's. */
@@ -213,7 +240,7 @@ async function runRender(lease: RenderLease, stopping?: AbortSignal): Promise<bo
   const keeper = new LeaseKeeper(lease, () => lost.abort());
   try {
     const task = await readTask(lease);
-    const job = await jobFor(task);
+    const { job, companies } = await jobFor(task);
     await renderRemotely(job, {
       signal: AbortSignal.any([lost.signal, ...(stopping ? [stopping] : [])]),
       onProgress: (percent) => keeper.report(percent),
@@ -224,7 +251,7 @@ async function runRender(lease: RenderLease, stopping?: AbortSignal): Promise<bo
             "The render worker has another version of the template",
           );
         }
-        await storeRender(lease, task, made, bytes);
+        await storeRender(lease, task, { ...made, companies }, bytes);
       },
     });
     await keeper.stop();

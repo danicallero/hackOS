@@ -2,14 +2,16 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useEffect, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
 import type { HelperCard, HelpTopic } from "@/lib/help-desk";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
 import { expireServerStatePrefix } from "@/lib/server-state";
 import { useCan } from "@/lib/session";
@@ -66,14 +68,12 @@ export function useHelpdesk<T>(
 export function HelpdeskError({
   error,
   retry,
-  fallback = "helpDeskLoadError",
 }: {
   error: unknown;
   retry?: () => Promise<unknown>;
-  fallback?: MessageKey;
 }) {
   const { t } = useLocale();
-  return <LoadFailure title={t(fallback)} error={error} onRetry={retry} />;
+  return <LoadFailure title={t("helpDeskLoadError")} error={error} onRetry={retry} />;
 }
 export function TopicsPicker({
   value,
@@ -159,8 +159,16 @@ export function TopicsPicker({
         onSearchChange={setQ}
         placeholder={t(allowAdd ? "selectPlaceholder" : "helpDeskOther")}
       />
-      {createError ? <HelpdeskError error={createError} /> : null}
-      {resource.error ? <HelpdeskError error={resource.error} retry={resource.reload} /> : null}
+      {createError ? (
+        <ContextualError message={apiErrorText(createError, t, t("helpDeskSaveError"))} />
+      ) : null}
+      {resource.error ? (
+        <ContextualError
+          message={apiErrorText(resource.error, t, t("helpDeskLoadError"))}
+          error={resource.error}
+          onRetry={resource.reload}
+        />
+      ) : null}
     </div>
   );
 }

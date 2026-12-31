@@ -286,7 +286,7 @@ function PersonalDetailsForm({
                 name="language"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel required>{t("language")}</FormLabel>
+                    <FormLabel>{t("language")}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger className="w-full">

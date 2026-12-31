@@ -1,257 +1,359 @@
-import { BEACON_LIGHT, BEACON_PILL_LIGHT } from "@hackos/shared/brand-colors";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { at, type Box, img, need, px } from "../blocks/poster.js";
-import { qrSvg } from "../blocks/qr.js";
-import type { BrandAsset } from "../brand/library.js";
-import { shade, shadeOver } from "../brand/shades.js";
+import { onDigit, paintedAt } from "../blocks/cast.js";
+import type { Box } from "../blocks/poster.js";
+import { drifts, stars, wave } from "../blocks/setting.js";
 import {
-  COUNT_LINE,
-  DATES_LINE,
-  DATES_SPACING,
-  PILL,
-  PLACE_LINE,
-  PLACE_SPACING,
-  type PlacesLeftLayout,
-  placesLeftLayout,
-  placesLeftQr,
-  type Scrim,
-  type TextBlock,
-  WORD_LINE,
-} from "./places-left-layout.js";
-import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
-
-const DURATION = 8;
-/** A whole number of beacon turns, so the still shows the darkest drawing, as the covers do. */
-const STILL_AT = 4;
-const EXIT_AT = 7.2;
-/** One flash a second: WCAG 2.3.1 allows three. */
-const TURN = 1;
-const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
+  arrives,
+  besideLogo,
+  bottomOf,
+  code,
+  type Drawing,
+  endOf,
+  type Frame,
+  frameOf,
+  moved,
+  moves,
+  picture,
+  rightOf,
+  rowsOf,
+  SHEET_SECONDS,
+  SHEET_STILL,
+  type Sheet,
+  type StackItem,
+  setting,
+  sheetDocument,
+  stack,
+  type Words,
+  words,
+} from "../blocks/sheet.js";
+import { textWidth } from "../blocks/text-fit.js";
+import type { BrandAsset } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
+import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
- * #1420: how many places are left, a copy of the covers HackUDC made for the last weeks of
- * the 2027 registration (`a-auditorio`): the auditorium photo under navy, the status pill,
- * the number in the amber of the beacon between its words, the date, place and web address,
- * and Emilia with the V16 beacon lit. Without a photo it takes the ground of the sister
- * cover with no photo (`b-baliza`): navy with the beacon's light.
- *
- * The words before and after the number are two fields because their order changes with the
- * language: "Quedan 80 plazas", "80 places left".
+ * #1420: few places left. The Tower of Hercules lights the number, Emilia stands on it and the
+ * others are already swimming over. With a photo, the photo takes the place of the coast.
  */
 export const placesLeftTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES["places-left"],
-  durationSeconds: DURATION,
-  stillAtSeconds: STILL_AT,
-  sampleFields: {
-    status: "La baliza está encendida",
-    before: "Quedan",
-    count: "80",
-    after: "plazas",
-    dates: "26-28 FEB 2027",
-    place: "A Coruña, 500 hackers",
-    cta: "www.hackudc.com",
-  },
-  compose: composePlacesLeft,
+  durationSeconds: SHEET_SECONDS,
+  stillAtSeconds: SHEET_STILL,
+  sampleFields: { before: "Quedan", count: "80", after: "plazas" },
+  compose: (input) => sheetDocument(input, placesLeftSheet(input)),
 };
 
-/** Measured on the drawings of the beacon; the brand palette has no amber. */
-export const BEACON = { light: BEACON_LIGHT, glow: "#d16818" } as const;
+/** The lamp of the tower and its glass, as shares of the drawing. */
+const LAMP = { x: 0.258, y: 0.305 };
+const GLASS = [
+  [0.151, 0.272],
+  [0.38, 0.272],
+  [0.368, 0.347],
+  [0.139, 0.347],
+] as const;
+const TOWER_RATIO = 253.25 / 383.43;
 
-const gradient = ({ axis, stops }: Scrim) =>
-  `linear-gradient(${axis === "x" ? "90deg" : "180deg"}, ${stops
-    .map(({ at: point, alpha }) => `${shadeOver("navy", alpha)} ${px(point)}`)
-    .join(", ")})`;
+/** The water: how far each wave is over the light one, which has the logo in it. */
+const DEPTH = {
+  wide: { middle: 62, back: 128, swimmers: 0.84 },
+  square: { middle: 70, back: 146, swimmers: 0.9 },
+  post: { middle: 82, back: 172, swimmers: 1 },
+  tall: { middle: 86, back: 180, swimmers: 1.05 },
+} as const;
+/** How far the ones who swim show over the back wave. */
+const HEADS = 128;
 
-const lampOf = ({ bird }: PlacesLeftLayout) => ({
-  x: bird.left + bird.width * 0.6,
-  y: bird.top + bird.height * 0.05,
-});
-
-function ground(input: TemplateInput, layout: PlacesLeftLayout): string {
-  const { photo } = input.images;
-  if (photo) {
-    const { src } = input.brand.use(photo);
-    const background = [...layout.scrims].reverse().map(gradient).join(", ");
-    return `<img id="photo" src="${src}" alt="" />
-      <div id="shade" style="background:${background}"></div>`;
-  }
-  const lamp = lampOf(layout);
-  const beam = {
-    left: lamp.x - 1700 * layout.unit,
-    top: lamp.y - 210 * layout.unit,
-    width: 1700 * layout.unit,
-    height: 420 * layout.unit,
-  };
-  return `<div id="beam" style="${at(beam)}"><div></div></div>`;
-}
-
-/**
- * One turn of the beacon: each drawing fades in over the one before it, and the last one
- * fades out over the first, which is always there.
- */
-function beaconKeyframes(count: number): string {
-  const point = (index: number) => `${((100 * index) / count).toFixed(3)}%`;
-  const frames: string[] = [];
-  for (let index = 1; index < count; index += 1) {
-    const shown =
-      index === count - 1
-        ? `${point(index)} { opacity: 1; }`
-        : `${point(index)}, ${point(index + 1)} { opacity: 1; } ${point(index + 1.01)} { opacity: 0; }`;
-    frames.push(
-      `@keyframes turn-${index} { 0%, ${point(index - 1)} { opacity: 0; } ${shown} 100% { opacity: 0; } }`,
-      `#beacon-${index} { animation: turn-${index} ${TURN}s linear ${DURATION / TURN} both; }`,
-    );
-  }
-  return frames.join("\n      ");
-}
-
-const drawingsOf = ({ brand }: TemplateInput): readonly BrandAsset[] =>
-  need(brand.library.sequences, "emiliaBeacon", brand.library);
-
-function emilia(input: TemplateInput, layout: PlacesLeftLayout): string {
-  const { width, height } = layout.emilia;
-  const whole = { left: 0, top: 0, width, height };
-  const drawings = drawingsOf(input).map((drawing, index) =>
-    img(input.brand, drawing, whole, `beacon-${index}`),
+function coast(input: TemplateInput, { format, unit, shape }: Frame, sea: number) {
+  const { width } = format;
+  const height = Math.min(
+    sea * 0.88,
+    { wide: 600, square: 440, post: 522, tall: 640 }[shape] * unit,
   );
-  const lamp = lampOf(layout);
-  const spread = 2.2 * height;
-  const light = {
-    left: lamp.x - spread / 2,
-    top: lamp.y - spread / 2,
-    width: spread,
-    height: spread,
+  const across = height * TOWER_RATIO;
+  const box = {
+    left: width - across * (shape === "wide" ? 0.92 : 1),
+    top: sea - height + 14 * unit,
+    width: across,
+    height,
   };
-  return `<div id="light" style="${at(light)}"></div>
-      <div id="emilia" style="${at(layout.emilia)}">${drawings.join("")}</div>`;
-}
-
-function text(id: string, value: string | undefined, block: TextBlock | null, before = "") {
-  if (!value || !block) return "";
-  return `<div id="${id}" style="${at(block)};font-size:${px(block.size)}">${before}<span>${escapeHtml(value)}</span></div>`;
-}
-
-/** The number, with its glow behind it. */
-function count(value: string | undefined, block: TextBlock) {
-  const glow: Box = {
-    left: -0.35 * block.size,
-    top: -0.35 * block.size,
-    width: block.width + 0.7 * block.size,
-    height: block.height + 0.7 * block.size,
+  const tower = paintedAt(
+    input,
+    "tower",
+    ["illustrations", "lighthouse"],
+    { x: box.left + across / 2, ground: bottomOf(box), height },
+    { role: "setting", leaves: true },
+  );
+  const glass = GLASS.map(([x, y]) => `${box.left + x * across},${box.top + y * height}`);
+  return {
+    tower,
+    glass: setting(
+      "lamp",
+      format,
+      `<polygon points="${glass.join(" ")}" fill="${shade("yellow")}"/>`,
+    ),
+    lamp: { x: box.left + LAMP.x * across, y: box.top + LAMP.y * height },
+    left: box.left + 0.08 * across,
   };
-  return text("count", value, block, `<i id="glow" style="${at(glow)}"></i>`);
 }
 
-function qr(input: TemplateInput, layout: PlacesLeftLayout): string {
-  const target = placesLeftQr(input.fields);
-  if (!target || !layout.qr) return "";
-  // The card is light, so its margin adds to the two modules of quiet zone.
-  const code = qrSvg(target, {
-    color: shade("navy"),
-    quietZone: 2,
-    shape: "rounded",
-  });
-  return `<div id="qr" style="${at(layout.qr)}">${code}</div>`;
-}
+const beam = ({ format, unit }: Frame, { x, y }: { x: number; y: number }, lit: Box) =>
+  setting(
+    "beam",
+    format,
+    `<polygon points="${x},${y} -60,${lit.top - 170 * unit} -60,${bottomOf(lit) + 110 * unit}" fill="${shade("beam")}"/>`,
+  );
 
-function styles(input: TemplateInput, layout: PlacesLeftLayout): string {
-  const { format, brand, images } = input;
-  const { width, height } = format;
-  const [cream, sky, navy] = [shade("paper"), shade("skyPlain"), shade("navy")];
-  const red = shade("red");
-  const { unit, textUnit } = layout;
-  const u = (value: number) => px(value * unit);
-  const t = (value: number) => px(value * textUnit);
-  const plain = `radial-gradient(ellipse 70% 40% at 72% 62%, rgba(209, 104, 24, 0.35), transparent 70%), radial-gradient(ellipse 90% 60% at 50% 0%, ${shade("navyGlow")}, ${navy} 70%)`;
-  return `
-      ${brand.fontFaces(["display", "text", "heavy"])}
-      * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${navy}; }
-      #ground, #scene, #texts { position: absolute; inset: 0; overflow: hidden; }
-      #ground { background: ${images.photo ? navy : `${plain}, ${navy}`}; }
-      #ground > *, #scene > *, #texts > * { position: absolute; }
-      #photo { width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
-      #shade { inset: 0; }
-      #beam { transform: rotate(-14deg); transform-origin: 100% 50%; filter: blur(${u(28)}); }
-      /* Clipped inside the blur, so the edges of the beam stay soft. */
-      #beam div { height: 100%; clip-path: polygon(0 0, 100% 44%, 100% 56%, 0 100%);
-        background: linear-gradient(90deg, transparent, rgba(248, 160, 66, 0.1) 40%, rgba(248, 160, 66, 0.28)); }
-      #emilia { ${images.photo ? "" : "mix-blend-mode: lighten; "}-webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%); }
-      .art { position: absolute; display: block; }
-      #light { background: radial-gradient(circle, ${BEACON.glow} 0%, transparent 65%); mix-blend-mode: screen; }
-      #texts { color: ${cream}; font-family: Inter, sans-serif; white-space: nowrap; }
-      /* Inter's kerning widens some pairs, and these end where they were measured. */
-      #status, #cta, #dates, #place { font-kerning: none; }
-      #status, #cta { display: flex; align-items: center; border-radius: 999px; padding: 0 ${t(PILL.padding)};
-        font-weight: 800; line-height: 1; letter-spacing: ${PILL.letterSpacing}em; text-transform: uppercase; }
-      #status { gap: ${t(PILL.dotGap)}; color: ${BEACON.light}; background: rgba(248, 160, 66, ${BEACON_PILL_LIGHT});
-        box-shadow: inset 0 0 0 2px rgba(248, 160, 66, 0.55); }
-      #dot { flex: none; width: ${t(PILL.dot)}; height: ${t(PILL.dot)}; border-radius: 50%; background: ${BEACON.light};
-        box-shadow: 0 0 ${t(18)} ${t(6)} rgba(248, 160, 66, 0.75); }
-      #cta { background: ${red}; }
-      #before, #after { font-family: Arvo, serif; font-weight: 700; line-height: ${WORD_LINE}; text-transform: uppercase; }
-      #count { font-family: Arvo, serif; font-weight: 700; line-height: ${COUNT_LINE}; color: ${BEACON.light};
-        transform-origin: 40% 50%; text-shadow: 0 0 ${u(60)} rgba(248, 160, 66, 0.45), 0 ${u(8)} 0 rgba(0, 0, 0, 0.25); }
-      #count span { position: relative; }
-      #glow { position: absolute; background: radial-gradient(closest-side, rgba(248, 160, 66, 0.55), transparent); }
-      #dates { font-weight: 900; letter-spacing: ${DATES_SPACING}em; line-height: ${DATES_LINE}; }
-      #place { font-weight: 700; letter-spacing: ${PLACE_SPACING}em; line-height: ${PLACE_LINE}; color: ${sky}; white-space: ${layout.place?.lines === 2 ? "normal" : "nowrap"}; }
-      #qr { background: ${cream}; border-radius: ${u(28)}; padding: ${u(10)}; }
-      #qr svg { display: block; width: 100%; height: 100%; }
-      /* Motion: the beacon turns from the first frame to the last; the words come in, the
-         number lands, and all of them leave, so a screen loops on the photo and the beacon. */
-      ${beaconKeyframes(drawingsOf(input).length)}
-      #light, #glow { animation: flash ${TURN}s ease-in-out ${DURATION / TURN} both; }
-      #dot { animation: blink ${TURN}s ease-in-out ${DURATION / TURN} both; }
-      #status { animation: slide 600ms ${EASE_OUT} 100ms both; }
-      #before { animation: slide 600ms ${EASE_OUT} 300ms both; }
-      #count { animation: land 700ms ${EASE_OUT} 700ms both; }
-      #after { animation: slide 600ms ${EASE_OUT} 1100ms both; }
-      #dates { animation: rise 600ms ${EASE_OUT} 1400ms both; }
-      #place { animation: rise 600ms ${EASE_OUT} 1500ms both; }
-      #cta, #qr { animation: rise 600ms ${EASE_OUT} 1700ms both; }
-      #texts { animation: out 600ms ease-in ${EXIT_AT}s forwards; }
-      @keyframes flash { 0%, 12%, 78%, 100% { opacity: 0.1; } 38% { opacity: 0.7; } }
-      @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-      @keyframes slide { from { opacity: 0; transform: translateX(${u(-60)}); } to { opacity: 1; transform: none; } }
-      @keyframes rise { from { opacity: 0; transform: translateY(${u(40)}); } to { opacity: 1; transform: none; } }
-      @keyframes land { 0% { opacity: 0; transform: scale(2); } 45% { opacity: 1; } 60% { transform: scale(0.94); } 100% { opacity: 1; transform: none; } }
-      @keyframes out { to { opacity: 0; } }`;
-}
-
-function composePlacesLeft(input: TemplateInput): string {
-  const { format, locale, fields, images } = input;
-  const { width, height } = format;
-  const layout = placesLeftLayout(format, fields, Boolean(images.photo));
-  const clip = (id: string, track: number, content: string) =>
-    `<div id="${id}" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="${track}">
-      ${content}
-    </div>`;
-  const texts = [
-    text("status", fields.status, layout.status, '<i id="dot"></i>'),
-    count(fields.count, layout.count),
-    text("before", fields.before, layout.before),
-    text("after", fields.after, layout.after),
-    text("dates", fields.dates, layout.dates),
-    text("place", fields.place, layout.place),
-    text("cta", fields.cta, layout.cta),
-    qr(input, layout),
+/** Everyone in the water, between the waves that hide what is under it. */
+function sea(
+  input: TemplateInput,
+  { format, unit, shape }: Frame,
+  { light, swimmers }: { light: number; swimmers: readonly string[] },
+): Drawing[] {
+  const { width } = format;
+  const depth = DEPTH[shape];
+  const middle = light - depth.middle * unit;
+  const back = light - depth.back * unit;
+  const size = depth.swimmers * unit;
+  const swims = (id: string, x: number, height: number, up: number, tilt = 0) =>
+    swimmers.includes(id)
+      ? [
+          paintedAt(
+            input,
+            id,
+            ["characters", id === "crab" ? "crabLaptop" : id],
+            { x: x * width, ground: back + (height - up) * size, height: height * size },
+            { tilt },
+          ),
+        ]
+      : [];
+  const [octopus, scallop, crab, shrimp] =
+    shape === "wide" ? [0.5, 0.61, 0.715, 0.89] : [0.165, 0.373, 0.593, 0.838];
+  const length = 320 * unit;
+  return [
+    wave("wave-back", format, { top: back, length, rise: 24 * unit, color: shade("nightFront") }),
+    ...swims("octopus", octopus, 226, 108, -6),
+    ...swims("scallop", scallop, 156, 48, 5),
+    ...swims("crab", crab, 247, 112),
+    wave("wave-middle", format, {
+      ...{ top: middle, length: length * 1.06, rise: 24 * unit, color: shade("seaMiddle") },
+    }),
+    ...swims("shrimp", shrimp, 151, -38, -10),
+    wave("wave-front", format, { top: light, length, rise: 24 * unit, color: shade("skyPlain") }),
   ];
-  return `<!doctype html>
-<html lang="${locale}">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=${width}, height=${height}" />
-    <style>${styles(input, layout)}
-    </style>
-  </head>
-  <body>
-    <div id="root" data-composition-id="main" data-no-timeline data-start="0" data-duration="${DURATION}" data-width="${width}" data-height="${height}">
-      ${clip("ground", 0, ground(input, layout))}
-      ${clip("scene", 1, emilia(input, layout))}
-      ${clip("texts", 2, texts.filter(Boolean).join("\n      "))}
-    </div>
-  </body>
-</html>
-`;
+}
+
+const LARGEST = { wide: 640, square: 420, post: 640, tall: 700 } as const;
+const TITLE = { wide: 118, square: 104, post: 150, tall: 128 } as const;
+
+export function placesLeftSheet(input: TemplateInput): Sheet {
+  const { fields, images, format } = input;
+  const start = frameOf(input);
+  const { area, shape, unit, type } = start;
+  const isWide = shape === "wide";
+  const isOverLogo =
+    shape === "tall" ||
+    (shape === "square" && Boolean(fields.status || fields.dates || fields.place || fields.cta));
+  // Under the number they would leave it no height.
+  const isAside = isWide || (shape === "square" && isOverLogo);
+  const logo =
+    isWide || isOverLogo ? start.logo : { ...start.logo, left: rightOf(area) - start.logo.width };
+  const frame = { ...start, logo };
+  const codeSide = fields.qr && shape !== "tall" ? 176 * unit : 0;
+  const after: StackItem = {
+    ...{ id: "after", text: fields.after, lines: 2, max: isWide ? 200 : isAside ? 96 : 112 },
+    ...(isAside ? { grows: true } : { color: "navy" }),
+  };
+  const ink = { color: "navy" } as const;
+  const details: StackItem[] = [
+    { id: "status", text: fields.status, face: "text", max: 30, lines: 2, gap: 26, ...ink },
+    { id: "dates", text: fields.dates, face: "text", max: 30, lines: 1, gap: 26, ...ink },
+    { id: "place", text: fields.place, face: "text", max: 30, lines: 3, gap: 12, ...ink },
+    { id: "cta", text: fields.cta, max: 34, lines: 1, gap: 20, color: "red" },
+  ];
+
+  // The light water is as deep as what is written on it, which never takes the place of the number.
+  const deepest = format.height * 0.28;
+  const writtenEnd = isOverLogo ? Math.min(bottomOf(area), logo.top - 34 * unit) : bottomOf(area);
+  const written = isWide
+    ? besideLogo(frame, details, {
+        ...{ right: rightOf(area) - (codeSide ? codeSide + 30 * unit : 0), rises: 200 },
+      })
+    : stack(
+        frame,
+        {
+          ...{ left: area.left, top: writtenEnd - deepest, height: deepest },
+          width: isOverLogo
+            ? area.width - (codeSide ? codeSide + 30 * unit : 0)
+            : logo.left - area.left - 40 * unit,
+        },
+        [...(isAside ? [] : [after]), ...details],
+        "bottom",
+      );
+  const scan =
+    codeSide &&
+    code(fields.qr as string, {
+      left: rightOf(area) - codeSide,
+      top: isWide || isOverLogo ? bottomOf(area) - codeSide : logo.top - 28 * unit - codeSide,
+      ...{ width: codeSide, height: codeSide },
+    });
+  const light =
+    Math.min(
+      logo.top,
+      ...written.map(({ box }) => box.top),
+      ...(scan && !isWide && !isOverLogo ? [scan.box.top] : []),
+    ) -
+    (isWide ? 26 : 52) * unit;
+  const back = light - DEPTH[shape].back * unit;
+  const { photo } = images;
+  const shore = photo ? null : coast(input, frame, back);
+  const overWaves = photo ? light - 40 * unit : back - 56 * unit;
+  const overHeads = back - (HEADS * DEPTH[shape].swimmers + 6) * unit;
+  const besidePhoto = format.width * 0.56;
+  const right = shore ? shore.left - 24 * unit : isWide ? besidePhoto : rightOf(area);
+  const top =
+    photo && !isWide
+      ? Math.max(format.height * 0.16, Math.min(format.height * 0.36, overWaves - 380 * unit))
+      : area.top;
+
+  const beforeIn = (width: number, height = 210 * unit) =>
+    stack(frame, { ...area, top, width: Math.max(1, width), height: Math.max(1, height) }, [
+      { id: "before", text: fields.before, max: (TITLE[shape] * unit) / type, lines: 2 },
+    ]);
+  const whole = beforeIn((right - area.left) * (isWide ? 0.6 : 1));
+  const from = endOf(whole, top);
+  const hasMore = Boolean(fields.after);
+  const numberOn = (floor: number, width: number) => {
+    const room = floor - from - (whole.length > 0 ? 18 : 0) * unit;
+    const height = room * (photo ? 1 : isWide ? 0.84 : 0.61);
+    const count = words(
+      "count",
+      fields.count ?? "",
+      { left: area.left, top: 0, width, height },
+      { max: LARGEST[shape] * unit, lines: 1, color: "yellow" },
+    );
+    return moved(count, { top: floor - count.box.height });
+  };
+  const width = right - area.left;
+  const numberAt = (floor: number) => numberOn(floor, width * (isAside && hasMore ? 0.54 : 1));
+  // The number comes before the ones who swim: they leave when they would make it small.
+  const isAlone =
+    Boolean(photo) ||
+    numberAt(overWaves).size > numberAt(overHeads).size * (isWide ? 2 : isAside ? 1.1 : 1.3);
+  const heads = isAlone ? overWaves : overHeads;
+  const over = numberAt(heads);
+  // In a wide piece everyone swims on the right, so a short number can go down to the water.
+  const low = isWide && !photo ? numberOn(back - 24 * unit, format.width * 0.41 - area.left) : over;
+  const number = low.size > over.size ? low : over;
+
+  const beside = isAside ? besideNumber(number) : [];
+  function besideNumber({ box }: Words): Words[] {
+    const column = {
+      left: rightOf(box) + 44 * unit,
+      top: box.top,
+      width: right - rightOf(box) - 60 * unit,
+      height: Math.min(bottomOf(box), heads) - box.top,
+    };
+    return stack(frame, column, [after], "middle");
+  }
+
+  const digit = textWidth("arvoBold", number.text.slice(-1)) * number.size;
+  const large = number.box.height * (isWide ? 0.56 : shape === "tall" ? 0.9 : 0.68);
+  const high = Math.min(large, number.box.top - 24 * unit);
+  // She looks over the words when they leave her room, on her left or else over what follows the
+  // number, and stands under them when they do not.
+  const column = rightOf(number.box) + 44 * unit;
+  const follows = Math.min(...beside.map(({ box }) => box.top), bottomOf(number.box));
+  const places = [
+    beforeIn(
+      rightOf(number.box) - digit / 2 - high * 0.3 - area.left,
+      number.box.top - 14 * unit - top,
+    ),
+    beforeIn(right - column - 16 * unit, follows - 36 * unit - top).map((block) =>
+      moved(block, { left: column }),
+    ),
+  ];
+  const besideHer = isWide
+    ? places.find(([block]) => (block?.size ?? 0) >= (whole[0]?.size ?? 0) * 0.52)
+    : undefined;
+  const isBeside = besideHer !== undefined;
+  const under = Math.min(large, number.box.top - from - 14 * unit);
+  const height = isBeside ? high : under;
+  const spare = isBeside || photo ? 0 : number.box.top - from - under - 14 * unit;
+  const before = (besideHer ?? whole).map((block) => moved(block, { top: block.box.top + spare }));
+  const emilia = photo ? null : onDigit(input, number, { height, right });
+  const said = [...before, number, ...beside, ...written];
+  // The code takes the place of the shrimp at the end of the water.
+  const swimmers = [
+    ...(isAlone ? [] : ["octopus", "scallop", "crab"]),
+    ...(photo || (isWide && scan) ? [] : ["shrimp"]),
+  ];
+  const water = sea(input, frame, { light, swimmers });
+  const sky = { left: 0, top: 0, width: format.width, height: back };
+  const taken = said.flatMap(rowsOf);
+  const lit = isWide ? { ...number.box, height: number.box.height * 0.96 } : number.box;
+  return {
+    ...{ color: "navy", ground: "sky", frame },
+    blocks: [
+      ...(shore
+        ? [
+            stars(format, sky, [...taken, shore.tower.box, ...(emilia ? [emilia.box] : [])], unit),
+            beam(frame, shore.lamp, lit),
+            shore.tower,
+            shore.glass,
+            ...water,
+          ]
+        : [
+            ...(photo
+              ? [photoIn(input, photo, isWide ? besidePhoto : 0, isWide ? light : top - 44 * unit)]
+              : []),
+            ...water.filter(({ id }) => id === "wave-front"),
+          ]),
+      ...said,
+      ...(scan ? [scan] : []),
+      ...(emilia ? [emilia] : []),
+    ],
+    motion: motionOf(frame, shore, emilia),
+  };
+}
+
+function photoIn(input: TemplateInput, photo: BrandAsset, left: number, height: number): Drawing {
+  const box: Box = { left, top: 0, width: input.format.width - left, height };
+  return picture(input, photo, { id: "photo", box }, "object-fit:cover;object-position:50% 55%");
+}
+
+/** The light comes round, the number is lit, and she lands on it. */
+function motionOf(
+  { unit }: Frame,
+  shore: ReturnType<typeof coast> | null,
+  emilia: Drawing | null,
+): string {
+  const water = drifts(["wave-back", "wave-middle", "wave-front"], 320 * unit);
+  if (!shore || !emilia) return water;
+  const { x, y } = shore.lamp;
+  const bobs = "0%, 100% { transform: none; } 50% { transform: translateY(7%) rotate(-3deg); }";
+  return [
+    water,
+    moves("beam", "sweeps", "from { transform: rotate(38deg); } to { transform: none; }", {
+      ...{ at: 200, lasts: 1500, origin: `${x}px ${y}px` },
+    }),
+    moves(
+      "count",
+      "lights",
+      `from { color: ${shade("seaFront")}; } to { color: ${shade("yellow")}; }`,
+      {
+        ...{ at: 1200, lasts: 500 },
+      },
+    ),
+    arrives("emilia", `translateY(-${Math.round(bottomOf(emilia.box) + 40)}px)`, {
+      ...{ at: 1700, lasts: 800 },
+    }),
+    ...["octopus", "scallop", "crab", "shrimp"].map((id, index) =>
+      moves(id, "bobs", bobs, {
+        at: 200 + index * 250,
+        lasts: 1600,
+        turns: 3,
+        easing: "ease-in-out",
+      }),
+    ),
+  ].join("\n      ");
 }

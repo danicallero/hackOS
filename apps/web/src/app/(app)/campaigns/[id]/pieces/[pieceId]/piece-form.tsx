@@ -1,6 +1,6 @@
 "use client";
 
-import { type CampaignTemplateSpec, campaignTemplate } from "@hackos/shared/campaign-templates";
+import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceVariant, CampaignRenderProblem } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -15,6 +15,7 @@ import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { focusTabPanel } from "../../focus-tab-panel";
 import { MissingLanguage } from "../../missing-language";
+import { PieceCompanies } from "./piece-companies";
 import { inputNames, PieceContent } from "./piece-content";
 import { PieceImageField } from "./piece-image-field";
 import { PieceTextField } from "./piece-text-field";
@@ -22,7 +23,8 @@ import { type PieceDraft, type PieceInput, pieceInputId } from "./use-piece-draf
 
 interface LanguageProps {
   campaignId: number;
-  templateId: string;
+  /** Null for one this page does not know. */
+  template: CampaignTemplateSpec | null;
   draft: PieceDraft;
   /** Someone who can write, or who already has text here that must not go away. */
   showsForm: boolean;
@@ -34,8 +36,25 @@ export function PieceForm({
   onLanguageChange,
   ...props
 }: LanguageProps & { language: Language; onLanguageChange: (language: Language) => void }) {
+  return (
+    <PieceLanguages draft={props.draft} language={language} onLanguageChange={onLanguageChange}>
+      <LanguagePanel key={`${language}-${props.draft.round}`} {...props} language={language} />
+    </PieceLanguages>
+  );
+}
+
+export function PieceLanguages({
+  draft: { content, base, problems },
+  language,
+  onLanguageChange,
+  children,
+}: {
+  draft: PieceDraft;
+  language: Language;
+  onLanguageChange: (language: Language) => void;
+  children: React.ReactNode;
+}) {
   const { t } = useLocale();
-  const { content, base, problems } = props.draft;
   return (
     <Tabs value={language} onValueChange={(next) => onLanguageChange(next as Language)}>
       <UnderlineNav
@@ -55,72 +74,89 @@ export function PieceForm({
         })}
       />
       <TabsContent value={language} className="pt-4">
-        <LanguagePanel key={`${language}-${props.draft.round}`} {...props} language={language} />
+        {children}
       </TabsContent>
     </Tabs>
   );
 }
 
-function LanguagePanel({ language, ...props }: LanguageProps & { language: Language }) {
+export function NoLanguage({
+  language,
+  draft,
+  canAdd,
+}: {
+  language: Language;
+  draft: PieceDraft;
+  canAdd: boolean;
+}) {
   const { t } = useLocale();
-  const { campaignId, templateId, draft, showsForm, readOnly } = props;
+  return (
+    <MissingLanguage
+      title={t("campaignPieceNoLanguage", { language: languageName(language) })}
+      written={LANGS.filter((lang) => draft.content[lang])}
+      canAdd={canAdd}
+      onAdd={(from) => draft.addLanguage(language, from && draft.content[from])}
+    />
+  );
+}
+
+/** Nothing for the only language there is. */
+export function RemoveLanguage({ language, draft }: { language: Language; draft: PieceDraft }) {
+  const { t } = useLocale();
+  if (LANGS.every((lang) => lang === language || !draft.content[lang])) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={(event) => {
+        focusTabPanel(event.currentTarget);
+        draft.removeLanguage(language);
+      }}
+    >
+      {t("campaignPieceRemoveLanguage", { language: languageName(language) })}
+    </Button>
+  );
+}
+
+function LanguagePanel({ language, ...props }: LanguageProps & { language: Language }) {
+  const { campaignId, template, draft, showsForm, readOnly } = props;
   const variant = draft.content[language];
-  const template = campaignTemplate(templateId);
   if (!variant) {
-    return (
-      <MissingLanguage
-        title={t("campaignPieceNoLanguage", { language: languageName(language) })}
-        written={LANGS.filter((lang) => draft.content[lang])}
-        canAdd={showsForm && !readOnly}
-        onAdd={(from) => draft.addLanguage(language, from && draft.content[from])}
-      />
-    );
+    return <NoLanguage language={language} draft={draft} canAdd={showsForm && !readOnly} />;
   }
   if (!showsForm || !template) {
     return (
       <PieceContent
         campaignId={campaignId}
-        templateId={templateId}
+        template={template}
         language={language}
         variant={variant}
         title={languageName(language)}
       />
     );
   }
-  const isOnly = LANGS.every((lang) => lang === language || !draft.content[lang]);
   return (
     <div className="space-y-(--page-section-gap)">
       <VariantInputs {...props} language={language} template={template} variant={variant} />
-      {!isOnly && !readOnly && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={(event) => {
-            focusTabPanel(event.currentTarget);
-            draft.removeLanguage(language);
-          }}
-        >
-          {t("campaignPieceRemoveLanguage", { language: languageName(language) })}
-        </Button>
-      )}
+      {!readOnly && <RemoveLanguage language={language} draft={draft} />}
     </div>
   );
 }
 
-function VariantInputs({
+export function VariantInputs({
   campaignId,
-  templateId,
   draft,
   readOnly,
   language,
   template,
   variant,
-}: LanguageProps & {
+}: Pick<LanguageProps, "campaignId" | "draft" | "readOnly"> & {
   language: Language;
   template: CampaignTemplateSpec;
   variant: CampaignPieceVariant;
 }) {
-  const names = inputNames(templateId, variant);
+  const names = inputNames(template, variant);
+  const logos = names.images.filter((name) => template.companies?.images.includes(name));
   const problemOf = ({ part, name }: PieceInput) =>
     draft.problems.find(
       (problem) => problem.language === language && problem.part === part && problem.name === name,
@@ -150,7 +186,17 @@ function VariantInputs({
         required={template.requiredImages?.includes(name) ?? false}
         problem={problemOf(input)}
         readOnly={readOnly}
-        onChange={(value) => draft.setInput(input, value)}
+        onChange={(value) => {
+          const { [name]: _removed, ...uploaded } = variant.images;
+          const isLast = !logos.some((logo) => uploaded[logo] !== undefined);
+          // Without its last upload the piece would go back to the logos of Empresas by itself.
+          const isAll = template.companies?.byDefault === "all";
+          if (value === null && isAll && logos.includes(name) && isLast) {
+            draft.setLogos(language, logos, { images: {}, companies: [] });
+          } else {
+            draft.setInput(input, value);
+          }
+        }}
       />
     );
   };
@@ -161,7 +207,24 @@ function VariantInputs({
   return (
     <div className="grid items-start gap-4 sm:grid-cols-2">
       {names.requiredFields.map(field)}
-      {names.images.map(image)}
+      {template.companies && (
+        <PieceCompanies
+          template={template}
+          place={template.companies}
+          language={language}
+          variant={variant}
+          problem={draft.problems.find(
+            (problem) =>
+              problem.language === language &&
+              problem.part === "image" &&
+              template.companies?.images.includes(problem.name ?? ""),
+          )}
+          readOnly={readOnly}
+          onChange={(next) => draft.setLogos(language, template.companies?.images ?? [], next)}
+          uploads={logos.length > 0 ? logos.map(image) : null}
+        />
+      )}
+      {names.images.filter((name) => !logos.includes(name)).map(image)}
       {names.optionalFields.map(field)}
       {names.fields.length + names.images.length === 0 && <NothingToFill />}
       {old.map((input) => (

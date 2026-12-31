@@ -30,7 +30,9 @@ vi.mock("@/components/common/page-header", () => ({
 vi.mock("@/components/exports/presence-export-panel", () => ({
   PresenceExportPanel: () => <button type="button">export</button>,
 }));
-vi.mock("./views/certificates-tab", () => ({ AttendanceCertificatesTab: () => null }));
+vi.mock("./views/certificates-tab", () => ({
+  AttendanceCertificatesTab: () => <p>certificates</p>,
+}));
 vi.mock("./views/hours-tab", () => ({ HoursTab: () => null }));
 vi.mock("./views/overview-tab", () => ({ OverviewTab: () => null }));
 vi.mock("./views/people-tab", () => ({ PeopleTab: () => null }));
@@ -56,11 +58,10 @@ describe("People view headers (H24, H54)", () => {
       (button) => button.textContent === "export",
     );
 
-  it("puts the certificate menu on Certificates and no export", async () => {
+  it("leaves Certificates to draw its own header", async () => {
     address.view = "certificates";
     await act(async () => root.render(<PeoplePage />));
-    expect(certificateMenu()).not.toBeNull();
-    expect(exports()).toHaveLength(0);
+    expect(container.textContent).toBe("certificates");
   });
 
   it("puts the presence export on Presence and no certificate menu", async () => {

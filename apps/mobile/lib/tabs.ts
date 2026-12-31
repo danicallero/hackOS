@@ -150,8 +150,8 @@ export function shouldUseOverflowMenu(
 
 /**
  * True on real iPad hardware, and identically true for this same iPad build
- * running "Designed for iPad" on an Apple Silicon Mac — UIKit reports both
- * as the `.pad` interface idiom. Idiom — unlike a size-class check — is fixed
+ * running "Designed for iPad" on an Apple Silicon Mac: UIKit reports both
+ * as the `.pad` interface idiom. Idiom, unlike a size-class check, is fixed
  * for the process lifetime, so this doesn't flip mid-session as a Mac window
  * is resized. Other layouts use this seam for regular-width native Stack
  * header behavior; the custom tab bar itself stays in one cross-platform

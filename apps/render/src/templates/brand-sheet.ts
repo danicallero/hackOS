@@ -80,7 +80,7 @@ function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
         color: ${POSTER.ink};
         font: 400 ${unit}px/1.3 Inter, sans-serif;
       }
-      h1 { font: 700 ${unit * 3}px/1.1 Arvo, serif; }
+      h1 { font: 700 ${unit * 3}px/1.1 Arvo, Inter, serif; }
       .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: ${unit}px; }
       .swatch { display: flex; align-items: center; gap: ${Math.round(unit / 2)}px; }
       .swatch span { width: ${unit * 2}px; height: ${unit * 2}px; outline: 1px solid ${POSTER.ink}; }

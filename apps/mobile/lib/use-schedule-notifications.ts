@@ -19,7 +19,7 @@ export type CategoryState = "on" | "off" | "partial";
 
 /**
  * H59 per-category schedule notification model. Storage is the existing H51
- * `notification_preferences` table — no new tables:
+ * `notification_preferences` table; no new tables:
  *  - `schedule:type:<kind>` enabled=true is the category-wide subscription flag.
  *  - `schedule:<id>` enabled=true is an individual opt-in when its category
  *    isn't subscribed, or a muted entry (enabled=false) when it is.

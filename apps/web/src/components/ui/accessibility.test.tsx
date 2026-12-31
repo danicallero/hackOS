@@ -1,3 +1,4 @@
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { getByRole, queryByRole, waitFor } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
@@ -33,7 +34,7 @@ for (const Editor of [Modal, SidePanelEditor]) {
       return <>
         <button type="button" onClick={() => setOpen(true)}>Edit record</button>
         <button type="button">Background</button>
-        <Editor open={open} onOpenChange={setOpen} title="Editor" description="Edit details">
+        <Editor icon={UsersIcon} open={open} onOpenChange={setOpen} title="Editor" description="Edit details">
           <input aria-label="Details" />
           <button type="button">Save</button>
         </Editor>

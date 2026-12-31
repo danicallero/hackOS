@@ -6,7 +6,7 @@
  * through their `brand-artwork.ts`.
  */
 import { SAMPLE_LOGO_SHADES } from "@hackos/shared/mascot-avatars";
-import type { QueueStep } from "./queue-ladder";
+import type { QueueStep } from "@hackos/shared/queue-ladder";
 
 const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--muted)" stroke="none"/>
 <path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z"/>`;
@@ -98,11 +98,12 @@ ${FEET}
 const BLOWER = `<g transform="translate(52 23) rotate(7)"><svg x="-90" y="-30" width="81" height="60" viewBox="-90 -30 81 60" overflow="hidden"><g transform="translate(-50 0)"><g class="blower-paper"><g transform="translate(3 3)"><path d="M0-5H60V5H0z" fill="var(--muted)" stroke="none"/></g><path d="M0-5H60V5H0z" fill="var(--muted)"/><path d="M13-5h5V5h-5zM23-5h5V5h-5zM33-5h5V5h-5zM43-5h5V5h-5zM53-5h5V5h-5z" fill="currentColor" stroke="none"/><g transform="translate(0 -5)"><g class="blower-coil" transform="scale(.8)"><g transform="translate(3 3)"><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--muted)" stroke="none"/></g><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--muted)"/><g transform="translate(0 10)"><g class="blower-spiral"><path d="M10 0A7.500 7.500 0 0 0-5 0A5 5 0 0 0 5 0A2.500 2.500 0 0 0 0 0" stroke-width="2.200"/></g></g></g></g></g></g></svg>
 <path d="M2-2L-9-3.500V3.500L2 2z" fill="var(--muted)" stroke-width="2.400"/>
 <g class="blower-sound"><path d="M-63-6l-5-3M-64 3h-6M-63 12l-5 3" stroke-width="2.400"/></g></g>`;
+const PARTY_HAT = `<path d="M45 6.500C51-1 57-8 62-15C66-7 69 1 71 10C63 4 54 3 45 6.500z" fill="var(--muted)"/><path d="M53-2.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/>
+<path d="M62-15c-3-4-7-5-10-2M62-15c-1-5-1-7 1-10M62-15c3-4 7-5 10-2" stroke-width="2.400"/>`;
 const PARTY = `<g transform="translate(19 9) scale(.92)">${BODY}
 ${WING}
 ${FEET}
-<path d="M45 6.500C51-1 57-8 62-15C66-7 69 1 71 10C63 4 54 3 45 6.500z" fill="var(--muted)"/><path d="M53-2.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/>
-<path d="M62-15c-3-4-7-5-10-2M62-15c-1-5-1-7 1-10M62-15c3-4 7-5 10-2" stroke-width="2.400"/>
+${PARTY_HAT}
 ${BLOWER}
 <g transform="translate(0 2.500)">${BEAK}</g>
 <g class="eyes"><path d="M45 11.500c.8-3.600 4.400-3.600 5.400-.6M59.800 14.500c1.300-3.400 4.700-3 5.200.6" stroke-width="2.400"/></g>
@@ -116,8 +117,10 @@ ${FEET}
 <g class="turn-cloud"><g transform="translate(3 3)"><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z" fill="var(--muted)" stroke="none"/></g><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z"/></g>
 <g class="turn-rain"><path d="M38 17l-3 7M85 15l-3 7M30 32l-3 7M91 30l-3 7" stroke-width="2.400"/></g><g class="turn-drop" opacity="0"><path d="M55 -2c-3 4-3 7 0 7s3-3 0-7z" fill="var(--muted)" stroke-width="2"/></g>`;
 /** The train leaves towards a vanishing point at 170 18: every receding edge aims there. */
-const GOODBYE = `<g transform="translate(12 14) scale(.83)" stroke-width="3.200"><path d="M34 90.700L54 80M62 90.800L78 80L134 42.500" stroke-width="2.400"/><path d="M30 91H67M43 85H75" stroke-width="2.200"/>
-<path d="M-20 90H12L42 76.500M12 90v5"/>
+const STATION = `<path d="M34 90.700L54 80M62 90.800L78 80L134 42.500" stroke-width="2.400"/><path d="M30 91H67M43 85H75" stroke-width="2.200"/>
+<path d="M-20 90H12L42 76.500M12 90v5"/>`;
+const SUITCASE = `<g transform="translate(2.500 2.500)"><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z" fill="var(--muted)" stroke="none"/></g><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z"/><path d="M-6 57v-4q0-3 3-3h4q3 0 3 3v4"/><path d="M-9 57v26M7 57v26" stroke-width="2.200"/>`;
+const GOODBYE = `<g transform="translate(12 14) scale(.83)" stroke-width="3.200">${STATION}
 <g class="turn-depart"><g fill="var(--muted)" stroke-width="2.600"><ellipse cx="97" cy="67" rx="4.500" ry="6"/><ellipse cx="108" cy="60" rx="4" ry="5.300"/><ellipse cx="125" cy="49" rx="3" ry="4"/></g>
 <path d="M88-8L136 7V40L88 70z" fill="var(--muted)"/><path d="M95 10.700L110 12.100V29.700L95 32.600zM116 12.700L128 13.900V26.200L116 28.500z" fill="var(--background)" stroke-width="2.600"/><path d="M88 48L136 30.500" stroke-width="2.200"/>
 <path d="M48 72v7h10v-7M74 72v7h10v-7" fill="var(--muted)" stroke-width="2.600"/>
@@ -129,7 +132,7 @@ const GOODBYE = `<g transform="translate(12 14) scale(.83)" stroke-width="3.200"
 ${FEET}
 <g class="turn-farewell">${HELD_WING}</g></g>
 <path d="M45 33c-5-5-9-2-15-5 2 5-1 8 1 12 5-2 9 1 13-2z" fill="var(--background)" stroke-width="2.400"/>
-</g><g transform="translate(2.500 2.500)"><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z" fill="var(--muted)" stroke="none"/></g><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z"/><path d="M-6 57v-4q0-3 3-3h4q3 0 3 3v4"/><path d="M-9 57v26M7 57v26" stroke-width="2.200"/>
+</g>${SUITCASE}
 <g class="turn-heart"><path d="M14 25C9 21 6 18 8 14C10 11 13 12 14 15C15 12 18 11 20 14C22 18 19 21 14 25z" fill="var(--muted)" stroke-width="2.400"/></g>
 <g class="turn-smoke"><path d="M126-2C121-2 120-8 124-9C125-13 131-13 132-9M110-7C104-7 103-14 108-15C109-20 117-20 118-15" stroke-width="2.400"/></g></g>`;
 const GIFT = `<g transform="translate(14 0)"><g class="turn-surprise">${BODY}
@@ -139,14 +142,16 @@ ${WING}
 ${FEET}</g></g>
 <g transform="translate(-2 2)"><g class="turn-shake"><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z" fill="var(--background)" stroke="none"/><g transform="translate(2.500 2.500)"><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z" fill="var(--muted)" stroke="none"/></g><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z"/><path d="M21 46v39M31 46v39" stroke-width="2.200"/><g class="turn-lid"><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z" fill="var(--background)" stroke="none"/><g transform="translate(2.500 2.500)"><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z" fill="var(--muted)" stroke="none"/></g><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z"/><g transform="translate(2.500 2.500)"><path d="M26 45C19 45 10 41 11 34C12 28 22 32 26 45C30 32 40 28 41 34C42 41 33 45 26 45z" fill="var(--muted)" stroke="none"/></g><path d="M26 45C19 45 10 41 11 34C12 28 22 32 26 45C30 32 40 28 41 34C42 41 33 45 26 45z"/><path d="M26 45l-6 1M26 45l6 1" stroke-width="2.200"/></g></g></g>
 <g class="turn-burst"><path d="M6 22l4 5M22 14v6M-4 36l6 2" stroke-width="2.400"/></g>`;
-const SHIP = `<g transform="translate(2 11) scale(.84)" stroke-width="3.300"><path class="ship-wave-back" d="M4 73q7-7 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0" stroke-width="2.200"/><g class="ship"><path d="M99 56V-20"/><g class="ship-flag"><g class="ship-flag-tail"><path d="M141-19H150L146-.500 150 18H141z" fill="currentColor"/></g><path d="M99-19H141V18H99z" fill="currentColor"/><g transform="translate(101.06 -17.60) scale(0.09)" stroke="var(--background)" stroke-width="21"><path d="M232 176V138L212 108 190 138V166L176 178V288H130V328H302V288H250V188H424L320 8H112L8 190 112 372H322M416 224L354 330M148 116L128 150M78 206L118 268M276 62H300L350 148M320 228L302 258M370 228L344 272M74 160L130 62H224M284 118L302 148M122 186L140 216"/><path d="M148 116v.5M118 268v.5M276 62v.5M302 258v.5M344 272v.5M354 330v.5M224 62v.5M284 118v.5M140 216v.5" stroke-width="35"/></g></g>
+const SHIP_WAVE_BACK = `<path class="ship-wave-back" d="M4 73q7-7 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0" stroke-width="2.200"/>`;
+const SHIP_WAVES = `<g class="ship-wave"><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0V83Q59 101-4 83z" fill="var(--muted)" stroke="none"/><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0"/><path d="M20 86q5-4 10 0M54 89q5-4 10 0M88 86q5-4 10 0" stroke-width="2.200"/></g>`;
+const SHIP = `<g transform="translate(2 11) scale(.84)" stroke-width="3.300">${SHIP_WAVE_BACK}<g class="ship"><path d="M99 56V-20"/><g class="ship-flag"><g class="ship-flag-tail"><path d="M141-19H150L146-.500 150 18H141z" fill="currentColor"/></g><path d="M99-19H141V18H99z" fill="currentColor"/><g transform="translate(101.06 -17.60) scale(0.09)" stroke="var(--background)" stroke-width="21"><path d="M232 176V138L212 108 190 138V166L176 178V288H130V328H302V288H250V188H424L320 8H112L8 190 112 372H322M416 224L354 330M148 116L128 150M78 206L118 268M276 62H300L350 148M320 228L302 258M370 228L344 272M74 160L130 62H224M284 118L302 148M122 186L140 216"/><path d="M148 116v.5M118 268v.5M276 62v.5M302 258v.5M344 272v.5M354 330v.5M224 62v.5M284 118v.5M140 216v.5" stroke-width="35"/></g></g>
 ${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
 ${HELD_WING}
 <g transform="rotate(9 56 2)"><path d="M32 8C35 0 43-3 46-8C50-15 62-15 66-7C69-2 77 0 80 8C71 4 63 3 56 3C48 3 40 4 32 8z" fill="currentColor"/><path d="M50-7l12 6M62-7l-12 6" stroke="var(--background)" stroke-width="1.800"/><circle cx="56" cy="-5.500" r="3.400" fill="var(--background)" stroke="none"/></g>
 <path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--muted)" stroke="none"/></g><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z"/><path d="M16 67H108" stroke-width="2.200"/></g>
-<g class="ship-wave"><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0V83Q59 101-4 83z" fill="var(--muted)" stroke="none"/><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0"/><path d="M20 86q5-4 10 0M54 89q5-4 10 0M88 86q5-4 10 0" stroke-width="2.200"/></g></g>`;
+${SHIP_WAVES}</g>`;
 const BLOCKS = `<g transform="translate(-7 1)"><g transform="translate(-14 0)">${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
@@ -159,7 +164,8 @@ const CRAB = `<path d="M-9-5l-4 5M-4-4l-1 4M4-4l1 4M9-5l4 5" stroke-width="2.200
 const SCALLOP_EYES = `<path d="M-2.500-18.500v2M2.500-18.500v2" stroke-width="3"/>`;
 const SCALLOP_BODY = `<g transform="translate(2.500 2.500)"><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z" fill="var(--muted)" stroke="none"/></g><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z"/><path d="M-10-20l-2-.5M-8-25l-1.500-2M8-25l1.500-2M10-20l2-.5" stroke-width="2"/><circle cx="0" cy="-16" r="7.500" fill="var(--background)" stroke-width="2.200"/><path d="M-1.500-12.500q1.500 1.200 3 0" stroke-width="1.800"/>`;
 const SCALLOP = `${SCALLOP_BODY}${SCALLOP_EYES}`;
-const SHRIMP = `<path d="M-2-20l-7 3M-1-15l-7 4M-2-10l-6 5" stroke-width="2"/><path d="M-12-30c-6-1-9-5-9-10M-12-30c-5 1-9 0-12-3" stroke-width="2"/><g transform="translate(2.500 2.500)"><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z" fill="var(--muted)" stroke="none"/></g><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z"/><path d="M11-3l8-3-2 6-7-1" fill="var(--muted)"/><path d="M0-24c4-1 8 0 11 3M0-15c3-1 6-1 9 1" stroke-width="2"/><path d="M-6-32.500l6 1.500" stroke-width="5"/><path d="M-10-37C-4-41 6-42 15-34" stroke-width="3"/><path d="M-3-40C-2-48 9-48 10-38" fill="var(--muted)"/>`;
+const SHRIMP_CAP = `<path d="M-10-37C-4-41 6-42 15-34" stroke-width="3"/><path d="M-3-40C-2-48 9-48 10-38" fill="var(--muted)"/>`;
+const SHRIMP = `<path d="M-2-20l-7 3M-1-15l-7 4M-2-10l-6 5" stroke-width="2"/><path d="M-12-30c-6-1-9-5-9-10M-12-30c-5 1-9 0-12-3" stroke-width="2"/><g transform="translate(2.500 2.500)"><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z" fill="var(--muted)" stroke="none"/></g><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z"/><path d="M11-3l8-3-2 6-7-1" fill="var(--muted)"/><path d="M0-24c4-1 8 0 11 3M0-15c3-1 6-1 9 1" stroke-width="2"/><path d="M-6-32.500l6 1.500" stroke-width="5"/>${SHRIMP_CAP}`;
 /** The line recedes to the door between two belts, so whoever waits longest is nearest and largest. */
 const QUEUE = `<g transform="translate(9 0) scale(.81)" stroke-width="3.200"><g transform="translate(-2 -4) scale(.8)"><g class="turn-queue-door"><path d="M-16 40V6q0-5 5-5H1q5 0 5 5v34z" fill="var(--muted)"/><path d="M0 21v2" stroke-width="2.400"/></g></g>
 <path d="M21 17q14 11 31 10M52 27q14 12 26 12" stroke-width="2"/>
@@ -223,20 +229,21 @@ ${FEET}
 <g class="turn-cheers"><path d="M98 18L104 2L111 0" stroke-width="2.400"/>${solid("M82 16H108L104 42q0 3-3 3H89q-3 0-3-3z")}<path d="M84 25H107" stroke-width="2.200"/>
 ${HELD_WING}</g><g class="turn-blink"><path d="M114 14l5-4M116 23l7-1M32 9l-6-3M31 18l-7 1"/></g></g>`;
 
-const SPARK = `<path d="M32 9l-6-3M31 18l-7 1"/>`;
+/** What she has just noticed: small lines beside her head. */
+export const EMILIA_SPARK = `<path d="M32 9l-6-3M31 18l-7 1"/>`;
 
 const CALENDAR = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 ${solid("M82 9h28q4 0 4 4v30q0 4-4 4H82q-4 0-4-4V13q0-4 4-4z")}<path d="M78 20h36M87 4v9M105 4v9" /><g fill="currentColor" stroke="none"><g class="turn-day-1"><circle cx="87" cy="28" r="2"/></g><g class="turn-day-2"><circle cx="96" cy="28" r="2"/></g><g class="turn-day-3"><circle cx="105" cy="28" r="2"/></g></g><g class="turn-day-mark"><path d="M100 37l3 3 6-6" stroke-width="2.400"/></g>
-<g class="turn-day-arm">${HELD_WING}</g>${SPARK}`;
+<g class="turn-day-arm">${HELD_WING}</g>${EMILIA_SPARK}`;
 
 /** A lifebuoy, for the help desk. */
 const HELP = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 <g transform="translate(97 25)"><g class="turn-ring">${solid("M-19 0a19 19 0 1 0 38 0a19 19 0 1 0-38 0zM-8 0a8 8 0 1 1 16 0a8 8 0 1 1-16 0z")}<g fill="currentColor" stroke="none"><path d="M-5.500-18.200L-2.500-7.600h5L5.500-18.200q-5.500-1.600-11 0z"/><path d="M18.200-5.500L7.600-2.500v5L18.200 5.500q1.600-5.500 0-11z"/><path d="M-18.200-5.500L-7.600-2.500v5L-18.200 5.500q-1.600-5.500 0-11z"/><path d="M-5.500 18.200L-2.500 7.600h5L5.500 18.200q-5.500 1.600-11 0z"/></g></g></g>
-<g class="turn-ring-arm">${HELD_WING}</g>${SPARK}`;
+<g class="turn-ring-arm">${HELD_WING}</g>${EMILIA_SPARK}`;
 
 /** Badge on, meeting the crab. */
 const CONTACTS = `<g transform="translate(-24 0)">${BODY}
@@ -244,7 +251,7 @@ ${HAPPY_EYES}${BEAK}
 ${WING}
 <path d="M49.500 27C49 34 49 38 51 42C56 38 60 33 61 26" stroke-width="2.200"/>${solid("M44 42h14q2 0 2 2v13q0 2-2 2H44q-2 0-2-2V44q0-2 2-2z")}<path d="M46.500 54.500h9" stroke-width="2.200"/><circle cx="51" cy="48.500" r="2.400" fill="currentColor" stroke="none"/>
 ${FEET}
-${SPARK}</g>
+${EMILIA_SPARK}</g>
 <g transform="translate(96 86) scale(1.150)" stroke-width="2.440"><g class="turn-hop">${CRAB}</g></g>
 <path d="M80 32c-3-6-11-3-8 3 1.500 3 5 5 8 8 3-3 6.500-5 8-8 3-6-5-9-8-3z" fill="var(--muted)" stroke-width="2.200"/>`;
 
@@ -260,13 +267,13 @@ const LOCKED = `${BODY}
 <g class="eyes"><g class="turn-lock-eyes">${OPEN_EYES}</g></g><g class="turn-lock-eyes">${BEAK}</g>
 ${FEET}
 <g class="turn-lock-arm"><path d="M86 24V14c0-13 20-13 20 0v10" stroke-width="4"/>${solid("M82 22h28q4 0 4 4v18q0 4-4 4H82q-4 0-4-4V26q0-4 4-4z")}<circle cx="99" cy="32" r="3" fill="currentColor" stroke="none"/><path d="M99 33v6"/>
-${HELD_WING}</g>${SPARK}`;
+${HELD_WING}</g>${EMILIA_SPARK}`;
 
 const FAVOURITE = `${BODY}
 ${HAPPY_EYES}${BEAK}
 ${FEET}
 <g class="turn-raise"><g class="turn-whirl">${solid("M97 3L102.600 15.300L116 16.800L106 25.900L108.800 39.200L97 32.500L85.200 39.200L88 25.900L78 16.800L91.400 15.300z")}</g>
-${HELD_WING}</g>${SPARK}<g class="turn-shine"><path d="M117 6l4-4M119 33l5 2" stroke-width="2.400"/></g>`;
+${HELD_WING}</g>${EMILIA_SPARK}<g class="turn-shine"><path d="M117 6l4-4M119 33l5 2" stroke-width="2.400"/></g>`;
 
 /** Behind her own booth, for sponsors and stands. */
 const STAND = `<path d="M24 0v54M100 0v54"/>
@@ -281,21 +288,56 @@ ${HAPPY_EYES}${BEAK}
 ${FEET}
 ${solid("M46.500 27.500Q54 33 62 28L66 45Q54 54 43 44z")}<path d="M50 37.500l8 1.500M49 43l10 1.500" stroke-width="2"/>
 <g class="turn-bang"><g transform="rotate(12 95 30)">${solid("M92.500 17h5v36h-5z")}${solid("M85-6h3.500V7h4.500V-6h4V7h4.500V-6H105V9q0 9-10 9T85 9z")}</g>
-${HELD_WING}</g></g>${SPARK}<g class="turn-thud" opacity="0"><path d="M100 66l8 4M97 74l5 8M106 57l10 1" stroke-width="2.800"/></g>`;
+${HELD_WING}</g></g>${EMILIA_SPARK}<g class="turn-thud" opacity="0"><path d="M100 66l8 4M97 74l5 8M106 57l10 1" stroke-width="2.800"/></g>`;
 
 /** Kept for the web; the app's onboarding goes without her. */
 const HELLO = `<g class="turn-greet-hop">${BODY}
 ${HAPPY_EYES}${BEAK}
 ${FEET}
 <g transform="translate(59 57) rotate(-17) scale(1.260) translate(-59 -58)" stroke-width="2.220"><g class="turn-greet">${HELD_WING}</g></g>
-<g class="turn-greet-lines"><path d="M103 13q6 6 5 15M111 7q9 10 7 24" stroke-width="2.400"/></g>${SPARK}</g>`;
+<g class="turn-greet-lines"><path d="M103 13q6 6 5 15M111 7q9 10 7 24" stroke-width="2.400"/></g>${EMILIA_SPARK}</g>`;
 
 /** Phone out, reading a badge. */
 const SCAN = `<g transform="translate(-8 0)">${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 <g class="turn-aim"><g transform="rotate(12 95 27)">${solid("M85 5h20q4 0 4 4v36q0 4-4 4H85q-4 0-4-4V9q0-4 4-4z")}<path d="M92 10h6" stroke-width="2.200"/><path d="M87.500 17h5v5h-5zM97.500 17h5v5h-5zM97.500 27h5v5h-5z" stroke-width="2"/></g>
-${HELD_WING}</g><g class="turn-read"><path d="M118 16q5 9 1 19M124 10q9 15 2 31" stroke-width="2.400"/></g><g class="turn-read-ok" opacity="0">${solid("M61-4a11 11 0 1 0 22 0a11 11 0 1 0-22 0z")}<path d="M66-4l4 4 8-9" stroke-width="3.200"/></g>${SPARK}</g>`;
+${HELD_WING}</g><g class="turn-read"><path d="M118 16q5 9 1 19M124 10q9 15 2 31" stroke-width="2.400"/></g><g class="turn-read-ok" opacity="0">${solid("M61-4a11 11 0 1 0 22 0a11 11 0 1 0-22 0z")}<path d="M66-4l4 4 8-9" stroke-width="3.200"/></g>${EMILIA_SPARK}</g>`;
+
+const grape = (x: number, y: number) =>
+  `<circle cx="${x}" cy="${y}" r="3.700" fill="var(--background)" stroke="none"/><circle cx="${x}" cy="${y}" r="3.700" fill="var(--muted)" stroke-width="2.200"/>`;
+/** Eight rays around an empty middle, every other one longer. */
+const firework = (x: number, y: number, size: number) =>
+  `<g transform="translate(${x} ${y}) scale(${size})" stroke-width="${(2.4 / size).toFixed(3)}"><path d="M0-7V-17M0 7V17M-7 0H-17M7 0H17M5-5l5-5M-5-5l-5-5M5 5l5 5M-5 5l-5 5"/></g>`;
+const NEW_YEAR_HAT = `<path d="M45 4.500C50-3 56-10 62-17C66-9 69-1 71 8C63 2 54 1 45 4.500z" fill="var(--muted)"/><path d="M53-4.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/><path d="M62-17l-4-1.500M62-17l4-1.500" stroke-width="2.400"/>`;
+const GLASS_FOOT = `<path d="M96 31V46M88 47.500H104" stroke-width="2.600"/>`;
+/** While the next one flies to her beak the last is eaten, so there are always twelve. */
+const GRAPE_IN_BEAK = `<g class="turn-grape-eaten">${grape(54.5, 23)}</g>`;
+const GRAPE_IN_THE_AIR = `<g class="turn-grape" opacity="0">${grape(96, -4)}</g>`;
+/** With the one in her beak, the twelve that are eaten in Spain with the bells of midnight. */
+export const GRAPES_IN_GLASS: readonly (readonly [x: number, y: number])[] = [
+  [92.5, -2.5],
+  [99.5, -2.5],
+  [85.8, 4.5],
+  [92.6, 3.5],
+  [99.4, 3.5],
+  [106.2, 4.5],
+  [84.5, 11],
+  [90.3, 10.4],
+  [96, 10],
+  [101.7, 10.4],
+  [107.5, 11],
+];
+const GLASS_OF_GRAPES = `${GRAPES_IN_GLASS.map(([x, y]) => grape(x, y)).join("")}${GLASS_FOOT}${solid("M80 14H112C112 26 105 32 96 32C87 32 80 26 80 14z")}`;
+const NEW_YEAR = `${BODY}
+${HAPPY_EYES}${BEAK}
+${NEW_YEAR_HAT}
+${GRAPE_IN_BEAK}
+${FEET}
+<g class="turn-cheers">${GLASS_OF_GRAPES}
+${HELD_WING}</g>${GRAPE_IN_THE_AIR}
+<g class="turn-firework">${firework(10, 12, 1)}</g><g class="turn-firework-late">${firework(122, -2, 0.7)}</g>
+<g class="turn-confetti"><path d="M28 34l4 3M-6 44l1 5M22 58l5-2M118 58l4-3M80-13l3 4M124 34l1 5M34-12l-3 4M8 78l4 3M112 82l5 1" stroke-width="3"/><path d="M-4 66q3-4 5 0t5 0M116 70q3-4 5 0t5 0" stroke-width="2.200"/></g>`;
 
 /** Hat and dark glasses, for what the others don't see. */
 const INCOGNITO = `<g transform="translate(4 7) scale(.92)" stroke-width="3.050">${BODY}
@@ -348,14 +390,14 @@ const UNPLUGGED = `${BODY}
 ${FEET}
 <g class="turn-plug-arm"><path d="M99 36c5 9 17 6 15 17s-13 9-11 19 8 13 19 12"/>
 <g transform="rotate(-14 97 22)">${solid("M88 14h18v11q0 9-9 9t-9-9z")}<path d="M93 14V4M101 14V4" stroke-width="3.200"/></g>
-${HELD_WING}</g>${SPARK}<g class="turn-plug-spark" opacity="0"><path d="M111 12l7-7M116 26h11M112 39l8 5" stroke-width="3"/></g>`;
+${HELD_WING}</g>${EMILIA_SPARK}<g class="turn-plug-spark" opacity="0"><path d="M111 12l7-7M116 26h11M112 39l8 5" stroke-width="3"/></g>`;
 
 /** A key, while the app checks who is coming in. */
 const KEY = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 <g class="turn-key"><g transform="rotate(16 95 40)">${solid("M91.500-8h7v38h-7z")}${solid("M98.500-6h12v6h-5v4h5v6h-12z")}${solid("M82 38a13 13 0 1 0 26 0a13 13 0 1 0-26 0zM90 38a5 5 0 1 1 10 0a5 5 0 1 1-10 0z")}</g></g>
-${HELD_WING}${SPARK}`;
+${HELD_WING}${EMILIA_SPARK}`;
 
 const SERVER_LIGHTS = `<path d="M108 6.500v.1M114 6.500v.1" stroke-width="3.600"/>`;
 const server = (y: number) =>
@@ -401,52 +443,161 @@ ${shivering(SCALLOP, 26, 0.62)}${shivering(SHRIMP, 60, 0.62)}${shivering(CRAB, 9
 /** What the app cuts a drawing to: hats, trains and friends overhang the 120x90 canvas. */
 export const EMILIA_BOX = { x: -16, y: -20, width: 154, height: 118 } as const;
 
-/** One set for the web and the app: a situation is drawn the same in both. */
-export const EMILIA_ART = {
-  lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
-  unplugged: [UNPLUGGED, ROBOT_CONFUSED, RACK],
-  locked: [LOCKED],
-  key: [KEY],
-  search: [SEARCH, SEARCH_BINO],
-  inbox: [INBOX],
-  list: [LIST],
-  folder: [FOLDER],
-  clock: [CLOCK],
-  schedule: [CALENDAR],
-  envelope: [ENVELOPE],
-  megaphone: [MEGAPHONE],
-  contacts: [CONTACTS],
-  help: [HELP],
-  stand: [STAND],
-  meals: [MEALS],
-  scan: [SCAN],
-  build: [BUILD],
-  favourite: [FAVOURITE],
-  incognito: [INCOGNITO],
-  robot: [ROBOT],
-  robotConfused: [ROBOT_CONFUSED],
-  rack: [RACK],
-  noSignal: [NO_SIGNAL, ROUTER, EVIL_ROUTER, UNPLUGGED],
-  chart: [QUEUE_PRESENTING],
-  diploma: [DIPLOMA],
-  trophy: [TROPHY],
-  challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
-  hello: [HELLO],
-  party: [PARTY],
-  gift: [GIFT],
-  sad: [SAD],
-  goodbye: [GOODBYE],
-  done: [QUEUE_DONE],
-  ship: [SHIP],
-  blocks: [BLOCKS],
-  queue: [QUEUE],
-  queueWaiting: [QUEUE_WAITING],
-  queueGetReady: [QUEUE_GET_READY],
-  queueGoToDoor: [QUEUE_DOOR],
-  queueEnterNow: [QUEUE_ENTER],
-  queuePresenting: [QUEUE_PRESENTING],
-  queueDone: [QUEUE_DONE],
+/** Every drawing by what it shows. The situations below take their drawings from here. */
+export const EMILIA_DRAWINGS = {
+  lostMap: NOT_FOUND_MAP,
+  lostBox: NOT_FOUND_BOX,
+  binoculars: SEARCH_BINO,
+  router: ROUTER,
+  evilRouter: EVIL_ROUTER,
+  locked: LOCKED,
+  key: KEY,
+  inbox: INBOX,
+  list: LIST,
+  folder: FOLDER,
+  clock: CLOCK,
+  schedule: CALENDAR,
+  envelope: ENVELOPE,
+  megaphone: MEGAPHONE,
+  contacts: CONTACTS,
+  help: HELP,
+  stand: STAND,
+  meals: MEALS,
+  scan: SCAN,
+  build: BUILD,
+  favourite: FAVOURITE,
+  incognito: INCOGNITO,
+  robot: ROBOT,
+  robotConfused: ROBOT_CONFUSED,
+  rack: RACK,
+  chart: QUEUE_PRESENTING,
+  diploma: DIPLOMA,
+  trophy: TROPHY,
+  hello: HELLO,
+  party: PARTY,
+  newYear: NEW_YEAR,
+  gift: GIFT,
+  sad: SAD,
+  goodbye: GOODBYE,
+  done: QUEUE_DONE,
+  ship: SHIP,
+  blocks: BLOCKS,
+  queue: QUEUE,
+  queueWaiting: QUEUE_WAITING,
+  queueGetReady: QUEUE_GET_READY,
+  queueGoToDoor: QUEUE_DOOR,
+  queueEnterNow: QUEUE_ENTER,
+  lost: NOT_FOUND,
+  unplugged: UNPLUGGED,
+  search: SEARCH,
+  noSignal: NO_SIGNAL,
 };
+
+type EmiliaDrawing = keyof typeof EMILIA_DRAWINGS;
+
+/** What her drawings are made of, for the social pieces, which paint each part (#1420). */
+export const EMILIA_PARTS = {
+  body: BODY,
+  heldWing: HELD_WING,
+  beak: BEAK,
+  feet: FEET,
+  hat: NEW_YEAR_HAT,
+  partyHat: PARTY_HAT,
+  grapeInBeak: GRAPE_IN_BEAK,
+  grapeInTheAir: GRAPE_IN_THE_AIR,
+  glassOfGrapes: GLASS_OF_GRAPES,
+  /** The shaded side of her neck and belly. */
+  shade: `<path d="M62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C70 72 74 62 66 54C56 45 56 32 58 25z"/>`,
+} as const;
+
+/** What some drawings bring to stand on or in, which a scene with a ground of its own replaces. */
+export const EMILIA_SURROUNDINGS = {
+  sea: [SHIP_WAVE_BACK, SHIP_WAVES],
+  station: [STATION, SUITCASE],
+} as const;
+
+/** The strokes of a gesture around her, which are not a thing: `turn-*` as in the motions. */
+export const EMILIA_STROKES = [
+  "spark",
+  "blower-sound",
+  "turn-shine",
+  "turn-burst",
+  "turn-greet-lines",
+] as const;
+
+/** The luggage of the station on its own, standing on y = 87. */
+export const SUITCASE_DRAWING = SUITCASE;
+
+/** Her friends one by one, each standing on y = 0 and hiding what is behind it. */
+export const FRIEND_DRAWINGS = {
+  crab: opaque(CRAB),
+  scallop: opaque(SCALLOP),
+  shrimp: opaque(SHRIMP),
+} as const;
+
+/** What a friend takes off to wear a hat. */
+export const FRIEND_PARTS = { shrimpCap: SHRIMP_CAP } as const;
+
+/** The drawings each situation takes turns with. */
+export const EMILIA_ART_NAMES = {
+  lost: ["lost", "lostMap", "lostBox"],
+  unplugged: ["unplugged", "robotConfused", "rack"],
+  locked: ["locked"],
+  key: ["key"],
+  search: ["search", "binoculars"],
+  inbox: ["inbox"],
+  list: ["list"],
+  folder: ["folder"],
+  clock: ["clock"],
+  schedule: ["schedule"],
+  envelope: ["envelope"],
+  megaphone: ["megaphone"],
+  contacts: ["contacts"],
+  help: ["help"],
+  stand: ["stand"],
+  meals: ["meals"],
+  scan: ["scan"],
+  build: ["build"],
+  favourite: ["favourite"],
+  incognito: ["incognito"],
+  robot: ["robot"],
+  robotConfused: ["robotConfused"],
+  rack: ["rack"],
+  noSignal: ["noSignal", "router", "evilRouter", "unplugged"],
+  chart: ["chart"],
+  diploma: ["diploma"],
+  trophy: ["trophy"],
+  challenges: ["trophy", "lostMap", "search"],
+  hello: ["hello"],
+  party: ["party"],
+  newYear: ["newYear"],
+  gift: ["gift"],
+  sad: ["sad"],
+  goodbye: ["goodbye"],
+  done: ["done"],
+  ship: ["ship"],
+  blocks: ["blocks"],
+  queue: ["queue"],
+  queueWaiting: ["queueWaiting"],
+  queueGetReady: ["queueGetReady"],
+  queueGoToDoor: ["queueGoToDoor"],
+  queueEnterNow: ["queueEnterNow"],
+  queuePresenting: ["chart"],
+  queueDone: ["done"],
+} as const satisfies Record<string, readonly EmiliaDrawing[]>;
+
+export type MascotArtKind = keyof typeof EMILIA_ART_NAMES;
+
+function drawSituations<Kind extends string>(
+  situations: Record<Kind, readonly EmiliaDrawing[]>,
+): Record<Kind, readonly string[]> {
+  const art = {} as Record<Kind, readonly string[]>;
+  for (const kind in situations) art[kind] = situations[kind].map((name) => EMILIA_DRAWINGS[name]);
+  return art;
+}
+
+/** One set for the web and the app: a situation is drawn the same in both. */
+export const EMILIA_ART = drawSituations(EMILIA_ART_NAMES);
 
 /** The mascot in parts, so it can walk, look and blink. Soles rest on the box's bottom edge. */
 export const EMILIA_STANDING = {
@@ -536,8 +687,6 @@ export const SAMPLE_LOGOS = [
 
 /** The `lost` drawing where the mascot holds a map. */
 export const LOST_MAP_VARIANT = 1;
-
-export type MascotArtKind = keyof typeof EMILIA_ART;
 
 /** H38: what a team's turn looks like at each step. */
 export const QUEUE_ART: Record<QueueStep, MascotArtKind> = {

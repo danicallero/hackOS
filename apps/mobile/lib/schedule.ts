@@ -34,9 +34,9 @@ export interface ScheduleItem {
   contactNote?: string | null;
   notes?: string | null;
   owners?: ScheduleOwner[];
-  /** Staff-only — present when the caller is staff, telling a draft apart from a live item. */
+  /** Staff-only: present when the caller is staff, telling a draft apart from a live item. */
   visibility?: "shown" | "hidden";
-  /** Language `title`/`description` are authored in — every viewer resolves their own display text: preferred language, else English, else this. */
+  /** Language `title`/`description` are authored in; every viewer resolves their own display text: preferred language, else English, else this. */
   primaryLanguage: Language;
   titleI18n: Partial<Record<Language, string>>;
   descriptionI18n: Partial<Record<Language, string | null>>;
@@ -64,7 +64,7 @@ export interface AdminScheduleItem extends ScheduleItem {
 
 /**
  * Either a real hackOS account (userId set, name/surname/email from `users`)
- * or a free-text name with no login (freeTextName set) — never both.
+ * or a free-text name with no login (freeTextName set), never both.
  */
 export interface ScheduleOwner {
   id: number;
@@ -118,7 +118,7 @@ export function upsertScheduleItem(
 /**
  * Resolves what a viewer sees for a schedule item's title/description (H50
  * extension): their preferred language if translated, else English, else the
- * item's primary (authored) language — never blank, since primaryLanguage's
+ * item's primary (authored) language, never blank, since primaryLanguage's
  * canonical `title`/`description` is always filled.
  */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
@@ -151,7 +151,7 @@ export async function refreshScheduleCache(): Promise<boolean> {
   }
 }
 
-/** Full run-of-show, `SCHEDULE_READ` or `SCHEDULE_MANAGE` — includes drafts and staff-only fields. */
+/** Full run-of-show, `SCHEDULE_READ` or `SCHEDULE_MANAGE`; includes drafts and staff-only fields. */
 export async function fetchAdminSchedule(): Promise<AdminScheduleItem[]> {
   const response = await apiFetch<{ items: AdminScheduleItem[] }>("/api/schedule");
   return response.items;

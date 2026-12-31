@@ -9,7 +9,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig: NextConfig = {
   // Self-contained server bundle for a lean production Docker image
   // (apps/web/Dockerfile). The web app is its own deployable service behind
-  // Caddy — it is never served by the API.
+  // Caddy; it is never served by the API.
   output: "standalone",
   // @hackos/shared ships raw TypeScript (exports point at src/*.ts); let Next
   // compile it as part of the app build.
@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
   // CI builds the app once per browser shard, after its `typecheck` job has checked the same types.
   // Every other build, the images included, keeps the check.
   typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === "1" },
+  // Long agent and test sessions grew this cache to 39 GB and filled the disk.
+  experimental: { turbopackFileSystemCacheForDev: process.env.WEB_DEV_DISK_CACHE !== "off" },
   // The share card (app/og) reads the edition palette at runtime.
   outputFileTracingIncludes: { "/og": ["./src/styles/theme.css"] },
   async rewrites() {

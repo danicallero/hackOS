@@ -38,7 +38,13 @@ export function ChallengePreview({
         <EyeIcon aria-hidden="true" />
         {t("previewAction")}
       </Button>
-      <SidePanelEditor open={open} onOpenChange={setOpen} title={t("previewAction")} size="wide">
+      <SidePanelEditor
+        icon={EyeIcon}
+        open={open}
+        onOpenChange={setOpen}
+        title={t("previewAction")}
+        size="wide"
+      >
         <div className="space-y-(--space-within-section)">
           <ChallengeRecordHeader headingLevel={2} title={text(title)} enterprise={enterprise} />
           <ChallengeContent

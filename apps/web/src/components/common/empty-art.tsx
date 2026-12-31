@@ -171,6 +171,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   favourite: drawing(EMPTY_ICONS.star),
   done: drawing(EMPTY_ICONS.done),
   party: drawing(EMPTY_ICONS.party),
+  newYear: drawing(EMPTY_ICONS.party),
   sad: drawing(EMPTY_ICONS.sad),
   gift: drawing(EMPTY_ICONS.gift),
   goodbye: drawing(EMPTY_ICONS.hand),

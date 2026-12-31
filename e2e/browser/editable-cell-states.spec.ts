@@ -318,7 +318,8 @@ async function expectOneTone(page: Page, row: Locator) {
 // H72, H59
 for (const theme of ["light", "dark"] as const)
   for (const [name, sheet, text, narrow] of [
-    ["merchandising", merch, "Badges", 1100],
+    // Under 768 px of room it is a list, and Linux takes 10 more for the scrollbar than macOS.
+    ["merchandising", merch, "Tote bag", 1084],
     ["programme", schedule, "Workshop 1", 820],
   ] as const)
     test(`the ${name} row is tinted as far as its hairline, ${theme}`, async ({ page }) => {

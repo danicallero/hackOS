@@ -44,7 +44,8 @@ These rules each fixed a bug:
 | `HeaderInsetSectionList` asks for a slightly different inset on each mount | A new filter reuses a native list that lost its inset |
 | Our `react-native-screens` patch accepts the layout that puts the bar back while a modal closes | The bar's height stays wrong after a full-screen modal (#1904) |
 | The label measures itself, and makes its font again when the text size changes | React Native cannot measure it (#1930) |
-| A date that the next one replaced is hidden, and the date and the bar have the page's ground | Cards or old dates are read behind them (#1886) |
+| A date that the next one replaced is hidden | Old dates are read behind the title (#1886) |
+| Nothing is painted behind the date or the bar above it: the system's edge is all there is | A hard black band replaces the soft edge and cuts the cards |
 
 Expo Router gives the bar's height before its delayed update ([expo#53691](https://github.com/expo/expo/issues/53691)).
 Apple explains these containers in

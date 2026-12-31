@@ -81,7 +81,7 @@ interface PersonPayload {
  * columns existed: `CREATE TABLE IF NOT EXISTS` is a no-op on an
  * already-existing table, so a device that synced before this change keeps
  * its old 5-column `scanner_activities` shape until explicitly widened here.
- * Safe to call on every open — checked against `PRAGMA table_info` first.
+ * Safe to call on every open: checked against `PRAGMA table_info` first.
  */
 async function addScannerActivityI18nColumns(db: SQLite.SQLiteDatabase): Promise<void> {
   const columns = new Set(
@@ -687,7 +687,7 @@ async function personFromRow(row: PersonRow): Promise<ScannerPerson> {
   };
 }
 
-/** Re-encrypts and writes back one person's payload after a local mutation (badge rotation excluded — badge_id stays a plaintext column). */
+/** Re-encrypts and writes back one person's payload after a local mutation (badge rotation excluded; badge_id stays a plaintext column). */
 async function updatePersonPayload(
   where: "ticket_token" | "user_id" | "badge_id",
   value: string | number,
@@ -739,7 +739,7 @@ export async function findPersonById(userId: number): Promise<ScannerPerson | nu
 
 /**
  * Names/emails/notes are encrypted at rest, so search can't be pushed down
- * into SQL — the (event-sized, not attendee-count-at-web-scale) roster is
+ * into SQL: the (event-sized, not attendee-count-at-web-scale) roster is
  * decrypted once per call and filtered/sorted in JS instead.
  */
 export async function listScannerPeople(query = ""): Promise<ScannerPerson[]> {
@@ -839,7 +839,7 @@ function makeId(): string {
  * Records a scan under the currently signed-in staff member's ownership.
  * The queue row is encrypted with that user's own key (scanner-crypto.ts),
  * so a different user signing in on this device later cannot decrypt or
- * even usefully list it — pendingScans() always filters by owner.
+ * even usefully list it: pendingScans() always filters by owner.
  */
 export async function enqueueLocalScan(
   payload: ScanPayload,
@@ -954,7 +954,7 @@ async function pendingScanFromRow(row: PendingScanRow): Promise<PendingScan> {
  * Always scoped to a single owner: the currently signed-in staff member.
  * A previous user's still-unsynced scans stay in this same table (and are
  * not deleted on their sign-out) but are invisible to anyone else who signs
- * in on this device — they reappear, decryptable again, once that same
+ * in on this device; they reappear, decryptable again, once that same
  * user signs back in.
  */
 export async function pendingScans(
@@ -1143,7 +1143,7 @@ export async function retryScan(id: string, ownerUserId: number): Promise<void> 
 /**
  * Discards a scan the operator has decided to give up on (e.g. after logging
  * it manually in the web admin panel instead). Only ever invoked by an
- * explicit operator action — never called automatically, since a queued
+ * explicit operator action, never called automatically, since a queued
  * scan is the only record of that transaction until it's acknowledged.
  */
 export async function deleteScan(id: string, ownerUserId: number): Promise<void> {

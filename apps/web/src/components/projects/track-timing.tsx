@@ -1,5 +1,6 @@
 "use client";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { TimerIcon } from "@phosphor-icons/react/dist/csr/Timer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
@@ -137,7 +138,9 @@ export function TrackTiming({
           event.preventDefault();
           triggers.current.get(opener.current)?.focus();
         }}
+        icon={TimerIcon}
         title={heading}
+        description={t("judgingTimingShared")}
         footer={
           <Button loading={busy} disabled={!timing} onClick={() => void save()}>
             {t("saveTrackTiming")}
@@ -145,13 +148,14 @@ export function TrackTiming({
         }
       >
         <div className="space-y-(--space-within-section)">
-          <section className="space-y-3">
-            <div>
-              <h3 className="type-label">{t("judgingConfiguredTimes")}</h3>
-              <p className="text-muted-foreground text-sm text-pretty">
-                {t("judgingTimingShared")}
-              </p>
-            </div>
+          {failure && (
+            <ContextualError
+              message={apiErrorText(failure.cause, t, t(failure.fallback))}
+              error={failure.cause}
+              onRetry={failure.action === "save" ? save : load}
+            />
+          )}
+          <section>
             <RowGroup>
               <FieldRow
                 id="track-target"
@@ -240,13 +244,6 @@ export function TrackTiming({
                 {t("judgingPreparationMeasured")}
               </p>
             </section>
-          )}
-          {failure && (
-            <ContextualError
-              message={apiErrorText(failure.cause, t, t(failure.fallback))}
-              error={failure.cause}
-              onRetry={failure.action === "save" ? save : load}
-            />
           )}
         </div>
       </SidePanelEditor>

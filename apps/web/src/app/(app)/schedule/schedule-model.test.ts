@@ -55,7 +55,7 @@ describe("scheduleStatus", () => {
     ).toBe("public");
   });
 
-  it("ignores the item's own time window — a run-of-show lists past and future alike", () => {
+  it("ignores the item's own time window: a run-of-show lists past and future alike", () => {
     for (const window of [
       { startsAt: "2026-07-22T11:00:00.000Z", endsAt: "2026-07-22T13:00:00.000Z" },
       { startsAt: "2026-07-22T10:00:00.000Z", endsAt: "2026-07-22T12:00:00.000Z" },
@@ -137,7 +137,7 @@ describe("withTimeOfDayAcrossMidnight", () => {
     expect(scheduleDuration(next.startsAt, next.endsAt)).toBe("4:00");
   });
 
-  it("refuses a start nudged just past its end — that is a typo, not a 23-hour item", () => {
+  it("refuses a start nudged just past its end: that is a typo, not a 23-hour item", () => {
     expect(withTimeOfDayAcrossMidnight(startsAt, endsAt, "startsAt", "23:40")).toEqual({
       ok: false,
       reason: "rolledWindowTooLong",
@@ -151,7 +151,7 @@ describe("withTimeOfDayAcrossMidnight", () => {
     expect(scheduleDuration(next.startsAt, next.endsAt)).toBe(`${MAX_INLINE_ROLLED_HOURS}:00`);
   });
 
-  it("refuses a roll past the cap — a mistyped time must not move an item to another day", () => {
+  it("refuses a roll past the cap: a mistyped time must not move an item to another day", () => {
     const morning = new Date("2026-08-28T09:00:00").toISOString();
     const evening = new Date("2026-08-28T17:00:00").toISOString();
     expect(withTimeOfDayAcrossMidnight(morning, evening, "endsAt", "07:00")).toEqual({
@@ -279,7 +279,7 @@ describe("groupByDay / compareScheduleItems", () => {
     expect(groups.map((group) => group.date)).toEqual(["2026-07-22", "2026-07-23"]);
   });
 
-  it("reopens a day that isn't contiguous — which is why the page sorts first", () => {
+  it("reopens a day that isn't contiguous, which is why the page sorts first", () => {
     const groups = groupByDay(
       [
         item({ id: 1, startsAt: "2026-07-22T09:00:00.000Z" }),

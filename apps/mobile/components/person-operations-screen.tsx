@@ -175,7 +175,7 @@ export function PersonOperationsScreen({
   const [attendeeRole, setAttendeeRole] = useState<"participant" | "mentor" | null>(null);
   const [busy, setBusy] = useState(false);
   const badgeMutationInFlight = useRef(false);
-  // Server-side last door log, reported by the presence timeline below —
+  // Server-side last door log, reported by the presence timeline below;
   // the local snapshot alone can lag behind manual edits or other devices.
   const [serverDoor, setServerDoor] = useState<{ kind: "in" | "out"; at: string } | null>(null);
   const onDoorState = useCallback(
@@ -452,7 +452,7 @@ export function PersonOperationsScreen({
     try {
       const snapshot = await sync.sync();
       // The offline queue fails 4xx replays permanently (e.g. an entry while
-      // a session is already open) — without this check the rejection is
+      // a session is already open); without this check the rejection is
       // invisible and the log just never appears.
       const stored = (await pendingScans(ownerUserId)).find((scan) => scan.id === scanId);
       if (stored?.status === "failed") {
@@ -502,8 +502,8 @@ export function PersonOperationsScreen({
 
   // For the activity-open divergence only: the door-only scan endpoint
   // above would reject either half of this (no door session exists for it
-  // to open or close), but the unrestricted signal endpoint — the same one
-  // "Add event" already uses — has no such gate. Runs inline, right from
+  // to open or close), but the unrestricted signal endpoint, the same one
+  // "Add event" already uses, has no such gate. Runs inline, right from
   // this screen, using the same durable queue as the full editor (H24).
   async function createPresenceSignal(kind: "in" | "out", occurredAt: Date) {
     if (ownerUserId === undefined) return;

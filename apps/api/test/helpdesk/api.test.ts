@@ -982,6 +982,26 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect((await call("GET", "/api/helpdesk/challenges", nobody)).statusCode).toBe(403);
   });
 
+  it("names a hidden challenge of a helper only to that helper (H45)", async () => {
+    const mentor = await createUserWithCapabilities(helperCaps);
+    const reader = await createUserWithCapabilities(participantCaps);
+    const secret = await challenge(await enterprise(), { visibility: "hidden" });
+    await call("PUT", "/api/me/helper-profile", mentor, {
+      published: true,
+      topicIds: [await topic("Hardware")],
+    });
+    await pool.query(
+      `INSERT INTO helper_profile_challenges (user_id, challenge_id) VALUES ($1, $2)`,
+      [mentor, secret],
+    );
+    const own = (await call("GET", "/api/me/helper-profile", mentor)).json();
+    expect(own.challenges.map((c: { id: number }) => c.id)).toEqual([secret]);
+    expect(own.preview.challenges).toEqual([]);
+    const seen = await call("GET", `/api/helpdesk/helpers/${mentor}`, reader);
+    expect(seen.statusCode, seen.body).toBe(200);
+    expect(seen.json().challenges).toEqual([]);
+  });
+
   it("stores the challenge and sponsor preference and rejects unusable challenges", async () => {
     const e = await enterprise();
     const c = await challenge(e);

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { getRequestAuthorizationContext } from "../../lib/capabilities.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
+import { createDeliveryCopy } from "./copies.js";
 import {
   approveDelivery,
   cancelDelivery,
@@ -11,6 +12,7 @@ import {
   updateDelivery,
   withdrawApproval,
 } from "./deliveries.js";
+import { listOutgoing } from "./delivery-overview.js";
 import { actorOf, canApprove, canRead, canWrite } from "./route-access.js";
 import {
   approveDeliveryBody,
@@ -18,6 +20,7 @@ import {
   createDeliveryBody,
   deliveryListQuery,
   deliveryParams,
+  outgoingListQuery,
   type UpdateDeliveryInput,
   updateDeliveryBody,
 } from "./schemas.js";
@@ -35,6 +38,20 @@ async function limitEmailSaves(req: FastifyRequest): Promise<void> {
 
 export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/api/campaigns/deliveries",
+    {
+      ...canRead,
+      schema: {
+        querystring: outgoingListQuery,
+        summary: "List what goes out in every campaign",
+        description:
+          "Emails and posts of all the campaigns of the viewed edition, each with its `campaign`, the `network` of a post and `outAt`, when it goes out or went out. By default only the ones with a time, the earliest first, `from` (included) and `to` (excluded) if given. `dated=false` lists the ones nobody has scheduled yet instead, of active campaigns and last changed first. Canceled ones are left out. One that failed keeps its time until somebody changes it. `kind` keeps email or social. `template=true` lists the ones of the templates instead, which are never among the others. One page (`limit` 1..200, 50 by default, and `offset`) plus `total` (#1420).",
+      },
+    },
+    async (req) => listOutgoing(actorOf(req), req.query),
+  );
 
   r.get(
     "/api/campaigns/:id/deliveries",
@@ -60,11 +77,15 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: createDeliveryBody,
         summary: "Create a delivery",
         description:
-          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. Each file of a social delivery can have an `altText`; an email answers 400 `campaign_delivery_not_social`. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. Audited (H53, #1420).",
+          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. Each file of a social delivery can have an `altText`; an email answers 400 `campaign_delivery_not_social`. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. `startFrom` writes an email in the three languages and chooses who it is for: `place_reminder` asks whoever has a place thanks to an application to give it back if they are not coming, and needs `applications:review` (403 `campaign_audience_application_forbidden`) (H15). `copyFrom` writes it as another delivery of the same kind, of this campaign or of any other in the edition, templates too: its content, its channel, its audience and copies of its uploaded files. Rendered files stay out when it comes from another campaign, and an audience the caller could not choose leaves the email without one. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {
-      const delivery = await createDelivery(actorOf(req), req.params.id, req.body);
+      const auth = getRequestAuthorizationContext(req);
+      const { copyFrom } = req.body;
+      const delivery = copyFrom
+        ? await createDeliveryCopy(auth, actorOf(req), req.params.id, req.body, copyFrom)
+        : await createDelivery(auth, actorOf(req), req.params.id, req.body);
       reply.code(201);
       return delivery;
     },
@@ -94,7 +115,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: updateDeliveryBody,
         summary: "Edit a delivery",
         description:
-          "Changes the name, the files, the content or the audience of an email, the post of a social delivery, or several at once. `items` is the whole list, with the `altText` of each file in a social delivery. `email` has the languages to change (`es`, `gl`, `en`): the whole content of each one, or null to remove it. `subject` and `preheader` are a single line; the images of the `body` are written as `asset:<id>` and must be in `items` before approving. A draft can be saved half written. `audience` is the whole audience, as in the count, or null to take it away; a form, role, edition or person that cannot be used answers 400 `campaign_audience_group_unavailable` (`userIds` has the people), choosing by application without `applications:review`, 403 `campaign_audience_application_forbidden` (H54), reading a past edition without `campaigns:past-editions`, 403 `campaign_audience_editions_forbidden` (#2139), and adding people by hand without `campaigns:send`, 403 `campaign_audience_people_forbidden`. A social delivery with email content answers 400 `campaign_delivery_not_email`. `post` is the whole post of a social delivery: a `channelId` of `GET /api/campaigns/channels`, `placement`, `language` and `text`, and in Discord `mentions`, up to 10 roles of that channel's `roles`, people of its server or, with `canNotifyAll`, `everyone` and `here` with the kind `all`: any other answers 400 `campaign_mention_unknown`. A channel the provider does not have answers 400 `campaign_channel_unknown`, and choosing one while the provider does not answer, 503. One that another post of the campaign already has is accepted in both cases. An email with a post or an `altText` answers 400 `campaign_delivery_not_social`. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`, one whose send started 409 `campaign_delivery_sent` and one that is scheduled 409 `campaign_delivery_scheduled`. Up to 30 saves of email content a minute per person. Audited (H53, #1420).",
+          "Changes the name, the files, the content or the audience of an email, the post of a social delivery, or several at once. `items` is the whole list, with the `altText` of each file in a social delivery. `email` has the languages to change (`es`, `gl`, `en`): the whole content of each one, or null to remove it. `subject` and `preheader` are a single line; the images of the `body` are written as `asset:<id>` and must be in `items` before approving. A draft can be saved half written. `audience` is the whole audience, as in the count, or null to take it away. With `purpose` `event` the email also reaches who has not agreed to promotional email and has no link to unsubscribe, and each person with a place thanks to an application gets the link to give it back (H15, H51); a form, role, edition or person that cannot be used answers 400 `campaign_audience_group_unavailable` (`userIds` has the people), choosing by application without `applications:review`, 403 `campaign_audience_application_forbidden` (H54), reading a past edition without `campaigns:past-editions`, 403 `campaign_audience_editions_forbidden` (#2139), and adding people by hand without `campaigns:send`, 403 `campaign_audience_people_forbidden`. A social delivery with email content answers 400 `campaign_delivery_not_email`. `post` is the whole post of a social delivery: a `channelId` of `GET /api/campaigns/channels`, `placement`, `language` and `text`, and in Discord `mentions`, up to 10 roles of that channel's `roles`, people of its server or, with `canNotifyAll`, `everyone` and `here` with the kind `all`: any other answers 400 `campaign_mention_unknown`. A channel the provider does not have answers 400 `campaign_channel_unknown`, and choosing one while the provider does not answer, 503. One that another post of the campaign already has is accepted in both cases. An email with a post or an `altText` answers 400 `campaign_delivery_not_social`. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`, one whose send started 409 `campaign_delivery_sent` and one that is scheduled 409 `campaign_delivery_scheduled`. Up to 30 saves of email content a minute per person. Audited (H53, #1420).",
       },
     },
     async (req) =>

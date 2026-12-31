@@ -1,8 +1,8 @@
 /**
  * Realistic mock data seed for local/dev testing and app-store screenshots.
- * Idempotent per-module — safe to re-run and safe to run a subset. Every
+ * Idempotent per-module, safe to re-run and safe to run a subset. Every
  * seeded person/company uses a real-looking name but an `@example.com`
- * email (RFC 2606 reserved — never a real inbox, never delivers mail), so
+ * email (RFC 2606 reserved, never a real inbox, never delivers mail), so
  * the data reads naturally in the UI while staying trivially identifiable
  * and prunable by that domain.
  *
@@ -19,7 +19,7 @@
  *
  * `applications` reuses the real participant application form (by its Participant role grant)
  * when one already exists in the target database, generating responses
- * that match its actual template — otherwise it creates a small fallback
+ * that match its actual template; otherwise it creates a small fallback
  * form so the module still works against a bare schema.
  */
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -158,7 +158,7 @@ const CHALLENGES = [
   {
     title: "Best Beginner Hack",
     description:
-      "For teams where most members are at their first or second hackathon — polish matters less than what you learned.",
+      "For teams where most members are at their first or second hackathon. What you learned counts more than polish.",
     criteria:
       "Judged on scope appropriate to experience level, what the team learned, and clarity of the demo.",
   },
@@ -317,7 +317,7 @@ async function seedEnterprises(): Promise<void> {
      ORDER BY u.email`,
   );
   if (sponsorUsers.rows.length === 0) {
-    console.log("enterprises: skipped — no sponsor rep users found, run the `users` module first");
+    console.log("enterprises skipped: no sponsor rep users found, run the `users` module first");
     return;
   }
 
@@ -535,7 +535,7 @@ async function seedApplications(): Promise<void> {
   );
   if (participantUsers.rows.length === 0) {
     console.log(
-      "applications: form ready, but no seeded participants found — run the `users` module first",
+      "applications: form ready, but no seeded participants found; run the `users` module first",
     );
     return;
   }
@@ -607,7 +607,7 @@ async function seedProjects(): Promise<void> {
   const admin = await client.query(`SELECT id FROM users WHERE email = 'admin@hackos.local'`);
   const adminId = admin.rows[0]?.id;
   if (!adminId) {
-    console.log("projects: skipped — bootstrap admin not found, run the base seed first");
+    console.log("projects skipped: bootstrap admin not found, run the base seed first");
     return;
   }
 
@@ -628,7 +628,7 @@ async function seedProjects(): Promise<void> {
   );
   if (missingChallenges.length > 0) {
     if (companies.rows.length === 0) {
-      console.log("projects: skipped — no companies found, run the `enterprises` module first");
+      console.log("projects skipped: no companies found, run the `enterprises` module first");
       return;
     }
     const created = await client.query<{ id: number; title: string }>(
@@ -758,7 +758,7 @@ async function seedTickets(): Promise<void> {
   );
   if (confirmed.rows.length === 0) {
     console.log(
-      "tickets: skipped — no event-access users found, run the `users` or `applications` module first",
+      "tickets skipped: no event-access users found, run the `users` or `applications` module first",
     );
     return;
   }

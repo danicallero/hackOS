@@ -445,7 +445,6 @@ export function SpacingPage() {
             },
             {
               rule: "dsRuleAppChevron",
-              why: "dsRuleAppChevronWhy",
               do: { text: "dsRuleAppChevronDo" },
               dont: { text: "dsRuleAppChevronDont" },
             },

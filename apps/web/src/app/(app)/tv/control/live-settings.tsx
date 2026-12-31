@@ -68,16 +68,14 @@ export function LiveSettings({
         onChange={(show) => onChange({ ...value, timer: { ...value.timer, show } })}
       >
         <div className="grid gap-2">
-          <Label htmlFor={id("timer-target")} required>
-            {t("timerTargetLabel")}
-          </Label>
+          <Label htmlFor={id("timer-target")}>{t("timerTargetLabel")}</Label>
           <Select
             value={value.timer.target}
             onValueChange={(target) =>
               onChange({ ...value, timer: { ...value.timer, target: target as TimerTarget } })
             }
           >
-            <SelectTrigger id={id("timer-target")} aria-required>
+            <SelectTrigger id={id("timer-target")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

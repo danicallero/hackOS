@@ -7,13 +7,16 @@ import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../h
 import {
   addChallengeJudge,
   assignChallengeToRoom,
+  assignQueueGroupToRoom,
   broadcastCount,
   createChallenge,
+  createEnterpriseChallenges,
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
   getEntry,
   judgingStartsIn,
+  mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
 /** H29, H38, H41: queues are prepared in private and teams see them when the judging starts. */
@@ -364,5 +367,66 @@ describe("entry ids", () => {
     const rows = await sql(`SELECT repo_id, position FROM queue_entries ORDER BY id`);
     expect(rows.map((row) => row.repo_id)).toEqual(repos);
     expect(rows.map((row) => row.position)).toEqual([4, 3, 2, 1]);
+  });
+});
+
+describe("a hidden challenge (H45)", () => {
+  const SECRET = "Prepared challenge";
+  const hide = () => sql(`UPDATE challenges SET visibility = 'hidden'`);
+  const wall = async () => {
+    const { invalidateSharedCache } = await import("../../src/lib/shared-cache.js");
+    await invalidateSharedCache("tv");
+    return (await get("/api/tv/rooms"))[0];
+  };
+
+  it("is not named on the public wall, nor its hidden company", async () => {
+    await judgingStartsIn(-1);
+    await queueOf(2);
+    expect((await wall()).challenge.title).toBe(SECRET);
+    await sql(`UPDATE enterprises SET visibility = 'hidden'`);
+    expect((await wall()).challenge.enterprise_name).toBeNull();
+    await hide();
+    expect(await wall()).toMatchObject({ idle: false, challenge: null });
+    expect(JSON.stringify(await wall())).not.toContain(SECRET);
+  });
+
+  it("is told to its team only once the team has to come", async () => {
+    await judgingStartsIn(-1);
+    const { roomId, teams } = await queueOf(2);
+    await hide();
+    const team = teams[0]!;
+    await sql(
+      `INSERT INTO project_challenges (repo_id, challenge_id)
+       SELECT repo_id, challenge_id FROM queue_entries ON CONFLICT DO NOTHING`,
+    );
+    const { buildExportBundle } = await import("../../src/modules/exports/bundle.js");
+    const seen = async () =>
+      JSON.stringify([
+        await get("/api/queue/me", team.memberId),
+        await get("/api/me/projects", team.memberId),
+        await get(`/api/me/projects/${team.repoId}`, team.memberId),
+        await buildExportBundle(team.memberId),
+      ]);
+    expect(await seen()).not.toContain(SECRET);
+    await callByHand(roomId);
+    expect(await seen()).toContain(SECRET);
+    expect((await mine(team)).challengeTitle).toBe(SECRET);
+  });
+
+  it("does not name a visible sibling's shared queue after itself", async () => {
+    await judgingStartsIn(-1);
+    const { challengeIds } = await createEnterpriseChallenges(2);
+    const groupId = await mergeChallengesIntoOneGroup(challengeIds);
+    await sql(`UPDATE queue_groups SET display_name = 'Open and Unrevealed' WHERE id = $1`, [
+      groupId,
+    ]);
+    await sql(`UPDATE challenges SET title = 'Open' WHERE id = $1`, [challengeIds[0]]);
+    await sql(`UPDATE challenges SET visibility = 'hidden' WHERE id = $1`, [challengeIds[1]]);
+    const roomId = await createRoom({ maxInWaitingArea: 0 });
+    await assignQueueGroupToRoom(roomId, groupId);
+    const { repoId, memberIds } = await createRepoWithTeam();
+    await enqueueRepo(challengeIds[0]!, repoId, 1);
+    expect((await wall()).challenge.title).toBe("Open");
+    expect((await get("/api/queue/me", memberIds[0]!))[0].challengeTitle).toBe("Open");
   });
 });

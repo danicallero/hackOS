@@ -31,6 +31,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { EventConfig, PassBackField } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { EventConfigLoadState, useEventConfig } from "./event-config-context";
 import { WalletRuntimeEditor } from "./wallet-runtime-editor";
 
@@ -77,56 +78,50 @@ function PassFrontFieldsEditor({
     onLabelsChange({ ...labels, [key]: value });
 
   return (
-    <div className="space-y-2">
+    <div>
+      <p aria-hidden="true" className="grid gap-x-4 type-meta max-sm:hidden sm:grid-cols-2">
+        <span className="col-start-2">{t("captionOnPassLabel")}</span>
+      </p>
       {FRONT_FIELDS.map(({ key, titleKey }) => {
         const shown = visibility[key] !== false;
+        const caption = (
+          field: PassFieldLabelKey,
+          label: string,
+          { headed = false }: { headed?: boolean } = {},
+        ) => (
+          <div className="space-y-(--space-related)">
+            <Label
+              htmlFor={`pass-label-${field}`}
+              className={cn("type-meta font-normal", headed && "sm:sr-only")}
+            >
+              {label}
+              {headed && <span className="sr-only">: {t(titleKey)}</span>}
+            </Label>
+            <Input
+              id={`pass-label-${field}`}
+              value={labels[field] ?? ""}
+              onChange={(event) => setLabel(field, event.target.value)}
+            />
+          </div>
+        );
         return (
-          <div key={key} className="space-y-3 border-b border-border py-4 last:border-b-0">
+          <div
+            key={key}
+            className="grid gap-x-4 gap-y-3 border-b border-border py-3 last:border-b-0 sm:min-h-15 sm:grid-cols-2 sm:items-center"
+          >
             <CheckboxRow
               id={`pass-visible-${key}`}
               label={t(titleKey)}
-              labelClassName="font-medium"
               hint={key === "university" ? t("passFillUniversity") : undefined}
               checked={shown}
               onCheckedChange={(checked) => onVisibilityChange({ ...visibility, [key]: checked })}
             />
-            {shown && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-(--space-related)">
-                  <Label htmlFor={`pass-label-${key}`} className="type-meta font-normal">
-                    {t("captionOnPassLabel")}
-                  </Label>
-                  <Input
-                    id={`pass-label-${key}`}
-                    value={labels[key] ?? ""}
-                    onChange={(event) => setLabel(key, event.target.value)}
-                  />
-                </div>
-                {key === "passType" && (
-                  <>
-                    <div className="space-y-(--space-related)">
-                      <Label htmlFor="pass-label-ticketValue" className="type-meta font-normal">
-                        {t("passTicketValueText")}
-                      </Label>
-                      <Input
-                        id="pass-label-ticketValue"
-                        value={labels.ticketValue ?? ""}
-                        onChange={(event) => setLabel("ticketValue", event.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-(--space-related)">
-                      <Label htmlFor="pass-label-badgeValue" className="type-meta font-normal">
-                        {t("passBadgeValueText")}
-                      </Label>
-                      <Input
-                        id="pass-label-badgeValue"
-                        value={labels.badgeValue ?? ""}
-                        onChange={(event) => setLabel("badgeValue", event.target.value)}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
+            {shown && caption(key, t("captionOnPassLabel"), { headed: true })}
+            {shown && key === "passType" && (
+              <>
+                {caption("ticketValue", t("passTicketValueText"))}
+                {caption("badgeValue", t("passBadgeValueText"))}
+              </>
             )}
           </div>
         );

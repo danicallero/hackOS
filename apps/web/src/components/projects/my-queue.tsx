@@ -97,8 +97,11 @@ function WaitingRows({
   turns,
   href,
   note = null,
+  led = false,
 }: {
   turns: QueueTurn[];
+  /** The lead above already names the list. */
+  led?: boolean;
   href?: (turn: QueueTurn) => string;
   note?: string | null;
 }) {
@@ -107,7 +110,7 @@ function WaitingRows({
   useTravel(list, turns.map(({ entry }) => entry.entryId).join());
   if (turns.length === 0) return null;
   return (
-    <PageSection prominent title={t("myQueue")}>
+    <PageSection prominent namedBy={led ? "lead" : undefined} title={t("myQueue")}>
       <div ref={list}>
         <RowList>
           {turns.map((turn) => (
@@ -115,7 +118,9 @@ function WaitingRows({
           ))}
         </RowList>
       </div>
-      {note && <p className="type-meta pt-2 text-pretty">{note}</p>}
+      {note && (
+        <p className={cn("type-meta pt-2 text-pretty", href && "px-(--row-inset)")}>{note}</p>
+      )}
     </PageSection>
   );
 }
@@ -193,7 +198,8 @@ export function MyQueue({ projectId, children }: { projectId: number; children?:
   const turns = useMyQueue({ enabled: true, projectId });
   const calls = turns.filter(atRoom);
   const leads = calls.length > 0 ? calls : turns.slice(0, 1);
-  const rows = turns.filter((turn) => !atRoom(turn));
+  // Until the places show, a row under the lead would only repeat the project's challenge.
+  const rows = turns.filter((turn) => !atRoom(turn) && (calls.length > 0 || !turn.entry.hidden));
   const hidden = useHiddenText(rows);
   // Without a call the lead already says it.
   const note = calls.length > 0 ? hidden : null;
@@ -210,7 +216,7 @@ export function MyQueue({ projectId, children }: { projectId: number; children?:
           replaces={firstSteps !== null && steps !== firstSteps}
         />
       ))}
-      <WaitingRows turns={rows} note={note} />
+      <WaitingRows turns={rows} note={note} led={calls.length === 0} />
     </>
   );
 }

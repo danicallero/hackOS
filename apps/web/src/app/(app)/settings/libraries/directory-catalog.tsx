@@ -77,8 +77,8 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
   );
   const removal = useLibraryDelete<DirectoryEntry>({
     path,
-    title: t(copy.deleteTitle),
-    describe: (entry) => t("removeFromDirectoryInline", { name: entry.name }),
+    name: (entry) => entry.name,
+    confirmLabel: t(copy.deleteTitle),
     deletedMessage: t(copy.deleted),
     deletedTitle: t(copy.deletedTitle),
     errorMessage: (error) =>
@@ -138,7 +138,6 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         onSearchChange={setSearch}
         searchLabel={t(copy.search)}
         count={held.items.length}
-        add={{ label: t(copy.add), onClick: openCreate }}
         selection={merge.toolbar}
       />
       <LibraryDuplicates duplicates={merge.duplicates} listed={!loading && !loadError} />

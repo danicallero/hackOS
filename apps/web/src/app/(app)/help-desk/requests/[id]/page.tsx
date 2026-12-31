@@ -51,7 +51,7 @@ export default function RequestPage() {
         title={
           request
             ? (request.requester?.displayName ?? t("helpDeskRemovedAccount"))
-            : t("helpDeskViewRequest")
+            : t("helpDeskRequest")
         }
       />
       {resource.stale ? (

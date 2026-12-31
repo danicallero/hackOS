@@ -54,7 +54,11 @@ interface StandActions {
 
 function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
   if (stand.scannable) return <span className="text-sm">{t("standScannable")}</span>;
-  return <StatusBadge tone="warning">{t("standNotScannable")}</StatusBadge>;
+  return (
+    <StatusBadge tone="warning" className="whitespace-nowrap">
+      {t("standNotScannable")}
+    </StatusBadge>
+  );
 }
 
 function withTag(stand: StandSummary, tag: StandTag): StandSummary {
@@ -461,47 +465,34 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
 
   if (!canManage) return <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />;
 
-  const generateLabel =
-    missingQr > 0
-      ? t("standsGenerateMissingQrCount", { count: missingQr })
-      : t("standsGenerateMissingQr");
-
   return (
     <PageLayout width="workspace">
       <PageHeader
         title={t("enterprises")}
         nav={nav}
         secondaryActions={
-          <>
-            {stands.length > 0 && (
-              <span className="type-meta tabular-nums">
-                {t("standsScannableCount", { count: scannable.length, total: stands.length })}
-              </span>
-            )}
-            <MoreMenu
-              loading={bulkBusy === "zip" || bulkBusy === "csv"}
-              disabled={bulkBusy !== null}
-            >
-              <DropdownMenuItem onSelect={() => void download("zip")}>
-                <FileZipIcon aria-hidden="true" />
-                {t("standsDownloadAllQr")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void download("csv")}>
-                <FileCsvIcon aria-hidden="true" />
-                {t("standsExportCodes")}
-              </DropdownMenuItem>
-            </MoreMenu>
-          </>
+          <MoreMenu loading={bulkBusy === "zip" || bulkBusy === "csv"} disabled={bulkBusy !== null}>
+            <DropdownMenuItem onSelect={() => void download("zip")}>
+              <FileZipIcon aria-hidden="true" />
+              {t("standsDownloadAllQr")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void download("csv")}>
+              <FileCsvIcon aria-hidden="true" />
+              {t("standsExportCodes")}
+            </DropdownMenuItem>
+          </MoreMenu>
         }
         primaryAction={
-          <Button
-            disabled={missingQr === 0 || bulkBusy !== null}
-            loading={bulkBusy === "generate"}
-            onClick={() => void generateMissing()}
-          >
-            <QrCodeIcon aria-hidden="true" />
-            {generateLabel}
-          </Button>
+          missingQr > 0 && (
+            <Button
+              disabled={bulkBusy !== null}
+              loading={bulkBusy === "generate"}
+              onClick={() => void generateMissing()}
+            >
+              <QrCodeIcon aria-hidden="true" />
+              {t("standsGenerateMissingQrCount", { count: missingQr })}
+            </Button>
+          )
         }
       />
 
@@ -533,6 +524,13 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         <ListToolbar
           search={{ id: "stand-search", label: t("standsSearch"), value: q, onValueChange: setQ }}
           filters={filters}
+          scope={
+            stands.length > 0 && (
+              <span className="type-meta tabular-nums">
+                {t("standsScannableCount", { count: scannable.length, total: stands.length })}
+              </span>
+            )
+          }
         />
         {hasFilters && (
           <span role="status" aria-live="polite" className="block type-meta tabular-nums">

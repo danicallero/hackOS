@@ -244,7 +244,7 @@ async function lockSubmittableDraft(
     [userId, applicationId],
   );
   const existing = rows[0] as ResponseRow | undefined;
-  if (!existing) throw new NotFoundError("Draft not found — save a draft first");
+  if (!existing) throw new NotFoundError("Draft not found. Save a draft first");
   return existing;
 }
 

@@ -15,5 +15,6 @@ of the interface. Then `.claude/reflections/lessons-web.md`,
 ## Before you finish
 
 1. `pnpm --filter @hackos/web typecheck`, `pnpm --filter @hackos/web test`, `pnpm lint`.
-2. A changed component or usage rule: its `/design-system` entry says so, with a do/don't example.
-3. A visible change: screenshots in a PR comment (`docs/testing/ui-testing.md`).
+2. `pnpm test:ui:browser screen-coherence.spec.ts --project=chromium`: every page, as drawn.
+3. A changed component or usage rule: its `/design-system` entry says so, with a do/don't example.
+4. A visible change: screenshots in a PR comment (`docs/testing/ui-testing.md`).

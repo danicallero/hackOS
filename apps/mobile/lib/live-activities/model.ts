@@ -152,8 +152,8 @@ export function propsSignature(props: LiveActivityProps): string {
  * start unless the user dismissed them, changed ones update, duplicates and
  * ones the server dropped end. iOS cannot read a push-started activity's
  * props, so an unidentified staff activity is adopted by a listed subject that
- * has no surface yet — the immediate update makes its content correct either
- * way — and ended when there is none left to adopt it.
+ * has no surface yet (the immediate update makes its content correct either
+ * way) and ended when there is none left to adopt it.
  */
 export function planReconcile(
   desired: DesiredActivity[],
@@ -722,7 +722,7 @@ export function parseAndroidLiveUpdateMessage(
  * `hackos://scan?activity=<id>` (the staff Live Activity's tap target and its
  * Scan action) opens the activity scanner already bound to that activity, so
  * the camera starts on the right activity without a chooser (R008). Returns
- * null for every other path, which Expo Router then resolves normally —
+ * null for every other path, which Expo Router then resolves normally:
  * `hackos://queue` lands on the participant queue tab.
  */
 export function liveActivityRedirectPath(path: string): string | null {

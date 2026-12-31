@@ -1,11 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { createPieceCopy } from "./copies.js";
 import {
   createPiece,
   getPiece,
   getPieceVersion,
   listPieces,
   listPieceVersions,
+  listTemplatePieces,
   renamePiece,
   savePieceVersion,
   setPieceStatus,
@@ -20,6 +22,7 @@ import {
   pieceVersionParams,
   renamePieceBody,
   savePieceVersionBody,
+  templatePieceListQuery,
 } from "./schemas.js";
 
 export function registerCampaignPieceRoutes(app: FastifyInstance): void {
@@ -40,6 +43,20 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
     async (req) => listPieces(actorOf(req), req.params.id, req.query),
   );
 
+  r.get(
+    "/api/campaigns/template-pieces",
+    {
+      ...canRead,
+      schema: {
+        querystring: templatePieceListQuery,
+        summary: "List the pieces of the campaign templates",
+        description:
+          "Active pieces of the active templates of the viewed edition, each with its `campaign`, the ones changed last first: `limit` (1..200, 50 by default), `offset` and `total`. `copyFrom` starts a piece from one of them (#1420).",
+      },
+    },
+    async (req) => listTemplatePieces(actorOf(req), req.query),
+  );
+
   r.post(
     "/api/campaigns/:id/pieces",
     {
@@ -49,11 +66,15 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
         body: createPieceBody,
         summary: "Create a piece",
         description:
-          "Creates a piece and its version 1. `content` has one variant per language (`es`, `gl`, `en`; at least one), each with text `fields` and `images` by name; an image is a campaign asset id. Blank fields are left out. The names and the asset ids are not checked against the template or the campaign here. The template of a piece never changes. Audited (H53, #1420).",
+          "Creates a piece and its version 1. `content` has one variant per language (`es`, `gl`, `en`; at least one), each with text `fields` and `images` by name; an image is a campaign asset id. Blank fields are left out. The names and the asset ids are not checked against the template or the campaign here. The template of a piece never changes. A piece of the `design` template also has a `design`: its background, its layers from back to front with their box in pixels of its `format`, and the `placements` somebody chose for other formats; the text and image of each layer go in every variant under its id. Any other template answers 400 to a `design`. `copyFrom` starts from the latest version of another piece instead, of this campaign or of any other in the edition, templates too, with copies of its images. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {
-      const piece = await createPiece(actorOf(req), req.params.id, req.body);
+      const { body } = req;
+      const piece =
+        "copyFrom" in body
+          ? await createPieceCopy(actorOf(req), req.params.id, body)
+          : await createPiece(actorOf(req), req.params.id, body);
       reply.code(201);
       return piece;
     },
@@ -126,7 +147,7 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
         body: savePieceVersionBody,
         summary: "Save a new version of a piece",
         description:
-          "Saves the whole content as the next version and answers 201 with the piece. `basedOn` is the version the edit started from: if it is not the latest, 409 `campaign_piece_changed` with `latestVersion`, and nothing is saved. Content and template version equal to the latest answer 200 with the piece and save nothing. Audited with the version numbers, never the content (H53, #1420).",
+          "Saves the whole content, and the `design` of a piece that has one, as the next version and answers 201 with the piece. `basedOn` is the version the edit started from: if it is not the latest, 409 `campaign_piece_changed` with `latestVersion`, and nothing is saved. A `design` missing in a piece that has one, or in any other, answers 400 `campaign_piece_design`. Content, design and template version equal to the latest answer 200 with the piece and save nothing. Audited with the version numbers, never the content (H53, #1420).",
       },
     },
     async (req, reply) => {

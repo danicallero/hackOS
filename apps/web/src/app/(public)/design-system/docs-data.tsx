@@ -154,7 +154,6 @@ export const USER_AVATAR_DOC: ComponentDoc = {
     { do: { text: "dsDocUserAvatarDo2" }, dont: { text: "dsDocUserAvatarDont2" } },
     {
       rule: "dsRuleAppFace",
-      why: "dsRuleAppFaceWhy",
       do: { text: "dsRuleAppFaceDo" },
       dont: { text: "dsRuleAppFaceDont" },
     },
@@ -255,7 +254,6 @@ export const AVATAR_STACK_DOC: ComponentDoc = {
     },
     {
       rule: "dsRuleAppStack",
-      why: "dsRuleAppStackWhy",
       do: { text: "dsRuleAppStackDo" },
       dont: { text: "dsRuleAppStackDont" },
     },
@@ -338,7 +336,6 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
     },
     {
       rule: "dsRuleAppLogo",
-      why: "dsRuleAppLogoWhy",
       do: { text: "dsRuleAppLogoDo" },
       dont: { text: "dsRuleAppLogoDont" },
     },

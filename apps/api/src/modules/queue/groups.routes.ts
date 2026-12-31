@@ -174,7 +174,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         params: queueGroupIdParam,
         summary: "Read a judging queue in order",
         description:
-          "Every team in the queue, with its status, the room it was called into and its position: 1 is the next team to enter, the `called` teams come before the waiting ones, and a team already in a room or judged has none. `firstWaitingPosition` is the first number behind the called teams. A team queued for several challenges of a shared queue is one line, at its best position, naming every challenge it is in — the same dedupe the callable queue applies. Unlike a room's view this is keyed by the queue itself, so it also covers a queue no room serves yet and shows a queue served by two rooms once.",
+          "Every team in the queue, with its status, the room it was called into and its position: 1 is the next team to enter, the `called` teams come before the waiting ones, and a team already in a room or judged has none. `firstWaitingPosition` is the first number behind the called teams. A team queued for several challenges of a shared queue is one line, at its best position, naming every challenge it is in, the same dedupe the callable queue applies. Unlike a room's view this is keyed by the queue itself, so it also covers a queue no room serves yet and shows a queue served by two rooms once.",
       },
     },
     async (req) => {
@@ -262,7 +262,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         body: queueGroupRoomsBody,
         summary: "Set which rooms serve this queue",
         description:
-          "Replaces the queue's whole room set: rooms named here start serving it, rooms it held and are not named stop serving anything. A room serves one queue at a time, so naming a room takes it from another queue of the same enterprise; a room serving a different enterprise is refused. This is how a sponsor routes their own queues — an enterprise with two rooms can put both, one, or neither behind a given queue.",
+          "Replaces the queue's whole room set: rooms named here start serving it, rooms it held and are not named stop serving anything. A room serves one queue at a time, so naming a room takes it from another queue of the same enterprise; a room serving a different enterprise is refused. This is how a sponsor routes their own queues: an enterprise with two rooms can put both, one, or neither behind a given queue.",
       },
     },
     async (req) => {

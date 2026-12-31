@@ -447,16 +447,16 @@ it("staff corrections publish a new version without rewriting the participant's 
   ]);
 });
 
-it("keeps hidden challenges out of public project details while retaining staff inspection", async () => {
+it("keeps hidden challenges from the public and the team while retaining staff inspection (H45)", async () => {
   const { createChallenge } = await import("../queue/fixtures.js");
-  const challengeId = await createChallenge();
+  const challengeId = await createChallenge({ visibility: "hidden" });
   await pool.query(`INSERT INTO project_challenges(repo_id,challenge_id) VALUES($1,$2)`, [
     id,
     challengeId,
   ]);
   await pool.query(`UPDATE editions SET project_draft_visibility='public' WHERE is_current`);
   expect((await get(`/api/public/projects/${id}`)).json().challenges).toEqual([]);
-  expect((await get(`/api/me/projects/${id}`, owner)).json().challenges[0].id).toBe(challengeId);
+  expect((await get(`/api/me/projects/${id}`, owner)).json().challenges).toEqual([]);
   expect((await get(`/api/repos/${id}`, staff)).json().challenges[0].id).toBe(challengeId);
 });
 

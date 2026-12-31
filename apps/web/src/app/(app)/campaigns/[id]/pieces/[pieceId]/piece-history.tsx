@@ -1,10 +1,7 @@
 "use client";
 
-import type {
-  CampaignPieceContent,
-  CampaignPieceDetail,
-  CampaignPieceVersionSummary,
-} from "@hackos/shared/campaigns";
+import { campaignPieceTemplate } from "@hackos/shared/campaign-templates";
+import type { CampaignPieceDetail, CampaignPieceVersionSummary } from "@hackos/shared/campaigns";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { useState } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -19,6 +16,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import {
   authorName,
   languageNames,
+  type PieceWork,
   piecesApi,
   pieceVersionKey,
   pieceVersionsKey,
@@ -41,7 +39,7 @@ export function PieceHistory({
   shown: number | null | undefined;
   onShownChange: (version: number | null) => void;
   onClose: () => void;
-  onStartFrom?: (content: CampaignPieceContent) => void;
+  onStartFrom?: (work: PieceWork) => void;
 }) {
   const { t } = useLocale();
   return (
@@ -114,7 +112,7 @@ function Version({
 }: {
   piece: CampaignPieceDetail;
   number: number;
-  onStartFrom?: (content: CampaignPieceContent) => void;
+  onStartFrom?: (work: PieceWork) => void;
 }) {
   const { t } = useLocale();
   const { data, error, loading, reload } = useServerResource(
@@ -128,7 +126,7 @@ function Version({
   return (
     <div className="space-y-(--page-section-gap)">
       {onStartFrom && number !== piece.latestVersion && (
-        <Button type="button" variant="outline" onClick={() => onStartFrom(data.content)}>
+        <Button type="button" variant="outline" onClick={() => onStartFrom(data)}>
           {t("campaignPieceStartFromVersion")}
         </Button>
       )}
@@ -139,7 +137,7 @@ function Version({
             <PageSection key={language} title={languageName(language)}>
               <PieceContent
                 campaignId={piece.campaignId}
-                templateId={data.template.id}
+                template={campaignPieceTemplate(data.template.id, data.design)}
                 language={language}
                 variant={variant}
                 title={languageName(language)}

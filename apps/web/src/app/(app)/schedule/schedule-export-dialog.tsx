@@ -5,7 +5,7 @@
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileCsvIcon } from "@phosphor-icons/react/dist/csr/FileCsv";
 import { useState } from "react";
-import { Modal } from "@/components/common/modal";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
@@ -49,27 +49,21 @@ export function ScheduleExportDialog({
   }
 
   return (
-    <Modal
+    <SidePanelEditor
       open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t("exportCsvAction")}
+      title={t("exportSchedule")}
       icon={FileCsvIcon}
-      size="sm"
       footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <Button onClick={exportCsv}>
-            <DownloadSimpleIcon aria-hidden="true" />
-            {t("export")}
-          </Button>
-        </>
+        <Button onClick={exportCsv}>
+          <DownloadSimpleIcon aria-hidden="true" />
+          {t("export")}
+        </Button>
       }
     >
-      <fieldset className="grid gap-1">
+      <fieldset className="-mx-2 grid gap-1">
         <legend className="sr-only">{t("columnsLabel")}</legend>
         {config.order.map((id) => (
           <label
@@ -94,6 +88,6 @@ export function ScheduleExportDialog({
         ))}
       </fieldset>
       {missing && <FieldError>{t("exportColumnRequired")}</FieldError>}
-    </Modal>
+    </SidePanelEditor>
   );
 }

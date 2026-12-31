@@ -1,4 +1,4 @@
-// GENERATED FILE — do not edit manually.
+// GENERATED FILE. Do not edit manually.
 // Refresh with: pnpm schema:dump
 // Source: the public schema after applying apps/api/db/migrations/*.sql.
 // This is a human-facing ERD snapshot, not an executable migration.
@@ -550,6 +550,7 @@ Table campaign_piece_versions {
   content jsonb [not null]
   created_at "timestamp with time zone" [not null, default: `now()`]
   created_by integer
+  design jsonb
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   number integer [not null]
@@ -687,8 +688,10 @@ Table campaigns {
   created_by integer
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
+  is_template boolean [not null, default: `false`]
   name text [not null]
   objective text
+  starter text
   status text [not null, default: `'active'::text`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }

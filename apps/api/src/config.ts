@@ -51,13 +51,13 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().default("postgres://hackos:hackos@localhost:5433/hackos"),
   /**
-   * Postgres pool tuning (#540, #544). `DB_POOL_MAX` is per-process — api and
+   * Postgres pool tuning (#540, #544). `DB_POOL_MAX` is per-process: api and
    * worker each hold their own pool, and every replica of each multiplies
-   * it — so (api replicas × DB_POOL_MAX) + (worker replicas × DB_POOL_MAX)
+   * it, so (api replicas × DB_POOL_MAX) + (worker replicas × DB_POOL_MAX)
    * + an operational allowance must stay under Postgres's own
    * `max_connections`, with headroom for `migrate`'s one-shot connections and
    * admin/superuser use. Raise it for
-   * big-event load — see docs/operations/production-capacity.md. The production baseline is 24 per process; the
+   * big-event load; see docs/operations/production-capacity.md. The production baseline is 24 per process; the
    * Compose runtime supplies it explicitly for the event-day pool budget.
    */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).optional(),
@@ -198,7 +198,7 @@ const envSchema = z.object({
   /**
    * Custom URL scheme of the Expo mobile app (H4, H55). Native requests carry
    * no real browser Origin, so Better Auth's `expo()` plugin stamps this
-   * scheme on the Origin header instead — it must be in trustedOrigins for
+   * scheme on the Origin header instead; it must be in trustedOrigins for
    * mobile sign-in to pass Better Auth's origin check.
    */
   MOBILE_APP_SCHEME: z.string().default("hackos"),
@@ -249,7 +249,7 @@ const envSchema = z.object({
   /**
    * SSE connection budgets and slow-client backpressure (#540). Defaults are
    * a generous safety net (bound runaway reconnect loops / a stuck client),
-   * not a tight production cap — see docs/operations/env-vars.md.
+   * not a tight production cap; see docs/operations/env-vars.md.
    */
   SSE_MAX_CONNECTIONS_GLOBAL: z.coerce.number().int().positive().default(2_000),
   SSE_MAX_CONNECTIONS_PER_TOPIC: z.coerce.number().int().positive().default(500),
@@ -305,7 +305,7 @@ const envSchema = z.object({
    * Operational rate limits for scanner mutations (#538, docs/api/rate-limiting.md),
    * per authenticated staff user, backed by Valkey (`lib/rate-limit.ts`) so
    * they're shared across API replicas. Unlike the auth rate limits (fixed
-   * in code — a security-posture change belongs in a review, not a runtime
+   * in code; a security-posture change belongs in a review, not a runtime
    * toggle), these are env-configurable because event-day throughput needs
    * may require live tuning without a redeploy.
    */
@@ -315,7 +315,7 @@ const envSchema = z.object({
   RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
 
   /**
-   * Apple Wallet / PassKit (H28). Neither platform is boot-mandatory — a
+   * Apple Wallet / PassKit (H28). Neither platform is boot-mandatory; a
    * deploy without these just serves a clear 503 on the wallet endpoints
    * instead of an invalid/empty-signature pass. `*_PEM` values are
    * base64-encoded PEM content (not file paths): single-line env values are
@@ -337,7 +337,7 @@ const envSchema = z.object({
    * deep link. Unset until the app has an App Store Connect record.
    */
   APPLE_PASS_APP_STORE_ID: z.preprocess(
-    // deploy compose files default unset vars to "" — treat that as unset
+    // deploy compose files default unset vars to ""; treat that as unset
     // instead of letting z.coerce turn it into 0 and fail boot.
     (v) => (v === "" ? undefined : v),
     z.coerce.number().int().positive().optional(),
@@ -461,7 +461,7 @@ const envSchema = z.object({
 
   /**
    * Optional automatic translation for announcement content (H50). Entirely
-   * optional — every translation surface (API and both frontends) must keep
+   * optional: every translation surface (API and both frontends) must keep
    * working with manual-only entry when neither provider is configured; see
    * modules/translations/provider/ for the isolated provider boundary.
    */
@@ -509,7 +509,7 @@ function authSecretIssues(v: EnvValues): EnvIssue[] {
 }
 
 // A half-set platform is almost always a deploy mistake (typo'd var
-// name, one secret missing from the store) — catch it at boot, in every
+// name, one secret missing from the store); catch it at boot, in every
 // env, without requiring the platform to be configured at all.
 function walletIssues(v: EnvValues): EnvIssue[] {
   const issues: EnvIssue[] = [];

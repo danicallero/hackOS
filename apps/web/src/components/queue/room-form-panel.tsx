@@ -96,7 +96,6 @@ export function RoomFormPanel({
       open={open}
       pending={pending}
       dirty={dirty}
-      fitContent
       onOpenChange={async (next) => {
         if (next || (await confirmDiscardUnsavedChanges(dirty))) onOpenChange(next);
       }}

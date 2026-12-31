@@ -305,7 +305,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: assignRoomEnterpriseBody,
         summary: "Assign a room to an enterprise's room pool",
         description:
-          "Puts the room in the enterprise's room pool, replacing any previous enterprise (a room belongs to one enterprise at a time). If the enterprise runs exactly one queue, the room is also wired to serve it automatically; if it runs none or several, no queue is auto-assigned — that is decided per-queue from Judging queues instead. Global-admin only.",
+          "Puts the room in the enterprise's room pool, replacing any previous enterprise (a room belongs to one enterprise at a time). If the enterprise runs exactly one queue, the room is also wired to serve it automatically; if it runs none or several, no queue is auto-assigned; that is decided per-queue from Judging queues instead. Global-admin only.",
       },
     },
     async (req, reply) => {
@@ -335,7 +335,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         params: roomIdParam,
         summary: "Remove a room from its enterprise's room pool",
         description:
-          "Takes the room out of its enterprise's pool and, if it was serving a queue, stops it from serving that too — a room outside an enterprise's pool cannot be pointed at one of its queues. Same permissions as assigning it.",
+          "Takes the room out of its enterprise's pool and, if it was serving a queue, stops it from serving that too; a room outside an enterprise's pool cannot be pointed at one of its queues. Same permissions as assigning it.",
       },
     },
     async (req) => {

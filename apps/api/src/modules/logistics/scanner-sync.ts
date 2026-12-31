@@ -82,7 +82,7 @@ export async function scannerSnapshot(actorId?: number) {
               ) AS event_access,
               -- H8 full-replacement: a person's scanner-facing "role" is
               -- simply their highest-visible role name (access/role.ts's
-              -- getHighestVisibleRoleName — this is its bulk-query
+              -- getHighestVisibleRoleName; this is its bulk-query
               -- equivalent via user_effective_role_name). No separate
               -- admin/judge/sponsor/staff bucket.
               uern.role_name AS role,

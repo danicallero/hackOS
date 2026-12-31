@@ -143,7 +143,7 @@ describe("overflow destination descriptors (shared by the custom menu and fallba
 });
 
 describe("isPadIdiom", () => {
-  it('is true on iPad — and identically on a Mac running this build "Designed for iPad", since both report the `.pad` idiom', () => {
+  it('is true on iPad, and identically on a Mac running this build "Designed for iPad", since both report the `.pad` idiom', () => {
     expect(isPadIdiomForPlatform({ OS: "ios", isPad: true })).toBe(true);
   });
 

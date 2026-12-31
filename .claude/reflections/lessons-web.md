@@ -306,3 +306,9 @@ Promoted-To: `docs/design/ui-standard.md` §1 and §3
 Status: promoted
 Date: 2026-12-23
 Promoted-To: `CLAUDE.md` convention 13
+
+## [R066] A screen is judged composed, and a rule without a check is not kept
+
+Status: promoted
+Date: 2026-12-29
+Promoted-To: `CLAUDE.md` convention 14, `docs/design/ui-standard.md` § Coherence

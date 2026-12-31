@@ -56,7 +56,7 @@ vi.mock("@/lib/i18n", async (original) => ({
 }));
 
 const campaign: Campaign = {
-  ...{ id: 7, name: "Open applications", objective: null, status: "active" },
+  ...{ id: 7, name: "Open applications", objective: null, isTemplate: false, status: "active" },
   ...{ createdAt: "2026-12-01T10:00:00.000Z", updatedAt: "2026-12-02T10:00:00.000Z" },
 };
 const MB = 1024 * 1024;
@@ -411,7 +411,7 @@ describe("downloading campaign files (#1420)", () => {
       window.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    await click("tab", "campaignOverview");
+    await click("tab", "campaignPieces");
     expect(queryByRole(dom.container, "progressbar")).toBeNull();
     expect(signal?.aborted).toBe(false);
     expect(leave()).toBe(true);

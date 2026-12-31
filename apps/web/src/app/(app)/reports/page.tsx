@@ -169,8 +169,7 @@ export default function ReportsPage() {
           toolbar={
             <ListToolbar
               search={{
-                label: t("searchTable"),
-                placeholder: t("filterPlaceholder"),
+                label: t("searchList"),
                 value: query,
                 onValueChange: setQuery,
               }}
@@ -192,7 +191,7 @@ export default function ReportsPage() {
             />
           }
           empty={
-            query.trim() || status !== "all" ? (
+            query.trim() || (status !== "all" && status !== "open") ? (
               <EmptyState
                 art="search"
                 title={t("noResultsLabel")}
@@ -209,7 +208,10 @@ export default function ReportsPage() {
                 }
               />
             ) : (
-              <EmptyState art="done" title={t("noReportsTitle")} />
+              <EmptyState
+                art="done"
+                title={t(status === "open" ? "noOpenReports" : "noReportsTitle")}
+              />
             )
           }
           renderItem={(r) => (

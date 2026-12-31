@@ -1,15 +1,15 @@
 # Agent Instructions
 
-This file is for any coding agent working on hackOS — Claude Code, Codex,
+This file is for any coding agent working on hackOS: Claude Code, Codex,
 Cursor, or anything else. Nothing here depends on a specific tool: `CLAUDE.md`
 is a plain markdown file that Claude Code happens to auto-load; every other
 agent reads it the same way it reads this one, as the first step below. The
 `.claude/` paths referenced later (skills, rules, reflections) are also just
-files — read them directly if your harness has no built-in concept of
+files; read them directly if your harness has no built-in concept of
 "skill" or "rule".
 
 hackOS uses a single source of truth for all coding agents. **Read `CLAUDE.md`
-first** — it contains every non-negotiable convention, the layout, dev
+first**: it contains every non-negotiable convention, the layout, dev
 commands, and the documentation-sync rules. The rest of this file tells you
 *what else to read* before writing code.
 
@@ -62,16 +62,16 @@ assume from doc titles or comments.
 
 ## Engineering discipline
 
-The same things an experienced engineer does without being told — spelled
+The same things an experienced engineer does without being told, spelled
 out because agents skip them under time pressure:
 
 - **Search before you build.** Grep the module for the thing you're about to
-  add before adding it — a helper, a constant, a component. Check
+  add before adding it: a helper, a constant, a component. Check
   `docs/README.md` for a doc covering the area, and `packages/shared` for an
   existing capability/event name. Reimplementing something that already
   exists is a bug, not a shortcut.
 - **Delete code nothing calls.** Don't comment it out, don't leave it "in
-  case it's needed later" — git history is that case. If a change makes a
+  case it's needed later"; git history is that case. If a change makes a
   file, export, or dependency unreachable, remove it in the same change.
 - **Match effort to the problem.** A bug fix doesn't need a new abstraction;
   a one-off script doesn't need a config system. Three similar lines beat a
@@ -88,17 +88,17 @@ out because agents skip them under time pressure:
   of your change instead of leaving the next reader to re-derive it from
   code. Only touch `docs/product/user-stories.md` or
   `docs/product/rules.md` as a last resort, and never to make them
-  match code you just wrote — see "Things not to do" below.
+  match code you just wrote; see "Things not to do" below.
 
 ## Skills, rules and reflections
 
 - **Skills** (`.claude/skills/<name>/SKILL.md`) are specialized, executable
-  workflows — currently just `verify` (build/launch/drive hackOS locally to
+  workflows, currently just `verify` (build/launch/drive hackOS locally to
   check a change end-to-end). Before a non-trivial task, check whether a skill
   already covers it; if one does, follow its `SKILL.md` instead of
   reinventing the workflow.
 - **Rules** (`.claude/rules/`) hold operational policies that don't fit
-  `CLAUDE.md` or `docs/`. It's currently empty — most rules already live in
+  `CLAUDE.md` or `docs/`. It's currently empty; most rules already live in
   `CLAUDE.md` or `docs/`; check there first.
 - **Reflections** (`.claude/reflections/lessons*.md`) are lessons learned from
   user corrections; check the intended change and later diffs against them, as
@@ -122,30 +122,30 @@ When instructions conflict, resolve in this order (most specific wins):
 10. Conventions inferred from surrounding code
 
 A correction the user gives you for the current task does not silently
-rewrite a permanent rule — if it should, say so explicitly and update the
+rewrite a permanent rule; if it should, say so explicitly and update the
 canonical doc (see promotion path in `.claude/reflections/README.md`).
 
 ## Things not to do without understanding the consequences
 
-- Don't edit an applied migration under `apps/api/db/migrations/` — it's
+- Don't edit an applied migration under `apps/api/db/migrations/`; it's
   immutable once applied (checksum-enforced); write a new migration instead.
-- Treat `docs/product/` as read-only by default — it wins over every other doc when
+- Treat `docs/product/` as read-only by default; it wins over every other doc when
   something conflicts. Editing it is a last resort, not a first move: if a
   story is genuinely wrong or outdated, say so explicitly and let a human
   decide, rather than silently rewriting it to match the code you just
   wrote or working around the mismatch in silence.
-- Don't add a capability or event string inline — add it to
+- Don't add a capability or event string inline; add it to
   `packages/shared/src/capabilities.ts` / `events.ts` first.
 - Don't bypass `requireCapability`/audit/idempotency/transaction conventions
-  in `CLAUDE.md` to make a fix land faster — those are invariants, not style.
+  in `CLAUDE.md` to make a fix land faster; those are invariants, not style.
 - Don't invent an H-number for something that isn't in
-  `docs/product/user-stories.md` (e.g. for a GitHub issue with no story) — link
+  `docs/product/user-stories.md` (e.g. for a GitHub issue with no story); link
   the issue directly instead.
 
 ## Handoff notes
 
-When your context, token or usage budget runs low — or you are about to stop
-before the task is complete for any reason — write `HANDOFF.md` at the root of
+When your context, token or usage budget runs low, or you are about to stop
+before the task is complete for any reason, write `HANDOFF.md` at the root of
 your worktree before you stop, and keep it current from then on. Another agent
 must be able to continue with no other context. Include:
 
@@ -173,8 +173,15 @@ pnpm --filter @hackos/mobile typecheck # mobile type check (if you changed mobil
 pnpm --filter @hackos/mobile test  # mobile screen tests (if you changed mobile code)
 ```
 
+If your change alters what a web screen looks like, run the check of the composed screens too
+(`CLAUDE.md` convention 14):
+
+```sh
+pnpm test:ui:browser screen-coherence.spec.ts --project=chromium
+```
+
 If your change alters what a screen looks like (mobile or web), also run it and
-post screenshots of the changed states in a PR comment — reviewers must be able
+post screenshots of the changed states in a PR comment; reviewers must be able
 to see the change without building it. Recipe and gotchas:
 [`docs/testing/ui-testing.md`](./docs/testing/ui-testing.md) § Screenshots on UI PRs.
 
@@ -184,5 +191,5 @@ Draft-only, target branches, no AI attribution and the never-merge-unasked
 rule are in `CLAUDE.md` § Pull requests and merges.
 
 Use [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md)
-as the PR body — fill in every section (delete Screenshots/Migration only if
+as the PR body; fill in every section (delete Screenshots/Migration only if
 truly not applicable), don't replace it with a free-form summary.

@@ -434,7 +434,7 @@ describe("hiding a published item sticks (H59 follow-up)", () => {
     expect(rows[0].publish_at).toBeNull();
   });
 
-  it("keeps a future publish date — 'hide it again until Saturday' is a real intent", async () => {
+  it("keeps a future publish date: 'hide it again until Saturday' is a real intent", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
     const id = await createItem({ title: "Back to hidden", audiences: [] });

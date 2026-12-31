@@ -114,23 +114,21 @@ test("review modal honours the standard view, view all and personal choices", as
   await page.getByRole("button", { name: "Avery Applicant" }).click();
 
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("combobox", { name: "University degree" })).toHaveText(
-    "Computer Engineering",
-  );
+  await expect(
+    dialog.getByRole("definition").filter({ hasText: "Computer Engineering" }),
+  ).toBeVisible();
   await expect(dialog.getByText("Tell us where you live")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Next candidate" }).click();
-  await expect(dialog.getByRole("combobox", { name: "University degree" })).toHaveText(
-    "Mathematics",
-  );
+  await expect(dialog.getByRole("definition").filter({ hasText: "Mathematics" })).toBeVisible();
   await dialog.getByRole("button", { name: "Previous candidate" }).click();
-  await expect(dialog.getByRole("combobox", { name: "University degree" })).toHaveText(
-    "Computer Engineering",
-  );
+  await expect(
+    dialog.getByRole("definition").filter({ hasText: "Computer Engineering" }),
+  ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("review-degree-desktop.png") });
   await expect(dialog.getByText("Home city")).toBeVisible();
   await expect(dialog.getByText("National ID")).toHaveCount(0);
   await expect(dialog.getByText("Birth year")).toHaveCount(0);
-  await expect(dialog.getByLabel("Age")).toHaveValue("22 years old");
+  await expect(dialog.getByRole("definition").filter({ hasText: "22 years old" })).toBeVisible();
 
   await page.screenshot({ path: testInfo.outputPath("review-standard-view.png") });
   const viewAll = async () => {
@@ -162,17 +160,15 @@ test("review modal honours the standard view, view all and personal choices", as
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/applications/1?tab=review&response=10");
-  await expect(dialog.getByRole("combobox", { name: "University degree" })).toHaveText(
-    "Computer Engineering",
-  );
+  await expect(
+    dialog.getByRole("definition").filter({ hasText: "Computer Engineering" }),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Next candidate" }).click();
-  await expect(dialog.getByRole("combobox", { name: "University degree" })).toHaveText(
-    "Mathematics",
-  );
+  await expect(dialog.getByRole("definition").filter({ hasText: "Mathematics" })).toBeVisible();
   await dialog.getByRole("button", { name: "Previous candidate" }).click();
-  await expect(dialog.getByRole("combobox", { name: "University degree" })).toHaveText(
-    "Computer Engineering",
-  );
+  await expect(
+    dialog.getByRole("definition").filter({ hasText: "Computer Engineering" }),
+  ).toBeVisible();
   await expect(dialog.getByText("Tell us where you live")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("review-degree-mobile.png") });
 });

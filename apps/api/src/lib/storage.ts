@@ -2,6 +2,7 @@ import {
   AbortMultipartUploadCommand,
   type CompletedPart,
   CompleteMultipartUploadCommand,
+  CopyObjectCommand,
   CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -43,7 +44,7 @@ export interface ByteRange {
 /**
  * Fetch a PRIVATE object's bytes server-side. Downloads of application uploads
  * are PROXIED through the API rather than presigned, so the owner-or-staff check
- * runs on every request against the caller's session — a copied link grants
+ * runs on every request against the caller's session: a copied link grants
  * nothing to anyone who isn't authorized (H12).
  */
 export async function getObject(
@@ -83,7 +84,7 @@ export async function getObjectIfPresent(
 }
 
 /**
- * Cheap existence check (metadata only, no body) — used to pre-flight a batch
+ * Cheap existence check (metadata only, no body), used to pre-flight a batch
  * of keys before committing to a streamed response, where a failure can no
  * longer become a clean HTTP error once headers are sent (H56 bulk export).
  * Only a missing object is `false`; a storage failure throws 503.
@@ -274,6 +275,19 @@ export async function deleteSubjectUploadObjects(userId: number): Promise<void> 
   } while (continuationToken);
 }
 
+/** Inside the store, without passing through here. */
+export async function copyObject(from: string, to: string): Promise<void> {
+  const { S3_BUCKET: Bucket } = config;
+  const CopySource = encodeURI(`${Bucket}/${from}`);
+  try {
+    await s3.send(new CopyObjectCommand({ Bucket, Key: to, CopySource }), {
+      abortSignal: AbortSignal.timeout(PUT_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw storageUnavailable(err);
+  }
+}
+
 /** A missing object is not an error in S3. */
 export async function deleteObject(key: string): Promise<void> {
   try {
@@ -283,7 +297,11 @@ export async function deleteObject(key: string): Promise<void> {
   }
 }
 
-function publicUrl(key: string): string {
-  const base = config.S3_PUBLIC_URL ?? `${config.S3_ENDPOINT}/${config.S3_BUCKET}`;
-  return `${base.replace(/\/$/, "")}/${key}`;
-}
+const publicBase = () =>
+  `${(config.S3_PUBLIC_URL ?? `${config.S3_ENDPOINT}/${config.S3_BUCKET}`).replace(/\/$/, "")}/`;
+
+const publicUrl = (key: string): string => `${publicBase()}${key}`;
+
+/** The key of an address `putObject` gave; null for one of anywhere else. */
+export const storageKeyOf = (url: string): string | null =>
+  url.startsWith(publicBase()) ? url.slice(publicBase().length) : null;

@@ -1,7 +1,7 @@
 /**
  * #966 (H38, H25): Android Live Update dismissals come only from the
  * notification's delete intent (recorded natively, consumed by JS). A
- * notification missing for any other reason — force-stop, reboot — is posted
+ * notification missing for any other reason (force-stop, reboot) is posted
  * again, and only real dismissals reach `DELETE /api/me/live-activities/sessions`.
  */
 import type { MyLiveActivities } from "@hackos/shared/live-activities";

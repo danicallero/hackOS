@@ -1,6 +1,5 @@
 "use client";
 
-import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { InlineEmptyScope } from "@/components/common/empty-state";
 import {
   Dialog,
@@ -30,7 +29,6 @@ export function Modal({
   trigger,
   title,
   description,
-  icon: Icon,
   size = "md",
   footer,
   headerActions,
@@ -48,7 +46,6 @@ export function Modal({
   trigger?: React.ReactNode;
   title: string;
   description?: string;
-  icon?: PhosphorIcon;
   size?: keyof typeof SIZES;
   footer?: React.ReactNode;
   /** H13: controls that must stay put while the body scrolls; in header flow on small screens. */
@@ -92,7 +89,6 @@ export function Modal({
                 headerNavigation && "min-[361px]:max-sm:pr-32",
               )}
             >
-              {Icon && <Icon className="text-muted-foreground size-5 shrink-0" />}
               <HoverHint text={title} whenCut>
                 <span
                   className={cn(
@@ -122,7 +118,7 @@ export function Modal({
           )}
         </DialogHeader>
         {/* The vertical bleed keeps a field's focus ring inside the scroll clip. */}
-        <div className="relative -mx-(--inset-overlay) -my-1 min-h-0 flex-1 overscroll-contain overflow-y-auto px-(--inset-overlay) py-1">
+        <div className="relative -mx-(--inset-overlay) -my-2 min-h-0 flex-1 overscroll-contain overflow-y-auto px-(--inset-overlay) py-2">
           <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}

@@ -7,6 +7,7 @@ import { createContext, useContext, useId } from "react";
 import { FieldError } from "@/components/ui/field-error";
 import { chosenCard } from "@/components/ui/field-styles";
 import { RequiredMark } from "@/components/ui/label";
+import { HoverHint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 type RadioValue = string | number;
@@ -195,5 +196,38 @@ export function RadioOption<V extends RadioValue>({
         )}
       </span>
     </label>
+  );
+}
+
+/** An answer that is seen instead of read, as a color; its name is announced and shown on hover. */
+export function RadioSwatch<V extends RadioValue>({
+  value,
+  label,
+  background,
+}: {
+  value: V;
+  label: string;
+  background: string;
+}) {
+  const group = useContext(RadioGroupContext);
+  if (!group) throw new Error("RadioSwatch belongs inside a RadioGroup");
+  return (
+    <HoverHint text={label}>
+      <label
+        className="grid size-control cursor-pointer place-items-center rounded-full border border-input ring-offset-2 ring-offset-background focus-outline has-checked:ring-2 has-checked:ring-primary has-disabled:cursor-not-allowed has-disabled:opacity-50"
+        style={{ background }}
+      >
+        <input
+          type="radio"
+          name={group.name}
+          value={String(value)}
+          checked={group.value === value}
+          disabled={group.disabled}
+          aria-label={label}
+          onChange={() => group.onValueChange(value as never)}
+          className="sr-only"
+        />
+      </label>
+    </HoverHint>
   );
 }

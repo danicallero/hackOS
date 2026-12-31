@@ -3,6 +3,16 @@
     "footer": "If you were not expecting this email, you can ignore it and avoid following any links.\n\nThis is an automated message.\nTo contact the organizers, email {{contactEmail}}.",
     "unsubscribe": "Stop receiving promotional email",
     "testSubject": "[Test] {{subject}}",
+    "place": {
+      "text": "Can't make it after all? Release your place and we'll give it to someone else.",
+      "release": "Release my place"
+    },
+    "placeReminder": {
+      "subject": "Are you coming to {{eventName}}?",
+      "preheader": "If you can't come, release your place.",
+      "when": ", which starts on {{date}}",
+      "body": "You have a place at {{eventName}}{{when}}.\n\nIf you're coming, there's nothing you need to do. But if you already know you can't, please tell us as soon as possible: more people want to come.\n\nSee you there!\n\nThe {{eventName}} team"
+    },
     "event": {
       "reminder": {
         "subject": "Your ticket for {{eventName}}",
@@ -38,15 +48,15 @@
       },
       "verifyReminder1": {
         "subject": "Verify your email to use hackOS",
-        "body": "Hi {{name}},\n\nYou created a hackOS account with this address, but you haven't verified it yet. Until you do, you can't submit applications, view information or make decisions on the platform.\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
+        "body": "Hi {{name}},\n\nYou created a hackOS account with this address, but you haven't verified it yet. Until you do, you can't submit applications or use the platform.\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
       },
       "verifyReminder2": {
         "subject": "You still haven't verified your hackOS email",
-        "body": "Hi {{name}},\n\nWe're writing again because your hackOS account still has an unverified email. Without verification you can't submit applications, view information or use the platform.\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
+        "body": "Hi {{name}},\n\nWe're writing again because your hackOS account still has an unverified email. Without verification you can't submit applications or use the platform.\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
       },
       "verifyReminder3": {
         "subject": "Last reminder: verify your hackOS email",
-        "body": "Hi {{name}},\n\nThis is the last reminder we'll send. Your hackOS account is still unverified, so you can't submit applications, view information or use the platform.\n\nIf you want to keep it, verify it now:\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
+        "body": "Hi {{name}},\n\nThis is the last reminder we'll send. Your hackOS account is still unverified, so you can't submit applications or use the platform.\n\nIf you want to keep it, verify it now:\n\n[Confirm email]({{verifyUrl}})\n\nThe link works for three days. If it has expired, you can request a new one from hackOS.\n\nDidn't you create this account? You can delete it:\n\n[Delete this account]({{deleteUrl}})\n\nIf the account has a password, you'll need to enter it to confirm."
       }
     },
     "project": {
@@ -85,7 +95,7 @@
         },
         "rejected": {
           "subject": "About your application for {{applicationName}} at {{eventName}}",
-          "body": "Hi {{name}},\n\nUnfortunately, your application for {{applicationName}} at {{eventName}} hasn’t been selected this time. We know this isn’t the news you were hoping for.{{rejectionDetails}}\n\nThank you for your interest and for the time you put into your application. We hope to see you at a future edition.\n\nBest wishes,\nThe {{eventName}} team"
+          "body": "Hi {{name}},\n\nUnfortunately, we couldn’t accept your application for {{applicationName}} at {{eventName}}.{{rejectionDetails}}\n\nThank you for your interest and for the time you put into your application. We hope to see you at a future edition.\n\nBest wishes,\nThe {{eventName}} team"
         },
         "rejectionDetails": "\n\nReason: {{reason}}",
         "confirmationDetails": "\n\n{{deadlineNotice}}\n\n[Confirm my spot]({{confirmUrl}})\n\nIf you cannot attend, you can decline your spot:\n\n[Decline my spot]({{declineUrl}})\n\nIf the deadline passes without your confirmation, the spot will be released automatically.",
@@ -109,7 +119,7 @@
       },
       "waitlisted": {
         "subject": "You're on the reserve list for {{applicationName}}",
-        "body": "Hi {{name}},\n\nThank you so much for applying to {{applicationName}} for {{eventName}}! It really means a lot to us that so many people want to be part of this.\n\nWe'll be straight with you: all the places are taken and, sadly, we physically can't host any more people this year. That's why your application is on the reserve list.\n\nIf a place frees up we may get in touch, but please don't count on it: most likely it won't work out this time.\n\nBut we'd love to have you next year. Apply as early as you can and tell us properly who you are and what you want to do: the better you sell yourself, the better your chances.\n\nThanks again for your interest. See you soon!\n\n[View my application]({{applicationUrl}})\n\nThe {{eventName}} team"
+        "body": "Hi {{name}},\n\nThank you for applying to {{applicationName}} for {{eventName}}!\n\nAll the places are taken and the venue can't hold any more people, so your application is on the reserve list.\n\nIf a place frees up we may get in touch, but most likely it won't be possible this year.\n\nWe'd like to see you next year. Apply early and tell us who you are and what you want to do: it improves your chances.\n\n[View my application]({{applicationUrl}})\n\nThe {{eventName}} team"
       },
       "confirmationReminder": {
         "subject": "Confirm your spot at {{eventName}}",
@@ -157,6 +167,25 @@
       "reminder": {
         "subject": "Tell us if you're coming",
         "body": "Tell us if you are coming to these activities. The deadline to answer each one is in parentheses.\n\n{{items}}\n\n[Answer]({{url}})"
+      }
+    },
+    "newYear": {
+      "name": "Happy New Year",
+      "objective": "Wish everyone with access a happy new year, and ask whoever can't come to release their place.",
+      "subject": "Happy {{year}} from {{eventName}}!",
+      "inMonth": "in {{month}}",
+      "soon": "very soon",
+      "alt": "Emilia, the HackUDC seagull, in a party hat with a glass of grapes next to the Puerta del Sol clock, among confetti and fireworks",
+      "greeting": "Happy New Year! We hope you're having a lovely few days with your people and that you've had some time to rest.\n\nWe're busy getting {{eventName}} ready, and we can't wait. We'll finally see you {{when}}, and we're so happy you'll be there.\n\nThe one with the grapes is Emilia, our mascot. She's looking forward to meeting you too. In Spain we eat twelve grapes at midnight on New Year's Eve.\n\nWe hope {{year}} is really good to you.",
+      "place": {
+        "name": "With a place from an application",
+        "preheader": "See you {{when}}. If you can't make it after all, release your place for someone on the waitlist.",
+        "body": "{{image}}\n\n{{greeting}}\n\n## What if you can't come?\n\nIt's normal not to know yet, so don't worry. But if you already know you can't make it, please release your place. There are quite a few people on the waitlist, and you'll make one of them very happy.\n\nWe'll be sorry to miss you, but we completely understand. We hope you can come next time.\n\nOpen your application and choose **Release place**. It can't be undone, so only do it if you're sure.\n\n[View my application]({{url}})\n\nIf you're coming, there's nothing you need to do.\n\nA big hug, and see you {{when}}.\n\nThe {{eventName}} team"
+      },
+      "access": {
+        "name": "Everyone else with access",
+        "preheader": "It won't be long until we see you.",
+        "body": "{{image}}\n\n{{greeting}}\n\nA big hug, and see you {{when}}.\n\nThe {{eventName}} team"
       }
     }
   },

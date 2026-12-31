@@ -219,6 +219,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
   CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 409: a template is copied, never approved or sent (#1420). */
+  CAMPAIGN_IS_TEMPLATE: "campaign_is_template",
   /** 404: no such piece in this campaign (#1420). */
   CAMPAIGN_PIECE_NOT_FOUND: "campaign_piece_not_found",
   /** 404: the piece never had that version (#1420). */
@@ -227,6 +229,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
   /** 409: someone saved another version since the one being edited (#1420). */
   CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
+  /** 400: only a piece of the `design` template has a design, and it always has one (#1420). */
+  CAMPAIGN_PIECE_DESIGN: "campaign_piece_design",
   /** 404: no such image or video in this campaign (#1420). */
   CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
   /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
@@ -247,6 +251,10 @@ export const ERROR_REASONS = {
   CAMPAIGN_RENDER_INVALID: "campaign_render_invalid",
   /** 409: `details.slots` says which files of the brand the piece uses and the edition lacks (#2138). */
   CAMPAIGN_BRAND_MISSING: "campaign_brand_missing",
+  /** 409: `details.companies` says whose logo is missing or cannot be read (#2207). */
+  CAMPAIGN_COMPANY_LOGO: "campaign_company_logo",
+  /** 409: the piece would have more than `details.limit` companies (#2207). */
+  CAMPAIGN_COMPANY_LIMIT: "campaign_company_limit",
   /** 404: no such render in this campaign (#1420). */
   CAMPAIGN_RENDER_NOT_FOUND: "campaign_render_not_found",
   /** 409: it already ended, so there is nothing to cancel (#1420). */

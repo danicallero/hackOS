@@ -460,7 +460,7 @@ export function ReviewForm({
   );
   if (layout) return layout({ status, form, notes: privateNotesField });
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div className="flex frame-window flex-col overflow-hidden">
       <header className="flex min-h-12 shrink-0 items-center justify-end gap-3 border-b px-(--inset-surface) py-2">
         <h2 className="type-section-title mr-auto truncate">{entryLabel(entry, t)}</h2>
         {status}

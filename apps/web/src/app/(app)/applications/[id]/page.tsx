@@ -256,7 +256,11 @@ export default function ApplicationDetailPage() {
 
   return (
     <PageLayout width="workspace">
-      <Tabs value={tab} onValueChange={changeTab}>
+      <Tabs
+        value={tab}
+        onValueChange={changeTab}
+        className="block space-y-(--space-within-section)"
+      >
         <PageHeader
           nav={views}
           context={<BackLink href="/applications" label={t("applications")} />}
@@ -323,7 +327,7 @@ export default function ApplicationDetailPage() {
         {applicationTabs.length > 0 && (
           <>
             {canManage && (
-              <TabsContent value="questions" className="pt-2">
+              <TabsContent value="questions">
                 <div className="max-w-(--page-width-content)">
                   {form ? (
                     <QuestionsCard
@@ -342,7 +346,7 @@ export default function ApplicationDetailPage() {
               </TabsContent>
             )}
             {(canManage || canDecide) && (
-              <TabsContent value="settings" className="pt-2">
+              <TabsContent value="settings">
                 <div className="grid min-w-0 gap-x-(--column-gap) gap-y-(--space-within-section) lg:grid-cols-[13.75rem_minmax(0,1fr)]">
                   <SettingsNav
                     label={t("formSettingsView")}
@@ -398,7 +402,7 @@ export default function ApplicationDetailPage() {
             )}
 
             {canReview && (
-              <TabsContent value="review" className="pt-2">
+              <TabsContent value="review">
                 <ResponsesTab
                   id={id}
                   template={form?.template ?? null}
@@ -413,7 +417,7 @@ export default function ApplicationDetailPage() {
               </TabsContent>
             )}
             {canReview && (
-              <TabsContent value="waitlist" className="pt-2">
+              <TabsContent value="waitlist">
                 <ResponsesTab
                   id={id}
                   template={form?.template ?? null}
@@ -428,7 +432,7 @@ export default function ApplicationDetailPage() {
               </TabsContent>
             )}
             {canSeeDecisions && (
-              <TabsContent value="outbox" className="pt-2">
+              <TabsContent value="outbox">
                 <ResponsesTab
                   id={id}
                   template={form?.template ?? null}
@@ -445,7 +449,7 @@ export default function ApplicationDetailPage() {
               </TabsContent>
             )}
             {canSeeDecisions && (
-              <TabsContent value="sent" className="pt-2">
+              <TabsContent value="sent">
                 <ResponsesTab
                   id={id}
                   template={form?.template ?? null}
@@ -460,7 +464,7 @@ export default function ApplicationDetailPage() {
               </TabsContent>
             )}
             {canReview && (
-              <TabsContent value="duplicates" className="space-y-4 pt-2">
+              <TabsContent value="duplicates" className="space-y-4">
                 <DuplicatesTab
                   id={id}
                   template={form?.template ?? null}

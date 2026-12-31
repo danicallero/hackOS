@@ -11,6 +11,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -36,6 +37,8 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
+import { CreateCampaignPanel } from "../create-campaign-panel";
+import { CreateMenu } from "../create-menu";
 import { useCampaignStatus } from "../use-campaign-status";
 import { CampaignFiles } from "./campaign-files";
 import { DeliveriesSection } from "./deliveries-section";
@@ -75,16 +78,21 @@ function CampaignLoader({ id }: { id: number }) {
   return <CampaignRecord key={data.id} campaign={data} onStale={refresh} />;
 }
 
+const OLD_VIEWS = { overview: "deliveries" } as const;
+
 function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: () => void }) {
   const { t, language } = useLocale();
   const canWrite = useCan(CAPABILITIES.CAMPAIGNS_WRITE);
+  const { isTemplate } = campaign;
+  const [copying, setCopying] = useState(false);
   const { pendingId, toggle } = useCampaignStatus();
   const archived = campaign.status === "archived";
   const locked = !canWrite || archived;
   const { tab: view, setTab: setView } = useUrlTab({
     param: "view",
-    values: ["overview", "files"],
-    defaultValue: "overview",
+    values: ["deliveries", "pieces", "files"],
+    defaultValue: "deliveries",
+    aliases: OLD_VIEWS,
   });
   const inFiles = view === "files";
   const [filesRevision, setFilesRevision] = useState(0);
@@ -121,33 +129,62 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                 value={view}
                 onValueChange={setView}
                 items={[
-                  { value: "overview", label: t("campaignOverview") },
+                  { value: "deliveries", label: t("campaignDeliveries") },
+                  { value: "pieces", label: t("campaignPieces") },
                   { value: "files", label: t("campaignFiles") },
                 ]}
               />
             }
-            context={<BackLink href="/campaigns" label={t("campaigns")} />}
+            context={
+              <BackLink
+                href={isTemplate ? "/campaigns?view=templates" : "/campaigns"}
+                label={t(isTemplate ? "campaignTemplates" : "campaigns")}
+              />
+            }
             title={campaign.name}
-            state={archived && <StatusBadge tone="neutral">{t("campaignArchived")}</StatusBadge>}
+            state={
+              (archived || isTemplate) && (
+                <StatusBadge tone="neutral">
+                  {t(archived ? "campaignArchived" : "campaignTemplate")}
+                </StatusBadge>
+              )
+            }
             secondaryActions={
               canWrite && (
-                <Button
-                  variant="outline"
-                  loading={pendingId !== null}
-                  onClick={() => void toggle(campaign)}
-                >
-                  {archived ? (
-                    <ArrowUUpLeftIcon aria-hidden="true" />
-                  ) : (
-                    <ArchiveIcon aria-hidden="true" />
+                <>
+                  {!isTemplate && (
+                    <Button variant="outline" onClick={() => setCopying(true)}>
+                      <CopyIcon aria-hidden="true" />
+                      {t("campaignSaveAsTemplate")}
+                    </Button>
                   )}
-                  {t(archived ? "restore" : "archive")}
-                </Button>
+                  <Button
+                    variant="outline"
+                    loading={pendingId !== null}
+                    onClick={() => void toggle(campaign)}
+                  >
+                    {archived ? (
+                      <ArrowUUpLeftIcon aria-hidden="true" />
+                    ) : (
+                      <ArchiveIcon aria-hidden="true" />
+                    )}
+                    {t(archived ? "restore" : "archive")}
+                  </Button>
+                  {isTemplate && !locked && !inFiles && (
+                    <CreateMenu campaign={campaign} variant="outline" />
+                  )}
+                </>
               )
             }
             primaryAction={
-              inFiles &&
-              !locked && <UploadButton accept={CAMPAIGN_ASSET_ACCEPT} onFiles={uploads.start} />
+              !locked &&
+              (inFiles ? (
+                <UploadButton accept={CAMPAIGN_ASSET_ACCEPT} onFiles={uploads.start} />
+              ) : isTemplate ? (
+                <Button onClick={() => setCopying(true)}>{t("campaignUseTemplate")}</Button>
+              ) : (
+                <CreateMenu campaign={campaign} />
+              ))
             }
           />
         }
@@ -162,6 +199,16 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                 disabled={locked}
                 onSave={(name) => save({ name: campaignName(name ?? "") })}
               />
+              {(!locked || campaign.objective) && (
+                <TextProperty
+                  label={t("campaignObjective")}
+                  value={campaign.objective}
+                  maxLength={CAMPAIGN_OBJECTIVE_MAX_LENGTH}
+                  multiline
+                  disabled={locked}
+                  onSave={(objective) => save({ objective })}
+                />
+              )}
               <Property label={t("created")}>
                 {formatEventDate(campaign.createdAt, language, "dateTime")}
               </Property>
@@ -172,21 +219,11 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
           )
         }
       >
-        <TabsContent value="overview" className="space-y-(--page-section-gap)">
-          {(!locked || campaign.objective) && (
-            <PropertyList title={t("campaignObjective")} stacked className="lg:-mt-1.5">
-              <TextProperty
-                label={t("campaignObjective")}
-                value={campaign.objective}
-                maxLength={CAMPAIGN_OBJECTIVE_MAX_LENGTH}
-                multiline
-                disabled={locked}
-                onSave={(objective) => save({ objective })}
-              />
-            </PropertyList>
-          )}
-          <PiecesSection campaign={campaign} />
+        <TabsContent value="deliveries">
           <DeliveriesSection campaign={campaign} />
+        </TabsContent>
+        <TabsContent value="pieces">
+          <PiecesSection campaign={campaign} />
         </TabsContent>
         <TabsContent value="files">
           <CampaignFiles
@@ -196,18 +233,17 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
             onChanged={filesChanged}
             uploads={uploads.transfers}
             downloads={downloads}
-            uploadAction={
-              !locked && (
-                <UploadButton
-                  variant="outline"
-                  accept={CAMPAIGN_ASSET_ACCEPT}
-                  onFiles={uploads.start}
-                />
-              )
-            }
           />
         </TabsContent>
       </RecordLayout>
+      {canWrite && (
+        <CreateCampaignPanel
+          from={campaign}
+          isTemplate={!isTemplate}
+          open={copying}
+          onOpenChange={setCopying}
+        />
+      )}
     </Tabs>
   );
 }

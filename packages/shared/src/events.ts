@@ -1,7 +1,7 @@
 /**
- * Realtime event contract. Everything pushed over SSE — TV
- * screens (H41-H42), operator panels (H31, H34), participant queue status
- * (H38) — is one of these envelopes, serialized as the SSE `data:` payload
+ * Realtime event contract. Everything pushed over SSE is one of
+ * these envelopes: TV screens (H41-H42), operator panels (H31, H34) and
+ * participant queue status (H38). It is serialized as the SSE `data:` payload
  * with the envelope `type` as the SSE event name.
  *
  * Topics are logical subscription channels; a physical SSE connection may

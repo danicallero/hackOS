@@ -124,7 +124,7 @@ export function registerMealPlanRoutes(app: FastifyInstance): void {
           "PUT /api/me/meal-plan (locked meals stay closed), except that it is partial: only the " +
           "meals in the body are written, meals left out stay unanswered, and the " +
           "`confirmedAt` is not set. Writes one `meal_plan.updated` audit row with the attending " +
-          "meal ids before and after, in the same transaction, when any answer changed — also " +
+          "meal ids before and after, in the same transaction, when any answer changed, also " +
           "when staff correct their own plan here. Accepts `Idempotency-Key`. Requires " +
           "meal-plans:manage.",
         body: mealPlanBodySchema,

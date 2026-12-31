@@ -80,7 +80,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Upload a file for an application field",
         description:
-          "Uploads a file for a template field of kind 'file' on the caller's application form, or on a specified response while staff correct it (H12). Validated against that field's allowed_file_types and max_file_size_mb (5 MB when unset; a stored limit above 5 MB counts as 5) before being stored privately in MinIO; the response key is not a public URL — reads go through GET /api/files/download. A file over its limit answers 413 `file_too_large` with `details.maxMb`.",
+          "Uploads a file for a template field of kind 'file' on the caller's application form, or on a specified response while staff correct it (H12). Validated against that field's allowed_file_types and max_file_size_mb (5 MB when unset; a stored limit above 5 MB counts as 5) before being stored privately in MinIO; the response key is not a public URL; reads go through GET /api/files/download. A file over its limit answers 413 `file_too_large` with `details.maxMb`.",
         params: uploadParamsSchema,
         querystring: uploadQuerySchema,
       },
@@ -193,7 +193,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Download a private application upload",
         description:
-          "Proxies the bytes for an uploads/ storage key (H12) — never a presigned URL. Access is checked on this request: the caller must be the upload's owner (from the userId segment encoded in the key) or hold APPLICATIONS_REVIEW.",
+          "Proxies the bytes for an uploads/ storage key (H12), never a presigned URL. Access is checked on this request: the caller must be the upload's owner (from the userId segment encoded in the key) or hold APPLICATIONS_REVIEW.",
         querystring: downloadQuerySchema,
       },
     },

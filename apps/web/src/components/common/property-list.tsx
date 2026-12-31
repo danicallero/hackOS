@@ -14,7 +14,11 @@ import {
   useState,
 } from "react";
 import { InfoHint } from "@/components/common/info-hint";
-import { InlineTextForm, type InlineTextFormHandle } from "@/components/common/inline-text-form";
+import {
+  type InlineField,
+  InlineTextForm,
+  type InlineTextFormHandle,
+} from "@/components/common/inline-text-form";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
@@ -38,12 +42,12 @@ import { cn } from "@/lib/utils";
 /** docs/design/ui-standard.md §1, T2 */
 const FOLDED_ROWS = 3;
 
-export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
+export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5 pointer-coarse:py-3";
 
 /** Bleeds 6px so the value stays on the column's text edge in every state. */
 export const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
 export const VALUE_CONTROL = cn(
-  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm hover:bg-row-hover",
+  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 pointer-coarse:py-3 text-left text-sm hover:bg-row-hover",
   VALUE_BLEED,
 );
 
@@ -357,6 +361,9 @@ export function TextProperty({
   numeric,
   date = false,
   emptyLabel,
+  display,
+  renderField,
+  onSaved,
 }: {
   label: string;
   value: string | null;
@@ -371,6 +378,11 @@ export function TextProperty({
   date?: boolean;
   /** What a blank value means, when it means something. */
   emptyLabel?: string;
+  /** What is read, when it is not the stored value. Goes with `renderField`. */
+  display?: string;
+  renderField?: (field: InlineField) => ReactNode;
+  /** After a change is saved; Undo does not call it. */
+  onSaved?: (next: string | null) => void;
 } & (
   | { required: true; onSave: (next: string) => Promise<unknown> }
   | { required?: false; onSave: (next: string | null) => Promise<unknown> }
@@ -398,8 +410,9 @@ export function TextProperty({
     !required || Boolean(value),
   );
   const shown =
-    (date && value ? formatEventDate(fromDatetimeLocal(value), language, "dateTime") : value) ||
-    emptyLabel;
+    display ??
+    ((date && value ? formatEventDate(fromDatetimeLocal(value), language, "dateTime") : value) ||
+      emptyLabel);
   // Locking a value someone is editing must not throw away what they typed.
   if (disabled && !editing)
     return (
@@ -413,7 +426,13 @@ export function TextProperty({
         {label}
       </Label>
       {/* In a narrow panel a date, its time and the buttons do not fit beside the label. */}
-      <dd className={cn("min-w-0", editing && date && "@max-md/properties:col-span-2")}>
+      <dd
+        className={cn(
+          "min-w-0",
+          editing && date && "@max-md/properties:col-span-2",
+          editing && renderField && "col-span-2",
+        )}
+      >
         {editing ? (
           <InlineTextForm
             ref={register}
@@ -426,10 +445,14 @@ export function TextProperty({
             validate={validate}
             maxLength={maxLength}
             placeholder={emptyLabel}
-            className={VALUE_BLEED}
+            className={renderField ? undefined : VALUE_BLEED}
             // Beside the panel when the record leaves room there, inside the row otherwise.
             actionsClassName="@min-[76rem]/record:absolute @min-[76rem]/record:top-0 @min-[76rem]/record:left-full @min-[76rem]/record:pl-1"
-            onSave={commit}
+            renderField={renderField}
+            onSave={async (next) => {
+              await commit(next);
+              if (next !== value) onSaved?.(next);
+            }}
             onClose={(focusWithin) => {
               returnFocus.current = focusWithin;
               setEditing(false);

@@ -1738,6 +1738,128 @@
     transform: rotate(360deg);
   }
 }
+@keyframes turn-grape-eaten {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  34%,
+  56% {
+    opacity: 0;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes turn-grape {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  30% {
+    transform: none;
+    opacity: 0;
+  }
+  34% {
+    transform: none;
+    opacity: 1;
+  }
+  44% {
+    transform: translate(-20px, -8px);
+    opacity: 1;
+  }
+  56% {
+    transform: translate(-41px, 27px);
+    opacity: 1;
+  }
+  60% {
+    transform: translate(-41px, 27px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes turn-firework {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  22% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  40% {
+    transform: none;
+    opacity: 1;
+  }
+  52% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+  56% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  76% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes turn-firework-late {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  34% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  52% {
+    transform: none;
+    opacity: 1;
+  }
+  64% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+  68% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  88% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes turn-confetti {
+  0% {
+    transform: translate(0, -5px);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(0, -3px);
+    opacity: 1;
+  }
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
 @keyframes turn-shine {
   0% {
     transform: none;
@@ -3026,6 +3148,24 @@
   .turn-whirl {
     transform-origin: 97px 22px;
     animation: turn-whirl 3.6s ease-in-out;
+  }
+  .turn-grape {
+    animation: turn-grape 3.6s ease-in-out;
+  }
+  .turn-grape-eaten {
+    transform-origin: 54.5px 23px;
+    animation: turn-grape-eaten 3.6s ease-in-out;
+  }
+  .turn-firework {
+    transform-origin: 10px 12px;
+    animation: turn-firework 3.6s ease-in-out;
+  }
+  .turn-firework-late {
+    transform-origin: 122px -2px;
+    animation: turn-firework-late 3.6s ease-in-out;
+  }
+  .turn-confetti {
+    animation: turn-confetti 3.6s ease-in-out;
   }
   .turn-shine {
     transform-origin: 100px 20px;

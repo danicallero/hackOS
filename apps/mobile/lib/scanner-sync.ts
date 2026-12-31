@@ -299,7 +299,7 @@ async function deliverScan(
  * Replays in original device order and stops after the first network error.
  * Scoped to a single owner (the currently signed-in staff member): a
  * predecessor's still-unsynced scans on this device are never replayed (and
- * would be replayed under the wrong session's authentication if they were —
+ * would be replayed under the wrong session's authentication if they were;
  * see scanner-db.ts's per-user queue encryption/isolation).
  */
 export async function replayPendingScans(
@@ -346,7 +346,7 @@ async function doSync(ownerUserId: number, sessionCookie: string): Promise<Scann
 
 /**
  * A caller that enqueues a mutation and immediately awaits this must be sure
- * that mutation gets replayed — not just see a snapshot that was already
+ * that mutation gets replayed, not just see a snapshot that was already
  * in flight before the enqueue, which would silently revert their optimistic
  * local write until the next sync cycle. So a request that arrives while a
  * sync is running doesn't just piggyback on it: it marks a rerun, and the

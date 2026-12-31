@@ -1,8 +1,10 @@
+import type { BrandColors } from "@hackos/shared/brand-colors";
 import type {
   CampaignAudience,
   CampaignAudienceEdition,
   CampaignAudienceLeftOutReason,
 } from "@hackos/shared/campaign-audience";
+import type { CampaignDesign } from "@hackos/shared/campaign-design";
 import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
 import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
 import type { EmailContentFormat, EmailContentWarning } from "@hackos/shared/email-content";
@@ -19,11 +21,23 @@ export const CAMPAIGN_OBJECTIVE_MAX_LENGTH = 2000;
 /** What is stored of a text, wider than what any template draws. */
 export const CAMPAIGN_PIECE_TEXT_MAX_LENGTH = 2000;
 
+/** The templates hackOS brings. The edition gets its own copy, to change it as it likes. */
+export const CAMPAIGN_STARTERS = ["new_year"] as const;
+export type CampaignStarter = (typeof CAMPAIGN_STARTERS)[number];
+
+export interface CampaignStarterState {
+  starter: CampaignStarter;
+  /** The template the edition already made from it. */
+  campaignId: number | null;
+}
+
 export interface Campaign {
   id: number;
   name: string;
   objective: string | null;
   status: CampaignStatus;
+  /** It never goes out: using it copies all it has to a new campaign. */
+  isTemplate: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,8 +48,17 @@ export interface CampaignAuthor {
   surname: string | null;
 }
 
+/** What a campaign has, to tell one from another in a list. Canceled and archived things do not count. */
+export interface CampaignSummary extends Campaign {
+  emails: number;
+  posts: number;
+  pieces: number;
+  /** The next thing that goes out by itself. */
+  nextOutAt: string | null;
+}
+
 export interface CampaignPage {
-  items: Campaign[];
+  items: CampaignSummary[];
   total: number;
 }
 
@@ -46,6 +69,16 @@ export interface CampaignPage {
 export interface CampaignPieceVariant {
   fields: Record<string, string>;
   images: Record<string, number>;
+  /** #2207: ids of the companies to draw, from Empresas. Without it, what the template says. */
+  companies?: number[];
+}
+
+/** #2207: a company whose logo stops a piece from being drawn. */
+export interface CampaignCompanyProblem {
+  id: number;
+  name: string;
+  /** `unreadable`: it is not a file hackOS keeps, or not a drawing it can open safely. */
+  reason: "missing" | "unreadable";
 }
 
 export type CampaignPieceContent = Partial<Record<Language, CampaignPieceVariant>>;
@@ -89,7 +122,27 @@ export interface CampaignPieceVersionPage {
 
 export interface CampaignPieceVersion extends CampaignPieceVersionSummary {
   content: CampaignPieceContent;
+  /** Only in a piece of the `design` template: where its layers go, the same in every language. */
+  design?: CampaignDesign;
   missing: Partial<Record<Language, CampaignPieceGaps>>;
+}
+
+/** A piece of a campaign template, to start another one from it. */
+export interface CampaignTemplatePiece extends CampaignPiece {
+  campaign: { id: number; name: string };
+}
+
+export interface CampaignTemplatePiecePage {
+  items: CampaignTemplatePiece[];
+  total: number;
+}
+
+/** What the drawings of an edition look like to whoever lays out a piece with them (#2138). */
+export interface CampaignBrandResources {
+  /** The slots with a file, and its SHA-256. */
+  files: { slot: string; sha256: string }[];
+  /** The ones the edition has chosen; the rest are the ones of hackOS. */
+  colors: BrandColors;
 }
 
 /** A piece with its latest version. */
@@ -204,6 +257,10 @@ export const CAMPAIGN_DELIVERY_KINDS = ["email", "social"] as const;
 
 export type CampaignDeliveryKind = (typeof CAMPAIGN_DELIVERY_KINDS)[number];
 
+/** What a new email can be written from. `place_reminder` asks people to give back a place (H15). */
+export const CAMPAIGN_EMAIL_STARTS = ["place_reminder"] as const;
+export type CampaignEmailStart = (typeof CAMPAIGN_EMAIL_STARTS)[number];
+
 /** Whether it may go out, never whether it has: scheduling and sending are other records. */
 export const CAMPAIGN_DELIVERY_STATUSES = ["draft", "approved", "canceled"] as const;
 
@@ -286,6 +343,20 @@ export function isCampaignAudienceSurprise(confirmed: number, now: number): bool
 
 export interface CampaignDeliveryPage {
   items: CampaignDelivery[];
+  total: number;
+}
+
+/** A delivery seen from outside its campaign, to plan all of them together. */
+export interface CampaignOutgoing extends CampaignDelivery {
+  campaign: Pick<Campaign, "id" | "name">;
+  /** Only in a social delivery whose channel is chosen. */
+  network: CampaignNetwork | null;
+  /** When it goes out or went out; null while nobody chose a time. */
+  outAt: string | null;
+}
+
+export interface CampaignOutgoingPage {
+  items: CampaignOutgoing[];
   total: number;
 }
 

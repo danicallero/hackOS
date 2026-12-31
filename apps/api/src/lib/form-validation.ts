@@ -118,7 +118,7 @@ function selectionCountError(v: FieldValidation, value: unknown[]): FieldErrorMe
 }
 
 /**
- * Builder-defined validation rules (H11) on top of the kind-shape check —
+ * Builder-defined validation rules (H11) on top of the kind-shape check:
  * length/pattern for text, min/max for number, selection count for
  * multiselect. `field.validation`'s sub-fields not relevant to `field.kind`
  * are ignored rather than erroring, so switching kind mid-edit is harmless.
@@ -261,7 +261,7 @@ function collectResponseErrors(
 
 /**
  * Validate a response object against the form template. Required fields are
- * only enforced here (called at submit, never while drafting — H12). Also
+ * only enforced here (called at submit, never while drafting, H12). Also
  * type-checks each provided value against its field kind.
  */
 export function validateResponses(

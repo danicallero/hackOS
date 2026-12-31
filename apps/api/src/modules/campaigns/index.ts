@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { registerCampaignAssetRoutes } from "./asset-routes.js";
+import { registerCampaignBrandRoutes } from "./brand-routes.js";
 import { registerCampaignDeliveryRoutes } from "./delivery-routes.js";
 import { scheduleDiscordRoles } from "./discord-roles/given.js";
 import { registerDiscordRoleRoutes } from "./discord-roles/routes.js";
@@ -20,6 +21,7 @@ import { registerSocialWebhook } from "./social-webhook.js";
 export async function registerCampaignsModule(app: FastifyInstance): Promise<void> {
   registerCampaignRoutes(app);
   registerCampaignPieceRoutes(app);
+  registerCampaignBrandRoutes(app);
   registerCampaignAssetRoutes(app);
   registerCampaignRenderRoutes(app);
   registerCampaignDeliveryRoutes(app);

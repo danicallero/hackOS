@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { CAMPAIGN_DESIGN_TEMPLATE, type CampaignDesign } from "@hackos/shared/campaign-design";
 import {
   type CampaignPiece,
   type CampaignPieceContent,
@@ -8,6 +9,7 @@ import {
   type CampaignPieceVersionPage,
   type CampaignPieceVersionSummary,
   type CampaignStatus,
+  type CampaignTemplatePiecePage,
   missingCampaignPieceContent,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
@@ -15,15 +17,17 @@ import { LANGS, type Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import type {
   CampaignListQuery,
-  CreatePieceInput,
+  NewPieceInput,
   PieceParams,
   PieceVersionListQuery,
   SavePieceVersionInput,
+  TemplatePieceListQuery,
 } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 
@@ -49,6 +53,7 @@ interface VersionSummaryRow extends AuthorRow {
 
 interface VersionRow extends VersionSummaryRow {
   content: CampaignPieceContent;
+  design: CampaignDesign | null;
 }
 
 interface NewVersion {
@@ -57,6 +62,7 @@ interface NewVersion {
   templateId: string;
   templateVersion: number;
   content: CampaignPieceContent;
+  design: CampaignDesign | undefined;
 }
 
 const LANGUAGES_OF_VERSION = "ARRAY(SELECT jsonb_object_keys(v.content)) AS languages";
@@ -120,7 +126,7 @@ export async function findVersion(
   number: number,
 ): Promise<CampaignPieceVersion> {
   const { rows } = await db.query<VersionRow>(
-    `SELECT ${VERSION_COLUMNS}, v.content ${FROM_VERSIONS} AND v.number = $2`,
+    `SELECT ${VERSION_COLUMNS}, v.content, v.design ${FROM_VERSIONS} AND v.number = $2`,
     [pieceId, number],
   );
   if (!rows[0]) {
@@ -131,6 +137,7 @@ export async function findVersion(
   return {
     ...presentSummary(rows[0]),
     content: rows[0].content,
+    ...(rows[0].design && { design: rows[0].design }),
     missing: missingCampaignPieceContent(rows[0].content),
   };
 }
@@ -149,14 +156,15 @@ async function insertVersion(
 ): Promise<void> {
   await client.query(
     `INSERT INTO campaign_piece_versions
-       (piece_id, number, template_id, template_version, content, created_by)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+       (piece_id, number, template_id, template_version, content, design, created_by)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`,
     [
       version.pieceId,
       version.number,
       version.templateId,
       version.templateVersion,
       JSON.stringify(version.content),
+      version.design ? JSON.stringify(version.design) : null,
       actorId,
     ],
   );
@@ -181,6 +189,32 @@ export async function listPieces(
     [campaignId, status],
   );
   return { items: rows.map(presentPiece), total: counted[0]?.total ?? 0 };
+}
+
+/** The active pieces of the templates of the edition, the ones changed last first. */
+export async function listTemplatePieces(
+  actorId: number,
+  { limit, offset }: TemplatePieceListQuery,
+): Promise<CampaignTemplatePiecePage> {
+  const { rows } = await pool.query<PieceRow & { campaign_name: string; total: number }>(
+    `SELECT p.id, p.campaign_id, p.name, p.template_id, p.status, p.latest_version, p.created_at,
+            p.updated_at, ${LANGUAGES_OF_VERSION}, c.name AS campaign_name,
+            count(*) OVER ()::int AS total
+       FROM campaign_pieces p
+       JOIN campaign_piece_versions v ON v.piece_id = p.id AND v.number = p.latest_version
+       JOIN campaigns c ON c.id = p.campaign_id
+       LEFT JOIN users author ON author.id = c.created_by
+      WHERE p.event_key = current_edition() AND p.status = 'active'
+        AND c.is_template AND c.status = 'active'
+        AND COALESCE(author.is_test_account, false) = $1
+      ORDER BY p.updated_at DESC, p.id DESC LIMIT $2 OFFSET $3`,
+    [await isSyntheticOperator(pool, actorId), limit, offset],
+  );
+  const items = rows.map((row) => ({
+    ...presentPiece(row),
+    campaign: { id: row.campaign_id, name: row.campaign_name },
+  }));
+  return { items, total: rows[0]?.total ?? 0 };
 }
 
 export async function getPiece(
@@ -220,31 +254,52 @@ export async function getPieceVersion(
 export async function createPiece(
   actorId: number,
   campaignId: number,
-  { name, template, content }: CreatePieceInput,
+  input: NewPieceInput,
 ): Promise<CampaignPieceDetail> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
-    const { rows } = await client.query<{ id: number }>(
-      `INSERT INTO campaign_pieces (campaign_id, name, template_id) VALUES ($1, $2, $3)
-       RETURNING id`,
-      [campaignId, name, template.id],
-    );
-    const { id: pieceId } = rows[0] as { id: number };
-    await insertVersion(client, actorId, {
-      pieceId,
-      number: 1,
-      templateId: template.id,
-      templateVersion: template.version,
-      content,
-    });
-    await audit(client, {
-      actorId,
-      entityType: "campaign_piece",
-      entityId: pieceId,
-      action: "created",
-      after: { campaignId, status: "active", version: 1 },
-    });
+    const pieceId = await insertPiece(client, actorId, campaignId, input);
     return withLatestVersion(client, await findPiece(client, campaignId, pieceId));
+  });
+}
+
+export async function insertPiece(
+  client: PoolClient,
+  actorId: number,
+  campaignId: number,
+  { name, template, content, design }: NewPieceInput,
+): Promise<number> {
+  const { rows } = await client.query<{ id: number }>(
+    `INSERT INTO campaign_pieces (campaign_id, name, template_id) VALUES ($1, $2, $3)
+     RETURNING id`,
+    [campaignId, name, template.id],
+  );
+  const { id: pieceId } = rows[0] as { id: number };
+  await insertVersion(client, actorId, {
+    pieceId,
+    number: 1,
+    templateId: template.id,
+    templateVersion: template.version,
+    content,
+    design,
+  });
+  await audit(client, {
+    actorId,
+    entityType: "campaign_piece",
+    entityId: pieceId,
+    action: "created",
+    after: { campaignId, status: "active", version: 1 },
+  });
+  return pieceId;
+}
+
+export function assertDesignOf(
+  { templateId }: Pick<CampaignPiece, "templateId">,
+  design: CampaignDesign | undefined,
+): void {
+  if ((templateId === CAMPAIGN_DESIGN_TEMPLATE) === (design !== undefined)) return;
+  throw new BadRequestError("The design goes with the design template, and only with it", {
+    code: ERROR_REASONS.CAMPAIGN_PIECE_DESIGN,
   });
 }
 
@@ -268,16 +323,18 @@ function assertCanSave(piece: CampaignPiece, basedOn: number): void {
 export async function savePieceVersion(
   actorId: number,
   { id: campaignId, pieceId }: PieceParams,
-  { basedOn, templateVersion, content }: SavePieceVersionInput,
+  { basedOn, templateVersion, content, design }: SavePieceVersionInput,
 ): Promise<{ saved: boolean; piece: CampaignPieceDetail }> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
     const before = await findPiece(client, campaignId, pieceId);
     assertCanSave(before, basedOn);
+    assertDesignOf(before, design);
     const current = await withLatestVersion(client, before);
     if (
       current.version.template.version === templateVersion &&
-      isDeepStrictEqual(current.version.content, content)
+      isDeepStrictEqual(current.version.content, content) &&
+      isDeepStrictEqual(current.version.design, design)
     ) {
       return { saved: false, piece: current };
     }
@@ -288,6 +345,7 @@ export async function savePieceVersion(
       templateId: before.templateId,
       templateVersion,
       content,
+      design,
     });
     await client.query("UPDATE campaign_pieces SET latest_version = $2 WHERE id = $1", [
       pieceId,

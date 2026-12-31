@@ -165,7 +165,6 @@ export const BUTTON_WRITING: readonly Guideline[] = [
   },
   {
     rule: "dsButtonRuleYes",
-    why: "dsButtonRuleYesWhy",
     do: { text: "dsButtonRuleYesDo", demo: <Answers /> },
     dont: { text: "dsButtonRuleYesDont", demo: <Answers vague /> },
   },
@@ -181,7 +180,6 @@ export const BUTTON_WRITING: readonly Guideline[] = [
 export const ICON_RULES: readonly Guideline[] = [
   {
     rule: "dsIconRuleMeaning",
-    why: "dsIconRuleMeaningWhy",
     do: { text: "dsIconRuleMeaningDo", demo: <CloseAndDelete /> },
     dont: { text: "dsIconRuleMeaningDont", demo: <CloseAndDelete same /> },
   },
@@ -195,7 +193,6 @@ export const ICON_RULES: readonly Guideline[] = [
 
 export const ICON_MAIN_ACTION: Guideline = {
   rule: "dsIconRuleWords",
-  why: "dsIconRuleWordsWhy",
   do: { text: "dsIconRuleWordsDo", demo: <MainAction /> },
   dont: { text: "dsIconRuleWordsDont", demo: <MainAction iconOnly /> },
 };
@@ -257,7 +254,6 @@ export const SPLIT_MENU_RULES: readonly Guideline[] = [
   },
   {
     rule: "dsSplitButtonRuleRepeat",
-    why: "dsSplitButtonRuleRepeatWhy",
     do: {
       text: "dsSplitButtonRuleRepeatDo",
       demo: <SplitWithMenu items={["exportAttendance"]} />,

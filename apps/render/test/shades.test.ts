@@ -8,9 +8,6 @@ import { shadesCss } from "../src/brand/shades.js";
 import { composePiece } from "../src/render.js";
 import { writeStandInArt } from "./stand-in-art.js";
 
-/** The gold of a medal is the color of a metal, whatever the edition's yellow is. */
-const MEDAL_GOLD = ["#f7d06a", "#dba53a"];
-
 const shadeIn = (css: string, name: string) => css.match(`--brand-${name}: ([^;]+);`)?.[1];
 
 describe("the shades of the edition's colors (#2138)", () => {
@@ -58,7 +55,7 @@ describe("the shades of the edition's colors (#2138)", () => {
           (value) =>
             source.includes(value) || source.match(new RegExp(channels(value).join("[, ]+"))),
         );
-        expect(written, file).toEqual(file === "winners.ts" ? MEDAL_GOLD : []);
+        expect(written, file).toEqual([]);
       }
     }
   });

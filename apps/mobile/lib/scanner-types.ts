@@ -48,7 +48,7 @@ export interface ScannerActivity {
   category: string;
   requiresScan: boolean;
   startsAt: string | null;
-  /** H50 extension: mirrors the linked schedule item's translations — see resolveActivityText. */
+  /** H50 extension: mirrors the linked schedule item's translations; see resolveActivityText. */
   primaryLanguage: "es" | "gl" | "en";
   nameI18n: Partial<Record<"es" | "gl" | "en", string>>;
   descriptionI18n: Partial<Record<"es" | "gl" | "en", string | null>>;
@@ -57,7 +57,7 @@ export interface ScannerActivity {
 /**
  * Resolves what a viewer sees for a scannable activity's name (H50 extension,
  * mirrors lib/schedule.ts's resolveScheduleText): their preferred language if
- * translated, else English, else the item's primary (authored) language —
+ * translated, else English, else the item's primary (authored) language,
  * never blank, since primaryLanguage's canonical `name` is always filled.
  */
 export { resolveActivityText } from "@hackos/shared/localized-text";
@@ -129,7 +129,7 @@ export type ScanPayload =
     }
   // Manual presence-timeline create/edit/delete via the unrestricted
   // presence-signal endpoints (not the gated /api/presence/scan `presence`
-  // kind above) — e.g. backfilling an entry for a session an activity opened
+  // kind above), e.g. backfilling an entry for a session an activity opened
   // with no door scan behind it, or the "Add event"/edit/delete flows on the
   // timeline editor itself.
   | {

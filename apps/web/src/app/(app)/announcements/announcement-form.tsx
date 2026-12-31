@@ -415,7 +415,7 @@ export function AnnouncementFormModal({
                 </fieldset>
               </Row>
               <Row icon={UsersIcon} className="justify-between">
-                <Label htmlFor="announcement-targeting" required className="font-normal">
+                <Label htmlFor="announcement-targeting" className="font-normal">
                   {t("announcementTargetingLabel")}
                 </Label>
                 <Select
@@ -423,7 +423,7 @@ export function AnnouncementFormModal({
                   value={targetingMode}
                   onValueChange={(mode) => setTargetingMode(mode as TargetingMode)}
                 >
-                  <SelectTrigger id="announcement-targeting" aria-required>
+                  <SelectTrigger id="announcement-targeting">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -518,7 +518,7 @@ export function AnnouncementFormModal({
             </>
           )}
           <Row icon={MonitorIcon} className="justify-between">
-            <Label htmlFor="announcement-screen-placement" required className="font-normal">
+            <Label htmlFor="announcement-screen-placement" className="font-normal">
               {t("announcementScreenPlacement")}
             </Label>
             <Select
@@ -537,7 +537,7 @@ export function AnnouncementFormModal({
                 }));
               }}
             >
-              <SelectTrigger id="announcement-screen-placement" aria-required>
+              <SelectTrigger id="announcement-screen-placement">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

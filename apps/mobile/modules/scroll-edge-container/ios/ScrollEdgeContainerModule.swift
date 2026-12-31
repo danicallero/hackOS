@@ -10,9 +10,6 @@ public class ScrollEdgeContainerModule: Module {
       Prop("horizontalInset") { (view: ScrollEdgeContainerView, value: Double) in
         view.horizontalInset = CGFloat(value)
       }
-      Prop("ground") { (view: ScrollEdgeContainerView, value: UIColor) in
-        view.ground.backgroundColor = value
-      }
       Prop("listShown") { (view: ScrollEdgeContainerView, value: Bool) in view.listShown = value }
     }
   }
@@ -32,9 +29,6 @@ final class ScrollEdgeContainerView: ExpoView {
   var listShown = false { didSet { updatePinnedProtection() } }
   private var edgeInteraction: UIInteraction?
   private var pinnedContainer: UIView?
-  /// The edge alone leaves cards readable behind the date. It stays in the list, because UIKit tints
-  /// what the container holds and the page's colour would show as a band (#2018).
-  let ground = UIView()
 
   /// UIKit fades content hardly at all behind a lone label, but fully behind a button that has a
   /// title: this blank one, never seen or touched, makes the soft edge cover the date (#1989).
@@ -56,7 +50,6 @@ final class ScrollEdgeContainerView: ExpoView {
     titleLabel.numberOfLines = 0
     updateFont()
     titleLabel.accessibilityTraits.insert(.header)
-    addSubview(ground)
     addSubview(titleLabel)
   }
 
@@ -228,15 +221,12 @@ final class ScrollEdgeContainerView: ExpoView {
     let reach = min(edgeReach(below: height), max(0, pushedY - pinnedY))
     container.frame = CGRect(x: viewport.minX, y: viewport.minY + pinnedY,
                              width: viewport.width, height: max(0, height - hidden) + reach)
-    ground.frame = CGRect(x: 0, y: offsetY + pinnedY - naturalY,
-                          width: bounds.width, height: max(0, height - hidden))
     edgeShape.frame = container.bounds
     titleLabel.frame = CGRect(x: horizontalInset, y: -hidden,
                               width: viewport.width - 2 * horizontalInset, height: height)
   }
 
   private func clearPinnedContainer() {
-    ground.frame = bounds
     if let edgeInteraction { pinnedContainer?.removeInteraction(edgeInteraction) }
     edgeInteraction = nil
     if pinnedContainer != nil {

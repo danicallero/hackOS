@@ -105,7 +105,7 @@ export default function VerifyCertificatePage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex frame-window flex-col">
       <PublicTopBar />
       <main
         id={MAIN_CONTENT_ID}

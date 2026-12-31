@@ -1,5 +1,6 @@
 "use client";
 
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -100,6 +101,7 @@ export function VersionHistoryPanel({
 
   return (
     <SidePanelEditor
+      icon={ClockCounterClockwiseIcon}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);

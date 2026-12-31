@@ -11,11 +11,9 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { usePublishProfileHref } from "@/app/(app)/help-desk/publish-profile-notice";
 import { HelpdeskClosedNotice } from "@/app/(app)/help-desk/requests/closed-notice";
 import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-action";
-import { CountChip } from "@/components/common/count-chip";
 import { Dot } from "@/components/common/dot";
 import { PageHeader } from "@/components/common/page-header";
 import { UnderlineNav } from "@/components/common/underline-nav";
-import { loadHelpers, useHelpdesk } from "@/components/help-desk/shared";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,10 +21,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { HoverHint } from "@/components/ui/tooltip";
 import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
-import type { HelperCard } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
@@ -71,13 +67,6 @@ function HelpDeskNavigation() {
           : helper
             ? "help"
             : "mine";
-  const directory = useHelpdesk<{ helpers: HelperCard[] }>(
-    ["helpers"],
-    "/api/helpdesk/helpers",
-    allowed,
-    loadHelpers,
-  );
-  const available = directory.data?.helpers.filter((helper) => helper.availableNow).length ?? 0;
   const items = [
     {
       href: "/help-desk?tab=help",
@@ -107,18 +96,6 @@ function HelpDeskNavigation() {
           href,
           label,
           current: active,
-          badge:
-            href === "/help-desk/helpers" && directory.data && available === 0 ? (
-              <HoverHint text={t("helpDeskAvailableCount", { count: available })}>
-                <CountChip>
-                  <Dot tone="warning" />
-                  <span aria-hidden="true">{available}</span>
-                  <span className="sr-only">
-                    {t("helpDeskAvailableCount", { count: available })}
-                  </span>
-                </CountChip>
-              </HoverHint>
-            ) : undefined,
         }))}
     />
   );
@@ -191,7 +168,7 @@ export function HelpDeskSectionHeader({
 }) {
   const { t } = useLocale();
   return (
-    <div className="space-y-(--space-within-section)">
+    <>
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}
@@ -200,6 +177,6 @@ export function HelpDeskSectionHeader({
         nav={<HelpDeskNavigation />}
       />
       <HelpDeskClosed />
-    </div>
+    </>
   );
 }

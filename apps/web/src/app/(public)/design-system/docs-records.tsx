@@ -245,7 +245,6 @@ export const MOBILE_FACTS_DOC: ComponentDoc = {
     },
     {
       rule: "dsRuleFactsLabel",
-      why: "dsRuleFactsLabelWhy",
       do: { text: "dsDocMobileFactsDo2", demo: <FactsRow /> },
       dont: { text: "dsDocMobileFactsDont2", demo: <FactsRow labelled={false} /> },
     },
@@ -634,7 +633,6 @@ export const VERSION_HISTORY_DOC: ComponentDoc = {
   guidelines: [
     {
       rule: "dsRuleRestoreEffect",
-      why: "dsRuleRestoreEffectWhy",
       do: { text: "dsDocVersionHistoryDo1", demo: <RestoreQuestion /> },
       dont: { text: "dsDocVersionHistoryDont1", demo: <RestoreQuestion vague /> },
     },

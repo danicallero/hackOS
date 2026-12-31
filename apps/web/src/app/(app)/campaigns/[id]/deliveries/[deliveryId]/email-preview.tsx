@@ -1,5 +1,6 @@
 "use client";
 
+import { offersPlaceLink } from "@hackos/shared/campaign-audience";
 import type { CampaignDelivery, CampaignEmailContent } from "@hackos/shared/campaigns";
 import { EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
 import type { Language } from "@hackos/shared/locale";
@@ -54,6 +55,7 @@ export function EmailPreview({
     language,
     content: content && canPreview(content) ? content : null,
     files: draft.files,
+    placeLink: offersPlaceLink(draft.audience),
   });
 
   return (

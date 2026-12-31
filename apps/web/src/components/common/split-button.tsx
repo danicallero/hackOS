@@ -35,7 +35,7 @@ export function SplitButton({
       variant={variant}
       loading={loading}
       disabled={disabled}
-      className={cn(menu && "rounded-e-none focus-visible:z-1", className)}
+      className={cn(menu && "focus-visible:z-1", className)}
     />
   );
   if (!menu) return main;
@@ -51,7 +51,7 @@ export function SplitButton({
             label={menuLabel}
             variant={variant}
             disabled={disabled || loading}
-            className="rounded-s-none focus-visible:z-1"
+            className="focus-visible:z-1"
           >
             <CaretDownIcon aria-hidden="true" />
           </IconButton>

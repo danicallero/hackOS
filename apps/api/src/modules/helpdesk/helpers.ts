@@ -230,24 +230,33 @@ export async function getMyHelperProfile(
   userId: number,
   db: Queryable = pool,
 ): Promise<MyHelperProfile> {
-  const [card, profile, eligible, challenges, challengeOptions, suggestedInterval, company] =
-    await Promise.all([
-      readOwnCard(db, userId),
-      db.query<{ published: boolean; published_at: Date | null; own_challenges_only: boolean }>(
-        "SELECT published, published_at, own_challenges_only FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition()",
-        [userId],
-      ),
-      isEligibleHelper(db, userId),
-      namedHelperChallenges(db, userId),
-      eventChallengeOptions(db, userId),
-      helperWindow(db),
-      representedCompany(db, userId),
-    ]);
+  const [
+    card,
+    profile,
+    eligible,
+    challenges,
+    shownChallenges,
+    challengeOptions,
+    suggestedInterval,
+    company,
+  ] = await Promise.all([
+    readOwnCard(db, userId),
+    db.query<{ published: boolean; published_at: Date | null; own_challenges_only: boolean }>(
+      "SELECT published, published_at, own_challenges_only FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition()",
+      [userId],
+    ),
+    isEligibleHelper(db, userId),
+    namedHelperChallenges(db, userId, true),
+    namedHelperChallenges(db, userId, false),
+    eventChallengeOptions(db, userId),
+    helperWindow(db),
+    representedCompany(db, userId),
+  ]);
   const row = profile.rows[0];
   // H63: the preview matches what others get, even unpublished.
   const preview = {
     ...toCard(card),
-    challenges,
+    challenges: shownChallenges,
     profile: await helperProfileEntry(db, userId, OWN_CV_PATH),
   };
   return {
@@ -282,17 +291,19 @@ export async function helperWindow(db: Queryable): Promise<AvailabilityInterval 
   return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
 }
 
-/** H65 */
+/** H45, H65: a hidden challenge that a representative chose is only named to themselves. */
 async function namedHelperChallenges(
   db: Queryable,
   userId: number,
+  isOwn: boolean,
 ): Promise<{ id: number; name: string }[]> {
   const { rows } = await db.query<{ id: number; title: string }>(
     `SELECT c.id, c.title FROM helper_profile_challenges hc
        JOIN challenges c ON c.id = hc.challenge_id
       WHERE hc.user_id = $1 AND hc.event_key = current_edition()
+        AND ($2 OR c.visibility = 'visible')
       ORDER BY lower(c.title), c.id`,
-    [userId],
+    [userId, isOwn],
   );
   return rows.map((r) => ({ id: Number(r.id), name: r.title }));
 }
@@ -795,7 +806,7 @@ export async function getHelper(userId: number): Promise<HelperDetail> {
   return {
     ...toCard(rows[0]),
     profile: await helperProfileEntry(pool, userId),
-    challenges: await namedHelperChallenges(pool, userId),
+    challenges: await namedHelperChallenges(pool, userId, false),
   };
 }
 

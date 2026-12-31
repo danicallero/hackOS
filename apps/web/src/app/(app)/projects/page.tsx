@@ -257,8 +257,8 @@ export default function ProjectsPage() {
         search={{
           value: search,
           onValueChange: setSearch,
-          label: t("search"),
-          placeholder: t("projectNameLabel"),
+          label: t("searchProjectsPlaceholder"),
+          placeholder: t("searchProjectsPlaceholder"),
         }}
         filters={[
           {

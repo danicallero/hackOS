@@ -3,13 +3,31 @@
 What the screens in `apps/web/src/app/(app)/campaigns/` do. The model, the API and the permissions are in
 [Campaigns](../campaigns.md).
 
-Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
-campaigns a page, newest first, in two views: Active and Archived
-(`?view=archived`). `/campaigns/:id` is the campaign's page, with two views.
-Overview has the name and dates in the side panel, and the objective, the pieces and the
-deliveries in the main column. Files (`?view=files`) is the campaign's library.
+Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has four views:
 
-`campaigns:write` adds New campaign, the edits in place, Archive and Restore.
+- **Calendar** (the first one): the emails and posts of every campaign, each on the day it goes out or
+  went out, on the event's clock, and beside it what has no date yet. It opens on the month this week
+  ends in, so the last days of a month already show what comes next. A failure keeps its day until
+  somebody changes it. A phone reads the same days as a list. It comes from
+  `GET /api/campaigns/deliveries`, page after page, so a day never hides anything.
+- **Active campaigns** (`?view=active`), 50 a page, newest first, with what each one has and when it
+  goes out next.
+- **Templates** (`?view=templates`), and below them the ready-made ones the edition has not used
+  yet. **Use template** makes the campaign at once; the template then stays in the edition, to change it.
+- **Archived** (`?view=archived`): campaigns and templates together.
+
+`/campaigns/:id` is the campaign's page: Emails and posts, Pieces (`?view=pieces`) and Files
+(`?view=files`), which is the campaign's library. The first two have the name, the objective and the dates
+in the side panel.
+
+**Create** (`create-menu.tsx`) is the only way to make anything, with the same menu and the same dialog
+in the section and in a campaign. Outside a campaign the dialog also asks for one, or for the name of a
+new one, and an email, a post or a campaign can start from a template. A campaign can also start from a ready-made one. If the new campaign is made and what goes in it fails, trying again uses that campaign.
+
+A template has the same page and editors. Its main action is **Use template**, which copies it to a new
+campaign, and nothing in it offers to approve, schedule or send. A campaign has **Save as template**.
+
+`campaigns:write` adds Create, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
 read. If someone archives a campaign while another person edits it, the save is
 refused, the text stays in the editor and Restore appears so it can be saved.
@@ -72,6 +90,27 @@ comes right after it.
   are made from the saved version, so unsaved changes have to be saved first. Asking and
   canceling need `campaigns:render`; downloading only needs `campaigns:read`.
 
+### A piece laid out by hand
+
+A piece starts from "Diseño libre", from a ready-made template, or from a piece kept in a campaign
+template. The first one has a canvas instead of a form (`[pieceId]/design/`), over the
+[design of its version](./designs.md).
+
+- **The canvas is the drawing of the render worker**, in an iframe. Moving a layer moves that drawing's own
+  element, so there is no second renderer to keep in step. Over it there is one button per layer.
+  Without the worker the layers show as dashed boxes, which can still be moved.
+- **Pointer**: drag, eight handles, and lines that pull from 6 px of the screen, whatever the zoom: the
+  edges and middle of the piece, its margins and the other layers. Ctrl or ⌘ turns them off. Shift keeps
+  the line or the proportions, Alt resizes from the middle, Escape cancels. A drawing always keeps its
+  proportions.
+- **Keyboard**: arrows move 1, with Shift 10. Delete removes. ⌘Z and ⇧⌘Z undo and redo, and a run of arrows
+  is one step. The fields of the panel do all the pointer does.
+- **Changing the background** takes with it what is right on it: a dark text becomes light, a logo
+  changes to its other version when the edition has it, and Emilia takes the new ground. What is locked
+  or over a shape or an image stays.
+- **In another format** a change gives that layer its own place there, which can be made automatic again.
+- **On a phone** the piece is seen and its texts and images change; it is not laid out.
+
 ## Editor of an email
 
 `/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
@@ -106,6 +145,11 @@ shows stays.
 - **Recipients** are part of the draft of the email. A group without values, or an audience that
   only excludes, stays on screen and cannot be saved. The page shows the ranges of
   `audience/count` two seconds after the last change.
+- **Also send to people who don't accept promotional email** makes it an email
+  [about the event](../campaigns.md#consent-h51). It starts off. With it on, a group of past editions
+  in "Include" has to go before saving.
+- **Place reminder**, in Start from when creating an email, makes one that is already written and has its
+  recipients. Only for `applications:review`.
 - **Past editions** are a second list in the groups by attendee type and by accreditation, only for
   `campaigns:past-editions` and when there is one. Whoever cannot use them sees the ones somebody else
   chose, to take them away. The approved email names them, and so does the review before sending.

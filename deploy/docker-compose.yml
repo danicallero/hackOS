@@ -1,4 +1,4 @@
-# hackOS — canonical multi-architecture Compose runtime.
+# hackOS: canonical multi-architecture Compose runtime.
 #
 # This file only consumes pre-built images.
 # Production uses one environment file (mode 600):

@@ -36,10 +36,12 @@ const open = async (entries: unknown[]) => {
 };
 
 describe("a team's queue (H38)", () => {
-  it("says once when the places will be shown and names the challenges", async () => {
-    await open([entry(1, hidden), entry(2, hidden)]);
-    await screen.shows("Reto 2");
+  it("says once when the places will be shown, with no list until then", async () => {
+    screen.net.reply("GET /api/queue/me", [entry(1, hidden), entry(2, hidden)]);
+    await screen.open(<MyQueue projectId={3} />);
+    await screen.shows(opening);
     expect(times(opening)).toBe(1);
+    expect(pageText()).not.toContain("Reto 1");
     expect(pageText()).not.toContain(text("queuePositionLabel"));
     expect(pageText()).not.toContain(text("queueTourWaitingBody"));
   });

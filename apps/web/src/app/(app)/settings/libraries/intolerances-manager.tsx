@@ -92,7 +92,7 @@ function OtherLabels({ row }: { row: Intolerance }) {
 }
 
 export function IntolerancesManager() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [search, setSearch] = useState("");
   const {
     data,
@@ -107,8 +107,9 @@ export function IntolerancesManager() {
   const [editing, setEditing] = useState<Intolerance | null | undefined>(undefined);
   const removal = useLibraryDelete<Intolerance>({
     path: "/api/food-intolerances",
-    title: t("deleteIntoleranceTitle"),
-    describe: (row) => t("removeFromDictionaryInline", { label: pickText(row.label, "es") }),
+    name: (row) => pickText(row.label, language),
+    description: t("removeFromDictionaryInline"),
+    confirmLabel: t("deleteIntoleranceTitle"),
     deletedMessage: t("intoleranceDeleted"),
     deletedTitle: t("toastDeleteDietaryNeed"),
     errorMessage: (error) => apiErrorText(error, t, t("couldNotDeleteEntry")),
@@ -202,7 +203,6 @@ export function IntolerancesManager() {
         onSearchChange={setSearch}
         searchLabel={t("searchIntolerances")}
         count={filteredEntries.length}
-        add={{ label: t("addIntolerance"), onClick: () => setEditing(null) }}
       />
       <Form {...form}>
         <LibraryTable

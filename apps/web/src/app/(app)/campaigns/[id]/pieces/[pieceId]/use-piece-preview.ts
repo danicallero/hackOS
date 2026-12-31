@@ -1,5 +1,6 @@
 "use client";
 
+import type { CampaignDesign } from "@hackos/shared/campaign-design";
 import type { CampaignFormatId, CampaignPiecePreview } from "@hackos/shared/campaign-render";
 import type { CampaignPiece, CampaignPieceVariant } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
@@ -22,23 +23,28 @@ export function usePiecePreview(
     language,
     format,
     variant,
+    design,
+    look = "",
   }: {
     language: Language;
     format: CampaignFormatId;
     /** Null while something the template needs is missing or does not fit. */
     variant: CampaignPieceVariant | null;
+    design?: CampaignDesign;
+    /** What one press changes in the piece: another one is drawn without waiting either. */
+    look?: string;
   },
 ) {
   const [shown, setShown] = useState<ShownPiece | null>(null);
   const [failure, setFailure] = useState<{ key: string; error: unknown } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const body = variant && { language, format, variant };
+  const body = variant && { language, format, variant, ...(design && { design }) };
   const key = JSON.stringify(body);
   const request = useRef(body);
   request.current = body;
   /** Only typing waits: another tab or format is one press. */
   const askedView = useRef("");
-  const view = `${language} ${format}`;
+  const view = `${language} ${format} ${look}`;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is a retry nonce that asks again.
   useEffect(() => {

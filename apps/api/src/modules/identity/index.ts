@@ -165,7 +165,7 @@ async function limitSignInAccount(email: string): Promise<void> {
   });
   if (!accountLimit.allowed) {
     throw new TooManyRequestsError(
-      "Too many requests — try again later.",
+      "Too many requests. Try again later.",
       accountLimit.retryAfterSeconds,
     );
   }
@@ -333,7 +333,7 @@ async function requireRevokeReauthentication(request: FastifyRequest): Promise<v
     max: 10,
   });
   if (!limit.allowed) {
-    throw new TooManyRequestsError("Too many requests — try again later.", limit.retryAfterSeconds);
+    throw new TooManyRequestsError("Too many requests. Try again later.", limit.retryAfterSeconds);
   }
   if (!(await matchesCredentialPassword(pool, userId, password))) {
     throw new BadRequestError("The current password is incorrect.", {

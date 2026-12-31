@@ -154,7 +154,7 @@ export function isSimpleEmail(value: string): boolean {
 
 /**
  * Domain-shaped value: a dot after the first character with at least two
- * characters after it. A scheme (http:// or https://) is optional — applicants
+ * characters after it. A scheme (http:// or https://) is optional; applicants
  * shouldn't have to type it for this to count as a URL.
  */
 export function isSimpleUrl(value: string): boolean {

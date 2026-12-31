@@ -167,12 +167,12 @@ describe("writing a social post (#1420)", () => {
   it("is created with a name from the campaign", async () => {
     answerPost = () => social({ post: undefined });
     await open(<CampaignPage />);
-    await press("newCampaignPost");
-    await write("campaignPostName", "Teaser{Enter}");
+    await press("create");
+    await choose("menuitem", "campaignDeliverySocial");
+    await write("name", "Teaser{Enter}");
     expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries", {
       kind: "social",
       name: "Teaser",
-      items: [],
     });
     expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/5");
   });

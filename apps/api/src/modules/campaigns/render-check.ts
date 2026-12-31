@@ -3,19 +3,20 @@ import {
   type CampaignTemplateSpec,
   campaignFieldProblems,
   campaignImageProblems,
-  campaignTemplate,
+  campaignPieceTemplate,
 } from "@hackos/shared/campaign-templates";
 import type {
   CampaignAsset,
   CampaignPieceContent,
   CampaignPieceVariant,
-  CampaignPieceVersionSummary,
+  CampaignPieceVersion,
   CampaignRenderProblem,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import type { Queryable } from "../../db/pool.js";
 import { BadRequestError, ConflictError } from "../../runtime/errors.js";
+import { imagesOfCompanies } from "./companies.js";
 import { unpublishedFields } from "./public-results.js";
 
 type Problem = Omit<CampaignRenderProblem, "language">;
@@ -26,10 +27,10 @@ type ImageAsset = Pick<CampaignAsset, "id" | "kind" | "origin" | "width" | "heig
  * would silently give another image, so the author has to look at it and save it again.
  */
 export function templateOfVersion({
-  id,
-  version,
-}: CampaignPieceVersionSummary["template"]): CampaignTemplateSpec {
-  const template = campaignTemplate(id);
+  template: { id, version },
+  design,
+}: Pick<CampaignPieceVersion, "template" | "design">): CampaignTemplateSpec {
+  const template = campaignPieceTemplate(id, design);
   if (!template) {
     throw new BadRequestError(`Unknown template "${id}"`, {
       code: ERROR_REASONS.CAMPAIGN_TEMPLATE_UNKNOWN,
@@ -80,11 +81,11 @@ interface Checked {
 export async function variantProblems(
   db: Queryable,
   { campaignId, template }: Checked,
-  { fields, images }: CampaignPieceVariant,
+  variant: CampaignPieceVariant,
 ): Promise<Problem[]> {
-  const unpublished = await unpublishedFields(db, template, fields);
+  const unpublished = await unpublishedFields(db, template, variant.fields);
   return [
-    ...(await drawingProblems(db, { campaignId, template }, { fields, images })),
+    ...(await drawingProblems(db, { campaignId, template }, variant)),
     ...unpublished
       .filter(({ fact }) => fact === "member-names")
       .map(({ name }) => ({ part: "field" as const, name, reason: "not_public" as const })),
@@ -95,14 +96,18 @@ export async function variantProblems(
 export async function drawingProblems(
   db: Queryable,
   { campaignId, template }: Checked,
-  { fields, images }: CampaignPieceVariant,
+  variant: CampaignPieceVariant,
 ): Promise<Problem[]> {
+  const { fields, images } = variant;
+  const { requiredImages = [] } = template;
+  const given = await imagesOfCompanies(db, template, variant);
+  const names = [...Object.keys(images), ...given.filter((name) => requiredImages.includes(name))];
   return [
     ...campaignFieldProblems(template, fields).map((problem) => ({
       part: "field" as const,
       ...problem,
     })),
-    ...campaignImageProblems(template, Object.keys(images)).map((problem) => ({
+    ...campaignImageProblems(template, names).map((problem) => ({
       part: "image" as const,
       ...problem,
     })),

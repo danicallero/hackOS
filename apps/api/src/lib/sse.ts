@@ -326,7 +326,7 @@ function formatSse(envelope: SseEnvelope): string {
  * Publish an event to every subscriber of `topic`, across instances.
  *
  * Every domain call site awaits this *after* its own `withTransaction` has
- * already committed (scan recorded, badge assigned, presence logged, …) —
+ * already committed (scan recorded, badge assigned, presence logged, …):
  * broadcasting is a best-effort notification on top of an already-durable
  * write, never a precondition for it. So a Valkey hiccup here must not turn
  * an already-successful mutation into a failed HTTP response: I/O failures

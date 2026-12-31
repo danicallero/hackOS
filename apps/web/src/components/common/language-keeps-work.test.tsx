@@ -51,7 +51,7 @@ describe("a change of language (H50)", () => {
     await screen.click("button", text("judgingTrackTiming"));
     await screen.type(text("presentationTime"), "9");
 
-    await switchToGalician("judgingConfiguredTimes");
+    await switchToGalician("judgingTimingShared");
     const values = [...document.querySelectorAll("input")].map((input) => input.value);
     expect(values).toEqual(["9", "1"]);
   });

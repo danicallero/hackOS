@@ -8,6 +8,7 @@ import {
   type CampaignAudienceOptions,
   type CampaignAudiencePerson,
   campaignAudienceSchema,
+  campaignEmailPurpose,
 } from "@hackos/shared/campaign-audience";
 import { ApiError, api } from "@/lib/api";
 import type { ServerStateKey } from "@/lib/server-state";
@@ -16,6 +17,8 @@ export type AudienceGroupType = CampaignAudienceGroup["type"];
 export type AudienceSide = "include" | "exclude";
 
 export const AUDIENCE_GROUP_TYPES: readonly AudienceGroupType[] = [
+  "access",
+  "place",
   "attendance",
   "application",
   "applied",
@@ -32,6 +35,8 @@ export const NEW_AUDIENCE: CampaignAudience = {
 };
 
 const NEW_GROUP: Record<AudienceGroupType, CampaignAudienceGroup> = {
+  access: { type: "access" },
+  place: { type: "place" },
   attendance: { type: "attendance", kinds: [] },
   application: { type: "application", applicationIds: [], statuses: [] },
   applied: { type: "applied" },
@@ -94,6 +99,10 @@ export function peopleRefusedIn(error: unknown): readonly number[] {
   return userIds ?? [];
 }
 
+/** H51: the API refuses past editions in an email that does not ask for consent. */
+export const reachesPastWithoutConsent = ({ purpose, include }: CampaignAudience): boolean =>
+  purpose === "event" && include.some((group) => "editions" in group && group.editions);
+
 /** Whether the API would store it. Null is an email that nobody has chosen an audience for. */
 export const audienceFits = (audience: CampaignAudience | null): boolean =>
   audience === null || campaignAudienceSchema.safeParse(audience).success;
@@ -119,7 +128,8 @@ export function audienceWithout(
 
 /** With nothing chosen it is no audience at all, which is never everyone. */
 export const audienceOrNone = (audience: CampaignAudience): CampaignAudience | null =>
-  audience.include.length + audience.exclude.length + (audience.languages?.length ?? 0) > 0
+  audience.include.length + audience.exclude.length + (audience.languages?.length ?? 0) > 0 ||
+  audience.purpose
     ? audience
     : null;
 
@@ -136,6 +146,7 @@ const comparable = (audience: CampaignAudience | null) =>
       ]),
     ),
     [...(audience.languages ?? [])].sort(inOrder),
+    campaignEmailPurpose(audience),
   ];
 
 export const sameAudience = (

@@ -274,7 +274,7 @@ describe("bulk file export (H56)", () => {
     expect(res.headers["x-export-file-failures"]).toBeUndefined();
   });
 
-  it("ignores applicants who never touched the field — not a failure, not in the zip", async () => {
+  it("ignores applicants who never touched the field, not a failure, not in the zip", async () => {
     // A response that never uploaded is not a storage failure.
     const a = await getApp();
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);

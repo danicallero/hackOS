@@ -66,7 +66,7 @@ describe("automatic translation availability", () => {
 });
 
 describe("POST /api/announcements/translate", () => {
-  it("returns 503 (never a raw provider error) when unconfigured — manual entry keeps working regardless", async () => {
+  it("returns 503 (never a raw provider error) when unconfigured; manual entry keeps working regardless", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
 
     const res = await app.inject({

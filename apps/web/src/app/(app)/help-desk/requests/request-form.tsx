@@ -2,8 +2,9 @@
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
+import { ContextualError } from "@/components/common/contextual-error";
 import { CheckboxRow } from "@/components/common/form-rows";
-import { HelpdeskError, TopicsPicker } from "@/components/help-desk/shared";
+import { TopicsPicker } from "@/components/help-desk/shared";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import type { HelpChallengeOption, HelpRequest, HelpTopic } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
@@ -189,7 +191,11 @@ export function RequestForm({
             </SelectContent>
           </Select>
           {challenges.error ? (
-            <HelpdeskError error={challenges.error} retry={challenges.reload} />
+            <ContextualError
+              message={apiErrorText(challenges.error, t, t("helpDeskLoadError"))}
+              error={challenges.error}
+              onRetry={challenges.reload}
+            />
           ) : null}
         </div>
         <CheckboxRow
@@ -239,7 +245,7 @@ export function RequestForm({
           )}
         </div>
       </fieldset>
-      {error ? <HelpdeskError error={error} fallback="helpDeskSaveError" /> : null}
+      {error ? <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} /> : null}
       {request ? null : (
         <div className="min-h-5">
           <HelpdeskClosedNotice schedule={hours.data} />

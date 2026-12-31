@@ -1,10 +1,9 @@
 "use client";
 
-import { campaignTemplate } from "@hackos/shared/campaign-templates";
+import { campaignPieceTemplate } from "@hackos/shared/campaign-templates";
 import {
   CAMPAIGN_NAME_MAX_LENGTH,
   type Campaign,
-  type CampaignPieceContent,
   type CampaignPieceDetail,
   type CampaignRenderProblem,
 } from "@hackos/shared/campaigns";
@@ -22,6 +21,7 @@ import { Property, PropertyList, TextProperty } from "@/components/common/proper
 import { RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   confirmDiscardUnsavedChanges,
   useUnsavedChangesGuard,
@@ -29,7 +29,13 @@ import {
 import type { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
-import { authorName, piecesApi, renderProblems, storePiece } from "@/lib/campaign-pieces";
+import {
+  authorName,
+  type PieceWork,
+  piecesApi,
+  renderProblems,
+  storePiece,
+} from "@/lib/campaign-pieces";
 import { templateName } from "@/lib/campaign-template-copy";
 import { campaignName } from "@/lib/campaigns";
 import { formatEventDate } from "@/lib/datetime";
@@ -38,6 +44,10 @@ import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useCampaignStatus, usePieceStatus } from "../../../use-campaign-status";
 import { CampaignNotice } from "../../campaign-notice";
+import { DesignForm } from "./design/design-form";
+import { LayerList } from "./design/layer-list";
+import { DesignProperties } from "./design/layer-properties";
+import { useDesignEditor } from "./design/use-design-editor";
 import { PieceFiles } from "./piece-files";
 import { PieceForm } from "./piece-form";
 import { PieceHistory } from "./piece-history";
@@ -73,6 +83,9 @@ export function PieceEditor({
   const readOnly = !canWrite || archived;
   const latest = piece.version;
   const draft = usePieceDraft(latest);
+  const editor = useDesignEditor(draft);
+  /** Where the canvas has its panel beside it. */
+  const isWide = useMediaQuery("(min-width: 1024px)");
   useUnsavedChangesGuard(draft.dirty, { guardBrowserBack: true });
   const [language, setLanguage] = useState<Language>(() =>
     latest.content[uiLanguage]
@@ -91,7 +104,7 @@ export function PieceEditor({
 
   // The API can know a newer template than this page, and the page than the saved version.
   const [reportedTemplate, setReportedTemplate] = useState<number | null>(null);
-  const template = campaignTemplate(piece.templateId);
+  const template = campaignPieceTemplate(piece.templateId, draft.design, { isDraft: true });
   const templateVersion =
     reportedTemplate ?? Math.max(template?.version ?? 0, latest.template.version);
   const isOldVersion = latest.template.version < templateVersion;
@@ -108,6 +121,8 @@ export function PieceEditor({
     if (problems.length > 0) {
       draft.setProblems(problems);
       setLanguage(problems[0].language);
+      // The field of a layer is only on the page while the layer is selected.
+      editor?.select(problems[0].name);
       problemToFocus.current = problemId(problems[0]);
       return true;
     }
@@ -135,6 +150,7 @@ export function PieceEditor({
         basedOn,
         templateVersion,
         content: draft.content,
+        ...(draft.design && { design: draft.design }),
       });
       draft.saved(saved);
       storePiece(saved);
@@ -150,9 +166,10 @@ export function PieceEditor({
     }
   }
 
-  async function startFrom(content: CampaignPieceContent) {
+  async function startFrom(work: PieceWork) {
     if (!(await confirmDiscardUnsavedChanges(draft.dirty))) return;
-    draft.startFrom(content);
+    draft.startFrom(work);
+    editor?.select(null);
     setFailure(null);
     setShownVersion(undefined);
   }
@@ -177,6 +194,7 @@ export function PieceEditor({
 
   return (
     <RecordLayout
+      wide={editor !== null}
       header={
         <PageHeader
           context={<BackLink href={`/campaigns/${campaign.id}`} label={campaign.name} />}
@@ -208,7 +226,20 @@ export function PieceEditor({
       }
       aside={
         <div className="space-y-(--page-section-gap)">
-          {template !== null && shownVariant && (
+          {editor && template !== null && shownVariant && !readOnly && isWide && (
+            <>
+              <DesignProperties
+                campaignId={campaign.id}
+                editor={editor}
+                draft={draft}
+                template={template}
+                language={language}
+                variant={shownVariant}
+              />
+              <LayerList editor={editor} variant={shownVariant} />
+            </>
+          )}
+          {!editor && template !== null && shownVariant && (
             <PiecePreview
               piece={piece}
               template={template}
@@ -285,7 +316,7 @@ export function PieceEditor({
               {
                 label: t("campaignPieceUseTheirs"),
                 disabled: pending,
-                onClick: () => void startFrom(latest.content),
+                onClick: () => void startFrom(latest),
               },
             ]}
           />
@@ -320,20 +351,33 @@ export function PieceEditor({
         {failure !== null && !draft.conflict && !archived && !isOldVersion && (
           <ContextualError message={apiErrorText(failure, t, t("couldNotSaveCampaignPiece"))} />
         )}
-        <PieceForm
-          campaignId={campaign.id}
-          templateId={piece.templateId}
-          draft={draft}
-          showsForm={template !== null && (!readOnly || draft.dirty)}
-          readOnly={readOnly}
-          language={language}
-          onLanguageChange={setLanguage}
-        />
+        {editor && template !== null ? (
+          <DesignForm
+            piece={piece}
+            editor={editor}
+            draft={draft}
+            template={template}
+            language={language}
+            onLanguageChange={setLanguage}
+            readOnly={readOnly}
+            isWide={isWide}
+          />
+        ) : (
+          <PieceForm
+            campaignId={campaign.id}
+            template={template}
+            draft={draft}
+            showsForm={template !== null && (!readOnly || draft.dirty)}
+            readOnly={readOnly}
+            language={language}
+            onLanguageChange={setLanguage}
+          />
+        )}
         <ContextualSaveBar
           dirty={draft.dirty}
           pending={pending}
           disabled={readOnly || draft.conflict}
-          onDiscard={() => void startFrom(latest.content)}
+          onDiscard={() => void startFrom(latest)}
         />
       </form>
       <PieceFiles
@@ -349,9 +393,7 @@ export function PieceEditor({
         shown={shownVersion}
         onShownChange={setShownVersion}
         onClose={() => setShownVersion(undefined)}
-        onStartFrom={
-          readOnly || template === null ? undefined : (content) => void startFrom(content)
-        }
+        onStartFrom={readOnly || template === null ? undefined : (work) => void startFrom(work)}
       />
     </RecordLayout>
   );
