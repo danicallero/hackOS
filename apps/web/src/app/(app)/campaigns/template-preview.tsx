@@ -127,6 +127,8 @@ export function TemplatePreview({
         inline
         art={kind === "email" ? "envelope" : "megaphone"}
         title={t("campaignNothingToPreview")}
+        // Stacked on a phone, it only repeats the option chosen above.
+        className="max-md:hidden"
       />
     );
   }

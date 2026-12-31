@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const recorded: Recorded = JSON.parse(readFileSync(resolve(HERE, "screens.json"), "utf8"));
 const LIST = "/api/campaigns/deliveries";
 
-async function open(page: Page) {
+async function open(page: Page, extra: Item[] = []) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(recorded.recordedAt);
   await page.addInitScript(() => {
@@ -35,7 +35,7 @@ async function open(page: Page) {
     }
     if (url.pathname !== LIST) return route.fulfill({ status: answer.status, json: answer.body });
     const last = plans.at(-1)?.plannedOn ?? null;
-    const items = [...answer.body.items];
+    const items = [...answer.body.items, ...(url.searchParams.has("from") ? extra : [])];
     const moved = undated()[1];
     const json =
       url.searchParams.get("dated") === "false"
@@ -87,6 +87,46 @@ test("a day that has a draft still creates another one from its free space", asy
   await expect(dialog.getByRole("radio", { name: "Email" })).toBeChecked();
   await expect(dialog.getByRole("button", { name: "Create" })).toBeVisible();
 });
+
+/** Seven on one day, with names longer than the column. */
+const busyDay = () =>
+  Array.from({ length: 7 }, (_, index) => ({
+    ...undated()[0],
+    id: 900 + index,
+    name: `Applications announcement number ${index + 1}`,
+    plannedOn: "2027-01-20",
+  }));
+
+test("a busy day folds what does not fit and opens in place", async ({ page }) => {
+  await open(page, busyDay());
+  const cell = dayCell(page, "2027-01-20");
+  await expect(cell.getByRole("link")).toHaveCount(3);
+  await cell.getByRole("button", { name: /^4 more/ }).click();
+  await expect(cell.getByRole("link")).toHaveCount(7);
+  await cell.getByRole("button", { name: /^Show less/ }).click();
+  await expect(cell.getByRole("link")).toHaveCount(3);
+});
+
+for (const [width, layout] of [
+  [1440, "table"],
+  [1280, "table"],
+  [1024, "table"],
+  [768, "list"],
+  [390, "list"],
+] as const) {
+  test(`at ${width} px the month is a ${layout} and no name leaves its box`, async ({ page }) => {
+    await open(page, busyDay());
+    await page.setViewportSize({ width, height: 900 });
+    const table = page.getByRole("table", { name: /January 2027/ });
+    const heading = page.getByRole("heading", { name: /^Wednesday,? 20 January$/ });
+    await expect(layout === "table" ? table : heading).toBeVisible();
+    await expect(layout === "table" ? heading : table).toHaveCount(0);
+    const wide = await page
+      .locator("main a[href*='/deliveries/'] > span:visible")
+      .evaluateAll((boxes) => boxes.filter((box) => box.scrollWidth > box.clientWidth).length);
+    expect(wide).toBe(0);
+  });
+}
 
 // H55: on a dialog, what sticks to its foot has the color of the dialog.
 test("the pager of a list in a dialog has no band of another color", async ({ page }) => {

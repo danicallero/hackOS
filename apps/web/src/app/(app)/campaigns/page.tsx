@@ -15,6 +15,7 @@ import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import { CampaignCalendar } from "./campaign-calendar";
 import { CreateDialog } from "./create-dialog";
+import { DesignList } from "./design-list";
 import { OutgoingList } from "./outgoing-list";
 import { TemplateList } from "./template-list";
 
@@ -26,7 +27,7 @@ export default function CampaignsPage() {
   const canWrite = useCan(CAPABILITIES.CAMPAIGNS_WRITE);
   const { tab: view, navItem } = useUrlTab({
     param: "view",
-    values: ["calendar", "list", "templates"] as const,
+    values: ["calendar", "list", "designs", "templates"] as const,
     defaultValue: "calendar",
     aliases: OLD_VIEWS,
   });
@@ -57,6 +58,7 @@ export default function CampaignsPage() {
             items={[
               navItem("calendar", t("campaignCalendar")),
               navItem("list", t("campaignList")),
+              navItem("designs", t("campaignPieces")),
               navItem("templates", t("campaignTemplates")),
             ]}
           />
@@ -64,6 +66,7 @@ export default function CampaignsPage() {
       />
       {view === "calendar" && <CampaignCalendar canWrite={canWrite} onCreate={create} />}
       {view === "list" && <OutgoingList canWrite={canWrite} />}
+      {view === "designs" && <DesignList />}
       {view === "templates" && <TemplateList canWrite={canWrite} />}
       {canWrite && <CreateDialog day={day} open={creating} onOpenChange={setCreating} />}
     </PageLayout>

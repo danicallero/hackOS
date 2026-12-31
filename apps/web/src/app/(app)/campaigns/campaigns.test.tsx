@@ -132,7 +132,9 @@ describe("the list of everything (#1420)", () => {
     expect(shown()).toEqual({ dated: "any", archived: false, limit: 50, offset: 0 });
     const link = getByRole(dom.container, "link", { name: /^Doors open/ });
     expect(link.getAttribute("href")).toBe("/campaigns/7/deliveries/5");
-    expect(link.textContent).toContain("14 January 2027");
+    expect(getByRole(dom.container, "row", { name: /^Doors open/ }).textContent).toContain(
+      "14 Jan 2027",
+    );
     expect(queryByRole(dom.container, "button", { name: "rowActionsAria Sent" })).toBeNull();
     await click(dom.container, "button", "rowActionsAria Doors open");
     await click(document.body, "menuitem", "campaignEmailCancel");
@@ -147,22 +149,37 @@ describe("the list of everything (#1420)", () => {
         ? campaign({ status: "archived" })
         : page(outgoing())) as typeof api.get);
     await render(<CampaignsPage />);
-    await click(dom.container, "radio", "campaignsArchived");
-    expect(shown()).toMatchObject({ archived: true, template: "any" });
+    await click(dom.container, "button", "filtersLabel");
+    act(() => getByRole(document.body, "menuitem", { name: /^statusColumn/ }).focus());
+    await act(async () => user.keyboard("{ArrowRight}{ArrowDown}{Enter}"));
+    await vi.waitFor(() => expect(shown()).toMatchObject({ archived: true, template: "any" }));
     post.mockResolvedValue(campaign());
     await click(dom.container, "button", "rowActionsAria Doors open");
     await click(document.body, "menuitem", "restore");
     expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/restore");
   });
 
+  it("finds by name in the API, and offers to clear what hides everything", async () => {
+    get.mockResolvedValue(page());
+    await render(<CampaignsPage />);
+    expect(getByText(dom.container, "noCampaignDeliveries")).toBeTruthy();
+    const field = getByRole(dom.container, "searchbox", { name: "searchCampaignOutgoing" });
+    await act(async () => user.type(field, "doors"));
+    await vi.waitFor(() => expect(shown()).toMatchObject({ q: "doors", offset: 0 }));
+    expect(queryByText(dom.container, "noCampaignDeliveries")).toBeNull();
+    await click(dom.container, "button", "clearFilters");
+    expect(field).toHaveProperty("value", "");
+    expect(getByText(dom.container, "noCampaignDeliveries")).toBeTruthy();
+  });
+
   it("lists the designs there are", async () => {
+    view.search = "view=designs";
     const piece = { id: 3, campaignId: 7, name: "Poster", templateId: "design", languages: ["en"] };
     get.mockImplementation((async (path: string) =>
       path === "/api/campaigns/pieces"
         ? page({ ...piece, updatedAt: "2026-12-01T10:00:00.000Z" })
         : page()) as typeof api.get);
     await render(<CampaignsPage />);
-    await click(dom.container, "radio", "campaignPieces");
     const link = getByRole(dom.container, "link", { name: /^Poster/ });
     expect(link.getAttribute("href")).toBe("/campaigns/7/pieces/3");
     expect(get.mock.calls.at(-1)?.[1]?.query).toMatchObject({ template: false });
@@ -218,8 +235,30 @@ describe("campaign calendar (#1420)", () => {
     expect(Date.parse(next.from)).toBeGreaterThan(Date.parse(first.from));
     expect(Date.parse(next.to) - Date.parse(next.from)).toBeGreaterThan(27 * 86_400_000);
     await click(dom.container, "button", "today");
-    await click(dom.container, "radio", "campaignPosts");
+    await click(dom.container, "button", "filtersLabel");
+    await click(document.body, "menuitemradio", "campaignPosts");
     expect(queries().slice(-2)).toMatchObject([{ kind: "social" }, { kind: "social" }]);
+  });
+
+  it("says in words what went wrong, before the rest of its day, and folds what does not fit", async () => {
+    const outAt = new Date().toISOString();
+    const failed = { status: "failed", at: outAt, revision: 1, error: "down", finishedAt: outAt };
+    const four = [1, 2, 3, 4].map((id) => outgoing({ id, name: `Mail ${id}`, outAt }));
+    const last = {
+      ...four[3],
+      status: "approved",
+      scheduledSend: failed,
+    } as unknown as CampaignOutgoing;
+    serve([...four.slice(0, 3), last], []);
+    await render(<CampaignsPage />);
+    const cell = getByRole(dom.container, "cell", { name: /Mail 1/ });
+    const names = () => [...cell.querySelectorAll("a")].map(({ textContent }) => textContent);
+    expect(names()).toHaveLength(3);
+    expect(names()[0]).toMatch(/Mail 4.*campaignScheduleNotSent/);
+    await click(cell, "button", /^campaignMoreOnDay 1/);
+    expect(names()).toHaveLength(4);
+    await click(cell, "button", /^showLess/);
+    expect(names()).toHaveLength(3);
   });
 
   it("reads every page of a full month", async () => {

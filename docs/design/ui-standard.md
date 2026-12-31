@@ -276,7 +276,8 @@ resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
 **Controls.** A switch applies immediately (optimistic, rolls back with a toast on error).
 A checkbox is committed by a button such as Save or Create, or selects rows. No switch
 waits for a button. `SegmentedControl` has 2–4 options that change representation, never
-navigation, never on/off.
+navigation, never on/off, never which rows show: an "All" option means it is a filter, and
+`check:patterns` sends it to `FilterMenu`.
 
 **Overlays.** Whether something is an overlay at all is decided in
 [`web.md`](./web.md#is-it-a-dialog-at-all).

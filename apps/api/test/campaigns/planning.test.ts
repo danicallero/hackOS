@@ -139,4 +139,16 @@ describe("the list of everything (#1420)", () => {
     expect(await list(headers, "?dated=any&archived=true")).toEqual([delivery.id]);
     expect(await list(headers, "?dated=any&archived=true&template=any")).toHaveLength(2);
   });
+
+  it("finds by every word of the name, without minding accents or wildcards", async () => {
+    const { headers, delivery } = await withDraft();
+    await plan(headers, `/${delivery.campaignId}/deliveries/${delivery.id}`);
+    await pool.query("UPDATE campaign_deliveries SET name = 'Últimos días' WHERE id = $1", [
+      delivery.id,
+    ]);
+    expect(await list(headers, "?dated=any&q=dias%20ultimos")).toEqual([delivery.id]);
+    expect(await list(headers, "?q=dias")).toEqual([delivery.id]);
+    expect(await list(headers, "?dated=any&q=dias%20retos")).toEqual([]);
+    expect(await list(headers, "?dated=any&q=%25")).toEqual([]);
+  });
 });

@@ -26,7 +26,7 @@ with the one of the copy, because in the calendar and the list they appear on th
 ## Everything in one list
 
 `GET /api/campaigns/deliveries` lists what has a day, a real time first and the planned day otherwise.
-`dated=false` lists what has neither and `dated=any` everything. `archived` and `template` choose which campaigns it
+`dated=false` lists what has neither and `dated=any` everything. `q` keeps what has all its words in the name. `archived` and `template` choose which campaigns it
 reads. `GET /api/campaigns/pieces` does the same for designs: those of templates or, with `template=false`, the rest.
 
 `GET /api/campaigns/email-starts/place_reminder/preview` draws the place reminder without creating it.

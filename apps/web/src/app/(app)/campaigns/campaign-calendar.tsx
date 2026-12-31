@@ -10,27 +10,26 @@ import {
 import type { CampaignOutgoing } from "@hackos/shared/campaigns";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import Link from "next/link";
 import { type ReactNode, useMemo, useState } from "react";
 import { eventToday } from "@/components/common/calendar";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LIFTED, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
+import { FilterMenu } from "@/components/common/filter-menu";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
 import { SectionRecords } from "@/components/common/section-records";
-import { SegmentedControl } from "@/components/common/segmented-control";
 import { SortableArea } from "@/components/common/sortable-area";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { HoverHint } from "@/components/ui/tooltip";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { deliveryState, NETWORK } from "@/lib/campaign-delivery-copy";
+import { deliveryState } from "@/lib/campaign-delivery-copy";
 import {
   canPlan,
   datedKey,
@@ -47,14 +46,26 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import { addDays, addMonths, dayToUtc, monthWeeks, weekdayNames } from "@/lib/typed-date";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { channelIcon, channelName, kindFilter } from "./channel";
 import { OutgoingRow, outgoingHref } from "./outgoing-row";
 import { usePlan } from "./use-plan";
 
-const ICONS = { email: EnvelopeSimpleIcon, social: ShareNetworkIcon };
 const NO_DAY = "no-day";
+/** A week with a busy day still leaves the rest of the month on the screen. */
+const SHOWN_A_DAY = 3;
 
 const longDay = (day: string, language: Language) =>
   formatEventDate(dayToUtc(day), language, "dateLong", "UTC");
+
+/** The month is above, and people plan by the day of the week. */
+const weekdayAndDay = (day: string, language: Language) => {
+  const text = formatEventDate(dayToUtc(day), language, "weekdayDayMonthLong", "UTC");
+  return text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
+};
+
+/** Something went wrong with it, so it is told before its time and never folded away. */
+const needsAttention = (item: CampaignOutgoing) =>
+  ["danger", "warning"].includes(deliveryState(item).tone);
 
 /** A scheduled one is moved from its page, which confirms again who gets it. */
 const isMovable = (item: CampaignOutgoing, canWrite: boolean) => canWrite && canPlan(item);
@@ -101,7 +112,8 @@ export function CampaignCalendar({
   const waiting: CampaignOutgoing[] = [];
   const seen = new Set<number>();
   const read = [...(dated.data ?? []), ...(undated.data?.items ?? [])];
-  for (const item of [...read, ...[...moved.values()].map((move) => move.item)]) {
+  // What was just dropped goes first, so a full day does not fold it away.
+  for (const item of [...[...moved.values()].map((move) => move.item), ...read]) {
     if (seen.has(item.id)) continue;
     seen.add(item.id);
     const day = dayNow(item);
@@ -151,17 +163,12 @@ export function CampaignCalendar({
             </Button>
           )}
           <div className="ml-auto">
-            <SegmentedControl<OutgoingKind>
-              label={t("campaignOutgoingKind")}
-              value={kind}
-              onValueChange={(next) => {
-                setKind(next);
-                setOffset(0);
-              }}
-              items={[
-                { value: "all", label: t("viewAll") },
-                { value: "email", label: t("campaignEmails") },
-                { value: "social", label: t("campaignPosts") },
+            <FilterMenu
+              filters={[
+                kindFilter(t, kind, (next) => {
+                  setKind(next);
+                  setOffset(0);
+                }),
               ]}
             />
           </div>
@@ -174,7 +181,7 @@ export function CampaignCalendar({
           />
         )}
         <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) xl:grid-cols-[minmax(0,1fr)_16rem] 2xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0" aria-busy={dated.loading || undefined}>
+          <div className="@container min-w-0" aria-busy={dated.loading || undefined}>
             <MonthGrid
               month={month}
               today={today}
@@ -272,7 +279,10 @@ function MonthGrid({
 }) {
   const { language } = useLocale();
   return (
-    <table className="w-full table-fixed border-collapse max-md:hidden">
+    <table
+      aria-label={formatEventDate(dayToUtc(month), language, "monthYearLong", "UTC")}
+      className="w-full table-fixed border-collapse @max-[40rem]:hidden"
+    >
       <thead>
         <tr>
           {weekdayNames(language).map(({ long, short }) => (
@@ -326,6 +336,12 @@ function DayCell({
 }) {
   const { t, language } = useLocale();
   const label = longDay(day, language);
+  const [open, setOpen] = useState(false);
+  const ordered = [
+    ...items.filter(needsAttention),
+    ...items.filter((item) => !needsAttention(item)),
+  ];
+  const folded = ordered.length - SHOWN_A_DAY;
   const { setNodeRef, isOver } = useDroppable({ id: day, data: { label }, disabled: !onCreate });
   return (
     <td
@@ -353,14 +369,16 @@ function DayCell({
         aria-current={isToday ? "date" : undefined}
         className={cn(
           "pointer-events-none relative inline-flex size-6 items-center justify-center rounded-full type-meta tabular-nums",
-          isToday ? "bg-primary font-semibold text-primary-foreground" : isOutside && "opacity-60",
+          isToday
+            ? "bg-primary font-semibold text-primary-foreground"
+            : !isOutside && "text-foreground",
         )}
       >
         {Number(day.slice(8))}
       </time>
       {items.length > 0 && (
         <ul className="relative mt-1 space-y-1">
-          {items.map((item) => (
+          {(open ? ordered : ordered.slice(0, SHOWN_A_DAY)).map((item) => (
             <li key={item.id}>
               <Movable item={item} canMove={isMovable(item, canWrite)}>
                 <DayItem item={item} />
@@ -368,6 +386,17 @@ function DayCell({
             </li>
           ))}
         </ul>
+      )}
+      {folded > 0 && (
+        <PlainButton
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? t("showLess") : t("campaignMoreOnDay", { count: folded })}, ${label}`}
+          onClick={() => setOpen(!open)}
+          className="relative mt-1 min-h-6 w-full rounded-control px-1.5 text-left type-meta hover:bg-accent focus-outline"
+        >
+          {open ? t("showLess") : t("campaignMoreOnDay", { count: folded })}
+        </PlainButton>
       )}
     </td>
   );
@@ -388,7 +417,10 @@ function DayItem({ item }: { item: CampaignOutgoing }) {
   );
 }
 
-/** A dashed edge and its state while it is only planned; its time once it goes out by itself. */
+/**
+ * Its name, and under it only what sets it apart from a draft: its state, or its time once it goes out
+ * by itself. A dashed edge says that the day is only a plan.
+ */
 function DayItemBody({
   item,
   t,
@@ -398,31 +430,44 @@ function DayItemBody({
   t: Translate;
   language: Language;
 }) {
-  const Icon = ICONS[item.kind];
-  const state = deliveryState(item);
+  const Channel = channelIcon(item);
+  const { tone, label, icon: StateIcon } = deliveryState(item);
+  const showsTime = item.outAt !== null && !needsAttention(item);
   return (
     <span
       className={cn(
         "block min-w-0 rounded-control border px-1 py-1 text-xs",
         item.outAt ? "border-transparent bg-muted" : "border-dashed border-muted-foreground/60",
-        state.tone === "danger" && "text-destructive",
       )}
     >
-      <span className="line-clamp-2 font-medium wrap-break-word hyphens-auto">{item.name}</span>
-      <span className="mt-0.5 flex items-center gap-1">
-        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="shrink-0 tabular-nums">
-          {item.outAt ? formatEventClock(item.outAt, language) : t(state.label)}
-        </span>
-        {/* A state already fills a narrow day, and the page of the post says the network. */}
-        {item.outAt && <span className="truncate">{item.network && NETWORK[item.network]}</span>}
+      <span className="line-clamp-3 font-medium wrap-break-word hyphens-auto">
+        <Channel aria-hidden="true" className="mr-1 inline size-3.5 align-text-bottom" />
+        <span className="sr-only">{channelName(item, t)}: </span>
+        {item.name}
       </span>
-      {item.outAt && <span className="sr-only">{t(state.label)}</span>}
+      {tone === "neutral" ? (
+        <span className="sr-only">{t(label)}</span>
+      ) : (
+        <StatusBadge
+          tone={tone}
+          icon={StateIcon && <StateIcon aria-hidden="true" weight="fill" />}
+          className="mt-0.5 gap-1 text-xs tabular-nums"
+        >
+          {showsTime && item.outAt ? (
+            <>
+              {formatEventClock(item.outAt, language)}
+              <span className="sr-only">, {t(label)}</span>
+            </>
+          ) : (
+            t(label)
+          )}
+        </StatusBadge>
+      )}
     </span>
   );
 }
 
-/** A phone reads the month as a list: seven columns leave no room for a name. */
+/** On a phone, or a tablet with the sidebar open, seven columns leave no room for a name. */
 function MonthAgenda({
   byDay,
   range,
@@ -436,10 +481,10 @@ function MonthAgenda({
   const days = range.flat().filter((day) => byDay.has(day));
   if (loading) return null;
   return (
-    <div className="space-y-(--page-section-gap) md:hidden">
+    <div className="space-y-(--page-section-gap) @min-[40rem]:hidden">
       {days.length === 0 && <EmptyLine>{t("noCampaignOutgoing")}</EmptyLine>}
       {days.map((day) => (
-        <PageSection key={day} title={longDay(day, language)}>
+        <PageSection key={day} title={weekdayAndDay(day, language)}>
           <RowList>
             {byDay.get(day)?.map((item) => (
               <OutgoingRow

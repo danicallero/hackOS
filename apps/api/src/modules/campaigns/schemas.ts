@@ -276,6 +276,7 @@ export const outgoingListQuery = deliveryListQuery
   .extend({
     from: z.iso.datetime({ offset: true }).optional(),
     to: z.iso.datetime({ offset: true }).optional(),
+    q: name.optional(),
     dated: trueFalseOrAny.default("true").transform(orNull),
     archived: isTrue.default(false),
     template: trueFalseOrAny.default("false").transform(orNull),

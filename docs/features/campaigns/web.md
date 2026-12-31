@@ -13,15 +13,21 @@ each email or post brings its own campaign, which nobody has to name, choose or 
 
 ## The section
 
-Programme → Emails and social (`/campaigns`) opens with `campaigns:read` and has three views:
+Programme → Emails and social (`/campaigns`) opens with `campaigns:read` and has four views:
 
 - **Calendar** (the first one): every email and post on the day it goes out, went out or is
-  [planned for](./planning.md), on the event's clock, and beside it what has no date yet. One that is only
-  planned has a dashed edge and says its state; one that goes out by itself, or already did, says its time. It
+  [planned for](./planning.md), on the event's clock, and beside it what has no date yet. Each has the symbol of
+  its network, or an envelope. One that is only planned has a dashed edge, and a draft says nothing else. One that
+  goes out by itself, or already did, says its time, unless something went wrong: then it says what, in words, and
+  goes first in its day. A day shows three and folds the rest behind "N more", which opens in place so they can
+  still be dragged. It
   opens on the month this week ends in, so the last days of a month already show what comes next. A failure
-  keeps its day until somebody changes it. A phone reads the same days as a list.
-- **List** (`?view=list`): all of them, the latest change first, by kind, with the designs apart. What is archived
-  is there too, templates included, to restore it. The old `?view=active` and `?view=archived` open it.
+  keeps its day until somebody changes it. Where the seven columns leave no room for a
+  name, on a phone or on a tablet with the sidebar open, the same days are read as a list.
+- **List** (`?view=list`): all of them in a table, the latest change first, with a search by name and filters by
+  type and state. What is archived is behind the state filter, templates included, to restore it. The old
+  `?view=active` and `?view=archived` open it.
+- **Designs** (`?view=designs`): the designs of every post.
 - **Templates** (`?view=templates`): the emails, posts and designs to start from, to change or archive them, and
   the ready-made ones the edition does not have yet.
 
@@ -42,8 +48,7 @@ A template has the same page and editors, and nothing in it offers to approve, s
 `campaigns:write` adds Create, dragging, the edits in place, Archive and Restore. If someone archives one while
 another person edits it, the save is refused, the text stays in the editor and Restore appears so it can be saved.
 
-The list has no search: the API does not have one, and the web would only search the page on screen. Changes made
-in another browser appear when the page is opened again.
+Changes made in another browser appear when the page is opened again.
 
 `/campaigns/:id` has the **files** of an email or a post, its designs first and then what is ready to use. It opens
 from **See files** in the properties.

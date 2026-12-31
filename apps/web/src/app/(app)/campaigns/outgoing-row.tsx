@@ -3,18 +3,18 @@
 import type { CampaignOutgoing } from "@hackos/shared/campaigns";
 import type { ReactNode } from "react";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { DELIVERY_KIND, deliveryState, NETWORK } from "@/lib/campaign-delivery-copy";
-import { type Translate, useLocale } from "@/lib/i18n";
-import { CampaignStateBadge } from "./state-badge";
+import { useLocale } from "@/lib/i18n";
+import { channelIcon, channelName } from "./channel";
+import { DeliveryRowState } from "./state-badge";
 
 export const outgoingHref = ({ campaign, id }: CampaignOutgoing) =>
   `/campaigns/${campaign.id}/deliveries/${id}`;
 
-/** A post is told by its network, which says more than that it is a post. */
-const channelName = ({ kind, network }: CampaignOutgoing, t: Translate) =>
-  network ? NETWORK[network] : t(DELIVERY_KIND[kind]);
+/** The group it was made in, while that says something more than its name. */
+export const outgoingGroup = ({ name, campaign }: CampaignOutgoing) =>
+  name.startsWith(campaign.name) ? null : campaign.name;
 
-/** An email or a post in any list, with the group it was made in while that says something more. */
+/** An email or a post in any list drawn as rows. */
 export function OutgoingRow({
   item,
   time,
@@ -28,13 +28,17 @@ export function OutgoingRow({
   control?: ReactNode;
 }) {
   const { t } = useLocale();
-  const group = item.campaign.name;
+  const group = outgoingGroup(item);
+  const Icon = channelIcon(item);
   return (
     <MobileLinkRow title={item.name} href={outgoingHref(item)} control={control}>
       {time && <span className="tabular-nums">{time}</span>}
-      <span>{channelName(item, t)}</span>
-      {!item.name.startsWith(group) && <span>{group}</span>}
-      {!isTemplate && <CampaignStateBadge state={deliveryState(item)} />}
+      <span className="inline-flex gap-1">
+        <Icon aria-hidden="true" className="size-3.5" />
+        {channelName(item, t)}
+      </span>
+      {group && <span>{group}</span>}
+      {!isTemplate && <DeliveryRowState delivery={item} />}
     </MobileLinkRow>
   );
 }

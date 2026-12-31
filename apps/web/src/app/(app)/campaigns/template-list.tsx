@@ -34,6 +34,7 @@ export function TemplateList({ canWrite }: { canWrite: boolean }) {
   const designs = useServerResource(allPiecesKey(true, 0), (signal) =>
     piecesApi.all(true, 0, signal),
   );
+  const hasDesigns = (designs.data?.total ?? 0) > 0;
   const starters = useStarters(canWrite);
   const { pendingId, toggle } = useCampaignStatusOf(() => void page.reload());
   const [adding, setAdding] = useState<CampaignStarter | null>(null);
@@ -57,7 +58,14 @@ export function TemplateList({ canWrite }: { canWrite: boolean }) {
         <SectionRecords
           query={{ data: page.data?.items ?? null, error: page.error, refetch: page.reload }}
           failure={t("couldNotLoadCampaignTemplates")}
-          empty={<EmptyState art="folder" title={t("noCampaignTemplates")} />}
+          empty={
+            <EmptyState
+              // docs/design/ui-standard.md § Coherence: never as tall as a page above another section.
+              inline={starters.left.length > 0 || hasDesigns}
+              art="folder"
+              title={t("noCampaignTemplates")}
+            />
+          }
         >
           {(items) => (
             <RowList>
@@ -122,8 +130,8 @@ export function TemplateList({ canWrite }: { canWrite: boolean }) {
           </RowList>
         </PageSection>
       )}
-      {(designs.data?.total ?? 0) > 0 && (
-        <PageSection title={t("campaignPieces")}>
+      {hasDesigns && (
+        <PageSection title={t("campaignTemplateDesigns")}>
           <DesignList ofTemplates />
         </PageSection>
       )}

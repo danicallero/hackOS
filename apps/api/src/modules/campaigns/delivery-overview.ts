@@ -6,6 +6,7 @@ import type {
 import { pool } from "../../db/pool.js";
 import { readEventSettings } from "../../lib/event-info.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { readDeliveries } from "./deliveries.js";
 import { OUT_AT } from "./delivery-time.js";
 import type { OutgoingListQuery } from "./schemas.js";
@@ -22,7 +23,7 @@ interface OutgoingRow {
 /** #1420: what goes out in every campaign of the edition, to plan it in one place. */
 export async function listOutgoing(
   actorId: number,
-  { from, to, dated, archived, template, kind, limit, offset }: OutgoingListQuery,
+  { from, to, q, dated, archived, template, kind, limit, offset }: OutgoingListQuery,
 ): Promise<CampaignOutgoingPage> {
   const { rows } = await pool.query<OutgoingRow>(
     `WITH outgoing AS (
@@ -36,7 +37,8 @@ export async function listOutgoing(
          LEFT JOIN users author ON author.id = c.created_by
         WHERE d.event_key = current_edition() AND d.status <> 'canceled' AND ($8::boolean IS NULL OR c.is_template = $8)
           AND COALESCE(author.is_test_account, false) = $1
-          AND ($2::text IS NULL OR d.kind = $2)),
+          AND ($2::text IS NULL OR d.kind = $2)
+          AND ($11::text[] IS NULL OR ${matchesAllTokens("d.name", "$11")})),
      placed AS (
        SELECT *, CASE WHEN out_at IS NOT NULL THEN out_at
                       WHEN campaign_status = 'active' THEN planned_at END AS day_at
@@ -60,6 +62,7 @@ export async function listOutgoing(
       template,
       (await readEventSettings(pool, "viewed")).timezone,
       archived,
+      q ? likeTokens(q) : null,
     ],
   );
   const deliveries = new Map(

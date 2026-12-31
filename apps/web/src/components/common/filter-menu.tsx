@@ -90,19 +90,22 @@ export function FilterMenu({
   const [mobileFilterId, setMobileFilterId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const mobileFilter = filters.find((filter) => filter.id === mobileFilterId);
+  // With one filter there is nothing to choose before its options.
+  const only = filters.length === 1 ? filters[0] : undefined;
+  const hasOne = only !== undefined;
+  const openFilter = only ?? filters.find((filter) => filter.id === mobileFilterId);
   const active = filters.filter((filter) => activeValues(filter).length > 0);
 
   // Multiple-choice stays in one menu so selecting chips cannot move a hover submenu from under the
   // pointer.
   useEffect(() => {
     if (!open || (!isMobile && !mobileFilterId)) return;
-    const selector = mobileFilterId ? "[data-filter-menu-back]" : '[role^="menuitem"]';
+    const selector = mobileFilterId && !hasOne ? "[data-filter-menu-back]" : '[role^="menuitem"]';
     // Long lists open ready to type; touch screens keep the keyboard closed.
     const search =
       !isMobile && contentRef.current?.querySelector<HTMLElement>("[data-filter-search]");
     (search || contentRef.current?.querySelector<HTMLElement>(selector))?.focus();
-  }, [open, isMobile, mobileFilterId]);
+  }, [open, isMobile, mobileFilterId, hasOne]);
 
   function resetAll() {
     for (const filter of active) clearFilter(filter);
@@ -148,21 +151,25 @@ export function FilterMenu({
           align="start"
           className="w-64 max-w-[calc(100vw-2rem)]"
         >
-          {mobileFilter ? (
+          {openFilter ? (
             <>
-              <DropdownMenuItem
-                data-filter-menu-back
-                onSelect={(event) => {
-                  event.preventDefault();
-                  setMobileFilterId(null);
-                }}
-              >
-                <ArrowLeftIcon aria-hidden="true" />
-                {t("back")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{mobileFilter.label}</DropdownMenuLabel>
-              <FilterOptions filter={mobileFilter} />
+              {!only && (
+                <>
+                  <DropdownMenuItem
+                    data-filter-menu-back
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      setMobileFilterId(null);
+                    }}
+                  >
+                    <ArrowLeftIcon aria-hidden="true" />
+                    {t("back")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuLabel>{openFilter.label}</DropdownMenuLabel>
+              <FilterOptions filter={openFilter} />
             </>
           ) : (
             <>

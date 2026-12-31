@@ -5,6 +5,7 @@ import type {
   CampaignEmailPreview,
   CampaignEmailStart,
   CampaignOutgoingPage,
+  CampaignStatus,
 } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { api } from "@/lib/api";
@@ -23,6 +24,11 @@ export const LIST_PAGE_SIZE = 50;
 /** Every list of what goes out: any change to a delivery makes all of them old. */
 
 export type OutgoingKind = CampaignDeliveryKind | "all";
+export interface OutgoingFilters {
+  kind: OutgoingKind;
+  status: CampaignStatus;
+  q: string;
+}
 const kindQuery = (kind: OutgoingKind) => (kind === "all" ? {} : { kind });
 
 /** The instants a month's grid starts and ends at, on the event's clock. */
@@ -50,10 +56,9 @@ export const undatedKey = (kind: OutgoingKind, offset: number): ServerStateKey =
 ];
 
 export const everythingKey = (
-  kind: OutgoingKind,
-  archived: boolean,
+  { kind, status, q }: OutgoingFilters,
   offset: number,
-): ServerStateKey => [...OUTGOING_KEY, "everything", kind, archived, offset];
+): ServerStateKey => [...OUTGOING_KEY, "everything", kind, status, q, offset];
 export const placeReminderKey = (language: Language): ServerStateKey => [
   "campaigns",
   "place-reminder",
@@ -88,15 +93,18 @@ export const outgoingApi = {
   },
   templates: (offset: number, signal?: AbortSignal) =>
     list({ template: true, dated: "any", limit: LIST_PAGE_SIZE, offset }, signal),
-  everything: (kind: OutgoingKind, archived: boolean, offset: number, signal?: AbortSignal) =>
-    list(
+  everything: ({ kind, status, q }: OutgoingFilters, offset: number, signal?: AbortSignal) => {
+    const archived = status === "archived";
+    return list(
       {
         ...{ dated: "any", archived, ...kindQuery(kind), limit: LIST_PAGE_SIZE, offset },
         // An archived template is restored from the same place as the rest.
         ...(archived && { template: "any" }),
+        ...(q && { q }),
       },
       signal,
-    ),
+    );
+  },
   placeReminder: (language: Language, signal?: AbortSignal) =>
     api.get<CampaignEmailPreview>("/api/campaigns/email-starts/place_reminder/preview", {
       signal,

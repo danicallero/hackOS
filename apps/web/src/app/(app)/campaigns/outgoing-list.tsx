@@ -1,15 +1,15 @@
 "use client";
 
-import type { CampaignOutgoing } from "@hackos/shared/campaigns";
+import { CAMPAIGN_STATUSES, type CampaignOutgoing } from "@hackos/shared/campaigns";
+import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useState } from "react";
-import { EmptyState } from "@/components/common/empty-state";
-import { RowList } from "@/components/common/page-section";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { RangePager } from "@/components/common/range-pager";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
-import { SectionRecords } from "@/components/common/section-records";
-import { SegmentedControl } from "@/components/common/segmented-control";
+import { useListSearch } from "@/hooks/use-list-search";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
@@ -17,114 +17,194 @@ import {
   canPlan,
   everythingKey,
   LIST_PAGE_SIZE,
-  type OutgoingKind,
+  type OutgoingFilters,
   outgoingApi,
 } from "@/lib/campaign-outgoing";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { dayToUtc } from "@/lib/typed-date";
 import { CancelDeliveryModal } from "./[id]/cancel-delivery-modal";
-import { DesignList } from "./design-list";
-import { OutgoingRow } from "./outgoing-row";
+import { channelIcon, channelName, kindFilter } from "./channel";
+import { OutgoingRow, outgoingGroup, outgoingHref } from "./outgoing-row";
+import { DeliveryRowState } from "./state-badge";
 import { useCampaignStatusOf } from "./use-campaign-status";
 
-type Shown = OutgoingKind | "designs" | "archived";
+const DEFAULTS: Omit<OutgoingFilters, "q"> = { kind: "all", status: "active" };
 
-/** #1420: all of it, the latest change first. */
-export function OutgoingList({ canWrite }: { canWrite: boolean }) {
+function ChannelCell({ item }: { item: CampaignOutgoing }) {
   const { t } = useLocale();
-  const [shown, setShown] = usePersistedState<Shown>("campaigns-list:shown", "all");
+  const Icon = channelIcon(item);
   return (
-    <div className="space-y-4">
-      <SegmentedControl<Shown>
-        label={t("campaignOutgoingKind")}
-        value={shown}
-        onValueChange={setShown}
-        items={[
-          { value: "all", label: t("viewAll") },
-          { value: "email", label: t("campaignEmails") },
-          { value: "social", label: t("campaignPosts") },
-          { value: "designs", label: t("campaignPieces") },
-          { value: "archived", label: t("campaignsArchived") },
-        ]}
-      />
-      {shown === "designs" ? (
-        <DesignList />
-      ) : (
-        <Deliveries key={shown} shown={shown} canWrite={canWrite} />
-      )}
-    </div>
+    <span className="flex items-center gap-2">
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <span className="truncate">{channelName(item, t)}</span>
+    </span>
   );
 }
 
-function Deliveries({ shown, canWrite }: { shown: Exclude<Shown, "designs">; canWrite: boolean }) {
+/** #1420: all of it, the latest change first. */
+export function OutgoingList({ canWrite }: { canWrite: boolean }) {
   const { t, language } = useLocale();
-  const archived = shown === "archived";
-  const kind = archived ? "all" : shown;
-  const [offset, setOffset] = useState(0);
+  const search = useListSearch();
+  const [chosen, setChosen] = usePersistedState("campaigns-list:filters", DEFAULTS);
+  const filters: OutgoingFilters = { ...chosen, q: search.query };
+  const shown = JSON.stringify(filters);
+  const [at, setAt] = useState({ of: shown, offset: 0 });
+  // Another search or filter starts from its first page.
+  const offset = at.of === shown ? at.offset : 0;
   const [canceling, setCanceling] = useState<CampaignOutgoing | null>(null);
-  const page = usePagedResource(everythingKey(kind, archived, offset), (signal) =>
-    outgoingApi.everything(kind, archived, offset, signal),
+  const page = usePagedResource(everythingKey(filters, offset), (signal) =>
+    outgoingApi.everything(filters, offset, signal),
   );
   const { pendingId, toggle } = useCampaignStatusOf(() => void page.reload());
+  const archived = chosen.status === "archived";
+  const total = page.data?.total ?? 0;
+
   const when = ({ outAt, plannedOn }: CampaignOutgoing) => {
     if (outAt) return formatEventDate(outAt, language, "dateTime");
-    return plannedOn && formatEventDate(dayToUtc(plannedOn), language, "dateLong", "UTC");
+    return plannedOn && formatEventDate(dayToUtc(plannedOn), language, "date", "UTC");
   };
-  const restore = ({ campaign }: CampaignOutgoing): RowAction => ({
-    id: "restore",
-    label: t("restore"),
-    icon: <ArrowUUpLeftIcon aria-hidden="true" />,
-    loading: pendingId === campaign.id,
-    disabled: pendingId !== null,
-    onSelect: () => void toggle(campaign.id, "restore"),
-  });
-  const cancel = (item: CampaignOutgoing): RowAction => ({
-    id: "cancel",
-    label: t(DELIVERY_COPY[item.kind].cancel),
-    icon: <ProhibitIcon aria-hidden="true" />,
-    destructive: true,
-    onSelect: () => setCanceling(item),
-  });
+  const actionsOf = (item: CampaignOutgoing): RowAction[] => {
+    if (!canWrite) return [];
+    if (archived)
+      return [
+        {
+          id: "restore",
+          label: t("restore"),
+          icon: <ArrowUUpLeftIcon aria-hidden="true" />,
+          loading: pendingId === item.campaign.id,
+          disabled: pendingId !== null,
+          onSelect: () => void toggle(item.campaign.id, "restore"),
+        },
+      ];
+    if (!canPlan(item)) return [];
+    return [
+      {
+        id: "cancel",
+        label: t(DELIVERY_COPY[item.kind].cancel),
+        icon: <ProhibitIcon aria-hidden="true" />,
+        destructive: true,
+        onSelect: () => setCanceling(item),
+      },
+    ];
+  };
+  const columns: Column<CampaignOutgoing>[] = [
+    {
+      id: "name",
+      header: t("name"),
+      cell: (item) => {
+        const group = outgoingGroup(item);
+        return (
+          <div className="min-w-0">
+            <p className="truncate type-row-title">{item.name}</p>
+            {group && <p {...ROW_META}>{group}</p>}
+          </div>
+        );
+      },
+    },
+    {
+      id: "channel",
+      header: t("campaignDeliveryKind"),
+      width: "w-48",
+      cell: (item) => <ChannelCell item={item} />,
+    },
+    {
+      id: "when",
+      header: t("campaignFileDate"),
+      width: "w-48",
+      className: "tabular-nums",
+      cell: when,
+    },
+    {
+      id: "status",
+      header: t("statusColumn"),
+      width: "w-40",
+      cell: (item) => <DeliveryRowState delivery={item} />,
+    },
+  ];
+
   return (
-    <>
-      <SectionRecords
-        query={{ data: page.data?.items ?? null, error: page.error, refetch: page.reload }}
-        failure={t("couldNotLoadCampaignDeliveries")}
-        empty={
-          <EmptyState
-            art="megaphone"
-            title={t(archived ? "noCampaignArchived" : "noCampaignDeliveries")}
-          />
+    <div className="space-y-4">
+      <ListToolbar
+        search={{
+          label: t("searchCampaignOutgoing"),
+          value: search.value,
+          onValueChange: search.setValue,
+        }}
+        filters={[
+          kindFilter(t, chosen.kind, (kind) => setChosen((current) => ({ ...current, kind }))),
+          {
+            id: "status",
+            label: t("statusColumn"),
+            icon: ArchiveIcon,
+            type: "single",
+            value: chosen.status,
+            resetValue: DEFAULTS.status,
+            options: CAMPAIGN_STATUSES.map((status) => ({
+              value: status,
+              label: t(status === "archived" ? "campaignFileArchived" : "campaignFileActive"),
+            })),
+            onChange: (status) =>
+              setChosen((current) => ({
+                ...current,
+                status: status as OutgoingFilters["status"],
+              })),
+          },
+        ]}
+      />
+      <DataTable
+        label={t("campaigns")}
+        tableClassName="min-w-[40rem]"
+        columns={columns}
+        data={page.data?.items ?? []}
+        getRowId={(item) => String(item.id)}
+        getRowHref={outgoingHref}
+        rowName={(item) => item.name}
+        rowActions={canWrite ? actionsOf : undefined}
+        loading={page.initialLoading}
+        error={
+          page.error !== null && page.data === null
+            ? {
+                title: t("couldNotLoadCampaignDeliveries"),
+                cause: page.error,
+                onRetry: page.reload,
+              }
+            : undefined
         }
-      >
-        {(items) => (
-          <RowList>
-            {items.map((item) => (
-              <OutgoingRow
-                key={item.id}
-                item={item}
-                time={when(item)}
-                control={
-                  canWrite &&
-                  (archived || canPlan(item)) && (
-                    <RowActions
-                      menuOnly
-                      menuLabel={t("rowActionsAria", { name: item.name })}
-                      actions={[archived ? restore(item) : cancel(item)]}
-                    />
-                  )
-                }
-              />
-            ))}
-          </RowList>
-        )}
-      </SectionRecords>
+        renderMobileRow={(item) => {
+          const actions = actionsOf(item);
+          return (
+            <OutgoingRow
+              item={item}
+              time={when(item)}
+              control={
+                actions.length > 0 && (
+                  <RowActions
+                    menuOnly
+                    menuLabel={t("rowActionsAria", { name: item.name })}
+                    actions={actions}
+                  />
+                )
+              }
+            />
+          );
+        }}
+        pageSize={LIST_PAGE_SIZE}
+        empty={{ title: t("noCampaignDeliveries"), art: "megaphone" }}
+        filteredEmpty={{
+          active: shown !== JSON.stringify({ ...DEFAULTS, q: "" }),
+          title: archived && !search.query ? t("noCampaignArchived") : undefined,
+          onClear: () => {
+            search.setValue("");
+            setChosen(DEFAULTS);
+          },
+        }}
+      />
       <RangePager
         offset={offset}
         pageSize={LIST_PAGE_SIZE}
-        total={page.data?.total ?? 0}
-        onOffsetChange={setOffset}
+        total={total}
+        onOffsetChange={(next) => setAt({ of: shown, offset: next })}
       />
       <CancelDeliveryModal
         delivery={canceling}
@@ -132,6 +212,6 @@ function Deliveries({ shown, canWrite }: { shown: Exclude<Shown, "designs">; can
         onCanceled={() => void page.reload()}
         onRefused={() => void page.reload()}
       />
-    </>
+    </div>
   );
 }
