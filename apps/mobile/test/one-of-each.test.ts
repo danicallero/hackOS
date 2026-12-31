@@ -245,7 +245,7 @@ it("every face in a list is one size (H55)", () => {
     // The account in the tab bar and behind Others.
     "components/opaque-router-tabs.tsx": 2,
     "components/onboarding-share-step.tsx": 1,
-    "components/person-hero-page.tsx": 1,
+    "components/person-hero-avatar.tsx": 1,
     "components/profile-photo-menu.tsx": 1,
     // `ProfileRow`, smaller in its compact form.
     "components/profile-rows.tsx": 1,
