@@ -254,7 +254,7 @@ export function campaignTextLength(network: CampaignNetwork, text: string): numb
     .reduce((length, word) => length + weighWord(word), 0);
 }
 
-const MENTION: Record<CampaignMention["kind"], (id: string) => string> = {
+const MENTION: Partial<Record<CampaignMention["kind"], (id: string) => string>> = {
   all: (id) => `@${id}`,
   role: (id) => `<@&${id}>`,
   person: (id) => `<@${id}>`,
@@ -281,7 +281,7 @@ export function campaignSentText({
   text: string;
   mentions?: readonly Pick<CampaignMention, "kind" | "id">[];
 }): string {
-  const named = mentions.map(({ kind, id }) => MENTION[kind](id)).join(" ");
+  const named = mentions.flatMap(({ kind, id }) => MENTION[kind]?.(id) ?? []).join(" ");
   const notifiesAll = mentions.some(({ kind }) => kind === "all");
   const written = notifiesAll ? withoutEffect(text) : text;
   return [written, named].filter(Boolean).join("\n\n");

@@ -10,6 +10,7 @@ import { findAudiencePeople } from "./audience-people.js";
 import { copyCampaign } from "./copies.js";
 import { actorOf, canRead, canSeeSend, canWrite } from "./route-access.js";
 import {
+  accountsQuery,
   audiencePeopleQuery,
   campaignParams,
   campaignsQuery,
@@ -25,6 +26,7 @@ import {
   setCampaignStatus,
   updateCampaign,
 } from "./service.js";
+import { searchAccounts } from "./social/accounts.js";
 import { listCampaignChannels } from "./social/channels.js";
 import { addStarter, listStarters } from "./starters.js";
 
@@ -122,6 +124,24 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => listCampaignChannels(actorOf(req)),
+  );
+
+  r.get(
+    "/api/campaigns/accounts",
+    {
+      ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_WRITE }),
+      preHandler: [
+        requireCapability(CAPABILITIES.CAMPAIGNS_WRITE),
+        rateLimitGuard("campaign-accounts", { windowSeconds: 60, max: 60 }, keyByUser),
+      ],
+      schema: {
+        querystring: accountsQuery,
+        summary: "Find an account to name in a post",
+        description:
+          "Companies (`company`) and people (`member`) that a LinkedIn post of `channelId` can link to, for its `mentions`. With the address of a profile or a page in `q`, LinkedIn is asked whose it is: nobody when it does not say. With a name, up to 8 that the posts of the edition already mention, because the provider cannot search by name. Always empty in the other networks: Instagram and X only need the handle in the text, and Discord has `GET /api/campaigns/discord/people`. 400 `campaign_channel_unknown`, 400 `campaign_account_lookup_refused` for a person when the connected account administers no page, and 503 when the provider fails. 60 a minute per person (#1420).",
+      },
+    },
+    async (req) => searchAccounts(actorOf(req), req.query),
   );
 
   r.get(

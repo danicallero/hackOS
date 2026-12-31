@@ -66,7 +66,8 @@ export interface PostChanges {
     language: Language;
     text: string;
     thread?: { title: string; tagIds: string[] };
-    mentions?: Pick<CampaignMention, "kind" | "id">[];
+    /** With its name only on LinkedIn, where the text has it. */
+    mentions?: (Pick<CampaignMention, "kind" | "id"> & { name?: string })[];
   };
 }
 

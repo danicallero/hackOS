@@ -12,6 +12,14 @@ export interface SocialProvider {
   publish(input: PublishInput): Promise<PublishedPost>;
   findPost(query: FindPostQuery): Promise<FindPostResult>;
   /**
+   * Whose profile that address is, to name it in a post. `unknown` when the network does not say, and
+   * `refused` when it does not let this channel look people up.
+   */
+  findAccount?(query: {
+    channelId: string;
+    url: string;
+  }): Promise<CampaignMention | "unknown" | "refused">;
+  /**
    * Only where the network lets us change what is out. It ends the same when it is asked twice, so
    * after an `outcome_unknown` it can be asked again. `gone` when somebody deleted the post.
    */
@@ -61,8 +69,11 @@ export interface PublishInput {
   text: string;
   /** Only in a forum. */
   thread?: { title: string; tagIds: string[] };
-  /** Only in Discord. `text` already names them; anyone else it names is not notified. */
-  mentions?: Pick<CampaignMention, "kind" | "id">[];
+  /**
+   * In Discord, who is notified: `text` already names them, and anyone else it names is not. On
+   * LinkedIn, the accounts that `text` names as `@` and their name.
+   */
+  mentions?: CampaignMention[];
   /** `bytes` only for a provider whose files travel with the post, read before calling it. */
   media: (SocialMedia & { altText?: string; bytes?: Buffer })[];
   /**
