@@ -25,22 +25,10 @@ export const SPONSOR_LOGISTICS_VIEWS: readonly SponsorLogisticsView[] = [
     staff: [CAPABILITIES.SPONSORS_MANAGE],
   },
   {
-    tab: "merch",
-    title: "sponsorMerch",
-    icon: PackageIcon,
-    staff: [CAPABILITIES.SPONSORS_MANAGE],
-  },
-  {
     tab: "challenges",
     title: "challenges",
     icon: TrophyIcon,
     staff: [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.CHALLENGES_MANAGE],
-  },
-  {
-    tab: "rsvp",
-    title: "rsvpOverviewTitle",
-    icon: UserCheckIcon,
-    staff: [CAPABILITIES.LOGISTICS_STATS],
   },
   {
     tab: "schedule",
@@ -48,12 +36,28 @@ export const SPONSOR_LOGISTICS_VIEWS: readonly SponsorLogisticsView[] = [
     icon: CalendarDotsIcon,
     staff: [CAPABILITIES.SCHEDULE_MANAGE, CAPABILITIES.SPONSORS_MANAGE],
   },
+  {
+    tab: "merch",
+    title: "sponsorMerch",
+    icon: PackageIcon,
+    staff: [CAPABILITIES.SPONSORS_MANAGE],
+  },
+  {
+    tab: "rsvp",
+    title: "rsvpOverviewTitle",
+    icon: UserCheckIcon,
+    staff: [CAPABILITIES.LOGISTICS_STATS],
+  },
 ];
 
 export function sponsorLogisticsHref(tab: SponsorLogisticsTab, companyId?: string | number) {
   const company = Number(companyId) > 0 ? `&company=${Number(companyId)}` : "";
   return `/sponsor-logistics?tab=${tab}${company}`;
 }
+
+/** Opens the company with its description being edited (H44, H73). */
+export const companyDescriptionHref = (companyId: number) =>
+  `${sponsorLogisticsHref("company", companyId)}&edit=description`;
 
 /** Decided per view, so a member who is also staff for one thing keeps their company's side of the rest (H55). */
 export function sponsorLogisticsViews(ctx: {

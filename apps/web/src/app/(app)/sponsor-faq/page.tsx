@@ -42,6 +42,7 @@ import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import { useCan, useMe } from "@/lib/session";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 
@@ -83,7 +84,7 @@ export default function SponsorFaqPage() {
 
   // Sponsors read the FAQ on their company's overview; old links land there.
   useEffect(() => {
-    if (!canManage && isSponsorRep) router.replace("/enterprises");
+    if (!canManage && isSponsorRep) router.replace(sponsorLogisticsHref("company"));
   }, [canManage, isSponsorRep, router]);
 
   if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />;

@@ -86,17 +86,19 @@ Decisions a cleanup could undo by mistake:
 
 ## Company page (H73)
 
-`/enterprises/:id` is one page without tabs for staff and representatives.
+One page for staff (`/enterprises/:id`) and representatives, who read it as the first view of the
+[Company portal](../features/sponsors.md#the-company-portal), beside their challenges, talks, merchandising and
+attendance. `/enterprises/:id` sends them there.
 
 | Part | Content |
 | --- | --- |
 | Header and details | Logo and description open a dialog; the other fields are edited in place. Only `sponsors:manage` changes the name, kind, priority, representative limit and publication |
 | Pending | What the company still has to prepare, nearest deadline first (`lib/company-pending.ts`) |
-| Talks, FAQ, suggestions | The company's talks and what the organization wrote for sponsors |
+| Talks, FAQ, suggestions | The company's talks, when it has any, and what the organization wrote for sponsors |
 | Members | The company's people, and anyone linked from outside it (H46). Staff add and remove members; representatives remove only outside people. The web cannot link somebody from outside |
 | Tags | Staff only |
 
-- **Pending** holds each challenge with its next step, the talk, the merchandising and, for representatives
+- **Pending** comes first, on a phone too. It holds the company's description, each challenge with its next step, the talk, the merchandising and, for representatives
   who may offer help (H61), their helper profile while their onboarding still asks for it. A company cannot publish, so its
   finished challenge reads as ready instead (H45). A talk asks for an hour only while there is one to give.
 - A deadline is a calendar day (`sponsor_page_instructions.due_on`, `dueDate` in `/api/sponsor-pages/:page`),
@@ -104,8 +106,9 @@ Decisions a cleanup could undo by mistake:
   with the nearest one.
 - Representatives read `GET /api/challenges/mine` and managers `GET /api/challenges`. The API limits a
   representative to their companies; the page then narrows to the one on screen.
+- `?edit=description` opens the description. The last page of the onboarding lists what is pending.
 - Old links: `?tab=members` and `?tab=judges` scroll to Members, `?tab=stand` to Tags, and `?tab=invitations`
-  opens the invitations for staff.
+  opens the invitations for staff. In the portal the same names go in `?section=`.
 
 **In the challenge editor**, a representative cannot change the general data of a visible challenge, but can
 still write notes to the organization, the judging form and the timing (H44, H71). Winners shows for them once

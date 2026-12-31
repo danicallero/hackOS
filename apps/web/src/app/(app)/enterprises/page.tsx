@@ -32,6 +32,7 @@ import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { allowedViews, COMPANY_VIEWS, resolveView } from "@/lib/object-views";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useCan, useMe, useSessionContext } from "@/lib/session";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { showErrorToast, toast } from "@/lib/toast";
 import { StandsView } from "../company-tags/stands-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
@@ -44,7 +45,6 @@ import {
   enterpriseRowActions,
 } from "./enterprise-columns";
 import { GroupedEnterprises } from "./grouped-enterprises";
-import { MyEnterprises } from "./my-enterprises";
 
 const ALL = "all";
 const NONE = "none";
@@ -56,7 +56,12 @@ export default function EnterprisesPage() {
   const { canAny } = useSessionContext();
   const requested = useSearchParams().get("view");
   const linkedCompany = useLinkedCompany();
-  if (!canManage && me?.isSponsorRep) return <MyEnterprises />;
+  const router = useRouter();
+  const represents = !canManage && Boolean(me?.isSponsorRep);
+  useEffect(() => {
+    if (represents) router.replace(sponsorLogisticsHref("company"));
+  }, [represents, router]);
+  if (represents) return null;
   const view = resolveView(allowedViews(COMPANY_VIEWS, canAny), requested);
   const nav = view && (
     <ObjectViewsNav views={COMPANY_VIEWS} current={view.id} label={t("companyViews")} />

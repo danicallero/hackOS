@@ -142,7 +142,9 @@ describe("claim-account page with an existing account", () => {
     expect(state.post).toHaveBeenCalledWith("/api/invites/link-account", { token: "invite-token" });
     expect(state.refresh).toHaveBeenCalled();
     expect(state.toast).toHaveBeenCalledWith("inviteLinkedEnterprise");
-    expect(state.replace).toHaveBeenCalledExactlyOnceWith("/enterprises/14");
+    expect(state.replace).toHaveBeenCalledExactlyOnceWith(
+      "/sponsor-logistics?tab=company&company=14",
+    );
     expect(state.push).not.toHaveBeenCalled();
   });
 

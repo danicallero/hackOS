@@ -38,7 +38,7 @@ vi.mock("@/lib/i18n", async (original) => ({
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ me: mocks.me, can: () => false }),
 }));
-vi.mock("@/components/sponsors/company-data", () => ({
+vi.mock("@/components/company/company-data", () => ({
   useCompanyPending: () => ({ items: mocks.companyItems }),
 }));
 vi.mock("@/hooks/use-now", () => ({ useNow: () => Date.parse("2027-02-20T12:00:00Z") }));

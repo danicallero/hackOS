@@ -218,7 +218,7 @@ describe("company portal and object homes (owner decision 2, H55)", () => {
     expect(visibleHrefs(ctx)).toContain("/sponsor-logistics");
     expect(visibleHrefs(ctx)).not.toContain("/enterprises");
     expect(visibleHrefs(ctx)).not.toContain("/challenges");
-    expect(views(ctx)).toEqual(["company", "merch", "challenges", "rsvp", "schedule"]);
+    expect(views(ctx)).toEqual(["company", "challenges", "schedule", "merch", "rsvp"]);
   });
 
   it("shows staff the portal views their capabilities allow", () => {
@@ -227,7 +227,7 @@ describe("company portal and object homes (owner decision 2, H55)", () => {
     expect(visibleHrefs(manager)).not.toContain("/enterprises");
     expect(visibleHrefs(manager)).not.toContain("/challenges");
     expect(visibleHrefs(manager)).toContain("/schedule");
-    expect(views(manager)).toEqual(["company", "merch", "challenges", "schedule"]);
+    expect(views(manager)).toEqual(["company", "challenges", "schedule", "merch"]);
     const queueAdmin = contextFor([CAPABILITIES.QUEUE_ADMIN]);
     expect(visibleHrefs(queueAdmin)).toContain("/sponsor-logistics");
     expect(views(queueAdmin)).toEqual(["challenges"]);

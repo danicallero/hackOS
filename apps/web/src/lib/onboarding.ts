@@ -7,6 +7,7 @@ import type {
 import { api } from "./api";
 import { withReturnPath } from "./return-path";
 import { writeServerState } from "./server-state";
+import { sponsorLogisticsHref } from "./sponsor-logistics";
 import type { Me } from "./types";
 
 /** The journey asks about both profiles at once while neither is answered. */
@@ -276,7 +277,7 @@ export function companyHome(
   if (!me?.isSponsorRep) return null;
   if (me.soleSponsorEnterpriseId !== null) {
     const name = companies.find((company) => company.id === me.soleSponsorEnterpriseId)?.name;
-    return { href: `/enterprises/${me.soleSponsorEnterpriseId}`, name };
+    return { href: sponsorLogisticsHref("company"), name };
   }
-  return { href: "/enterprises" };
+  return { href: sponsorLogisticsHref("company") };
 }

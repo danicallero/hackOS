@@ -22,6 +22,9 @@ capabilities give them:
 | `rsvp` | `logistics:stats` ([RSVPs](./catering-rsvp.md#company-members)) |
 | `schedule` (Talks) | `schedule:manage` or `sponsors:manage` |
 
+Every way in for a representative ends here, in `?tab=company`: the end of the onboarding, an invitation
+link, a scanned company and the old `/enterprises` addresses. `/enterprises/:id` is the staff's page.
+
 A representative can read their own company's page before it is revealed, because
 onboarding ends there (H59). It still lists only the revealed challenges. Any other hidden
 company answers 404.

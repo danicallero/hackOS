@@ -105,10 +105,10 @@ async function redirectOf(search: string) {
 
 const ALL = [
   "myEnterprise",
-  "sponsorMerch",
   "challenges",
-  "rsvpOverviewTitle",
   "sponsorScheduleTab",
+  "sponsorMerch",
+  "rsvpOverviewTitle",
 ];
 
 beforeEach(() => {
@@ -142,7 +142,7 @@ describe("whose data Logistics shows (H8, H55)", () => {
     session.rep = false;
     session.held = ["sponsors:manage"];
     expect(await open("tab=company")).toMatchObject({
-      views: ["companies", "sponsorMerch", "challenges", "sponsorScheduleTab"],
+      views: ["companies", "challenges", "sponsorScheduleTab", "sponsorMerch"],
       content: "company directory",
       tabBarBeforeContent: true,
     });
