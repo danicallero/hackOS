@@ -129,8 +129,10 @@ export function coherenceProblems(page: Page): Promise<string[]> {
         .map((element) => Math.round(element.getBoundingClientRect().top - end))
         .filter((gap) => gap >= 0);
       const gap = Math.min(...gaps);
-      // A heading and a table header start 16 px below too, plus the room above their text.
-      if (gaps.length > 0 && (gap < 16 || gap > 24))
+      // A heading and a table header start 16 px below too, plus the room above their text. On touch
+      // their row is 44 px instead of 36, so there is 4 more.
+      const most = matchMedia("(pointer: coarse)").matches ? 28 : 24;
+      if (gaps.length > 0 && (gap < 16 || gap > most))
         problems.push(`the content starts ${gap} px below the views`);
     }
     return problems;

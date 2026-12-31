@@ -98,7 +98,8 @@ test("can select a city and complete the location while Photon is unavailable", 
     page.getByRole("textbox", { name: "City (Required)", exact: true }),
   ).not.toHaveAttribute("aria-invalid", "true");
   const readsAfterSave = responseReads;
-  await expect.poll(() => responseReads).toBeGreaterThan(readsAfterSave);
+  // The stream waits longer before each new attempt.
+  await expect.poll(() => responseReads, { timeout: 20_000 }).toBeGreaterThan(readsAfterSave);
   await expect(page.getByRole("textbox", { name: "City (Required)", exact: true })).toHaveValue(
     "A Coruña",
   );

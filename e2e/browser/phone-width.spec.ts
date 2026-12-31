@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { auditFixture } from "./audit-fixture";
 import { expect, test } from "./fixtures";
 
@@ -40,6 +41,21 @@ const STAFF = [
   "/users",
 ];
 
+/**
+ * WebKit with a window, as the nightly runs it, lays an emulated phone out at the size before the last
+ * one, so the size is set until the page has that width.
+ */
+async function resizePhone(page: Page, width: number) {
+  let height = 760;
+  await expect(async () => {
+    await page.setViewportSize({ width, height });
+    height = height === 760 ? 761 : 760;
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.clientWidth), { timeout: 500 })
+      .toBe(width);
+  }).toPass({ timeout: 10_000 });
+}
+
 for (const [group, paths, signedIn] of [
   ["public", PUBLIC, false],
   ["staff", STAFF, true],
@@ -51,7 +67,7 @@ for (const [group, paths, signedIn] of [
       await expect(page.locator("html")).toHaveAttribute("data-locale-ready", "true");
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       for (const width of WIDTHS) {
-        await page.setViewportSize({ width, height: 760 });
+        await resizePhone(page, width);
         await expect
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), {
             message: `sideways scroll at ${width} px`,
@@ -80,7 +96,8 @@ test("a search inside a menu does not zoom either", async ({ page }) => {
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--page-zoom-inverse", "1.34"),
   );
-  await expect(search).toHaveCSS("font-size", "21.44px");
+  const size = () => search.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+  await expect.poll(size).toBeCloseTo(21.44, 2);
 });
 
 test("a button that keeps only its icon is a circle with the icon in the centre", async ({

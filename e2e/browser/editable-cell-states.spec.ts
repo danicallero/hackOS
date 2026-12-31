@@ -257,6 +257,16 @@ async function rowPixels(page: Page, row: Locator, at: "wash" | "hairline") {
   }, image);
 }
 
+/** The hint of a button covers the row, and closes with a move after the one that leaves the button. */
+async function leaveRow(page: Page) {
+  let x = 2;
+  await expect(async () => {
+    await page.mouse.move(x, 2);
+    x = x === 2 ? 3 : 2;
+    await expect(page.locator("[data-slot=tooltip-content]")).toHaveCount(0, { timeout: 300 });
+  }).toPass({ timeout: 5_000 });
+}
+
 /** The wash fills the box its hairline spans, whatever the pointer is over in the row. */
 async function expectWholeWash(page: Page, row: Locator) {
   await page.mouse.move(2, 2);
@@ -267,7 +277,7 @@ async function expectWholeWash(page: Page, row: Locator) {
   const targets = [row.locator("td").first(), ...(await controls.all()), row.locator("td").last()];
   for (const target of targets) {
     await target.scrollIntoViewIfNeeded();
-    await page.mouse.move(2, 2);
+    await leaveRow(page);
     const before = await rowPixels(page, row, "wash");
     await target.hover({ force: true });
     await expect
@@ -291,7 +301,7 @@ async function expectOneTone(page: Page, row: Locator) {
       (node, value) => node.scrollTo({ left: value, behavior: "instant" }),
       left,
     );
-    await page.mouse.move(2, 2);
+    await leaveRow(page);
     const before = await rowPixels(page, row, "wash");
     const [box, frame] = [await row.boundingBox(), await table.boundingBox()];
     if (!box || !frame) throw new Error("not rendered");

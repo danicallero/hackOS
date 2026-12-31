@@ -360,7 +360,7 @@ function LaneRows({
   const { t } = useLocale();
   if (entries.length === 0) {
     // As tall as one row of the list.
-    return <EmptyLine className="py-4">{t("judgingNoTeams")}</EmptyLine>;
+    return <EmptyLine className="py-4 pointer-coarse:py-5.5">{t("judgingNoTeams")}</EmptyLine>;
   }
   return (
     <ul className="divide-y divide-border">

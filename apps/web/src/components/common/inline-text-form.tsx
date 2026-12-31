@@ -22,7 +22,8 @@ export const inlineEditorTriggerId = (editorId: string) => `${editorId}-trigger`
  * 5px plus the border equals the value's 6px, so opening the editor does not move the text.
  * The line height is important because the touch font rule in globals.css is unlayered.
  */
-export const VALUE_FIELD = "min-h-8 p-[5px] leading-5! shadow-none focus-visible:ring-1";
+export const VALUE_FIELD =
+  "min-h-8 p-[5px] leading-5! shadow-none focus-visible:ring-1 pointer-coarse:min-h-control pointer-coarse:py-[11px]";
 
 /** What a field of its own needs to stand in for the input. */
 export interface InlineField {
@@ -231,7 +232,12 @@ export function InlineTextForm({
         {counted && <CharacterCount id={countId} value={draft} max={maxLength} />}
         {error && <FieldError id={errorId}>{error}</FieldError>}
       </div>
-      <div className={cn("flex h-8 shrink-0 items-center gap-1", actionsClassName)}>
+      <div
+        className={cn(
+          "flex h-8 shrink-0 items-center gap-1 pointer-coarse:h-control",
+          actionsClassName,
+        )}
+      >
         <IconButton
           type="submit"
           size="icon-xs"

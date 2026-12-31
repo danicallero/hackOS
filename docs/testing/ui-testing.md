@@ -40,6 +40,10 @@ pnpm test:ui:browser button-states.spec.ts --project=chromium
 - **To measure positions**, wait for the content and for `document.fonts.ready`, and ask for reduced
   motion. Try a narrow Chromium too: on Linux the text and the scroll bars take another width.
 - In the nightly WebKit the transition between two account cards never ends: use `skipCardHandover`.
+- The nightly WebKit lays an emulated phone out one size late after `setViewportSize`: wait until
+  `document.documentElement.clientWidth` is the new width.
+- `mobile-chromium` is a touch screen also at 1440 px: controls and rows are 44 px high, and what follows
+  the pointer, like the panel of `ListPreview`, is not there.
 
 `project-gallery.spec.ts` needs its own API, because the server of Next.js is who asks:
 

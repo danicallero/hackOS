@@ -140,6 +140,7 @@ for (const width of [390, 1280]) {
       ["multi-select", "combobox-content"],
     ] as const) {
       await page.goto(`/design-system?view=${view}`);
+      await expect(page.locator("html")).toHaveAttribute("data-locale-ready", "true");
       // By attribute: an open select hides the page from roles.
       const field = page.locator("main [role=combobox]").first();
       // By keyboard: the pointer would draw the border of a hovered field.
