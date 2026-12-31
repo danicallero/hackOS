@@ -152,6 +152,7 @@ export interface Words {
   face: keyof typeof FACES;
   color: Color | null;
   glyphs: Readonly<Record<string, string>>;
+  isCentered?: boolean;
 }
 
 export interface WordsStyle {
@@ -215,25 +216,32 @@ export const moved = <T extends { box: Box }>(block: T, place: Partial<Box>): T 
   box: { ...block.box, ...place },
 });
 
+export const centered = (block: Words, { left, width }: Box): Words => ({
+  ...moved(block, { left: left + (width - block.box.width) / 2 }),
+  isCentered: true,
+});
+
 /** The place of each line, which can be much shorter than the longest. */
-export const rowsOf = ({ box, rows, size, face, text }: Words): Box[] => {
+export const rowsOf = ({ box, rows, size, face, text, isCentered }: Words): Box[] => {
   const { line, capitals } = FACES[face];
   const above = hasTallCapital(text) ? ACCENT * size : 0;
   return rows.map(({ width }, index) => {
     const top = box.top + above + index * size * line - (index === 0 ? above : 0);
     const isLast = index === rows.length - 1;
     const bottom = isLast ? bottomOf(box) : top + size * (capitals + BELOW);
-    return { left: box.left, top, width, height: bottom - top };
+    const left = isCentered ? box.left + (box.width - width) / 2 : box.left;
+    return { left, top, width, height: bottom - top };
   });
 };
 
-function wordsHtml({ id, text, box, size, rows, face, color, glyphs }: Words): string {
+function wordsHtml({ id, text, box, size, rows, face, color, glyphs, isCentered }: Words): string {
   const { css, line, above, letterSpacing } = FACES[face];
   const rise = (above - (hasTallCapital(text) ? ACCENT : 0)) * size;
   const style = [
     `left:${px(box.left)};top:${px(box.top - rise)}`,
     `${css};font-size:${px(size)};line-height:${line};letter-spacing:${letterSpacing}em`,
     ...(color ? [`color:${COLORS[color]}`] : []),
+    ...(isCentered ? [`width:${px(box.width)};text-align:center`] : []),
   ].join(";");
   const written = rows.map((row) => escapeHtml(row.text)).join("<br />");
   const drawn = Object.entries(glyphs).reduce(
@@ -502,6 +510,8 @@ export interface Sheet {
   blocks: readonly Block[];
   /** What the logo is over, when it is not the color of the piece. */
   ground?: Color;
+  /** The logo in another color than the one that goes over the ground. */
+  logoColor?: "red";
   /** What moves in the scene, as CSS over the ids of its blocks. */
   motion?: string;
 }
@@ -534,10 +544,17 @@ const drawingHtml = ({ id, box, html }: Drawing) =>
   `<div id="${id}" class="drawing" style="${at(box)}">${html}</div>`;
 
 export function sheetDocument(input: TemplateInput, sheet: Sheet, css = ""): string {
-  const { color, ground = color, frame, blocks, motion = "" } = sheet;
+  const {
+    color,
+    ground = color,
+    logoColor = INKS[ground].logo,
+    frame,
+    blocks,
+    motion = "",
+  } = sheet;
   const { library } = input.brand;
   const ink = INKS[color];
-  const logo = picture(input, need(library.logos, `horizontal-${INKS[ground].logo}`, library), {
+  const logo = picture(input, need(library.logos, `horizontal-${logoColor}`, library), {
     ...{ id: "logo", box: frame.logo },
   });
   const stage = [...blocks, logo].map((block) =>

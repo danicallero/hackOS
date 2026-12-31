@@ -67,6 +67,12 @@ export function PreviewError({ error, onRetry }: { error: unknown; onRetry: () =
   );
 }
 
+interface Drawable {
+  /** Null while something does not fit: what is missing is drawn with an example. */
+  ready: CampaignPieceVariant | null;
+  isMissing: boolean;
+}
+
 /**
  * Blank texts are not sent, as when the piece is saved. `fromCompanies` are the images that
  * companies fill.
@@ -75,14 +81,19 @@ export function drawable(
   template: CampaignTemplateSpec,
   { fields, images, companies }: CampaignPieceVariant,
   fromCompanies: readonly string[],
-): CampaignPieceVariant | null {
+): Drawable {
   const written = Object.fromEntries(Object.entries(fields).filter(([, text]) => text.trim()));
   const problems = [
     ...campaignFieldProblems(template, written),
     ...campaignImageProblems(template, Object.keys(images)),
-  ].filter(({ name, reason }) => reason !== "missing" || !fromCompanies.includes(name));
-  if (problems.length > 0) return null;
-  return { fields: written, images, ...(companies && { companies }) };
+  ];
+  const fits = problems.every(({ reason }) => reason === "missing");
+  return {
+    ready: fits ? { fields: written, images, ...(companies && { companies }) } : null,
+    isMissing: problems.some(
+      ({ name, reason }) => reason === "missing" && !fromCompanies.includes(name),
+    ),
+  };
 }
 
 export function PiecePreview({
@@ -102,7 +113,8 @@ export function PiecePreview({
   const [format, setFormat] = useState<CampaignFormatId>(firstFormat);
   const { companies, loading, reload } = usePieceCompanies(template);
   const fromCompanies = imagesOfPieceCompanies(template, variant, companies);
-  const ready = loading ? null : drawable(template, variant, fromCompanies);
+  const { ready: fits, isMissing } = drawable(template, variant, fromCompanies);
+  const ready = loading ? null : fits;
   const preview = usePiecePreview(piece, { language, format, variant: ready });
   const { piece: shown, isCurrent, error } = preview;
   const updating = loading || preview.updating;
@@ -148,6 +160,7 @@ export function PiecePreview({
         <p role="status" className="type-meta empty:hidden">
           {shown && !ready && !loading && t("campaignPiecePreviewIncomplete")}
           {shown && updating && t("campaignPiecePreviewUpdating")}
+          {shown && ready && !updating && isMissing && t("campaignPiecePreviewExample")}
         </p>
       </div>
     </PageSection>

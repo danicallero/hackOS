@@ -7,6 +7,7 @@ import { pool } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { getRequestContext, runWithRequestContext } from "../../runtime/request-context.js";
 import { findAsset, type StoredAsset } from "./assets.js";
+import { showsHiddenCompany } from "./companies.js";
 import { unpublishedFactsOf } from "./renders.js";
 
 /** Outlook for Windows shows neither WebP nor video. */
@@ -71,9 +72,11 @@ async function publicImage({ deliveryId, assetId }: ImageOfEmail): Promise<Store
     event_key: string;
     campaign_id: number;
     approved_unpublished_result: boolean;
+    approved_hidden_company: boolean;
   }>(
     // Of any edition: a mail client cannot say which one it wants.
-    `SELECT d.event_key, d.campaign_id, d.approved_unpublished_result FROM campaign_deliveries d
+    `SELECT d.event_key, d.campaign_id, d.approved_unpublished_result, d.approved_hidden_company
+       FROM campaign_deliveries d
        JOIN campaign_delivery_items i ON i.delivery_id = d.id
       WHERE d.id = $1 AND i.asset_id = $2 AND d.kind = 'email' AND d.status = 'approved'`,
     [deliveryId, assetId],
@@ -82,9 +85,11 @@ async function publicImage({ deliveryId, assetId }: ImageOfEmail): Promise<Store
   if (!pinned) return null;
   return runWithRequestContext({ ...getRequestContext(), edition: pinned.event_key }, async () => {
     const { asset, storageKey } = await findAsset(pool, { id: pinned.campaign_id, assetId });
-    const isHidden = (await unpublishedFactsOf(pool, asset)).some(
-      (fact) => fact !== "winners" || !pinned.approved_unpublished_result,
-    );
+    const isHidden =
+      (await unpublishedFactsOf(pool, asset)).some(
+        (fact) => fact !== "winners" || !pinned.approved_unpublished_result,
+      ) ||
+      (!pinned.approved_hidden_company && (await showsHiddenCompany(pool, asset)));
     if (!worksInEmail(asset) || isHidden) return null;
     return { storageKey, asset: { ...asset, fileName: emailImageName(asset) } };
   });

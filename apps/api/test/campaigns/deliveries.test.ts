@@ -180,6 +180,7 @@ describe("approving a delivery (H53, #1420)", () => {
       approval: {
         ...{ by: { name: "Iria", surname: "Example" }, at: expect.any(String) },
         unpublishedResult: false,
+        hiddenCompany: false,
       },
     });
     expect(await detail(headers, path)).toEqual(res.json());

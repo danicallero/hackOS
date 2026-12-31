@@ -77,14 +77,16 @@ describe("campaign template declarations (#1420)", () => {
     expect(takesCampaignCompanies(sponsor, { images: {}, companies: [1] })).toBe(true);
 
     const companies = [
-      { enterpriseId: 3, kind: "sponsor" as const },
-      { enterpriseId: 1, kind: "sponsor" as const },
-      { enterpriseId: 2, kind: "collaborator" as const },
+      { enterpriseId: 3, kind: "sponsor" as const, isPublic: true },
+      { enterpriseId: 1, kind: "sponsor" as const, isPublic: true },
+      { enterpriseId: 2, kind: "collaborator" as const, isPublic: true },
+      { enterpriseId: 4, kind: "sponsor" as const, isPublic: false },
     ];
     const ids = (template: typeof sponsor | typeof sponsors, chosen?: number[]) =>
       chosenCampaignCompanies(template, chosen, companies).map(({ enterpriseId }) => enterpriseId);
     expect(ids(sponsors)).toEqual([3, 1]);
     expect(ids(sponsors, [1, 2, 9])).toEqual([1]);
+    expect(ids(sponsors, [1, 4])).toEqual([1, 4]);
     expect(ids(sponsor, [2])).toEqual([2]);
     expect(ids(sponsors, [])).toEqual([]);
   });

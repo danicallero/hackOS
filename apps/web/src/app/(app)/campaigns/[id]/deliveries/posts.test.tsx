@@ -67,6 +67,7 @@ const approvedPost = (changes: Partial<CampaignDeliveryDetail> = {}) =>
       by: { name: "Noa", surname: "Lago" },
       at: "2026-12-01T10:00:00.000Z",
       unpublishedResult: false,
+      hiddenCompany: false,
     },
     ...changes,
   });

@@ -17,7 +17,7 @@ import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import { readBrandColors } from "../brand/colors.js";
 import { emptyBrandSlots, readPieceBrand } from "../brand/files.js";
-import { companiesOf, readCompanyLogos } from "./companies.js";
+import { companiesOf, type DrawnCompany, readCompanyLogos } from "./companies.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
 import {
@@ -125,10 +125,7 @@ async function logosFor(
 ) {
   try {
     const companies = await companiesOf(pool, template, format, variant);
-    return {
-      logos: await readCompanyLogos(template, companies ?? []),
-      companies: companies?.map(({ logoUrl }) => logoUrl) ?? null,
-    };
+    return { logos: await readCompanyLogos(template, companies ?? []), companies };
   } catch (error) {
     if (!(error instanceof ConflictError)) throw error;
     const { code } = error.details as { code: ErrorReason };
@@ -138,7 +135,7 @@ async function logosFor(
 
 async function jobFor(
   task: TaskRow,
-): Promise<{ job: CampaignRenderJob; companies: string[] | null }> {
+): Promise<{ job: CampaignRenderJob; companies: DrawnCompany[] | null }> {
   const template = templateFor(task);
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);

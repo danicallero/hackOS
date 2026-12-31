@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import { useMounted } from "@/hooks/use-mounted";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
-import { deliveriesApi, storeDelivery } from "@/lib/campaign-deliveries";
+import { deliveriesApi, type HiddenFact, storeDelivery } from "@/lib/campaign-deliveries";
 import { DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
 import { outgoingApi } from "@/lib/campaign-outgoing";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -30,6 +30,11 @@ export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
   ERROR_REASONS.CAMPAIGN_PUBLICATION_NOT_IN_DOUBT,
   ERROR_REASONS.CAMPAIGN_PUBLICATION_NOT_FOUND,
 ];
+
+const HIDDEN: Partial<Record<string, HiddenFact>> = {
+  [ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC]: "result",
+  [ERROR_REASONS.CAMPAIGN_COMPANY_NOT_PUBLIC]: "company",
+};
 
 /** What the API no longer accepts, as the notice says it. */
 interface Lost {
@@ -64,7 +69,8 @@ export function useDeliveryActions(
   const [failure, setFailure] = useState<{ action: Action; error: unknown } | null>(null);
   // Two presses of the shortcut can both arrive before the button renders as disabled.
   const running = useRef(false);
-  const [confirmingResult, setConfirmingResult] = useState(false);
+  const [confirming, setConfirming] = useState<HiddenFact | null>(null);
+  const confirmed = useRef<HiddenFact[]>([]);
   const failed: Record<Action, MessageKey> = {
     save: copy.saveFailed,
     approve: copy.approveFailed,
@@ -110,18 +116,19 @@ export function useDeliveryActions(
   const save = (onto = draft.base) =>
     run("save", async () => done(await tasks.save(onto), copy.saved, "saveChanges"));
 
-  /** H60: a result that is not public yet only goes out if the approver says so. */
-  const approve = (confirmed = false) =>
+  /** The API asks for one hidden fact at a time, so what is already accepted goes with the next. */
+  const approve = (accepted?: HiddenFact) =>
     run("approve", async () => {
+      confirmed.current = accepted ? [...confirmed.current, accepted] : [];
       try {
-        const approved = await deliveriesApi.approve(delivery, draft.base.revision, confirmed);
+        const { revision } = draft.base;
+        const approved = await deliveriesApi.approve(delivery, revision, confirmed.current);
+        setConfirming(null);
         done(approved, copy.wasApproved, copy.approve);
       } catch (error) {
-        if (apiErrorReason(error) !== ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC) throw error;
-        setConfirmingResult(true);
-        return;
-      } finally {
-        if (confirmed) setConfirmingResult(false);
+        const hidden = HIDDEN[apiErrorReason(error) ?? ""] ?? null;
+        setConfirming(hidden);
+        if (!hidden) throw error;
       }
     });
 
@@ -199,8 +206,8 @@ export function useDeliveryActions(
   return {
     pending,
     failure: failureText(),
-    confirmingResult,
-    stopConfirming: () => setConfirmingResult(false),
+    confirming,
+    stopConfirming: () => setConfirming(null),
     clearFailure: () => setFailure(null),
     save,
     approve,

@@ -7,6 +7,7 @@ import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { campaignAudienceOptions, countCampaignAudience } from "./audience.js";
 import { findAudiencePeople } from "./audience-people.js";
+import { listCampaignCompanies } from "./companies.js";
 import { copyCampaign } from "./copies.js";
 import { actorOf, canRead, canSeeSend, canWrite } from "./route-access.js";
 import {
@@ -111,6 +112,19 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
       reply.code(201);
       return campaign;
     },
+  );
+
+  r.get(
+    "/api/campaigns/companies",
+    {
+      ...canRead,
+      schema: {
+        summary: "List the companies a piece can show",
+        description:
+          "Every company of the viewed edition whose logo a piece can take, in the order of the public page. Hidden ones too, with `isPublic` false: a piece takes them only when `companies` names them, to prepare their announcement (H45, #2207).",
+      },
+    },
+    async () => listCampaignCompanies(),
   );
 
   r.get(

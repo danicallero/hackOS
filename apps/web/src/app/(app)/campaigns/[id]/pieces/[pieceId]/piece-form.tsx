@@ -1,8 +1,13 @@
 "use client";
 
-import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
+import {
+  type CampaignTemplateSpec,
+  campaignFieldProblems,
+} from "@hackos/shared/campaign-templates";
 import type { CampaignPieceVariant, CampaignRenderProblem } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
+import { useId, useState } from "react";
+import { DisclosureButton, DisclosureRegion } from "@/components/common/disclosure-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
@@ -204,9 +209,16 @@ export function VariantInputs({
     ...names.oldFields.map((name) => ({ language, part: "field" as const, name })),
     ...names.oldImages.map((name) => ({ language, part: "image" as const, name })),
   ];
+  // The company gives its name, so nobody has to write it unless the logo was uploaded.
+  const isUploaded = logos.some((name) => variant.images[name] !== undefined);
+  const named = isUploaded ? undefined : template.companies?.nameField;
+  const main = names.requiredFields.filter((name) => name !== named);
+  const more = names.fields.filter((name) => !main.includes(name));
+  const moreImages = names.images.filter(
+    (name) => !logos.includes(name) && !template.requiredImages?.includes(name),
+  );
   return (
     <div className="grid items-start gap-4 sm:grid-cols-2">
-      {names.requiredFields.map(field)}
       {template.companies && (
         <PieceCompanies
           template={template}
@@ -221,11 +233,35 @@ export function VariantInputs({
           )}
           readOnly={readOnly}
           onChange={(next) => draft.setLogos(language, template.companies?.images ?? [], next)}
+          onChooseOne={(company, known) => draft.setCompany(language, template, company, known)}
           uploads={logos.length > 0 ? logos.map(image) : null}
         />
       )}
-      {names.images.filter((name) => !logos.includes(name)).map(image)}
-      {names.optionalFields.map(field)}
+      {main.map(field)}
+      {names.images
+        .filter((name) => !logos.includes(name) && !moreImages.includes(name))
+        .map(image)}
+      {more.length + moreImages.length > 0 && (
+        <MoreInputs
+          startsOpen={
+            main.length === 0 ||
+            more.some((name) => name !== named && variant.fields[name]?.trim()) ||
+            moreImages.some((name) => variant.images[name] !== undefined)
+          }
+          needed={
+            campaignFieldProblems(template, variant.fields).some(
+              ({ name, reason }) => reason !== "missing" && more.includes(name),
+            ) ||
+            draft.problems.some(
+              ({ language: other, name }) =>
+                other === language && [...more, ...moreImages].includes(name ?? ""),
+            )
+          }
+        >
+          {moreImages.map(image)}
+          {more.map(field)}
+        </MoreInputs>
+      )}
       {names.fields.length + names.images.length === 0 && <NothingToFill />}
       {old.map((input) => (
         <OldInput
@@ -237,6 +273,34 @@ export function VariantInputs({
           onRemove={() => draft.setInput(input, null)}
         />
       ))}
+    </div>
+  );
+}
+
+/** What a piece can do without, folded until something in it is written or has to be put right. */
+function MoreInputs({
+  startsOpen,
+  needed,
+  children,
+}: {
+  startsOpen: boolean;
+  needed: boolean;
+  children: React.ReactNode;
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const [open, setOpen] = useState(startsOpen);
+  const isOpen = open || needed;
+  return (
+    <div className="grid min-w-0 gap-4 sm:col-span-2">
+      <div>
+        <DisclosureButton open={isOpen} controls={id} onOpenChange={setOpen}>
+          {t("campaignPieceMore")}
+        </DisclosureButton>
+      </div>
+      <DisclosureRegion id={id} open={isOpen} className="grid items-start gap-4 sm:grid-cols-2">
+        {children}
+      </DisclosureRegion>
     </div>
   );
 }

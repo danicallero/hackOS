@@ -179,7 +179,7 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   keeps its size and its room, and no text with real words goes under 20 px. What it cannot check is whether the piece is
   any good: look at it at its real size and as a 270 px thumbnail.
 - **Two families of drawings.** The painted ones are the files of the brand and the flat ones the vectors of
-  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call` and `meal` are painted;
+  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal` and `sponsor` are painted;
   `activity`, `winners` and `greeting` are flat.
 - **A Coruña is spread across the set.** A piece has one element of the city at most, and it says something about the
   message or about where it happens. It stands at the foot or the edge with clear ground around it, never over the words
@@ -196,7 +196,8 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   | `information` | The lighthouse in the corner, when there is no photo or illustration |
   | `meal` | The red streetlight behind the table |
   | `statistics` | No place: the crab and the scallop stand on the longest bar |
-  | `activity`, `winners`, `sponsor` | No place |
+  | `sponsor` | The galleries, with the banner and the panel on them |
+  | `activity`, `winners` | No place |
   | `sponsors` | No place: the logos of the sponsors take all the room |
 
   `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
@@ -209,21 +210,22 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
 
 ### `sponsor`
 
-The welcome of a sponsor: the folder of the 2026 posts, with its corners cut to leave room for the package, written as
-a tag that opens and closes. The logo is all there is in the folder. It takes one image, `logo` (required), uploaded or
+The announcement of a sponsor: the galleries of the 2027 poster with the banner of HackUDC on the roof, the logo of the
+company in a panel on the front and Emilia walking above. The words are over the house, or on its left in the wide
+formats, and the house goes on to the lower edge. It takes one image, `logo` (required), uploaded or
 [of a company](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | Under the folder, or on its left in the wide formats |
-| `sponsor` (required) | 40 | Not written, because the logo already says it: it is the folder's text for screen readers |
-| `package` | 12 | `<root>` and `</root>` in the two corners; `root`, `<root>` and `</root>` are the same. Without it the folder has a plain tab |
-| `lead` | 140 | Small text under the headline |
-| `edition` | 14 | Beside the logo of HackUDC |
-| `logoSurface` | | `light` (a light folder on navy, the default) or `dark` (a navy folder on sky), which a light logo without a background needs |
+| `headline` (required) | 40 | The news, the largest words |
+| `sponsor` (required) | 40 | Under the headline, unless the headline already has it |
+| `package` | 12 | `< root />` over the logo in the panel, as in the 2026 posts; `root`, `<root>` and `</root>` are the same |
+| `lead` | 140 | Small text under the name |
+| `edition` | 14 | The last line of small text |
+| `logoSurface` | | `light` (a light panel, the default) or `dark` (a navy one), which a light logo without a background needs |
 
-The logo is drawn whole at any proportion. Give it cropped to the drawing, since empty margins make it look smaller, and
-at least 1000 px on its long side.
+The logo is drawn whole at any proportion, and the panel follows it. Give it cropped to the drawing, since empty margins
+make it look smaller, and at least 1000 px on its long side.
 
 ### `sponsors`
 
@@ -524,7 +526,7 @@ pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
 
 pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --template sponsor --format instagram-post --locale es --output png \
-  --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
+  --image logo=nimbora.png --field headline="¡Nuevo patrocinador!" \
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
   --out renders/nimbora.png

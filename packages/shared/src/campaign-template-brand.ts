@@ -75,7 +75,7 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
   ],
   design: ({ design }) => (design ? campaignDesignSlots(design) : []),
   sample: () => [],
-  sponsor: ({ fields }) => [fields.logoSurface === "dark" ? NAVY_LOGO : LOGO],
+  sponsor: () => ["logos.horizontal-red", GALLERIES, "characters.emiliaKick"],
   sponsors: ({ fields }) => [fields.logoSurface === "dark" ? LOGO : NAVY_LOGO],
   winners: () => [LOGO],
   activity: () => [LOGO],

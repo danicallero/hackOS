@@ -9,6 +9,7 @@ import type {
   CampaignAssetPage,
   CampaignAuthor,
   CampaignBrandResources,
+  CampaignCompany,
   CampaignPiece,
   CampaignPieceContent,
   CampaignPieceDetail,
@@ -266,3 +267,8 @@ export const languageNames = (languages: readonly Language[]): string =>
 
 export const authorName = (author: CampaignAuthor | null, t: Translate): string =>
   [author?.name, author?.surname].filter(Boolean).join(" ") || t("unknownPerson");
+
+export const CAMPAIGN_COMPANIES_KEY = ["campaigns", "companies"] as const;
+
+export const fetchCampaignCompanies = (signal?: AbortSignal) =>
+  api.get<{ items: CampaignCompany[] }>("/api/campaigns/companies", { signal });

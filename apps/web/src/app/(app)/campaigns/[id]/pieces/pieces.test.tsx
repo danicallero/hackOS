@@ -3,6 +3,7 @@ import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type {
   Campaign,
   CampaignAsset,
+  CampaignCompany,
   CampaignPiece,
   CampaignPieceContent,
   CampaignPieceDetail,
@@ -12,7 +13,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { fireEvent, getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
-import type { PublicSponsor } from "@/components/public/public-types";
 import { ApiError, api, apiDownload, apiFile, apiUpload } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { setupEditorPage } from "../editor-test-kit";
@@ -145,13 +145,13 @@ const image = (id: number, changes: Partial<CampaignAsset> = {}) =>
     ...changes,
   }) as CampaignAsset;
 
-const company = (enterpriseId: number, name: string, changes: Partial<PublicSponsor> = {}) => ({
+const company = (enterpriseId: number, name: string, changes: Partial<CampaignCompany> = {}) => ({
   enterpriseId,
   name,
   logoUrl: `/logos/${enterpriseId}.svg`,
   logoNegativeUrl: null,
-  website: null,
   kind: "sponsor" as const,
+  isPublic: true,
   ...changes,
 });
 
@@ -168,7 +168,7 @@ const stored = {
   versions: {} as Record<number, CampaignPieceDetail["version"]>,
   renders: listOf<CampaignRender>(),
   assets: listOf<CampaignAsset>(),
-  companies: listOf<PublicSponsor>(),
+  companies: listOf<CampaignCompany>(),
 };
 const get = vi.mocked(api.get);
 const post: Mock<typeof api.post> = view.post;
@@ -190,7 +190,7 @@ const {
 } = setupEditorPage();
 
 function answer(path: string, query: { status?: string; kind?: string } = {}): unknown {
-  if (path === "/api/public/sponsors") return stored.companies;
+  if (path === "/api/campaigns/companies") return stored.companies;
   const version = /versions\/(\d+)$/.exec(path)?.[1];
   if (version) return stored.versions[Number(version)];
   if (path.endsWith("/versions")) return listOf(...Object.values(stored.versions));
@@ -205,7 +205,7 @@ function answer(path: string, query: { status?: string; kind?: string } = {}): u
 
 /** The template of these tests takes its logo from Empresas until someone wants to upload it. */
 async function chooseImage() {
-  await choose("radio", "campaignLogosUploaded");
+  await press("campaignLogosUploaded");
   await press("campaignChooseImage");
 }
 
@@ -285,6 +285,7 @@ describe("writing a piece (#1420)", () => {
     await write("campaignField_headline", "x".repeat(43));
     shows("campaignPieceTextOver 3");
     expect(input("campaignField_headline").getAttribute("aria-invalid")).toBe("true");
+    await press("campaignPieceMore");
     await choose("combobox", /^campaignField_logoSurface/);
     await choose("option", "campaignValue_logoSurface_dark");
     post.mockResolvedValue(piece(undefined, { number: 2 }));
@@ -321,6 +322,10 @@ describe("writing a piece (#1420)", () => {
       { templateId: "information", template: information.version },
     );
     await open(<CampaignPiecePage />);
+    expect(input("campaignField_headline").getAttribute("placeholder")).toBe(
+      "What you need to know",
+    );
+    await press("campaignPieceMore");
     const labels = [...document.querySelectorAll("label")].map(({ textContent }) => textContent);
     const points = labels.flatMap(
       (label) => /campaignField_(item\w+)/.exec(label ?? "")?.[1] ?? [],
@@ -862,9 +867,17 @@ describe("the preview of a piece (#1420)", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("keeps the last drawing, without asking for another, while something is missing", async () => {
+  it("draws a piece with nothing written, and says that it shows an example", async () => {
+    stored.piece = piece({ en: text({}) });
     await opened();
-    await type("campaignField_headline", " ");
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(draw.mock.calls[0]?.[1]).toMatchObject({ variant: { fields: {}, images: {} } });
+    shows("campaignPiecePreviewExample");
+  });
+
+  it("keeps the last drawing, without asking for another, while a text does not fit", async () => {
+    await opened();
+    await type("campaignField_headline", "x".repeat(43));
     await wait(PREVIEW_PAUSE_MS);
     shows("campaignPiecePreviewIncomplete");
     expect(frame().srcdoc).toBe("<p>Drawn</p>");
@@ -907,7 +920,7 @@ describe("logos from Empresas (#2207)", () => {
     );
 
   beforeEach(() => {
-    stored.companies = listOf<PublicSponsor>(alfa, beta, gamma, udc);
+    stored.companies = listOf<CampaignCompany>(alfa, beta, gamma, udc);
     post.mockImplementation((async (_path: string, body: { content: CampaignPieceContent }) => {
       const { templateId, version } = stored.piece;
       return piece(body.content, { templateId, template: version.template.version });
@@ -930,21 +943,21 @@ describe("logos from Empresas (#2207)", () => {
     expect(sent()).toEqual(text(label()));
   });
 
-  it("draws a piece with nothing uploaded, and waits when too few are left", async () => {
-    stored.companies = listOf<PublicSponsor>(alfa, beta);
+  it("draws a piece with nothing uploaded, and an example when too few are left", async () => {
+    stored.companies = listOf<CampaignCompany>(alfa, beta);
     stored.piece = sponsorsPiece();
     await open(<CampaignPiecePage />);
     await vi.waitFor(() => expect(draw).toHaveBeenCalledTimes(1));
     expect(lastDrawn()).toEqual(text(label()));
     await choose("checkbox", "Beta");
-    shows("campaignPiecePreviewIncomplete");
+    await vi.waitFor(() => shows("campaignPiecePreviewExample"));
   });
 
   it("changes to uploaded logos and back without losing either", async () => {
     stored.piece = sponsorsPiece({ companies: [1, 3] });
     stored.assets = listOf(image(5));
     await open(<CampaignPiecePage />);
-    await choose("radio", "campaignLogosUploaded");
+    await press("campaignLogosUploaded");
     expect(queryByRole(document.body, "checkbox")).toBeNull();
     await act(async () =>
       person.user.click(getAllByRole(document.body, "button", { name: "campaignChooseImage" })[0]),
@@ -953,11 +966,11 @@ describe("logos from Empresas (#2207)", () => {
     await save();
     expect(sent()).toEqual({ ...text(label(), { logo1: 5 }), companies: [] });
 
-    await choose("radio", "campaignLogosFromCompanies");
+    await press("campaignLogosFromCompanies");
     expect(["Alfa", "Beta", "Gamma"].map(isTicked)).toEqual([true, false, true]);
     await save();
     expect(sent()).toEqual({ ...text(label()), companies: [1, 3] });
-    await choose("radio", "campaignLogosUploaded");
+    await press("campaignLogosUploaded");
     await save();
     expect(sent()).toEqual({ ...text(label(), { logo1: 5 }), companies: [] });
   });
@@ -980,6 +993,39 @@ describe("logos from Empresas (#2207)", () => {
     expect(sent()?.companies).toEqual([4]);
   });
 
+  it("writes the name of the company and a headline in every language, over nobody's words", async () => {
+    stored.piece = piece({
+      es: text({ headline: "Hola", sponsor: "" }),
+      en: text({}),
+      gl: { ...text({ headline: "Ola", sponsor: "Os de Beta" }), companies: [2] },
+    });
+    await open(<CampaignPiecePage />);
+    await choose("combobox", /enterpriseLabel/);
+    await choose("option", "Alfa");
+    await choose("combobox", /enterpriseLabel/);
+    await choose("option", "Gamma");
+    await save();
+    expect(lastPost()[1].content).toEqual({
+      es: { ...text({ headline: "Hola", sponsor: "Gamma" }), companies: [3] },
+      en: { ...text({ headline: "New sponsor!", sponsor: "Gamma" }), companies: [3] },
+      gl: { ...text({ headline: "Ola", sponsor: "Os de Beta" }), companies: [2] },
+    });
+  });
+
+  it("offers a hidden company, and never takes one by itself (H45)", async () => {
+    stored.companies = listOf<CampaignCompany>(alfa, beta, { ...gamma, isPublic: false });
+    stored.piece = sponsorsPiece();
+    await open(<CampaignPiecePage />);
+    expect(isTicked("Alfa")).toBe(true);
+    expect(isTicked(/^Gamma.*campaignCompanyHidden/)).toBe(false);
+    await choose("checkbox", /^Gamma/);
+    await save();
+    expect(sent()?.companies).toEqual([1, 2, 3]);
+    await choose("checkbox", /^Gamma/);
+    await save();
+    expect(sent()).toEqual(text(label()));
+  });
+
   it("offers no upload when the template only takes them from Empresas", async () => {
     stored.piece = piece(
       { en: text({ headline: "Hello" }) },
@@ -987,15 +1033,15 @@ describe("logos from Empresas (#2207)", () => {
     );
     await open(<CampaignPiecePage />);
     expect(isTicked("UDC")).toBe(true);
-    expect(queryByRole(document.body, "radio")).toBeNull();
+    noButton("campaignLogosUploaded");
   });
 
   it("says who has no logo, and who was chosen and is no longer visible", async () => {
-    stored.companies = listOf<PublicSponsor>(alfa, company(2, "Beta", { logoUrl: null }));
+    stored.companies = listOf<CampaignCompany>(alfa, company(2, "Beta", { logoUrl: null }));
     stored.piece = sponsorsPiece({ companies: [1, 2, 9] });
     await open(<CampaignPiecePage />);
     expect(isTicked(/^Beta.*campaignCompanyNoLogo/)).toBe(true);
-    shows("campaignCompaniesHidden 1");
+    shows("campaignCompaniesGone 1");
     await choose("checkbox", /^Beta/);
     await save();
     expect(sent()?.companies).toEqual([1, 9]);
@@ -1044,7 +1090,7 @@ describe("logos from Empresas (#2207)", () => {
     const read = get.getMockImplementation() as typeof api.get;
     let isDown = true;
     get.mockImplementation(((path: string, options?: object) =>
-      isDown && path === "/api/public/sponsors"
+      isDown && path === "/api/campaigns/companies"
         ? Promise.reject(new ApiError(503, "down", "raw"))
         : read(path, options)) as typeof api.get);
     await open(<CampaignPiecePage />);
