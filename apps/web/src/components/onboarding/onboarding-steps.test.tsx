@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   saved: vi.fn(),
   getPreferences: vi.fn(),
   completeOnboarding: vi.fn(),
+  readOnboarding: vi.fn(),
 }));
 vi.mock("@/lib/notifications", () => ({
   notificationsApi: {
@@ -38,11 +39,23 @@ vi.mock("@/hooks/use-shirt-sizes", () => ({ useShirtSizes: () => ({ sizes: [], e
 vi.mock("@/hooks/use-food-intolerances", () => ({
   useFoodIntolerances: () => ({ intolerances: [{ id: 3, label: { en: "Gluten" } }], error: null }),
 }));
-vi.mock("@/components/onboarding/social-sharing", () => ({ SocialSharing: () => null }));
+vi.mock("@/components/onboarding/social-sharing", () => ({
+  SocialSharing: ({ attendee }: { attendee: { roleLabel?: string } }) => (
+    <p>{`role:${attendee.roleLabel}`}</p>
+  ),
+}));
+vi.mock("@/components/onboarding/share-card-preview", () => ({
+  useShareEvent: () => ({ name: "HackTest", year: "2027" }),
+}));
+vi.mock("@/lib/onboarding", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/onboarding")>()),
+  readOnboarding: mocks.readOnboarding,
+}));
 vi.mock("@/components/common/multi-select", () => ({ MultiSelect: () => null }));
 
+import { setServerStateIdentity } from "@/lib/server-state";
 import { DietaryStep } from "./dietary-step";
-import { NotificationsStep, type StepProps } from "./onboarding-steps";
+import { NotificationsStep, ShareCard, type StepProps } from "./onboarding-steps";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -164,5 +177,33 @@ describe("NotificationsStep (H51)", () => {
     await click("onboardingContinue");
     expect(mocks.completeOnboarding).toHaveBeenCalledWith([]);
     expect(decide).toHaveBeenCalledWith("complete");
+  });
+});
+
+describe("ShareCard (H8)", () => {
+  const render = async (me: Record<string, unknown>, companies: { id: number; name: string }[]) => {
+    Object.assign(mocks.me, me);
+    mocks.readOnboarding.mockResolvedValue({ companies });
+    setServerStateIdentity(null);
+    setServerStateIdentity(7);
+    await act(async () => root.render(<ShareCard />));
+    return container.textContent;
+  };
+
+  it("shows the highest visible role even when the person counts as a participant", async () => {
+    expect(
+      await render({ attendanceKind: "participant", visibleRoleName: "Mentor" }, []),
+    ).toContain("role:Mentor");
+  });
+
+  it("shows no role to somebody without a visible one", async () => {
+    expect(await render({ attendanceKind: "staff", visibleRoleName: null }, [])).toContain(
+      "role:undefined",
+    );
+  });
+
+  it("shows the company of its sole representative", async () => {
+    const me = { attendanceKind: "sponsor", visibleRoleName: "Sponsor" };
+    expect(await render(me, [{ id: 1, name: "Faro Data" }])).toContain("role:Faro Data");
   });
 });

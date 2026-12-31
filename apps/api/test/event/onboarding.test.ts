@@ -550,12 +550,63 @@ describe("HackUDC 2027 onboarding", () => {
     await pool.query("UPDATE application_responses SET confirmed_at = now() WHERE id = $1", [
       responseId,
     ]);
-    await grantAttendeeRole(userId, "mentor");
+    const role = await createRole([]);
+    await assignRole(userId, role);
     expect(await attendanceKind(pool, userId)).toBe("participant");
     await pool.query("UPDATE application_responses SET status = 'declined' WHERE id = $1", [
       responseId,
     ]);
-    expect(await attendanceKind(pool, userId)).toBe("mentor");
+    expect(await attendanceKind(pool, userId)).toBe("staff");
+  });
+
+  it.each([
+    { seedKey: "mentor", kind: "mentor" },
+    { seedKey: "volunteer", kind: "staff" },
+    { seedKey: "participant", kind: "participant" },
+    { seedKey: undefined, kind: "participant" },
+  ] as const)("classifies who confirmed by the role the form gave, $seedKey, not by the form's own kind (H8, H11)", async ({
+    seedKey,
+    kind,
+  }) => {
+    const app = await getApp();
+    const userId = await createUser();
+    const applicationId = await createApplication({ type: "none" });
+    const roleId = await createRole([], { seedKey });
+    await pool.query(
+      "INSERT INTO application_grants_roles (application_id, role_id) VALUES ($1, $2)",
+      [applicationId, roleId],
+    );
+    const responseId = await createResponse(userId, applicationId, {
+      status: "accepted",
+      decision_sent_at: new Date().toISOString(),
+    });
+    await pool.query(
+      `WITH link AS (
+         INSERT INTO email_verification_tokens (token, type, email, user_id, expires_at)
+         VALUES ('role-given', 'spot_confirmation', 'x@test.local', $1, now() + interval '1 hour')
+         RETURNING id)
+       UPDATE application_responses SET confirmation_token_id = link.id FROM link
+        WHERE application_responses.id = $2`,
+      [userId, responseId],
+    );
+    const confirmed = await app.inject({
+      method: "POST",
+      url: `/api/me/responses/${responseId}/confirm`,
+      headers: asUser(userId),
+    });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    const { rows } = await pool.query("SELECT attendance_kind FROM applications WHERE id = $1", [
+      applicationId,
+    ]);
+    expect(rows[0].attendance_kind).toBe("participant");
+    expect(await attendanceKind(pool, userId)).toBe(kind);
+  });
+
+  it("keeps somebody who takes part and also mentors as a participant (H8)", async () => {
+    const userId = await createUser();
+    await grantAttendeeRole(userId, "mentor");
+    await grantAttendeeRole(userId, "participant");
+    expect(await attendanceKind(pool, userId)).toBe("participant");
   });
 
   it("withdraws networking visibility on decline and never makes consent required", async () => {

@@ -1,6 +1,6 @@
 import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { getRequestContext, runWithRequestContext } from "../../runtime/request-context.js";
-import { bumpAllAppleWalletUpdateTags, listActiveWalletPassIds } from "../wallet/wallet-passes.js";
+import { bumpAppleWalletUpdateTags, listActiveWalletPassIds } from "../wallet/wallet-passes.js";
 import { enqueueWalletSync } from "../wallet/wallet-sync-queue.js";
 
 /** H19, H22, H28, H45: `before`/`after` are read in the writing transaction. */
@@ -14,7 +14,7 @@ export async function propagateEventConfigChange(
   // The current edition even when the request views another.
   await runWithRequestContext({ ...getRequestContext(), edition: undefined }, async () => {
     // Apple renders the event settings per fetch; Google tickets inherit one class.
-    const applePassIds = await bumpAllAppleWalletUpdateTags();
+    const applePassIds = await bumpAppleWalletUpdateTags();
     const activePassIds = await listActiveWalletPassIds();
     await enqueueWalletSync([...new Set([...applePassIds, ...activePassIds])], "refresh");
   });
