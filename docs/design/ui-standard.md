@@ -31,7 +31,7 @@ Common to all:
   Company pages are the exception: their header also holds the company's data. The `h1`
   top is the same on every page.
 - **Sidebar.** Floating, 240 px, an inset card with the frame radius and the floating
-  shadow. Labels are one or two words (`navTitle`) and never truncated; group labels are
+  shadow. Labels are one or two words, or two joined by "and" (`navTitle`), and never truncated; group labels are
   `type-label`, muted, never uppercase; items are 14/20 and 32 px high. A group header folds
   its group; the group holding the current page stays open, and folded groups are remembered
   per account.
@@ -276,7 +276,8 @@ resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
 **Controls.** A switch applies immediately (optimistic, rolls back with a toast on error).
 A checkbox is committed by a button such as Save or Create, or selects rows. No switch
 waits for a button. `SegmentedControl` has 2–4 options that change representation, never
-navigation, never on/off.
+navigation, never on/off, never which rows show: an "All" option means it is a filter, and
+`check:patterns` sends it to `FilterMenu`.
 
 **Overlays.** Whether something is an overlay at all is decided in
 [`web.md`](./web.md#is-it-a-dialog-at-all).

@@ -6,8 +6,10 @@ import type {
   CampaignSchedule,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { eventToday } from "@/components/common/calendar";
 import { ContextualError } from "@/components/common/contextual-error";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { Property, PropertyList } from "@/components/common/property-list";
@@ -18,7 +20,7 @@ import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { storeDelivery } from "@/lib/campaign-deliveries";
 import { authorName } from "@/lib/campaign-pieces";
-import { readSchedule, waitingSchedule } from "@/lib/campaign-schedule";
+import { plannedTime, readSchedule, waitingSchedule } from "@/lib/campaign-schedule";
 import { RECIPIENT_PAGE_SIZE, recipientsKey, sendKey, sendsApi } from "@/lib/campaign-sends";
 import { formatEventDate, toDatetimeLocal } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -48,7 +50,9 @@ export function SendReview({
   const zone = useEventTimeZone();
   const isLater = moment === "later";
   const waiting = waitingSchedule(delivery);
-  const [written, setWritten] = useState(() => toDatetimeLocal(waiting?.schedule.at ?? null));
+  const [written, setWritten] = useState(() =>
+    waiting ? toDatetimeLocal(waiting.schedule.at) : plannedTime(delivery, eventToday()),
+  );
   const { schedule, problem, note } = readSchedule(written, zone, t, language);
   const [offset, setOffset] = useState(0);
   const [pending, setPending] = useState(false);
@@ -161,7 +165,7 @@ export function SendReview({
         </PropertyList>
       )}
       {page.data && (
-        <PageSection title={t("campaignSendPeople")} count={page.data.total}>
+        <People total={page.data.total} folded={isLater}>
           {page.data.total === 0 ? (
             <EmptyState art="contacts" title={t("campaignSendNobody")} />
           ) : (
@@ -185,9 +189,30 @@ export function SendReview({
               />
             </>
           )}
-        </PageSection>
+        </People>
       )}
       {seen && <LeftOut title={t("campaignLeftOut")} counts={seen.leftOut} />}
     </ReviewModal>
+  );
+}
+
+/** To choose a time the number is enough; right before sending, the names are in sight. */
+function People({
+  total,
+  folded,
+  children,
+}: {
+  total: number;
+  folded: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useLocale();
+  if (folded && total > 0) {
+    return <Disclosure label={t("campaignSeeRecipients", { count: total })}>{children}</Disclosure>;
+  }
+  return (
+    <PageSection title={t("campaignSendPeople")} count={total}>
+      {children}
+    </PageSection>
   );
 }

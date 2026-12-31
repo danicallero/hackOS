@@ -5,8 +5,8 @@ import { fireEvent } from "@testing-library/dom";
 import { act } from "react";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
+import { CreateDesignPanel } from "../../create-design-panel";
 import { setupEditorPage } from "../editor-test-kit";
-import CampaignPage from "../page";
 import CampaignPiecePage from "./[pieceId]/page";
 
 const view = vi.hoisted(() => ({
@@ -86,7 +86,7 @@ beforeEach(() => {
     if (path === "/api/campaigns/brand") {
       return { files: [{ slot: "logos.horizontal-navy", sha256: "a" }], colors: {} };
     }
-    if (path === "/api/campaigns/template-pieces") {
+    if (path === "/api/campaigns/pieces") {
       const campaign = { id: 9, name: "Social kit" };
       return { items: [{ ...piece(), id: 5, name: "Speaker", campaign }], total: 1 };
     }
@@ -100,37 +100,34 @@ beforeEach(() => {
 });
 
 describe("starting a piece somebody lays out (H55, #1420)", () => {
-  async function openPanel() {
+  const launch = { id: 5, name: "Launch", language: "en" } as const;
+  const openPanel = async () => {
     post.mockResolvedValue(piece());
-    await open(<CampaignPage />);
-    await press("create");
-    await choose("menuitem", "campaignGraphicPiece");
-  }
+    await open(<CreateDesignPanel campaignId={7} post={launch} open onOpenChange={() => {}} />);
+  };
 
-  it("has its name as the headline and the logo the edition has", async () => {
+  it("has the name of its post as the headline and the logo the edition has", async () => {
     await openPanel();
-    await act(async () => kit.person.user.type(input("name"), "Launch{Enter}"));
-    expect(lastPost()).toEqual([
-      "/api/campaigns/7/pieces",
-      {
-        name: "Launch",
-        template: { id: "design", version: 1 },
-        content: { en: { fields: { text1: "Launch" }, images: {} } },
-        design: starterDesign(["logos.horizontal-navy"]),
-      },
+    await press("create");
+    expect(post.mock.calls).toEqual([
+      [
+        "/api/campaigns/7/pieces",
+        {
+          name: "Launch",
+          template: { id: "design", version: 1 },
+          content: { en: { fields: { text1: "Launch" }, images: {} } },
+          design: starterDesign(["logos.horizontal-navy"]),
+        },
+      ],
     ]);
   });
 
-  it("copies one kept in a template, without asking for a template of its own", async () => {
+  it("copies one kept in a template", async () => {
     await openPanel();
     await choose("combobox", /^campaignStartFrom/);
-    await choose("option", "Speaker (Social kit)");
-    expect(input("name").value).toBe("Speaker");
-    await act(async () => kit.person.user.type(input("name"), "{Enter}"));
-    expect(lastPost()[1]).toEqual({
-      name: "Speaker",
-      copyFrom: { campaignId: 9, pieceId: 5 },
-    });
+    await choose("option", "Speaker");
+    await press("create");
+    expect(lastPost()[1]).toEqual({ name: "Launch", copyFrom: { campaignId: 9, pieceId: 5 } });
   });
 });
 

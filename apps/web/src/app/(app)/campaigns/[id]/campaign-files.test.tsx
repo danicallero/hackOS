@@ -398,24 +398,19 @@ describe("downloading campaign files (#1420)", () => {
     );
   });
 
-  it("goes on in the other view of the campaign and asks before leaving the page", async () => {
+  it("asks before leaving the page while it goes on", async () => {
     const zip = pendingTransfer(download, 2);
     serve([image(1), clip]);
     await open();
     await select("poster 1.png");
     await select("clip.mp4");
     await click("button", "campaignFileDownload");
-    const signal = download.mock.calls[0][2]?.signal;
     const leave = () => {
       const event = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    await click("tab", "campaignDeliveries");
-    expect(queryByRole(dom.container, "progressbar")).toBeNull();
-    expect(signal?.aborted).toBe(false);
     expect(leave()).toBe(true);
-    await click("tab", "campaignFiles");
     expect(getByRole(dom.container, "progressbar")).toBeTruthy();
     await act(async () => zip.finish());
     expect(leave()).toBe(false);

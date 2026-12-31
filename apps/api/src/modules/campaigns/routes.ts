@@ -100,7 +100,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         body: copyCampaignBody,
         summary: "Copy a campaign",
         description:
-          "Creates a campaign, or a template with `isTemplate`, with all another one has, archived or not: its objective, its uploaded files, the latest version of its pieces, and its emails and posts as drafts, with their audience and channel. Canceled and archived things stay out. Rendered files too, because a copy would not know which version they tell (H60): they are rendered again from the piece. An audience the caller could not choose leaves its email without one (H54). Audited (H53, #1420).",
+          "Creates a campaign, or a template with `isTemplate`, with all another one has, archived or not: its objective, its uploaded files, the latest version of its pieces, and its emails and posts as drafts, with their audience and channel. Canceled and archived things stay out. Rendered files too, because a copy would not know which version they tell (H60): they are rendered again from the piece. `plannedOn` is the day its emails and posts are meant for. In a campaign that gets several of them, the name of each starts with the campaign's. An audience the caller could not choose leaves its email without one (H54). Audited (H53, #1420).",
       },
     },
     async (req, reply) => {

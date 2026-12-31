@@ -44,6 +44,16 @@ async function fontAsData(url: string, signal: AbortSignal): Promise<string | nu
   }
 }
 
+/** The fonts the page links, by their address in it. */
+export async function fontsOf({ html }: CampaignEmailPreview, signal: AbortSignal) {
+  const fonts = new Map<string, string>();
+  for (const url of linkedFonts(html)) {
+    const font = await fontAsData(url, signal);
+    if (font) fonts.set(url, font);
+  }
+  return fonts;
+}
+
 export function useEmailPreview(
   { campaignId, id }: CampaignDelivery,
   {
@@ -106,10 +116,7 @@ export function useEmailPreview(
           preview.failures.push({ assetId, error });
         }
       }
-      for (const url of linkedFonts(page.html)) {
-        const font = await fontAsData(url, signal);
-        if (font) preview.images.set(url, font);
-      }
+      for (const [url, font] of await fontsOf(page, signal)) preview.images.set(url, font);
       return preview;
     }
 

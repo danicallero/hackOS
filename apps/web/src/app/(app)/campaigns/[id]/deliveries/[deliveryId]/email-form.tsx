@@ -100,7 +100,8 @@ function LanguagePanel({ language, ...props }: FormProps & { language: Language 
       />
     );
   }
-  if (readOnly && !draft.dirty) return <EmailContent language={language} content={content} />;
+  if (readOnly && !draft.dirty)
+    return <EmailContent language={language} content={content} asWritten={false} />;
   return <LanguageFields {...props} language={language} content={content} />;
 }
 

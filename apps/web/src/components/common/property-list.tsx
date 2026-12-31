@@ -37,6 +37,8 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { dayToUtc } from "@/lib/typed-date";
+import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** docs/design/ui-standard.md §1, T2 */
@@ -348,6 +350,13 @@ export function SelectProperty({
   );
 }
 
+const dateText = (value: string | null, date: boolean | "day", language: Language) => {
+  if (!value || !date) return value;
+  return date === "day"
+    ? formatEventDate(dayToUtc(value), language, "dateLong", "UTC")
+    : formatEventDate(fromDatetimeLocal(value), language, "dateTime");
+};
+
 export function TextProperty({
   label,
   value,
@@ -375,7 +384,7 @@ export function TextProperty({
   validate?: (next: string) => string | null;
   numeric?: boolean;
   /** The value is the event's wall clock. Prefer `DateProperty`. */
-  date?: boolean;
+  date?: boolean | "day";
   /** What a blank value means, when it means something. */
   emptyLabel?: string;
   /** What is read, when it is not the stored value. Goes with `renderField`. */
@@ -409,10 +418,7 @@ export function TextProperty({
     (next) => (required ? onSave(next ?? "") : onSave(next)),
     !required || Boolean(value),
   );
-  const shown =
-    display ??
-    ((date && value ? formatEventDate(fromDatetimeLocal(value), language, "dateTime") : value) ||
-      emptyLabel);
+  const shown = display ?? (dateText(value, date, language) || emptyLabel);
   // Locking a value someone is editing must not throw away what they typed.
   if (disabled && !editing)
     return (
@@ -536,6 +542,17 @@ export function DateProperty({
       onSave={(next: string | null) => onSave(fromDatetimeLocal(next ?? ""))}
     />
   );
+}
+
+/** A day without a time, `YYYY-MM-DD`. */
+export function DayProperty(props: {
+  label: string;
+  value: string | null;
+  onSave: (next: string | null) => Promise<unknown>;
+  disabled?: boolean;
+  emptyLabel?: string;
+}) {
+  return <TextProperty {...props} date="day" />;
 }
 
 /** For a change that needs a dialog: it warns of a consequence or asks for more than the value. */

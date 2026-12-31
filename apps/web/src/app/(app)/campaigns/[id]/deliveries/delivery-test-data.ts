@@ -78,6 +78,7 @@ export function delivery(
     audience,
     send: null,
     scheduledSend: null,
+    plannedOn: null,
     problems: [],
     ...changes,
   };

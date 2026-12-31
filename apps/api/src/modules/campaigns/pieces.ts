@@ -24,10 +24,10 @@ import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import type {
   CampaignListQuery,
   NewPieceInput,
+  PieceOverviewQuery,
   PieceParams,
   PieceVersionListQuery,
   SavePieceVersionInput,
-  TemplatePieceListQuery,
 } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 
@@ -191,10 +191,10 @@ export async function listPieces(
   return { items: rows.map(presentPiece), total: counted[0]?.total ?? 0 };
 }
 
-/** The active pieces of the templates of the edition, the ones changed last first. */
-export async function listTemplatePieces(
+/** The active pieces of the edition, of its templates or of the rest, the ones changed last first. */
+export async function listAllPieces(
   actorId: number,
-  { limit, offset }: TemplatePieceListQuery,
+  { template, limit, offset }: PieceOverviewQuery,
 ): Promise<CampaignTemplatePiecePage> {
   const { rows } = await pool.query<PieceRow & { campaign_name: string; total: number }>(
     `SELECT p.id, p.campaign_id, p.name, p.template_id, p.status, p.latest_version, p.created_at,
@@ -205,10 +205,10 @@ export async function listTemplatePieces(
        JOIN campaigns c ON c.id = p.campaign_id
        LEFT JOIN users author ON author.id = c.created_by
       WHERE p.event_key = current_edition() AND p.status = 'active'
-        AND c.is_template AND c.status = 'active'
+        AND c.is_template = $4 AND c.status = 'active'
         AND COALESCE(author.is_test_account, false) = $1
       ORDER BY p.updated_at DESC, p.id DESC LIMIT $2 OFFSET $3`,
-    [await isSyntheticOperator(pool, actorId), limit, offset],
+    [await isSyntheticOperator(pool, actorId), limit, offset, template],
   );
   const items = rows.map((row) => ({
     ...presentPiece(row),

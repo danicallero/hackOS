@@ -214,7 +214,10 @@ export function PieceEditor({
                 label={post.name}
               />
             ) : (
-              <BackLink href={`/campaigns/${campaign.id}?view=media`} label={campaign.name} />
+              <BackLink
+                href={campaign.isTemplate ? "/campaigns?view=templates" : "/campaigns?view=designs"}
+                label={t(campaign.isTemplate ? "campaignTemplates" : "campaigns")}
+              />
             )
           }
           primaryAction={

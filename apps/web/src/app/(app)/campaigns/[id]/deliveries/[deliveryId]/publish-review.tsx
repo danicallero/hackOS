@@ -3,6 +3,7 @@
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useId, useState } from "react";
+import { eventToday } from "@/components/common/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { apiErrorReason } from "@/lib/api-error-reason";
@@ -10,7 +11,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { storeDelivery } from "@/lib/campaign-deliveries";
 import { NETWORK } from "@/lib/campaign-delivery-copy";
 import { postContentOf, publicationsApi, waitingPublication } from "@/lib/campaign-posts";
-import { readSchedule } from "@/lib/campaign-schedule";
+import { plannedTime, readSchedule } from "@/lib/campaign-schedule";
 import { formatEventDate, toDatetimeLocal } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -39,7 +40,9 @@ export function PublishReview({
   const zone = useEventTimeZone();
   const isLater = moment === "later";
   const waiting = waitingPublication(delivery);
-  const [written, setWritten] = useState(() => toDatetimeLocal(waiting?.schedule?.at ?? null));
+  const [written, setWritten] = useState(() =>
+    waiting?.schedule ? toDatetimeLocal(waiting.schedule.at) : plannedTime(delivery, eventToday()),
+  );
   const { schedule, problem, note } = readSchedule(written, zone, t, language);
   const urgentId = useId();
   const [isUrgent, setIsUrgent] = useState(false);

@@ -485,6 +485,7 @@ Table campaign_deliveries {
   id integer [pk, increment, not null]
   kind text [not null]
   name text [not null]
+  planned_on date
   revision integer [not null, default: `1`]
   status text [not null, default: `'draft'::text`]
   updated_at "timestamp with time zone" [not null, default: `now()`]

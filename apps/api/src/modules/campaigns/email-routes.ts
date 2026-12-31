@@ -6,10 +6,16 @@ import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { sendCampaignFile } from "./asset-files.js";
 import { findEmailImage } from "./email-images.js";
-import { previewEmail } from "./email-preview.js";
+import { previewEmail, previewPlaceReminder } from "./email-preview.js";
 import { requestEmailTest } from "./email-tests.js";
-import { actorOf, canWrite } from "./route-access.js";
-import { deliveryParams, emailImageParams, emailTestBody, previewEmailBody } from "./schemas.js";
+import { actorOf, canRead, canWrite } from "./route-access.js";
+import {
+  deliveryParams,
+  emailImageParams,
+  emailStartPreviewQuery,
+  emailTestBody,
+  previewEmailBody,
+} from "./schemas.js";
 
 export function registerCampaignEmailRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -36,6 +42,24 @@ export function registerCampaignEmailRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => previewEmail(actorOf(req), req.params, req.body),
+  );
+
+  r.get(
+    "/api/campaigns/email-starts/place_reminder/preview",
+    {
+      ...canRead,
+      preHandler: [
+        requireCapability(CAPABILITIES.CAMPAIGNS_READ),
+        rateLimitGuard("campaign-email-preview", { windowSeconds: 60, max: 30 }, keyByUser),
+      ],
+      schema: {
+        querystring: emailStartPreviewQuery,
+        summary: "Preview the place reminder before creating it",
+        description:
+          "The email that `startFrom: place_reminder` would write for the viewed edition, in one `language`, with the same answer as the preview of an email. Creates nothing. It shares the limit of 30 previews a minute per person (H15, #1420).",
+      },
+    },
+    async (req) => previewPlaceReminder(req.query.language),
   );
 
   r.post(

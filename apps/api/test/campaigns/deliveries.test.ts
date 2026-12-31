@@ -49,6 +49,7 @@ describe("campaign deliveries (H53, #1420)", () => {
     expect(delivery).toEqual({
       id: expect.any(Number),
       campaignId: id,
+      plannedOn: null,
       kind: "social",
       name: "Post",
       status: "draft",

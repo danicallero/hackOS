@@ -9,6 +9,7 @@ import { findWorkspaceRoot } from "../src/brand/library.js";
 import { type EngineJob, EngineStoppedError } from "../src/engine.js";
 import type { LabExportLine } from "../src/lab/exports.js";
 import { type Lab, startLab } from "../src/lab/server.js";
+import { eventually } from "./wait.js";
 
 // #1420: exporting from the lab, with a stand-in for the engine: no Chrome or FFmpeg.
 
@@ -237,7 +238,7 @@ describe("stopping an export", () => {
     render = (job, signal) => (job.output === "png" ? writeOutput : untilStopped)(job, signal);
   });
   const withVideo = { ...sample, outputs: ["png", "mp4"] };
-  const whenRendering = () => vi.waitFor(() => expect(jobs).toHaveLength(2));
+  const whenRendering = () => eventually(() => expect(jobs).toHaveLength(2));
 
   it("runs one at a time, and cancels only the one that is asked for", async () => {
     const running = await start(withVideo);
@@ -270,9 +271,9 @@ describe("stopping an export", () => {
     await start(withVideo, { signal: page.signal });
     await whenRendering();
     page.abort();
-    await vi.waitFor(() => expect(ended).toBe(1));
+    await eventually(() => expect(ended).toBe(1));
     render = writeOutput;
-    await vi.waitFor(async () => expect((await start()).status).toBe(200));
+    await eventually(async () => expect((await start()).status).toBe(200));
   });
 
   it("ends when the lab stops, which leaves no folder", async () => {

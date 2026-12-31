@@ -55,6 +55,7 @@ How each part of the product works, whatever the surface.
 | [Campaigns on the web](./features/campaigns/web.md) | What each screen does |
 | [Campaign templates](./features/campaigns/templates.md) | What is copied, and the ready-made ones |
 | [Pieces laid out by hand](./features/campaigns/designs.md) | The layers of a design, how every format places them and what the API refuses |
+| [Planning emails and posts](./features/campaigns/planning.md) | The planned day, creating one without its campaign and the list of everything |
 | [Scheduling an email](./features/campaigns/email-schedule.md) | How it goes out at a time, once, and who answers for it |
 | [Social posts](./features/campaigns/social-posts.md) | What is published, what each network refuses and how it goes out |
 | [Social provider](./features/campaigns/social-provider.md) | The service that publishes them and what our code needs from it |

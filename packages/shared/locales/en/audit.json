@@ -576,10 +576,10 @@
       "stand_codes.exported": "{actor} exported the codes of the stands"
     },
     "campaign": {
-      "created": "{actor} created the campaign {thing}",
-      "updated": "{actor} edited the campaign {thing}",
-      "archived": "{actor} archived the campaign {thing}",
-      "restored": "{actor} restored the campaign {thing}"
+      "created": "{actor} created {thing}, in emails and social",
+      "updated": "{actor} edited {thing}, in emails and social",
+      "archived": "{actor} archived {thing}, in emails and social",
+      "restored": "{actor} restored {thing}, in emails and social"
     },
     "campaign_piece": {
       "created": "{actor} created the design {thing}",
@@ -589,22 +589,23 @@
       "restored": "{actor} restored the design {thing}"
     },
     "campaign_asset": {
-      "uploaded": "{actor} uploaded a file to the campaign {thing}",
-      "generated": "{actor} generated a file of the campaign {thing}",
-      "archived": "{actor} archived a file of the campaign {thing}",
-      "restored": "{actor} restored a file of the campaign {thing}",
-      "deleted": "{actor} deleted a file of the campaign {thing}"
+      "uploaded": "{actor} uploaded a file to {thing}, in emails and social",
+      "generated": "{actor} generated a file of {thing}, in emails and social",
+      "archived": "{actor} archived a file of {thing}, in emails and social",
+      "restored": "{actor} restored a file of {thing}, in emails and social",
+      "deleted": "{actor} deleted a file of {thing}, in emails and social"
     },
     "campaign_render": {
       "requested": "{actor} asked for a file of the design {thing}",
       "canceled": "{actor} canceled a file of the design {thing}"
     },
     "campaign_delivery": {
-      "created": "{actor} created {thing}, a campaign email or post",
-      "updated": "{actor} edited {thing}, a campaign email or post",
-      "approved": "{actor} approved {thing}, a campaign email or post",
-      "approval_withdrawn": "{actor} withdrew the approval of {thing}, a campaign email or post",
-      "canceled": "{actor} canceled {thing}, a campaign email or post",
+      "created": "{actor} created {thing}, an email or post",
+      "updated": "{actor} edited {thing}, an email or post",
+      "approved": "{actor} approved {thing}, an email or post",
+      "approval_withdrawn": "{actor} withdrew the approval of {thing}, an email or post",
+      "planned": "{actor} changed the planned day of {thing}, an email or post",
+      "canceled": "{actor} canceled {thing}, an email or post",
       "test_requested": "{actor} sent a test of the email {thing}",
       "recipients_viewed": "{actor} looked at who receives the email {thing}",
       "send_started": "{actor} sent the email {thing}",
@@ -787,7 +788,7 @@
     "libraries": "Lists",
     "privacy": "Data and privacy",
     "exports": "Exports",
-    "campaigns": "Campaigns"
+    "campaigns": "Emails and social"
   },
   "nouns": {
     "role": "role",
@@ -1121,7 +1122,7 @@
     "steps": "Steps",
     "mode": "View",
     "languages": "Languages",
-    "campaignId": "Campaign",
+    "campaignId": "Email or post",
     "objective": "Objective",
     "pieceId": "Design",
     "version": "Version",

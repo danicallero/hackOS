@@ -1015,6 +1015,13 @@ function scan(file) {
         attrs.some((a) => ts.isJsxAttribute(a) && a.getText(source) === 'role="navigation"')
       )
         report(node, "pill navigation (use UnderlineNav)");
+      // docs/design/ui-standard.md §3: it changes how the data looks, never which rows are in it.
+      if (
+        tag === "SegmentedControl" &&
+        !file.startsWith(docSite) &&
+        /value: "all"/.test(node.getText(source))
+      )
+        report(node, "SegmentedControl used as a filter (use FilterMenu)");
       if (tag === "SegmentedControl" && ts.isJsxElement(node.parent)) {
         const options = node.parent.children.filter(
           (child) =>

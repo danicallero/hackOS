@@ -160,7 +160,7 @@
       },
       "scheduleFailed": {
         "subject": "O correo programado «{{deliveryName}}» non se enviou",
-        "body": "{{reason}}\n\nAbre a campaña en hackOS para volver programalo ou envialo agora."
+        "body": "{{reason}}\n\nAbre o correo en hackOS para volver programalo ou envialo agora."
       }
     },
     "rsvp": {

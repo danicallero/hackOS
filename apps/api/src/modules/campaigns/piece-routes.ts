@@ -5,9 +5,9 @@ import {
   createPiece,
   getPiece,
   getPieceVersion,
+  listAllPieces,
   listPieces,
   listPieceVersions,
-  listTemplatePieces,
   renamePiece,
   savePieceVersion,
   setPieceStatus,
@@ -17,12 +17,12 @@ import {
   campaignListQuery,
   campaignParams,
   createPieceBody,
+  pieceOverviewQuery,
   pieceParams,
   pieceVersionListQuery,
   pieceVersionParams,
   renamePieceBody,
   savePieceVersionBody,
-  templatePieceListQuery,
 } from "./schemas.js";
 
 export function registerCampaignPieceRoutes(app: FastifyInstance): void {
@@ -44,17 +44,17 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
   );
 
   r.get(
-    "/api/campaigns/template-pieces",
+    "/api/campaigns/pieces",
     {
       ...canRead,
       schema: {
-        querystring: templatePieceListQuery,
-        summary: "List the pieces of the campaign templates",
+        querystring: pieceOverviewQuery,
+        summary: "List the pieces of every template or campaign",
         description:
-          "Active pieces of the active templates of the viewed edition, each with its `campaign`, the ones changed last first: `limit` (1..200, 50 by default), `offset` and `total`. `copyFrom` starts a piece from one of them (#1420).",
+          "Active pieces of the active templates of the viewed edition or, with `template=false`, of its active campaigns, each with its `campaign`, the ones changed last first: `limit` (1..200, 50 by default), `offset` and `total`. `copyFrom` starts a piece from one of them (#1420).",
       },
     },
-    async (req) => listTemplatePieces(actorOf(req), req.query),
+    async (req) => listAllPieces(actorOf(req), req.query),
   );
 
   r.post(

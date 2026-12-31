@@ -113,10 +113,9 @@ describe("FilterMenu", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("searches a long option list, ranks prefix matches first and Enter picks the first", async () => {
+  it("opens an only filter on its options, searches a long list, ranks prefix matches first and Enter picks the first", async () => {
     act(() => dom.root.render(<SearchableList />));
     await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
-    await act(async () => user.click(getByRole(document.body, "menuitem", { name: "University" })));
     const search = getByRole(document.body, "searchbox");
     await act(async () => user.type(search, "uni"));
     const options = [...document.querySelectorAll('[role="menuitemcheckbox"]')].map(
@@ -170,7 +169,6 @@ describe("FilterMenu", () => {
       ),
     );
     await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
-    await act(async () => user.click(getByRole(document.body, "menuitem", { name: "Status" })));
     expect(
       getByRole(document.body, "menuitemcheckbox", { name: /^Pending\s*, 12 results$/ }),
     ).toBeTruthy();

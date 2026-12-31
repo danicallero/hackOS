@@ -289,6 +289,8 @@ export interface CampaignDelivery {
   send: Pick<CampaignSend, "status" | "startedAt"> | null;
   createdAt: string;
   updatedAt: string;
+  /** The day somebody means it to go out, `YYYY-MM-DD` on the event's clock. It sends nothing. */
+  plannedOn: string | null;
   /** The last time somebody scheduled it, whatever came of it. Null when nobody did. */
   scheduledSend: CampaignScheduledSend | null;
   /** Only in a social delivery: its last attempt to publish. Null when there was none. */

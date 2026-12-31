@@ -12,7 +12,6 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { setupEditorPage } from "../editor-test-kit";
-import CampaignPage from "../page";
 import CampaignDeliveryPage from "./[deliveryId]/page";
 import { ACCEPTED_LOOK_MS, PUBLISHING_LOOK_MS } from "./[deliveryId]/use-publication-watch";
 import { SCHEDULE_LOOK_MS } from "./[deliveryId]/use-schedule-watch";
@@ -166,19 +165,6 @@ beforeEach(() => {
 });
 
 describe("writing a social post (#1420)", () => {
-  it("is created with a name from the campaign", async () => {
-    answerPost = () => social({ post: undefined });
-    await open(<CampaignPage />);
-    await press("create");
-    await choose("menuitem", "campaignDeliverySocial");
-    await write("name", "Teaser{Enter}");
-    expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries", {
-      kind: "social",
-      name: "Teaser",
-    });
-    expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/5");
-  });
-
   it("asks for the account first and then offers what that network has", async () => {
     stored.delivery = social({
       post: undefined,
@@ -265,7 +251,6 @@ describe("writing a social post (#1420)", () => {
     await press("campaignPostAddFiles");
     await press("createCampaignPiece");
     expect(patch).toHaveBeenCalledTimes(1);
-    expect(input("name").value).toBe("Teaser");
     await choose("combobox", "campaignStartFrom");
     await choose("option", "campaignTemplate_announcement");
     answerPost = () => ({ id: 3, campaignId: 7, latestVersion: 1 });
@@ -826,20 +811,5 @@ describe("publishing a post (H53, #1420)", () => {
       await open();
       noButton("campaignPostCorrect");
     });
-  });
-
-  it("shows in the list how far each post has got", async () => {
-    const failed = attempt({ status: "failed" });
-    stored.deliveries = listOf(
-      approvedPost({ id: 1, name: "Failed", publication: failed }),
-      social({ id: 2, name: "Fixed after failing", revision: 5, publication: failed }),
-      approvedPost({ id: 3, name: "Out", publication: attempt({ status: "published" }) }),
-    );
-    await open(<CampaignPage />);
-    shows("campaignPublicationFailed");
-    shows("campaignDeliveryDraft");
-    shows("campaignPublicationPublished");
-    noButton("rowActionsAria Out");
-    button("rowActionsAria Failed");
   });
 });

@@ -320,6 +320,22 @@ function PagesAsSegments() {
   );
 }
 
+function RowsAsSegments() {
+  const { t } = useLocale();
+  const [value, setValue] = useState("all");
+  return (
+    <SegmentedControl
+      label={t("statusColumn")}
+      value={value}
+      onValueChange={setValue}
+      items={[
+        { value: "all", label: t("viewAll") },
+        { value: "active", label: t("rolesActiveView") },
+      ]}
+    />
+  );
+}
+
 export const SEGMENTED_DOC: ComponentDoc = {
   purpose: "dsDocSegmentedControlPurpose",
   usage: "dsDocSegmentedControlUsage",
@@ -356,6 +372,12 @@ export const SEGMENTED_DOC: ComponentDoc = {
     {
       do: { text: "dsDocSegmentedControlDo1", demo: <DisplayControl /> },
       dont: { text: "dsDocSegmentedControlDont1", demo: <PagesAsSegments /> },
+    },
+    {
+      rule: "dsRuleSegmentedFilter",
+      why: "dsRuleSegmentedFilterWhy",
+      do: { text: "dsRuleSegmentedFilterDo", demo: <FilterDemo selected={["Acme"]} /> },
+      dont: { text: "dsRuleSegmentedFilterDont", demo: <RowsAsSegments /> },
     },
   ],
 };
