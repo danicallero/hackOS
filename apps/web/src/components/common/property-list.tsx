@@ -104,7 +104,10 @@ export function PropertyList({
       {beside && (
         <div
           data-panel-heading=""
-          className={cn("border-b", beside === "toolbar" ? "mb-1 pb-3" : "mb-2 pb-2")}
+          className={cn(
+            "border-b",
+            beside === "toolbar" ? "mb-1 pb-3 pointer-coarse:mb-0" : "mb-2 pb-2",
+          )}
         >
           <h2 className="flex min-h-control items-center type-section-title">
             {t("propertiesTitle")}

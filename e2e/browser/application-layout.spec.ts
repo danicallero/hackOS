@@ -165,10 +165,15 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(
     Math.abs(exportIcon!.x + exportIcon!.width / 2 - exportControl!.x - exportControl!.width / 2),
   ).toBeLessThan(1);
-  // docs/design/ui-standard.md §2: Sort and Export follow Filter on the toolbar row.
-  expect(Math.abs(filter!.y - exportControl!.y)).toBeLessThan(2);
+  // docs/design/ui-standard.md §2: Sort follows Filter, and what would leave the search too narrow
+  // ends the next line.
+  expect(Math.abs(filter!.y - sort!.y)).toBeLessThan(2);
   expect(sort!.x - filter!.x - filter!.width).toBeLessThan(12);
-  expect(exportControl!.x - sort!.x - sort!.width).toBeLessThan(12);
+  const moreExports = await page
+    .locator("[data-slot=list-toolbar] [data-slot=split-button]")
+    .boundingBox();
+  expect(moreExports!.x + moreExports!.width).toBeCloseTo(sort!.x + sort!.width, 0);
+  expect(moreExports!.y - sort!.y - sort!.height).toBeCloseTo(8, 0);
   expect(filter!.x - search!.x - search!.width).toBeLessThan(12);
   await page.screenshot({
     path: `artifacts/surfaces/application-mobile-${info.project.name}.png`,

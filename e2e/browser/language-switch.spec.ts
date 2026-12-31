@@ -74,8 +74,12 @@ async function chooseEnglish(page: Page) {
   await page.getByRole("menuitem", { name: /Idioma/ }).click();
   await page.getByRole("menuitemradio", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  if (phone) await page.keyboard.press("Escape");
-  else await expect(page.getByRole("link", { name: "Schedule" }).first()).toBeVisible();
+  if (phone) {
+    // While the menu closes, Escape is still its own and the sidebar stays open.
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(account).toHaveCount(0);
+  } else await expect(page.getByRole("link", { name: "Schedule" }).first()).toBeVisible();
 }
 
 async function expectSpanish(page: Page) {

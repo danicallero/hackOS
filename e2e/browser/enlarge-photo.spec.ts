@@ -72,6 +72,7 @@ test.describe("on a tablet", () => {
   // A table row on a wide window, a phone row on a narrow one.
   for (const width of [1280, 390])
     test(`in a list the photo grows and the rest of the row opens the person at ${width}px (H22)`, async ({
+      browserName,
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -121,8 +122,12 @@ test.describe("on a tablet", () => {
       await large.tap();
       await expect(large).toHaveCount(0);
       await expect(page).toHaveURL(/\/users$/);
-      await page.keyboard.press("Tab");
+      // Out of the row and back: after a tap, Firefox only counts as the keyboard's a focus that a key moved.
+      const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
       await row.focus();
+      await page.keyboard.press(`Shift+${tab}`);
+      await page.keyboard.press(tab);
+      await expect(row).toBeFocused();
       await expect(large).toBeVisible();
       await row.getByText("Ada Lovelace").tap();
       await expect(page).toHaveURL(/\/users\/11/, { timeout: 20_000 });
