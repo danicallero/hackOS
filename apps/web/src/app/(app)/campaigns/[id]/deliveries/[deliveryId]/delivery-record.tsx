@@ -5,11 +5,18 @@ import {
   type Campaign,
   type CampaignDeliveryDetail,
 } from "@hackos/shared/campaigns";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
-import { Property, PropertyList, TextProperty } from "@/components/common/property-list";
+import {
+  DayProperty,
+  Property,
+  PropertyList,
+  TextProperty,
+} from "@/components/common/property-list";
 import { RecordLayout } from "@/components/common/record-layout";
+import { StatusBadge } from "@/components/common/status-badge";
 import { approverName, DELIVERY_KIND, deliveryState } from "@/lib/campaign-delivery-copy";
 import { authorName } from "@/lib/campaign-pieces";
 import { formatEventDate } from "@/lib/datetime";
@@ -21,6 +28,7 @@ export function DeliveryRecord({
   delivery,
   actions,
   onRename,
+  onPlan,
   children,
 }: {
   campaign: Campaign;
@@ -28,6 +36,8 @@ export function DeliveryRecord({
   actions?: ReactNode;
   /** Absent when the name can only be read. */
   onRename?: (name: string) => Promise<void>;
+  /** Absent when it has no day of its own to change. */
+  onPlan?: (day: string | null) => Promise<void>;
   children: ReactNode;
 }) {
   const { t, language } = useLocale();
@@ -37,9 +47,20 @@ export function DeliveryRecord({
     <RecordLayout
       header={
         <PageHeader
-          context={<BackLink href={`/campaigns/${campaign.id}`} label={campaign.name} />}
+          context={
+            <BackLink
+              href={campaign.isTemplate ? "/campaigns?view=templates" : "/campaigns"}
+              label={t(campaign.isTemplate ? "campaignTemplates" : "campaigns")}
+            />
+          }
           title={delivery.name}
-          state={<CampaignStateBadge state={deliveryState(delivery)} />}
+          state={
+            campaign.isTemplate ? (
+              <StatusBadge tone="neutral">{t("campaignTemplate")}</StatusBadge>
+            ) : (
+              <CampaignStateBadge state={deliveryState(delivery)} />
+            )
+          }
           secondaryActions={actions}
         />
       }
@@ -53,9 +74,22 @@ export function DeliveryRecord({
             disabled={!onRename}
             onSave={async (name) => onRename?.(name ?? "")}
           />
+          {(onPlan || delivery.plannedOn) && (
+            <DayProperty
+              label={t("campaignPlannedOn")}
+              value={delivery.plannedOn}
+              disabled={!onPlan}
+              onSave={async (day) => onPlan?.(day)}
+            />
+          )}
           <Property label={t("campaignDeliveryKind")}>{t(DELIVERY_KIND[delivery.kind])}</Property>
           <Property label={t("campaignDeliveryAuthor")}>{authorName(delivery.author, t)}</Property>
           <Property label={t("lastUpdated")}>{date(delivery.updatedAt)}</Property>
+          <Property label={t("campaignFiles")}>
+            <Link href={`/campaigns/${campaign.id}`} className="underline underline-offset-4">
+              {t("campaignSeeFiles")}
+            </Link>
+          </Property>
           {approval && (
             <Property label={t("campaignDeliveryApprovedBy")}>{approverName(delivery, t)}</Property>
           )}

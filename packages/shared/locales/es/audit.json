@@ -576,10 +576,10 @@
       "stand_codes.exported": "{actor} exportó los códigos de los stands"
     },
     "campaign": {
-      "created": "{actor} creó la campaña {thing}",
-      "updated": "{actor} editó la campaña {thing}",
-      "archived": "{actor} archivó la campaña {thing}",
-      "restored": "{actor} restauró la campaña {thing}"
+      "created": "{actor} creó {thing}, de correos y redes",
+      "updated": "{actor} editó {thing}, de correos y redes",
+      "archived": "{actor} archivó {thing}, de correos y redes",
+      "restored": "{actor} restauró {thing}, de correos y redes"
     },
     "campaign_piece": {
       "created": "{actor} creó el diseño {thing}",
@@ -589,22 +589,23 @@
       "restored": "{actor} restauró el diseño {thing}"
     },
     "campaign_asset": {
-      "uploaded": "{actor} subió un archivo a la campaña {thing}",
-      "generated": "{actor} generó un archivo de la campaña {thing}",
-      "archived": "{actor} archivó un archivo de la campaña {thing}",
-      "restored": "{actor} restauró un archivo de la campaña {thing}",
-      "deleted": "{actor} eliminó un archivo de la campaña {thing}"
+      "uploaded": "{actor} subió un archivo a {thing}, de correos y redes",
+      "generated": "{actor} generó un archivo de {thing}, de correos y redes",
+      "archived": "{actor} archivó un archivo de {thing}, de correos y redes",
+      "restored": "{actor} restauró un archivo de {thing}, de correos y redes",
+      "deleted": "{actor} eliminó un archivo de {thing}, de correos y redes"
     },
     "campaign_render": {
       "requested": "{actor} pidió un archivo del diseño {thing}",
       "canceled": "{actor} canceló un archivo del diseño {thing}"
     },
     "campaign_delivery": {
-      "created": "{actor} creó {thing}, un correo o publicación de campaña",
-      "updated": "{actor} editó {thing}, un correo o publicación de campaña",
-      "approved": "{actor} aprobó {thing}, un correo o publicación de campaña",
-      "approval_withdrawn": "{actor} retiró la aprobación de {thing}, un correo o publicación de campaña",
-      "canceled": "{actor} canceló {thing}, un correo o publicación de campaña",
+      "created": "{actor} creó {thing}, un correo o publicación",
+      "updated": "{actor} editó {thing}, un correo o publicación",
+      "approved": "{actor} aprobó {thing}, un correo o publicación",
+      "approval_withdrawn": "{actor} retiró la aprobación de {thing}, un correo o publicación",
+      "planned": "{actor} cambió el día previsto de {thing}, un correo o publicación",
+      "canceled": "{actor} canceló {thing}, un correo o publicación",
       "test_requested": "{actor} envió una prueba del correo {thing}",
       "recipients_viewed": "{actor} miró quién recibe el correo {thing}",
       "send_started": "{actor} envió el correo {thing}",
@@ -787,7 +788,7 @@
     "libraries": "Listas",
     "privacy": "Datos y privacidad",
     "exports": "Exportaciones",
-    "campaigns": "Campañas"
+    "campaigns": "Correos y redes"
   },
   "nouns": {
     "role": "rol",
@@ -1121,7 +1122,7 @@
     "steps": "Pasos",
     "mode": "Vista",
     "languages": "Idiomas",
-    "campaignId": "Campaña",
+    "campaignId": "Correo o publicación",
     "objective": "Objetivo",
     "pieceId": "Diseño",
     "version": "Versión",

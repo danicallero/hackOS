@@ -151,7 +151,7 @@ describe("starting a piece from another one (#1420)", () => {
   it("offers the ones in templates and copies the design with its images", async () => {
     const { headers, id, image, piece } = await designer();
     const list = async () =>
-      (await call(headers, "GET", "/template-pieces")).json() as CampaignTemplatePiecePage;
+      (await call(headers, "GET", "/pieces")).json() as CampaignTemplatePiecePage;
     expect(await list()).toEqual({ items: [], total: 0 });
     const kept = await call(headers, "POST", `/${id}/copy`, { name: "Party", isTemplate: true });
     const { id: templateId } = kept.json() as Campaign;

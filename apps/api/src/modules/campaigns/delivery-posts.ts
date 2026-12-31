@@ -1,3 +1,4 @@
+import { isAccountMention, mentionsWrittenIn } from "@hackos/shared/campaign-mentions";
 import { campaignPostProblems } from "@hackos/shared/campaign-networks";
 import {
   CAMPAIGN_MENTIONS_OF_ALL,
@@ -117,9 +118,9 @@ function writtenFor(
   return tags.length === tagIds.length ? { ...post, thread: { title, tags } } : null;
 }
 
-type Mentioned = Pick<CampaignMention, "kind" | "id">;
+type Mentioned = PostInput["mentions"][number];
 
-const isSame = (left: Mentioned, right: Mentioned) =>
+const isSame = (left: Pick<CampaignMention, "kind" | "id">, right: typeof left) =>
   left.kind === right.kind && left.id === right.id;
 
 /** Null when one of them is not known. */
@@ -133,10 +134,9 @@ function namesOf(
 
 /** The people nobody has named yet, by the name they have in the server now. */
 async function peopleAmong(
-  { channel, mentions: known }: Destination,
+  { mentions: known }: Destination,
   wanted: readonly Mentioned[],
 ): Promise<CampaignMention[]> {
-  if (channel.network !== "discord") return [];
   const unknown = wanted.filter(
     (one) => one.kind === "person" && !known.some((mention) => isSame(mention, one)),
   );
@@ -152,6 +152,20 @@ const isPerson = ({ kind }: CampaignMention) => kind === "person";
 const withMentions = (post: CampaignPost, mentions: CampaignMention[]): CampaignPost =>
   mentions.length > 0 ? { ...post, mentions } : post;
 
+/** Who a post there can name: nobody by id on Instagram and X, where the handle is enough. */
+async function knownMentions(
+  destination: Destination,
+  saved: CampaignPost | undefined,
+  wanted: readonly Mentioned[],
+  accounts: readonly CampaignMention[],
+): Promise<readonly CampaignMention[]> {
+  const { network } = destination.channel;
+  if (network === "linkedin") return accounts;
+  if (network !== "discord") return [];
+  const known = [...destination.mentions, ...(saved?.mentions ?? []).filter(isPerson)];
+  return [...known, ...(await peopleAmong({ ...destination, mentions: known }, wanted))];
+}
+
 /**
  * Asks the provider only for a channel, a tag or somebody to notify the delivery does not have yet, so never in a transaction.
  * One that another post of the campaign has can be written again without it: that is how a copy
@@ -160,15 +174,21 @@ const withMentions = (post: CampaignPost, mentions: CampaignMention[]): Campaign
 export async function postToSave(
   actorId: number,
   { kind, campaignId, post: saved }: CampaignDeliveryDetail,
-  { channelId, mentions: wanted, ...content }: PostInput,
+  { channelId, mentions, ...content }: PostInput,
 ): Promise<CampaignPost> {
   if (kind !== "social") throw deliveryNotSocial();
+  const accounts = mentionsWrittenIn(content.text, mentions.filter(isAccountMention));
+  const wanted: Mentioned[] = [
+    ...mentions.filter((mention) => !isAccountMention(mention)),
+    ...accounts,
+  ];
   if (saved?.channel.id === channelId) {
     const tags = saved.thread?.tags ?? null;
-    const known = saved.mentions ?? [];
+    const isOnLinkedin = saved.channel.network === "linkedin";
+    const known = isOnLinkedin ? accounts : (saved.mentions ?? []);
     const same = writtenFor({ channel: saved.channel, tags, mentions: known }, content);
-    const mentions = namesOf(known, wanted);
-    if (same && mentions) return withMentions(same, mentions);
+    const named = namesOf(known, wanted);
+    if (same && named) return withMentions(same, named);
   }
   const used = await channelUsedIn(campaignId, channelId);
   const listed = await channelAtProvider(actorId, channelId).catch((error) => {
@@ -187,18 +207,13 @@ export async function postToSave(
       code: ERROR_REASONS.CAMPAIGN_FORUM_TAG_UNKNOWN,
     });
   }
-  const known = [...destination.mentions, ...(saved?.mentions ?? []).filter(isPerson)];
-  const people = await peopleAmong({ ...destination, mentions: known }, wanted);
-  const mentions =
-    destination.channel.network === "discord" || wanted.length === 0
-      ? namesOf([...known, ...people], wanted)
-      : null;
-  if (!mentions) {
+  const named = namesOf(await knownMentions(destination, saved, wanted, accounts), wanted);
+  if (!named) {
     throw new BadRequestError("The channel cannot notify one of those roles or people", {
       code: ERROR_REASONS.CAMPAIGN_MENTION_UNKNOWN,
     });
   }
-  return withMentions(post, mentions);
+  return withMentions(post, named);
 }
 
 export async function savePost(
@@ -228,7 +243,8 @@ function channelReason(
   const now = listed.find(({ id }) => id === channel.id);
   if (!now) return "channel_missing";
   if (now.status !== "connected") return "channel_disconnected";
-  if (!mentions.every((mention) => canNotify(now, mention))) return "mention_unavailable";
+  const notified = mentions.filter((mention) => !isAccountMention(mention));
+  if (!notified.every((mention) => canNotify(now, mention))) return "mention_unavailable";
   if (!thread) return null;
   const { tags = [], needsTag = false } = now.forum ?? {};
   if (!thread.tags.every((chosen) => tags.some(({ id }) => id === chosen.id))) {

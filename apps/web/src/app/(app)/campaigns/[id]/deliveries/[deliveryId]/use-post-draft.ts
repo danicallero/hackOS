@@ -1,5 +1,6 @@
 "use client";
 
+import { isAccountMention } from "@hackos/shared/campaign-mentions";
 import {
   type CampaignAsset,
   type CampaignChannel,
@@ -58,10 +59,11 @@ export function usePostDraft(latest: CampaignDeliveryDetail) {
         const placement = post && placements.includes(post.placement) ? post.placement : first;
         const thread = forum && { title: post?.thread?.title ?? "", tags: [] };
         const channel = { id, network, name };
-        const mentions =
-          network === "discord"
-            ? post?.mentions?.filter((mention) => canNotify(reach, mention))
-            : undefined;
+        const mentions = post?.mentions?.filter((mention) =>
+          isAccountMention(mention)
+            ? network === "linkedin"
+            : network === "discord" && canNotify(reach, mention),
+        );
         return { post: { language, text: "", ...post, channel, placement, thread, mentions } };
       }),
     writeThread: (part: Partial<CampaignThread>) =>

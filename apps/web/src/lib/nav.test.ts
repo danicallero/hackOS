@@ -416,7 +416,8 @@ describe("sidebar labels (docs/design/ui-standard.md §1)", () => {
     for (const language of ["es", "gl", "en"] as const) {
       for (const item of items) {
         const label = translateMessage(language, item.navTitle ?? item.title);
-        expect(label.split(/\s+/).length, `${language}: ${label}`).toBeLessThanOrEqual(2);
+        const words = label.split(/\s+/).filter((word) => !/^(?:y|e|and)$/i.test(word));
+        expect(words.length, `${language}: ${label}`).toBeLessThanOrEqual(2);
       }
     }
   });

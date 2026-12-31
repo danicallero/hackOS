@@ -333,6 +333,7 @@ export const AUDIT_EVENTS = {
       "approved",
       "approval_withdrawn",
       "canceled",
+      "planned",
       "test_requested",
       "recipients_viewed",
       "send_started",

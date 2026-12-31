@@ -6,7 +6,7 @@ import { createUserWithCapabilities, type useTestApp } from "../helpers.js";
 export const createEditor = () =>
   createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ, CAPABILITIES.CAMPAIGNS_WRITE]);
 
-export type Method = "GET" | "POST" | "PATCH" | "DELETE";
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export function campaignRequests(getApp: ReturnType<typeof useTestApp>) {
   async function call(

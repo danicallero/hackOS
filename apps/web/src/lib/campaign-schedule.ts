@@ -66,3 +66,9 @@ export function readSchedule(
     note: change && t(`campaignScheduleHour_${change}`, { date }),
   };
 }
+
+const USUAL_HOUR = "10:00";
+
+/** What a new schedule starts from: the day somebody planned, unless it is over. */
+export const plannedTime = ({ plannedOn }: Pick<CampaignDelivery, "plannedOn">, today: string) =>
+  plannedOn && plannedOn >= today ? `${plannedOn}T${USUAL_HOUR}` : "";

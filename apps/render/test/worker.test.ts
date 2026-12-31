@@ -22,6 +22,7 @@ import { readWorkerConfig } from "../src/worker/config.js";
 import { type RenderWorker, startRenderWorker, type WorkerOptions } from "../src/worker/server.js";
 import { isAlive } from "./fixtures/is-alive.js";
 import { blank } from "./stand-in-art.js";
+import { eventually } from "./wait.js";
 import { firstEvent, readAnswer, readRefusal } from "./worker-caller.js";
 
 const SECRET = "a-made-up-secret-of-32-characters";
@@ -114,7 +115,7 @@ const readiness = async () => {
   return { status: response.status, ...((await response.json()) as { problems: string[] }) };
 };
 
-const untilReady = () => vi.waitFor(async () => expect((await readiness()).status).toBe(200));
+const untilReady = () => eventually(async () => expect((await readiness()).status).toBe(200));
 
 const post = (body: unknown, init: RequestInit = {}, path = "/renders") =>
   fetch(at(path), {
@@ -339,9 +340,9 @@ describe("a caller that leaves", () => {
     socket.write(
       `POST /renders HTTP/1.1\r\nHost: a\r\nAuthorization: Bearer ${SECRET}\r\nContent-Length: 900\r\n\r\n{"req`,
     );
-    await vi.waitFor(async () => expect(await leftovers()).toHaveLength(1));
+    await eventually(async () => expect(await leftovers()).toHaveLength(1));
     socket.destroy();
-    await vi.waitFor(async () => expect(await leftovers()).toEqual([]));
+    await eventually(async () => expect(await leftovers()).toEqual([]));
     expect((await post({ request })).status).toBe(200);
   });
 });
@@ -400,7 +401,7 @@ describe("readiness", () => {
 
   it("says what failed and checks again", async () => {
     await start({ checkRetryMs: 20 }, () => Promise.reject(new Error("FFmpeg not found")));
-    await vi.waitFor(async () =>
+    await eventually(async () =>
       expect((await readiness()).problems).toEqual(["FFmpeg not found"]),
     );
     play = draw;
@@ -437,7 +438,7 @@ describe("shutdown", () => {
     socket.write(
       `POST /renders HTTP/1.1\r\nHost: a\r\nAuthorization: Bearer ${SECRET}\r\nContent-Length: 900\r\n\r\n{`,
     );
-    await vi.waitFor(async () => expect(await leftovers()).toHaveLength(1));
+    await eventually(async () => expect(await leftovers()).toHaveLength(1));
     await worker.close();
     expect(await leftovers()).toEqual([]);
 
@@ -509,7 +510,7 @@ describe("a preview", () => {
     });
     upload.on("error", () => {});
     upload.write("{");
-    await vi.waitFor(async () => expect(await leftovers()).toHaveLength(1));
+    await eventually(async () => expect(await leftovers()).toHaveLength(1));
     return upload;
   }
 
@@ -522,7 +523,7 @@ describe("a preview", () => {
     expect(await readRefusal(refused)).toMatchObject({ status: 503, code: "busy" });
     upload.destroy();
     await vi.waitFor(async () => expect((await preview({ request })).status).toBe(200), 5000);
-    await vi.waitFor(async () => expect(await leftovers()).toEqual([]));
+    await eventually(async () => expect(await leftovers()).toEqual([]));
     expect(log).not.toHaveBeenCalledWith("request failed", expect.anything());
   });
 

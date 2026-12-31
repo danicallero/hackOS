@@ -261,7 +261,7 @@ describe("Activity reminders settings (H59)", () => {
   });
 
   it("offers the notices of campaigns only to whoever sends them (H51, #1420)", async () => {
-    const row = "Campaigns, Inbox, Email, Push";
+    const row = "Emails and social, Inbox, Email, Push";
     const { unmount } = await renderMobile(<NotificationSettingsScreen />);
     expect(await screen.findByLabelText("Announcements, Inbox, Email, Push")).toBeTruthy();
     expect(screen.queryByLabelText(row)).toBeNull();

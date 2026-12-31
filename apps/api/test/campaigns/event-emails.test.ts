@@ -227,6 +227,18 @@ describe("a reminder to give the place back (H15, #1420)", () => {
     expect((await call(headers, "GET", `/${id}/deliveries`)).json().total).toBe(0);
   });
 
+  it("can be read before creating it", async () => {
+    const headers = asUser(await createUserWithCapabilities([CAMPAIGNS_READ]));
+    const path = "/email-starts/place_reminder/preview?language=gl";
+    const res = await call(headers, "GET", path);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ language: "gl", images: [] });
+    expect(res.json().html).not.toMatch(/\{\{|mail\./);
+    const { rows } = await pool.query("SELECT 1 FROM campaign_deliveries");
+    expect(rows).toHaveLength(0);
+    expect((await call(asUser(await createUser()), "GET", path)).statusCode).toBe(403);
+  });
+
   it("is not a post", async () => {
     const all = [CAMPAIGNS_READ, CAMPAIGNS_WRITE, APPLICATIONS_REVIEW];
     expect((await start(all, { kind: "social" })).res.statusCode).toBe(400);

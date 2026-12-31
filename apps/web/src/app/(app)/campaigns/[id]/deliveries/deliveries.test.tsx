@@ -14,7 +14,6 @@ import { UnsavedChangesProvider } from "@/components/common/unsaved-changes-prov
 import { ApiError, api, apiFile, apiUpload } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { setupEditorPage } from "../editor-test-kit";
-import CampaignPage from "../page";
 import CampaignDeliveryPage from "./[deliveryId]/page";
 import { PREVIEW_PAUSE_MS } from "./[deliveryId]/use-email-preview";
 import {
@@ -36,7 +35,7 @@ const view = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() },
   apiFile: vi.fn(),
   apiUpload: vi.fn(),
 }));
@@ -141,90 +140,63 @@ beforeEach(() => {
   vi.mocked(apiFile).mockResolvedValue(new Blob(["x"], { type: "image/png" }));
 });
 
-describe("deliveries of a campaign (#1420)", () => {
-  const social = delivery(undefined, { id: 6, kind: "social", name: "Teaser" });
-
-  it("say when one was sent, which cannot be canceled any more", async () => {
-    stored.deliveries = listOf(
-      approved(undefined, { send: { status: "finished", startedAt: "2026-12-01T10:00:00.000Z" } }),
-    );
-    await render(<CampaignPage />);
-    shows("campaignSendFinished");
-    hides("campaignDeliveryApproved");
-    noButton(/^rowActionsAria/);
-  });
-
-  it("lists each with its kind and state, and only cancels what can still go out", async () => {
-    stored.deliveries = listOf(
-      delivery(),
-      social,
-      delivery(undefined, { id: 8, name: "Old one", status: "canceled" }),
-    );
-    await open(<CampaignPage />);
-    const link = getByRole(dom.container, "link", { name: /^Welcome/ });
-    expect(link.getAttribute("href")).toBe("/campaigns/7/deliveries/5");
-    expect(link.textContent).toContain("campaignDeliveryEmail");
-    expect(link.textContent).toContain("campaignDeliveryDraft");
-    shows("campaignDeliverySocial");
-    button("rowActionsAria Teaser");
-    noButton("rowActionsAria Old one");
-    await press("rowActionsAria Welcome");
-    await choose("menuitem", "campaignEmailCancel");
-    expect(posts("/cancel")).toHaveLength(0);
-    await press("campaignEmailCancel");
-    expect(posts("/cancel").map(([path]) => path)).toEqual([
-      "/api/campaigns/7/deliveries/5/cancel",
-    ]);
-  });
-
-  it("creates an email with its name and opens it", async () => {
-    await openGuarded(<CampaignPage />);
-    await press("create");
-    await choose("menuitem", "campaignDeliveryEmail");
-    await act(async () => person.user.type(input("name"), " Welcome {Enter}"));
-    expect(posts("/deliveries").map(([, body]) => body)).toEqual([
-      { kind: "email", name: "Welcome" },
-    ]);
-    expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/5");
-    hides("unsavedChanges");
-  });
-
-  it("starts a reminder to give the place back, already written", async () => {
-    can(CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAPABILITIES.APPLICATIONS_REVIEW);
-    await openGuarded(<CampaignPage />);
-    await press("create");
-    await choose("menuitem", "campaignDeliveryEmail");
-    await choose("combobox", "campaignStartFrom");
-    await choose("option", "newCampaignPlaceReminder");
-    await press("create");
-    expect(posts("/deliveries").map(([, body]) => body)).toEqual([
-      {
-        kind: "email",
-        name: "campaignPlaceReminderName",
-        startFrom: "place_reminder",
-      },
-    ]);
-    expect(view.router.push.mock.calls[0]?.[0]).toBe("/campaigns/7/deliveries/5");
-  });
-
-  it("offers no reminder to someone who cannot see applications", async () => {
-    await open(<CampaignPage />);
-    await press("create");
-    await choose("menuitem", "campaignDeliveryEmail");
-    expect(queryByRole(document.body, "combobox", { name: "campaignStartFrom" })).toBeNull();
-  });
-
+describe("an email nobody is writing (#1420)", () => {
   it.each([
-    ["someone who only reads", "active", [CAMPAIGNS_READ, CAMPAIGNS_APPROVE]],
-    ["an archived campaign", "archived", [CAMPAIGNS_READ, CAMPAIGNS_WRITE]],
-  ] as const)("offers no change to %s", async (_who, status, capabilities) => {
+    ["someone who only reads", [CAMPAIGNS_READ]],
+    ["whoever wrote it, once approved", [CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE]],
+  ] as const)("is shown to %s as it arrives, without its source", async (_who, capabilities) => {
     can(...capabilities);
-    stored.campaign = campaign(status);
-    stored.deliveries = listOf(delivery());
-    await open(<CampaignPage />);
-    shows("Welcome");
-    noButton("create");
-    noButton(/rowActionsAria/);
+    const items = [{ asset: image(21), source: null }];
+    stored.delivery = approved({ en: text({ body: "![Poster](asset:21)" }) }, { items });
+    await open();
+    expect(frame().srcdoc).toContain("See you there");
+    shows("Doors open");
+    hides("![Poster](asset:21)");
+    hides("campaignEmailFormat");
+    hides("poster-21.png");
+  });
+});
+
+describe("the day it is meant for (#1420)", () => {
+  it("is changed where it is read, and leaves the text alone", async () => {
+    const put = vi.mocked(api.put);
+    stored.delivery = delivery(undefined, { plannedOn: "2099-01-14" });
+    put.mockResolvedValue(delivery(undefined, { plannedOn: null }));
+    await open();
+    await press(/^campaignPlannedOn/);
+    await press("clearDate");
+    await press("saveChanges");
+    expect(put).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5/plan", { plannedOn: null });
+    expect(saveButton()).toBeNull();
+  });
+});
+
+describe("the name of a new one (#1420)", () => {
+  it("is its subject the first time it is saved, and stays afterwards", async () => {
+    stored.delivery = delivery({}, { name: "campaignUntitledEmail" });
+    await open();
+    await write("campaignEmailSubject", "Doors open at nine");
+    patch.mockResolvedValue(
+      delivery({ en: text({ subject: "Doors open at nine" }) }, { name: "Doors", revision: 4 }),
+    );
+    await save();
+    expect(lastPatch()[1]).toMatchObject({ name: "Doors open at nine" });
+    await write("campaignEmailSubject", "Another");
+    await save();
+    expect(lastPatch()[1]).not.toHaveProperty("name");
+  });
+});
+
+describe("keeping one as a template (#1420)", () => {
+  it("copies what is saved and leaves this one as it is", async () => {
+    answerPost = () => delivery(undefined, { id: 9, campaignId: 12 });
+    await open();
+    await press("campaignSaveAsTemplate");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/deliveries", {
+      ...{ kind: "email", name: "Welcome", isTemplate: true },
+      copyFrom: { campaignId: 7, deliveryId: 5 },
+    });
+    expect(input("campaignEmailSubject").value).toBe("Doors open");
   });
 });
 

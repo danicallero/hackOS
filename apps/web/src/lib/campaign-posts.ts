@@ -1,3 +1,4 @@
+import { isAccountMention, mentionsWrittenIn } from "@hackos/shared/campaign-mentions";
 import {
   CAMPAIGN_ALT_TEXT_MAX_LENGTH,
   CAMPAIGN_NETWORK_RULES,
@@ -14,6 +15,7 @@ import {
   type CampaignDelivery,
   type CampaignDeliveryDetail,
   type CampaignDeliveryProblem,
+  type CampaignMention,
   type CampaignNetwork,
   type CampaignPlacement,
   type CampaignPost,
@@ -54,7 +56,10 @@ const tagIdsOf = (post: CampaignPost | null | undefined) =>
   post?.thread?.tags.map(({ id }) => id) ?? [];
 
 const mentionedIn = (post: CampaignPost | null | undefined) =>
-  (post?.mentions ?? []).map(({ kind, id }) => ({ kind, id }));
+  mentionsWrittenIn(post?.text ?? "", post?.mentions).map((mention) => {
+    const { kind, id, name } = mention;
+    return isAccountMention(mention) ? { kind, id, name } : { kind, id };
+  });
 
 const postInput = (post: CampaignPost | null): PostChanges["post"] =>
   post
@@ -66,7 +71,7 @@ const postInput = (post: CampaignPost | null): PostChanges["post"] =>
         ...(post.thread && {
           thread: { title: post.thread.title, tagIds: tagIdsOf(post) },
         }),
-        ...(post.mentions?.length && { mentions: mentionedIn(post) }),
+        ...(mentionedIn(post).length > 0 && { mentions: mentionedIn(post) }),
       }
     : undefined;
 
@@ -99,7 +104,7 @@ export function postChanges(from: PostDraftContent, to: PostDraftContent): PostC
 /** Whether the API would store it, even if the network would not take it. */
 export const postFits = ({ post, files }: PostDraftContent): boolean =>
   (post?.text.length ?? 0) <= CAMPAIGN_POST_TEXT_MAX_LENGTH &&
-  (post?.mentions?.length ?? 0) <= CAMPAIGN_MAX_MENTIONS &&
+  mentionedIn(post).length <= CAMPAIGN_MAX_MENTIONS &&
   (post?.thread?.title.length ?? 0) <= CAMPAIGN_THREAD_TITLE_MAX_LENGTH &&
   files.every(({ altText }) => altText.trim().length <= CAMPAIGN_ALT_TEXT_MAX_LENGTH);
 
@@ -193,6 +198,11 @@ export type PublicationOutcome =
 export const publicationsApi = {
   channels: (signal?: AbortSignal) =>
     api.get<CampaignChannelList>("/api/campaigns/channels", { signal }),
+  accounts: (channelId: string, q: string, signal?: AbortSignal) =>
+    api.get<{ items: CampaignMention[] }>("/api/campaigns/accounts", {
+      signal,
+      query: { channelId, q },
+    }),
   discordPeople: (q: string, signal?: AbortSignal) =>
     api.get<{ items: DiscordPerson[] }>("/api/campaigns/discord/people", { signal, query: { q } }),
   /** At once without a time. Moves the one that waits, if there is one. */

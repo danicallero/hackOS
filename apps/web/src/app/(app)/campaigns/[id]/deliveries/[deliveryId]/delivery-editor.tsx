@@ -1,6 +1,7 @@
 "use client";
 
 import type { Campaign, CampaignDeliveryDetail } from "@hackos/shared/campaigns";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { type ReactNode, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -70,13 +71,27 @@ export function DeliveryEditor({
       campaign={campaign}
       delivery={delivery}
       onRename={readOnly ? undefined : (name) => actions.rename(campaignName(name))}
+      onPlan={!campaign.isTemplate && canCancel ? actions.plan : undefined}
       actions={
-        canCancel && (
-          <Button variant="outline" onClick={() => setCanceling(true)}>
-            <ProhibitIcon aria-hidden="true" />
-            {t(DELIVERY_COPY[delivery.kind].cancel)}
-          </Button>
-        )
+        <>
+          {notice.canWrite && !campaign.isTemplate && delivery.status !== "canceled" && (
+            <Button
+              variant="outline"
+              disabled={draft.dirty}
+              loading={actions.pending === "template"}
+              onClick={() => void actions.saveAsTemplate()}
+            >
+              <CopyIcon aria-hidden="true" />
+              {t("campaignSaveAsTemplate")}
+            </Button>
+          )}
+          {canCancel && (
+            <Button variant="outline" onClick={() => setCanceling(true)}>
+              <ProhibitIcon aria-hidden="true" />
+              {t(DELIVERY_COPY[delivery.kind].cancel)}
+            </Button>
+          )}
+        </>
       }
     >
       <form

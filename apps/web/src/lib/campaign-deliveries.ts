@@ -22,8 +22,7 @@ import type { Language } from "@hackos/shared/locale";
 import { api } from "@/lib/api";
 import { audienceFits, sameAudience } from "@/lib/campaign-audience";
 import { showsImage } from "@/lib/campaign-email-body";
-import { OUTGOING_KEY } from "@/lib/campaign-outgoing";
-import { CAMPAIGN_LIST_KEY } from "@/lib/campaigns";
+import { CAMPAIGN_LIST_KEY, OUTGOING_KEY } from "@/lib/campaigns";
 import { LANGS } from "@/lib/i18n";
 import { expireServerStatePrefix, type ServerStateKey, writeServerState } from "@/lib/server-state";
 
@@ -67,7 +66,8 @@ export interface PostChanges {
     language: Language;
     text: string;
     thread?: { title: string; tagIds: string[] };
-    mentions?: Pick<CampaignMention, "kind" | "id">[];
+    /** With its name only on LinkedIn, where the text has it. */
+    mentions?: (Pick<CampaignMention, "kind" | "id"> & { name?: string })[];
   };
 }
 
@@ -91,8 +91,13 @@ export const deliveriesApi = {
   ) => api.post<CampaignDeliveryDetail>(deliveriesPath(campaignId), delivery),
   rename: (delivery: DeliveryId, basedOn: number, name: string) =>
     api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, name }),
-  save: (delivery: DeliveryId, basedOn: number, changes: EmailChanges | PostChanges) =>
-    api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, ...changes }),
+  save: (
+    delivery: DeliveryId,
+    basedOn: number,
+    changes: (EmailChanges | PostChanges) & { name?: string },
+  ) => api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, ...changes }),
+  plan: (delivery: DeliveryId, plannedOn: string | null) =>
+    api.put<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/plan`, { plannedOn }),
   approve: (delivery: DeliveryId, revision: number, confirmUnpublishedResult = false) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/approve`, {
       revision,
