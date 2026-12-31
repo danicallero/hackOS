@@ -17,6 +17,8 @@ const views = (page: Page) => page.getByRole("navigation", { name: "Design syste
 
 /** Below lg the entries fold behind "Browse" and close on every pick. */
 async function browse(page: Page) {
+  // The page comes drawn from the server, and a press before it is ready does nothing.
+  await expect(page.locator("html")).toHaveAttribute("data-locale-ready", "true");
   const toggle = page.getByRole("button", { name: "Browse" });
   if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) !== "true")
     await toggle.click();

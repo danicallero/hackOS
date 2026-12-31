@@ -85,7 +85,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
     };
   }, [search, language, manual, dirty]);
 
-  const settle = useEffectEvent(() => {
+  function settle() {
     const typed = parseTyped(search);
     const exact = options.find(
       (city) =>
@@ -112,11 +112,12 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
     onChange(typed);
     setManual(true);
     onBlur?.();
-  });
+  }
+  const settleAfterSearch = useEffectEvent(settle);
   useEffect(() => {
     if (!settling || status === "loading") return;
     setSettling(false);
-    settle();
+    settleAfterSearch();
   }, [settling, status]);
 
   function selectCity(city: CityValue) {
@@ -272,7 +273,11 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
         className="h-auto min-h-(--target-min) py-1 pointer-coarse:min-h-control"
         disabled={disabled}
         onClick={() => {
+          // Left to the timer of the blur, what was searched would replace what is typed meanwhile.
+          window.clearTimeout(closeTimer.current);
+          setSettling(false);
           setOpen(false);
+          if (dirty && search.length > 0) settle();
           setManual(true);
         }}
       >
