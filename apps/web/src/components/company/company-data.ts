@@ -2,14 +2,17 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
+import { companyPostHref } from "@hackos/shared/notification-destinations";
 import { useMemo } from "react";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import { NETWORK } from "@/lib/campaign-delivery-copy";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { companyPending } from "@/lib/company-pending";
+import { companyPostsApi } from "@/lib/company-posts";
 import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { openSteps, readOnboarding } from "@/lib/onboarding";
@@ -82,6 +85,16 @@ export function useCompanyTalks(enterpriseId: number) {
   return query;
 }
 
+/** #2207: the posts whose company has to approve them. */
+export function useCompanyPosts(enterpriseId: number) {
+  return useLiveQuery(
+    (signal) => companyPostsApi.list(enterpriseId, signal),
+    sponsorsScope,
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: ["enterprise", enterpriseId, "posts"] },
+  );
+}
+
 /** H71, H73 */
 export function useSponsorPageDeadlines() {
   return useLiveQuery(
@@ -110,6 +123,7 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
   const challenges = useCompanyChallenges(enterpriseId, canManage);
   const merch = useCompanyMerch(enterpriseId);
   const talks = useCompanyTalks(enterpriseId);
+  const posts = useCompanyPosts(enterpriseId);
   const deadlines = useSponsorPageDeadlines();
   const offersHelp = useCan(CAPABILITIES.HELPDESK_OFFER) && !canManage;
   const helper = useHelperProfileOf(undefined, offersHelp);
@@ -122,6 +136,7 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
   const items = useMemo(() => {
     if (!record.data || !challenges.data || !merch.data || !talks.data || !deadlines.data)
       return null;
+    if (!posts.data) return null;
     const company = canManage ? enterpriseId : undefined;
     const { description, description_i18n } = record.data;
     return companyPending({
@@ -131,6 +146,14 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
       talks: talks.data[0]?.talks ?? null,
       hourToGive: talks.data[0]?.bookable ?? false,
       merchCount: merch.data.length,
+      posts: posts.data.canDecide
+        ? posts.data.items
+            .filter(({ status }) => status === "pending")
+            .map(({ deliveryId, plannedOn, post }) => ({
+              ...{ id: deliveryId, dueDate: plannedOn, network: NETWORK[post.channel.network] },
+              href: companyPostHref(enterpriseId, deliveryId),
+            }))
+        : [],
       helper: published === null ? null : { published },
       dueDate: deadlines.data,
       hrefs: {
@@ -145,11 +168,12 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
     challenges.data,
     merch.data,
     talks.data,
+    posts.data,
     deadlines.data,
     canManage,
     enterpriseId,
     published,
     language,
   ]);
-  return { challenges, merch, talks, items };
+  return { challenges, merch, talks, posts, items };
 }

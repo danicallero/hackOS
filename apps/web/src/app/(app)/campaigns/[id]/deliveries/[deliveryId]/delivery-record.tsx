@@ -7,6 +7,7 @@ import {
 } from "@hackos/shared/campaigns";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CampaignStateBadge } from "@/components/campaigns/state-badge";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import {
@@ -21,7 +22,6 @@ import { approverName, DELIVERY_KIND, deliveryState } from "@/lib/campaign-deliv
 import { authorName } from "@/lib/campaign-pieces";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { CampaignStateBadge } from "../../../state-badge";
 
 export function DeliveryRecord({
   campaign,

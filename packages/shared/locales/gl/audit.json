@@ -600,6 +600,10 @@
       "canceled": "{actor} cancelou un ficheiro do deseño {thing}"
     },
     "campaign_delivery": {
+      "company_review_requested": "{actor} pediulle a {company} que aprobase {thing}, unha publicación",
+      "company_review_withdrawn": "{actor} deixou de pedir a aprobación de {company} para {thing}, unha publicación",
+      "company_review_approved": "{actor} aprobou {thing}, unha publicación, no nome de {company}",
+      "company_review_changes_requested": "{actor} pediu cambios en {thing}, unha publicación, no nome de {company}",
       "created": "{actor} creou {thing}, un correo ou publicación",
       "updated": "{actor} editou {thing}, un correo ou publicación",
       "approved": "{actor} aprobou {thing}, un correo ou publicación",

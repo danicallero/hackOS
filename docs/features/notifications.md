@@ -193,8 +193,8 @@ of what a person can switch off, with the channels each is sent through: both cl
 draw their settings from it, and a shared test fails for a notice whose category is not
 in it. `helpdesk` is in-app and push only. `campaigns` (a scheduled
 [email](./campaigns.md#scheduling-an-email) or [post](./campaigns/social-posts.md#publication)
-that could not go out) is offered only to whoever has `campaigns:send`, the only people it
-is sent to. `queue` is the one mandatory category (H51). Turning
+that could not go out, or a [company's approval](./campaigns/social-posts.md#approval-of-the-company-2207))
+is offered only to whoever has `campaigns:send` and to the representatives of a company. `queue` is the one mandatory category (H51). Turning
 `queue.staff` on (preferences or onboarding) needs `queue:operate`,
 `queue:admin` or `judge:panel`. Each push checks it again, so a choice made with a
 role that is gone sends nothing: `queue:operate` and `queue:admin` hear about every
@@ -238,7 +238,7 @@ requested separately and that accepting the terms is not blanket consent. The
 box of the sign-up form starts empty and is not required, and leaving it empty
 records nothing. A missing row therefore means no. It has no other channel, `notify()`
 sends nothing else for it unless the caller passes `ignoresPreferences`, which only a campaign
-email [about the event](./campaigns.md#consent-h51) does to share its slow queue, and it never touches operational email, whose content
+email [about the event](./campaigns/email-audience.md#consent-h51) does to share its slow queue, and it never touches operational email, whose content
 stays the same and carries no unsubscribe control.
 
 The choice is a `notification_preferences` row like any other, plus the evidence a
@@ -261,7 +261,7 @@ Like other preferences, it belongs to the account and not to an edition.
 - **Who can get it now:** `promotionalMailRecipients(db, userIds)` in
   `promotional-consent.ts`: active account, verified address that has not failed, consent on record.
   `promotionalConsentSql()` is the consent part alone, for a query over `users`:
-  [campaigns](./campaigns.md#consent-h51) use it when they freeze their recipients
+  [campaigns](./campaigns/email-audience.md#consent-h51) use it when they freeze their recipients
   and again before each message leaves.
 - **Unsubscribe link:** `signUnsubscribeToken(userId)` and
   `unsubscribePageUrl(token)` in `unsubscribe-link.ts`. The token is the account

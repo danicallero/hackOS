@@ -12,6 +12,7 @@ import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/cam
 import {
   CAMPAIGN_ASSET_KINDS,
   CAMPAIGN_ASSET_ORIGINS,
+  CAMPAIGN_COMPANY_REVIEW_COMMENT_MAX_LENGTH,
   CAMPAIGN_DELIVERY_KINDS,
   CAMPAIGN_DELIVERY_MAX_ITEMS,
   CAMPAIGN_DELIVERY_STATUSES,
@@ -475,6 +476,30 @@ export const approveDeliveryBody = z
   })
   .strict();
 export type ApproveDeliveryInput = z.infer<typeof approveDeliveryBody>;
+
+export const companyReviewBody = z.object({ enterpriseId: campaignParams.shape.id }).strict();
+export const companyReviewParams = deliveryParams.extend({ enterpriseId: campaignParams.shape.id });
+export type CompanyReviewParams = z.infer<typeof companyReviewParams>;
+
+/** Here `id` is the company, whose representatives know nothing of campaigns. */
+export const companyPostParams = deliveryParams;
+export type CompanyPostParams = z.infer<typeof companyPostParams>;
+export const companyPostFileParams = companyPostParams.extend({ assetId: campaignParams.shape.id });
+export type CompanyPostFileParams = z.infer<typeof companyPostFileParams>;
+
+export const decideCompanyReviewBody = z.discriminatedUnion("decision", [
+  z
+    .object({ revision, decision: z.literal("approved"), comment: z.undefined().optional() })
+    .strict(),
+  z
+    .object({
+      revision,
+      decision: z.literal("changes_requested"),
+      comment: z.string().trim().min(1).max(CAMPAIGN_COMPANY_REVIEW_COMMENT_MAX_LENGTH),
+    })
+    .strict(),
+]);
+export type DecideCompanyReviewInput = z.infer<typeof decideCompanyReviewBody>;
 
 const recipients = z.number().int().positive().max(MAX_INT4);
 

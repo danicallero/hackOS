@@ -27,7 +27,8 @@ function enterpriseIdFrom(request: FastifyRequest, locator: ContextualResourceLo
   return Number(value);
 }
 
-async function ownsEnterprise(userId: number, enterpriseId: number): Promise<boolean> {
+/** Its representatives, not whoever manages every company. */
+export async function ownsEnterprise(userId: number, enterpriseId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
       WHERE s.user_id = $1 AND s.enterprise_id = $2 AND e.event_key = current_edition()`,

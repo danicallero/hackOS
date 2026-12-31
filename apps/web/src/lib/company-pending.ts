@@ -46,6 +46,8 @@ export interface CompanyPendingInput {
   /** Without one, a talk with no hour is not something the company can finish. */
   hourToGive: boolean;
   merchCount: number;
+  /** The ones that wait for the company's approval (#2207). */
+  posts: { id: number; network: string; dueDate: string | null; href: string }[];
   /** Null unless the viewer may offer help (H61). */
   helper: { published: boolean } | null;
   dueDate: { challenges: string | null; merch: string | null; schedule: string | null };
@@ -108,6 +110,18 @@ export function companyPending(input: CompanyPendingInput): PendingItem[] {
   const items: PendingItem[] = input.challenges.map((challenge) =>
     challengeItem(challenge, input.canPublish, input.dueDate.challenges),
   );
+  for (const { id, network, dueDate, href } of input.posts) {
+    items.push({
+      key: `post-${id}`,
+      group: "company",
+      name: { key: "companyPostTitle" },
+      done: false,
+      status: "companyPostWaiting",
+      statusVars: { network },
+      href,
+      dueDate,
+    });
+  }
   items.push({
     key: "description",
     group: "company",

@@ -2,10 +2,10 @@
 
 import type { CampaignOutgoing } from "@hackos/shared/campaigns";
 import type { ReactNode } from "react";
+import { DeliveryRowState } from "@/components/campaigns/state-badge";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { useLocale } from "@/lib/i18n";
 import { channelIcon, channelName } from "./channel";
-import { DeliveryRowState } from "./state-badge";
 
 export const outgoingHref = ({ campaign, id }: CampaignOutgoing) =>
   `/campaigns/${campaign.id}/deliveries/${id}`;

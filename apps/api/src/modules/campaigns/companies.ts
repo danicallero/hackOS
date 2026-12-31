@@ -55,19 +55,20 @@ export async function listCampaignCompanies(): Promise<{ items: CampaignCompany[
   return { items: companies.map(({ website: _, priority: __, ...company }) => company) };
 }
 
-/** H45: whether a file was drawn with a company that nobody outside can see now. */
+/** H45: whether a file was drawn with a company, other than `known`, that nobody outside can see. */
 export async function showsHiddenCompany(
   db: Queryable,
   { id, origin }: Pick<CampaignAsset, "id" | "origin">,
+  known: number | null = null,
 ): Promise<boolean> {
   if (origin !== "generated") return false;
   const { rowCount } = await db.query(
     `SELECT 1 FROM campaign_renders r
        CROSS JOIN LATERAL jsonb_array_elements_text(r.made_with->'companyIds') AS drawn(id)
-      WHERE r.asset_id = $1 AND NOT EXISTS (
+      WHERE r.asset_id = $1 AND drawn.id::int IS DISTINCT FROM $2::int AND NOT EXISTS (
         SELECT 1 FROM enterprises e WHERE e.id = drawn.id::int AND e.visibility = 'visible')
       LIMIT 1`,
-    [id],
+    [id, known],
   );
   return Boolean(rowCount);
 }

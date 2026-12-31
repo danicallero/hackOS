@@ -4,6 +4,7 @@ import type { CampaignDeliveryDetail, CampaignPublication } from "@hackos/shared
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { CampaignStateBadge } from "@/components/campaigns/state-badge";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageSection } from "@/components/common/page-section";
 import { Alert } from "@/components/ui/alert";
@@ -15,7 +16,6 @@ import { authorName } from "@/lib/campaign-pieces";
 import { waitingPublication } from "@/lib/campaign-posts";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { CampaignStateBadge } from "../../../state-badge";
 import type { SendMoment } from "./send-review";
 import type { DeliveryActions } from "./use-delivery-actions";
 

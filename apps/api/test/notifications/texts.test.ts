@@ -50,6 +50,13 @@ const VARS: Record<string, Record<string, unknown>> = {
     reasonCode: "campaign_publication_missed",
   },
   "campaign.postInDoubt": { deliveryName: "Últimas plazas" },
+  "campaign.reviewRequested": { companyName: "Acme" },
+  "campaign.reviewApproved": { companyName: "Acme", deliveryName: "Últimas plazas" },
+  "campaign.reviewChanges": {
+    companyName: "Acme",
+    deliveryName: "Últimas plazas",
+    comment: "El logo es el antiguo",
+  },
 };
 
 function shortTexts(node: object, path: string[] = []): string[] {

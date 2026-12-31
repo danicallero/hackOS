@@ -15,7 +15,7 @@ export const CHALLENGE_CATEGORY = "challenge";
 /** Email only, and only for people who turned it on: no other default applies (H51, #1420). */
 export const PROMOTIONAL_CATEGORY = "promotional";
 
-/** Only for whoever can send campaigns (#1420). */
+/** For whoever can send campaigns (#1420) and the representatives of a company (#2207). */
 export const CAMPAIGNS_CATEGORY = "campaigns";
 
 const EVERY_CHANNEL: readonly NotificationChannel[] = ["in_app", "email", "push"];
@@ -38,12 +38,12 @@ export const OPTIONAL_CATEGORIES = {
 export type OptionalCategory = keyof typeof OPTIONAL_CATEGORIES;
 
 export function optionalCategories({
-  sendsCampaigns,
+  getsCampaigns,
 }: {
-  sendsCampaigns: boolean;
+  getsCampaigns: boolean;
 }): OptionalCategory[] {
   return (Object.keys(OPTIONAL_CATEGORIES) as OptionalCategory[]).filter(
-    (category) => category !== CAMPAIGNS_CATEGORY || sendsCampaigns,
+    (category) => category !== CAMPAIGNS_CATEGORY || getsCampaigns,
   );
 }
 

@@ -12,12 +12,15 @@ import type {
   CampaignStatus,
 } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import type { AuthorizationContext } from "../../lib/capabilities.js";
+import { broadcast } from "../../lib/sse.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, joinPerson, presentAuthor } from "./author.js";
+import { askAgain, readCompanyReviews } from "./company-review-state.js";
 import { audienceChanges, readAudience, saveAudience } from "./delivery-audiences.js";
 import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
 import { assertNotGoingOut, deliveryNotReady } from "./delivery-errors.js";
@@ -151,6 +154,9 @@ export async function findDelivery(
     ...(email && { email, audience }),
     ...(post && { post }),
     ...(publication !== undefined && { publication }),
+    ...(delivery.kind === "social" && {
+      companyReviews: await readCompanyReviews(db, delivery.id),
+    }),
   };
   // A canceled delivery never goes out, so nothing can stop it.
   const found = delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
@@ -347,13 +353,18 @@ export function assertSeen({ revision }: CampaignDelivery, seen: number): void {
  * Runs one change with the campaign locked, which puts edits, approvals and archives in a single
  * line. `change` returns the audit action, or null when there is nothing to change.
  */
-async function changeDelivery(
+export async function changeDelivery(
   actorId: number,
   params: DeliveryParams,
   change: (
     client: PoolClient,
     before: CampaignDeliveryDetail,
-  ) => Promise<{ action: AuditActionOf<"campaign_delivery">; changedFields?: string[] } | null>,
+  ) => Promise<{
+    action: AuditActionOf<"campaign_delivery">;
+    changedFields?: string[];
+    /** What else the entry is about. */
+    about?: { enterpriseId: number };
+  } | null>,
 ): Promise<CampaignDeliveryDetail> {
   const channels = await channelsFor(params);
   return withTransaction(async (client) => {
@@ -363,14 +374,15 @@ async function changeDelivery(
     assertNotGoingOut(before);
     const done = await change(client, before);
     if (!done) return before;
+    const { about, ...entry } = done;
     const after = await findDelivery(client, params, channels);
     await audit(client, {
       actorId,
       entityType: "campaign_delivery",
       entityId: params.deliveryId,
-      ...done,
+      ...entry,
       before: auditState(before),
-      after: { campaignId: params.id, ...auditState(after) },
+      after: { campaignId: params.id, ...about, ...auditState(after) },
     });
     return after;
   });
@@ -400,7 +412,7 @@ export async function updateDelivery(
   { basedOn, name, items, email, audience, post: chosen }: UpdateDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
   const post = chosen && (await postToSave(actorId, await getDelivery(actorId, params), chosen));
-  return changeDelivery(actorId, params, async (client, before) => {
+  const updated = await changeDelivery(actorId, params, async (client, before) => {
     assertNotCanceled(before);
     assertSeen(before, basedOn);
     const changesName = name !== undefined && name !== before.name;
@@ -421,9 +433,14 @@ export async function updateDelivery(
     await saveEmail(client, before.id, changesEmail);
     if (changesAudience) await saveAudience(client, auth, before, audience);
     if (post && changesPost.length > 0) await savePost(client, before.id, post);
+    if (changesItems || changesPost.length > 0) await askAgain(client, before.id, actorId);
     if (before.status === "approved") changedFields.push("status");
     return { action: "updated", changedFields };
   });
+  if (updated.companyReviews?.length) {
+    await broadcast(SSE_TOPICS.SPONSORS, EVENTS.DOMAIN_CHANGED, {});
+  }
+  return updated;
 }
 
 export async function assertCanGoOut(

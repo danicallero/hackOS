@@ -84,6 +84,7 @@ Update this file when a table gains a reference to a person or a field that can 
 | `sponsor_activities`, `schedule.slot_template` | The person is removed from the speakers |
 | `announcements` | The author is cleared |
 | `campaigns`, `campaign_piece_versions`, `campaign_assets`, `campaign_deliveries` | The author, and who approved a delivery, are cleared. The rest belongs to the organization and stays (#1420) |
+| `campaign_company_reviews` | Who asked and who answered are cleared. What the company said stays (#2207) |
 | `campaign_renders`, `campaign_publication_corrections` | Who asked, or corrected, is cleared. A pending render is still made |
 | `campaign_publications`, `campaign_scheduled_sends` | Who asked is cleared. One that waits does not go out: at its time it fails |
 | `campaign_sends`, `campaign_send_recipients` | Who started the send, the account of the recipient and the id and key of their message are cleared, so a later report about it is ignored. The row stays as a number. Someone still waiting is left out |

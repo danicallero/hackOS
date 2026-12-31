@@ -600,6 +600,10 @@
       "canceled": "{actor} canceled a file of the design {thing}"
     },
     "campaign_delivery": {
+      "company_review_requested": "{actor} asked {company} to approve the post {thing}",
+      "company_review_withdrawn": "{actor} stopped asking {company} to approve the post {thing}",
+      "company_review_approved": "{actor} approved the post {thing} for {company}",
+      "company_review_changes_requested": "{actor} asked for changes in the post {thing} for {company}",
       "created": "{actor} created {thing}, an email or post",
       "updated": "{actor} edited {thing}, an email or post",
       "approved": "{actor} approved {thing}, an email or post",

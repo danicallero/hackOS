@@ -178,6 +178,12 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
          INSERT INTO campaign_scheduled_sends (delivery_id, event_key, revision, send_at, time_zone,
                                                confirmed_recipients, scheduled_by)
          SELECT id, current_edition(), 1, now(), 'UTC', 1, $1 FROM delivery
+       ), company AS (
+         INSERT INTO enterprises (name) VALUES ('Reviewer') RETURNING id
+       ), review AS (
+         INSERT INTO campaign_company_reviews
+           (delivery_id, enterprise_id, status, requested_by, decided_by, decided_at)
+         SELECT delivery.id, company.id, 'approved', $1, $1, now() FROM delivery, company
        ), send AS (
          INSERT INTO campaign_sends (delivery_id, event_key, revision, left_out, created_by)
          SELECT id, current_edition(), 1, '{}', $1 FROM delivery RETURNING id
@@ -320,6 +326,7 @@ describe("erasure walk across editions (H54)", () => {
       "campaign_assets",
       "campaign_renders",
       "campaign_deliveries",
+      "campaign_company_reviews",
       "campaign_scheduled_sends",
       "campaign_sends",
       "campaign_send_recipients",

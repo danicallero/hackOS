@@ -54,7 +54,7 @@ import {
   type PreferenceOverride,
   type PreferencesResponse,
 } from "@/lib/notifications";
-import { useCan } from "@/lib/session";
+import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -263,6 +263,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
 export function PreferencesTab() {
   const { t, language } = useLocale();
   const sendsCampaigns = useCan(CAPABILITIES.CAMPAIGNS_SEND);
+  const getsCampaigns = useMe()?.isSponsorRep === true || sendsCampaigns;
   const channelLabels = channelLabelMap(t);
   const [prefs, setPrefs] = useState<PreferencesResponse | null>(null);
   const [scheduleItems, setScheduleItems] = useState<PublicScheduleItem[]>([]);
@@ -459,7 +460,7 @@ export function PreferencesTab() {
       channels: prefs.channels,
       mandatory: true,
     })),
-    ...optionalCategories({ sendsCampaigns }).map((category) => ({
+    ...optionalCategories({ getsCampaigns }).map((category) => ({
       category,
       label: categoryLabel(category, scheduleItems, t, language),
       channels: OPTIONAL_CATEGORIES[category],

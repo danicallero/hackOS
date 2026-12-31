@@ -109,6 +109,10 @@ export const deliveriesApi = {
     }),
   withdraw: (delivery: DeliveryId) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/withdraw-approval`),
+  askCompany: (delivery: DeliveryId, enterpriseId: number) =>
+    api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/company-reviews`, { enterpriseId }),
+  stopAskingCompany: (delivery: DeliveryId, enterpriseId: number) =>
+    api.delete<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/company-reviews/${enterpriseId}`),
   cancel: (delivery: DeliveryId) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/cancel`),
   preview: (

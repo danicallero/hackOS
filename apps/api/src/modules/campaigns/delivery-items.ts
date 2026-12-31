@@ -114,7 +114,7 @@ async function problemsOfItem(
 interface DeliveryContent
   extends EmailSource,
     OfDelivery,
-    Pick<CampaignDeliveryDetail, "audience" | "post"> {
+    Pick<CampaignDeliveryDetail, "audience" | "post" | "companyReviews"> {
   items: readonly CampaignDeliveryItem[];
 }
 
@@ -132,6 +132,9 @@ export async function deliveryProblems(
     kind === "social" ? await postProblems(db, content, channels) : emailProblems(content);
   const unready = email && (await audienceProblem(db, campaignId, audience));
   if (unready) problems.push({ assetId: null, reason: unready });
+  if (content.companyReviews?.some(({ status }) => status !== "approved")) {
+    problems.push({ assetId: null, reason: "company_review_pending" });
+  }
   for (const item of items) {
     const reasons = await problemsOfItem(db, item);
     if (email && !worksInEmail(item.asset)) reasons.push("unsupported_in_email");
