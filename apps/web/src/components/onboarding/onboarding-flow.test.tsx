@@ -38,6 +38,7 @@ vi.mock("@/lib/session", () => ({
       edition: { eventKey: "hacktest", name: "HackTest" },
       visibleRoleName: mocks.role,
       hasEventAccess: true,
+      roles: [],
       ...mocks.locks,
       ...mocks.attendance,
     },
@@ -363,7 +364,10 @@ describe("OnboardingFlow", () => {
   });
 
   it("says who a first visit joins as, naming a representative's companies", async () => {
-    mocks.attendance = { attendanceKind: "sponsor" };
+    mocks.attendance = {
+      attendanceKind: "sponsor",
+      roles: [{ name: "Sponsor", isVisible: true, seedKey: "sponsor" }],
+    };
     mocks.read.mockResolvedValue({
       ...journey({ profile: { ...step("profile", "completed"), decided: false } }),
       companies: [

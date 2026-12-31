@@ -52,6 +52,7 @@ import {
   forPerson,
   guideParts,
   guidePlace,
+  joinsAsSponsor,
   keepGuidePlace,
   markOnboardingOffered,
   needsReview,
@@ -409,7 +410,7 @@ function joiningLine(
   language: Language,
   t: Translate,
 ): string | undefined {
-  if (me?.attendanceKind === "sponsor" && companies.length > 0) {
+  if (me && joinsAsSponsor(me) && companies.length > 0) {
     const names = joinNames(
       language,
       companies.map((company) => company.name),

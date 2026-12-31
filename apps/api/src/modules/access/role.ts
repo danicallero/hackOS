@@ -49,6 +49,8 @@ export interface AssignedRoleSummary {
   position: number;
   isVisible: boolean;
   eventAccess: boolean;
+  /** The default role it is, whatever its name now; null for the others. */
+  seedKey: string | null;
 }
 
 export async function getAssignedRoles(
@@ -56,7 +58,7 @@ export async function getAssignedRoles(
   userId: number,
 ): Promise<AssignedRoleSummary[]> {
   const { rows } = await db.query(
-    `SELECT r.id, r.name, r.position, r.is_visible, r.event_access
+    `SELECT r.id, r.name, r.position, r.is_visible, r.event_access, r.seed_key
        FROM user_roles ur
        JOIN roles r ON r.id = ur.role_id
       WHERE ur.user_id = $1 AND r.deleted_at IS NULL
@@ -71,12 +73,14 @@ export async function getAssignedRoles(
       position: number;
       is_visible: boolean;
       event_access: boolean;
+      seed_key: string | null;
     }) => ({
       id: r.id,
       name: r.name,
       position: r.position,
       isVisible: r.is_visible,
       eventAccess: r.event_access,
+      seedKey: r.seed_key,
     }),
   );
 }

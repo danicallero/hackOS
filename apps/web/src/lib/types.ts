@@ -104,6 +104,8 @@ interface AssignedRoleSummary {
   position: number;
   isVisible: boolean;
   eventAccess: boolean;
+  /** The default role it is, whatever its name now. */
+  seedKey: string | null;
 }
 
 export interface UserDetail extends Omit<Me, "visibleRoleName" | "capabilities" | "roles"> {

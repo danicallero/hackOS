@@ -206,6 +206,11 @@ export async function onboardingAfterConfirm(
   }
 }
 
+/** H8: Sponsor is their highest visible role; an organizer who also represents a company is not one. */
+export function joinsAsSponsor(me: Pick<Me, "roles"> | null): boolean {
+  return me?.roles.find((role) => role.isVisible)?.seedKey === "sponsor";
+}
+
 /** Unknown attendance counts as participant: applicants are participants-to-be. */
 export function attendsAsParticipant(me: Pick<Me, "attendanceKind"> | null): boolean {
   const kind = me?.attendanceKind ?? null;

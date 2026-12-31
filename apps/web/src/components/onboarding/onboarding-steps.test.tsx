@@ -182,7 +182,7 @@ describe("NotificationsStep (H51)", () => {
 
 describe("ShareCard (H8)", () => {
   const render = async (me: Record<string, unknown>, companies: { id: number; name: string }[]) => {
-    Object.assign(mocks.me, me);
+    Object.assign(mocks.me, { roles: [], ...me });
     mocks.readOnboarding.mockResolvedValue({ companies });
     setServerStateIdentity(null);
     setServerStateIdentity(7);
@@ -202,8 +202,13 @@ describe("ShareCard (H8)", () => {
     );
   });
 
-  it("shows the company of its sole representative", async () => {
-    const me = { attendanceKind: "sponsor", visibleRoleName: "Sponsor" };
-    expect(await render(me, [{ id: 1, name: "Faro Data" }])).toContain("role:Faro Data");
+  it("puts the company in the place of Sponsor, never of a higher role", async () => {
+    const companies = [{ id: 1, name: "Faro Data" }];
+    const sponsor = { name: "Sponsor", isVisible: true, seedKey: "sponsor" };
+    const as = (visibleRoleName: string, roles: object[]) =>
+      render({ attendanceKind: "sponsor", visibleRoleName, roles }, companies);
+    expect(await as("Sponsor", [sponsor])).toContain("role:Faro Data");
+    const organizer = { name: "Organizer", isVisible: true, seedKey: "organizer" };
+    expect(await as("Organizer", [organizer, sponsor])).toContain("role:Organizer");
   });
 });
