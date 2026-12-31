@@ -125,6 +125,42 @@ describe("what can go out (H18, H60, #1420)", () => {
     expect((await approve(approverHeaders, path, 3)).statusCode).toBe(409);
   });
 
+  it("asks to confirm a company that is still hidden, to schedule its announcement (H45)", async () => {
+    const ready = await withRendered();
+    const { headers, approverHeaders, path, made, delivery } = ready;
+    const { rows } = await pool.query<{ id: number }>(
+      "INSERT INTO enterprises (name, kind, visibility) VALUES ('Acme', 'sponsor', 'hidden') RETURNING id",
+    );
+    await pool.query(
+      `UPDATE campaign_renders SET made_with = COALESCE(made_with, '{}') ||
+         jsonb_build_object('companyIds', jsonb_build_array($1::int))`,
+      [rows[0]?.id],
+    );
+    const hidden = [{ assetId: made, reason: "company_not_public" }];
+    const refused = await approve(approverHeaders, path, 1, { confirmUnpublishedResult: true });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details).toEqual({
+      ...{ code: "campaign_company_not_public", problems: hidden },
+    });
+    const confirm = { confirmHiddenCompany: true };
+    expect((await approve(approverHeaders, path, 1, confirm)).json()).toMatchObject({
+      ...{ status: "approved", problems: [], approval: { hiddenCompany: true } },
+    });
+    expect((await auditRows(delivery.id, "campaign_delivery")).at(-1)).toMatchObject({
+      ...{ action: "approved", after: { hiddenCompany: true } },
+    });
+    expect(await refusal(delivery.id)).toBeNull();
+
+    const edited = await call(headers, "PATCH", path, { basedOn: 2, name: "Another" });
+    expect(edited.json()).toMatchObject({ approval: null, problems: hidden });
+    await pool.query("UPDATE enterprises SET visibility = 'visible'");
+    expect((await approve(approverHeaders, path, 3)).json().approval).toMatchObject({
+      hiddenCompany: false,
+    });
+    await pool.query("UPDATE enterprises SET visibility = 'hidden'");
+    expect(await refusal(delivery.id)).toBe("campaign_delivery_not_ready");
+  });
+
   it("stops a result that is hidden after a normal approval", async () => {
     const context = await winner();
     await publishWinners(true);

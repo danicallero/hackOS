@@ -6,20 +6,25 @@ import {
   chosenCampaignCompanies,
   takesCampaignCompanies,
 } from "@hackos/shared/campaign-templates";
-import type { CampaignPieceVariant } from "@hackos/shared/campaigns";
-import type { PublicSponsor } from "@/components/public/public-types";
+import type { CampaignCompany, CampaignPieceVariant } from "@hackos/shared/campaigns";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { fetchPublicSponsors, PUBLIC_SPONSORS_KEY } from "@/lib/public-content";
+import { CAMPAIGN_COMPANIES_KEY, fetchCampaignCompanies } from "@/lib/campaign-pieces";
 
-/** #2207: the visible companies a template can take its logos from, in the order they are drawn. */
+/** Hidden ones too: their author can choose them to prepare the reveal (H45). */
+const companiesFor = (
+  { companies: place }: CampaignTemplateSpec,
+  all: readonly CampaignCompany[],
+) => all.filter(({ kind }) => place?.kinds.includes(kind));
+
+/** #2207: the companies a template can take its logos from, in the order they are drawn. */
 export function usePieceCompanies(template: CampaignTemplateSpec | null) {
   const enabled = template?.companies !== undefined;
   const { data, error, loading, reload } = useServerResource(
-    PUBLIC_SPONSORS_KEY,
-    fetchPublicSponsors<PublicSponsor>,
+    CAMPAIGN_COMPANIES_KEY,
+    fetchCampaignCompanies,
     { enabled },
   );
-  const companies = template && data && chosenCampaignCompanies(template, undefined, data.items);
+  const companies = template && data && companiesFor(template, data.items);
   return { companies, error, loading, reload };
 }
 
@@ -30,7 +35,7 @@ export function usePieceCompanies(template: CampaignTemplateSpec | null) {
 export function imagesOfPieceCompanies(
   template: CampaignTemplateSpec,
   variant: CampaignPieceVariant,
-  companies: readonly PublicSponsor[] | null,
+  companies: readonly CampaignCompany[] | null,
 ): readonly string[] {
   if (!takesCampaignCompanies(template, variant)) return [];
   const images = campaignCompanyImages(template);

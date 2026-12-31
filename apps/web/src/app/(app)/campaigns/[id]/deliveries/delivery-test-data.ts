@@ -88,7 +88,12 @@ export const approved = (email?: CampaignEmail, changes: Partial<CampaignDeliver
   delivery(email, {
     status: "approved",
     revision: 4,
-    approval: { by: { name: "Noa", surname: "Lago" }, at, unpublishedResult: false },
+    approval: {
+      by: { name: "Noa", surname: "Lago" },
+      at,
+      unpublishedResult: false,
+      hiddenCompany: false,
+    },
     ...changes,
   });
 

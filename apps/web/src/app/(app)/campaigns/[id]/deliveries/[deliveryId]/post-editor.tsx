@@ -10,6 +10,7 @@ import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { useState } from "react";
 import { PageSection } from "@/components/common/page-section";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { isConfirmable } from "@/lib/campaign-delivery-copy";
 import {
   isUnpublished,
   postContentOf,
@@ -98,8 +99,7 @@ export function PostEditor({
     if (draft.dirty) return "campaignPostApproveSaveFirst";
     if (!post) return "campaignPostChannelFirst";
     if (problems.some(({ reason }) => reason === "empty")) return "campaignPostEmpty";
-    // The approver can accept a result that is not public, and the API asks for that.
-    return problems.some(({ reason }) => reason !== "result_not_public")
+    return problems.some((problem) => !isConfirmable(problem))
       ? "campaignPostApproveFixFirst"
       : null;
   }

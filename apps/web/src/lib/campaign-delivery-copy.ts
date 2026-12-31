@@ -97,6 +97,7 @@ const COPY = {
   wasApproved: ["campaignEmailWasApproved", "campaignPostWasApproved"],
   approveFailed: ["couldNotApproveCampaignEmail", "couldNotApproveCampaignPost"],
   approveResultDesc: ["campaignEmailApproveResultDesc", "campaignPostApproveResultDesc"],
+  approveCompanyDesc: ["campaignEmailApproveCompanyDesc", "campaignPostApproveCompanyDesc"],
   approvedBy: ["campaignEmailApprovedBy", "campaignPostApprovedBy"],
   editingApproved: ["campaignEmailEditingApproved", "campaignPostEditingApproved"],
   keepApproval: ["campaignEmailKeepApproval", "campaignPostKeepApproval"],
@@ -157,3 +158,7 @@ export const emailWarningText = ({ code }: EmailContentWarning, t: Translate): s
 /** Who approved it, or that their account is gone (H54). */
 export const approverName = ({ approval }: CampaignDelivery, t: Translate): string =>
   authorName(approval?.by ?? null, t);
+
+/** The approver can accept it, and the API asks for that (H45, H60). */
+export const isConfirmable = ({ reason }: Pick<CampaignDeliveryProblem, "reason">): boolean =>
+  reason === "result_not_public" || reason === "company_not_public";

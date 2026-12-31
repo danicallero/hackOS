@@ -56,12 +56,13 @@ function useCompanyNames(
   if (!variant.companies) return t("campaignCompaniesAll");
   if (!companies) return error === null ? null : t("couldNotLoadEnterprises");
   const chosen = chosenCampaignCompanies(template, variant.companies, companies);
-  const hidden = variant.companies.length - chosen.length;
-  const names = chosen.map(({ name }) => name).join(", ");
+  const gone = variant.companies.length - chosen.length;
+  const names = chosen
+    .map(({ name, isPublic }) => (isPublic ? name : t("campaignCompanyHiddenName", { name })))
+    .join(", ");
   return (
-    [names, hidden > 0 && t("campaignCompaniesHidden", { count: hidden })]
-      .filter(Boolean)
-      .join(". ") || null
+    [names, gone > 0 && t("campaignCompaniesGone", { count: gone })].filter(Boolean).join(". ") ||
+    null
   );
 }
 

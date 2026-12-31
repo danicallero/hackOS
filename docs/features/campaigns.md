@@ -263,9 +263,12 @@ A template can take logos from the companies of the edition, so nobody uploads t
 | `sponsors` | From 2 to 12 sponsors | All the visible ones | Yes |
 | `sponsor` | One sponsor or collaborator | None: `logo` is missing | Yes |
 
-- **Which ones.** The visible ones, in the order of the public site. A hidden one is never drawn,
-  because its reveal may be scheduled (H45): to prepare its welcome, upload the logo. `companies` in
-  a language of the piece leaves only the companies with those ids, and `[]` leaves none.
+- **Which ones.** The visible ones, in the order of the public site. `companies` in a language of the
+  piece leaves only the companies with those ids, and `[]` leaves none.
+- **Hidden companies** (H45) are drawn only when `companies` names them, so their announcement can be
+  prepared and scheduled before the reveal. `made_with.companyIds` keeps which companies a file
+  shows. While one of them is hidden, an email or a post with that file needs the approver's
+  confirmation ([What can go out](#what-can-go-out)). Sending it does not reveal the company.
 - **Uploaded logos win.** With one of those images uploaded to the campaign, the piece takes nothing
   from the companies.
 - **The logo** is the normal one (`logo_url`), or with `logoSurface` `dark` the one for dark
@@ -277,9 +280,10 @@ A template can take logos from the companies of the edition, so nobody uploads t
   in our storage, answers 409 `campaign_company_logo` with their names. More than fit answer
   409 `campaign_company_limit`. A render that waits fails with the same reasons.
 - **In the editor** (`piece-companies.tsx`). A template that takes several shows them as checkboxes,
-  all ticked until one is left out; with all of them ticked again nothing is saved in `companies`, so
-  a company made visible later comes in by itself. A chosen company that is now hidden is counted
-  under the list and stays chosen. The welcome of one company picks it from a list.
+  the visible ones ticked until someone changes it; with exactly those ticked nothing is saved in
+  `companies`, so a company made visible later comes in by itself. The hidden ones say so. The welcome
+  of one company picks it from a list, which writes its name (`nameField`) and a headline where
+  nobody has written others, in every language that had no company or the same one.
   Where logos can also be uploaded, the author says where they come from, and changing it keeps what
   each side had until they leave the page. `sponsors` with uploads saves `companies: []`, or it would
   draw the companies again when the last upload is removed. The preview and the panel that asks for
@@ -392,7 +396,7 @@ post on two channels is two deliveries.
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
 | `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience, the post or the status |
-| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
+| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). `hiddenCompany`: the same with a company that was hidden (H45). Null unless it is approved |
 | `items` | Up to 20 files in order, without repeats. In a social delivery each one can have an `altText` |
 | `email` | Only in an email: [what it says](#email-content) in each language |
 | `audience` | Only in an email: [who it is for](#email-audience), or null while nobody chose |
@@ -448,6 +452,7 @@ in `approveDelivery`, without changing the tables.
 | `may_carry_location` | An uploaded file that may say where it was taken: see [metadata](#metadata-h54) |
 | `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
 | `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
+| `company_not_public` | It shows a company that is hidden now, and the approval does not say that it can (H45) |
 | `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
 | `subject_missing`, `body_missing` | A language of the email was started and not finished; `language` says which one |
 | `body_invalid` | The body has nothing to send, or is too long or complex. The preview says which |
@@ -461,8 +466,9 @@ A post has [more reasons](./campaigns/social-posts.md#what-a-network-refuses).
 With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. `result_not_public`
 alone answers 409 `campaign_result_not_public` instead, and approving with
 `confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
-result is announced. That decision belongs to that approval. An edit asks for it again, and a
-result that is hidden after a normal approval stops the delivery. The
+result is announced. `company_not_public` works the same way, with `campaign_company_not_public` and
+`confirmHiddenCompany`, to schedule the announcement of a hidden company. That decision belongs to that approval. An edit asks for it again, and a
+result or a company that is hidden after a normal approval stops the delivery. The
 approval is not enough later: **`lockDeliveryToSend(client, deliveryId, channels)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved, was already
@@ -922,6 +928,7 @@ Request and response shapes are in `/documentation`.
 | `GET /api/campaigns/starters` | `campaigns:read` | The ready-made templates and which ones the edition has |
 | `POST /api/campaigns/starters/:starter` | `campaigns:write` | The edition's own template, made once |
 | `POST /api/campaigns/:id/copy` | `campaigns:write` | 201 with a new campaign, or a template with `isTemplate`, see [Templates](./campaigns/templates.md) |
+| `GET /api/campaigns/companies` | `campaigns:read` | Every company of the edition a piece can show, with `isPublic` false for the hidden ones |
 | `GET /api/campaigns/channels` | `campaigns:read` | The connected social accounts, see [Social channels](#social-channels) |
 | `GET /api/campaigns/:id` | `campaigns:read` | The campaign, archived or not |
 | `PATCH /api/campaigns/:id` | `campaigns:write` | Changes the given fields only |
@@ -945,7 +952,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions/:number/renders` | `campaigns:render` | 202 with a render per language, format and output |
-| `POST /api/campaigns/:id/pieces/:pieceId/preview` | `campaigns:read` | The piece as a page, from what comes in the request, saved or not. 90 a minute per person |
+| `POST /api/campaigns/:id/pieces/:pieceId/preview` | `campaigns:read` | The piece as a page, from what comes in the request, saved or not. What is missing is drawn with an example (`campaign-template-examples.ts`). 90 a minute per person |
 | `GET /api/campaigns/:id/renders` | `campaigns:read` | One page of renders, newest first, with `total`. Also filters by `pieceId` and `status` |
 | `GET /api/campaigns/:id/renders/:renderId` | `campaigns:read` | One render |
 | `POST /api/campaigns/:id/renders/:renderId/cancel` | `campaigns:render` | The canceled render |
@@ -1002,6 +1009,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
 | `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |
 | `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet without `confirmUnpublishedResult` |
+| `campaign_company_not_public` | 409 | Approving a delivery that shows a hidden company without `confirmHiddenCompany` |
 | `campaign_delivery_not_found` | 404 | The campaign has no such delivery |
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |

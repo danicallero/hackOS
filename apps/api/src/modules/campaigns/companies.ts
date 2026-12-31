@@ -5,12 +5,17 @@ import {
   chosenCampaignCompanies,
   takesCampaignCompanies,
 } from "@hackos/shared/campaign-templates";
-import type { CampaignCompanyProblem, CampaignPieceVariant } from "@hackos/shared/campaigns";
+import type {
+  CampaignAsset,
+  CampaignCompany,
+  CampaignCompanyProblem,
+  CampaignPieceVariant,
+} from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import type { Queryable } from "../../db/pool.js";
+import { pool, type Queryable } from "../../db/pool.js";
 import { getObjectIfPresent, storageKeyOf } from "../../lib/storage.js";
 import { ConflictError, ServiceUnavailableError } from "../../runtime/errors.js";
-import { listPublicSponsors } from "../sponsors/service.js";
+import { listSponsors } from "../sponsors/service.js";
 import { readLogo } from "./company-logo.js";
 
 /** What is needed to draw one company. */
@@ -30,18 +35,41 @@ type Variant = Pick<CampaignPieceVariant, "companies" | "fields" | "images">;
 
 /**
  * #2207: the companies a piece takes its logos from, in the order of the public page. A hidden one
- * is never drawn, because its reveal may be scheduled (H45). Null when it takes none.
+ * only when its author chose it, to prepare its reveal (H45). Null when it takes none.
  */
 async function chosenCompanies(db: Queryable, template: CampaignTemplateSpec, variant: Variant) {
   if (!takesCampaignCompanies(template, variant)) return null;
-  const visible = await listPublicSponsors(undefined, db);
+  const companies = await listSponsors(db);
   const isDark = variant.fields.logoSurface === "dark";
-  return chosenCampaignCompanies(template, variant.companies, visible).map(
+  return chosenCampaignCompanies(template, variant.companies, companies).map(
     ({ enterpriseId: id, name, logoUrl, logoNegativeUrl }) => ({
       ...{ id, name },
       logoUrl: isDark ? logoNegativeUrl : logoUrl,
     }),
   );
+}
+
+/** #2207: every company of the edition a piece can take, in the order they are drawn. */
+export async function listCampaignCompanies(): Promise<{ items: CampaignCompany[] }> {
+  const companies = await listSponsors(pool);
+  return { items: companies.map(({ website: _, priority: __, ...company }) => company) };
+}
+
+/** H45: whether a file was drawn with a company that nobody outside can see now. */
+export async function showsHiddenCompany(
+  db: Queryable,
+  { id, origin }: Pick<CampaignAsset, "id" | "origin">,
+): Promise<boolean> {
+  if (origin !== "generated") return false;
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM campaign_renders r
+       CROSS JOIN LATERAL jsonb_array_elements_text(r.made_with->'companyIds') AS drawn(id)
+      WHERE r.asset_id = $1 AND NOT EXISTS (
+        SELECT 1 FROM enterprises e WHERE e.id = drawn.id::int AND e.visibility = 'visible')
+      LIMIT 1`,
+    [id],
+  );
+  return Boolean(rowCount);
 }
 
 /** The images that the companies fill, so nobody is asked to upload them. */

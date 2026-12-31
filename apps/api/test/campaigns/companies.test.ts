@@ -1,10 +1,11 @@
 import "./env.js";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceVariant } from "@hackos/shared/campaigns";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { putObject } from "../../src/lib/storage.js";
-import { useTestApp } from "../helpers.js";
+import { asUser, createUser, useTestApp } from "../helpers.js";
 import { campaignFiles } from "./files.js";
 import { type Headers, ONE_PNG, renderWorld, work } from "./render-fixtures.js";
 import { type Answer, setRenderConfig } from "./render-server.js";
@@ -86,6 +87,39 @@ describe("the collaborators of a piece (#2207)", () => {
     expect(Object.keys(logos)).toEqual(["collaborator1", "collaborator2"]);
     expect((await sharp(logos.collaborator1).metadata()).format).toBe("jpeg");
     expect((await sharp(logos.collaborator2).metadata()).format).toBe("png");
+  });
+
+  it("lists every company of the edition, saying which ones are hidden (H45)", async () => {
+    const { headers } = await posterPiece();
+    const shown = await collaborator("Shown", { position: 1 });
+    const hidden = await collaborator("Hidden", { kind: "sponsor", visibility: "hidden" });
+    const res = await call(headers, "GET", "/companies");
+    expect(res.json().items).toMatchObject(
+      expect.arrayContaining([
+        expect.objectContaining({ enterpriseId: shown, kind: "collaborator", isPublic: true }),
+        expect.objectContaining({ enterpriseId: hidden, kind: "sponsor", isPublic: false }),
+      ]),
+    );
+    const outsider = await createUser();
+    expect((await call(asUser(outsider), "GET", "/companies")).statusCode).toBe(403);
+  });
+
+  it("keeps with the file which companies it shows, until all of them are public (H45)", async () => {
+    const { headers, id, piece } = await posterPiece();
+    const secret = await collaborator("Secret", { visibility: "hidden" });
+    const saved = await call(headers, "POST", `${piece}/versions`, {
+      ...{ basedOn: 1, templateVersion: CAMPAIGN_TEMPLATES.announcement.version },
+      content: { es: poster({ companies: [secret] }) },
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+    const [render] = await asked(headers, piece, ONE_PNG, 2);
+    await work();
+    const { assetId } = await read(headers, `/${id}/renders/${render?.id}`);
+    const asset = { id: assetId as number, origin: "generated" as const };
+    const { showsHiddenCompany } = await import("../../src/modules/campaigns/companies.js");
+    expect(await showsHiddenCompany(pool, asset)).toBe(true);
+    await pool.query("UPDATE enterprises SET visibility = 'visible'");
+    expect(await showsHiddenCompany(pool, asset)).toBe(false);
   });
 
   it("does not take the ones of another edition", async () => {
@@ -277,12 +311,9 @@ describe("the templates of sponsors (#2207)", () => {
     const other = await collaborator("Friend");
     const hidden = await collaborator("Secret", { kind: "sponsor", visibility: "hidden" });
     expect(problems(await ask(headers, piece))).toEqual([["logo", "missing"]]);
-    for (const id of [sponsor, other]) {
+    for (const id of [sponsor, other, hidden]) {
       expect(Object.keys(await drawnLogos(headers, piece, welcome([id])))).toEqual(["logo"]);
     }
-    expect(problems(await preview(headers, piece, welcome([hidden])))).toEqual([
-      ["logo", "missing"],
-    ]);
     const two = await preview(headers, piece, welcome([sponsor, other]));
     expect(two.json().error.details).toEqual({ code: "campaign_company_limit", limit: 1 });
   });

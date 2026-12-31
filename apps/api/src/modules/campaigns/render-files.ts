@@ -13,6 +13,7 @@ import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
 import { ServiceUnavailableError } from "../../runtime/errors.js";
 import type { FileFacts } from "./asset-files.js";
 import { insertAsset, recordCampaignFile } from "./assets.js";
+import type { DrawnCompany } from "./companies.js";
 import { type MadeFile, RenderFailure } from "./render-client.js";
 import { completeRender, type RenderLease } from "./render-state.js";
 
@@ -74,7 +75,7 @@ async function lockOwnRender(
 export async function storeRender(
   lease: RenderLease,
   task: RenderTask,
-  made: MadeFile & { companies: string[] | null },
+  made: MadeFile & { companies: DrawnCompany[] | null },
   bytes: AsyncIterable<Buffer>,
 ): Promise<void> {
   const { campaignId } = task;
@@ -90,7 +91,10 @@ export async function storeRender(
     const { brand, colors, fonts, assets, engine, companies } = made;
     const madeWith = {
       ...{ brand, colors, fonts, assets, engine },
-      ...(companies && { companies }),
+      ...(companies && {
+        companies: companies.map(({ logoUrl }) => logoUrl),
+        companyIds: companies.map(({ id }) => id),
+      }),
     };
     await completeRender(client, lease, { assetId, madeWith });
     return { value: undefined, isNew: true };

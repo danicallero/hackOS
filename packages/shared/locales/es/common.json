@@ -219,6 +219,7 @@
   "apiError_campaign_download_limit": "Se pueden descargar juntos hasta {maxFiles} archivos y {maxMb} MB. Elige menos.",
   "apiError_campaign_name_not_public": "Alguien de este diseño ya no muestra su nombre.",
   "apiError_campaign_result_not_public": "El resultado de este diseño todavía no es público. Confírmalo para aprobarlo.",
+  "apiError_campaign_company_not_public": "Una empresa de este diseño sigue oculta. Confírmalo para aprobarlo.",
   "apiError_campaign_template_changed": "El diseño base ha cambiado desde que se guardó esta versión. Guarda una nueva para crear sus imágenes.",
   "apiError_campaign_template_unknown": "El diseño base ya no existe.",
   "apiError_campaign_render_invalid": "Faltan datos o hay alguno que no vale para este diseño.",

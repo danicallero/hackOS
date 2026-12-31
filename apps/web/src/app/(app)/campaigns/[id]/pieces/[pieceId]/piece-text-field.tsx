@@ -2,6 +2,7 @@
 
 import { CAMPAIGN_DESIGN_TEMPLATE } from "@hackos/shared/campaign-design";
 import { CAMPAIGN_FIELD_MAX_LENGTH } from "@hackos/shared/campaign-render";
+import { campaignTemplateExample } from "@hackos/shared/campaign-template-examples";
 import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import {
   CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
@@ -69,6 +70,7 @@ export function PieceTextField({
     inputMode: isNumber ? ("numeric" as const) : undefined,
     readOnly,
     value,
+    placeholder: required ? campaignTemplateExample(template.id, language)[name] : undefined,
   };
   return (
     <div className={cn("grid min-w-0 gap-2", (required || isLong) && "sm:col-span-2")}>

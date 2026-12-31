@@ -51,6 +51,7 @@ interface DeliveryRow extends AuthorRow {
   approver: CampaignAuthor | null;
   approved_at: Date | null;
   approved_unpublished_result: boolean;
+  approved_hidden_company: boolean;
   planned_on: string | null;
   created_at: Date;
   updated_at: Date;
@@ -61,7 +62,7 @@ const FROM_DELIVERIES = `FROM campaign_deliveries d
   WHERE d.event_key = current_edition()`;
 
 const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d.revision,
-    d.approved_at, d.approved_unpublished_result,
+    d.approved_at, d.approved_unpublished_result, d.approved_hidden_company,
     to_char(d.planned_on, 'YYYY-MM-DD') AS planned_on, d.created_at, d.updated_at, ${AUTHOR_COLUMNS},
     CASE WHEN approver.id IS NOT NULL
       THEN jsonb_build_object('name', approver.name, 'surname', approver.surname) END AS approver
@@ -84,6 +85,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
       by: row.approver,
       at: row.approved_at.toISOString(),
       unpublishedResult: row.approved_unpublished_result,
+      hiddenCompany: row.approved_hidden_company,
     },
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
@@ -108,7 +110,23 @@ export async function readDeliveries(
 const notFound = () =>
   new NotFoundError("Delivery not found", { code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND });
 
-const tellsHiddenResult = ({ reason }: CampaignDeliveryProblem) => reason === "result_not_public";
+/** What stops a delivery only until its approver says that it goes out all the same (H45, H60). */
+const CONFIRMABLE = [
+  {
+    reason: "result_not_public",
+    confirmed: "unpublishedResult",
+    code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,
+    message: "The delivery tells a result that is not public yet",
+  },
+  {
+    reason: "company_not_public",
+    confirmed: "hiddenCompany",
+    code: ERROR_REASONS.CAMPAIGN_COMPANY_NOT_PUBLIC,
+    message: "The delivery shows a company that is hidden",
+  },
+] as const;
+
+type Confirmations = Record<(typeof CONFIRMABLE)[number]["confirmed"], boolean>;
 
 export async function findDelivery(
   db: Queryable,
@@ -136,9 +154,10 @@ export async function findDelivery(
   };
   // A canceled delivery never goes out, so nothing can stop it.
   const found = delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
-  const problems = delivery.approval?.unpublishedResult
-    ? found.filter((problem) => !tellsHiddenResult(problem))
-    : found;
+  const accepted = CONFIRMABLE.filter(({ confirmed }) => delivery.approval?.[confirmed]);
+  const problems = found.filter((problem) =>
+    accepted.every(({ reason }) => problem.reason !== reason),
+  );
   return { ...content, problems };
 }
 
@@ -202,6 +221,7 @@ const auditState = (delivery: CampaignDeliveryDetail) => ({
   ...(delivery.plannedOn && { plannedOn: delivery.plannedOn }),
   assetIds: delivery.items.map(({ asset }) => asset.id),
   ...(delivery.approval?.unpublishedResult && { unpublishedResult: true }),
+  ...(delivery.approval?.hiddenCompany && { hiddenCompany: true }),
   ...(delivery.post && {
     post: {
       channelId: delivery.post.channel.id,
@@ -285,21 +305,24 @@ async function writeDelivery(
     status,
     name,
     approvedBy,
-    unpublishedResult = false,
+    confirmed,
   }: {
     status: CampaignDeliveryStatus;
     name: string;
     approvedBy?: number;
-    unpublishedResult?: boolean;
+    confirmed?: Confirmations;
   },
 ): Promise<void> {
   await client.query(
     `UPDATE campaign_deliveries
         SET status = $2, name = $3, revision = revision + 1, approved_by = $4,
             approved_at = CASE WHEN $2 = 'approved' THEN now() END,
-            approved_unpublished_result = $5
+            approved_unpublished_result = $5, approved_hidden_company = $6
       WHERE id = $1`,
-    [id, status, name, approvedBy ?? null, unpublishedResult],
+    [
+      ...[id, status, name, approvedBy ?? null],
+      ...[confirmed?.unpublishedResult ?? false, confirmed?.hiddenCompany ?? false],
+    ],
   );
 }
 
@@ -412,34 +435,47 @@ export async function assertCanGoOut(
 }
 
 /**
- * H60: what goes out while its result is hidden, at once or at the time somebody schedules, is the
- * approver's explicit decision. It belongs to this approval, so an edit asks for it again.
+ * H45, H60: what goes out while its result or its company is hidden, at once or at the time somebody
+ * schedules, is the approver's explicit decision. It belongs to this approval, so an edit asks for
+ * it again.
  */
 export async function approveDelivery(
   actorId: number,
   params: DeliveryParams,
-  { revision, confirmUnpublishedResult }: ApproveDeliveryInput,
+  {
+    revision,
+    confirmUnpublishedResult = false,
+    confirmHiddenCompany = false,
+  }: ApproveDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
+  const accepts: Confirmations = {
+    unpublishedResult: confirmUnpublishedResult,
+    hiddenCompany: confirmHiddenCompany,
+  };
   return changeDelivery(actorId, params, async (client, before) => {
     assertNotCanceled(before);
     assertSeen(before, revision);
     if (before.status === "approved") return null;
     assertNotTemplate(await findCampaign(client, actorId, params.id));
     const { name, problems } = before;
-    const hiddenResults = problems.filter(tellsHiddenResult);
     await assertCanGoOut(
       client,
-      problems.filter((problem) => !tellsHiddenResult(problem)),
+      problems.filter((problem) => CONFIRMABLE.every(({ reason }) => problem.reason !== reason)),
     );
-    const unpublishedResult = hiddenResults.length > 0;
-    if (unpublishedResult && !confirmUnpublishedResult) {
-      throw new ConflictError("The delivery tells a result that is not public yet", {
-        code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,
-        problems: hiddenResults,
-      });
+    const confirmed: Confirmations = { unpublishedResult: false, hiddenCompany: false };
+    for (const { reason, confirmed: what, code, message } of CONFIRMABLE) {
+      const hidden = problems.filter((problem) => problem.reason === reason);
+      if (hidden.length > 0 && !accepts[what]) {
+        throw new ConflictError(message, { code, problems: hidden });
+      }
+      confirmed[what] = hidden.length > 0;
     }
-    const approval = { status: "approved" as const, name, approvedBy: actorId, unpublishedResult };
-    await writeDelivery(client, before, approval);
+    await writeDelivery(client, before, {
+      status: "approved",
+      name,
+      approvedBy: actorId,
+      confirmed,
+    });
     return { action: "approved" };
   });
 }

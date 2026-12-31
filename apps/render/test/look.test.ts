@@ -34,11 +34,11 @@ const solidOf = ({ box, solid = [{ left: 0, top: 0, width: 1, height: 1 }] }: Dr
     height: height * box.height,
   }));
 
-// Lines and bars carry words on them, and a folder carries the logo.
-const GROUNDS = /^(folder|bar\d|line\d|floor)$/;
+// Lines and bars carry words on them.
+const GROUNDS = /^(bar\d|line\d|floor)$/;
 
 /** What says A Coruña. A piece has one of them, or none. */
-const PLACES = /^(house|tower|lighthouse|streetlight|bay|gull)$/;
+const PLACES = /^(house|galleries0|tower|lighthouse|streetlight|bay|gull)$/;
 
 const GRAPE = "#a9d36a";
 const RIM = 14;

@@ -671,22 +671,23 @@ export interface PublicSponsor {
   kind: EnterpriseKind;
 }
 
-/** H45: ties in priority and position fall back to creation order. */
-export async function listPublicSponsors(
-  kind?: EnterpriseKind,
-  client: Queryable = pool,
-): Promise<PublicSponsor[]> {
+/** Hidden ones too (H45), so it is never for a public answer. */
+export async function listSponsors(
+  client: Queryable,
+  { kind, onlyVisible = false }: { kind?: EnterpriseKind; onlyVisible?: boolean } = {},
+): Promise<(PublicSponsor & { isPublic: boolean })[]> {
   const { rows } = await client.query(
     `SELECT e.id AS enterprise_id, e.name, e.website, e.logo_url,
+            e.visibility = 'visible' AS is_public,
             COALESCE(e.logo_negative_url, e.logo_url) AS logo_negative_url,
             COALESCE(e.priority, 9999) AS priority, e.kind
       FROM enterprises e
-      WHERE e.visibility = 'visible'
+      WHERE (e.visibility = 'visible' OR NOT $2::boolean)
         AND e.event_key = current_edition()
         AND ($1::text IS NULL OR e.kind = $1)
         AND NOT ${ENTERPRISE_HAS_SYNTHETIC}
       ORDER BY priority ASC, e.position ASC NULLS LAST, e.id ASC`,
-    [kind ?? null],
+    [kind ?? null, onlyVisible],
   );
   return rows.map((r: Record<string, unknown>) => ({
     enterpriseId: Number(r.enterprise_id),
@@ -696,7 +697,14 @@ export async function listPublicSponsors(
     logoNegativeUrl: (r.logo_negative_url as string | null) ?? null,
     priority: Number(r.priority),
     kind: r.kind as EnterpriseKind,
+    isPublic: Boolean(r.is_public),
   }));
+}
+
+/** H45: ties in priority and position fall back to creation order. */
+export async function listPublicSponsors(kind?: EnterpriseKind): Promise<PublicSponsor[]> {
+  const visible = await listSponsors(pool, { kind, onlyVisible: true });
+  return visible.map(({ isPublic: _, ...sponsor }) => sponsor);
 }
 
 /** H45: `available_from` is only a trigger; visible rows stay visible even with a future one. */

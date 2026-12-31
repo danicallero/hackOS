@@ -73,6 +73,18 @@ export interface CampaignPieceVariant {
   companies?: number[];
 }
 
+/** #2207: a company of the edition whose logo a piece can take. */
+export interface CampaignCompany {
+  enterpriseId: number;
+  name: string;
+  kind: "sponsor" | "collaborator";
+  logoUrl: string | null;
+  /** The normal one when the company has no other. */
+  logoNegativeUrl: string | null;
+  /** False while it is hidden (H45): only its author's choice puts it in a piece. */
+  isPublic: boolean;
+}
+
 /** #2207: a company whose logo stops a piece from being drawn. */
 export interface CampaignCompanyProblem {
   id: number;
@@ -284,6 +296,8 @@ export interface CampaignDelivery {
     at: string;
     /** The approver confirmed it goes out although it tells a result that was not public (H60). */
     unpublishedResult: boolean;
+    /** The approver confirmed it goes out although it shows a company that was hidden (H45). */
+    hiddenCompany: boolean;
   } | null;
   /** Null until its send starts. From then on the delivery does not change any more. */
   send: Pick<CampaignSend, "status" | "startedAt"> | null;
@@ -449,6 +463,8 @@ export interface CampaignDeliveryProblem {
     | "name_not_public"
     /** It tells a result that is not public, and no approval confirmed that (H60). */
     | "result_not_public"
+    /** It shows a company that is hidden, and no approval confirmed that (H45). */
+    | "company_not_public"
     /** A file that some mail clients cannot show: an email takes PNG and JPEG images. */
     | "unsupported_in_email"
     | "subject_missing"

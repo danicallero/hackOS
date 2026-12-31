@@ -143,6 +143,7 @@ const ABOUT_FILE: readonly Reason[] = [
   "source_unknown",
   "name_not_public",
   "result_not_public",
+  "company_not_public",
   "may_carry_location",
 ];
 

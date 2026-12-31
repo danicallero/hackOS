@@ -4,7 +4,11 @@ import type {
   CampaignTemplateCompanies,
   CampaignTemplateSpec,
 } from "@hackos/shared/campaign-templates";
-import type { CampaignPieceVariant, CampaignRenderProblem } from "@hackos/shared/campaigns";
+import type {
+  CampaignCompany,
+  CampaignPieceVariant,
+  CampaignRenderProblem,
+} from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { useId, useRef, useState } from "react";
 import { CompanyMark } from "@/components/common/company-mark";
@@ -12,10 +16,9 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyLine } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import type { PublicSponsor } from "@/components/public/public-types";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { apiErrorText } from "@/lib/api-error-text";
 import { problemText } from "@/lib/campaign-template-copy";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -24,6 +27,7 @@ import { usePieceCompanies } from "./use-piece-companies";
 import { pieceInputId } from "./use-piece-draft";
 
 type Logos = Pick<CampaignPieceVariant, "images" | "companies">;
+type ChooseOne = (company: CampaignCompany, known: readonly CampaignCompany[]) => void;
 type Source = "companies" | "uploads";
 
 const legendOf = ({ kinds }: CampaignTemplateCompanies, t: Translate) =>
@@ -51,6 +55,7 @@ export function PieceCompanies({
   readOnly,
   uploads,
   onChange,
+  onChooseOne,
 }: {
   template: CampaignTemplateSpec;
   place: CampaignTemplateCompanies;
@@ -61,6 +66,7 @@ export function PieceCompanies({
   /** Null when the template only takes them from Empresas. */
   uploads: React.ReactNode;
   onChange: (logos: Logos) => void;
+  onChooseOne: ChooseOne;
 }) {
   const { t } = useLocale();
   const known = sourceOf(place, variant);
@@ -83,22 +89,6 @@ export function PieceCompanies({
 
   return (
     <div className="grid min-w-0 items-start gap-4 sm:col-span-2 sm:grid-cols-2">
-      {uploads && (
-        <div className="sm:col-span-2">
-          <RadioGroup
-            label={t(place.images.length > 1 ? "brandLogos" : "campaignImage_logo")}
-            showLabel
-            labelClassName="type-label"
-            layout="inline"
-            value={source}
-            onValueChange={change}
-            disabled={readOnly}
-          >
-            <RadioOption value="companies" label={t("campaignLogosFromCompanies")} />
-            <RadioOption value="uploads" label={t("campaignLogosUploaded")} />
-          </RadioGroup>
-        </div>
-      )}
       {source === "uploads" ? (
         uploads
       ) : (
@@ -115,8 +105,19 @@ export function PieceCompanies({
             problem={problem}
             readOnly={readOnly}
             onChange={(companies) => onChange({ images: {}, companies })}
+            onChooseOne={onChooseOne}
           />
         </div>
+      )}
+      {uploads && !readOnly && (
+        <Button
+          type="button"
+          variant="link"
+          className="justify-self-start sm:col-span-2"
+          onClick={() => change(source === "uploads" ? "companies" : "uploads")}
+        >
+          {t(source === "uploads" ? "campaignLogosFromCompanies" : "campaignLogosUploaded")}
+        </Button>
       )}
     </div>
   );
@@ -130,6 +131,7 @@ function CompanyChoice({
   problem,
   readOnly,
   onChange,
+  onChooseOne,
 }: {
   id: string;
   template: CampaignTemplateSpec;
@@ -138,6 +140,7 @@ function CompanyChoice({
   problem?: CampaignRenderProblem;
   readOnly: boolean;
   onChange: (companies: number[] | undefined) => void;
+  onChooseOne: ChooseOne;
 }) {
   const { t } = useLocale();
   const { companies, error, reload } = usePieceCompanies(template);
@@ -165,7 +168,7 @@ function CompanyChoice({
     problem: problem && companyProblemText(problem, least, t),
     readOnly,
   };
-  const hidden = (chosen ?? []).filter(
+  const gone = (chosen ?? []).filter(
     (company) => !companies.some(({ enterpriseId }) => enterpriseId === company),
   );
   return (
@@ -177,17 +180,21 @@ function CompanyChoice({
           {problem && <FieldError>{problemText(problem, t)}</FieldError>}
         </div>
       ) : place.images.length === 1 ? (
-        <OneCompany {...field} chosen={chosen?.[0]} onChange={(company) => onChange([company])} />
+        <OneCompany
+          {...field}
+          chosen={chosen?.[0]}
+          onChange={(company) => onChooseOne(company, companies)}
+        />
       ) : (
         <SomeCompanies
           {...field}
           chosen={chosen}
-          // A hidden company can be made visible again, and nobody has taken it out.
-          onChange={(next) => onChange(next && [...next, ...hidden])}
+          // Nobody has taken it out: its kind can change back.
+          onChange={(next) => onChange(next && [...next, ...gone])}
         />
       )}
-      {hidden.length > 0 && (
-        <p className="type-meta">{t("campaignCompaniesHidden", { count: hidden.length })}</p>
+      {gone.length > 0 && (
+        <p className="type-meta">{t("campaignCompaniesGone", { count: gone.length })}</p>
       )}
     </div>
   );
@@ -201,7 +208,7 @@ const companyProblemText = (problem: CampaignRenderProblem, least: number, t: Tr
 interface CompanyFieldProps {
   id: string;
   legend: string;
-  companies: PublicSponsor[];
+  companies: CampaignCompany[];
   required: boolean;
   problem: string | undefined;
   readOnly: boolean;
@@ -216,7 +223,11 @@ function OneCompany({
   readOnly,
   chosen,
   onChange,
-}: CompanyFieldProps & { chosen: number | undefined; onChange: (company: number) => void }) {
+}: CompanyFieldProps & {
+  chosen: number | undefined;
+  onChange: (company: CampaignCompany) => void;
+}) {
+  const { t } = useLocale();
   const labelId = useId();
   return (
     <div className="grid gap-2">
@@ -231,9 +242,14 @@ function OneCompany({
         aria-required={required}
         options={companies}
         value={chosen === undefined ? "" : String(chosen)}
-        onChange={(company) => onChange(Number(company))}
+        onChange={(id) => {
+          const company = companies.find(({ enterpriseId }) => String(enterpriseId) === id);
+          if (company) onChange(company);
+        }}
         getId={({ enterpriseId }) => enterpriseId}
-        getLabel={({ name }) => name}
+        getLabel={({ name, isPublic }) =>
+          isPublic ? name : t("campaignCompanyHiddenName", { name })
+        }
         disabled={readOnly}
       />
       {problem && <FieldError id={`${id}-error`}>{problem}</FieldError>}
@@ -241,7 +257,7 @@ function OneCompany({
   );
 }
 
-/** All of them is no choice at all, so that a company added later comes in by itself. */
+/** Exactly the visible ones is no choice at all, so that one revealed later comes in by itself. */
 function SomeCompanies({
   id,
   legend,
@@ -258,16 +274,23 @@ function SomeCompanies({
   const { t } = useLocale();
   const byId = new Map(companies.map((company) => [String(company.enterpriseId), company]));
   const options = [...byId.keys()];
+  const visible = options.filter((option) => byId.get(option)?.isPublic);
+  const detail = (option: string) => {
+    const { logoUrl, isPublic } = byId.get(option) as CampaignCompany;
+    return [!isPublic && t("campaignCompanyHidden"), !logoUrl && t("campaignCompanyNoLogo")]
+      .filter(Boolean)
+      .join(", ");
+  };
   return (
     <Choices
       id={id}
       legend={legend}
       required={required}
       options={options}
-      chosen={chosen?.map(String) ?? options}
+      chosen={chosen?.map(String) ?? visible}
       disabled={readOnly}
       label={(option) => {
-        const company = byId.get(option) as PublicSponsor;
+        const company = byId.get(option) as CampaignCompany;
         return (
           <span className="flex min-w-0 items-center gap-2">
             <CompanyMark {...company} compact />
@@ -275,9 +298,9 @@ function SomeCompanies({
           </span>
         );
       }}
-      detail={(option) => (byId.get(option)?.logoUrl ? "" : t("campaignCompanyNoLogo"))}
+      detail={detail}
       error={problem}
-      onChange={(next) => onChange(next.length === options.length ? undefined : next.map(Number))}
+      onChange={(next) => onChange(next.join() === visible.join() ? undefined : next.map(Number))}
     />
   );
 }

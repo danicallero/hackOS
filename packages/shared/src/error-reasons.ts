@@ -243,6 +243,7 @@ export const ERROR_REASONS = {
   CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
   /** 409: approving it needs `confirmUnpublishedResult`; it tells a result not public yet (H60). */
   CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
+  CAMPAIGN_COMPANY_NOT_PUBLIC: "campaign_company_not_public",
   /** 409: this version was written for another version of its template (#1420). */
   CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
   /** 400: no template has the id this piece names (#1420). */

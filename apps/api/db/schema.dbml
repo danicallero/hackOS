@@ -477,6 +477,7 @@ Table campaign_assets {
 Table campaign_deliveries {
   approved_at "timestamp with time zone"
   approved_by integer
+  approved_hidden_company boolean [not null, default: `false`]
   approved_unpublished_result boolean [not null, default: `false`]
   campaign_id integer [not null]
   created_at "timestamp with time zone" [not null, default: `now()`]

@@ -728,6 +728,37 @@ describe("approving an email (#1420)", () => {
     shows(/^campaignEmailApprovedBy Noa Lago/);
   });
 
+  it("asks for each hidden thing apart, and approves with both accepted (H45, H60)", async () => {
+    stored.delivery = delivery(undefined, {
+      items: [{ asset: image(21), source: null }],
+      problems: [
+        { assetId: 21, reason: "result_not_public" },
+        { assetId: 21, reason: "company_not_public" },
+      ],
+    });
+    answerPost = (_path, body) => {
+      const accepted = body as { confirmUnpublishedResult?: true; confirmHiddenCompany?: true };
+      if (!accepted.confirmUnpublishedResult) throw refusal("campaign_result_not_public");
+      if (!accepted.confirmHiddenCompany) throw refusal("campaign_company_not_public");
+      return approved();
+    };
+    await open();
+    const accept = async (title: string) => {
+      const dialog = await vi.waitFor(() =>
+        getByRole(document.body, "alertdialog", { name: title }),
+      );
+      await act(async () =>
+        person.user.click(getByRole(dialog, "button", { name: "campaignEmailApprove" })),
+      );
+    };
+    await press("campaignEmailApprove");
+    await accept("campaignEmailApproveResultTitle");
+    await accept("campaignApproveCompanyTitle");
+    expect(posts("/approve").at(-1)?.[1]).toEqual({
+      ...{ revision: 3, confirmUnpublishedResult: true, confirmHiddenCompany: true },
+    });
+  });
+
   it("withdraws the approval", async () => {
     stored.delivery = approved();
     await open();
