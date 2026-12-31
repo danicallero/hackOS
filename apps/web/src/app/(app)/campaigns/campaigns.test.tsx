@@ -1,6 +1,6 @@
 import type { Campaign, CampaignOutgoing, CampaignSummary } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { getAllByRole, getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
+import { getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,9 +37,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => false }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const t = (key: string, values: Record<string, string | number> = {}) =>
-  [key, ...Object.values(values)].join(" ");
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t, language: "en" }) }));
+vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const campaign = (overrides: Partial<Campaign> = {}): Campaign => ({
   id: 7,
@@ -56,22 +54,36 @@ const summary = (overrides: Partial<CampaignSummary> = {}): CampaignSummary => (
   ...{ emails: 0, posts: 0, pieces: 0, nextOutAt: null },
   ...overrides,
 });
+const outgoing = (overrides: Partial<CampaignOutgoing> = {}): CampaignOutgoing => ({
+  id: 5,
+  campaignId: 7,
+  kind: "email",
+  name: "Doors open",
+  status: "draft",
+  revision: 1,
+  author: null,
+  approval: null,
+  send: null,
+  scheduledSend: null,
+  plannedOn: null,
+  createdAt: "2026-12-01T10:00:00.000Z",
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  campaign: { id: 7, name: "Open applications" },
+  network: null,
+  outAt: null,
+  ...overrides,
+});
 const page = <Item,>(...items: Item[]) => ({ items, total: items.length });
 const refusal = (status: number, code: string) => new ApiError(status, "conflict", "raw", { code });
 
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
-const patch = vi.mocked(api.patch);
 const dom = setupReactRoot();
 let user: ReturnType<typeof userEvent.setup>;
 
 const render = (element: React.ReactNode) => act(async () => dom.root.render(element));
-const click = (scope: HTMLElement, role: string, name: string) =>
+const click = (scope: HTMLElement, role: string, name: string | RegExp) =>
   act(async () => user.click(getByRole(scope, role, { name })));
-const type = (element: HTMLElement, text: string) => act(async () => user.type(element, text));
-const field = (name: string) =>
-  getByRole(document.body, "textbox", { name: new RegExp(`^${name}`) });
-
 beforeEach(() => {
   stubRadixPointerMethods();
   window.sessionStorage.clear();
@@ -97,10 +109,12 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-describe("campaign list (#1420)", () => {
+describe("the list of everything (#1420)", () => {
   beforeEach(() => {
-    view.search = "view=active";
+    view.search = "view=list";
   });
+  const shown = () =>
+    get.mock.calls.filter(([path]) => path === "/api/campaigns/deliveries").at(-1)?.[1]?.query;
 
   it("asks nobody's data and shows nothing without permission to read", async () => {
     view.caps = new Set([CAPABILITIES.CAMPAIGNS_WRITE]);
@@ -109,132 +123,89 @@ describe("campaign list (#1420)", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("lists the active campaigns, each opening its page", async () => {
-    get.mockResolvedValue(page(summary({ emails: 2, posts: 1 })));
+  it("has what has a day and what has none, and cancels only what has not left", async () => {
+    const send = { status: "finished", startedAt: "2026-12-01T10:00:00.000Z" } as const;
+    get.mockResolvedValue(
+      page(outgoing({ plannedOn: "2027-01-14" }), outgoing({ id: 6, name: "Sent", send })),
+    );
     await render(<CampaignsPage />);
-    expect(get.mock.calls[0][1]?.query).toEqual({ status: "active", limit: 50, offset: 0 });
-    const row = getByRole(dom.container, "row", { name: /Open applications/ });
-    expect(getByRole(row, "link").getAttribute("href")).toBe("/campaigns/7");
-    expect(getByText(row, "campaignEmailCount 2, campaignPostCount 1")).toBeTruthy();
+    expect(shown()).toEqual({ dated: "any", archived: false, limit: 50, offset: 0 });
+    const link = getByRole(dom.container, "link", { name: /^Doors open/ });
+    expect(link.getAttribute("href")).toBe("/campaigns/7/deliveries/5");
+    expect(getByRole(dom.container, "row", { name: /^Doors open/ }).textContent).toContain(
+      "14 Jan 2027",
+    );
+    expect(queryByRole(dom.container, "button", { name: "rowActionsAria Sent" })).toBeNull();
+    await click(dom.container, "button", "rowActionsAria Doors open");
+    await click(document.body, "menuitem", "campaignEmailCancel");
+    post.mockResolvedValue(outgoing({ status: "canceled" }));
+    await click(getByRole(document.body, "alertdialog"), "button", "campaignEmailCancel");
+    expect(post.mock.calls[0]?.[0]).toBe("/api/campaigns/7/deliveries/5/cancel");
   });
 
-  it("lists the archived ones in their own view", async () => {
-    view.search = "view=archived";
+  it("restores what is archived, templates too", async () => {
+    get.mockImplementation((async (path: string) =>
+      path === "/api/campaigns/7"
+        ? campaign({ status: "archived" })
+        : page(outgoing())) as typeof api.get);
+    await render(<CampaignsPage />);
+    await click(dom.container, "button", "filtersLabel");
+    act(() => getByRole(document.body, "menuitem", { name: /^statusColumn/ }).focus());
+    await act(async () => user.keyboard("{ArrowRight}{ArrowDown}{Enter}"));
+    await vi.waitFor(() => expect(shown()).toMatchObject({ archived: true, template: "any" }));
+    post.mockResolvedValue(campaign());
+    await click(dom.container, "button", "rowActionsAria Doors open");
+    await click(document.body, "menuitem", "restore");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/restore");
+  });
+
+  it("finds by name in the API, and offers to clear what hides everything", async () => {
     get.mockResolvedValue(page());
     await render(<CampaignsPage />);
-    expect(get.mock.calls[0][1]?.query).toMatchObject({ status: "archived" });
-    expect(getByText(dom.container, "noArchivedCampaigns")).toBeTruthy();
-    expect(getAllByRole(dom.container, "button", { name: "create" })).toHaveLength(1);
+    expect(getByText(dom.container, "noCampaignDeliveries")).toBeTruthy();
+    const field = getByRole(dom.container, "searchbox", { name: "searchCampaignOutgoing" });
+    await act(async () => user.type(field, "doors"));
+    await vi.waitFor(() => expect(shown()).toMatchObject({ q: "doors", offset: 0 }));
+    expect(queryByText(dom.container, "noCampaignDeliveries")).toBeNull();
+    await click(dom.container, "button", "clearFilters");
+    expect(field).toHaveProperty("value", "");
+    expect(getByText(dom.container, "noCampaignDeliveries")).toBeTruthy();
+  });
+
+  it("lists the designs there are", async () => {
+    view.search = "view=designs";
+    const piece = { id: 3, campaignId: 7, name: "Poster", templateId: "design", languages: ["en"] };
+    get.mockImplementation((async (path: string) =>
+      path === "/api/campaigns/pieces"
+        ? page({ ...piece, updatedAt: "2026-12-01T10:00:00.000Z" })
+        : page()) as typeof api.get);
+    await render(<CampaignsPage />);
+    const link = getByRole(dom.container, "link", { name: /^Poster/ });
+    expect(link.getAttribute("href")).toBe("/campaigns/7/pieces/3");
+    expect(get.mock.calls.at(-1)?.[1]?.query).toMatchObject({ template: false });
   });
 
   it("gives a reader the list without any way to change it", async () => {
     view.caps = new Set([CAPABILITIES.CAMPAIGNS_READ]);
-    get.mockResolvedValue(page(summary()));
+    get.mockResolvedValue(page(outgoing()));
     await render(<CampaignsPage />);
-    expect(getByText(dom.container, "Open applications")).toBeTruthy();
+    expect(getByText(dom.container, "Doors open")).toBeTruthy();
     expect(queryByRole(dom.container, "button", { name: "create" })).toBeNull();
     expect(queryByRole(dom.container, "button", { name: /rowActionsAria/ })).toBeNull();
   });
 
-  it("archives at once and undoes it", async () => {
-    get.mockResolvedValue(page(summary()));
-    post.mockResolvedValue(campaign({ status: "archived" }));
-    await render(<CampaignsPage />);
-    get.mockResolvedValue(page());
-    await click(dom.container, "button", "rowActionsAria Open applications");
-    await click(document.body, "menuitem", "archive");
-    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/archive");
-    expect(getByText(dom.container, "noActiveCampaigns")).toBeTruthy();
-
-    const options = vi.mocked(toast.success).mock.calls[0][1] as {
-      undo: () => void;
-    };
-    post.mockResolvedValue(campaign());
-    get.mockResolvedValue(page(summary()));
-    await act(async () => options.undo());
-    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/restore");
-    expect(getByText(dom.container, "Open applications")).toBeTruthy();
-  });
-
-  it("steps back when the page it was on no longer exists", async () => {
-    window.sessionStorage.setItem("campaigns-active:offset", "50");
-    get.mockImplementation((async (_path: string, options: { query: { offset: number } }) =>
-      options.query.offset === 0
-        ? { items: [summary()], total: 50 }
-        : { items: [], total: 50 }) as typeof api.get);
-    await render(<CampaignsPage />);
-    expect(getByText(dom.container, "Open applications")).toBeTruthy();
-  });
-
-  it("says the list did not load and reads it again on Retry", async () => {
+  it("says it did not load and reads it again on Retry", async () => {
     get.mockRejectedValueOnce(new ApiError(503, "unavailable", "raw"));
     await render(<CampaignsPage />);
-    expect(getByText(dom.container, "couldNotLoadCampaigns")).toBeTruthy();
-    expect(queryByText(dom.container, "noActiveCampaigns")).toBeNull();
-    get.mockResolvedValue(page(summary()));
+    expect(getByText(dom.container, "couldNotLoadCampaignDeliveries")).toBeTruthy();
+    expect(queryByText(dom.container, "noCampaignDeliveries")).toBeNull();
+    get.mockResolvedValue(page(outgoing()));
     await click(dom.container, "button", "retry");
-    expect(getByText(dom.container, "Open applications")).toBeTruthy();
-  });
-});
-
-describe("creating a campaign (#1420)", () => {
-  const openPanel = async () => {
-    await click(dom.container, "button", "create");
-    await click(document.body, "menuitem", "campaignLabel");
-  };
-  beforeEach(async () => {
-    view.search = "view=active";
-    get.mockResolvedValue(page(summary()));
-    await render(<CampaignsPage />);
-    await openPanel();
-  });
-
-  it("asks for a name before calling the API", async () => {
-    await type(field("name"), "   ");
-    await click(document.body, "button", "create");
-    expect(getByRole(document.body, "alert").textContent).toBe("fieldRequired");
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("creates it once however many times it is submitted, then opens it", async () => {
-    let finish = (_created: Campaign) => {};
-    post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
-    await type(field("name"), " Sponsors{Enter}{Enter}");
-    await act(async () => finish(campaign({ id: 9 })));
-    expect(post.mock.calls).toEqual([["/api/campaigns", { name: "Sponsors", objective: null }]]);
-    expect(view.push).toHaveBeenCalledWith("/campaigns/9");
-  });
-
-  it("keeps the text when it fails, and when the panel is closed", async () => {
-    post.mockRejectedValue(refusal(409, "edition_closed"));
-    await type(field("name"), "Sponsors");
-    await click(document.body, "button", "create");
-    expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
-    await click(document.body, "button", "cancel");
-    await openPanel();
-    expect((field("name") as HTMLInputElement).value).toBe("Sponsors");
+    expect(getByText(dom.container, "Doors open")).toBeTruthy();
   });
 });
 
 describe("campaign calendar (#1420)", () => {
-  const outgoing = (overrides: Partial<CampaignOutgoing> = {}): CampaignOutgoing => ({
-    id: 5,
-    campaignId: 7,
-    kind: "email",
-    name: "Doors open",
-    status: "draft",
-    revision: 1,
-    author: null,
-    approval: null,
-    send: null,
-    scheduledSend: null,
-    createdAt: "2026-12-01T10:00:00.000Z",
-    updatedAt: "2026-12-01T10:00:00.000Z",
-    campaign: { id: 7, name: "Open applications" },
-    network: null,
-    outAt: null,
-    ...overrides,
-  });
   const serve = (dated: CampaignOutgoing[], undated: CampaignOutgoing[]) =>
     get.mockImplementation((async (_path: string, { query }: { query: { dated?: boolean } }) =>
       page(...(query.dated === false ? undated : dated))) as typeof api.get);
@@ -252,7 +223,6 @@ describe("campaign calendar (#1420)", () => {
     const link = getByRole(waiting, "link", { name: /^Teaser/ });
     expect(link.getAttribute("href")).toBe("/campaigns/7/deliveries/6");
     expect(link.textContent).toContain("Instagram");
-    expect(link.textContent).toContain("Open applications");
   });
 
   it("asks for the days of the month on screen, of one kind when chosen", async () => {
@@ -265,8 +235,30 @@ describe("campaign calendar (#1420)", () => {
     expect(Date.parse(next.from)).toBeGreaterThan(Date.parse(first.from));
     expect(Date.parse(next.to) - Date.parse(next.from)).toBeGreaterThan(27 * 86_400_000);
     await click(dom.container, "button", "today");
-    await click(dom.container, "radio", "campaignPosts");
+    await click(dom.container, "button", "filtersLabel");
+    await click(document.body, "menuitemradio", "campaignPosts");
     expect(queries().slice(-2)).toMatchObject([{ kind: "social" }, { kind: "social" }]);
+  });
+
+  it("says in words what went wrong, before the rest of its day, and folds what does not fit", async () => {
+    const outAt = new Date().toISOString();
+    const failed = { status: "failed", at: outAt, revision: 1, error: "down", finishedAt: outAt };
+    const four = [1, 2, 3, 4].map((id) => outgoing({ id, name: `Mail ${id}`, outAt }));
+    const last = {
+      ...four[3],
+      status: "approved",
+      scheduledSend: failed,
+    } as unknown as CampaignOutgoing;
+    serve([...four.slice(0, 3), last], []);
+    await render(<CampaignsPage />);
+    const cell = getByRole(dom.container, "cell", { name: /Mail 1/ });
+    const names = () => [...cell.querySelectorAll("a")].map(({ textContent }) => textContent);
+    expect(names()).toHaveLength(3);
+    expect(names()[0]).toMatch(/Mail 4.*campaignScheduleNotSent/);
+    await click(cell, "button", /^campaignMoreOnDay 1/);
+    expect(names()).toHaveLength(4);
+    await click(cell, "button", /^showLess/);
+    expect(names()).toHaveLength(3);
   });
 
   it("reads every page of a full month", async () => {
@@ -279,133 +271,165 @@ describe("campaign calendar (#1420)", () => {
     expect(queries()).toContainEqual(expect.objectContaining({ limit: 200, offset: 200 }));
   });
 
-  it("creates an email in a new campaign, and only one campaign however often it fails", async () => {
-    serve([], []);
+  it("puts what is only planned on its day, and creates on the day somebody chooses", async () => {
+    const now = new Date();
+    const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 10))
+      .toISOString()
+      .slice(0, 10);
+    serve([outgoing({ plannedOn: day })], []);
     await render(<CampaignsPage />);
-    get.mockResolvedValue(page());
-    await click(dom.container, "button", "create");
-    await click(document.body, "menuitem", "campaignDeliveryEmail");
-    await type(field("name"), "Welcome");
-    post.mockResolvedValueOnce(campaign({ id: 9, name: "Welcome" }));
-    post.mockRejectedValueOnce(refusal(409, "edition_closed"));
-    get.mockResolvedValue(page(summary({ id: 9, name: "Welcome" })));
-    await click(document.body, "button", "create");
-    expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
-    post.mockResolvedValueOnce({ id: 4, campaignId: 9 });
-    await click(document.body, "button", "create");
-    const email = { kind: "email", name: "Welcome" };
+    if (!dom.container.querySelector(`time[datetime="${day}"]`)) {
+      await click(dom.container, "button", "nextMonth");
+    }
+    const cell = dom.container.querySelector(`td:has(time[datetime="${day}"])`) as HTMLElement;
+    expect(getByRole(cell, "link").textContent).toContain("campaignDeliveryDraft");
+    await click(cell, "button", /^campaignCreateOn/);
+    post.mockResolvedValue({ id: 4, campaignId: 9 });
+    await click(getByRole(document.body, "dialog"), "button", "create");
     expect(post.mock.calls).toEqual([
-      ["/api/campaigns", { name: "Welcome", objective: null }],
-      ["/api/campaigns/9/deliveries", email],
-      ["/api/campaigns/9/deliveries", email],
+      [
+        "/api/campaigns/deliveries",
+        { kind: "email", name: "campaignUntitledEmail", plannedOn: day },
+      ],
     ]);
     expect(view.push).toHaveBeenCalledWith("/campaigns/9/deliveries/4");
   });
-});
 
-describe("creating from the calendar (#1420)", () => {
-  it("puts it in a campaign there is when somebody chooses one", async () => {
-    get.mockImplementation((async (path: string) =>
-      path === "/api/campaigns"
-        ? page(summary({ id: 9, name: "Sponsors" }))
-        : { items: [] }) as typeof api.get);
+  it("offers nothing to create on a day that is over, nor to a reader", async () => {
+    serve([], []);
     await render(<CampaignsPage />);
-    await click(dom.container, "button", "create");
-    await click(document.body, "menuitem", "campaignDeliverySocial");
-    await type(field("name"), "Teaser");
-    await click(document.body, "combobox", "campaignLabel");
-    await click(document.body, "option", "Sponsors");
-    post.mockResolvedValueOnce({ id: 4, campaignId: 9 });
-    await click(document.body, "button", "create");
-    expect(post.mock.calls).toEqual([
-      ["/api/campaigns/9/deliveries", { kind: "social", name: "Teaser" }],
-    ]);
+    await click(dom.container, "button", "previousMonth");
+    await click(dom.container, "button", "previousMonth");
+    expect(queryByRole(dom.container, "button", { name: /^campaignCreateOn/ })).toBeNull();
+    view.caps = new Set([CAPABILITIES.CAMPAIGNS_READ]);
+    await render(<CampaignsPage key="reader" />);
+    await click(dom.container, "button", "nextMonth");
+    expect(queryByRole(dom.container, "button", { name: /^campaignCreateOn/ })).toBeNull();
   });
 });
 
-describe("campaign templates (#1420)", () => {
+describe("creating an email or a post (#1420)", () => {
   const template = summary({ id: 3, name: "Happy New Year", isTemplate: true, emails: 2 });
-  const serve = (templates: CampaignSummary[], campaignId: number | null) =>
-    get.mockImplementation((async (path: string, options?: { query?: { template?: string } }) => {
+  let templates: CampaignSummary[];
+  let left: boolean;
+  let copied: number;
+  beforeEach(() => {
+    templates = [template];
+    left = false;
+    copied = 1;
+    get.mockImplementation((async (path: string) => {
       if (path === "/api/campaigns/starters")
-        return { items: [{ starter: "new_year", campaignId }] };
-      if (path === "/api/campaigns/3") return template;
-      if (path !== "/api/campaigns") return page();
-      return page(...(options?.query?.template ? templates : []));
+        return { items: [{ starter: "new_year", campaignId: left ? null : 3 }] };
+      if (path === "/api/campaigns") return page(...templates);
+      if (path === "/api/campaigns/3/deliveries")
+        return page(outgoing({ name: "With a place" }), outgoing({ id: 6, name: "The rest" }));
+      if (path === "/api/campaigns/3/deliveries/5")
+        return { ...outgoing(), items: [], email: {}, audience: null, problems: [] };
+      if (path === "/api/campaigns/9/deliveries")
+        return page(...Array.from({ length: copied }, (_, id) => outgoing({ id: id + 40 })));
+      if (path === "/api/campaigns/email-starts/place_reminder/preview")
+        return { language: "en", subject: "Still coming?", html: "<p>Hi</p>", images: [] };
+      return page();
     }) as typeof api.get);
-
-  const usesReadyMade = async () => {
-    post.mockResolvedValueOnce(template).mockRejectedValueOnce(new Error("offline"));
-    await click(document.body, "button", "create");
-    getByText(document.body, "couldNotCreateCampaign");
-    expect(view.push).not.toHaveBeenCalled();
-
-    post.mockResolvedValueOnce(template).mockResolvedValueOnce(campaign({ id: 9 }));
-    await click(document.body, "button", "create");
-    const both = [
-      ["/api/campaigns/starters/new_year"],
-      ["/api/campaigns/3/copy", { name: "campaignStarter_new_year", isTemplate: false }],
-    ];
-    expect(post.mock.calls).toEqual([...both, ...both]);
-    expect(view.push).toHaveBeenCalledWith("/campaigns/9");
+  });
+  const dialog = () => getByRole(document.body, "dialog");
+  const openDialog = async () => {
+    await render(<CampaignsPage />);
+    await click(dom.container, "button", "create");
   };
 
-  it("makes a campaign from the ready-made one in one step, also after a failure", async () => {
-    view.search = "view=templates";
-    serve([], null);
-    await render(<CampaignsPage />);
-    expect(queryByText(dom.container, "noCampaignTemplates")).toBeNull();
-    getByText(dom.container, "campaignStarter_new_year");
-    await click(dom.container, "button", "campaignUseTemplate");
-    await usesReadyMade();
-  });
-
-  it("offers the ready-made one when creating a campaign", async () => {
-    serve([], null);
-    await render(<CampaignsPage />);
-    await click(dom.container, "button", "create");
-    await click(document.body, "menuitem", "campaignLabel");
-    await click(document.body, "combobox", "campaignStartFrom");
-    await click(document.body, "option", "campaignStarter_new_year");
-    await type(field("name"), "campaignStarter_new_year");
-    await usesReadyMade();
-  });
-
-  it("lists the ones there are, without offering again what is already there", async () => {
-    view.search = "view=templates";
-    serve([template], 3);
-    await render(<CampaignsPage />);
-    expect(getByRole(dom.container, "row", { name: /Happy New Year/ }).textContent).toContain(
-      "campaignEmailCount 2",
-    );
-    expect(queryByText(dom.container, "campaignStarters")).toBeNull();
-  });
-
-  it("starts a campaign from one, with all it has", async () => {
-    serve([template], 3);
-    await render(<CampaignsPage />);
-    await click(dom.container, "button", "create");
-    await click(document.body, "menuitem", "campaignLabel");
-    await click(document.body, "combobox", "campaignStartFrom");
-    await click(document.body, "option", "Happy New Year");
-    await type(field("name"), "Happy 2027");
-    post.mockResolvedValue(campaign({ id: 9 }));
-    await click(document.body, "button", "create");
+  it("starts blank, once however many times it is submitted", async () => {
+    await openDialog();
+    await click(dialog(), "radio", "campaignDeliverySocial");
+    let finish = (_created: unknown) => {};
+    post.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await click(dialog(), "button", "create");
+    await act(async () => void dialog().querySelector("form")?.requestSubmit());
+    await act(async () => finish({ id: 4, campaignId: 9 }));
     expect(post.mock.calls).toEqual([
-      ["/api/campaigns/3/copy", { name: "Happy 2027", isTemplate: false }],
+      ["/api/campaigns/deliveries", { kind: "social", name: "campaignUntitledPost" }],
     ]);
-    expect(view.push).toHaveBeenCalledWith("/campaigns/9");
+    expect(view.push).toHaveBeenCalledWith("/campaigns/9/deliveries/4");
+  });
+
+  it("shows what a template has before creating anything, and says how many it creates", async () => {
+    await openDialog();
+    await click(dialog(), "radio", "Happy New Year");
+    getByRole(dialog(), "group", { name: "campaignTemplateHas 2" });
+    getByRole(dialog(), "radio", { name: "With a place" });
+    expect(post).not.toHaveBeenCalled();
+    copied = 2;
+    post.mockResolvedValue(campaign({ id: 9 }));
+    await click(dialog(), "button", "create");
+    expect(post.mock.calls).toEqual([
+      ["/api/campaigns/3/copy", { name: "Happy New Year", isTemplate: false }],
+    ]);
+    expect(view.push).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toBe("campaignCreatedSeveral 2");
+  });
+
+  it("opens the only one a template creates", async () => {
+    await openDialog();
+    await click(dialog(), "radio", "Happy New Year");
+    post.mockResolvedValue(campaign({ id: 9 }));
+    await click(dialog(), "button", "create");
+    expect(view.push).toHaveBeenCalledWith("/campaigns/9/deliveries/40");
+  });
+
+  it("prepares a ready-made one to look at it, also after a failure", async () => {
+    left = true;
+    templates = [];
+    await openDialog();
+    post.mockRejectedValueOnce(refusal(409, "edition_closed"));
+    await click(dialog(), "radio", "campaignStarter_new_year");
+    expect(getByText(dialog(), "apiError_edition_closed")).toBeTruthy();
+    post.mockResolvedValueOnce(template);
+    left = false;
+    templates = [template];
+    await click(dialog(), "radio", "campaignStarter_new_year");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/starters/new_year");
+    const chosen = getByRole(dialog(), "radio", { name: "Happy New Year" }) as HTMLInputElement;
+    expect(chosen.checked).toBe(true);
+  });
+
+  it("shows the reminder to give the place back, only to who can see applications", async () => {
+    await openDialog();
+    expect(queryByRole(dialog(), "radio", { name: "newCampaignPlaceReminder" })).toBeNull();
+    await click(dialog(), "button", "cancel");
+    view.caps.add(CAPABILITIES.APPLICATIONS_REVIEW);
+    await render(<CampaignsPage key="again" />);
+    await click(dom.container, "button", "create");
+    await click(dialog(), "radio", "newCampaignPlaceReminder");
+    expect(getByText(dialog(), "Still coming?")).toBeTruthy();
+    post.mockResolvedValue({ id: 4, campaignId: 9 });
+    await click(dialog(), "button", "create");
+    expect(post.mock.calls[0]?.[1]).toEqual({
+      ...{ kind: "email", name: "campaignPlaceReminderName", startFrom: "place_reminder" },
+    });
   });
 });
 
-describe("campaign page (#1420)", () => {
-  const rename = async (from: string, to: string) => {
-    await click(dom.container, "button", `name: ${from}`);
-    const input = field("name");
-    await act(async () => user.clear(input));
-    await type(input, `${to}{Enter}`);
-  };
+describe("templates (#1420)", () => {
+  it("lists them to change them, and archives one", async () => {
+    view.search = "view=templates";
+    get.mockImplementation((async (path: string) => {
+      if (path === "/api/campaigns/starters")
+        return { items: [{ starter: "new_year", campaignId: 7 }] };
+      if (path === "/api/campaigns/7") return campaign({ isTemplate: true });
+      return path === "/api/campaigns/deliveries" ? page(outgoing()) : page();
+    }) as typeof api.get);
+    await render(<CampaignsPage />);
+    const link = getByRole(dom.container, "link", { name: /^Doors open/ });
+    expect(link.getAttribute("href")).toBe("/campaigns/7/deliveries/5");
+    expect(queryByText(dom.container, "campaignStarters")).toBeNull();
+    post.mockResolvedValue(campaign({ isTemplate: true, status: "archived" }));
+    await click(dom.container, "button", "rowActionsAria Doors open");
+    await click(document.body, "menuitem", "archive");
+    expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/archive");
+  });
+});
 
+describe("the files of an email or a post (#1420)", () => {
   it("asks nobody's data without permission to read", async () => {
     view.caps = new Set([CAPABILITIES.CAMPAIGNS_WRITE]);
     await render(<CampaignPage />);
@@ -413,48 +437,15 @@ describe("campaign page (#1420)", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("renames it and repaints the title", async () => {
-    get.mockResolvedValue(campaign());
-    patch.mockResolvedValue(campaign({ name: "Last places" }));
+  it("can only be restored while it is archived", async () => {
+    get.mockImplementation((async (path: string) =>
+      path === "/api/campaigns/7" ? campaign({ status: "archived" }) : page()) as typeof api.get);
     await render(<CampaignPage />);
-    await rename("Open applications", "Last places");
-    expect(patch).toHaveBeenCalledWith("/api/campaigns/7", { name: "Last places" });
-    expect(getByRole(dom.container, "heading", { level: 1 }).textContent).toBe("Last places");
-  });
-
-  it("offers Restore and keeps the text when someone archived it meanwhile", async () => {
-    get.mockResolvedValueOnce(campaign());
-    get.mockResolvedValue(campaign({ status: "archived" }));
-    patch.mockRejectedValueOnce(refusal(409, "campaign_archived"));
-    await render(<CampaignPage />);
-    await rename("Open applications", "Last places");
-    expect(getByText(dom.container, "apiError_campaign_archived")).toBeTruthy();
-    expect((field("name") as HTMLInputElement).value).toBe("Last places");
-
+    expect(getByText(dom.container, "campaignArchived")).toBeTruthy();
     post.mockResolvedValue(campaign());
     await click(dom.container, "button", "restore");
     expect(post).toHaveBeenCalledWith("/api/campaigns/7/restore");
-    patch.mockResolvedValue(campaign({ name: "Last places" }));
-    await click(dom.container, "button", "saveChanges");
-    expect(getByRole(dom.container, "heading", { level: 1 }).textContent).toBe("Last places");
-  });
-
-  it("only reads for someone who cannot write", async () => {
-    view.caps = new Set([CAPABILITIES.CAMPAIGNS_READ]);
-    get.mockResolvedValue(campaign());
-    await render(<CampaignPage />);
-    expect(getByText(dom.container, "Fill 200 places")).toBeTruthy();
     expect(queryByText(dom.container, "campaignArchived")).toBeNull();
-    expect(queryByRole(dom.container, "button", { name: "archive" })).toBeNull();
-    expect(queryByRole(dom.container, "button", { name: /^(name|campaignObjective)/ })).toBeNull();
-  });
-
-  it("an archived campaign can only be restored", async () => {
-    get.mockResolvedValue(campaign({ status: "archived" }));
-    await render(<CampaignPage />);
-    expect(getByText(dom.container, "campaignArchived")).toBeTruthy();
-    expect(getByRole(dom.container, "button", { name: "restore" })).toBeTruthy();
-    expect(queryByRole(dom.container, "button", { name: /^name/ })).toBeNull();
   });
 
   it.each(["7", "abc"])("says so when campaign %s does not exist", async (id) => {

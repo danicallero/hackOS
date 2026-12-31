@@ -31,9 +31,4 @@ describe("onboarding settings form", () => {
     expect(config.profile?.fields).toEqual(["name"]);
     expect(toForm(config).welcomeMessage).toEqual({ es: "Hola", gl: "", en: "" });
   });
-
-  it("lets a participant who also helps say no, whatever was stored (H61)", () => {
-    const form = toForm({ mentor_profile: { optOutKinds: ["staff"] } });
-    expect(toConfig(form).mentor_profile?.optOutKinds).toEqual(["participant", "staff"]);
-  });
 });

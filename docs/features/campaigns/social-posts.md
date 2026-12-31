@@ -17,7 +17,7 @@ out while the other failed, and each one is approved, scheduled and retried alon
 | `language` | Of the text and the alternative texts. A post has one: another language is another delivery |
 | `text` | Up to 3,000 characters. Can be blank |
 | `thread` | Only in a [forum of Discord](./discord.md#a-post-in-a-forum), and always there: `title` and `tags` |
-| `mentions` | Only in Discord, and left out for nobody: the [roles and people to notify](./discord.md#who-gets-a-notification) |
+| `mentions` | Left out for nobody. In Discord, the [roles and people to notify](./discord.md#who-gets-a-notification); on LinkedIn, the [accounts the text names](#naming-an-account) |
 
 The files are the delivery's `items`, all of them and in their order. `altText` is part of the
 item: up to 1,000 characters, which is what the strictest network takes. It is not required.
@@ -34,6 +34,27 @@ Reading, editing and approving look at the list of channels, which is kept for a
 asked for before the transaction. If the provider of its network does not answer, or is no longer set up, the
 channel is not checked and the approval goes ahead: the approval is about the content, and
 `publish` asks for the account again right before each post.
+
+### Naming an account
+
+In every network the text says `@` and the account. What makes it a link is not the same:
+
+| Network | What it needs |
+|---|---|
+| LinkedIn | Its own id. The text keeps `@` and the name, and `mentions` who it is: `company` or `member`, its URN and its name (migration `1079_campaign_linkedin_mentions.sql`) |
+| Instagram, X | The handle, as in `@example`. Nothing else is saved |
+| Discord | `mentions`, chosen apart from the text |
+
+In the editor, after an `@`, the link of a profile or a page of the post's network becomes the account
+(`post-text.tsx`). On LinkedIn, `GET /api/campaigns/accounts` asks whose it is. A name only finds the accounts that
+the posts of the edition already mention, because Zernio cannot search by name. LinkedIn finds a person
+only when the connected account administers a page: otherwise 400 `campaign_account_lookup_refused`.
+
+LinkedIn compares the name with its own, capital letters included, and leaves plain text when they differ. So
+the name comes from LinkedIn, and changing it in the text takes the link away: the API saves only the
+accounts that the text names exactly. `campaignTextParts` decides it for the editor, the API and what goes
+out, where each becomes the `@`, name and URN of [Zernio's markup](https://docs.zernio.com/platforms/linkedin.md).
+`text` never has that markup, and the length is counted without it.
 
 ### What a network refuses
 

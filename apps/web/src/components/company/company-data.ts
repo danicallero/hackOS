@@ -6,11 +6,15 @@ import { useMemo } from "react";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import type { Challenge } from "@/lib/challenges";
+import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { companyPending } from "@/lib/company-pending";
+import type { Enterprise } from "@/lib/enterprises";
+import { useLocale } from "@/lib/i18n";
+import { openSteps, readOnboarding } from "@/lib/onboarding";
 import { useCan } from "@/lib/session";
-import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
+import { companyDescriptionHref, sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import type { SponsorPage } from "@/lib/sponsor-page";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { companyTalks, hoursToGive } from "@/lib/sponsor-talks";
@@ -23,6 +27,15 @@ export interface MerchRow {
 }
 
 const sponsorsScope = domainScope(SSE_TOPICS.SPONSORS);
+
+export function useCompanyRecord(enterpriseId: number, enabled = true) {
+  return useLiveQuery(
+    (signal) => api.get<Enterprise>(`/api/enterprises/${enterpriseId}`, { signal }),
+    sponsorsScope,
+    [EVENTS.DOMAIN_CHANGED],
+    { enabled, resourceKey: ["enterprise", enterpriseId] },
+  );
+}
 
 /** H43, H55 */
 export function useCompanyChallenges(enterpriseId: number, canManage: boolean) {
@@ -92,17 +105,27 @@ export function useSponsorPageDeadlines() {
 
 /** H73 */
 export function useCompanyPending(enterpriseId: number, canManage: boolean) {
+  const { language } = useLocale();
+  const record = useCompanyRecord(enterpriseId);
   const challenges = useCompanyChallenges(enterpriseId, canManage);
   const merch = useCompanyMerch(enterpriseId);
   const talks = useCompanyTalks(enterpriseId);
   const deadlines = useSponsorPageDeadlines();
   const offersHelp = useCan(CAPABILITIES.HELPDESK_OFFER) && !canManage;
   const helper = useHelperProfileOf(undefined, offersHelp);
-  const published = offersHelp && helper.data?.eligible ? helper.data.published : null;
+  const journey = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal), {
+    enabled: offersHelp,
+  });
+  // H61: whoever said no was told we would not ask again.
+  const asked = openSteps(journey.data).some((step) => step.step === "mentor_profile");
+  const published = asked && helper.data?.eligible ? helper.data.published : null;
   const items = useMemo(() => {
-    if (!challenges.data || !merch.data || !talks.data || !deadlines.data) return null;
+    if (!record.data || !challenges.data || !merch.data || !talks.data || !deadlines.data)
+      return null;
     const company = canManage ? enterpriseId : undefined;
+    const { description, description_i18n } = record.data;
     return companyPending({
+      hasDescription: Boolean(textForDisplay(description_i18n ?? description ?? "", language)),
       challenges: challenges.data,
       canPublish: canManage,
       talks: talks.data[0]?.talks ?? null,
@@ -111,11 +134,22 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
       helper: published === null ? null : { published },
       dueDate: deadlines.data,
       hrefs: {
+        description: companyDescriptionHref(enterpriseId),
         talks: sponsorLogisticsHref("schedule", company),
         merch: sponsorLogisticsHref("merch", company),
         helper: "/settings/profile?tab=mentoring",
       },
     });
-  }, [challenges.data, merch.data, talks.data, deadlines.data, canManage, enterpriseId, published]);
+  }, [
+    record.data,
+    challenges.data,
+    merch.data,
+    talks.data,
+    deadlines.data,
+    canManage,
+    enterpriseId,
+    published,
+    language,
+  ]);
   return { challenges, merch, talks, items };
 }

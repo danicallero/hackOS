@@ -42,6 +42,8 @@ async function openCompany(page: import("@playwright/test").Page, state: State) 
     if (path === "/api/realtime/stream")
       return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
     if (path === "/api/enterprises/7") return route.fulfill({ json: enterprise });
+    if (path === "/api/enterprises/mine")
+      return route.fulfill({ json: { enterprises: [enterprise] } });
     if (path === "/api/challenges/mine") {
       if (state === "error")
         return route.fulfill({ status: 503, json: { error: "unavailable", message: "down" } });
@@ -57,11 +59,19 @@ async function openCompany(page: import("@playwright/test").Page, state: State) 
       return route.fulfill({ json: { activities: [] } });
     if (path === "/api/enterprises/7/judges") return route.fulfill({ json: { judges: [] } });
     if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
-    if (path === "/api/sponsor-faq") return route.fulfill({ json: { items: [] } });
+    if (path === "/api/sponsor-faq")
+      return route.fulfill({
+        json: {
+          items: [
+            { id: 1, kind: "qa", heading: { en: "When can we arrive?" }, body: { en: "At nine." } },
+            { id: 2, kind: "text", heading: { en: "Your stand" }, body: { en: "Bring tape." } },
+          ],
+        },
+      });
     if (path.startsWith("/api/sponsor-pages/")) return route.fulfill({ json: { dueDate: null } });
     return route.fulfill({ json: {} });
   });
-  await page.goto("/enterprises/7");
+  await page.goto("/sponsor-logistics?tab=company");
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
 }
 

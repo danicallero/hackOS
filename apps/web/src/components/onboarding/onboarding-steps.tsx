@@ -1,10 +1,7 @@
 "use client";
 
-import type {
-  OnboardingAction,
-  OnboardingStep,
-  ResolvedOnboardingStep,
-} from "@hackos/shared/onboarding";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { OnboardingAction, ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import Link from "next/link";
 import {
@@ -21,6 +18,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
+import { useCompanyPending } from "@/components/company/company-data";
+import { PendingRows } from "@/components/company/company-pending";
 import { JourneyDock } from "@/components/journey/journey-dock";
 import { JourneyCard } from "@/components/journey/journey-stage";
 import {
@@ -38,11 +37,19 @@ import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Spinner } from "@/components/ui/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
+import { nextPending } from "@/lib/company-pending";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
-import { companyHome, type OnboardingState, readOnboarding, stillOpen } from "@/lib/onboarding";
-import { useSessionContext } from "@/lib/session";
+import {
+  companyHome,
+  type JourneyStepId,
+  joinsAsSponsor,
+  type OnboardingState,
+  readOnboarding,
+  stillOpen,
+} from "@/lib/onboarding";
+import { useCan, useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 export interface StepProps {
@@ -50,7 +57,8 @@ export interface StepProps {
   /** The stored answer: a finished step reopens as an edit, not as the first-time question. */
   status: ResolvedOnboardingStep["status"];
   pending: boolean;
-  decide: (action: OnboardingAction, leaveFor?: string) => void;
+  /** `mentoring` answers the support profile apart, where both are asked together. */
+  decide: (action: OnboardingAction, leaveFor?: string, mentoring?: OnboardingAction) => void;
 }
 
 /**
@@ -76,10 +84,11 @@ export function useLeaveHandle(handle: LeaveHandle) {
   }, [ref, dirty, submit, draft]);
 }
 
-export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
+export const STEP_TITLES: Record<JourneyStepId, MessageKey> = {
   welcome: "onboardingStepWelcome",
   profile: "onboardingStepProfile",
   dietary: "onboardingStepDietary",
+  both: "onboardingStepBoth",
   networking: "onboardingStepNetworking",
   mentor_profile: "onboardingStepMentor",
   rsvp: "onboardingStepRsvp",
@@ -88,13 +97,13 @@ export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
   completion: "onboardingStepCompletion",
 };
 
-export const STEP_DESCRIPTIONS: Partial<Record<OnboardingStep, MessageKey>> = {
+export const STEP_DESCRIPTIONS: Partial<Record<JourneyStepId, MessageKey>> = {
   profile: "onboardingDescProfile",
   share: "onboardingDescShare",
 };
 
 /** Why the event asks, at the top of the step; the guided ones say it on each page. */
-export const STEP_LEADS: Partial<Record<OnboardingStep, MessageKey>> = {
+export const STEP_LEADS: Partial<Record<JourneyStepId, MessageKey>> = {
   dietary: "onboardingLeadDietary",
   rsvp: "onboardingLeadRsvp",
 };
@@ -247,12 +256,12 @@ export function ShareCard({
   );
 }
 
-/** H8: the same role the Wallet pass shows, except that a sole representative carries the company. */
+/** H8: the role the Wallet pass shows, with the company in the place of Sponsor. */
 function useShareRoleLabel(): string | null {
   const { me } = useSessionContext();
   const journey = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal));
   const companies = journey.data?.companies ?? [];
-  if (me?.attendanceKind === "sponsor" && companies.length === 1) return companies[0].name;
+  if (joinsAsSponsor(me) && companies.length === 1) return companies[0].name;
   return me?.visibleRoleName ?? null;
 }
 
@@ -317,7 +326,7 @@ export function CompletionStep({
   onOpenStep,
   decide,
   pending,
-}: StepProps & { state: OnboardingState; onOpenStep: (step: OnboardingStep) => void }) {
+}: StepProps & { state: OnboardingState; onOpenStep: (step: JourneyStepId) => void }) {
   const { t } = useLocale();
   const { me, isPureApplicant } = useSessionContext();
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
@@ -325,6 +334,7 @@ export function CompletionStep({
   // A representative's own work (challenge, talk, merch) is on their company's page (H73).
   const company = companyHome(me, state.companies);
   const open = stillOpen(state);
+  const share = state.steps.some((step) => step.step === "share");
   return (
     <div className="space-y-(--space-within-section)">
       {open.length === 0 && <Confetti />}
@@ -351,6 +361,20 @@ export function CompletionStep({
         )}
         <GetTheApp />
       </div>
+      {me?.soleSponsorEnterpriseId && company?.name ? (
+        <CompanyPending id={me.soleSponsorEnterpriseId} name={company.name} />
+      ) : null}
+      {share && (
+        <JourneyCard className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <h2 className="type-section-title">{t("onboardingStepShare")}</h2>
+            <p className="text-muted-foreground text-sm text-pretty">{t("onboardingDescShare")}</p>
+          </div>
+          <Button type="button" variant="outline" onClick={() => onOpenStep("share")}>
+            {t("onboardingShareCreate")}
+          </Button>
+        </JourneyCard>
+      )}
       {open.length > 0 && (
         <section aria-labelledby="onboarding-open" className="space-y-2">
           <h2 id="onboarding-open" className="type-label text-muted-foreground">
@@ -387,5 +411,18 @@ export function CompletionStep({
         }
       />
     </div>
+  );
+}
+
+/** H73: what waits for a representative after the journey; the button below opens the company. */
+function CompanyPending({ id, name }: { id: number; name: string }) {
+  const { t } = useLocale();
+  const { items } = useCompanyPending(id, useCan(CAPABILITIES.SPONSORS_MANAGE));
+  if (!items || !nextPending(items)) return null;
+  return (
+    <JourneyCard>
+      <h2 className="type-section-title">{t("onboardingCompanyPending", { company: name })}</h2>
+      <PendingRows items={items} linked={false} />
+    </JourneyCard>
   );
 }

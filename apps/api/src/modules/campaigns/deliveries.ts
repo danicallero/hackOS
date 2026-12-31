@@ -33,6 +33,8 @@ import type {
   DeliveryItemInput,
   DeliveryListQuery,
   DeliveryParams,
+  NewDeliveryInput,
+  PlanDeliveryInput,
   UpdateDeliveryInput,
 } from "./schemas.js";
 import { readSendStatuses } from "./send-state.js";
@@ -49,6 +51,7 @@ interface DeliveryRow extends AuthorRow {
   approver: CampaignAuthor | null;
   approved_at: Date | null;
   approved_unpublished_result: boolean;
+  planned_on: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -58,7 +61,8 @@ const FROM_DELIVERIES = `FROM campaign_deliveries d
   WHERE d.event_key = current_edition()`;
 
 const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d.revision,
-    d.approved_at, d.approved_unpublished_result, d.created_at, d.updated_at, ${AUTHOR_COLUMNS},
+    d.approved_at, d.approved_unpublished_result,
+    to_char(d.planned_on, 'YYYY-MM-DD') AS planned_on, d.created_at, d.updated_at, ${AUTHOR_COLUMNS},
     CASE WHEN approver.id IS NOT NULL
       THEN jsonb_build_object('name', approver.name, 'surname', approver.surname) END AS approver
   ${FROM_DELIVERIES}`;
@@ -83,6 +87,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
     },
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
+    plannedOn: row.planned_on,
     scheduledSend: scheduled.get(row.id) ?? null,
     send: sends.get(row.id) ?? null,
     ...(row.kind === "social" && { publication: publications.get(row.id) ?? null }),
@@ -194,6 +199,7 @@ export const itemsOf = ({ items }: CampaignDeliveryDetail): DeliveryItemInput[] 
 const auditState = (delivery: CampaignDeliveryDetail) => ({
   status: delivery.status,
   revision: delivery.revision,
+  ...(delivery.plannedOn && { plannedOn: delivery.plannedOn }),
   assetIds: delivery.items.map(({ asset }) => asset.id),
   ...(delivery.approval?.unpublishedResult && { unpublishedResult: true }),
   ...(delivery.post && {
@@ -210,30 +216,46 @@ export async function createDelivery(
   auth: AuthorizationContext,
   actorId: number,
   campaignId: number,
-  { kind, name, items = [], startFrom }: CreateDeliveryInput,
+  input: CreateDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
-    const deliveryId = await insertDelivery(client, actorId, { campaignId, kind, name });
-    await insertItems(client, { id: deliveryId, campaignId, kind }, items);
-    if (startFrom) {
-      const empty = await findDelivery(client, { id: campaignId, deliveryId }, null);
-      await saveEmail(client, deliveryId, emailChanges(empty, await placeReminderEmail(client)));
-      await saveAudience(client, auth, empty, PLACE_REMINDER_AUDIENCE);
-    }
-    return auditCreated(client, actorId, { id: campaignId, deliveryId });
+    return createIn(client, auth, actorId, campaignId, input);
   });
+}
+
+/** In a campaign that this transaction already holds. */
+export async function createIn(
+  client: PoolClient,
+  auth: AuthorizationContext,
+  actorId: number,
+  campaignId: number,
+  { kind, name, items = [], startFrom, plannedOn }: NewDeliveryInput,
+): Promise<CampaignDeliveryDetail> {
+  const deliveryId = await insertDelivery(client, actorId, { campaignId, kind, name, plannedOn });
+  await insertItems(client, { id: deliveryId, campaignId, kind }, items);
+  if (startFrom) {
+    const empty = await findDelivery(client, { id: campaignId, deliveryId }, null);
+    await saveEmail(client, deliveryId, emailChanges(empty, await placeReminderEmail(client)));
+    await saveAudience(client, auth, empty, PLACE_REMINDER_AUDIENCE);
+  }
+  return auditCreated(client, actorId, { id: campaignId, deliveryId });
 }
 
 export async function insertDelivery(
   client: PoolClient,
   actorId: number,
-  { campaignId, kind, name }: Pick<CampaignDelivery, "campaignId" | "kind" | "name">,
+  {
+    campaignId,
+    kind,
+    name,
+    plannedOn,
+  }: Pick<CampaignDelivery, "campaignId" | "kind" | "name"> & { plannedOn?: string },
 ): Promise<number> {
   const { rows } = await client.query<{ id: number }>(
-    `INSERT INTO campaign_deliveries (campaign_id, kind, name, created_by)
-     VALUES ($1, $2, $3, $4) RETURNING id`,
-    [campaignId, kind, name, actorId],
+    `INSERT INTO campaign_deliveries (campaign_id, kind, name, created_by, planned_on)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [campaignId, kind, name, actorId, plannedOn ?? null],
   );
   return (rows[0] as { id: number }).id;
 }
@@ -444,6 +466,24 @@ export async function cancelDelivery(
     if (before.status === "canceled") return null;
     await writeDelivery(client, before, { status: "canceled", name: before.name });
     return { action: "canceled" };
+  });
+}
+
+/** It is not content, so neither the revision nor the approval changes. */
+export async function planDelivery(
+  actorId: number,
+  params: DeliveryParams,
+  { plannedOn }: PlanDeliveryInput,
+): Promise<CampaignDeliveryDetail> {
+  return changeDelivery(actorId, params, async (client, before) => {
+    assertNotCanceled(before);
+    assertNotTemplate(await findCampaign(client, actorId, params.id));
+    if (before.plannedOn === plannedOn) return null;
+    await client.query("UPDATE campaign_deliveries SET planned_on = $2 WHERE id = $1", [
+      before.id,
+      plannedOn,
+    ]);
+    return { action: "planned", changedFields: ["plannedOn"] };
   });
 }
 

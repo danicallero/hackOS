@@ -9,7 +9,7 @@ Code: `components/onboarding/` (`onboarding-flow.tsx`), `components/journey/`, `
 ## Entry
 
 - **New account from an invitation:** `/verify-email?pending=1&next=/onboarding`, with Resend and Do it later.
-  A verified address skips it.
+  A verified address skips it, and opening the link goes on by itself when it signs the person in.
 - **Confirmed place (H15):** the confirmation page from the email offers the journey
   before the ticket, with what the person gets from the steps they have left (nothing left, only the ticket); from My applications it
   opens at once when steps are left (`onboardingAfterConfirm`).
@@ -28,8 +28,10 @@ with its state. With nothing left it goes to the app's home.
 - **Resumable.** `?step=` selects the step, and `?part=` the page of a step with several, one history entry
   each. After each answer the state is read again. The page a step was left on stays in this browser until it
   is answered (`guidePlace`).
-- **Answered elsewhere.** A step with `decided: false` reads as completed because its data was given in
-  another place. It is offered once to review and never raises the banner.
+- **Answered elsewhere.** What the invitation form asked (shirt size, diet) is this edition's answer, and data
+  locked by acceptance (H7) cannot change: neither is walked through, and both can be opened from the overview.
+  Other details and diet with `decided: false`, such as those of an earlier edition, are offered once to review
+  and never raise the banner.
 - **Leaving with edits.** Going to another step validates and saves the form first; if it is not valid, the
   person stays with the errors.
 - **Diet** that is already recorded is read back with It's correct and Change. An untouched question never
@@ -42,20 +44,25 @@ until the step is complete.
 | --- | --- | --- |
 | Your details | A valid form | Remind me later |
 | Food | A choice, or the recorded answer | Remind me later |
-| Public profile (`networking`) | A choice on the first page; then nothing, unless what is typed is not valid | Remind me later |
-| Support profile | The same | Remind me later |
+| Profile (`both`), public profile (`networking`), support profile | A choice on the first page; then nothing, unless what is typed is not valid | Remind me later |
 | Meals and activities | An answer to every open activity; "not sure" is one | Remind me later |
 | Notifications | Nothing: the defaults are an answer | Remind me later |
-| Share | The image was downloaded or shared | Skip, Remind me later |
+| Share, only when the event requires it or opened from the last page | The image was downloaded or shared | Remind me later when required; else only Back |
 
-Remind me later records `defer`, Skip records `skip`, and choosing the "no" card and Continue records
+Remind me later records `defer`, and choosing the "no" card and Continue records
 `decline`. The overview's Finish later records nothing. A representative's completion page leads to their
-company instead of Finish (H73).
+company in the portal instead of Finish, and lists what the company still has to prepare with its deadlines (H73).
 
 ### Public and support profile
 
-Both ask one question per page, the same as [mobile](../mobile/account.md). The pages, what each saves and
-what sharing publishes are in `packages/shared/src/guided-profile.ts`, and the texts in `common.json`.
+A choice, one page to fill in and one to check, the same as [mobile](../mobile/account.md). The pages, what each
+saves and what sharing publishes are in `packages/shared/src/guided-profile.ts`, and the texts in `common.json`.
+
+Somebody asked about both profiles gets a single step, `both`, which exists only in the clients (`joinProfiles`).
+Its first page has three answers: share and help, only share, or not now. It records the two steps of the
+server, and a retry repeats only the answer that was not stored. Once one of them is answered, or teams already see
+the profile, each is asked apart. Links to `networking` and `mentor_profile` open it.
+
 `hooks/use-guided-profile.ts` keeps the privacy rule:
 
 - **Consent is only the last button**, after a page that says what sharing publishes and shows the card others
@@ -87,11 +94,12 @@ and each step gives its content and a `JourneyDock` with its own actions. Styles
 
 ## Social sharing
 
-`SocialSharing` (`social-sharing.tsx`) makes a personal "I'm going" image. It is in the share step and in My
+`SocialSharing` (`social-sharing.tsx`) makes a personal "I'm going" image. It is offered on the last page and in My
 profile › Wallet, and `ShareCardPreview` shows a sample on the confirmation page with an invented person.
 
 **Role.** The image and the overview show the person's highest visible role (H8), as the Wallet pass does, or
-the company of a sponsor representative (the image, only when there is one). `attendanceKind` is not a label:
+the company when that role is Sponsor (the image, only when there is one). An organizer who also represents
+a company shows as Organizer. `attendanceKind` is not a label:
 somebody who takes part and also mentors is a participant there, whatever role is shown.
 
 **Privacy.** The image never carries an email, QR, badge or ticket credential. `publicEventUrl` removes user,

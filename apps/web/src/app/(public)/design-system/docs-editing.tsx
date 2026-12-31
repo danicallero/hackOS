@@ -13,6 +13,7 @@ import { MultilingualProperty } from "@/components/common/multilingual-property"
 import { PageSection } from "@/components/common/page-section";
 import {
   DateProperty,
+  DayProperty,
   DialogProperty,
   MultiSelectProperty,
   NumberProperty,
@@ -842,6 +843,7 @@ function RecordFieldsDemo() {
   const [title, setTitle] = useState({ en: "Open data", es: "Datos abiertos", gl: "" });
   const [capacity, setCapacity] = useState<number | null>(null);
   const [closes, setCloses] = useState<string | null>("2027-02-20T22:00:00.000Z");
+  const [planned, setPlanned] = useState<string | null>("2027-02-12");
   const [publication, setPublication] = useState<{
     visibility: Visibility;
     availableFrom: string | null;
@@ -870,6 +872,11 @@ function RecordFieldsDemo() {
         value={closes}
         emptyLabel={t("neverCloses")}
         onSave={async (next) => setCloses(next)}
+      />
+      <DayProperty
+        label={t("campaignPlannedOn")}
+        value={planned}
+        onSave={async (next) => setPlanned(next)}
       />
       <PublicationProperties
         {...publication}
@@ -1011,7 +1018,7 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       <MatrixRow label="compact">
         <CompactPropertyListDemo />
       </MatrixRow>
-      <MatrixRow label="MultilingualProperty, NumberProperty, DateProperty, PublicationProperties">
+      <MatrixRow label="MultilingualProperty, NumberProperty, DateProperty, DayProperty, PublicationProperties">
         <RecordFieldsDemo />
       </MatrixRow>
       <MatrixRow label="DialogProperty">
@@ -1065,6 +1072,7 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     requiredProp("NumberProperty value", "number | null", "dsPropPropertyNumber"),
     prop("NumberProperty min", "0 | 1", "dsPropPropertyNumberMin", "1"),
     requiredProp("DateProperty value", "string | null", "dsPropPropertyDate"),
+    requiredProp("DayProperty value", "string | null", "dsPropPropertyDay"),
     requiredProp(
       "PublicationProperties onSave",
       "(next: { visibility, availableFrom }) => Promise<unknown>",

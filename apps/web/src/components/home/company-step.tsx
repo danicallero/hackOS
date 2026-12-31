@@ -1,6 +1,6 @@
 "use client";
 
-import { useCompanyPending } from "@/components/sponsors/company-data";
+import { useCompanyPending } from "@/components/company/company-data";
 import type { useNextSteps } from "@/hooks/use-next-steps";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { textForDisplay } from "@/lib/challenges";

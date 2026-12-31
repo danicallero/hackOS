@@ -15,7 +15,7 @@ notifications, share, completion.
 | Step | Who gets it | Pending while |
 |---|---|---|
 | Networking | Everyone. It is always optional: the settings cannot require consent | Undecided |
-| Support profile | Holders of `helpdesk:offer`, wildcard included | Not published. The kinds in `optOutKinds` may decline (by default participants, sponsors and staff, so accepted mentors may not). The settings do not list participants there: without the permission they are never asked, and one who also helps may always decline |
+| Support profile | Holders of `helpdesk:offer`, wildcard included | Not published. Always optional, for accepted mentors too. A "no" holds for later editions, except for somebody accepted as a mentor since |
 | RSVP | People with offers ([activity RSVPs](./catering-rsvp.md)) | An open offer has no answer. "Not sure" is an answer, and a closed offer never blocks |
 | Welcome, share, completion | Everyone | Not marked as seen |
 | Completion | Everyone | A required step that applies is not finished |
@@ -32,6 +32,7 @@ audited.
 - What the person already filled in elsewhere (profile, diet, notifications, sharing,
   mentor, RSVP) reads as completed even without a stored decision, or after deferring or
   declining it. If that data goes away, the step opens again.
+- Accepting an invitation stores the steps its form asked: details with a shirt size, and diet (H9, H10).
 - **Deferred** steps are still owed. Each client decides when to offer them again: mobile
   once each time the app is opened from scratch, and not when a link, widget, shortcut
   or notification opened it; the web at the next sign-in or browser session.
@@ -43,6 +44,10 @@ audited.
 - Declining **networking** withdraws the consent to share the profile in the same
   transaction, audited as `public_profile.updated`. Completing or deferring it never
   gives consent: only saving the [public profile](./public-profile.md) does.
+- **Both profiles are one step on screen.** While neither is answered, web and mobile ask about sharing and
+  helping together and record both answers. The API keeps the two steps apart.
+- **Share** is offered on the last page of the web, not as a step, unless the settings require it. Finishing
+  without it records nothing.
 - Publishing the support profile is independent of sharing the public profile.
 
 ## Settings
@@ -50,7 +55,7 @@ audited.
 Organizers edit them with `GET/PUT /api/event/onboarding` (`event:manage`): which steps
 are on, required or asked again, for which attendance kinds, the welcome text, a pair of
 logo and accent color, and the profile fields asked. By default only the profile step is
-required. Changing which steps are on, required, declinable or for whom raises the
+required. Changing which steps are on, required or for whom raises the
 revision.
 
 Settings live in the edition's row and decisions are stored per person and edition, so a

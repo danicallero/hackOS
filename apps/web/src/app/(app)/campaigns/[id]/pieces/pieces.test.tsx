@@ -247,34 +247,6 @@ describe("pieces of a campaign (#1420)", () => {
     shows("Old one");
   });
 
-  it("creates one from a template in the author's language, once, and opens it", async () => {
-    let finish = (_created: CampaignPieceDetail) => {};
-    post.mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
-    await open(<CampaignPage />);
-    await press("create");
-    await choose("menuitem", "campaignGraphicPiece");
-    await press("create");
-    expect(getAllByRole(document.body, "alert")).toHaveLength(1);
-    expect(post).not.toHaveBeenCalled();
-
-    await act(async () => person.user.type(input("name"), " Launch"));
-    await choose("combobox", "campaignStartFrom");
-    await choose("option", "campaignTemplate_announcement");
-    await act(async () => person.user.type(input("name"), "{Enter}{Enter}"));
-    await act(async () => finish(piece()));
-    expect(post.mock.calls).toEqual([
-      [
-        "/api/campaigns/7/pieces",
-        {
-          name: "Launch",
-          template: { id: "announcement", version: announcement.version },
-          content: { en: text({}) },
-        },
-      ],
-    ]);
-    expect(view.push).toHaveBeenCalledWith("/campaigns/7/pieces/3");
-  });
-
   it("archives one, which moves to the other list", async () => {
     stored.pieces = listOf(piece());
     post.mockImplementation((async () => {

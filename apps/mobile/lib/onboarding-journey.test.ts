@@ -18,6 +18,8 @@ import {
 import { notifySignOut } from "./sign-out-events";
 import type { Me } from "./types";
 
+type Profile = NonNullable<NonNullable<Parameters<typeof journeySteps>[2]>["profile"]>;
+
 const me = { id: 1, hasEventAccess: true, accountState: "active", dietaryLocked: false } as Me;
 const step = (
   name: ResolvedOnboardingStep["step"],
@@ -60,6 +62,20 @@ describe("journeySteps", () => {
     ).toEqual(["rsvp", "notifications"]);
   });
 
+  it("asks about both profiles in one step until either is answered (H55, H61)", () => {
+    const both = journey(step("networking", "pending"), step("mentor_profile", "deferred"));
+    expect(journeySteps(both, me, local)).toEqual(["both"]);
+    const shared = { ...local, profile: { directoryVisible: true } as Profile };
+    expect(journeySteps(both, me, shared)).toEqual(["mentor_profile"]);
+    expect(
+      journeySteps(
+        journey(step("networking", "pending"), step("mentor_profile", "declined")),
+        me,
+        local,
+      ),
+    ).toEqual(["networking"]);
+  });
+
   it("asks each phone about notifications only where the server has that step (#1965)", () => {
     const fresh = { answered: [], profile: null };
     expect(journeySteps(journey(step("notifications", "completed")), me, fresh)).toEqual([
@@ -85,6 +101,18 @@ describe("journeySteps", () => {
   it("does not ask for dietary data the person can no longer change", () => {
     const locked = { ...me, dietaryLocked: true } as Me;
     expect(journeySteps(journey(step("dietary", "pending")), locked, local)).toEqual([]);
+  });
+
+  it("reads dietary data back only when it was not answered for this edition and can change", () => {
+    const answered = {
+      ...me,
+      foodIntolerances: [],
+      dietaryConfirmedAt: "2026-01-01",
+    } as unknown as Me;
+    const undecided = journey({ ...step("dietary", "completed"), decided: false });
+    expect(journeySteps(undecided, answered, local)).toEqual(["dietary_review"]);
+    expect(journeySteps(journey(step("dietary", "completed")), answered, local)).toEqual([]);
+    expect(journeySteps(undecided, { ...answered, dietaryLocked: true } as Me, local)).toEqual([]);
   });
 
   it("is empty until the journey and the person are known", () => {

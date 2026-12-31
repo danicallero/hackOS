@@ -80,6 +80,19 @@ describe("publishing (#1420)", () => {
     });
   });
 
+  it("links the accounts that the text names", async () => {
+    fake.accounts[0] = { ...fake.connect({ platform: "linkedin" }), id: "account-1" };
+    const text = "Thanks @Acme (Spain) and @Ana";
+    const mentions = [
+      { kind: "company", id: "urn:li:organization:1", name: "Acme (Spain)" },
+    ] as const;
+    await provider.publish(attempt({ text, mentions: [...mentions] }));
+    const [request] = fake.requests("POST /posts");
+    expect(JSON.parse(String(request?.body)).content).toBe(
+      "Thanks @[Acme (Spain)](urn:li:organization:1) and @Ana",
+    );
+  });
+
   it("answers a retry with the first post instead of a second one", async () => {
     const input = attempt();
     fake.failNext("POST /posts", "publish_then_cut");

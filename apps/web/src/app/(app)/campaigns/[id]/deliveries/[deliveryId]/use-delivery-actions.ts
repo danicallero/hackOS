@@ -10,10 +10,11 @@ import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { deliveriesApi, storeDelivery } from "@/lib/campaign-deliveries";
 import { DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
+import { outgoingApi } from "@/lib/campaign-outgoing";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-type Action = "save" | "approve" | "withdraw" | "unschedule" | "copy";
+type Action = "save" | "approve" | "withdraw" | "unschedule" | "copy" | "template";
 
 /** What the page answers by reading the records again: a notice then says how to go on. */
 export const CHANGED_ELSEWHERE: readonly (string | null)[] = [
@@ -70,6 +71,7 @@ export function useDeliveryActions(
     withdraw: "couldNotWithdrawCampaignEmail",
     unschedule: "couldNotUnscheduleCampaignSend",
     copy: copy.createFailed,
+    template: "couldNotSaveCampaignTemplate",
   };
   /** After the page has read the newer revision, "open it again" would send the person nowhere. */
   const changed: Partial<Record<Action, MessageKey>> = {
@@ -156,6 +158,24 @@ export function useDeliveryActions(
       router.push(`/campaigns/${created.campaignId}/deliveries/${created.id}`);
     });
 
+  async function plan(day: string | null) {
+    try {
+      storeDelivery(await deliveriesApi.plan(delivery, day));
+    } catch (error) {
+      refused(error);
+      throw error;
+    }
+  }
+
+  /** What is saved, as something to start others from. */
+  const saveAsTemplate = () =>
+    run("template", async () => {
+      const { kind, name, campaignId, id } = delivery;
+      const copyFrom = { campaignId, deliveryId: id };
+      const template = await outgoingApi.create({ kind, name, copyFrom, isTemplate: true });
+      done(template, "campaignSavedAsTemplate", "campaignSaveAsTemplate");
+    });
+
   async function rename(name: string) {
     try {
       storeDelivery(await deliveriesApi.rename(delivery, draft.base.revision, name));
@@ -188,6 +208,8 @@ export function useDeliveryActions(
     unschedule,
     holdBack,
     copyToNew,
+    saveAsTemplate,
+    plan,
     rename,
   };
 }

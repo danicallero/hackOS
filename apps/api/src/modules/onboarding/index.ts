@@ -98,12 +98,7 @@ function isDecidable({
 }
 
 function assertStepAnswerable({ step, action, resolved, current }: DecisionContext) {
-  const optingOut = action === "skip" || action === "decline";
-  if (step === "mentor_profile" && optingOut && !resolved.actions.includes(action))
-    throw new BadRequestError("Mentoring cannot be turned down", {
-      code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
-    });
-  if (resolved.required && optingOut)
+  if (resolved.required && (action === "skip" || action === "decline"))
     throw new BadRequestError("Required step cannot be skipped or declined", {
       code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
     });
@@ -150,7 +145,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Read my onboarding",
         description:
-          "Resumable current-edition onboarding steps, re-evaluated against current attendance, capability, RSVP and profile facts on every request. Every applicable step is listed, finished ones included, so it can be reopened: the RSVP step stays while any answer can still change, and `decided` is false when a step is complete only because of data given elsewhere (the invite form). A step put off or turned down reads `completed` once its task is done. `welcomeMessage` is the organizer's localized welcome text ({es, gl, en}) or null. `companies` lists the current-edition companies the caller represents (id and name, by name), so the journey can say who they come with and where their company work continues; empty for everyone else.",
+          "Resumable current-edition onboarding steps, re-evaluated against current attendance, capability, RSVP and profile facts on every request. Every applicable step is listed, finished ones included, so it can be reopened: the RSVP step stays while any answer can still change, and `decided` is false when a step is complete only because of data given elsewhere, such as an earlier edition; an invitation form answers the steps it asks about. A step put off or turned down reads `completed` once its task is done. `welcomeMessage` is the organizer's localized welcome text ({es, gl, en}) or null. `companies` lists the current-edition companies the caller represents (id and name, by name), so the journey can say who they come with and where their company work continues; empty for everyone else.",
       },
     },
     async (req) => {

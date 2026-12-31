@@ -1,3 +1,4 @@
+import COPY from "@hackos/shared/locales/en/common.json";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
@@ -180,7 +181,12 @@ jest.mock("@/lib/rsvps", () => ({
 /** What the steps read besides the journey itself. */
 const answerTo = (path: string) =>
   path === "/api/me/public-profile"
-    ? { socials: [], cv: null, preview: { socials: [], projects: [] }, directoryVisible: false }
+    ? {
+        socials: [],
+        cv: null,
+        preview: { socials: [], projects: [], activities: [] },
+        directoryVisible: false,
+      }
     : {};
 
 const step = (name: string, status: string) => ({
@@ -293,21 +299,13 @@ describe("OnboardingJourneyScreen", () => {
     ).toHaveLength(1);
   });
 
-  it("offers no way out of mentoring to someone who may not opt out (H61)", async () => {
-    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
-      path === "/api/me/onboarding" && !init?.method
-        ? Promise.resolve({
-            eventKey: "default",
-            revision: 1,
-            steps: [{ ...step("mentor_profile", "pending"), actions: ["complete", "defer"] }],
-          })
-        : Promise.resolve(answerTo(path)),
-    );
+  it("shows the two profiles as one step while neither is answered (H55, H61)", async () => {
+    onlyOpen("networking", "mentor_profile");
     await render(<OnboardingJourneyScreen />);
-    expect(await screen.findByLabelText("Remind me later")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText("Start"));
-    expect(await screen.findByLabelText("Yes, I want to help")).toBeTruthy();
-    expect(screen.queryByLabelText("I can't help")).toBeNull();
+    expect(await screen.findByText(COPY.onboardingStepBoth)).toBeTruthy();
+    expect(screen.queryByText("Support profile")).toBeNull();
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByLabelText(COPY.bothShareOnly)).toBeTruthy();
   });
 
   it("puts a step off with Later", async () => {
@@ -603,23 +601,8 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText("No nuts")).toBeTruthy();
-    expect(screen.queryByText(/tell the organization/)).toBeNull();
     await fireEvent.press(screen.getByLabelText("Change"));
     expect((await screen.findByLabelText("Dietary notes")).props.value).toBe("No nuts");
-  });
-
-  it("sends locked food details to the organization instead of offering a change", async () => {
-    mockMe = {
-      foodIntolerances: [],
-      dietaryLocked: true,
-      dietaryConfirmedAt: "2026-10-10T10:00:00.000Z",
-      foodIntoleranceNotes: "No nuts",
-    };
-    onlyOpen();
-    await render(<OnboardingJourneyScreen />);
-    await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText(/tell the organization/)).toBeTruthy();
-    expect(screen.queryByLabelText("Change")).toBeNull();
   });
 
   it("stays on the activities and says why when their answers are rejected", async () => {
@@ -646,14 +629,14 @@ describe("OnboardingJourneyScreen", () => {
     ["was already decided on another device", 409],
     ["was switched off meanwhile (#1965)", 404],
   ])("moves on when the step %s", async (_, status) => {
-    mockApiFetch.mockImplementation((_path: string, init?: { method?: string }) =>
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
       init?.method
         ? Promise.reject(new ApiError("refused", status))
-        : Promise.resolve({
-            eventKey: "default",
-            revision: 1,
-            steps: [step("mentor_profile", "pending")],
-          }),
+        : Promise.resolve(
+            path === "/api/me/onboarding"
+              ? { eventKey: "default", revision: 1, steps: [step("mentor_profile", "pending")] }
+              : answerTo(path),
+          ),
     );
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));

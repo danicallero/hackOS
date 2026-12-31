@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
+import { campaignTextParts } from "@hackos/shared/campaign-mentions";
 import { campaignFilesProblem } from "@hackos/shared/campaign-networks";
 import type { CampaignChannel } from "@hackos/shared/campaigns";
 import { z } from "zod";
@@ -20,10 +21,12 @@ import {
 import { verifyStandardWebhook } from "./standard-webhook.js";
 import {
   isConnected,
+  LOOKUP_REFUSED,
   networkOf,
   refusalError,
   toChannel,
   toSocialPost,
+  UNKNOWN_PROFILE,
   ZERNIO_PLATFORMS,
   type ZernioAccount,
   type ZernioNetwork,
@@ -77,11 +80,17 @@ function fitsPlacement(network: ZernioNetwork, { placement, media }: PublishInpu
   return campaignFilesProblem(network, placement, kinds) === null;
 }
 
+/** Its markup, published as written: https://docs.zernio.com/platforms/linkedin.md#mentions */
+const withAccounts = ({ text, mentions }: PublishInput) =>
+  campaignTextParts(text, mentions)
+    .map((part) => (part.mention ? `@[${part.mention.name}](${part.mention.id})` : part.text))
+    .join("");
+
 function postBody(network: ZernioNetwork, input: PublishInput) {
   return {
     publishNow: true,
     externalId: input.key,
-    ...(input.text === "" ? {} : { content: input.text }),
+    ...(input.text === "" ? {} : { content: withAccounts(input) }),
     mediaItems: input.media.map((media) => ({
       type: isVideo(media) ? "video" : "image",
       url: media.reference,
@@ -311,6 +320,26 @@ export function createZernioProvider(
 
     async findPost({ key, providerPostId }): Promise<FindPostResult> {
       return providerPostId ? findById(key, providerPostId) : findByKey(key);
+    },
+
+    async findAccount({ channelId, url }) {
+      const answer = await ask("find account", "provider_unavailable", {
+        method: "GET",
+        path: `/accounts/${encodeURIComponent(channelId)}/profile-lookups?${new URLSearchParams({ url })}`,
+      });
+      if (answer.status !== 200) {
+        const code = zernioErrorCode(answer) ?? "";
+        if (UNKNOWN_PROFILE.has(code)) return "unknown";
+        if (LOOKUP_REFUSED.has(code)) return "refused";
+        throw refusalError(answer, "provider_unavailable");
+      }
+      const found = zernioAnswers.linkedinProfile.safeParse(answer.body).data;
+      if (!found) {
+        logFailure("find account", "unexpected answer");
+        throw new SocialProviderError("provider_unavailable");
+      }
+      const kind = found.type === "person" ? "member" : "company";
+      return { kind, id: found.urn, name: found.displayName };
     },
 
     readWebhook(rawBody: Buffer, headers: IncomingHttpHeaders): SocialWebhookEvent {

@@ -101,6 +101,25 @@ export function EmailEditor({
     setReviewing(moment);
   }
 
+  // Nobody is writing it, so it is read as it arrives.
+  const isSettled = readOnly && !draft.dirty;
+  const preview = draft.content.email[language] && (
+    <EmailPreview
+      delivery={delivery}
+      draft={draft.content}
+      language={language}
+      action={
+        access.canTest &&
+        LANGS.some((lang) => delivery.email?.[lang]) && (
+          <Button type="button" variant="outline" onClick={() => setTesting(true)}>
+            <PaperPlaneTiltIcon aria-hidden="true" />
+            {t("campaignEmailTest")}
+          </Button>
+        )
+      }
+    />
+  );
+
   return (
     <DeliveryEditor
       {...reopening}
@@ -129,9 +148,16 @@ export function EmailEditor({
             language={language}
             onLanguageChange={setLanguage}
           />
+          {isSettled && preview}
           <DeliveryFiles
             title={t("campaignEmailImages")}
-            files={draft.content.files}
+            files={
+              isSettled
+                ? draft.content.files.filter(({ id }) =>
+                    problems.some(({ assetId }) => assetId === id),
+                  )
+                : draft.content.files
+            }
             problems={problems}
             bodies={Object.fromEntries(
               LANGS.map((lang) => [lang, draft.content.email[lang]?.body ?? ""]),
@@ -148,22 +174,7 @@ export function EmailEditor({
         </>
       }
     >
-      {draft.content.email[language] && (
-        <EmailPreview
-          delivery={delivery}
-          draft={draft.content}
-          language={language}
-          action={
-            access.canTest &&
-            LANGS.some((lang) => delivery.email?.[lang]) && (
-              <Button type="button" variant="outline" onClick={() => setTesting(true)}>
-                <PaperPlaneTiltIcon aria-hidden="true" />
-                {t("campaignEmailTest")}
-              </Button>
-            )
-          }
-        />
-      )}
+      {!isSettled && preview}
       {access.canApprove && delivery.status === "draft" && (
         <DeliveryApproval
           delivery={delivery}

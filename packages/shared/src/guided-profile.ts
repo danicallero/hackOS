@@ -1,24 +1,41 @@
 import { isAccountLink, savedSocials } from "@hackos/shared/social-links";
 
 /**
- * H55, H61: the pages the onboarding asks one at a time, on web and phone. The first is whether to
- * do it at all and the last is the only one that publishes; between them, each answers one question.
+ * H55, H61: the pages of the profiles in the onboarding, on web and phone. The first is whether to
+ * do it at all, and the last is the only one that publishes.
  */
-export const SHARE_PARTS = ["ask", "name", "headline", "bio", "link", "preview"] as const;
+export const SHARE_PARTS = ["ask", "card", "preview"] as const;
 export type SharePart = (typeof SHARE_PARTS)[number];
 
-export const MENTOR_PARTS = ["ask", "topics", "hours", "preview"] as const;
+export const MENTOR_PARTS = ["ask", "offer", "preview"] as const;
 export type MentorPart = (typeof MENTOR_PARTS)[number];
 
-/** What each page saves, and nothing else. */
-export const SHARE_FIELDS = {
-  ask: [],
-  name: ["showSurname", "showPhoto", "showProject"],
-  headline: ["headline"],
-  bio: ["bio"],
-  link: ["socials", "showGithub", "showDiscord"],
-  preview: [],
-} as const satisfies Record<SharePart, readonly string[]>;
+/**
+ * H61: both profiles together, for somebody asked about the two. Past the first page no name is
+ * shared with `SHARE_PARTS`, so the page alone tells whether the person is also offering help.
+ */
+export const BOTH_PARTS = ["ask", "bothCard", "bothOffer", "bothPreview"] as const;
+export type BothPart = (typeof BOTH_PARTS)[number];
+
+/** The pages that `part` belongs to, out of the ways through a step. */
+export function guidePath<Part extends string>(
+  paths: readonly (readonly Part[])[],
+  part: string | null,
+): readonly Part[] {
+  return paths.find((path) => path.indexOf(part as Part) > 0) ?? paths[0];
+}
+
+/** What the page of the card saves, and nothing else. */
+export const CARD_FIELDS = [
+  "showSurname",
+  "showPhoto",
+  "showProject",
+  "headline",
+  "bio",
+  "socials",
+  "showGithub",
+  "showDiscord",
+] as const;
 
 /**
  * H55: what sharing a profile publishes, said before the button that does it. The gallery names a

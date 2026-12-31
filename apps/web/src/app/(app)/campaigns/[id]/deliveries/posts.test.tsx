@@ -3,6 +3,7 @@ import type {
   CampaignChannel,
   CampaignChannelList,
   CampaignDeliveryDetail,
+  CampaignMention,
   CampaignPublication,
   DiscordPerson,
 } from "@hackos/shared/campaigns";
@@ -12,7 +13,6 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { setupEditorPage } from "../editor-test-kit";
-import CampaignPage from "../page";
 import CampaignDeliveryPage from "./[deliveryId]/page";
 import { ACCEPTED_LOOK_MS, PUBLISHING_LOOK_MS } from "./[deliveryId]/use-publication-watch";
 import { SCHEDULE_LOOK_MS } from "./[deliveryId]/use-schedule-watch";
@@ -96,6 +96,7 @@ const stored = {
   delivery: social(),
   deliveries: listOf<CampaignDeliveryDetail>(),
   people: { items: [] as DiscordPerson[] },
+  accounts: { items: [] } as { items: CampaignMention[] } | ApiError,
   assets: listOf<CampaignAsset>(),
   channels: { items: [], unavailable: [] } as CampaignChannelList | ApiError,
 };
@@ -109,6 +110,7 @@ let answerPost: (path: string) => unknown;
 function answer(path: string): unknown {
   if (path.endsWith("/channels")) return stored.channels;
   if (path.endsWith("/discord/people")) return stored.people;
+  if (path.endsWith("/campaigns/accounts")) return stored.accounts;
   if (path.endsWith("/pieces")) return listOf();
   if (path.endsWith("/deliveries")) return stored.deliveries;
   if (path.endsWith("/deliveries/5")) return stored.delivery;
@@ -134,6 +136,7 @@ beforeEach(() => {
     delivery: social(),
     deliveries: listOf(),
     assets: listOf(),
+    accounts: { items: [] },
     channels: { items: [LINKEDIN, INSTAGRAM, X].map(connected), unavailable: [] },
   });
   get.mockImplementation(async (path: string) => {
@@ -166,19 +169,6 @@ beforeEach(() => {
 });
 
 describe("writing a social post (#1420)", () => {
-  it("is created with a name from the campaign", async () => {
-    answerPost = () => social({ post: undefined });
-    await open(<CampaignPage />);
-    await press("create");
-    await choose("menuitem", "campaignDeliverySocial");
-    await write("name", "Teaser{Enter}");
-    expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries", {
-      kind: "social",
-      name: "Teaser",
-    });
-    expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/5");
-  });
-
   it("asks for the account first and then offers what that network has", async () => {
     stored.delivery = social({
       post: undefined,
@@ -265,7 +255,6 @@ describe("writing a social post (#1420)", () => {
     await press("campaignPostAddFiles");
     await press("createCampaignPiece");
     expect(patch).toHaveBeenCalledTimes(1);
-    expect(input("name").value).toBe("Teaser");
     await choose("combobox", "campaignStartFrom");
     await choose("option", "campaignTemplate_announcement");
     answerPost = () => ({ id: 3, campaignId: 7, latestVersion: 1 });
@@ -389,6 +378,53 @@ describe("writing a social post (#1420)", () => {
         ],
       },
     });
+  });
+
+  it("turns the link of a LinkedIn page after an @ into a mention, while the text names it", async () => {
+    const acme = { kind: "company" as const, id: "urn:li:organization:1", name: "Acme" };
+    stored.accounts = { items: [acme] };
+    await open();
+    shows("campaignPostAccountHint");
+    await kit.person.user.type(
+      input("campaignEmailBody"),
+      " with @https://www.linkedin.com/company/acme",
+    );
+    const option = await vi.waitFor(() =>
+      getByRole(document.body, "option", { name: "@Acme", selected: true }),
+    );
+    expect(input("campaignEmailBody").getAttribute("aria-activedescendant")).toBe(option.id);
+    await act(async () => kit.person.user.keyboard("{Enter}today"));
+    expect(input("campaignEmailBody")).toHaveProperty("value", "Doors open with @Acme today");
+    shows(/^campaignPostLinksTo/);
+    await save();
+    expect(patch).toHaveBeenLastCalledWith("/api/campaigns/7/deliveries/5", {
+      basedOn: 3,
+      post: {
+        ...{ channelId: "li", placement: "feed", language: "en" },
+        ...{ text: "Doors open with @Acme today", mentions: [acme] },
+      },
+    });
+  });
+
+  it("says why LinkedIn does not find a profile", async () => {
+    await open();
+    const link = " @https://www.linkedin.com/in/ana";
+    await kit.person.user.type(input("campaignEmailBody"), link);
+    await vi.waitFor(() => shows("campaignPostAccountNotFound"));
+    stored.accounts = refusal("campaign_account_lookup_refused", 400);
+    await kit.person.user.type(input("campaignEmailBody"), "-b");
+    await vi.waitFor(() => shows("apiError_campaign_account_lookup_refused"));
+  });
+
+  it("only writes the handle where it is enough", async () => {
+    stored.delivery = social({
+      post: { channel: X, placement: "feed", language: "en", text: "Thanks" },
+    });
+    await open();
+    await kit.person.user.type(input("campaignEmailBody"), " @https://x.com/acme");
+    await choose("option", "@acme");
+    expect(input("campaignEmailBody")).toHaveProperty("value", "Thanks @acme ");
+    expect(get.mock.calls.some(([path]) => path.endsWith("/campaigns/accounts"))).toBe(false);
   });
 
   it("offers to notify everybody as something urgent, and says when the bot may not", async () => {
@@ -826,20 +862,5 @@ describe("publishing a post (H53, #1420)", () => {
       await open();
       noButton("campaignPostCorrect");
     });
-  });
-
-  it("shows in the list how far each post has got", async () => {
-    const failed = attempt({ status: "failed" });
-    stored.deliveries = listOf(
-      approvedPost({ id: 1, name: "Failed", publication: failed }),
-      social({ id: 2, name: "Fixed after failing", revision: 5, publication: failed }),
-      approvedPost({ id: 3, name: "Out", publication: attempt({ status: "published" }) }),
-    );
-    await open(<CampaignPage />);
-    shows("campaignPublicationFailed");
-    shows("campaignDeliveryDraft");
-    shows("campaignPublicationPublished");
-    noButton("rowActionsAria Out");
-    button("rowActionsAria Failed");
   });
 });

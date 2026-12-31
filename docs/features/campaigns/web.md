@@ -5,48 +5,53 @@ What the screens in `apps/web/src/app/(app)/campaigns/` do. The model, the API a
 
 ## The words
 
-People create an **email** or a **post**. The image of a post is a **design**, made from the post itself,
-and a **campaign** only groups what belongs together. Those are the four words on screen. The code and the API
-say `delivery` for an email or a post and `piece` for a design: those two never reach the interface. A
-**template** is always one kept in the section's Templates; what a design is built on is its **base design**.
+The section is **Emails and social**, and people create an **email** or a **post**. The image of a post is a
+**design**, made from the post itself. A **template** is always one kept in the section's Templates; what a
+design is built on is its **base design**. The code and the API say `delivery` for an email or a post, `piece`
+for a design and `campaign` for what holds them with their files. None of those three reaches the interface:
+each email or post brings its own campaign, which nobody has to name, choose or open.
 
 ## The section
 
-Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has four views:
+Programme → Emails and social (`/campaigns`) opens with `campaigns:read` and has four views:
 
-- **Calendar** (the first one): the emails and posts of every campaign, each on the day it goes out or
-  went out, on the event's clock, and beside it what has no date yet. It opens on the month this week
-  ends in, so the last days of a month already show what comes next. A failure keeps its day until
-  somebody changes it. A phone reads the same days as a list. It comes from
-  `GET /api/campaigns/deliveries`, page after page, so a day never hides anything.
-- **Active** (`?view=active`), 50 a page, newest first, with what each one has and when it
-  goes out next.
-- **Templates** (`?view=templates`), and below them the ready-made ones the edition has not used
-  yet. **Use template** makes the campaign at once; the template then stays in the edition, to change it.
-- **Archived** (`?view=archived`): campaigns and templates together.
+- **Calendar** (the first one): every email and post on the day it goes out, went out or is
+  [planned for](./planning.md), on the event's clock, and beside it what has no date yet. Each has the symbol of
+  its network, or an envelope. One that is only planned has a dashed edge, and a draft says nothing else. One that
+  goes out by itself, or already did, says its time, unless something went wrong: then it says what, in words, and
+  goes first in its day. A day shows three and folds the rest behind "N more", which opens in place so they can
+  still be dragged. It
+  opens on the month this week ends in, so the last days of a month already show what comes next. A failure
+  keeps its day until somebody changes it. Where the seven columns leave no room for a
+  name, on a phone or on a tablet with the sidebar open, the same days are read as a list.
+- **List** (`?view=list`): all of them in a table, the latest change first, with a search by name and filters by
+  type and state. What is archived is behind the state filter, templates included, to restore it. The old
+  `?view=active` and `?view=archived` open it.
+- **Designs** (`?view=designs`): the designs of every post.
+- **Templates** (`?view=templates`): the emails, posts and designs to start from, to change or archive them, and
+  the ready-made ones the edition does not have yet.
 
-`/campaigns/:id` is the campaign's page: Emails and posts, and Images and videos (`?view=media`), which has the
-designs first and then the files ready to use, uploaded or made from a design. The first one has the name, the
-objective and the dates in the side panel. The old `?view=pieces` and `?view=files` open the second one.
+**Dragging** changes the planned day: from "No date yet" to a day, between days, and back. It is for a mouse or
+a pen, because a finger scrolls; **Planned day** in the properties of each one does the same by keyboard and on a
+phone. It can be undone. What is approved to go out at a time, or already left, does not move: its time is
+changed in its own page. A day that is over takes nothing.
 
-**Create** (`create-menu.tsx`) is the only way to make anything, with the same menu and the same dialog
-in the section and in a campaign. Nobody has to think of a campaign first: outside one, what is created goes in
-a new campaign with its own name unless the person chooses another. If that campaign is made and
-what goes in it fails, trying again uses the same one. An email, a post, a design or a campaign can start from
-a template; a design also from a ready-made one, and a campaign from one of those hackOS brings. A template is
-made with **Save as template** in a campaign.
+**Create** (`create-dialog.tsx`) is the only way to make anything. It opens from the button, or from the free space
+of a day, which becomes the planned day. On the left is what to start from: nothing, the place reminder or
+a template. On the right is what it has, as it will arrive, before creating it. A template with
+several says so, and creates them all as drafts. There is no name to fill in: until somebody writes one, it takes
+the first subject or the first line it is saved with (`nameFrom`). **Save as template**, in an email or a post, keeps a
+copy of what is saved.
 
-A template has the same page and editors. Its main action is **Use template**, which copies it to a new
-campaign, and nothing in it offers to approve, schedule or send.
+A template has the same page and editors, and nothing in it offers to approve, schedule or send.
 
-`campaigns:write` adds Create, the edits in place, Archive and Restore.
-Archiving runs at once with Undo. An archived campaign and a closed edition only
-read. If someone archives a campaign while another person edits it, the save is
-refused, the text stays in the editor and Restore appears so it can be saved.
+`campaigns:write` adds Create, dragging, the edits in place, Archive and Restore. If someone archives one while
+another person edits it, the save is refused, the text stays in the editor and Restore appears so it can be saved.
 
-The list of campaigns has no search: the API does not have one, and the web would only
-search the page on screen. Changes made in another browser appear when the page is
-opened again; only a render that finishes refreshes the open library.
+Changes made in another browser appear when the page is opened again.
+
+`/campaigns/:id` has the **files** of an email or a post, its designs first and then what is ready to use. It opens
+from **See files** in the properties.
 
 ## Ready to use
 
@@ -63,8 +68,8 @@ preview and its details: for a generated one, the piece, version, language and f
   offers Retry.
 - **Uploads** go one at a time, with progress and cancel (`src/hooks/use-transfers.ts`). Type and size
   are checked before sending. Canceling one reads the list again, because it can be stored already.
-- **Transfers belong to the campaign's page**, uploads and downloads alike: they continue while
-  the person changes view and stop, after a warning, when they leave the campaign.
+- **Transfers belong to the page**, uploads and downloads alike: they stop, after a warning, when the person
+  leaves it.
 - **Selection** lasts across pages. One file is downloaded as it is, several as
   a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
   refusal can name the files at fault.
@@ -146,6 +151,8 @@ shows stays.
 - **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
   approval or the name changed just asks to save again. A canceled email cannot be saved, so
   its text goes to a new one.
+- **An email nobody is writing is read as it arrives**: subject, preview text and the rendered email, without its
+  source, its format or its files, unless one of those stops it.
 - **An approved email is locked** until Edit, which first says that saving removes the approval.
   Approve sends the `revision` on screen and waits until everything is saved.
 - **Images** are the campaign's active PNG and JPEG, uploaded or generated. Inserting one asks for
@@ -171,7 +178,7 @@ shows stays.
 - **Also send to people who don't accept promotional email** makes it an email
   [about the event](../campaigns.md#consent-h51). It starts off. With it on, a group of past editions
   in "Include" has to go before saving.
-- **Place reminder**, in Start from when creating an email, makes one that is already written and has its
+- **Place reminder**, when creating an email, makes one that is already written and has its
   recipients. Only for `applications:review`.
 - **Past editions** are a second list in the groups by attendee type and by accreditation, only for
   `campaigns:past-editions` and when there is one. Whoever cannot use them sees the ones somebody else
@@ -185,7 +192,8 @@ shows stays.
   waits. Sending the same thing again starts from a copy, which keeps the audience. If the API no
   longer accepts that audience, the copy keeps the text and says that it has no recipients. When it
   only refuses some people added by hand, the copy leaves those out and says how many.
-- **Schedule** asks for the day and time on the event's clock and confirms the number in the same way.
+- **Schedule** asks for the day and time on the event's clock and confirms the number in the same way. It starts on
+  the planned day at 10:00, and keeps the names folded: the choice is the time.
   Until its time the email only reads, the page and the list say when it goes out, and whoever has
   `campaigns:send` can change the time or cancel the schedule. When the time comes the page reads the
   delivery again. If it did not go out, the list says so and the page says why, until somebody

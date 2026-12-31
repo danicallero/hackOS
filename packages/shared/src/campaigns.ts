@@ -289,6 +289,8 @@ export interface CampaignDelivery {
   send: Pick<CampaignSend, "status" | "startedAt"> | null;
   createdAt: string;
   updatedAt: string;
+  /** The day somebody means it to go out, `YYYY-MM-DD` on the event's clock. It sends nothing. */
+  plannedOn: string | null;
   /** The last time somebody scheduled it, whatever came of it. Null when nobody did. */
   scheduledSend: CampaignScheduledSend | null;
   /** Only in a social delivery: its last attempt to publish. Null when there was none. */
@@ -387,7 +389,10 @@ export interface CampaignPost {
   text: string;
   /** Always there in a forum, and only there. */
   thread?: CampaignThread;
-  /** Who gets a notification, named after the text. Only in Discord, and left out for nobody. */
+  /**
+   * Left out for nobody. In Discord, who gets a notification, named after the text. On LinkedIn, the
+   * accounts that the text names as `@` and their name.
+   */
   mentions?: CampaignMention[];
 }
 
@@ -395,8 +400,8 @@ export interface CampaignPost {
 export const CAMPAIGN_MENTIONS_OF_ALL = ["everyone", "here"] as const;
 
 export interface CampaignMention {
-  kind: "all" | "role" | "person";
-  /** Of `all`, one of `CAMPAIGN_MENTIONS_OF_ALL`. */
+  kind: "all" | "role" | "person" | "company" | "member";
+  /** Of `all`, one of `CAMPAIGN_MENTIONS_OF_ALL`. Of a company or a member, its URN on LinkedIn. */
   id: string;
   /** As it was when it was chosen. */
   name: string;

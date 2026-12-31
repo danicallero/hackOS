@@ -31,13 +31,10 @@ const PREFILL_MS = 2 * 3_600_000;
 export function AvailabilityEditor({
   profile,
   onSave,
-  guided = false,
 }: {
   profile: Pick<MyHelperProfile, "availability" | "suggestedInterval">;
   /** Every change at once; the hours shown go back to `profile` if it fails. */
   onSave: (intervals: AvailabilityInterval[]) => Promise<unknown>;
-  /** The page's own title already asks for the hours. */
-  guided?: boolean;
 }) {
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
@@ -110,7 +107,7 @@ export function AvailabilityEditor({
   return (
     <div className="space-y-3">
       <div className="flex min-h-control items-center justify-between gap-3">
-        {!guided && <h3 className="type-subheading">{t("helpDeskPlanTitle")}</h3>}
+        <h3 className="type-subheading">{t("helpDeskPlanTitle")}</h3>
         <Button
           type="button"
           variant="outline"
@@ -159,9 +156,7 @@ export function AvailabilityEditor({
           setAdding(true);
         }}
       />
-      {!guided && (
-        <p className="text-muted-foreground text-sm text-pretty">{t("helpDeskPlanNote")}</p>
-      )}
+      <p className="text-muted-foreground text-sm text-pretty">{t("helpDeskPlanNote")}</p>
       {error && !adding ? (
         <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />
       ) : null}

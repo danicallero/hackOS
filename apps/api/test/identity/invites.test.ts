@@ -5,6 +5,7 @@ import type { App } from "../../src/app.js";
 import {
   asUser,
   authorizationContextFor,
+  createRole,
   createUser,
   createUserWithCapabilities,
   expectIdempotentReplay,
@@ -623,6 +624,44 @@ describe("H9/H10 invite acceptance", () => {
       headers: asUser(sponsor.json().userId),
     });
     expect(me.json().pendingProfileTasks).not.toContain("dietary");
+  });
+
+  it("answers the onboarding steps its form asked, and only those (H9, H10)", async () => {
+    const app = await getApp();
+    const manager = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const roleId = await createRole([]);
+    const journey = async (email: string, asked: Record<string, unknown>) => {
+      const invite = await createInvite(app, manager, {
+        email,
+        kind: "staff",
+        roleIds: [roleId],
+      });
+      const accepted = await app.inject({
+        method: "POST",
+        url: "/api/invites/accept",
+        payload: { ...ACCEPT_BASE, token: invite.token, ...asked },
+      });
+      expect(accepted.statusCode, accepted.body).toBe(201);
+      const read = await app.inject({
+        method: "GET",
+        url: "/api/me/onboarding",
+        headers: asUser(accepted.json().userId),
+      });
+      const steps: { step: string; status: string; decided: boolean }[] = read.json().steps;
+      return ["profile", "dietary"].map((name) => {
+        const found = steps.find((item) => item.step === name);
+        return [name, found?.status, found?.decided];
+      });
+    };
+    expect(await journey("asked@example.com", { shirtSize: "M", foodIntolerances: [] })).toEqual([
+      ["profile", "completed", true],
+      ["dietary", "completed", true],
+    ]);
+    // Without a shirt size the details are still worth reading back.
+    expect(await journey("not-asked@example.com", {})).toEqual([
+      ["profile", "completed", false],
+      ["dietary", "pending", false],
+    ]);
   });
 
   it("staff acceptance creates a verified Better Auth account the person can sign in with", async () => {

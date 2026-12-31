@@ -11,6 +11,7 @@ import { DietaryFields } from "@/components/dietary-fields";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
+import { BothProfilesStep } from "@/components/onboarding-both-step";
 import {
   Dock,
   Failure,
@@ -69,18 +70,21 @@ import { colors, space, type } from "@/theme";
 const TITLES: Record<JourneyStep, MessageKey> = {
   dietary: "onboardingStepDietary",
   dietary_review: "onboardingStepDietaryReview",
+  both: "onboardingStepBoth",
   networking: "onboardingStepNetworking",
   mentor_profile: "onboardingStepMentor",
   rsvp: "onboardingStepRsvp",
   notifications: "onboardingStepNotifications",
 };
 const BLURBS: Partial<Record<JourneyStep, MessageKey>> = {
+  both: "onboardingDescBoth",
   networking: "onboardingDescNetworking",
   mentor_profile: "onboardingDescMentor",
 };
 const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
   dietary: "fork.knife",
   dietary_review: "fork.knife",
+  both: "person.2",
   networking: "person.2",
   mentor_profile: "hand.raised",
   rsvp: "calendar.badge.checkmark",
@@ -90,6 +94,7 @@ const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
 const WASH: Record<JourneyStep, string> = {
   dietary: "meal",
   dietary_review: "meal",
+  both: "workshop",
   networking: "workshop",
   mentor_profile: "games",
   rsvp: "ceremony",
@@ -107,8 +112,6 @@ export default function OnboardingJourneyScreen() {
   const { me, refetch } = useMeContext();
   const [queue, setQueue] = useState<JourneyStep[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  // H61: accepted mentors are not offered a way to turn mentoring down.
-  const [mentorOptOut, setMentorOptOut] = useState(false);
   // Only what the server still lets the person put off offers "Remind me later".
   const [deferrable, setDeferrable] = useState<ReadonlySet<OnboardingStep>>(new Set());
   // -1 is the intro; the queue is fixed at entry so answered steps do not shift the progress.
@@ -128,11 +131,6 @@ export default function OnboardingJourneyScreen() {
         if (item.status !== "pending" && item.status !== "deferred")
           decided.set(item.step, item.status);
       }
-      setMentorOptOut(
-        journey.steps.some(
-          (item) => item.step === "mentor_profile" && item.actions.includes("decline"),
-        ),
-      );
       setDeferrable(
         new Set(
           journey.steps.filter((item) => item.actions.includes("defer")).map((item) => item.step),
@@ -191,7 +189,6 @@ export default function OnboardingJourneyScreen() {
     dragging,
     decided,
     deferrable,
-    mentorOptOut,
     forward,
     turn: setForward,
     back: step
@@ -357,6 +354,8 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
       return <DietaryStep onDone={onDone} />;
     case "dietary_review":
       return <DietaryReviewStep onDone={onDone} />;
+    case "both":
+      return <BothProfilesStep onDone={onDone} />;
     case "networking":
       return <NetworkingStep onDone={onDone} />;
     case "mentor_profile":
@@ -419,7 +418,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Still editable while open; only staff can change it once locked. */
+/** Asked only while the person can still change it. */
 function DietaryReviewStep({ onDone }: { onDone: () => void }) {
   const { t, language } = useLocale();
   const { me } = useMeContext();
@@ -444,11 +443,7 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
             label: t("onboardingContinue"),
             onPress: () => void markDeviceStep(me.id, "dietary_review").finally(onDone),
           }}
-          secondary={
-            me.dietaryLocked
-              ? undefined
-              : { label: t("onboardingDietaryChange"), onPress: () => setChanging(true) }
-          }
+          secondary={{ label: t("onboardingDietaryChange"), onPress: () => setChanging(true) }}
         />
       }
     >
@@ -472,11 +467,6 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
           </View>
         ))}
       </Points>
-      {me.dietaryLocked ? (
-        <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
-          {t("onboardingDietaryReviewHelp")}
-        </Text>
-      ) : null}
     </StepPage>
   );
 }

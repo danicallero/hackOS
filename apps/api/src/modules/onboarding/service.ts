@@ -1,7 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
   type AttendanceKind,
-  canOptOutOfMentoring,
   type OnboardingConfig,
   type OnboardingFacts,
   type OnboardingState,
@@ -73,6 +72,25 @@ async function loadStepStates(db: Queryable, userId: number, eventKey: string) {
   );
 }
 
+/**
+ * H9, H10: what an invitation form just asked is this edition's answer, so the journey does not ask
+ * for it again. Data from an earlier edition stays undecided and is still read back.
+ */
+export async function recordInviteAnswers(
+  db: Queryable,
+  userId: number,
+  steps: readonly ("profile" | "dietary")[],
+): Promise<void> {
+  await db.query(
+    `INSERT INTO onboarding_step_states (user_id,event_key,step,status,config_revision)
+     SELECT $1,e.event_key,answered.step,'completed',e.onboarding_revision
+       FROM editions e CROSS JOIN unnest($2::text[]) AS answered(step)
+      WHERE e.event_key=current_edition()
+     ON CONFLICT (user_id,event_key,step) DO NOTHING`,
+    [userId, steps],
+  );
+}
+
 export async function readOnboarding(db: Queryable = pool, userId: number) {
   const event = await readEventSettings(db, "viewed");
   const kind = await attendanceKind(db, userId);
@@ -108,7 +126,7 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   const open = offered.filter((item) => !item.locked);
   const pending = open.filter((item) => !item.answered);
   const config: OnboardingConfig = event.onboarding_config;
-  // H61: "not a technical profile" holds for later editions too.
+  // H61: "I can't help" holds for later editions too, unless the person was accepted as a mentor.
   const { rowCount: optedOutBefore } = await db.query(
     `SELECT 1 FROM onboarding_step_states
       WHERE user_id=$1 AND step='mentor_profile' AND status='declined' AND event_key<>$2`,
@@ -116,8 +134,7 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   );
   const facts = onboardingFacts({
     kind,
-    eligible:
-      eligible && !(optedOutBefore && canOptOutOfMentoring(config, kind as AttendanceKind | null)),
+    eligible: eligible && (!optedOutBefore || kind === "mentor"),
     pending,
     offeredRsvps: open.length > 0,
     user,

@@ -1,5 +1,6 @@
 "use client";
 
+import { campaignTextParts, isAccountMention } from "@hackos/shared/campaign-mentions";
 import type { CampaignPost } from "@hackos/shared/campaigns";
 import { NETWORK, PLACEMENT } from "@/lib/campaign-delivery-copy";
 import { placementsOf } from "@/lib/campaign-posts";
@@ -9,6 +10,7 @@ import { languageName, useLocale } from "@/lib/i18n";
 export function PostContent({ post }: { post: CampaignPost }) {
   const { t } = useLocale();
   const { channel, placement, language, text, thread, mentions = [] } = post;
+  const notified = mentions.filter((mention) => !isAccountMention(mention));
   const isOnlyPlacement = placementsOf(channel.network).length === 1;
   return (
     <div className="space-y-2">
@@ -27,12 +29,21 @@ export function PostContent({ post }: { post: CampaignPost }) {
       )}
       {text && (
         <p lang={language} className="text-sm whitespace-pre-wrap wrap-anywhere">
-          {text}
+          {campaignTextParts(text, mentions).map((part, index) =>
+            part.mention ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text only change together.
+              <strong key={index} className="font-semibold">
+                {part.text}
+              </strong>
+            ) : (
+              part.text
+            ),
+          )}
         </p>
       )}
-      {mentions.length > 0 && (
+      {notified.length > 0 && (
         <p className="text-sm wrap-anywhere">
-          {t("campaignPostNotifies", { names: mentions.map(({ name }) => `@${name}`).join(", ") })}
+          {t("campaignPostNotifies", { names: notified.map(({ name }) => `@${name}`).join(", ") })}
         </p>
       )}
     </div>
