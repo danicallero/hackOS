@@ -17,8 +17,9 @@ import {
 } from "@/lib/campaigns";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { Starters, useStarters } from "./starters";
+import { Starters } from "./starters";
 import { useCampaignStatus } from "./use-campaign-status";
+import { useStarters } from "./use-starters";
 
 /** Only what there is: a campaign of emails does not say that it has no posts. */
 const contents = ({ emails, posts, pieces }: CampaignSummary, t: Translate, kind?: string) =>
@@ -104,7 +105,7 @@ export function CampaignList({ view, canWrite }: { view: CampaignView; canWrite:
     },
   ];
 
-  // "No templates yet" over one that is waiting to be added would contradict it.
+  // "No templates yet" over a ready-made one would contradict it.
   const onlyStarters = page.data?.total === 0 && starters.left.length > 0;
   return (
     <>
