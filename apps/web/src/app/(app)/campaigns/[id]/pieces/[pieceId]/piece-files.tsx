@@ -20,7 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { pieceRendersKey, piecesApi, RENDER_PAGE_SIZE, renderReason } from "@/lib/campaign-pieces";
+import {
+  isRenderPending,
+  pieceRendersKey,
+  piecesApi,
+  RENDER_PAGE_SIZE,
+  renderReason,
+} from "@/lib/campaign-pieces";
 import { campaignRenderErrorText } from "@/lib/campaign-render-error";
 import { formatName, outputName } from "@/lib/campaign-template-copy";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
@@ -28,8 +34,6 @@ import { toast } from "@/lib/toast";
 import { CampaignNotice } from "../../campaign-notice";
 import { RenderPanel } from "./render-panel";
 import { RenderPreview } from "./render-preview";
-
-const isPending = ({ status }: CampaignRender) => status === "queued" || status === "running";
 
 const renderTitle = ({ format, language }: CampaignRender, t: Translate) =>
   `${formatName(format, t)}, ${languageName(language)}`;
@@ -70,7 +74,7 @@ export function PieceFiles({
     { resourceKey: pieceRendersKey(pieceId, offset) },
   );
   const renders = live.data?.items ?? [];
-  const pending = renders.filter(isPending).length;
+  const pending = renders.filter(isRenderPending).length;
   const newest = Math.max(0, ...renders.map(({ id }) => id));
   const notConfigured = notConfiguredSince !== null && newest <= notConfiguredSince;
 
@@ -147,7 +151,7 @@ export function PieceFiles({
       ];
     }
     if (!canRender) return [];
-    if (isPending(render)) {
+    if (isRenderPending(render)) {
       return [
         {
           ...shared,

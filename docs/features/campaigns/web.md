@@ -3,6 +3,15 @@
 What the screens in `apps/web/src/app/(app)/campaigns/` do. The model, the API and the permissions are in
 [Campaigns](../campaigns.md).
 
+## The words
+
+People create an **email** or a **post**. The image of a post is a **design**, made from the post itself,
+and a **campaign** only groups what belongs together. Those are the four words on screen. The code and the API
+say `delivery` for an email or a post and `piece` for a design: those two never reach the interface. A
+**template** is always one kept in the section's Templates; what a design is built on is its **base design**.
+
+## The section
+
 Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has four views:
 
 - **Calendar** (the first one): the emails and posts of every campaign, each on the day it goes out or
@@ -10,22 +19,25 @@ Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and has four 
   ends in, so the last days of a month already show what comes next. A failure keeps its day until
   somebody changes it. A phone reads the same days as a list. It comes from
   `GET /api/campaigns/deliveries`, page after page, so a day never hides anything.
-- **Active campaigns** (`?view=active`), 50 a page, newest first, with what each one has and when it
+- **Active** (`?view=active`), 50 a page, newest first, with what each one has and when it
   goes out next.
 - **Templates** (`?view=templates`), and below them the ready-made ones the edition has not used
   yet. **Use template** makes the campaign at once; the template then stays in the edition, to change it.
 - **Archived** (`?view=archived`): campaigns and templates together.
 
-`/campaigns/:id` is the campaign's page: Emails and posts, Pieces (`?view=pieces`) and Files
-(`?view=files`), which is the campaign's library. The first two have the name, the objective and the dates
-in the side panel.
+`/campaigns/:id` is the campaign's page: Emails and posts, and Images and videos (`?view=media`), which has the
+designs first and then the files ready to use, uploaded or made from a design. The first one has the name, the
+objective and the dates in the side panel. The old `?view=pieces` and `?view=files` open the second one.
 
 **Create** (`create-menu.tsx`) is the only way to make anything, with the same menu and the same dialog
-in the section and in a campaign. Outside a campaign the dialog also asks for one, or for the name of a
-new one, and an email, a post or a campaign can start from a template. A campaign can also start from a ready-made one. If the new campaign is made and what goes in it fails, trying again uses that campaign.
+in the section and in a campaign. Nobody has to think of a campaign first: outside one, what is created goes in
+a new campaign with its own name unless the person chooses another. If that campaign is made and
+what goes in it fails, trying again uses the same one. An email, a post, a design or a campaign can start from
+a template; a design also from a ready-made one, and a campaign from one of those hackOS brings. A template is
+made with **Save as template** in a campaign.
 
 A template has the same page and editors. Its main action is **Use template**, which copies it to a new
-campaign, and nothing in it offers to approve, schedule or send. A campaign has **Save as template**.
+campaign, and nothing in it offers to approve, schedule or send.
 
 `campaigns:write` adds Create, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
@@ -36,7 +48,7 @@ The list of campaigns has no search: the API does not have one, and the web woul
 search the page on screen. Changes made in another browser appear when the page is
 opened again; only a render that finishes refreshes the open library.
 
-## Files
+## Ready to use
 
 24 files a page, newest first, active ones unless the filter says otherwise. Search and
 filters (status, type, origin) run in the API. A file opens in a panel with a larger
@@ -58,7 +70,18 @@ preview and its details: for a generated one, the piece, version, language and f
   refusal can name the files at fault.
 - **Deleting** asks first. If a piece uses the file, the answer offers to archive it.
 
-## Editor of a piece
+## The image of a post
+
+**Add image or video**, in the post, offers the files of the campaign, **Upload** and, for `campaigns:render`,
+**Create design**. An uploaded file goes into the post at once. Create design saves what is written in the post,
+asks what to start from and opens the design with `?post=<id>`, in the language and the format of the post.
+
+There the main action is **Use in the post** (`use-in-post.tsx`): it saves the design, asks for the one file
+the post needs (`postFileShape`), waits for it, adds it to the post as it is by then and goes back. A field that is
+missing is marked, and nothing changes in the post if the file fails. It is only there while the post is a draft.
+An email has no such shortcut: its images are inserted in its text.
+
+## Editor of a design
 
 `/campaigns/:id/pieces/:pieceId` has a form per language and, below it, the files of the
 piece. The form comes from `packages/shared/src/campaign-templates.ts`: a new template needs

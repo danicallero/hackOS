@@ -28,13 +28,13 @@ import type { PieceDraft } from "../use-piece-draft";
 const NOWHERE: ReadonlyMap<string, DesignPlacement> = new Map();
 
 /** What is selected and every change to a piece laid out by hand; null for any other piece. */
-export function useDesignEditor(draft: PieceDraft) {
+export function useDesignEditor(draft: PieceDraft, firstFormat?: CampaignFormatId) {
   const { design, content } = draft;
   const [chosenFormat, setFormat] = useState<CampaignFormatId | null>(null);
   const [selectedId, select] = useState<string | null>(null);
   /** Where the keyboard goes on after a layer appears, or after the one that had it goes away. */
   const [next, setNext] = useState<{ id: string | null } | null>(null);
-  const format = chosenFormat ?? design?.format ?? "square";
+  const format = chosenFormat ?? firstFormat ?? design?.format ?? "square";
   const placements = useMemo(
     () => (design ? designPlacements(design, format) : NOWHERE),
     [design, format],

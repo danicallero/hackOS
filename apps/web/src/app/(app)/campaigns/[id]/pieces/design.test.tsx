@@ -111,8 +111,6 @@ describe("starting a piece somebody lays out (H55, #1420)", () => {
 
   it("has its name as the headline and the logo the edition has", async () => {
     await openPanel();
-    await choose("combobox", /^campaignPieceTemplate/);
-    await choose("option", "campaignTemplate_design");
     await act(async () => kit.person.user.type(input("name"), "Launch{Enter}"));
     expect(lastPost()).toEqual([
       "/api/campaigns/7/pieces",
@@ -130,7 +128,6 @@ describe("starting a piece somebody lays out (H55, #1420)", () => {
     await choose("combobox", /^campaignStartFrom/);
     await choose("option", "Speaker (Social kit)");
     expect(input("name").value).toBe("Speaker");
-    expect(queryByRole(document.body, "combobox", { name: /^campaignPieceTemplate/ })).toBeNull();
     await act(async () => kit.person.user.type(input("name"), "{Enter}"));
     expect(lastPost()[1]).toEqual({
       name: "Speaker",

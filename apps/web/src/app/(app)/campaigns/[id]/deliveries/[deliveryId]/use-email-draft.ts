@@ -20,7 +20,13 @@ import { showsImage } from "@/lib/campaign-email-body";
 import { useLanguageUndo } from "../../use-language-undo";
 import { type DraftRules, useRevisionDraft } from "./use-revision-draft";
 
-const BLANK: CampaignEmailContent = { subject: "", preheader: null, format: "markdown", body: "" };
+/** An email nobody has started. */
+export const BLANK: CampaignEmailContent = {
+  subject: "",
+  preheader: null,
+  format: "markdown",
+  body: "",
+};
 
 const RULES: DraftRules<EmailDraftContent> = { contentOf, same: sameDraft, rebase: rebaseDraft };
 

@@ -582,11 +582,11 @@
       "restored": "{actor} restored the campaign {thing}"
     },
     "campaign_piece": {
-      "created": "{actor} created the piece {thing}",
-      "updated": "{actor} edited the piece {thing}",
-      "version_saved": "{actor} saved a version of the piece {thing}",
-      "archived": "{actor} archived the piece {thing}",
-      "restored": "{actor} restored the piece {thing}"
+      "created": "{actor} created the design {thing}",
+      "updated": "{actor} edited the design {thing}",
+      "version_saved": "{actor} saved a version of the design {thing}",
+      "archived": "{actor} archived the design {thing}",
+      "restored": "{actor} restored the design {thing}"
     },
     "campaign_asset": {
       "uploaded": "{actor} uploaded a file to the campaign {thing}",
@@ -596,15 +596,15 @@
       "deleted": "{actor} deleted a file of the campaign {thing}"
     },
     "campaign_render": {
-      "requested": "{actor} asked for a file of the piece {thing}",
-      "canceled": "{actor} canceled a file of the piece {thing}"
+      "requested": "{actor} asked for a file of the design {thing}",
+      "canceled": "{actor} canceled a file of the design {thing}"
     },
     "campaign_delivery": {
-      "created": "{actor} created the delivery {thing}",
-      "updated": "{actor} edited the delivery {thing}",
-      "approved": "{actor} approved the delivery {thing}",
-      "approval_withdrawn": "{actor} withdrew the approval of the delivery {thing}",
-      "canceled": "{actor} canceled the delivery {thing}",
+      "created": "{actor} created {thing}, a campaign email or post",
+      "updated": "{actor} edited {thing}, a campaign email or post",
+      "approved": "{actor} approved {thing}, a campaign email or post",
+      "approval_withdrawn": "{actor} withdrew the approval of {thing}, a campaign email or post",
+      "canceled": "{actor} canceled {thing}, a campaign email or post",
       "test_requested": "{actor} sent a test of the email {thing}",
       "recipients_viewed": "{actor} looked at who receives the email {thing}",
       "send_started": "{actor} sent the email {thing}",
@@ -1123,7 +1123,7 @@
     "languages": "Languages",
     "campaignId": "Campaign",
     "objective": "Objective",
-    "pieceId": "Piece",
+    "pieceId": "Design",
     "version": "Version",
     "leftOut": "Left out",
     "notSent": "Not sent",

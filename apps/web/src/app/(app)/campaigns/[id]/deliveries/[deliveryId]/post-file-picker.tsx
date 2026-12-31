@@ -1,20 +1,27 @@
 "use client";
 
 import { CAMPAIGN_DELIVERY_MAX_ITEMS, type CampaignAsset } from "@hackos/shared/campaigns";
+import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
+import { TransferList } from "@/components/common/transfer-list";
+import { UploadButton } from "@/components/common/upload-button";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { surfaceVariants } from "@/components/ui/surface";
 import { usePagedResource } from "@/hooks/use-paged-resource";
+import { useTransfers } from "@/hooks/use-transfers";
 import {
+  CAMPAIGN_ASSET_ACCEPT,
   CAMPAIGN_ASSET_PAGE_SIZE,
   type CampaignAssetFilters,
   campaignAssetsApi,
   campaignAssetsKey,
+  campaignFileRefusal,
+  expireCampaignAssets,
 } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -29,6 +36,7 @@ export function PostFilePicker({
   full,
   onAdd,
   onRemove,
+  onDesign,
   onClose,
 }: {
   campaignId: number;
@@ -36,16 +44,52 @@ export function PostFilePicker({
   full: boolean;
   onAdd: (asset: CampaignAsset) => void;
   onRemove: (assetId: number) => void;
+  onDesign?: () => void;
   onClose: () => void;
 }) {
   const { t } = useLocale();
+  const uploads = useTransfers();
   const [offset, setOffset] = useState(0);
   const page = usePagedResource(campaignAssetsKey(campaignId, ACTIVE, offset, 0), (signal) =>
     campaignAssetsApi.list(campaignId, ACTIVE, offset, signal),
   );
   const assets = page.data?.items;
+
+  async function upload(file: File, signal: AbortSignal, onProgress: (bytes: number) => void) {
+    const refusal = campaignFileRefusal(file);
+    if (refusal) throw refusal;
+    const asset = await campaignAssetsApi.upload(campaignId, file, { signal, onProgress });
+    expireCampaignAssets(campaignId);
+    page.reload();
+    onAdd(asset);
+  }
+
   return (
     <div className={cn(surfaceVariants({ padding: "compact" }), "space-y-3")}>
+      <div className="flex flex-wrap gap-2">
+        {onDesign && (
+          <Button type="button" variant="outline" disabled={full} onClick={onDesign}>
+            <PaintBrushIcon aria-hidden="true" />
+            {t("createCampaignPiece")}
+          </Button>
+        )}
+        {!full && (
+          <UploadButton
+            variant="outline"
+            accept={CAMPAIGN_ASSET_ACCEPT}
+            onFiles={(files) =>
+              uploads.start(
+                files.slice(0, CAMPAIGN_DELIVERY_MAX_ITEMS - chosen.length).map((file) => ({
+                  name: file.name,
+                  size: file.size,
+                  run: (signal, onProgress) => upload(file, signal, onProgress),
+                })),
+              )
+            }
+          />
+        )}
+      </div>
+      <TransferList queues={[{ transfers: uploads, failed: t("uploadFailed") }]} />
       {page.loading && !assets && <Spinner className="size-5" />}
       {!assets && page.error !== null && (
         <LoadFailure

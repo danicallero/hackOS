@@ -39,6 +39,7 @@ export function PostFiles({
   files,
   problems,
   draft,
+  onDesign,
 }: {
   campaignId: number;
   post: CampaignPost | null;
@@ -46,6 +47,8 @@ export function PostFiles({
   problems: Problems;
   /** Absent when the files can only be read. */
   draft?: PostDraft;
+  /** Absent for whoever cannot turn a design into a file. */
+  onDesign?: () => void;
 }) {
   const { t } = useLocale();
   const pickerId = useId();
@@ -82,6 +85,7 @@ export function PostFiles({
               full={isFull}
               onAdd={draft.attach}
               onRemove={draft.detach}
+              onDesign={onDesign}
               onClose={() => setChoosing(false)}
             />
           </div>

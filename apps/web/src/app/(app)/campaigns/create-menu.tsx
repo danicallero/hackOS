@@ -2,7 +2,6 @@
 
 import type { Campaign } from "@hackos/shared/campaigns";
 import { BroadcastIcon } from "@phosphor-icons/react/dist/csr/Broadcast";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -33,7 +32,7 @@ export function CreateMenu({
 }) {
   const { t } = useLocale();
   const [kind, setKind] = useState<CreateKind>("email");
-  const [open, setOpen] = useState<"item" | "campaign" | "template" | null>(null);
+  const [open, setOpen] = useState<"item" | "campaign" | null>(null);
   const choose = (next: CreateKind) => () => {
     setKind(next);
     setOpen("item");
@@ -67,10 +66,6 @@ export function CreateMenu({
                 <BroadcastIcon aria-hidden="true" />
                 {t("campaignLabel")}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setOpen("template")}>
-                <CopyIcon aria-hidden="true" />
-                {t("campaignTemplate")}
-              </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -83,17 +78,10 @@ export function CreateMenu({
         onOpenChange={(next) => setOpen(next ? "item" : null)}
       />
       {!campaign && (
-        <>
-          <CreateCampaignPanel
-            open={open === "campaign"}
-            onOpenChange={(next) => setOpen(next ? "campaign" : null)}
-          />
-          <CreateCampaignPanel
-            isTemplate
-            open={open === "template"}
-            onOpenChange={(next) => setOpen(next ? "template" : null)}
-          />
-        </>
+        <CreateCampaignPanel
+          open={open === "campaign"}
+          onOpenChange={(next) => setOpen(next ? "campaign" : null)}
+        />
       )}
     </>
   );

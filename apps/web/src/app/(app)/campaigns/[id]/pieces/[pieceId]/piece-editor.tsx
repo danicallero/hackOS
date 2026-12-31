@@ -4,6 +4,7 @@ import { campaignPieceTemplate } from "@hackos/shared/campaign-templates";
 import {
   CAMPAIGN_NAME_MAX_LENGTH,
   type Campaign,
+  type CampaignDeliveryDetail,
   type CampaignPieceDetail,
   type CampaignRenderProblem,
 } from "@hackos/shared/campaigns";
@@ -36,6 +37,7 @@ import {
   renderProblems,
   storePiece,
 } from "@/lib/campaign-pieces";
+import { postFileShape } from "@/lib/campaign-posts";
 import { templateName } from "@/lib/campaign-template-copy";
 import { campaignName } from "@/lib/campaigns";
 import { formatEventDate } from "@/lib/datetime";
@@ -52,6 +54,7 @@ import { PieceFiles } from "./piece-files";
 import { PieceForm } from "./piece-form";
 import { PieceHistory } from "./piece-history";
 import { PiecePreview } from "./piece-preview";
+import { takesDesign, UseInPost } from "./use-in-post";
 import { pieceInputId, usePieceDraft } from "./use-piece-draft";
 
 /** What the page answers by reading the records again: a notice then says how to go on. */
@@ -68,10 +71,13 @@ const problemId = ({ language, part, name }: CampaignRenderProblem) =>
 export function PieceEditor({
   campaign,
   piece,
+  post,
   onStale,
 }: {
   campaign: Campaign;
   piece: CampaignPieceDetail;
+  /** The one that asked for this design. */
+  post?: CampaignDeliveryDetail;
   /** Reads the campaign and the piece again. */
   onStale: () => void;
 }) {
@@ -83,14 +89,15 @@ export function PieceEditor({
   const readOnly = !canWrite || archived;
   const latest = piece.version;
   const draft = usePieceDraft(latest);
-  const editor = useDesignEditor(draft);
+  const firstFormat = post && postFileShape(post.post).format;
+  const editor = useDesignEditor(draft, firstFormat);
   /** Where the canvas has its panel beside it. */
   const isWide = useMediaQuery("(min-width: 1024px)");
   useUnsavedChangesGuard(draft.dirty, { guardBrowserBack: true });
-  const [language, setLanguage] = useState<Language>(() =>
-    latest.content[uiLanguage]
-      ? uiLanguage
-      : (LANGS.find((lang) => latest.content[lang]) ?? uiLanguage),
+  const [language, setLanguage] = useState<Language>(
+    () =>
+      [post?.post?.language, uiLanguage, ...LANGS].find((lang) => lang && latest.content[lang]) ??
+      uiLanguage,
   );
   const [shownVersion, setShownVersion] = useState<number | null>();
   const [failure, setFailure] = useState<unknown>(null);
@@ -140,8 +147,9 @@ export function PieceEditor({
     return true;
   }
 
-  async function save(basedOn = draft.base.number) {
-    if (saving.current) return;
+  /** What was saved, or null when it was refused, which the page then explains. */
+  async function save(basedOn = draft.base.number): Promise<CampaignPieceDetail | null> {
+    if (saving.current) return null;
     saving.current = true;
     setPending(true);
     setFailure(null);
@@ -157,9 +165,11 @@ export function PieceEditor({
       toast.success(t("campaignPieceSaved", { number: saved.latestVersion }), {
         compactTitle: t("saveChanges"),
       });
+      return saved;
     } catch (err) {
       answered(err);
       setFailure(err);
+      return null;
     } finally {
       saving.current = false;
       setPending(false);
@@ -197,7 +207,34 @@ export function PieceEditor({
       wide={editor !== null}
       header={
         <PageHeader
-          context={<BackLink href={`/campaigns/${campaign.id}`} label={campaign.name} />}
+          context={
+            post ? (
+              <BackLink
+                href={`/campaigns/${campaign.id}/deliveries/${post.id}`}
+                label={post.name}
+              />
+            ) : (
+              <BackLink href={`/campaigns/${campaign.id}?view=media`} label={campaign.name} />
+            )
+          }
+          primaryAction={
+            post &&
+            takesDesign(post) &&
+            canWrite &&
+            mayRender &&
+            !archived &&
+            template !== null && (
+              <UseInPost
+                piece={piece}
+                post={post}
+                language={language}
+                disabled={pending || draft.conflict}
+                save={async () => (draft.dirty || isOldVersion ? save() : piece)}
+                onRefused={answered}
+                focusProblem={focusProblem}
+              />
+            )
+          }
           title={piece.name}
           state={
             piece.status === "archived" && (
@@ -245,6 +282,7 @@ export function PieceEditor({
               template={template}
               language={language}
               variant={shownVariant}
+              firstFormat={firstFormat}
             />
           )}
           <PropertyList title={t("campaignPieceDetails")}>

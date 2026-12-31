@@ -238,6 +238,9 @@ export function renderProblems(error: unknown): CampaignRenderProblem[] {
   return ((error as ApiError).details as { problems?: CampaignRenderProblem[] }).problems ?? [];
 }
 
+export const isRenderPending = ({ status }: CampaignRender): boolean =>
+  status === "queued" || status === "running";
+
 /** Why a render failed, was canceled or is still waiting. */
 export function renderReason({ error }: CampaignRender, t: Translate): string | null {
   const key = error && apiErrorCopyKey(500, error, commonEn);

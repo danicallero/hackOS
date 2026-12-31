@@ -90,14 +90,16 @@ export function PiecePreview({
   template,
   language,
   variant,
+  firstFormat = "square",
 }: {
   piece: CampaignPiece;
   template: CampaignTemplateSpec;
   language: Language;
   variant: CampaignPieceVariant;
+  firstFormat?: CampaignFormatId;
 }) {
   const { t } = useLocale();
-  const [format, setFormat] = useState<CampaignFormatId>("square");
+  const [format, setFormat] = useState<CampaignFormatId>(firstFormat);
   const { companies, loading, reload } = usePieceCompanies(template);
   const fromCompanies = imagesOfPieceCompanies(template, variant, companies);
   const ready = loading ? null : drawable(template, variant, fromCompanies);
