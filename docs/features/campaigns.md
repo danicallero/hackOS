@@ -929,8 +929,10 @@ Objects are copied inside the store during the transaction. If it fails, the one
 
 `starters.ts` has the templates hackOS brings. `new_year` greets everybody with access, in three languages,
 and asks whoever has a place through a form to release it if they cannot come (H15). Its texts are
-`mail.newYear` and its drawing `apps/api/assets/campaigns/new-year.png`, which is brand art
-(`BRANDING.md`). An edition gets each one once and then changes it freely. Templates belong to their
+`mail.newYear` and its drawings are in `apps/api/assets/campaigns/`, which is brand art (`BRANDING.md`). For
+2027 it is the scene of the `greeting` template in each language (`new-year-2027-<language>.png`, format
+`x-landscape`); `new-year.png`, without a year, is for the years that have no scene. To add a year, render the three
+and change `SCENE` in `starters.ts`. An edition gets each one once and then changes it freely. Templates belong to their
 edition: another edition does not see them.
 
 ## Routes

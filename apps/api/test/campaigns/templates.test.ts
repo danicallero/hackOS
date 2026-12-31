@@ -1,7 +1,8 @@
 import "./env.js";
 import type { Campaign, CampaignDeliveryDetail, CampaignSummary } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { describe, expect, it } from "vitest";
+import { LANGS } from "@hackos/shared/locale";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { deliveryWorld } from "./delivery-fixtures.js";
@@ -168,7 +169,13 @@ describe("copying a campaign (#1420)", () => {
 });
 
 describe("the New Year template (#1420)", () => {
-  it("has the greeting in three languages, ready to approve once copied", async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["2026-12-31", LANGS.map((language) => `new-year-2027-${language}.png`)],
+    ["2027-12-31", LANGS.map(() => "new-year.png")],
+  ])("has the greeting in three languages, ready to approve once copied, on %s", async (day, drawings) => {
+    vi.useFakeTimers({ now: new Date(`${day}T10:00:00Z`), toFake: ["Date"] });
     const headers = await editor(APPLICATIONS_REVIEW, CAMPAIGNS_APPROVE);
     const starters = () => ok(headers, "GET", "/starters");
     expect(await starters()).toEqual({ items: [{ starter: "new_year", campaignId: null }] });
@@ -186,7 +193,11 @@ describe("the New Year template (#1420)", () => {
       expect(problems).toEqual([]);
       expect(Object.keys(email ?? {}).sort()).toEqual(["en", "es", "gl"]);
       expect(JSON.stringify(email)).not.toMatch(/\{\{|mail\.newYear/);
-      expect(email?.es?.body).toContain(`](asset:${items[0]?.asset.id})`);
+      const shown = LANGS.map((language) => {
+        const [, id] = email?.[language]?.body.match(/\]\(asset:(\d+)\)/) ?? [];
+        return items.find(({ asset }) => asset.id === Number(id))?.asset.fileName;
+      });
+      expect(shown).toEqual(drawings);
     }
     const [place, access] = emails;
     expect(place?.email?.es?.body).toContain("/my-applications)");

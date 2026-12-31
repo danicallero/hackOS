@@ -175,7 +175,7 @@
       "subject": "Feliz {{year}} de parte de {{eventName}}!",
       "inMonth": "en {{month}}",
       "soon": "moi pronto",
-      "alt": "Emilia, a gaivota de HackUDC, cun gorro de festa e unha copa de uvas xunto ao reloxo da Puerta del Sol, entre confeti e fogos de artificio",
+      "alt": "Feliz {{year}}! Emilia, a gaivota de HackUDC, cun gorro de festa e unha copa de uvas, entre confeti e fogos de artificio",
       "greeting": "Feliz aninovo! Esperamos que esteas a pasar uns días moi bos coa túa xente e que puideses descansar un pouco.\n\nNós estamos a preparar {{eventName}} con moitísimas ganas. Por fin nos vemos {{when}}, e fainos moita ilusión que vaias estar.\n\nA das uvas é Emilia, a nosa mascota. Ela tamén ten moitas ganas de coñecerte.\n\nOxalá {{year}} te trate moi ben.",
       "place": {
         "name": "Con praza por solicitude",
