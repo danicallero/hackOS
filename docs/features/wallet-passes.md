@@ -71,6 +71,11 @@ Saving a change to the event or the pass raises the `update_tag` of every Apple 
 queues `logistics.wallet-sync`, which notifies Apple devices and updates the Google class
 and objects. A save that changes nothing does nothing.
 
+A pass also follows the role it shows. Every 15 seconds `logistics.wallet-role-refresh`
+compares `wallet_passes.role_name`, the role each pass was last told to show, with the
+holder's highest visible one, and refreshes the passes that differ. That covers a new or
+lost role and a role renamed, moved or hidden, wherever it was changed.
+
 On Apple devices:
 
 1. `update_tag` is a whole number of epoch milliseconds, compared as a number. A new one is

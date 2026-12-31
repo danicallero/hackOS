@@ -163,7 +163,7 @@ function randomRolePosition(): number {
   return 1_000_000 + Math.floor(Math.random() * 1_000_000_000);
 }
 
-type SeedKey = "mentor" | "participant" | "sponsor";
+type SeedKey = "mentor" | "participant" | "sponsor" | "volunteer";
 const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
 
 export async function createRole(

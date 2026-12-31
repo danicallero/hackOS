@@ -59,8 +59,11 @@ new edition starts with neither.
 ## Attendance kind
 
 The view `event_attendance_kinds` derives whether someone is a participant, mentor,
-sponsor or staff in an edition, in that order of preference: a confirmed participant
-application wins over the rest. The seeded Participant and Mentor roles count in the
-edition of their `user_roles` row. Nobody sets the kind by hand. Without evidence in the
+sponsor or staff in an edition, in that order of preference. The role the person holds in
+the edition decides, which is the one their form gave them: the default Participant role,
+then Mentor. The `attendance_kind` of a confirmed form only counts for somebody without a
+default role that enters the event, because a role made by an admin does not tell its kind.
+The form editor does not ask for it, so it is almost always `participant`. Nobody sets the
+kind by hand. Without evidence in the
 edition the kind is unknown and no RSVP is offered. Read it through
 `access/attendance.ts`.

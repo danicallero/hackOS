@@ -633,10 +633,8 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(Number(afterChange.json().lastUpdated)).toBeGreaterThan(Number(lastUpdated));
 
     // Bumps must advance even while the clock trails the tags.
-    const { bumpAllAppleWalletUpdateTags } = await import(
-      "../../src/modules/wallet/wallet-passes.js"
-    );
-    await Promise.all([bumpAllAppleWalletUpdateTags(), bumpAllAppleWalletUpdateTags()]);
+    const { bumpAppleWalletUpdateTags } = await import("../../src/modules/wallet/wallet-passes.js");
+    await Promise.all([bumpAppleWalletUpdateTags(), bumpAppleWalletUpdateTags()]);
     const again = await app.inject({
       method: "GET",
       url: `/api/wallet/apple/v1/devices/device-poll/registrations/${PASS_TYPE_IDENTIFIER}?passesUpdatedSince=${afterChange.json().lastUpdated}`,
@@ -777,10 +775,8 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(passes.rows.map((r: { status: string }) => r.status)).toEqual(["voided", "active"]);
 
     // H28, #896
-    const { bumpAllAppleWalletUpdateTags } = await import(
-      "../../src/modules/wallet/wallet-passes.js"
-    );
-    expect(await bumpAllAppleWalletUpdateTags()).toHaveLength(2);
+    const { bumpAppleWalletUpdateTags } = await import("../../src/modules/wallet/wallet-passes.js");
+    expect(await bumpAppleWalletUpdateTags()).toHaveLength(2);
     const bumped = await pool.query(`SELECT update_tag FROM wallet_passes WHERE user_id = $1`, [
       uid,
     ]);

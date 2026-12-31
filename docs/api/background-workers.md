@@ -57,6 +57,7 @@ schedule. Those that act on an event do nothing while its edition is closed.
 | `schedule-reminders` | 15 s | Reminds people of the activities they asked about, unless the event turned it off (H51) |
 | `event-email-reminders` | 15 s | Sends the email before the event to everybody with access, once (H52) |
 | `logistics.wallet-operations` | 15 s | Sends manual Wallet alerts and refreshes ([Wallet](../features/wallet-passes.md)) |
+| `logistics.wallet-role-refresh` | 15 s | Refreshes the passes that show an old role of their holder ([Wallet](../features/wallet-passes.md#how-a-change-reaches-a-phone)) (H8, H28) |
 | `live-activities` | 20 s | Starts, updates and ends Live Activities. A queue or schedule change runs it earlier ([latency](../features/live-activities.md)) |
 | `applications-expirer` | 60 s | Expires places without confirmation and sends their reminders (H15), resumes account removals left halfway by a duplicate, and deletes old Wallet tokens (#369) and [idempotency keys](./idempotency-matrix.md#retention) (#994) |
 | `presence-event-end-closer` | 60 s | After the event, records the exit of whoever is still inside and finishes the account removals that waited for it (H24, H54). An automatic exit outside the certainty window adds no hours |
