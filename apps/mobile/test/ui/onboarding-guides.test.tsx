@@ -318,6 +318,18 @@ describe("sharing the profile, step by step (H55)", () => {
     expect(profile.headline).toBe("Design student");
   });
 
+  it("takes more than one link", async () => {
+    await open("networking");
+    await choose("Yes");
+    await fireEvent.press(await screen.findByRole("button", { name: "Add link" }));
+    await type("Link address 1", "noa");
+    await fireEvent.press(await screen.findByRole("button", { name: "Add link" }));
+    await type("Link address 2", "noa_ig");
+    await press("Continue");
+    await title("Before you share");
+    expect(profile.socials).toHaveLength(2);
+  });
+
   it("does not go on with a link the server would refuse", async () => {
     profile.socials = [{ kind: "website", url: "not a link" }];
     mockStorage.set("hackos:onboarding:7:networking", "card");

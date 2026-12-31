@@ -338,6 +338,17 @@ describe("sharing the profile (H55)", () => {
     expect(heading()).toBe("shareReadyTitle");
   });
 
+  it("takes more than one link", async () => {
+    const LINK = "input[aria-label=publicProfileLinkUrl]";
+    await open();
+    await choose("shareYes");
+    await type("noa", LINK);
+    await press("publicProfileAddLink");
+    await type("noa_ig", `li:nth-child(2) ${LINK}`);
+    await press("onboardingContinue");
+    expect(profile.socials).toHaveLength(2);
+  });
+
   it("does not move on with a link the server would refuse", async () => {
     profile = { ...profile, socials: [{ kind: "website", url: "not a link" }] };
     await open(networking("card"));

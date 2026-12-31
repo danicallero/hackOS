@@ -355,7 +355,6 @@ export function blankLink(): EditableLink {
 export function LinksEditor({
   links,
   onChange,
-  maximum = SOCIALS_MAX,
   invalid = [],
   accounts = [],
   shown,
@@ -363,8 +362,6 @@ export function LinksEditor({
 }: {
   links: EditableLink[];
   onChange: (links: EditableLink[]) => void;
-  /** How many this place offers to add; the ones already there stay. */
-  maximum?: number;
   /** Rows the server would refuse. */
   invalid?: readonly string[];
   accounts?: readonly LinkedAccount[];
@@ -457,7 +454,7 @@ export function LinksEditor({
           })}
         </ul>
       )}
-      {links.length < maximum && (
+      {links.length < SOCIALS_MAX && (
         <Button
           type="button"
           variant="outline"
