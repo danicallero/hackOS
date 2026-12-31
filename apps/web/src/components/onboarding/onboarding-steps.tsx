@@ -43,7 +43,6 @@ import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
 import { companyHome, type OnboardingState, readOnboarding, stillOpen } from "@/lib/onboarding";
 import { useSessionContext } from "@/lib/session";
-import type { Me } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export interface StepProps {
@@ -248,23 +247,14 @@ export function ShareCard({
   );
 }
 
-/** The stored role name is an organizer's label, so it is only the fallback for unknown attendance. */
+/** H8: the same role the Wallet pass shows, except that a sole representative carries the company. */
 function useShareRoleLabel(): string | null {
-  const { t } = useLocale();
   const { me } = useSessionContext();
   const journey = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal));
-  const kind = me?.attendanceKind ?? null;
   const companies = journey.data?.companies ?? [];
-  if (kind === "sponsor" && companies.length === 1) return companies[0].name;
-  return kind ? t(SHARE_ROLE[kind]) : (me?.visibleRoleName ?? null);
+  if (me?.attendanceKind === "sponsor" && companies.length === 1) return companies[0].name;
+  return me?.visibleRoleName ?? null;
 }
-
-const SHARE_ROLE: Record<NonNullable<Me["attendanceKind"]>, MessageKey> = {
-  participant: "shareRoleParticipant",
-  mentor: "shareRoleMentor",
-  sponsor: "shareRoleSponsor",
-  staff: "shareRoleStaff",
-};
 
 export function ShareStep({ decide }: StepProps) {
   return <ShareCard hideTitle guided onContinue={() => decide("complete")} />;
