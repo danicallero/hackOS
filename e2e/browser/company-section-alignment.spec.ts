@@ -57,6 +57,8 @@ async function openCompany(page: import("@playwright/test").Page, state: State) 
       });
     if (path === "/api/enterprises/7/activities")
       return route.fulfill({ json: { activities: [] } });
+    if (path === "/api/enterprises/7/post-reviews")
+      return route.fulfill({ json: { items: [], canDecide: true } });
     if (path === "/api/enterprises/7/judges") return route.fulfill({ json: { judges: [] } });
     if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/sponsor-faq")
