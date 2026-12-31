@@ -12,7 +12,8 @@ test.beforeEach(({ page }) =>
 
 test("the panel is level with the list, follows the pointer and pressing opens the role", async ({
   page,
-}) => {
+}, info) => {
+  test.skip(Boolean(info.project.use.hasTouch), "Without a pointer to follow there is no panel");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/permissions");
   const panel = page.getByRole("region", { name: "Role details" });

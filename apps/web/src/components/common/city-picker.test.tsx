@@ -145,6 +145,7 @@ describe("CityPicker (H12)", () => {
     );
     expect(signal.aborted).toBe(true);
     const inputs = container.querySelectorAll("input");
+    await user.clear(inputs[0]);
     await user.type(inputs[0], "Madrid");
     await user.type(inputs[1], "Madrid");
     await user.type(inputs[2], "España");
@@ -169,6 +170,23 @@ describe("CityPicker (H12)", () => {
       failure === "empty" ? "noResultsLabel" : "searchFailed",
     );
     expect(document.body.textContent).toContain("cityEnterManually");
+  });
+
+  it("keeps the city written by hand right after leaving the search", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
+    const user = await search("Aldea Perdida");
+    await user.click(
+      [...container.querySelectorAll("button")].find(
+        (button) => button.textContent === "cityEnterManually",
+      ) as HTMLButtonElement,
+    );
+    const city = container.querySelector("input") as HTMLInputElement;
+    expect(city.value).toBe("Aldea Perdida");
+    await user.clear(city);
+    await user.type(city, "Lugo");
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(city.value).toBe("Lugo");
+    expect(onChange).toHaveBeenLastCalledWith({ city: "Lugo", province: "", country: "" });
   });
 
   it("shows a search failure when the request deadline expires", async () => {

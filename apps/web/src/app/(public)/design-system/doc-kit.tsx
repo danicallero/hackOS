@@ -436,10 +436,32 @@ export const DOC_SECTIONS = {
 
 export type DocSectionId = keyof typeof DOC_SECTIONS;
 
+const SETTLING_MS = 1000;
+
+/**
+ * H72: the first render changes the height of what is above, and Firefox can scroll the section off
+ * the screen after that. Until the page settles or someone moves it, the section stays in place.
+ */
+function jumpTo(id: string) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  section.scrollIntoView();
+  const place = section.getBoundingClientRect().top;
+  const settled = new AbortController();
+  const { signal } = settled;
+  setTimeout(() => settled.abort(), SETTLING_MS);
+  for (const input of ["wheel", "touchstart", "pointerdown", "keydown"])
+    window.addEventListener(input, () => settled.abort(), { signal, passive: true });
+  const stay = () => {
+    if (Math.abs(section.getBoundingClientRect().top - place) > 1) section.scrollIntoView();
+  };
+  window.addEventListener("scroll", stay, { signal, passive: true });
+}
+
 /** H72: what the address names can come after the browser looked for it, and WebKit does not look again. */
 export function useAnchor(id: string) {
   useEffect(() => {
-    if (window.location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView();
+    if (window.location.hash === `#${id}`) jumpTo(id);
   }, [id]);
 }
 
@@ -633,7 +655,7 @@ export function ComponentPage({
   // A hidden section cannot be scrolled to, so the jump waits for its tab to be on screen.
   useEffect(() => {
     if (!target || (parted && partOf(target) !== current)) return;
-    document.getElementById(target)?.scrollIntoView();
+    jumpTo(target);
     setTarget(null);
   }, [target, parted, current]);
 
