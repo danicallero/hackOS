@@ -60,7 +60,7 @@ export function PostFilePicker({
     if (refusal) throw refusal;
     const asset = await campaignAssetsApi.upload(campaignId, file, { signal, onProgress });
     expireCampaignAssets(campaignId);
-    page.reload();
+    void page.reload();
     onAdd(asset);
   }
 
