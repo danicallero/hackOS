@@ -95,7 +95,7 @@ window points. Without the module, or on older systems, every region is `null`.
   room. The list's width moves to the crease with an animation, or at once with Reduce Motion.
 - **A horizontal fold** is not avoided: lists use the whole display.
 - The photo of a profile shrinks into the island when it is at the top, and into the top edge when it is in the
-  side column ([profiles](./profiles.md#the-profile-page-h7-h55-935)).
+  side column or there is none, as on iPad ([profiles](./profiles.md#the-profile-page-h7-h55-935)).
 - `ScrollViewMarker` is only mounted together with its list. With no scroll view below, it closes the app.
 
 Android reports no fold: React Native has no API for it, and we have not written a module over Jetpack

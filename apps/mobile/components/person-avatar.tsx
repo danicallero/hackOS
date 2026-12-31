@@ -66,6 +66,7 @@ export function PersonAvatar({
   userId,
   uri,
   persist = false,
+  onPhotoWidth,
   testID,
 }: {
   size: number;
@@ -74,6 +75,8 @@ export function PersonAvatar({
   uri: string | null | undefined;
   /** Cached on disk to survive offline launches. */
   persist?: boolean;
+  /** The photo's width in its own pixels, once it loads. */
+  onPhotoWidth?: (width: number) => void;
   testID?: string;
 }) {
   // The photo route is private, so it is fetched with the session.
@@ -133,6 +136,10 @@ export function PersonAvatar({
       {photo.props ? (
         <Image
           {...photo.props}
+          onLoad={(event) => {
+            photo.props?.onLoad?.(event);
+            onPhotoWidth?.(event.source.width);
+          }}
           testID={testID ? `${testID}-image` : undefined}
           accessible={false}
           contentFit="cover"
