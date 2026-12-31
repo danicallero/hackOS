@@ -119,7 +119,9 @@ async function loadBrand(folder: string): Promise<DeploymentBrand> {
   const settings = join(folder, SETTINGS);
   const colors = paths.includes(settings) ? await attempt(settings, readColors(settings)) : {};
   if (problems.length > 0) {
-    throw new Error(`The brand in ${folder} cannot be used:\n${problems.sort().join("\n")}`);
+    throw new Error(
+      `The brand in ${folder} cannot be used:\n${problems.sort((a, b) => a.localeCompare(b)).join("\n")}`,
+    );
   }
   const read = files.flatMap((file) => (file ? [[file.slot, file] as const] : []));
   return { files: new Map(read), colors: colors ?? {} };
