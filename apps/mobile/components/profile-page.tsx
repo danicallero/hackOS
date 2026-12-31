@@ -1,6 +1,4 @@
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
-import MaskedView from "@react-native-masked-view/masked-view";
-import * as Device from "expo-device";
 import { Image } from "expo-image";
 import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -28,7 +26,6 @@ import Animated, {
   runOnJS,
   type SharedValue,
   scrollTo,
-  useAnimatedProps,
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
@@ -40,7 +37,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import { SuctionAvatar, useAvatarIsland } from "@/components/avatar-suction";
 import { TapSurface } from "@/components/pressable-feedback";
 import { ProfilePhotoViewer } from "@/components/profile-photo-viewer";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
@@ -49,13 +46,6 @@ import { apiImageSource } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { mascotAvatar } from "@/lib/mascot-avatar";
-import {
-  PROFILE_SUCTION_SOFT_BLUR,
-  PROFILE_SUCTION_SOFT_DIM,
-  type ProfileCameraCutoutFrame,
-  profileSuctionBlackPath,
-  resolveProfileCameraTarget,
-} from "@/lib/profile-avatar-collapse";
 import {
   PROFILE_DOCKED_STATUS_SIZE,
   PROFILE_NAME_LINE,
@@ -88,13 +78,9 @@ import {
   PROFILE_PHOTO_RELEASE_SPRING,
   profileScreenCornerRadius,
 } from "@/lib/profile-photo-expansion";
-import { isPadIdiom } from "@/lib/tabs";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import CameraCapabilities from "@/modules/camera-capabilities";
-import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useOcclusionRegion } from "@/theme/fold-region";
 import { motion, space, type, zIndex } from "@/theme/tokens";
 
 /** Already read elsewhere, so screen readers skip it. */
@@ -102,8 +88,6 @@ const DRAWN_COPY = {
   accessibilityElementsHidden: true,
   importantForAccessibility: "no-hide-descendants",
 } as const;
-
-const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const TOP_SCRIM = "linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 100%)";
 const FOOT =
@@ -125,63 +109,12 @@ const GLIDE_PROJECTION = 500;
 const RELEASE_VELOCITY_SCALE = Platform.OS === "android" ? -1 / PixelRatio.get() : 1;
 const BAR_BLUR_BELOW_ROW = 26 + space.xxl;
 const BAR_BLUR_FADE = 8;
-const SHADE_REACH = 1000;
-const SHADE_FALLOFF = 36;
-const SHADE = `linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) ${(
-  (SHADE_REACH / (SHADE_REACH + SHADE_FALLOFF)) * 100
-).toFixed(2)}%, rgba(0,0,0,0) 100%)`;
 const PINCH_MAX = 10;
 const PINCH_DIM = 0.5;
 const ON_PHOTO_STATUS = "rgba(255,255,255,0.85)";
 
+const NO_ISLAND: ProfileRect = { left: 0, top: 0, width: 0, height: 0 };
 const NO_ROOM: ProfileTitleRoom = { left: 0, right: 0 };
-/** Where the avatar drains without a camera above it: a notch-sized gap just past the top edge. */
-const TOP_EDGE_SLIT = { width: 150, height: 30 };
-
-function islandFrameForRegion(region: DivisionRegion | null): ProfileCameraCutoutFrame | null {
-  // H7: a top-connected occlusion is a notch, not a floating island.
-  if (!region || region.y <= 0 || region.width < 24 || region.height < 24) return null;
-  const inset = 4;
-  return {
-    left: region.x + inset,
-    top: region.y + inset,
-    width: region.width - 2 * inset,
-    height: region.height - 2 * inset,
-  };
-}
-
-/** #935 */
-function useCameraTarget(safeTop: number) {
-  const { width, height } = useWindowDimensions();
-  const region = useOcclusionRegion();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the window's size moves the cutout.
-  const cutouts = useMemo(() => {
-    if (Platform.OS !== "android") return null;
-    try {
-      return CameraCapabilities?.getDisplayCutoutRects?.() ?? null;
-    } catch {
-      return null;
-    }
-  }, [width, height]);
-  const island = useMemo(() => islandFrameForRegion(region), [region]);
-  const lateral = island !== null && Math.abs(island.left + island.width / 2 - width / 2) > 40;
-  const target = useMemo(
-    () =>
-      resolveProfileCameraTarget({
-        cameraCutoutFrame: island,
-        displayCutoutRects: cutouts,
-        height,
-        deviceName: Device.deviceName,
-        modelId: Device.modelId,
-        platform: Platform.OS,
-        safeAreaTop: safeTop,
-        screenWidth: width,
-      }),
-    [island, cutouts, height, safeTop, width],
-  );
-  return { target, lateral };
-}
-
 export type ProfilePageController = ReturnType<typeof useProfilePage>;
 
 /**
@@ -205,7 +138,6 @@ export function useProfilePage({
   const side = useSideInsets();
   const window = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const { target, lateral } = useCameraTarget(insets.top);
   const [viewport, setViewport] = useState({ width: window.width, height: window.height });
   // #935: the island and the bar are in the window's coordinates; the page draws in its own.
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
@@ -238,26 +170,13 @@ export function useProfilePage({
       }),
     [bandLeft, bandWidth, viewport.width, avatarSize, rowCentreY, titleHeights, drop, hasStatus],
   );
-  // H55: a foldable's camera stands in its side column, off the page's axis, or nowhere above the
-  // page at all, folded or open: the avatar drains straight up into the display's top edge instead.
-  const topEdge = lateral || (!target.hasCutout && Platform.OS === "ios" && !isPadIdiom());
-  const suction = (target.hasCutout || topEdge) && !reduceMotion;
-  const island: ProfileRect = useMemo(
-    () =>
-      topEdge
-        ? {
-            left: bandLeft + bandWidth / 2 - TOP_EDGE_SLIT.width / 2,
-            top: -TOP_EDGE_SLIT.height,
-            ...TOP_EDGE_SLIT,
-          }
-        : {
-            left: target.left - origin.x,
-            top: target.top - origin.y,
-            width: target.width,
-            height: target.height,
-          },
-    [target, origin, topEdge, bandLeft, bandWidth],
-  );
+  const frame = useAvatarIsland({
+    origin,
+    centreX: bandLeft + bandWidth / 2,
+    safeTop: insets.top,
+  });
+  const island = frame ?? NO_ISLAND;
+  const suction = frame !== null;
   const suctionDistance = profileSuctionDistance(layout.avatar, island);
   const maxOffset = Math.max(
     0,
@@ -683,7 +602,6 @@ function ProfileHeader({
 }) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const {
     layout,
     island,
@@ -699,22 +617,12 @@ function ProfileHeader({
     expandable,
   } = controller;
   const [failed, setFailed] = useState<string | null>(null);
-  // The soft copy is blurred by 12 pt of the avatar at rest: a radius in the source's pixels.
-  const [sourceWidth, setSourceWidth] = useState(0);
-  const softBlur =
-    PROFILE_SUCTION_SOFT_BLUR * Math.max(1, sourceWidth / Math.max(1, layout.avatar.width));
   const photo = image && failed !== image ? image : null;
-  // The sharp photo keeps a key of its own and the blurred copies stay out of the cache: a blurred
-  // copy stored under the photo's key was served as the photo, on disk across launches.
   const source = useMemo(() => {
     if (!photo) return null;
     const base = apiImageSource(photo);
     return { ...base, cacheKey: `${base.cacheKey ?? base.uri}:sharp` };
   }, [photo]);
-  const softSource = useMemo(
-    () => (source ? { ...source, cacheKey: `${source.cacheKey}:soft` } : null),
-    [source],
-  );
   const mascot = mascotAvatar(userId, name);
   const ground = mascotAvatarChoice(userId, name).background;
   const [overPhoto, setOverPhoto] = useState(false);
@@ -736,41 +644,13 @@ function ProfileHeader({
         )
       : null,
   );
-  const blackProps = useAnimatedProps(() => {
-    const p = suctionPose.value;
-    if (!p) return { d: "" };
-    const closing = pose.value.shown && offset.value > 0;
+  const neckCircle = useDerivedValue(() => {
+    if (!pose.value.shown || offset.value <= 0) return null;
     const r = pose.value.rect;
-    return {
-      d: profileSuctionBlackPath(
-        island,
-        closing ? r.left + r.width / 2 : p.centreX,
-        closing ? r.top + r.height / 2 : p.centreY,
-        Math.max(0.01, closing ? r.width / 2 : p.radius),
-        p.suction,
-      ),
-    };
+    return { centreX: r.left + r.width / 2, centreY: r.top + r.height / 2, radius: r.width / 2 };
   });
-  const blackStyle = useAnimatedStyle(() => ({
-    opacity: (suctionPose.value?.alpha ?? 0) * pose.value.suctionVisibility,
-  }));
-  // The neck is the blurred photo drawn on up to the island, black only where it meets it (H55).
-  const neckPhoto = useAnimatedStyle(() => {
-    const p = suctionPose.value;
-    if (!p) return { height: 0, width: 0 };
-    const width = Math.max(p.radius * 2, island.width);
-    return {
-      height: Math.max(0, p.centreY + p.radius - island.top),
-      transform: [{ translateX: p.centreX - width / 2 }, { translateY: island.top }],
-      width,
-    };
-  });
-  const neckDarkening = useAnimatedStyle(() => ({
-    opacity: Math.max(
-      PROFILE_SUCTION_SOFT_DIM,
-      (suctionPose.value?.darkening ?? 0) * pose.value.suctionVisibility,
-    ),
-  }));
+  const suctionVisibility = useDerivedValue(() => pose.value.suctionVisibility);
+  const photoTop = useDerivedValue(() => pose.value.rect.top);
 
   const frame = useAnimatedStyle(() => {
     const p = pose.value;
@@ -791,17 +671,6 @@ function ProfileHeader({
       width: p.rect.width,
     };
   });
-  // The open photo is never darkened or blurred: the suck-in reaches it only once it is nearly the circle.
-  const softCopy = useAnimatedStyle(() => ({
-    opacity: (suctionPose.value?.softCopy ?? 0) * pose.value.suctionVisibility,
-  }));
-  const darkening = useAnimatedStyle(() => ({
-    opacity: (suctionPose.value?.darkening ?? 0) * pose.value.suctionVisibility,
-  }));
-  const shade = useAnimatedStyle(() => ({
-    opacity: (suctionPose.value?.islandShade ?? 0) * pose.value.suctionVisibility,
-    transform: [{ translateY: island.top + island.height - SHADE_REACH - pose.value.rect.top }],
-  }));
   const scrim = useAnimatedStyle(() => ({ opacity: pose.value.overPhoto }));
   const foot = useAnimatedStyle(() => ({ opacity: pose.value.foot }));
   // Blurs take their strength as a value: a blur under a fading parent stops drawing on iOS.
@@ -883,88 +752,24 @@ function ProfileHeader({
           dim,
         ]}
       />
-      {suction ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            { height: window.height, left: 0, position: "absolute", top: 0, width: window.width },
-            blackStyle,
-          ]}
-        >
-          {Platform.OS === "android" ? (
-            // Android's mask view does not redraw an animated mask: the neck is the shape itself.
-            <Svg
-              width={window.width}
-              height={window.height}
-              viewBox={`0 0 ${window.width} ${window.height}`}
-            >
-              <AnimatedPath animatedProps={blackProps} fill={colors.cutout} />
-            </Svg>
-          ) : (
-            <MaskedView
-              style={StyleSheet.absoluteFill}
-              maskElement={
-                <Svg
-                  testID="profile-avatar-suction"
-                  width={window.width}
-                  height={window.height}
-                  viewBox={`0 0 ${window.width} ${window.height}`}
-                >
-                  <AnimatedPath animatedProps={blackProps} fill={colors.cutout} />
-                </Svg>
-              }
-            >
-              <Animated.View
-                style={[{ left: 0, overflow: "hidden", position: "absolute", top: 0 }, neckPhoto]}
-              >
-                <Image
-                  accessible={false}
-                  source={softSource ?? mascot}
-                  cachePolicy="none"
-                  blurRadius={softBlur}
-                  contentFit="cover"
-                  style={StyleSheet.absoluteFill}
-                />
-                <Animated.View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    { backgroundColor: colors.cutout },
-                    neckDarkening,
-                  ]}
-                />
-              </Animated.View>
-              <View
-                style={{
-                  experimental_backgroundImage: SHADE,
-                  height: SHADE_REACH + SHADE_FALLOFF,
-                  left: 0,
-                  position: "absolute",
-                  right: 0,
-                  top: island.top + island.height - SHADE_REACH,
-                }}
-              />
-            </MaskedView>
-          )}
-        </Animated.View>
-      ) : null}
-      <GestureDetector gesture={pinch}>
-        <Animated.View
-          testID="profile-photo"
-          accessible={open}
-          accessibilityRole={open ? "imagebutton" : undefined}
-          accessibilityLabel={open ? t("profilePhotoShrink") : undefined}
-          onAccessibilityEscape={() => setExpanded(false)}
-          style={[
-            {
-              backgroundColor: ground,
-              left: 0,
-              overflow: "hidden",
-              position: "absolute",
-              top: 0,
-            },
-            frame,
-          ]}
-        >
+      <SuctionAvatar
+        testID="profile-photo"
+        accessible={open}
+        accessibilityRole={open ? "imagebutton" : undefined}
+        accessibilityLabel={open ? t("profilePhotoShrink") : undefined}
+        onAccessibilityEscape={() => setExpanded(false)}
+        uri={photo}
+        userId={userId}
+        name={name}
+        size={layout.avatar.width}
+        island={suction ? island : null}
+        pose={suctionPose}
+        circle={neckCircle}
+        visibility={suctionVisibility}
+        top={photoTop}
+        gesture={pinch}
+        frame={[{ backgroundColor: ground, left: 0, position: "absolute", top: 0 }, frame]}
+        renderPhoto={(onPhotoWidth) => (
           <Animated.View style={[StyleSheet.absoluteFill, pinched]}>
             {source ? (
               // Decoded once at full size: the circle shrinking into the island or growing into
@@ -978,7 +783,7 @@ function ProfileHeader({
                 contentFit="cover"
                 transition={0}
                 onError={() => setFailed(image ?? null)}
-                onLoad={({ source: loaded }) => setSourceWidth(loaded.width)}
+                onLoad={({ source: loaded }) => onPhotoWidth(loaded.width)}
                 style={StyleSheet.absoluteFill}
               />
             ) : (
@@ -990,99 +795,59 @@ function ProfileHeader({
               />
             )}
           </Animated.View>
-          {suction ? (
-            <>
-              {/* Android leaves a blurred image drawn once its parent fades out: there the darkening alone carries the suck-in. */}
-              {Platform.OS === "android" ? null : (
-                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, softCopy]}>
-                  <Image
-                    accessible={false}
-                    source={softSource ?? mascot}
-                    cachePolicy="none"
-                    blurRadius={softBlur}
-                    contentFit="cover"
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <View
-                    style={[
-                      StyleSheet.absoluteFill,
-                      { backgroundColor: `rgba(0,0,0,${PROFILE_SUCTION_SOFT_DIM})` },
-                    ]}
-                  />
-                </Animated.View>
-              )}
-              <Animated.View
-                pointerEvents="none"
-                style={[StyleSheet.absoluteFill, { backgroundColor: colors.cutout }, darkening]}
-              />
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  {
-                    experimental_backgroundImage: SHADE,
-                    height: SHADE_REACH + SHADE_FALLOFF,
-                    left: 0,
-                    position: "absolute",
-                    right: 0,
-                    top: 0,
-                  },
-                  shade,
-                ]}
-              />
-            </>
-          ) : null}
+        )}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              bottom: 0,
+              height: FOOT.height,
+              left: 0,
+              position: "absolute",
+              right: 0,
+            },
+            foot,
+          ]}
+        >
+          <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: FOOT_SHADE }]} />
+        </Animated.View>
+        {footShown && Platform.OS !== "android" ? (
+          <TopEdgeBlur
+            edge="bottom"
+            dark
+            firm
+            height={PROFILE_PHOTO_FOOT_BLUR}
+            progress={footBlur}
+          />
+        ) : null}
+        {/* Under iOS's status bar; Android hides its own over the photo. */}
+        {Platform.OS === "android" ? null : (
           <Animated.View
             pointerEvents="none"
             style={[
               {
-                bottom: 0,
-                height: FOOT.height,
+                experimental_backgroundImage: TOP_SCRIM,
+                height: insets.top + 64,
                 left: 0,
                 position: "absolute",
                 right: 0,
+                top: 0,
               },
-              foot,
+              scrim,
             ]}
-          >
-            <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: FOOT_SHADE }]} />
-          </Animated.View>
-          {footShown && Platform.OS !== "android" ? (
-            <TopEdgeBlur
-              edge="bottom"
-              dark
-              firm
-              height={PROFILE_PHOTO_FOOT_BLUR}
-              progress={footBlur}
-            />
-          ) : null}
-          {/* Under iOS's status bar; Android hides its own over the photo. */}
-          {Platform.OS === "android" ? null : (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                {
-                  experimental_backgroundImage: TOP_SCRIM,
-                  height: insets.top + 64,
-                  left: 0,
-                  position: "absolute",
-                  right: 0,
-                  top: 0,
-                },
-                scrim,
-              ]}
-            />
-          )}
-          <TapSurface
-            testID="profile-photo-press"
-            accessible={false}
-            onPress={() => {
-              if (open) setExpanded(false);
-              else if (!avatarControl && expandable) setExpanded(true);
-            }}
-            style={StyleSheet.absoluteFill}
           />
-        </Animated.View>
-      </GestureDetector>
+        )}
+        <TapSurface
+          testID="profile-photo-press"
+          accessible={false}
+          onPress={() => {
+            if (open) setExpanded(false);
+            else if (!avatarControl && expandable) setExpanded(true);
+          }}
+          style={StyleSheet.absoluteFill}
+        />
+      </SuctionAvatar>
       {avatarControl ? (
         <Animated.View
           pointerEvents={open ? "none" : "box-none"}

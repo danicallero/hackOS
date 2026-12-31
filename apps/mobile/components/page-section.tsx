@@ -161,6 +161,7 @@ export function PageRow({
   inset = false,
   selectable = false,
   trailing,
+  trailingLabel,
   role = "button",
   href,
   onPress,
@@ -175,6 +176,8 @@ export function PageRow({
   selectable?: boolean;
   /** Keeps its own width beside the name; a control here stays reachable on its own. */
   trailing?: ReactNode;
+  /** What `trailing` says, for the name of a row read as one. */
+  trailingLabel?: string;
   role?: "button" | "link";
   href?: Href;
   onPress?: () => void;
@@ -189,7 +192,7 @@ export function PageRow({
     paddingHorizontal: inset ? space.lg : 0,
     paddingVertical: compact ? 0 : space.sm,
   } as const;
-  const label = [title, subtitle].filter(Boolean).join(", ");
+  const label = [title, subtitle, trailingLabel].filter(Boolean).join(", ");
   const text = (
     <PageRowText
       title={title}

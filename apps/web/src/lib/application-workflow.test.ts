@@ -1,11 +1,9 @@
+import { statusesForWorkspace } from "@hackos/shared/application-workflow";
 import { describe, expect, it } from "vitest";
 import {
   applicantTimeline,
   applicationStatusLabel,
-  availableApplicationWorkspaces,
-  defaultApplicationWorkspace,
   generatedFieldKey,
-  statusesForWorkspace,
 } from "@/lib/application-workflow";
 import type { ResponseRow } from "@/lib/applications";
 import { pickText, type Translate } from "@/lib/i18n";
@@ -32,39 +30,6 @@ const row = (id: number, status: string): ResponseRow => ({
   avg_score: null,
   review_count: 0,
   reviews: [],
-});
-
-describe("application capability workspaces", () => {
-  it("never gives publication workspaces to a reviewer without decision capability", () => {
-    expect(availableApplicationWorkspaces({ manage: false, review: true, decide: false })).toEqual([
-      "review",
-      "waitlist",
-    ]);
-  });
-
-  it("adds outbox and sent without removing review", () => {
-    expect(availableApplicationWorkspaces({ manage: true, review: true, decide: true })).toEqual([
-      "builder",
-      "review",
-      "waitlist",
-      "outbox",
-      "sent",
-    ]);
-  });
-
-  it("supports a decision-only account without inventing a role switch", () => {
-    expect(availableApplicationWorkspaces({ manage: false, review: false, decide: true })).toEqual([
-      "outbox",
-      "sent",
-    ]);
-    expect(defaultApplicationWorkspace({ manage: false, review: false, decide: true })).toBe(
-      "outbox",
-    );
-  });
-
-  it("does not expose a workspace when no application capability is granted", () => {
-    expect(defaultApplicationWorkspace({ manage: false, review: false, decide: false })).toBeNull();
-  });
 });
 
 describe("application lifecycle presentation", () => {

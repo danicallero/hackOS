@@ -1,10 +1,26 @@
-import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, type ScrollViewProps, Text, View, type ViewProps } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
+import {
+  type ScrollView,
+  type ScrollViewProps,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewProps,
+} from "react-native";
+import {
+  type SharedValue,
+  useAnimatedRef,
+  useScrollOffset,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
-import { PersonAvatar } from "@/components/person-avatar";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
+import { ACTION_HEIGHT } from "@/components/native-ui";
+import { PersonHeroAvatar } from "@/components/person-hero-avatar";
+import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonProfileHeader } from "@/components/skeleton";
 import { useColorScheme } from "@/components/useColorScheme";
@@ -23,6 +39,11 @@ const ANDROID_HEADER_CLEARANCE = 68;
 
 /** Keeps the hero from re-measuring between the loading and the loaded page. */
 const measured = { header: 0, viewport: 0 };
+
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === "function") ref(value);
+  else if (ref) ref.current = value;
+}
 
 export interface PersonIdentity {
   name: string;
@@ -45,6 +66,7 @@ export function PersonHeroPage({
   viewportRef,
   viewportProps,
   wholeName = false,
+  dock,
   ...scrollProps
 }: {
   userId: number;
@@ -60,6 +82,8 @@ export function PersonHeroPage({
   viewportRef?: Ref<View>;
   viewportProps?: Pick<ViewProps, "accessibilityElementsHidden" | "importantForAccessibility">;
   wholeName?: boolean;
+  /** Actions that stay in reach at the bottom while the page scrolls. */
+  dock?: ReactNode;
 } & Pick<
   ScrollViewProps,
   | "onScroll"
@@ -77,7 +101,31 @@ export function PersonHeroPage({
   const { content: column } = useParticipantLayout("detail");
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const [viewportWidth, setViewportWidth] = useState(measured.viewport);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const window = useWindowDimensions();
+  const [dockHeight, setDockHeight] = useState(ACTION_HEIGHT);
   const [headerWidth, setHeaderWidth] = useState(measured.header);
+  const [headerTop, setHeaderTop] = useState(0);
+  const [drained, setDrained] = useState(false);
+  const page = useRef<View>(null);
+  const setPage = useCallback(
+    (view: View | null) => {
+      page.current = view;
+      assignRef(viewportRef, view);
+    },
+    [viewportRef],
+  );
+  const animatedScroll = useAnimatedRef<ScrollView>();
+  const setScroll = useCallback(
+    (view: ScrollView | null) => {
+      assignRef(animatedScroll, view);
+      assignRef(scrollRef, view);
+    },
+    [animatedScroll, scrollRef],
+  );
+  // Under a native bar the page rests at an offset that only its first scroll event tells.
+  const restingScroll = useSharedValue(embedded || process.env.EXPO_OS !== "ios" ? 0 : Number.NaN);
+  const scroll = useScrollOffset(animatedScroll, restingScroll);
   // H44, H48: the photo's colors, or the assigned mascot's color without one.
   const noPhotoTint = mascotBackgroundRgb(userId);
   const headerColor = useImageHeroForeground(identity?.photoUrl, dark, noPhotoTint) ?? colors.label;
@@ -102,12 +150,13 @@ export function PersonHeroPage({
 
   return (
     <View
-      ref={viewportRef}
+      ref={setPage}
       testID="person-operations-backdrop"
       {...viewportProps}
       onLayout={(event) => {
         measured.viewport = event.nativeEvent.layout.width;
         setViewportWidth(measured.viewport);
+        setViewportHeight(event.nativeEvent.layout.height);
       }}
       style={{ backgroundColor: "transparent", flex: 1 }}
     >
@@ -122,115 +171,147 @@ export function PersonHeroPage({
           style={{ backgroundColor: colors.background, flex: 1 }}
         />
       </SideBleed>
-      <ScrollView
-        testID="person-operations-scroll"
-        alwaysBounceVertical
-        ref={scrollRef}
-        {...scrollProps}
-        contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
-        contentContainerStyle={{
-          alignSelf: embedded ? "stretch" : column.alignSelf,
-          gap: space.xxl,
-          maxWidth: embedded ? undefined : column.maxWidth,
-          paddingBottom: Math.max(40, tabBarBottomInset + 16),
-          paddingLeft: CONTENT_PADDING + contentSideInsets.left,
-          paddingRight: CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
-          width: column.width,
-          paddingTop,
-        }}
-        style={{
-          backgroundColor: "transparent",
-          flex: 1,
-          marginRight: embedded ? -contentRightBleed : undefined,
-        }}
-      >
-        {embedded ? (
-          <View
-            pointerEvents="none"
-            style={{
-              height: 0,
-              left: -CONTENT_PADDING,
-              position: "absolute",
-              right: -(CONTENT_PADDING + contentRightBleed),
-              top: 0,
-            }}
-          >
-            {hero}
-          </View>
-        ) : null}
-        {notices}
-        <View
-          onLayout={(event) => {
-            measured.header = event.nativeEvent.layout.width;
-            setHeaderWidth(measured.header);
+      {/* The bar's blur would cover the photo on its way into the camera. */}
+      <ScrollEdge enabled={!embedded && hasNativeScrollEdge()} active={drained}>
+        <KeyboardScrollView
+          testID="person-operations-scroll"
+          alwaysBounceVertical
+          ref={setScroll}
+          {...scrollProps}
+          contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
+          contentContainerStyle={{
+            alignSelf: embedded ? "stretch" : column.alignSelf,
+            gap: space.xxl,
+            maxWidth: embedded ? undefined : column.maxWidth,
+            paddingBottom: dock
+              ? dockClearance(dockHeight) + space.lg
+              : Math.max(40, tabBarBottomInset + 16),
+            paddingLeft: CONTENT_PADDING + contentSideInsets.left,
+            paddingRight:
+              CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
+            width: column.width,
+            paddingTop,
           }}
-          style={{ gap: 2, zIndex: zIndex.raised }}
+          style={{
+            backgroundColor: "transparent",
+            flex: 1,
+            marginRight: embedded ? -contentRightBleed : undefined,
+          }}
         >
-          {embedded ? null : (
+          {embedded ? (
             <View
               pointerEvents="none"
               style={{
                 height: 0,
-                ...profileHeroMargins(viewportWidth, headerWidth, CONTENT_PADDING, false, side),
+                left: -CONTENT_PADDING,
+                position: "absolute",
+                right: -(CONTENT_PADDING + contentRightBleed),
+                top: 0,
               }}
             >
               {hero}
             </View>
-          )}
-          {identity ? (
-            <View style={{ alignItems: "center", gap: space.md }}>
-              <PersonAvatar
-                testID="person-avatar"
-                userId={userId}
-                name={identity.name}
-                uri={identity.photoUrl ?? null}
-                size={avatarSize}
-              />
-              <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-                <Text
-                  selectable={wholeName || SELECTABLE_WHEN_CUT}
-                  accessibilityRole="header"
-                  numberOfLines={wholeName ? undefined : 2}
-                  dynamicTypeRamp="title1"
-                  style={{
-                    ...type.title,
-                    color: headerColor,
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {identity.name}
-                </Text>
-                {identity.email ? (
-                  <Text
-                    selectable={SELECTABLE_WHEN_CUT}
-                    numberOfLines={1}
-                    style={{ ...type.callout, color: headerColor, textAlign: "center" }}
-                  >
-                    {identity.email}
-                  </Text>
-                ) : null}
-                {identity.role ? (
-                  <Text
-                    selectable
-                    style={{ ...type.subhead, color: headerColor, textAlign: "center" }}
-                  >
-                    {identity.role}
-                  </Text>
-                ) : null}
+          ) : null}
+          {notices}
+          <View
+            onLayout={(event) => {
+              measured.header = event.nativeEvent.layout.width;
+              setHeaderTop(event.nativeEvent.layout.y);
+              setHeaderWidth(measured.header);
+            }}
+            style={{ gap: 2, zIndex: zIndex.raised }}
+          >
+            {embedded ? null : (
+              <View
+                pointerEvents="none"
+                style={{
+                  height: 0,
+                  ...profileHeroMargins(viewportWidth, headerWidth, CONTENT_PADDING, false, side),
+                }}
+              >
+                {hero}
               </View>
-            </View>
-          ) : (
-            <SkeletonProfileHeader size={avatarSize} />
-          )}
-          {headerAccessory}
-        </View>
-        <InkContext.Provider
-          value={{ ...PAGE_INK, card: colors.glassCard, secondaryLabel: colors.label }}
+            )}
+            {identity ? (
+              <View style={{ alignItems: "center", gap: space.md }}>
+                <PersonHeroAvatar
+                  userId={userId}
+                  name={identity.name}
+                  uri={identity.photoUrl ?? null}
+                  size={avatarSize}
+                  page={page}
+                  scroll={scroll}
+                  startsAtTop={embedded}
+                  inSheet={
+                    process.env.EXPO_OS === "ios" &&
+                    !embedded &&
+                    viewportHeight !== null &&
+                    viewportHeight < window.height - 1
+                  }
+                  placement={`${headerTop},${headerWidth},${viewportWidth}`}
+                  onDrained={setDrained}
+                />
+                <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
+                  <Text
+                    selectable={wholeName || SELECTABLE_WHEN_CUT}
+                    accessibilityRole="header"
+                    numberOfLines={wholeName ? undefined : 2}
+                    dynamicTypeRamp="title1"
+                    style={{
+                      ...type.title,
+                      color: headerColor,
+                      fontWeight: "700",
+                      textAlign: "center",
+                    }}
+                  >
+                    {identity.name}
+                  </Text>
+                  {identity.email ? (
+                    <Text
+                      selectable={SELECTABLE_WHEN_CUT}
+                      numberOfLines={1}
+                      style={{ ...type.callout, color: headerColor, textAlign: "center" }}
+                    >
+                      {identity.email}
+                    </Text>
+                  ) : null}
+                  {identity.role ? (
+                    <Text
+                      selectable
+                      style={{ ...type.subhead, color: headerColor, textAlign: "center" }}
+                    >
+                      {identity.role}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : (
+              <SkeletonProfileHeader size={avatarSize} />
+            )}
+            {headerAccessory}
+          </View>
+          <InkContext.Provider
+            value={{ ...PAGE_INK, card: colors.glassCard, secondaryLabel: colors.label }}
+          >
+            {children}
+          </InkContext.Provider>
+        </KeyboardScrollView>
+      </ScrollEdge>
+      {dock ? (
+        <FloatingDock
+          height={dockHeight}
+          onHeight={setDockHeight}
+          style={{
+            left: 0,
+            paddingBottom: Math.max(space.lg, tabBarBottomInset),
+            paddingLeft: CONTENT_PADDING + contentSideInsets.left,
+            paddingRight: CONTENT_PADDING + contentSideInsets.right,
+            right: 0,
+          }}
         >
-          {children}
-        </InkContext.Provider>
-      </ScrollView>
+          {dock}
+        </FloatingDock>
+      ) : null}
     </View>
   );
 }

@@ -46,6 +46,19 @@ export function canManageStands(capabilities: string[]): boolean {
   return has(capabilities, CAPABILITIES.SPONSORS_MANAGE);
 }
 
+export function canReviewApplications(capabilities: string[]): boolean {
+  return has(capabilities, CAPABILITIES.APPLICATIONS_REVIEW);
+}
+
+export function canDecideApplications(capabilities: string[]): boolean {
+  return has(capabilities, CAPABILITIES.APPLICATIONS_DECIDE);
+}
+
+/** H57: the same gate as reading a response in the API. */
+export function canSeeApplications(capabilities: string[]): boolean {
+  return canReviewApplications(capabilities) || canDecideApplications(capabilities);
+}
+
 /** H61-H67: any help desk capability opens the Help desk tab; routes and actions are gated per screen. */
 export function canUseHelpDesk(capabilities: string[]): boolean {
   return [

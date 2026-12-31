@@ -193,7 +193,8 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
       }),
       schema: {
         summary: "Decline a spot on the applicant's behalf",
-        description: "Staff override that declines any accepted response (H15).",
+        description:
+          "Staff override that declines any accepted or confirmed response (H15), for a participant who says they cannot come. It sends no notice.",
         params: responseIdParamSchema,
       },
     },

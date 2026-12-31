@@ -2,6 +2,7 @@
 
 // H11
 
+import { LOCALES } from "@hackos/shared/application-form";
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { useId, useRef } from "react";
 import { BuilderRow, BuilderRowMenu, toggleInPlace } from "@/components/common/builder-row";
@@ -30,7 +31,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { VALIDATABLE_KINDS } from "@/lib/application-field-serialize";
-import { LOCALES } from "@/lib/application-form";
 import { generatedFieldKey } from "@/lib/application-workflow";
 import {
   FIELD_KINDS,

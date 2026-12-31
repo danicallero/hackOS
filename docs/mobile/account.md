@@ -21,9 +21,9 @@ bar opens the [wallet](./wallet.md) (H28).
 
 - The names of the food intolerances are kept on the phone, so a phone that starts without connection does not show
   numbers.
-- My applications opens the web (H12-H15); there is no native screen.
+- [My applications](./applications.md) shows their state and answers (H12-H15).
 - Meals and activities appears only when `GET /api/me/rsvps` offers something. Event access alone does not show it.
-- The staff rows are Statistics and [Company tags](./diary.md#company-tags-935).
+- The staff rows are [Applications](./applications.md), Statistics and [Company tags](./diary.md#company-tags-935).
 - Signing out without connection warns staff who scan that signing in again needs the server.
 
 ## Language and iOS (H7, #1918)

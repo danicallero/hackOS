@@ -457,7 +457,12 @@ it("dismisses Android replacement without changing the badge", async () => {
 
 it("treats the server's null badge as authoritative over the cached badge", async () => {
   mockPerson.badgeId = "OLD-BADGE";
-  jest.mocked(apiFetch).mockResolvedValue({ currentBadge: null });
+  jest
+    .mocked(apiFetch)
+    .mockImplementation((async (path: string) =>
+      path.endsWith("/applications")
+        ? { responses: [] }
+        : { currentBadge: null }) as typeof apiFetch);
   await renderMobile(<PersonOperationsScreen />);
   await screen.findByRole("button", { name: "personLinkBadgeNfc" });
   expect(screen.queryByRole("button", { name: "personReplaceBadge" })).toBeNull();

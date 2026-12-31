@@ -17,6 +17,7 @@ import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { ActionButton } from "@/components/native-ui";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
 import { PageSection, ProminentSectionsProvider, SectionTitle } from "@/components/page-section";
+import { PersonApplications } from "@/components/person-applications";
 import { ProfileCard } from "@/components/profile-card";
 import { BareAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
@@ -454,6 +455,8 @@ function PersonProfile({
                   title={t((person?.activities?.length ?? 0) === 1 ? "personTalk" : "personTalks")}
                   items={person?.activities ?? []}
                 />
+
+                {person && !preview ? <PersonApplications userId={person.userId} /> : null}
 
                 {helper ? (
                   // #935

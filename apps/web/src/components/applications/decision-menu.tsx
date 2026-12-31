@@ -1,5 +1,6 @@
 "use client";
 
+import { applicationDecisions } from "@hackos/shared/application-workflow";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useRef, useState } from "react";
 import {
@@ -63,16 +64,8 @@ export function DecisionMenu({
   const [open, setOpen] = useState(false);
   // Opened after the menu closes, so its focus return cannot steal focus from the confirmation.
   const confirmationRequest = useRef<(() => void) | null>(null);
-  const reviewActions =
-    status === "review" || status === "waitlist" || status === "waitlist_internal";
-  const canWaitlist =
-    status === "review" || status === "accepted_internal" || status === "rejected_internal";
-  const outboxActions =
-    status === "accepted_internal" ||
-    status === "rejected_internal" ||
-    status === "waitlist_internal";
-  const sentActions = ["accepted", "rejected", "confirmed", "declined", "expired"].includes(status);
-  const hasAvailableActions = reviewActions || outboxActions || sentActions;
+  const decisions = applicationDecisions(status, { override: canOverride });
+  const can = (decision: (typeof decisions)[number]) => decisions.includes(decision);
 
   function choose(choice: DecisionChoice, wave?: number) {
     const placed = wave === undefined ? {} : { wave };
@@ -121,20 +114,44 @@ export function DecisionMenu({
 
   const items = (
     <>
-      {!hasAvailableActions && (
+      {decisions.length === 0 && (
         <DropdownMenuItem disabled>{t("noDecisionActions")}</DropdownMenuItem>
       )}
       <DecisionChoiceItems
         choices={[
-          ...(reviewActions ? (["accepted", "rejected", "rejected_resubmit"] as const) : []),
-          ...(canWaitlist ? (["waitlist"] as const) : []),
+          ...(can("accept") ? (["accepted", "rejected", "rejected_resubmit"] as const) : []),
+          ...(can("waitlist") ? (["waitlist"] as const) : []),
         ]}
         waves={waves}
         disabled={busy}
         onChoose={choose}
         onClose={() => setOpen(false)}
       />
-      {reviewActions && status === "waitlist" && (
+      {can("send") && (
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() =>
+            void run(
+              t("decisionSent"),
+              () => api.post(`/api/responses/${responseId}/send-decision`),
+              {
+                refresh: false,
+                nextStatus:
+                  status === "accepted_internal"
+                    ? "accepted"
+                    : status === "waitlist_internal"
+                      ? "waitlist"
+                      : returnOnSend
+                        ? "draft"
+                        : "rejected",
+              },
+            )
+          }
+        >
+          {t("sendDecision")}
+        </DropdownMenuItem>
+      )}
+      {can("review") && (
         <DropdownMenuItem
           disabled={busy}
           onSelect={() =>
@@ -151,70 +168,29 @@ export function DecisionMenu({
           {t("backToReview")}
         </DropdownMenuItem>
       )}
-      {outboxActions && (
-        <>
-          <DropdownMenuItem
-            disabled={busy}
-            onSelect={() =>
-              void run(
-                t("decisionSent"),
-                () => api.post(`/api/responses/${responseId}/send-decision`),
-                {
-                  refresh: false,
-                  nextStatus:
-                    status === "accepted_internal"
-                      ? "accepted"
-                      : status === "waitlist_internal"
-                        ? "waitlist"
-                        : returnOnSend
-                          ? "draft"
-                          : "rejected",
-                },
-              )
-            }
-          >
-            {t("sendDecision")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={busy}
-            onSelect={() =>
-              void run(
-                t("movedBackToReview"),
-                () =>
-                  api.post(`/api/responses/${responseId}/revert-decision`, {
-                    decision: "review",
-                  }),
-                { refresh: false, nextStatus: "review" },
-              )
-            }
-          >
-            {t("backToReview")}
-          </DropdownMenuItem>
-          {status === "rejected_internal" && (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() =>
-                void run(
-                  t("rejectionUpdated"),
-                  () =>
-                    api.post(`/api/responses/${responseId}/revert-decision`, {
-                      decision: "rejected",
-                      return_to_draft: !returnOnSend,
-                    }),
-                  {
-                    refresh: false,
-                    nextStatus: "rejected_internal",
-                    nextReturnOnSend: !returnOnSend,
-                  },
-                )
-              }
-            >
-              {t(returnOnSend ? "disallowResubmit" : "allowResubmit")}
-            </DropdownMenuItem>
-          )}
-        </>
+      {can("toggleResubmit") && (
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() =>
+            void run(
+              t("rejectionUpdated"),
+              () =>
+                api.post(`/api/responses/${responseId}/revert-decision`, {
+                  decision: "rejected",
+                  return_to_draft: !returnOnSend,
+                }),
+              {
+                refresh: false,
+                nextStatus: "rejected_internal",
+                nextReturnOnSend: !returnOnSend,
+              },
+            )
+          }
+        >
+          {t(returnOnSend ? "disallowResubmit" : "allowResubmit")}
+        </DropdownMenuItem>
       )}
-      {status !== "draft" && (
+      {can("returnToDraft") && (
         <>
           <DropdownMenuSeparator />
           <ReturnToDraftItems
@@ -224,87 +200,65 @@ export function DecisionMenu({
           />
         </>
       )}
-      {sentActions && (
-        <>
-          {(status === "accepted" || status === "rejected" || status === "expired") && (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() =>
-                void run(
-                  t("decisionResent"),
-                  () => api.post(`/api/responses/${responseId}/resend-decision`),
-                  { refresh: false, nextStatus: status === "expired" ? "accepted" : status },
-                )
-              }
-            >
-              {t("resendDecision")}
-            </DropdownMenuItem>
-          )}
-          {(status === "accepted" || status === "rejected") && (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() =>
-                void run(
-                  t("movedBackToReview"),
-                  () =>
-                    api.post(`/api/responses/${responseId}/revert-decision`, {
-                      decision: "review",
-                    }),
-                  { refresh: false, nextStatus: "review" },
-                )
-              }
-            >
-              {t("backToReview")}
-            </DropdownMenuItem>
-          )}
-          {(status === "rejected" || status === "declined" || status === "expired") && (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() => {
-                confirmationRequest.current = onRequestReaccept;
-              }}
-            >
-              {t("reaccept")}
-            </DropdownMenuItem>
-          )}
-          {canOverride && status === "accepted" && (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() =>
-                void run(
-                  t("spotConfirmed"),
-                  () => api.post(`/api/responses/${responseId}/confirm`),
-                  { refresh: false, nextStatus: "confirmed" },
-                )
-              }
-            >
-              {t("confirmOverride")}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
-          {(status === "accepted" || status === "confirmed") && (
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={busy}
-              onSelect={() => {
-                confirmationRequest.current = onRequestRevoke;
-              }}
-            >
-              {t("revokeSpot")}
-            </DropdownMenuItem>
-          )}
-          {canOverride && status === "accepted" && (
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={busy}
-              onSelect={() => {
-                confirmationRequest.current = onRequestDecline;
-              }}
-            >
-              {t("declineOverride")}
-            </DropdownMenuItem>
-          )}
-        </>
+      {can("resend") && (
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() =>
+            void run(
+              t("decisionResent"),
+              () => api.post(`/api/responses/${responseId}/resend-decision`),
+              { refresh: false, nextStatus: status === "expired" ? "accepted" : status },
+            )
+          }
+        >
+          {t("resendDecision")}
+        </DropdownMenuItem>
+      )}
+      {can("reaccept") && (
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() => {
+            confirmationRequest.current = onRequestReaccept;
+          }}
+        >
+          {t("reaccept")}
+        </DropdownMenuItem>
+      )}
+      {can("confirmOverride") && (
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() =>
+            void run(t("spotConfirmed"), () => api.post(`/api/responses/${responseId}/confirm`), {
+              refresh: false,
+              nextStatus: "confirmed",
+            })
+          }
+        >
+          {t("confirmOverride")}
+        </DropdownMenuItem>
+      )}
+      {can("revoke") && <DropdownMenuSeparator />}
+      {can("revoke") && (
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={busy}
+          onSelect={() => {
+            confirmationRequest.current = onRequestRevoke;
+          }}
+        >
+          {t("revokeSpot")}
+        </DropdownMenuItem>
+      )}
+      {can("declineOverride") && (
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={busy}
+          onSelect={() => {
+            confirmationRequest.current = onRequestDecline;
+          }}
+        >
+          {t("declineOverride")}
+        </DropdownMenuItem>
       )}
     </>
   );

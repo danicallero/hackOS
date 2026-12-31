@@ -2,6 +2,10 @@
 
 // H12, H14: every user; no capability gate.
 
+import {
+  applicationStatusNeedsAction,
+  applicationStatusTone,
+} from "@hackos/shared/application-workflow";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
@@ -19,7 +23,6 @@ import { LinkButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { applicationStatusNeedsAction, applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type MyResponseSummary, type PublicForm, statusLabel } from "@/lib/my-applications";

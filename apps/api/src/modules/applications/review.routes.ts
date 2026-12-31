@@ -13,6 +13,7 @@ import {
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { pageClause } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
+import { readablePhotoUrls } from "../directory/photo-links.js";
 import { previousRejectionsSql } from "./application-reads.js";
 import {
   activateDecisionWave,
@@ -97,7 +98,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List a form's responses",
         description:
-          "Staff read of every response to a form (H13), with optional filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Waitlisted responses include their recorded entry origin when available. Filters: `ids` (comma list of response ids, up to 200), `status` (one) or `statuses` (comma list), `search` (case- and accent-insensitive name/email; `include_review_notes=true` also matches the review notes the caller may read), `wave` (decision wave), `dietary` (`yes`/`no`), `my_review` (`reviewed`/`pending`, the caller's own scored review), `answers` (JSON object of field key to accepted values; `food_intolerances` and `shirt_size` are valid keys) and `score_op` (`gt`/`lt`/`eq`) with `score`. `sort` (`id`, `submitted_at`, `avg_score`, `name`, `review_count`, `status`, `decision_sent_at`, `confirmation_expires_at`) with `dir`; missing values sort first ascending, ties break by id. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page and also carries `total`, the count of responses matching the same filters.",
+          "Staff read of every response to a form (H13), with optional filters, each response's aggregate review score, and the caller's own review. `photo_url` is null for a photo the caller may not open (#934). Managers may reveal all reviews. Waitlisted responses include their recorded entry origin when available. Filters: `ids` (comma list of response ids, up to 200), `status` (one) or `statuses` (comma list), `search` (case- and accent-insensitive name/email; `include_review_notes=true` also matches the review notes the caller may read), `wave` (decision wave), `dietary` (`yes`/`no`), `my_review` (`reviewed`/`pending`, the caller's own scored review), `answers` (JSON object of field key to accepted values; `food_intolerances` and `shirt_size` are valid keys) and `score_op` (`gt`/`lt`/`eq`) with `score`. `sort` (`id`, `submitted_at`, `avg_score`, `name`, `review_count`, `status`, `decision_sent_at`, `confirmation_expires_at`) with `dir`; missing values sort first ascending, ties break by id. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page and also carries `total`, the count of responses matching the same filters.",
         params: idParamSchema,
         querystring: listResponsesQuerySchema,
       },
@@ -163,8 +164,16 @@ export function registerReviewRoutes(app: FastifyInstance): void {
          ${pageSql}`,
         params,
       );
+      const photos = await readablePhotoUrls(
+        getRequestAuthorizationContext(req),
+        rows.map((row) => row.user_id),
+      );
+      const responses = rows.map((row) => ({
+        ...row,
+        photo_url: photos.get(row.user_id) ?? null,
+      }));
       if (req.query.limit === undefined) {
-        return { responses: rows, active_decision_wave: form.active_decision_wave };
+        return { responses, active_decision_wave: form.active_decision_wave };
       }
       const { rows: counted } = await pool.query(
         `SELECT count(*)::int AS total
@@ -174,7 +183,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         filterParams,
       );
       return {
-        responses: rows,
+        responses,
         active_decision_wave: form.active_decision_wave,
         total: counted[0].total as number,
       };
@@ -668,16 +677,29 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Get response detail",
         description:
-          "Full staff-facing detail for one response, including the current form template used by answer editing and its available next actions given its current status.",
+          "Full staff-facing detail for one response, including the current form template used by answer editing and its available next actions given its current status. `photo_url`, of the applicant and of each reviewer, is null for a photo the caller may not open (#934).",
         params: responseIdParamSchema,
       },
     },
     async (req) => {
-      const canViewAllReviews = await userHasCapability(
-        getRequestAuthorizationContext(req),
-        CAPABILITIES.APPLICATIONS_MANAGE,
+      const context = getRequestAuthorizationContext(req);
+      const detail = await getResponseDetail(
+        req.params.responseId,
+        req.userId as number,
+        await userHasCapability(context, CAPABILITIES.APPLICATIONS_MANAGE),
       );
-      return getResponseDetail(req.params.responseId, req.userId as number, canViewAllReviews);
+      const photos = await readablePhotoUrls(context, [
+        detail.response.user_id,
+        ...detail.reviews.map((review) => review.author_id),
+      ]);
+      return {
+        ...detail,
+        user: { ...detail.user, photo_url: photos.get(detail.response.user_id) ?? null },
+        reviews: detail.reviews.map((review) => ({
+          ...review,
+          photo_url: photos.get(review.author_id) ?? null,
+        })),
+      };
     },
   );
 

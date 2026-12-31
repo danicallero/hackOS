@@ -52,8 +52,15 @@ What to know before changing it:
 - **Large text.** The measured height of the name and status feeds the layout, so they push the content down. In the bar
   and on the open photo both stop at the shared limit (`barScale`).
 - **Long names** become one cut line in the bar, clear of the buttons on both sides.
-- **Without a cutout above the page** (a Duo with its side column, iPhones without one) the avatar leaves by the top edge.
-  With Reduce Motion and on iPad it scrolls away with the page. `resolveProfileCameraTarget` decides.
+- **Without a cutout above the page** (an iPad, a Duo with its side column, a pane beside the camera, any phone without one)
+  the avatar leaves by the display's top edge. It scrolls away with the page with Reduce Motion, in a sheet and in a window
+  on a Mac, where there is no black frame. `useAvatarIsland` (`components/avatar-suction.tsx`) decides.
+- **One component draws it on every page:** `SuctionAvatar`, in that same file. A page only says where its photo is as it
+  scrolls; do not mount the effect in another way. The route of a profile sets `scrollEdgeEffects` to `hidden`
+  (`profileOptions`), because the system's own edge blurs that black into a shadow around the camera.
+- **The pages of staff** (`PersonHeroPage`: a scanned person, an application) have the same way out in
+  `components/person-hero-avatar.tsx`. Their photo scrolls with the page and starts into the camera near it, so any notice
+  above the photo is fine. The bar's scroll-edge blur waits until the photo is gone, because it would cover it.
 - **Beside a side column** the open photo runs under it and the titles stay in the readable part (`profileBand`). Whatever
   the page draws in the bar starts at `useBarTop`, below the display's corner.
 - **Android's** scroll view does not go above the top, so the pull is the page's own gesture with the same limits. Its mask

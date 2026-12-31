@@ -2,6 +2,10 @@
 
 // H11-H15
 
+import {
+  applicationStatusNeedsAction,
+  applicationStatusTone,
+} from "@hackos/shared/application-workflow";
 import { useState } from "react";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { EmptyState } from "@/components/common/empty-state";
@@ -13,11 +17,7 @@ import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import {
-  applicationStatusLabel,
-  applicationStatusNeedsAction,
-  applicationStatusTone,
-} from "@/lib/application-workflow";
+import { applicationStatusLabel } from "@/lib/application-workflow";
 import {
   type ApplicationForm,
   type FormSection,

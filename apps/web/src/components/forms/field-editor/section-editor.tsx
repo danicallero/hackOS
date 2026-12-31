@@ -1,11 +1,11 @@
 "use client";
 
+import { LOCALES } from "@hackos/shared/application-form";
 import { useId } from "react";
 import { BuilderRowMenu } from "@/components/common/builder-row";
 import { Disclosure } from "@/components/common/disclosure-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LOCALES } from "@/lib/application-form";
 import { generatedFieldKey } from "@/lib/application-workflow";
 import type { FormSection } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";

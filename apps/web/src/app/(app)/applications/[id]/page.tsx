@@ -4,6 +4,7 @@
 // send/resend/revoke is gated in ResponsesTab and ReviewModal. i18n labels carry
 // {en,es,gl} (docs/product/rules.md §2).
 
+import { visibleApplicationWorkspaces } from "@hackos/shared/application-workflow";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
@@ -70,12 +71,8 @@ export default function ApplicationDetailPage() {
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   // H57
   const canSeeDecisions = canReview || canDecide;
-  // H57
   const applicationTabs = [
-    canReview ? "review" : null,
-    canReview ? "waitlist" : null,
-    canSeeDecisions ? "outbox" : null,
-    canSeeDecisions ? "sent" : null,
+    ...visibleApplicationWorkspaces({ review: canReview, decide: canDecide }),
     canReview ? "duplicates" : null,
     canManage ? "questions" : null,
     canManage || canDecide ? "settings" : null,

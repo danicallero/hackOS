@@ -1,6 +1,6 @@
+import type { ApplicationWorkspace } from "@hackos/shared/application-workflow";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApplicationWorkspace } from "@/lib/application-workflow";
 import { apiFailure, type SentRequest } from "@/test/network";
 import { responseRow } from "@/test/response-row";
 import { pageText, setupScreen, text } from "@/test/screen";

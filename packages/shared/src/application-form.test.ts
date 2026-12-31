@@ -1,6 +1,6 @@
 import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import { describe, expect, it } from "vitest";
-import { storedSections, withLogisticsSection } from "./application-form";
+import { storedSections, withLogisticsSection } from "./application-form.js";
 
 const section = (key: string) => ({ key, title: { en: key, es: key, gl: key } });
 const keys = (sections: { key: string }[]) => sections.map(({ key }) => key);

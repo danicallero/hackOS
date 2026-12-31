@@ -245,7 +245,7 @@ it("every face in a list is one size (H55)", () => {
     // The account in the tab bar and behind Others.
     "components/opaque-router-tabs.tsx": 2,
     "components/onboarding-share-step.tsx": 1,
-    "components/person-hero-page.tsx": 1,
+    "components/person-hero-avatar.tsx": 1,
     "components/profile-photo-menu.tsx": 1,
     // `ProfileRow`, smaller in its compact form.
     "components/profile-rows.tsx": 1,
@@ -467,6 +467,9 @@ it("a text or icon button is ActionButton or IconButton (H55)", () => {
     "components/scanner-nfc-surface.tsx": 1,
     "components/schedule-swipe-row.tsx": 1,
     "components/segmented-control.tsx": 1,
+    // One choice of a row of them: a score, a view of a list.
+    "components/application-score.tsx": 1,
+    "components/view-tabs.tsx": 1,
     "components/swipe-action-row.tsx": 1,
     // Parts of a field, and the trigger of a date.
     "components/date-time-field.tsx": 1,

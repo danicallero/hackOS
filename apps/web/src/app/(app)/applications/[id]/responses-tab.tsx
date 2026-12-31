@@ -7,6 +7,10 @@ import type { SortKey } from "@/lib/data-table";
 
 // H13, H14
 
+import {
+  type ApplicationWorkspace,
+  statusesForWorkspace,
+} from "@hackos/shared/application-workflow";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -61,11 +65,7 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api, apiDownload, isNotFoundError, parseExportFailures } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
-import {
-  type ApplicationWorkspace,
-  applicationStatusLabel,
-  statusesForWorkspace,
-} from "@/lib/application-workflow";
+import { applicationStatusLabel } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";

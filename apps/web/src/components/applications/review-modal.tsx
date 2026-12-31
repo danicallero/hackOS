@@ -2,6 +2,12 @@
 
 // Shared with users/[id], and a route's page.tsx must not be imported by another route.
 
+import { logisticsPreviewFields, withLogisticsSection } from "@hackos/shared/application-form";
+import {
+  type ApplicationWorkspace,
+  applicationStatusNeedsAction,
+  applicationStatusTone,
+} from "@hackos/shared/application-workflow";
 import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
@@ -58,19 +64,13 @@ import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { groupApplicationFields } from "@/lib/application-field-groups";
-import { logisticsPreviewFields, withLogisticsSection } from "@/lib/application-form";
 import {
   fieldErrorsFromApi,
   isLeftBlank,
   validateFieldOnBlur,
   validationErrorSummary,
 } from "@/lib/application-validation";
-import {
-  type ApplicationWorkspace,
-  applicationStatusLabel,
-  applicationStatusNeedsAction,
-  applicationStatusTone,
-} from "@/lib/application-workflow";
+import { applicationStatusLabel } from "@/lib/application-workflow";
 import {
   type FormSection,
   fmtScore,

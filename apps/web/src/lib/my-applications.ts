@@ -1,5 +1,6 @@
 // H12-H15: applicant view only; it calls the applicant endpoints, never the admin ones.
 
+import { applicantStatusLabelKey } from "@hackos/shared/application-workflow";
 import { ApiError } from "@/lib/api";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import type { Translate } from "@/lib/i18n";
@@ -157,15 +158,5 @@ export function missingRequiredFields(
 }
 
 export function statusLabel(status: string, t: Translate): string {
-  const map: Record<string, string> = {
-    draft: t("dataStatusDraft"),
-    review: t("dataStatusReview"),
-    waitlist: t("waitlist"),
-    accepted: t("statusAccepted"),
-    confirmed: t("confirmed"),
-    rejected: t("statusNotSelected"),
-    declined: t("declined"),
-    expired: t("dataStatusExpired"),
-  };
-  return map[status] ?? t("unknownStatus");
+  return t(applicantStatusLabelKey(status));
 }
