@@ -1,3 +1,4 @@
+import { applicationStatusLabelKey } from "@hackos/shared/application-workflow";
 import { useRouter } from "expo-router";
 import { ApplicationStatus } from "@/components/application-status";
 import { Section, Separator } from "@/components/native-ui";
@@ -40,6 +41,7 @@ function ApplicationsOfPerson({ userId, card = false }: { userId: number; card?:
         t("submittedOnPrefix", { date: applicationDate(application.submitted_at, language) })
       }
       trailing={<ApplicationStatus status={application.status} viewer="staff" />}
+      trailingLabel={t(applicationStatusLabelKey(application.status))}
       onPress={() =>
         router.push({
           pathname: "/others/applications/[id]",

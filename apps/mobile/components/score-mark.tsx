@@ -7,17 +7,13 @@ export function ScoreMark({
   score,
   own = false,
   size = space.xxl,
-  label,
 }: {
   score: number | string;
   own?: boolean;
   size?: number;
-  label?: string;
 }) {
   return (
     <View
-      accessible={label !== undefined}
-      accessibilityLabel={label}
       style={{
         alignItems: "center",
         backgroundColor: own ? colors.primaryAction : colors.quietAction,

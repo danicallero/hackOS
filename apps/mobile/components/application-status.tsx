@@ -25,10 +25,12 @@ export function ApplicationStatus({
   status,
   viewer,
   returnOnSend,
+  centered = false,
 }: {
   status: string;
   viewer: "staff" | "applicant";
   returnOnSend?: boolean;
+  centered?: boolean;
 }) {
   const { t } = useLocale();
   const ink = useInk();
@@ -40,5 +42,12 @@ export function ApplicationStatus({
   if (!applicationStatusNeedsAction(status, viewer)) {
     return <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>{label}</Text>;
   }
-  return <StatusPill tone={PILL_TONE[applicationStatusTone(status)]}>{label}</StatusPill>;
+  return (
+    <StatusPill
+      tone={PILL_TONE[applicationStatusTone(status)]}
+      style={centered ? { alignSelf: "center" } : undefined}
+    >
+      {label}
+    </StatusPill>
+  );
 }

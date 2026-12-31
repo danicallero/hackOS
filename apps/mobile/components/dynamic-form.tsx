@@ -25,6 +25,7 @@ import { PhotoCarousel } from "@/components/photo-carousel";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
+import { displayUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
 import { useRead } from "@/lib/use-read";
@@ -264,7 +265,7 @@ export function DynamicForm({
                 numberOfLines={1}
                 style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}
               >
-                {hostOf(value as string)}
+                {displayUrl(value as string)}
               </Text>
               <SymbolView
                 name="arrow.up.right"
@@ -451,14 +452,6 @@ export function DynamicForm({
       ))}
     </>
   );
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
 }
 
 /** A date with no time is the same day everywhere. */

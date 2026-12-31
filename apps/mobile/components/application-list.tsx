@@ -110,9 +110,10 @@ export function ApplicationList({
     const own = entry.reviews.some(
       (review) => review.author_id === me?.id && review.score !== null,
     );
-    return (
-      <ScoreMark score={average} own={own} label={t("reviewAverageScore", { score: average })} />
-    );
+    return {
+      trailing: <ScoreMark score={average} own={own} />,
+      trailingLabel: t("reviewAverageScore", { score: average }),
+    };
   };
 
   return (
@@ -147,7 +148,7 @@ export function ApplicationList({
                     ? t(applicationStatusLabelKey(entry.status, entry.return_on_send))
                     : entry.submitted_at && applicationDate(entry.submitted_at, language),
               }}
-              trailing={mark(entry)}
+              {...mark(entry)}
               onPress={() => {
                 setApplicationQueue(data.items.map(entryKey));
                 router.push({

@@ -5,7 +5,7 @@ import { SSE_TOPICS } from "@hackos/shared/events";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { Fragment, useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { ApplicationScore } from "@/components/application-score";
 import { ApplicationStatus } from "@/components/application-status";
@@ -40,6 +40,8 @@ import { canDecideApplications, has } from "@/lib/tabs";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { space } from "@/theme";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { rowShare } from "@/theme/row-share";
 
 const LABEL: Record<PhoneDecision, MessageKey> = {
   accept: "accept",
@@ -80,6 +82,7 @@ export default function ApplicationReviewScreen() {
   const [everything, setEverything] = useState(false);
   const { data, error, load } = useApplicationsRead<ApplicationReview>(`/api/responses/${id}`);
   const refreshControl = usePullRefresh(load);
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { intolerances } = useFoodIntolerances(data?.application.ask_food_intolerances ?? false);
   useStreamRefresh(() => void load(), { domains: [SSE_TOPICS.APPLICATIONS] });
 
@@ -220,12 +223,13 @@ export default function ApplicationReviewScreen() {
               status={response.status}
               viewer="staff"
               returnOnSend={response.return_on_send}
+              centered
             />
           </View>
         }
         dock={
           onPage.length > 0 ? (
-            <View style={{ flexDirection: "row", gap: space.md }}>
+            <View style={{ flexDirection: accessibilityText ? "column" : "row", gap: space.md }}>
               {onPage.map((decision) => (
                 <ActionButton
                   key={decision}
@@ -236,7 +240,7 @@ export default function ApplicationReviewScreen() {
                   busy={busy === decision}
                   disabled={busy !== null}
                   onPress={() => choose(decision)}
-                  style={{ flex: 1 }}
+                  style={rowShare(!accessibilityText)}
                 />
               ))}
             </View>

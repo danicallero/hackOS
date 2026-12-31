@@ -1,10 +1,11 @@
 import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, type ScrollViewProps, Text, View, type ViewProps } from "react-native";
+import { type ScrollView, type ScrollViewProps, Text, View, type ViewProps } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { ACTION_HEIGHT } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { SideBleed } from "@/components/side-bleed";
@@ -128,7 +129,7 @@ export function PersonHeroPage({
           style={{ backgroundColor: colors.background, flex: 1 }}
         />
       </SideBleed>
-      <ScrollView
+      <KeyboardScrollView
         testID="person-operations-scroll"
         alwaysBounceVertical
         ref={scrollRef}
@@ -238,7 +239,7 @@ export function PersonHeroPage({
         >
           {children}
         </InkContext.Provider>
-      </ScrollView>
+      </KeyboardScrollView>
       {dock ? (
         <FloatingDock
           height={dockHeight}
