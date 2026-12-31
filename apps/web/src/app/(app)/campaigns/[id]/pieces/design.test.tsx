@@ -1,7 +1,7 @@
 import { emptyDesign, starterDesign } from "@hackos/shared/campaign-design";
 import type { CampaignPieceDetail } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { fireEvent, queryByRole } from "@testing-library/dom";
+import { fireEvent } from "@testing-library/dom";
 import { act } from "react";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
@@ -34,10 +34,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
 vi.mock("@/lib/session", () => ({ useCan: (capability: string) => view.caps.has(capability) }));
-vi.mock("@/lib/use-event-source", () => ({
-  useEventSource: () => ({ connected: true, hasConnected: true }),
-}));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/use-event-source", () => import("@/test/event-source-mock"));
+vi.mock("@/lib/toast", () => import("@/test/toast-mock"));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => view.isWide }));
 

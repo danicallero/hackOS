@@ -11,30 +11,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { postFileShape } from "@/lib/campaign-posts";
 import { toast } from "@/lib/toast";
+import { router } from "@/test/navigation-mock";
 import { campaign, delivery, image, listOf, refusal } from "../deliveries/delivery-test-data";
 import { setupEditorPage } from "../editor-test-kit";
 import CampaignPiecePage from "./[pieceId]/page";
 import { FILE_LOOK_MS } from "./[pieceId]/use-in-post";
 
-const view = vi.hoisted(() => ({ caps: new Set<string>(), push: vi.fn() }));
+const view = vi.hoisted(() => ({ caps: new Set<string>() }));
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
   apiFile: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: view.push, replace: vi.fn() }),
+vi.mock("next/navigation", async () => ({
+  ...(await import("@/test/navigation-mock")),
   useParams: () => ({ id: "7", pieceId: "3" }),
-  usePathname: () => "/campaigns/7",
-  useSearchParams: () => new URLSearchParams("post=5"),
 }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
 vi.mock("@/lib/session", () => ({ useCan: (capability: string) => view.caps.has(capability) }));
-vi.mock("@/lib/use-event-source", () => ({
-  useEventSource: () => ({ connected: true, hasConnected: true }),
-}));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/use-event-source", () => import("@/test/event-source-mock"));
+vi.mock("@/lib/toast", () => import("@/test/toast-mock"));
 vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const at = "2026-12-01T10:00:00.000Z";
@@ -74,6 +71,7 @@ const open = (page: ReactNode = <CampaignPiecePage />) => kit.render(page);
 const asked = (end: string) => post.mock.calls.filter(([path]) => path.endsWith(end));
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/campaigns/7/pieces/3?post=5");
   const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_RENDER } = CAPABILITIES;
   view.caps = new Set([CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_RENDER]);
   Object.assign(stored, { post: social(), renders: listOf() });
@@ -104,7 +102,7 @@ describe("using a design in the post that asked for it (H55, #1420)", () => {
       basedOn: 3,
       items: [{ assetId: 20, altText: "A door" }, { assetId: 21 }],
     });
-    expect(view.push).toHaveBeenCalledWith("/campaigns/7/deliveries/5");
+    expect(router.push).toHaveBeenCalledWith("/campaigns/7/deliveries/5");
   });
 
   it("waits for the file, and adds nothing if it fails", async () => {
@@ -122,7 +120,7 @@ describe("using a design in the post that asked for it (H55, #1420)", () => {
       });
     });
     expect(patch).not.toHaveBeenCalled();
-    expect(view.push).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
     expect(kit.button("campaignDesignForPost").getAttribute("aria-busy")).not.toBe("true");
   });
 
@@ -132,7 +130,7 @@ describe("using a design in the post that asked for it (H55, #1420)", () => {
     post.mockRejectedValue(refusal("campaign_piece_changed"));
     await press("campaignDesignForPost");
     expect(asked("/renders")).toHaveLength(0);
-    expect(view.push).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("goes back to the post, and does not change one that is approved", async () => {
