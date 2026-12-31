@@ -47,6 +47,7 @@ They do not show what a screen looks like: a visible change needs
 | Errors, loading, titles, filters, sheets, haptics, text size | H50, H63 | [ui](./ui.md) |
 | Sign-in, session, launch without connection, developer mode | H4, H10, H12 | [auth](./auth.md) |
 | Account, language, profile editor, onboarding, deletion | H7, H27, H54, H59 | [account](./account.md) |
+| My applications, reading and deciding them | H12-H15, H57 | [applications](./applications.md) |
 | Person and company profiles, photos, CV | H44, H45, H55 | [profiles](./profiles.md) |
 | Contacts and company tags | #935 | [diary](./diary.md) |
 | Ticket and badge wallet | H28 | [wallet](./wallet.md) |

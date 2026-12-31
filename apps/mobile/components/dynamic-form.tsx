@@ -1,7 +1,8 @@
+import { sponsorShareKey } from "@hackos/shared/applications";
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { Image } from "expo-image";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useState } from "react";
 import { Linking, Text, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { CheckRow } from "@/components/check-row";
@@ -10,14 +11,23 @@ import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
 import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { ImageStrip } from "@/components/image-strip";
-import { ActionButton, FieldInput, FieldRow, Separator, ToggleRow } from "@/components/native-ui";
+import {
+  ActionButton,
+  FieldInput,
+  FieldRow,
+  Section,
+  Separator,
+  ToggleRow,
+} from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
+import { useRead } from "@/lib/use-read";
 import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -28,12 +38,12 @@ export function localizedFormText(
   return value[language] || value.en || value.es || value.gl;
 }
 
-/** H16/H20: native controls consume the same schema as applications. */
 /** Only web links are handed to the system; free text never reaches `Linking`. */
 function isHttpUrl(value: string) {
   return /^https?:\/\/\S+$/i.test(value.trim());
 }
 
+/** H16/H20: native controls consume the same schema as applications. */
 export function DynamicForm({
   template,
   sections,
@@ -44,6 +54,7 @@ export function DynamicForm({
   onUpload,
   files = [],
   uploading = null,
+  review = false,
 }: {
   template: TemplateField[];
   sections: FormSection[];
@@ -54,6 +65,8 @@ export function DynamicForm({
   onUpload?: (field: TemplateField) => void;
   files?: ProjectFile[];
   uploading?: string | null;
+  /** H13: staff read someone's answers, so what was left blank and what was agreed to show too. */
+  review?: boolean;
 }) {
   const { t, language } = useLocale();
   const viewer = usePrivateFile({
@@ -165,7 +178,20 @@ export function DynamicForm({
     }
     if (item.kind === "file" && (file || !readOnly)) {
       return (
-        <FieldRow key={item.key} label={label} note={requiredLabel(item)} hint={hint(item)}>
+        <FieldRow
+          key={item.key}
+          label={label}
+          note={requiredLabel(item)}
+          hint={
+            review && item.shareable_with_sponsors
+              ? t(
+                  responses[sponsorShareKey(item.key)] === true
+                    ? "shareWithSponsorsStaffYes"
+                    : "shareWithSponsorsStaffNo",
+                )
+              : hint(item)
+          }
+        >
           {file ? (
             <Attachment
               file={file}
@@ -201,9 +227,28 @@ export function DynamicForm({
         </FieldRow>
       );
     }
+    if (readOnly && !answered(item) && item.kind !== "checkbox") {
+      return (
+        <FieldRow key={item.key} label={label}>
+          <Text style={{ ...type.body, color: colors.washSecondaryLabel }}>
+            {t("columnUnanswered")}
+          </Text>
+        </FieldRow>
+      );
+    }
+    if (readOnly && isCatalogue(item.kind)) {
+      return (
+        <FieldRow key={item.key} label={label}>
+          <CatalogueAnswer kind={item.kind} id={String(value)} />
+        </FieldRow>
+      );
+    }
     if (readOnly) {
       const isLink = typeof value === "string" && isHttpUrl(value);
-      const text = displayAnswer(item, value, language);
+      const text =
+        item.kind === "checkbox"
+          ? t(value === true ? "yesLabel" : "noLabel")
+          : displayAnswer(item, value, language);
       return (
         <FieldRow key={item.key} label={label}>
           {isLink ? (
@@ -352,23 +397,28 @@ export function DynamicForm({
     const flush = () => {
       if (!run.length) return;
       const current = run;
-      blocks.push(
-        <PageSection
-          flush
-          key={`${title ?? "form"}:${current[0].key}`}
-          title={blocks.length ? undefined : title}
-        >
-          {current.map((item, index) => (
-            <View key={item.key}>
-              {index > 0 ? <Separator trailingInset={16} /> : null}
-              {row(item)}
-            </View>
-          ))}
-        </PageSection>,
-      );
+      const rows = current.map((item, index) => (
+        <View key={item.key}>
+          {index > 0 ? <Separator trailingInset={16} /> : null}
+          {row(item)}
+        </View>
+      ));
+      const heading = blocks.length ? undefined : title;
+      const key = `${title ?? "form"}:${current[0].key}`;
       run = [];
+      blocks.push(
+        review ? (
+          <Section key={key} title={heading}>
+            {rows}
+          </Section>
+        ) : (
+          <PageSection flush key={key} title={heading}>
+            {rows}
+          </PageSection>
+        ),
+      );
     };
-    for (const item of readOnly ? items.filter(answered) : items) {
+    for (const item of readOnly && !review ? items.filter(answered) : items) {
       if (isChoice(item) && !readOnly) {
         flush();
         blocks.push(choice(item));
@@ -411,15 +461,49 @@ function hostOf(url: string) {
   }
 }
 
+/** A date with no time is the same day everywhere. */
+function dateAnswer(value: string, language: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(date);
+}
+
+const CATALOGUES = {
+  degree: { path: "degrees", unknown: "degreeNumberFallback" },
+  university: { path: "universities", unknown: "universityNumberFallback" },
+} as const;
+
+const isCatalogue = (kind: string): kind is keyof typeof CATALOGUES => kind in CATALOGUES;
+
+/** H12: these answers are stored as the id of a catalogue entry. */
+function CatalogueAnswer({ kind, id }: { kind: keyof typeof CATALOGUES; id: string }) {
+  const { t } = useLocale();
+  const { path, unknown } = CATALOGUES[kind];
+  const [name, setName] = useState<string | null>(null);
+  const { error } = useRead(
+    useCallback(async () => {
+      const found = await apiFetch<Record<string, { id: number; name: string }[]>>(
+        `/api/public/${path}?ids=${encodeURIComponent(id)}`,
+      );
+      return found[path]?.find((entry) => String(entry.id) === id)?.name ?? t(unknown, { id });
+    }, [path, id, t, unknown]),
+    setName,
+  );
+  return (
+    <Text selectable style={{ color: colors.label, fontSize: type.body.fontSize }}>
+      {name ?? (error ? t(unknown, { id }) : t("loading"))}
+    </Text>
+  );
+}
+
 function displayAnswer(field: TemplateField, value: unknown, language: "en" | "es" | "gl"): string {
   if (value == null) return "";
   if (Array.isArray(value)) return value.map((v) => displayAnswer(field, v, language)).join(", ");
-  if (typeof value === "object")
-    return String(
-      (value as { filename?: string; name?: string }).filename ??
-        (value as { name?: string }).name ??
-        "",
-    );
+  if (typeof value === "object") {
+    const { filename, name, city, province, country } = value as Record<string, string | undefined>;
+    return filename ?? name ?? [city, province, country].filter(Boolean).join(", ");
+  }
+  if (field.kind === "date") return dateAnswer(String(value), language);
   const option = field.options?.find((item) => item.value === value);
   return option ? localizedFormText(option.label, language) : String(value);
 }

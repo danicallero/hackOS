@@ -155,7 +155,7 @@ read it, from the category, the template and the ids of the payload:
 | Attendance reminder | The attendance page | Profile, attendance |
 | Challenge alert | The challenge (`challengeId`) | The challenge |
 | Project invitation | Invitations | My projects |
-| Application | Read in the inbox | The application (`applicationId`) |
+| Application | The application (`applicationId`) | The application (`applicationId`) |
 | Help desk | The request (`requestId`) | The request |
 | Campaign that could not go out | Read in the inbox | The delivery (`campaignId`, `deliveryId`) |
 | Announcement | Read in the inbox | Read in the inbox |

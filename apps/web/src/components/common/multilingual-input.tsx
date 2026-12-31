@@ -1,5 +1,6 @@
 "use client";
 
+import { LOCALES } from "@hackos/shared/application-form";
 import type { I18nText } from "@hackos/shared/questions";
 import { useId, useState } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
@@ -8,7 +9,6 @@ import { languageLabel, WritingLanguageMenu } from "@/components/common/writing-
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { LOCALES } from "@/lib/application-form";
 import { useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";

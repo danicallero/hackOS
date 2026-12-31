@@ -8,7 +8,7 @@ import { zIndex } from "@/theme/tokens";
 export const dockClearance = (height: number) => height + EDGE_FADE;
 
 /**
- * H55: actions fixed at the bottom of a wash page, with the content scrolling under one soft edge.
+ * H55: actions fixed at the bottom of a page, with the content scrolling under one soft edge.
  * Goes beside the scroll view, inside the view that shrinks for the keyboard; the scroll content
  * pads its end by `dockClearance(height)`.
  */
@@ -19,7 +19,8 @@ export function FloatingDock({
   style,
   children,
 }: {
-  wash: string;
+  /** The wash of the page; none on a plain one. */
+  wash?: string;
   height: number;
   onHeight: (height: number) => void;
   style?: StyleProp<ViewStyle>;
@@ -37,11 +38,11 @@ export function FloatingDock({
   return (
     <>
       <TopEdgeBlur
-        dark
+        dark={wash !== undefined}
         edge="bottom"
         height={dockClearance(height)}
         below={below}
-        backdrop={<ActivityBackdrop dark type={wash} vivid />}
+        backdrop={wash === undefined ? <View /> : <ActivityBackdrop dark type={wash} vivid />}
       />
       <View
         ref={dock}

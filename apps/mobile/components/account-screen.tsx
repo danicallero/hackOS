@@ -6,10 +6,9 @@ import {
   useRouter,
   useScrollToTop,
 } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
-  Linking,
   Platform,
   Text,
   useColorScheme,
@@ -50,8 +49,6 @@ import { apiErrorText } from "@/lib/api-error-reason";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
-import { EVENT_WEBSITE_URL } from "@/lib/env";
-import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { type Lang, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -61,7 +58,12 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
-import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
+import {
+  canManageStands,
+  canSeeApplications,
+  canViewStaffStatistics,
+  isPadIdiom,
+} from "@/lib/tabs";
 import { toError } from "@/lib/to-error";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
@@ -191,13 +193,27 @@ function Account() {
     }
   }
 
-  async function openApplications() {
-    try {
-      await Linking.openURL(`${EVENT_WEBSITE_URL}/my-applications`);
-    } catch {
-      showError(t("accountApplicationsError"));
-    }
-  }
+  const capabilities = me?.capabilities ?? [];
+  const staffRows = [
+    canSeeApplications(capabilities) && {
+      href: "/others/applications" as const,
+      label: "applications" as const,
+      icon: "doc.text" as const,
+      fill: "successFill" as const,
+    },
+    canViewStaffStatistics(capabilities) && {
+      href: "/others/statistics" as const,
+      label: "accountStatistics" as const,
+      icon: "chart.bar.xaxis" as const,
+      fill: "purpleFill" as const,
+    },
+    canManageStands(capabilities) && {
+      href: "/others/stands" as const,
+      label: "accountStands" as const,
+      icon: "wave.3.right" as const,
+      fill: undefined,
+    },
+  ].filter((row) => row !== false);
 
   async function endSession() {
     if (!me || signingOut) return;
@@ -218,7 +234,6 @@ function Account() {
     // Staff still able to scan offline (using a cached profile) could lock
     // themselves out entirely by signing out with no server reachable to
     // re-authenticate against; warn them before that happens.
-    const capabilities = me?.capabilities ?? [];
     const isStaff =
       capabilities.includes("*") ||
       capabilities.some((capability) =>
@@ -385,10 +400,9 @@ function Account() {
                 {/* #934, #935: always available, not tied to the event window. */}
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
-                  label={t("accountMyApplications")}
+                  label={t("myApplications")}
                   icon="doc.text"
-                  external
-                  onPress={() => void openApplications()}
+                  onPress={() => router.push("/others/my-applications")}
                 />
                 <Separator inset={ROW_ICON_INSET} />
                 <InfoRow
@@ -457,26 +471,19 @@ function Account() {
                 </Section>
               </View>
 
-              {canViewStaffStatistics(me.capabilities) || canManageStands(me.capabilities) ? (
+              {staffRows.length > 0 ? (
                 <Section title={t("accountStaff")}>
-                  {canViewStaffStatistics(me.capabilities) ? (
-                    <InfoRow
-                      label={t("accountStatistics")}
-                      icon="chart.bar.xaxis"
-                      iconFill="purpleFill"
-                      onPress={() => router.push("/others/statistics")}
-                    />
-                  ) : null}
-                  {canViewStaffStatistics(me.capabilities) && canManageStands(me.capabilities) ? (
-                    <Separator inset={ROW_ICON_INSET} />
-                  ) : null}
-                  {canManageStands(me.capabilities) ? (
-                    <InfoRow
-                      label={t("accountStands")}
-                      icon="wave.3.right"
-                      onPress={() => router.push("/others/stands")}
-                    />
-                  ) : null}
+                  {staffRows.map((row, index) => (
+                    <Fragment key={row.href}>
+                      {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
+                      <InfoRow
+                        label={t(row.label)}
+                        icon={row.icon}
+                        iconFill={row.fill}
+                        onPress={() => router.push(row.href)}
+                      />
+                    </Fragment>
+                  ))}
                 </Section>
               ) : null}
 

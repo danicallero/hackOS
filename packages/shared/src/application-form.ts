@@ -1,6 +1,6 @@
 import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
-import type { FormSection, TemplateField } from "@/lib/applications";
-import type { I18nText } from "@/lib/types";
+import type { FormSection, TemplateField } from "./forms.js";
+import type { I18nText } from "./questions.js";
 
 export const LOCALES = ["es", "en", "gl"] as const;
 
@@ -87,14 +87,14 @@ export function storedSections<T extends FormSection>(sections: T[]): T[] {
 }
 
 /** Mirrors the API's `enrichTemplate`: the public form endpoint serves the raw template. */
-export function enrichTemplate(
+export function enrichTemplate<Field extends { key: string }>(
   askShirtSize: boolean,
   askFoodIntolerances: boolean,
-  template: TemplateField[],
+  template: Field[],
   intolerances: IntoleranceOption[],
   shirtSizes: string[],
-): TemplateField[] {
-  let out = template;
+): (Field | TemplateField)[] {
+  let out: (Field | TemplateField)[] = template;
   if (askShirtSize && !out.some((f) => f.key === "shirt_size"))
     out = [...out, shirtSizeField(shirtSizes)];
   if (askFoodIntolerances && !out.some((f) => f.key === "food_intolerances"))

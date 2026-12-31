@@ -20,7 +20,7 @@ in [features/notifications.md](../features/notifications.md).
   opens the same one. `openNotification` closes the sheet and keeps the tab's first page under it, so Back works.
 - **A push that opened the app waits for the account.** Its permissions decide which pages exist, and `MeProvider` mounts
   the app again when it arrives, so the tap is held above it.
-- Announcements, applications and reminders of an activity that no longer exists are read in the row.
+- Announcements and reminders of an activity that no longer exists are read in the row.
 - Swiping left deletes, after a confirmation; swiping right marks as read or unread. With only unread ones shown, a row
   just read stays until the filter changes (H50).
 - The gear opens Account at its Notifications row. Settings are not in the sheet.

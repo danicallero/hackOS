@@ -42,6 +42,8 @@ const HELP_WEB = "/help-desk/requests/9";
 const DELIVERY = { campaignId: 11, deliveryId: 12 };
 const DELIVERY_WEB = "/campaigns/11/deliveries/12";
 
+const APPLICATION: Sent[3] = ["/others/my-applications/[id]", { id: "5" }];
+
 /** Every template that reaches an inbox or a phone, as its sender writes it. */
 const SENT: Sent[] = [
   ["queue.precall", "queue", { projectId: 6 }, MY_QUEUE, "/my-project/6"],
@@ -52,8 +54,14 @@ const SENT: Sent[] = [
   ["queue.staff.called", "queue.staff", { entryId: 4, roomId: 3 }, TEAM, READ_HERE],
   ["queue.staff.enter", "queue.staff", { entryId: 4, roomId: 3 }, TEAM, READ_HERE],
   ["project.invite", "project", { projectId: 6 }, ["/queue/invites"], "/my-project"],
-  ["application.waitlisted", "application", { applicationId: 5 }, READ_HERE, "/my-applications/5"],
-  ["application.decision", "application", { applicationId: 5 }, READ_HERE, "/my-applications/5"],
+  [
+    "application.waitlisted",
+    "application",
+    { applicationId: 5 },
+    APPLICATION,
+    "/my-applications/5",
+  ],
+  ["application.decision", "application", { applicationId: 5 }, APPLICATION, "/my-applications/5"],
   ["schedule.reminder", "schedule:7", {}, ["/schedule/[id]", { id: "7" }], "/timetable"],
   ["rsvp.reminder", "schedule", {}, ["/others/rsvps"], "/settings/profile?tab=attendance"],
   ["helpdesk.request", "helpdesk", { requestId: 9 }, HELP, HELP_WEB],
@@ -137,7 +145,10 @@ describe("where each notice leads (H50, H51)", () => {
   it("keeps older notices, sent without their id, on the page above", () => {
     const old = (category: string) => notificationDestination({ category, payload: null });
     expect(old("queue").web).toBe("/my-project");
-    expect(old("application").web).toBe("/my-applications");
+    expect(old("application")).toEqual({
+      mobile: { pathname: "/others/my-applications" },
+      web: "/my-applications",
+    });
     expect(old("helpdesk")).toEqual({ mobile: null, web: null });
     expect(old("queue.staff")).toEqual({ mobile: null, web: null });
     expect(old("challenge")).toEqual({ mobile: null, web: null });

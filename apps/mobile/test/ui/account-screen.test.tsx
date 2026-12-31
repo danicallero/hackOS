@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, Dimensions, Linking, ScrollView, StyleSheet } from "react-native";
+import { Alert, Dimensions, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -214,7 +214,7 @@ jest.mock("@/lib/i18n", () => {
       accountNoneDeclared: "None declared",
       accountNotAccredited: "Not accredited",
       accountNotSet: "Not set",
-      accountMyApplications: "My applications",
+      myApplications: "My applications",
       accountPrivacyPolicy: "Privacy policy",
       accountRemovalLoadError: "Couldn't load the account-deletion options.",
       accountRemovalPinExpired: "This security code expired.",
@@ -732,15 +732,11 @@ describe("account removal UI flow", () => {
     expect(screen.queryByRole("button", { name: "Statistics" })).toBeNull();
   });
 
-  it("opens the user's applications on the website (H12)", async () => {
+  it("opens the user's applications (H12)", async () => {
     const user = userEvent.setup();
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await renderMobile(<AccountScreen />);
-
-    await user.press(screen.getByRole("link", { name: "My applications" }));
-
-    expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/my-applications$/));
-    open.mockRestore();
+    await user.press(screen.getByRole("button", { name: "My applications" }));
+    expect(mockPush).toHaveBeenCalledWith("/others/my-applications");
   });
 
   it("offers a local route back to sign in when sign-out fails", async () => {

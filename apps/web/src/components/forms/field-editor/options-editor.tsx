@@ -1,5 +1,6 @@
 "use client";
 
+import { LOCALES } from "@hackos/shared/application-form";
 import type { I18nText } from "@hackos/shared/questions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -10,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LOCALES } from "@/lib/application-form";
 import { generatedFieldKey } from "@/lib/application-workflow";
 import type { TemplateField } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";

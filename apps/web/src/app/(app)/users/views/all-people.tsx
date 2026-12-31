@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  applicationStatusNeedsAction,
+  applicationStatusTone,
+} from "@hackos/shared/application-workflow";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
@@ -32,7 +36,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { applicationStatusNeedsAction, applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { usersDirectoryKey } from "@/lib/list-resources";

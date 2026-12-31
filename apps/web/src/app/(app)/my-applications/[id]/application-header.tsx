@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  applicationStatusNeedsAction,
+  applicationStatusTone,
+} from "@hackos/shared/application-workflow";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -10,7 +14,6 @@ import { KeyFacts } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { apiErrorText } from "@/lib/api-error-text";
-import { applicationStatusNeedsAction, applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/my-applications";

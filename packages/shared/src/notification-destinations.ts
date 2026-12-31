@@ -55,6 +55,13 @@ function mobileRoute(category: string, template: unknown, ids: NotificationIds) 
             params: { entryId: String(ids.entryId), roomId: String(ids.roomId) },
           } as const)
         : null;
+    case "application":
+      return ids.applicationId
+        ? ({
+            pathname: "/others/my-applications/[id]",
+            params: { id: String(ids.applicationId) },
+          } as const)
+        : ({ pathname: "/others/my-applications" } as const);
     case "project":
       return { pathname: "/queue/invites" } as const;
     case "helpdesk":

@@ -16,6 +16,7 @@ import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { ActionButton, GroupTitle, InfoRow, Section, Separator } from "@/components/native-ui";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
+import { PersonApplications } from "@/components/person-applications";
 import { PersonHeroPage } from "@/components/person-hero-page";
 import { PersonProfileShell } from "@/components/person-profile-shell";
 import { formatMinutes, PresenceManagement } from "@/components/presence-management";
@@ -882,6 +883,7 @@ export function PersonOperationsScreen({
         ) : person.badgeId ? (
           presenceRegisterSection
         ) : null}
+        <PersonApplications card userId={userId} />
         {accreditationSection}
       </PersonHeroPage>
 
