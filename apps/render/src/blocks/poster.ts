@@ -11,7 +11,7 @@ import { fitLines, fitSize, textWidth, wrappedLines } from "./text-fit.js";
  * canvas, which the template scales to the format.
  */
 
-/** The poster's own colors, which follow the ones of the edition (#2138). */
+/** The poster's own colors, which follow the ones of the brand (#2138). */
 export const POSTER = {
   ink: shade("ink"),
   cream: shade("cream"),

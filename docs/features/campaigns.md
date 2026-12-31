@@ -247,7 +247,7 @@ renderer uses too, so the API needs neither Chrome nor the templates. A version 
 another version of its template is refused with `campaign_template_changed`: drawing it
 would silently give another image. Someone opens the piece, looks at it and saves it.
 
-The drawings come from the [edition's brand](./brand.md). When the edition has no file in a slot
+The drawings come from the [brand of the deployment](./brand.md). When it has no file in a slot
 the piece uses, in any of the formats asked for, the answer is `campaign_brand_missing` with the
 slots, and the page names them. A render whose file is deleted while it waits fails with the same
 reason.
@@ -999,7 +999,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_download_limit` | 400 | A ZIP of more than 50 files or 500 MB; `maxFiles` and `maxMb` |
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
-| `campaign_brand_missing` | 409 | The edition's brand has no file in `slots`, which the piece uses |
+| `campaign_brand_missing` | 409 | The brand has no file in `slots`, which the piece uses |
 | `campaign_company_logo` | 409 | The logo of the companies in `companies` is missing or cannot be read; `reason` says which |
 | `campaign_company_limit` | 409 | The piece draws more than `limit` logos |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |

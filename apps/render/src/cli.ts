@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { readBrandFolder } from "./brand/folder.js";
+import { brandFolderFrom, readBrandFolder } from "./brand/folder.js";
 import { HACKUDC_2027 } from "./brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "./brand/library.js";
 import { type CliCommand, parseCliArgs, USAGE } from "./cli-args.js";
@@ -19,13 +19,14 @@ try {
 // pnpm runs the script inside apps/render; INIT_CWD is where the person typed it.
 const fromTyped = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
 
+const repo = findWorkspaceRoot(process.cwd());
 try {
   const result = await renderCampaign(command.request, {
     engine: hyperframesEngine,
     brand: HACKUDC_2027,
     brandRoots: {
-      repo: findWorkspaceRoot(process.cwd()),
-      files: command.brandFolder ? await readBrandFolder(fromTyped(command.brandFolder)) : {},
+      repo,
+      files: await readBrandFolder(brandFolderFrom(repo, command.brandFolder)),
     },
     images: Object.fromEntries(
       Object.entries(command.images).map(([name, path]) => [name, fromTyped(path)]),

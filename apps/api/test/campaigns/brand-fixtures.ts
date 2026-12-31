@@ -1,61 +1,49 @@
-import { createHash } from "node:crypto";
-import { BRAND_SLOTS } from "@hackos/shared/brand";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { campaignBrandSlots } from "@hackos/shared/campaign-template-brand";
-import { pool } from "../../src/db/pool.js";
-import { putObject } from "../../src/lib/storage.js";
+import { config } from "../../src/config.js";
+import { deploymentBrand } from "../../src/modules/brand/deployment.js";
 
-/** What stands for the drawing in `slot`: the fake render worker opens none. */
-export const standInDrawing = (slot: string) => Buffer.from(`<svg>${slot}</svg>`);
+const HACKUDC = config.BRAND_DIR;
+const made: string[] = [];
+
+/** Takes the brand of HackUDC back after a test that changed it. */
+export async function restoreBrand(): Promise<void> {
+  config.BRAND_DIR = HACKUDC;
+  for (const folder of made.splice(0)) await rm(folder, { recursive: true, force: true });
+}
+
+/** The brand as it is now with one change, as another deployment would have it. */
+export async function changeBrand(change: (folder: string) => Promise<unknown>): Promise<void> {
+  const folder = await mkdtemp(join(tmpdir(), "hackos-brand-"));
+  made.push(folder);
+  await cp(config.BRAND_DIR, folder, { recursive: true });
+  await change(folder);
+  config.BRAND_DIR = folder;
+}
+
+const fileOf = async (slot: string) => (await deploymentBrand()).files.get(slot);
+
+/** What the brand has in a slot, as it reaches the render worker. */
+export async function drawingOf(slot: string): Promise<Buffer> {
+  const file = await fileOf(slot);
+  if (!file) throw new Error(`The brand has no ${slot}`);
+  return file.bytes;
+}
 
 /** What a piece without images asks the render worker to draw with. */
-export const brandOf = (...[template, piece]: Parameters<typeof campaignBrandSlots>) =>
-  Object.fromEntries(
-    campaignBrandSlots(template, piece).map((slot) => [
-      slot,
-      standInDrawing(slot).toString("base64"),
-    ]),
+export async function brandOf(...[template, piece]: Parameters<typeof campaignBrandSlots>) {
+  const drawings = campaignBrandSlots(template, piece).map(
+    async (slot) => [slot, (await drawingOf(slot)).toString("base64")] as const,
   );
-
-const keyOf = (edition: string, slot: string) => `brand-stand-in/${edition}/${slot}`;
-const stored = new Map<string, Promise<unknown>>();
-
-/** The bucket keeps its files between tests, so these are only stored once. */
-const storeDrawings = (edition: string) =>
-  Promise.all(
-    BRAND_SLOTS.map(({ key }) =>
-      putObject(keyOf(edition, key), standInDrawing(key), "image/svg+xml"),
-    ),
-  );
-
-/** Gives an edition a file in every slot. */
-export async function fillBrand(edition = "default"): Promise<void> {
-  if (!stored.has(edition)) stored.set(edition, storeDrawings(edition));
-  await stored.get(edition);
-  const slots = BRAND_SLOTS.map(({ key }) => key);
-  await pool.query(
-    `INSERT INTO edition_brand_files
-       (event_key, slot, mime_type, size_bytes, width, height, sha256, storage_key)
-     SELECT $1, slot, 'image/svg+xml', 100, 100, 100, sha256, storage_key
-       FROM unnest($2::text[], $3::text[], $4::text[]) AS f(slot, sha256, storage_key)`,
-    [
-      edition,
-      slots,
-      slots.map((slot) => createHash("sha256").update(standInDrawing(slot)).digest("hex")),
-      slots.map((slot) => keyOf(edition, slot)),
-    ],
-  );
+  return Object.fromEntries(await Promise.all(drawings));
 }
 
-/** Gives the edition a stand-in typeface, which nobody opens here. */
-export async function fillFont(slot: string, edition = "default"): Promise<void> {
-  const bytes = standInDrawing(slot);
-  await putObject(keyOf(edition, slot), bytes, "font/ttf");
-  await pool.query(
-    `INSERT INTO edition_brand_files (event_key, slot, mime_type, size_bytes, sha256, storage_key)
-     VALUES ($1, $2, 'font/ttf', 100, $3, $4)`,
-    [edition, slot, createHash("sha256").update(bytes).digest("hex"), keyOf(edition, slot)],
-  );
-}
+export const writeInBrand = (path: string, contents: string | Buffer) =>
+  changeBrand((folder) => writeFile(join(folder, path), contents));
 
-export const emptySlot = (slot: string) =>
-  pool.query("DELETE FROM edition_brand_files WHERE slot = $1", [slot]);
+export const emptySlot = (path: string) => changeBrand((folder) => rm(join(folder, path)));
+
+export const chooseColors = (colors: Record<string, string>) =>
+  writeInBrand("brand.json", JSON.stringify({ colors }));

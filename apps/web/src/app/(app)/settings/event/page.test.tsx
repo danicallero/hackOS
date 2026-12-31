@@ -34,7 +34,6 @@ vi.mock("./event-config-context", () => ({
   EventConfigProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./event-tab", () => ({ EventTab: () => <div data-testid="event-form" /> }));
-vi.mock("./brand-tab", () => ({ BrandTab: () => <div data-testid="brand" /> }));
 vi.mock("./venue-tab", () => ({
   VenueTab: ({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) => (
     <button type="button" data-testid="venue-form" onClick={() => onDirtyChange(true)} />
@@ -118,13 +117,6 @@ describe("EventSettingsPage", () => {
     expect(container.querySelector("[data-testid=event-form]")).not.toBeNull();
     expect(replace).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
-  });
-
-  it("opens the brand for someone who only manages that", async () => {
-    caps = new Set(["brand:manage"]);
-    search = "tab=brand";
-    await render();
-    expect(container.querySelector("[data-testid=brand]")).not.toBeNull();
   });
 
   it("opens a lone section directly, with no navigation and no way back", async () => {

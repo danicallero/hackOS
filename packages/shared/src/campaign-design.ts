@@ -1,4 +1,4 @@
-import { BRAND_SEQUENCES, BRAND_SLOTS } from "@hackos/shared/brand";
+import { BRAND_SLOTS } from "@hackos/shared/brand";
 import { BRAND_COLORS } from "@hackos/shared/brand-colors";
 import {
   CAMPAIGN_FORMAT_IDS,
@@ -41,13 +41,11 @@ export const DESIGN_SHAPES = ["rectangle", "ellipse"] as const;
 export const DESIGN_FITS = ["cover", "contain"] as const;
 
 const FLAT = "flat.";
-const isFrame = (name: string) =>
-  Object.keys(BRAND_SEQUENCES).some((sequence) => name.startsWith(sequence));
 
-/** The flat Emilias hackOS has and the drawings each edition uploads (#2138). */
+/** The flat Emilias hackOS has and the drawings of the brand (#2138). */
 export const DESIGN_ART: readonly string[] = [
   ...Object.keys(EMILIA_DRAWINGS).map((name) => `${FLAT}${name}`),
-  ...BRAND_SLOTS.filter(({ name }) => !isFrame(name)).map(({ key }) => key),
+  ...BRAND_SLOTS.map(({ key }) => key),
 ];
 
 /** The name of a flat Emilia; null for a drawing of the edition. */

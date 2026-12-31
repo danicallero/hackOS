@@ -60,7 +60,7 @@ How each part of the product works, whatever the surface.
 | [Social posts](./features/campaigns/social-posts.md) | What is published, what each network refuses and how it goes out |
 | [Social provider](./features/campaigns/social-provider.md) | The service that publishes them and what our code needs from it |
 | [Discord](./features/campaigns/discord.md) | The bot of the event, where it publishes and the roles it gives |
-| [Edition brand](./features/brand.md) | The logos, drawings, colors and typefaces of each edition (#2138) |
+| [Brand of the campaign pieces](./features/brand.md) | The folder of logos, drawings, colors and typefaces of each deployment (#2138) |
 | [Campaign rendering](./features/campaign-render.md) | Images and videos from templates, and the worker that makes them |
 
 **People**

@@ -141,7 +141,7 @@ the first section opens on desktop and the index shows on phones (#932).
 
 | Group | Sections |
 | --- | --- |
-| General | `event`, `editions`: `event:manage`. `dates`: `event:manage`, `presence:manage` or `queue:admin`. `venue`: `venue:manage`. `notifications`: `event:manage` (reminders, Live Activities) or `queue:admin` (judging alerts). `brand`: `brand:manage`. `discord`: `event:manage` |
+| General | `event`, `editions`: `event:manage`. `dates`: `event:manage`, `presence:manage` or `queue:admin`. `venue`: `venue:manage`. `notifications`: `event:manage` (reminders, Live Activities) or `queue:admin` (judging alerts). `discord`: `event:manage` |
 | Participation | `onboarding`: `event:manage` |
 | Access | `invites`: `invites:manage`. `wallet`: `wallet:manage` |
 | Danger zone | `danger`: the admin wildcard |

@@ -82,7 +82,7 @@ describe("the slots each template says it draws", () => {
     expect(unique(all.said)).toEqual(unique(all.drawn));
   });
 
-  it("are every one for the brand sheet, which shows the first drawing of a sequence", () => {
+  it("are every one for the brand sheet", () => {
     const sheet = TEMPLATES.get("brand-sheet") as CampaignTemplate;
     const said = campaignBrandSlots("brand-sheet", { format: "screen", fields: {}, images: [] });
     expect(said.every((slot) => brandSlot(slot))).toBe(true);

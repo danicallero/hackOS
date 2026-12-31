@@ -164,8 +164,7 @@ describe("announcement in the link preview format", () => {
       "brand:illustrations.gallery1",
       "brand:illustrations.seagullWingsUp",
       "brand:logos.horizontal-navy",
-      "brand:partners.gpulCream",
-      "brand:partners.mlh",
+      "brand:organizer.logoCream",
     ]);
   });
 

@@ -8,7 +8,7 @@ const DURATION = 2;
 
 /**
  * #1420: every file of the brand library on one page, at its own proportions, to review
- * the library before templates use it; a sequence shows its first drawing. Static, so it
+ * the library before templates use it. Static, so it
  * renders as a still.
  */
 export const brandSheetTemplate: CampaignTemplate = {
@@ -34,7 +34,7 @@ function sheetUnit(ratio: number, side: number): number {
 
 function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
   const { width, height, safe } = format;
-  const { logos, characters, illustrations, sequences } = brand.library;
+  const { logos, characters, illustrations } = brand.library;
   const unit = sheetUnit(width / height, Math.min(width, height));
   const image = (asset: BrandAsset, boxHeight: number) => {
     const placed = brand.use(asset);
@@ -56,7 +56,6 @@ function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
         ).join("")}</div>`,
     )
     .join("");
-  const firstDrawings = Object.values(sequences).flatMap((drawings) => drawings.slice(0, 1));
   const figures = (assets: readonly BrandAsset[], ground: string) =>
     `<div class="row tile" style="background:${ground}">${assets
       .map((asset) => image(asset, unit * 7))
@@ -96,7 +95,7 @@ function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
         <div class="row">${swatches}</div>
         <div class="row"><div class="tile" style="background:${POSTER.ink}">${image(brand.library.mark, unit * 4)}</div></div>
         ${logoRows}
-        ${figures([...Object.values(characters), ...firstDrawings], POSTER.cream)}
+        ${figures(Object.values(characters), POSTER.cream)}
         <!-- The line art and the cloud are white: they are drawn for dark grounds. -->
         ${figures(Object.values(illustrations), POSTER.ink)}
       </div>

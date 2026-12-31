@@ -752,7 +752,7 @@ describe("files of a piece (#1420)", () => {
     expect(queryByRole(dom.container, "alert")).toBeNull();
   });
 
-  it("names what the edition's brand lacks, unless it lacks nearly everything (#2138)", async () => {
+  it("names what the brand lacks, unless it lacks nearly everything (#2138)", async () => {
     const lacks = (slots: string[]) => refusal("campaign_brand_missing", { slots }, 409);
     post.mockRejectedValueOnce(lacks(["characters.octopus", "logos.horizontal-cream"]));
     await open(<CampaignPiecePage />);

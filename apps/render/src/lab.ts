@@ -1,16 +1,14 @@
 import { constants } from "node:os";
-import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { readBrandFolder } from "./brand/folder.js";
+import { brandFolderFrom, readBrandFolder } from "./brand/folder.js";
 import { HACKUDC_2027 } from "./brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "./brand/library.js";
 import { hyperframesEngine } from "./hyperframes.js";
 import { startLab } from "./lab/server.js";
 
-const USAGE =
-  "Usage: pnpm --filter @hackos/render lab [--port 4180] [--brand ~/hackos-brand/hackudc-2027]";
+const USAGE = "Usage: pnpm --filter @hackos/render lab [--port 4180] [--brand folder]";
 
-function readOptions(): { port: number; brandFolder: string | null } {
+function readOptions(): { port: number; brandFolder: string | undefined } {
   const { values } = parseArgs({
     options: { port: { type: "string", default: "4180" }, brand: { type: "string" } },
   });
@@ -18,9 +16,7 @@ function readOptions(): { port: number; brandFolder: string | null } {
   if (!/^\d+$/.test(values.port) || port < 1 || port > 65_535) {
     throw new Error("--port must be a number from 1 to 65535");
   }
-  // pnpm runs the script inside apps/render; INIT_CWD is where the person typed it.
-  const from = process.env.INIT_CWD ?? process.cwd();
-  return { port, brandFolder: values.brand ? resolve(from, values.brand) : null };
+  return { port, brandFolder: values.brand };
 }
 
 function explain(error: unknown): string {
@@ -31,12 +27,13 @@ function explain(error: unknown): string {
 
 try {
   const { port, brandFolder } = readOptions();
+  const repo = findWorkspaceRoot(process.cwd());
   const lab = await startLab({
     engine: hyperframesEngine,
     brand: HACKUDC_2027,
     brandRoots: {
-      repo: findWorkspaceRoot(process.cwd()),
-      files: brandFolder ? await readBrandFolder(brandFolder) : {},
+      repo,
+      files: await readBrandFolder(brandFolderFrom(repo, brandFolder)),
     },
     port,
   });

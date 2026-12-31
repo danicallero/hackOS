@@ -468,8 +468,10 @@ To enable it on a host:
    for a render answers 503.
 2. Leave 2 GiB of RAM free for it, run `check-env.sh`, and deploy an API release published after this
    service existed: older ones have no `hackos-render` image.
-3. Upload the brand of each edition in its event settings, section Brand
-   ([edition brand](../docs/features/brand.md)): pieces are drawn with it, and it is in no repository or image.
+3. Pieces are drawn with the brand of HackUDC, which is in the API image. For another event put its
+   [brand folder](../docs/features/brand.md) in `$HACKOS_DATA_DIR/brand` and set
+   `BRAND_DIR=/run/hackos/brand`. If something in the folder cannot be used, `api` and `worker` do not
+   start and their logs say why.
 
 A deployment updates it last, once the release is recorded. If it does not get healthy the deployment says
 so and still succeeds, because the rest of hackOS does not depend on it. A render cut off by the change goes

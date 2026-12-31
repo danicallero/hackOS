@@ -28,8 +28,8 @@ import {
   NotFoundError,
   ServiceUnavailableError,
 } from "../../runtime/errors.js";
-import { readBrandColors } from "../brand/colors.js";
-import { readBrandFonts } from "../brand/files.js";
+import { deploymentBrand } from "../brand/deployment.js";
+import { brandFontHashes, brandHashes } from "../brand/files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import { companiesOf, readCompanyLogos } from "./companies.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
@@ -184,22 +184,22 @@ async function findReusable(
   versionId: number,
   wanted: readonly WantedFile[],
 ): Promise<CampaignRender[]> {
+  const brand = await deploymentBrand();
   const { rows } = await client.query<RenderRow>(
     `${SELECT_RENDER} AND r.version_id = $2
        AND (r.status IN ('queued', 'running') OR EXISTS (
          SELECT 1 FROM campaign_assets a WHERE a.id = r.asset_id AND a.status = 'active'))
        AND NOT EXISTS (
          SELECT 1 FROM jsonb_to_recordset(r.made_with->'assets') AS used(source text, sha256 text)
-          WHERE used.source LIKE 'brand:%' AND NOT EXISTS (
-            SELECT 1 FROM edition_brand_files f
-             WHERE f.event_key = r.event_key AND 'brand:' || f.slot = used.source
-               AND f.sha256 = used.sha256))
+          WHERE used.source LIKE 'brand:%'
+            AND used.sha256 IS DISTINCT FROM
+              ($5::jsonb ->> substr(used.source, length('brand:') + 1)))
        AND COALESCE(r.made_with->'colors', $3::jsonb) = $3::jsonb
        AND (r.made_with IS NULL OR COALESCE(r.made_with->'fonts', '{}') = $4::jsonb)
       ORDER BY r.id DESC`,
     [
       ...[campaignId, versionId],
-      ...[await readBrandColors(client), await readBrandFonts(client)].map((own) =>
+      ...[brand.colors, brandFontHashes(brand), brandHashes(brand.files.values())].map((own) =>
         JSON.stringify(own),
       ),
     ],
@@ -280,7 +280,6 @@ export async function requestRenders(
     const template = templateOfVersion(version);
     await assertRenderable(client, { campaignId, template }, version.content, languages);
     await assertBrandComplete(
-      client,
       template.id,
       languages.flatMap((language) => {
         const { fields = {}, images = {} } = version.content[language] ?? {};

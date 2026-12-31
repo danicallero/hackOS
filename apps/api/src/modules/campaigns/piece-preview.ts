@@ -6,7 +6,6 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import sharp from "sharp";
 import { pool } from "../../db/pool.js";
 import { BadRequestError, ServiceUnavailableError } from "../../runtime/errors.js";
-import { readBrandColors } from "../brand/colors.js";
 import { readPieceBrand } from "../brand/files.js";
 import { companiesOf, readCompanyLogos } from "./companies.js";
 import { assertDesignOf, findPiece } from "./pieces.js";
@@ -64,7 +63,7 @@ export async function previewPiece(
   const fields = { ...variant.fields, ...Object.fromEntries(examples) };
   const noImage = (template.requiredImages ?? []).filter((name) => isMissing("image", name));
   const drawn = { format, fields, images: Object.keys(variant.images), design };
-  await assertBrandComplete(pool, template.id, [drawn]);
+  await assertBrandComplete(template.id, [drawn]);
   const companies = await companiesOf(pool, template, format, variant);
   const logos = await readCompanyLogos(template, companies ?? []);
   const example = noImage.length > 0 ? await exampleLogo() : "";
@@ -82,8 +81,7 @@ export async function previewPiece(
           ...logos,
           ...Object.fromEntries(noImage.map((name) => [name, example])),
         },
-        colors: await readBrandColors(pool),
-        brand: await readPieceBrand(campaignBrandSlots(template.id, drawn)),
+        ...(await readPieceBrand(campaignBrandSlots(template.id, drawn))),
       },
       caller,
     );

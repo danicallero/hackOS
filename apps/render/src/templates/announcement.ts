@@ -30,7 +30,7 @@ import { qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 import type { BrandAsset } from "../brand/library.js";
 import { shade } from "../brand/shades.js";
-import { isLinkPreview, linkPreviewPiece, type Piece } from "./announcement-link-preview.js";
+import { badge, isLinkPreview, linkPreviewPiece, type Piece } from "./announcement-link-preview.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
@@ -42,8 +42,8 @@ const EXIT_AT = 7.2;
  * #1420: the registration announcement, a copy of the 2027 registration poster published
  * by @gpul_ (`cartel-registro-16x9`): the lockup with its edition tag, the headline in a
  * speech bubble, the facts with icons, the QR code with the shrimp, Emilia on the red
- * streetlight, the web address with its stamp, the organizer and partner row and the MLH
- * badge. The QR code is generated from the `qr` field, or the web address when there is none.
+ * streetlight, the web address with its stamp, the organizer and partner row and the badge
+ * of the league. The QR code is generated from the `qr` field, or the web address when there is none.
  * The same piece covers every registration state (waitlist, open, acceptances, last
  * places) because only the words change, and every word comes from the request.
  *
@@ -123,6 +123,15 @@ const EMILIA_RATIO = 559 / 1331;
 const SHRIMP = { width: 210, height: 117 };
 const BADGE_WIDTH = 100;
 const BADGE_RATIO = 688 / 392.79;
+
+/** Without one the lockup row has the whole width. */
+const badgeAt = (right: number, hasBadge: boolean): Box =>
+  hasBadge
+    ? {
+        ...{ left: right - BADGE_WIDTH, top: 0 },
+        ...{ width: BADGE_WIDTH, height: BADGE_WIDTH * BADGE_RATIO },
+      }
+    : NOWHERE;
 
 /** A fact's icon and the gap after it. */
 const FACT_ICON = 54;
@@ -229,18 +238,14 @@ function stackBlocks(
   safe: Box,
   canvasHeight: number,
   dock: boolean,
+  hasBadge: boolean,
 ) {
   const left = safe.left;
   const right = safe.left + safe.width;
   const bottom = safe.top + safe.height;
   const frameWidth = right - left;
   const inner = frameWidth - 116;
-  const badge = {
-    left: right - BADGE_WIDTH,
-    top: 0,
-    width: BADGE_WIDTH,
-    height: BADGE_WIDTH * BADGE_RATIO,
-  };
+  const badge = badgeAt(right, hasBadge);
   // The badge hangs from the top edge; the lockup row moves under it when they would meet.
   const tagEnd = editionTag(fields.edition, { left: left + 58, top: 0, ...LOCKUP }, right);
   const clear = tagEnd.left + tagEnd.width < badge.left - 12 || safe.top >= badge.height + 12;
@@ -418,15 +423,10 @@ const TALL_FACT_ICON = 74;
  * frame beside the last facts; without one, the shrimp goes too and Emilia has the whole
  * width under the frame.
  */
-function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean) {
+function tallBlocks(fields: Record<string, string>, safe: Box, hasQr: boolean, hasBadge: boolean) {
   const { left } = safe;
   const right = left + safe.width;
-  const badge = {
-    left: right - BADGE_WIDTH,
-    top: 0,
-    width: BADGE_WIDTH,
-    height: BADGE_WIDTH * BADGE_RATIO,
-  };
+  const badge = badgeAt(right, hasBadge);
   const tagEnd = editionTag(fields.edition, { left: left + 58, top: 0, ...LOCKUP }, right);
   const clear = tagEnd.left + tagEnd.width < badge.left - 12 || safe.top >= badge.height + 12;
   const lockup = { left: left + 58, top: clear ? safe.top : badge.height + 12, ...LOCKUP };
@@ -562,6 +562,7 @@ export function posterLayout(
   format: CampaignFormat,
   fields: Record<string, string>,
   hasQr = qrTarget(fields) !== null,
+  hasBadge = true,
 ): PosterLayout {
   const { width, height, safe } = format;
   if (width / height > 1.5) {
@@ -627,8 +628,8 @@ export function posterLayout(
     scale,
     safe: safeBox,
     ...(width / height < 0.7
-      ? tallBlocks(fields, safeBox, hasQr)
-      : stackBlocks(fields, safeBox, canvas.height, width / height > 0.9)),
+      ? tallBlocks(fields, safeBox, hasQr, hasBadge)
+      : stackBlocks(fields, safeBox, canvas.height, width / height > 0.9, hasBadge)),
   };
 }
 
@@ -693,10 +694,10 @@ function footer(input: TemplateInput, layout: PosterLayout): string {
     const logo = logos[index] as BrandAsset;
     return img(brand, logo, box, `collaborator-${index}`, isOpaque(logo) ? "art opaque" : "art");
   });
-  const gpul = need(library.partners, "gpul", library);
+  const logo = need(library.organizer, "logo", library);
   return `<div id="footer" class="card in" style="${at(f)}"></div>
       ${organizer}${partners}
-      ${img(brand, gpul, { left: left + 61, top: top + 38, width: 75, height: 76 }, "gpul")}
+      ${img(brand, logo, { left: left + 61, top: top + 38, width: 75, height: 76 }, "organizer")}
       <div id="divider" style="left:${px(left + 193)};top:${px(top + 21)};height:${px(84)}"></div>
       ${row.join("\n      ")}`;
 }
@@ -882,11 +883,9 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
 }
 
 function posterPiece(input: TemplateInput): Piece {
-  const { format, brand, fields } = input;
+  const { format, brand, fields, images } = input;
   const target = codeOf(input);
-  const layout = posterLayout(format, fields, target !== null);
-  const { library } = brand;
-  const badge = img(brand, need(library.partners, "mlh", library), layout.badge, "badge");
+  const layout = posterLayout(format, fields, target !== null, Boolean(images.badge));
   const stage = `<div id="stage">
       <div id="frame" style="${at(layout.frame)}"></div>
       ${scene(input, layout)}
@@ -897,7 +896,7 @@ function posterPiece(input: TemplateInput): Piece {
       ${qr(input, layout, target)}
       ${address(fields, layout)}
       ${footer(input, layout)}
-      ${badge}
+      ${badge(input, layout.badge)}
     </div>`;
   return { stage, css: styles(layout, input) };
 }

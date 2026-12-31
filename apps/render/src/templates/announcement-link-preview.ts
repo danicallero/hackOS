@@ -36,7 +36,7 @@ const DETAIL = { size: 33, line: 1.25 };
 const DETAIL_ONE_ROW = 28;
 const EMILIA_HEIGHT = 150;
 const CRAB = { left: 1010, height: 186 };
-/** The GPUL mark on the crab's laptop, as fractions of the crab's box. */
+/** The organizer's mark on the crab's laptop, as fractions of the crab's box. */
 const LAPTOP_MARK = { left: 0.51, top: 0.063, width: 0.348, height: 0.27 };
 const SEAGULL = { left: 104, top: 96, width: 84 };
 const SHRIMP_WIDTH = 150;
@@ -242,12 +242,22 @@ function styles(input: TemplateInput, layout: LinkPreviewLayout, exitAt: number)
       ${exitAndKeyframes(exitAt)}`;
 }
 
+/** The badge of the league, if the piece brings one: whole, and hanging from the top edge (#2138). */
+export function badge({ brand, images }: TemplateInput, box: Box): string {
+  const asset = images.badge;
+  if (!asset) return "";
+  const scale = Math.min(box.width / asset.width, box.height / asset.height);
+  const [width, height] = [asset.width * scale, asset.height * scale];
+  const left = box.left + box.width - width;
+  return img(brand, asset, { left, top: box.top, width, height }, "badge");
+}
+
 /** A box inside another's, for art that moves with its own animation. */
 const within = ({ width, height }: Box): Box => ({ left: 0, top: 0, width, height });
 
 export function linkPreviewPiece(input: TemplateInput, exitAt: number): Piece {
   const { brand, fields, format } = input;
-  const { logos, partners, illustrations, characters } = brand.library;
+  const { logos, organizer, illustrations, characters } = brand.library;
   const layout = linkPreviewLayout(format, fields);
   const art = (assets: typeof logos, name: string, box: Box, id: string) =>
     img(brand, need(assets, name, brand.library), box, id);
@@ -270,9 +280,9 @@ export function linkPreviewPiece(input: TemplateInput, exitAt: number): Piece {
       ${ribbon(layout)}
       <div id="emilia-wrap" style="${at(layout.emilia)}">${art(characters, "emiliaKick", within(layout.emilia), "emilia")}</div>
       ${art(characters, "shrimp", layout.shrimp, "shrimp")}
-      <div id="crab-wrap" style="${at(crab)}">${art(characters, "crabLaptop", within(crab), "crab")}${art(partners, "gpulCream", mark, "laptop-mark")}</div>
+      <div id="crab-wrap" style="${at(crab)}">${art(characters, "crabLaptop", within(crab), "crab")}${art(organizer, "logoCream", mark, "laptop-mark")}</div>
       ${art(illustrations, "seagullWingsUp", layout.seagull, "seagull")}
-      ${art(partners, "mlh", layout.badge, "badge")}
+      ${badge(input, layout.badge)}
     </div>`;
   return { stage, css: styles(input, layout, exitAt) };
 }

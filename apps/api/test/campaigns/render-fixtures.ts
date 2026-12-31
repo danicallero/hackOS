@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { deletePrefix } from "../../src/lib/storage.js";
 import { asUser, createUserWithCapabilities, type useTestApp } from "../helpers.js";
-import { fillBrand } from "./brand-fixtures.js";
+import { restoreBrand } from "./brand-fixtures.js";
 import { campaignRequests } from "./fixtures.js";
 import { fakeRenderWorker } from "./render-server.js";
 
@@ -44,11 +44,11 @@ export function renderWorld(getApp: ReturnType<typeof useTestApp>) {
     server = await fakeRenderWorker();
     // The database starts from scratch in every test, but the bucket keeps its files.
     await pool.query(`ALTER TABLE campaigns ALTER COLUMN id RESTART WITH ${randomInt(1e6, 2e9)}`);
-    await fillBrand();
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    await restoreBrand();
     await server.close();
     const { rows } = await pool.query<{ id: number }>("SELECT id FROM campaigns");
     for (const { id } of rows) await deletePrefix(`campaigns/${id}/`);

@@ -3,6 +3,7 @@ import {
   BRAND_FONTS,
   BRAND_PLACES,
   BRAND_TITLE_FONT,
+  brandFilesByPlace,
   brandFontUsed,
   brandPlace,
   brandPlaceOfFile,
@@ -14,11 +15,18 @@ describe("brand slots (#2138)", () => {
     const slotOf = (name: string) => brandPlaceOfFile(name)?.key ?? null;
     expect(slotOf("hackudc-2027-horizontal-navy.svg")).toBe("logos.horizontal-navy");
     expect(slotOf("Emilia Wave.PNG")).toBe("characters.emiliaWave");
-    expect(slotOf("emilia_beacon_9.png")).toBe("characters.emiliaBeacon9");
-    expect(slotOf("mlh-trust-badge-2027.svg")).toBe("partners.mlh");
+    expect(slotOf("organizer_cream.svg")).toBe("organizer.logoCream");
     expect(slotOf("Text Bold.ttf")).toBe("fonts.textBold");
     expect(slotOf("registration-qr.svg")).toBeNull();
     expect(slotOf("gallery-10.svg")).toBeNull();
+  });
+
+  it("leaves out what is not of the brand, and does not choose between two files", () => {
+    const files = ["/brand/logos/crab.png", "/brand/crab.txt", "/brand/notes.svg"];
+    expect(brandFilesByPlace(files)).toEqual({ "characters.crab": "/brand/logos/crab.png" });
+    expect(() => brandFilesByPlace([...files, "/brand/crab-2.svg"])).toThrow(
+      "both for characters.crab",
+    );
   });
 
   it("gives every slot a file name of its own", () => {
@@ -28,7 +36,7 @@ describe("brand slots (#2138)", () => {
     }
   });
 
-  it("takes the nearest weight for a text font the edition lacks, and none for the title", () => {
+  it("takes the nearest weight for a text font the brand lacks, and none for the title", () => {
     const usedWith = (...uploaded: string[]) =>
       BRAND_FONTS.map((font) => brandFontUsed(font, (key) => uploaded.includes(key))?.name ?? null);
     expect(BRAND_TITLE_FONT.name).toBe("title");

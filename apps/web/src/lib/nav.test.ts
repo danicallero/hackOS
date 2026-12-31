@@ -509,7 +509,6 @@ describe("quick search sub-destinations (#1182)", () => {
     const hrefs = hrefsFor(contextFor([CAPABILITIES.WALLET_MANAGE]));
     expect(hrefs).toContain("/settings/event?tab=wallet");
     expect(hrefs).not.toContain("/settings/event?tab=venue");
-    expect(hrefs).not.toContain("/settings/event?tab=brand");
     expect(hrefs).not.toContain("/settings/event?tab=danger");
   });
 

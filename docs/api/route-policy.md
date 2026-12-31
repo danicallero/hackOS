@@ -83,12 +83,6 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/audit/actions` | capability:audit:read |
 | POST | `/api/audit/export` | capability:audit:read + email-verification:caller + edition:global |
 | POST | `/api/auth/resend-verification` | token:email-verification-resend + edition:global |
-| GET | `/api/brand/colors` | capability:brand:manage |
-| PATCH | `/api/brand/colors` | capability:brand:manage + email-verification:caller |
-| GET | `/api/brand/files` | capability:brand:manage |
-| DELETE | `/api/brand/files/:slot` | capability:brand:manage + email-verification:caller |
-| GET | `/api/brand/files/:slot` | capability:brand:manage |
-| PUT | `/api/brand/files/:slot` | capability:brand:manage + email-verification:caller |
 | GET | `/api/campaigns` | capability:campaigns:read |
 | POST | `/api/campaigns` | capability:campaigns:write + email-verification:caller |
 | GET | `/api/campaigns/:id` | capability:campaigns:read |
