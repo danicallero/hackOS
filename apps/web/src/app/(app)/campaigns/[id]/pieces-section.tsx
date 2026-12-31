@@ -5,6 +5,8 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useId, useState } from "react";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { PageSection } from "@/components/common/page-section";
+import { useServerResource } from "@/hooks/use-server-resource";
+import { pieceListKey, piecesApi } from "@/lib/campaign-pieces";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { PieceList } from "./piece-list";
@@ -17,17 +19,26 @@ export function PiecesSection({ campaign }: { campaign: Campaign }) {
   // Remounting reads again: a piece that changes state moves from one list to the other.
   const [moves, setMoves] = useState(0);
 
+  const archived = useServerResource(pieceListKey(campaign.id, "archived", 0), (signal) =>
+    piecesApi.list(campaign.id, "archived", 0, signal),
+  );
+
   const lists = {
     campaignId: campaign.id,
     canChange,
-    onStatusChanged: () => setMoves((current) => current + 1),
+    onStatusChanged: () => {
+      setMoves((current) => current + 1);
+      void archived.reload();
+    },
   };
   return (
-    <PageSection title={t("campaignPieces")} namedBy="view">
+    <PageSection title={t("campaignPieces")}>
       <PieceList key={`active-${moves}`} {...lists} status="active" />
-      <DisclosureButton open={archivedOpen} controls={archivedId} onOpenChange={setArchivedOpen}>
-        {t("campaignPiecesArchived")}
-      </DisclosureButton>
+      {(archivedOpen || (archived.data?.total ?? 0) > 0) && (
+        <DisclosureButton open={archivedOpen} controls={archivedId} onOpenChange={setArchivedOpen}>
+          {t("campaignPiecesArchived")}
+        </DisclosureButton>
+      )}
       {archivedOpen && (
         <div id={archivedId}>
           <PieceList key={`archived-${moves}`} {...lists} status="archived" />

@@ -175,7 +175,7 @@
       "subject": "Happy {{year}} from {{eventName}}!",
       "inMonth": "in {{month}}",
       "soon": "very soon",
-      "alt": "Emilia, the HackUDC seagull, in a party hat with a glass of grapes next to the Puerta del Sol clock, among confetti and fireworks",
+      "alt": "Happy {{year}}! Emilia, the HackUDC seagull, in a party hat with a glass of grapes, among confetti and fireworks",
       "greeting": "Happy New Year! We hope you're having a lovely few days with your people and that you've had some time to rest.\n\nWe're busy getting {{eventName}} ready, and we can't wait. We'll finally see you {{when}}, and we're so happy you'll be there.\n\nThe one with the grapes is Emilia, our mascot. She's looking forward to meeting you too. In Spain we eat twelve grapes at midnight on New Year's Eve.\n\nWe hope {{year}} is really good to you.",
       "place": {
         "name": "With a place from an application",

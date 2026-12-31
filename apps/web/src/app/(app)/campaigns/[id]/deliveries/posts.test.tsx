@@ -10,7 +10,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { getByRole, queryByRole } from "@testing-library/dom";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, apiUpload } from "@/lib/api";
 import { setupEditorPage } from "../editor-test-kit";
 import CampaignPage from "../page";
 import CampaignDeliveryPage from "./[deliveryId]/page";
@@ -33,10 +33,12 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warni
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  apiUpload: vi.fn(),
   apiFile: vi.fn(),
 }));
 
-const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND } = CAPABILITIES;
+const { CAMPAIGNS_READ, CAMPAIGNS_WRITE, CAMPAIGNS_APPROVE, CAMPAIGNS_SEND, CAMPAIGNS_RENDER } =
+  CAPABILITIES;
 
 const LINKEDIN = { id: "li", network: "linkedin", name: "Example" } as const;
 const INSTAGRAM = { id: "ig", network: "instagram", name: "Example" } as const;
@@ -251,6 +253,59 @@ describe("writing a social post (#1420)", () => {
     expect(
       queryByRole(document.body, "button", { name: "rowActionsAria poster-21.png" }),
     ).toBeNull();
+  });
+
+  it("saves what is written and starts a design for it, in its language", async () => {
+    view.caps.add(CAMPAIGNS_RENDER);
+    stored.delivery = social({
+      post: { channel: LINKEDIN, placement: "feed", language: "gl", text: "Doors open" },
+    });
+    await open();
+    await write("campaignEmailBody", "We are open");
+    await press("campaignPostAddFiles");
+    await press("createCampaignPiece");
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(input("name").value).toBe("Teaser");
+    await choose("combobox", "campaignStartFrom");
+    await choose("option", "campaignTemplate_announcement");
+    answerPost = () => ({ id: 3, campaignId: 7, latestVersion: 1 });
+    await pressInDialog("create");
+    expect(post).toHaveBeenLastCalledWith(
+      "/api/campaigns/7/pieces",
+      expect.objectContaining({
+        name: "Teaser",
+        content: { gl: { fields: {}, images: {} } },
+      }),
+    );
+    expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/pieces/3?post=5");
+  });
+
+  it("does not start a design when what is written could not be saved", async () => {
+    view.caps.add(CAMPAIGNS_RENDER);
+    await open();
+    await write("campaignEmailBody", "We are open");
+    patch.mockRejectedValueOnce(refusal("campaign_archived"));
+    await press("campaignPostAddFiles");
+    await press("createCampaignPiece");
+    expect(queryByRole(document.body, "dialog")).toBeNull();
+  });
+
+  it("puts what is uploaded there into the post", async () => {
+    vi.mocked(apiUpload).mockResolvedValue(file(31));
+    await open();
+    await press("campaignPostAddFiles");
+    const chooser = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await act(async () =>
+      kit.person.user.upload(chooser, new File(["x"], "a.png", { type: "image/png" })),
+    );
+    await save();
+    expect(patch.mock.calls.at(-1)?.[1]).toMatchObject({ items: [{ assetId: 31 }] });
+  });
+
+  it("does not offer to design to whoever cannot make the file", async () => {
+    await open();
+    await press("campaignPostAddFiles");
+    noButton("createCampaignPiece");
   });
 
   it("asks for the title and the tags in a forum, and saves them", async () => {

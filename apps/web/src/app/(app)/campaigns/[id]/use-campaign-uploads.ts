@@ -46,3 +46,5 @@ export function useCampaignUploads(
       ),
   };
 }
+
+export type CampaignUploads = ReturnType<typeof useCampaignUploads>;

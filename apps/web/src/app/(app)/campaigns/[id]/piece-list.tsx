@@ -3,7 +3,7 @@
 import type { CampaignPiece, CampaignStatus } from "@hackos/shared/campaigns";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine } from "@/components/common/empty-state";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RowList } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
@@ -50,10 +50,9 @@ export function PieceList({
         query={{ data: page.data?.items ?? null, error: page.error, refetch: page.reload }}
         failure={t("couldNotLoadCampaignPieces")}
         empty={
-          <EmptyState
-            art={archived ? "folder" : "list"}
-            title={t(archived ? "noArchivedCampaignPieces" : "noActiveCampaignPieces")}
-          />
+          <EmptyLine>
+            {t(archived ? "noArchivedCampaignPieces" : "noActiveCampaignPieces")}
+          </EmptyLine>
         }
       >
         {(pieces) => (

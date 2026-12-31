@@ -2,7 +2,6 @@
 
 import {
   CAMPAIGN_NAME_MAX_LENGTH,
-  CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_STARTERS,
   type Campaign,
   type CampaignStarter,
@@ -11,7 +10,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -33,7 +31,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useAppForm } from "@/hooks/use-app-form";
 import { useMounted } from "@/hooks/use-mounted";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -48,15 +45,13 @@ const BLANK = "blank";
 const starterValue = (starter: CampaignStarter) => `starter:${starter}`;
 
 const titleOf = (isTemplate: boolean, copies: boolean): MessageKey => {
-  if (copies) return isTemplate ? "campaignSaveAsTemplate" : "campaignUseTemplate";
-  return isTemplate ? "createCampaignTemplate" : "createCampaign";
+  if (isTemplate) return "campaignSaveAsTemplate";
+  return copies ? "campaignUseTemplate" : "createCampaign";
 };
 
 const createSchema = (t: Translate) =>
   z.object({
     name: z.string().refine((value) => campaignName(value) !== "", t("fieldRequired")),
-    // Its counter says it under the field.
-    objective: z.string().refine((value) => !overLimit(value, CAMPAIGN_OBJECTIVE_MAX_LENGTH)),
   });
 type CreateValues = z.infer<ReturnType<typeof createSchema>>;
 
@@ -82,7 +77,7 @@ export function CreateCampaignPanel({
   const router = useRouter();
   const mounted = useMounted();
   const [templateId, setTemplateId] = useState(BLANK);
-  const asksForStart = !from && !starter && !isTemplate;
+  const asksForStart = !from && !starter;
   const templates = useServerResource(
     templateChoicesKey,
     (signal) => campaignsApi.templateChoices(signal),
@@ -100,7 +95,7 @@ export function CreateCampaignPanel({
   const schema = useMemo(() => createSchema(t), [t]);
   const form = useAppForm<CreateValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: starter ? t(STARTER_NAME[starter]) : (from?.name ?? ""), objective: "" },
+    defaultValues: { name: starter ? t(STARTER_NAME[starter]) : (from?.name ?? "") },
   });
   const { isDirty, isSubmitting } = form.formState;
   useUnsavedChangesGuard((isDirty || templateId !== BLANK) && !isSubmitting);
@@ -115,11 +110,7 @@ export function CreateCampaignPanel({
       const source = readyMade ? await campaignsApi.addStarter(readyMade) : original;
       const campaign = source
         ? await campaignsApi.copy(source.id, { name, isTemplate })
-        : await campaignsApi.create({
-            name,
-            objective: values.objective.trim() || null,
-            isTemplate,
-          });
+        : await campaignsApi.create({ name, objective: null });
       storeCampaign(campaign);
       toast.success(t(isTemplate ? "campaignTemplateCreated" : "campaignCreated"), {
         compactTitle: title,
@@ -208,30 +199,6 @@ export function CreateCampaignPanel({
               </FormItem>
             )}
           />
-          {!original && !readyMade && (
-            <FormField
-              control={form.control}
-              name="objective"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("campaignObjective")}</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      readOnly={isSubmitting}
-                      {...field}
-                      aria-invalid={overLimit(field.value, CAMPAIGN_OBJECTIVE_MAX_LENGTH)}
-                      aria-describedby={`${formId}-objective-count`}
-                    />
-                  </FormControl>
-                  <CharacterCount
-                    id={`${formId}-objective-count`}
-                    value={field.value}
-                    max={CAMPAIGN_OBJECTIVE_MAX_LENGTH}
-                  />
-                </FormItem>
-              )}
-            />
-          )}
         </form>
       </Form>
     </Modal>

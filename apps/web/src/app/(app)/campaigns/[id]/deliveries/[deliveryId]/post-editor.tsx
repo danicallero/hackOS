@@ -18,6 +18,7 @@ import {
 } from "@/lib/campaign-posts";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
+import { CreateItemPanel } from "../../../create-item-panel";
 import { CorrectPost } from "./correct-post";
 import { DeliveryApproval } from "./delivery-approval";
 import { DeliveryEditor, useReopening } from "./delivery-editor";
@@ -70,7 +71,9 @@ export function PostEditor({
   /** Reads the campaign and the delivery again. */
   onStale: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
+  const mayRender = useCan(CAPABILITIES.CAMPAIGNS_RENDER);
+  const [designing, setDesigning] = useState(false);
   const draft = usePostDraft(delivery);
   const actions = usePostActions(delivery, draft, onStale);
   const reopening = useReopening(delivery, draft, actions.clearFailure);
@@ -99,6 +102,12 @@ export function PostEditor({
     return problems.some(({ reason }) => reason !== "result_not_public")
       ? "campaignPostApproveFixFirst"
       : null;
+  }
+
+  /** The design is another page, so what is written here is saved before leaving. */
+  async function design() {
+    if (draft.conflict || (draft.dirty && !(await actions.save()))) return;
+    setDesigning(true);
   }
 
   return (
@@ -136,10 +145,24 @@ export function PostEditor({
             files={files}
             problems={isUnpublished(delivery) && delivery.status !== "canceled" ? problems : []}
             draft={readOnly ? undefined : draft}
+            onDesign={mayRender ? () => void design() : undefined}
           />
         </>
       }
     >
+      {!readOnly && (
+        <CreateItemPanel
+          kind="piece"
+          campaign={campaign}
+          forPost={{
+            id: delivery.id,
+            name: delivery.name,
+            language: post?.language ?? language,
+          }}
+          open={designing}
+          onOpenChange={setDesigning}
+        />
+      )}
       {access.canApprove && delivery.status === "draft" && (
         <DeliveryApproval delivery={delivery} blocked={blocked()} actions={actions} />
       )}

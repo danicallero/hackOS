@@ -582,11 +582,11 @@
       "restored": "{actor} restauró la campaña {thing}"
     },
     "campaign_piece": {
-      "created": "{actor} creó la pieza {thing}",
-      "updated": "{actor} editó la pieza {thing}",
-      "version_saved": "{actor} guardó una versión de la pieza {thing}",
-      "archived": "{actor} archivó la pieza {thing}",
-      "restored": "{actor} restauró la pieza {thing}"
+      "created": "{actor} creó el diseño {thing}",
+      "updated": "{actor} editó el diseño {thing}",
+      "version_saved": "{actor} guardó una versión del diseño {thing}",
+      "archived": "{actor} archivó el diseño {thing}",
+      "restored": "{actor} restauró el diseño {thing}"
     },
     "campaign_asset": {
       "uploaded": "{actor} subió un archivo a la campaña {thing}",
@@ -596,15 +596,15 @@
       "deleted": "{actor} eliminó un archivo de la campaña {thing}"
     },
     "campaign_render": {
-      "requested": "{actor} pidió un archivo de la pieza {thing}",
-      "canceled": "{actor} canceló un archivo de la pieza {thing}"
+      "requested": "{actor} pidió un archivo del diseño {thing}",
+      "canceled": "{actor} canceló un archivo del diseño {thing}"
     },
     "campaign_delivery": {
-      "created": "{actor} creó la entrega {thing}",
-      "updated": "{actor} editó la entrega {thing}",
-      "approved": "{actor} aprobó la entrega {thing}",
-      "approval_withdrawn": "{actor} retiró la aprobación de la entrega {thing}",
-      "canceled": "{actor} canceló la entrega {thing}",
+      "created": "{actor} creó {thing}, un correo o publicación de campaña",
+      "updated": "{actor} editó {thing}, un correo o publicación de campaña",
+      "approved": "{actor} aprobó {thing}, un correo o publicación de campaña",
+      "approval_withdrawn": "{actor} retiró la aprobación de {thing}, un correo o publicación de campaña",
+      "canceled": "{actor} canceló {thing}, un correo o publicación de campaña",
       "test_requested": "{actor} envió una prueba del correo {thing}",
       "recipients_viewed": "{actor} miró quién recibe el correo {thing}",
       "send_started": "{actor} envió el correo {thing}",
@@ -1123,7 +1123,7 @@
     "languages": "Idiomas",
     "campaignId": "Campaña",
     "objective": "Objetivo",
-    "pieceId": "Pieza",
+    "pieceId": "Diseño",
     "version": "Versión",
     "leftOut": "Fuera del envío",
     "notSent": "Sin enviar",

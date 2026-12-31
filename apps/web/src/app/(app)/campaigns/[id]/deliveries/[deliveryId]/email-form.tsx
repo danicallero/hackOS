@@ -34,7 +34,7 @@ import { TextLength } from "../../text-length";
 import { EmailBodyField } from "./email-body-field";
 import { EmailContent } from "./email-content";
 import { FieldNote, TextLine } from "./text-line";
-import type { EmailDraft } from "./use-email-draft";
+import { BLANK, type EmailDraft } from "./use-email-draft";
 
 interface FormProps {
   campaignId: number;
@@ -79,7 +79,8 @@ function LanguagePanel({ language, ...props }: FormProps & { language: Language 
   const { t } = useLocale();
   const { draft, readOnly } = props;
   const { email } = draft.content;
-  const content = email[language];
+  const isUnstarted = !readOnly && LANGS.every((lang) => !email[lang]);
+  const content = email[language] ?? (isUnstarted ? BLANK : undefined);
   if (!content) {
     const other = campaignEmailLanguage(email, language);
     return (
@@ -180,7 +181,7 @@ function LanguageFields({
           <TextLength length={content.body.length} max={max} />
         </FieldNote>
       </div>
-      {!readOnly && (
+      {!readOnly && draft.content.email[language] && (
         <div>
           <Button
             type="button"

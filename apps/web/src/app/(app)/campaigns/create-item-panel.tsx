@@ -4,6 +4,7 @@ import { CAMPAIGN_DESIGN_TEMPLATE, starterDesign } from "@hackos/shared/campaign
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { CAMPAIGN_NAME_MAX_LENGTH, type Campaign } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { Language } from "@hackos/shared/locale";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -16,7 +17,9 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -44,11 +47,15 @@ const FAILURE: Record<CreateKind, MessageKey> = {
   social: "couldNotCreateCampaignPost",
   piece: "couldNotCreateCampaignPiece",
 };
-/** The one that starts with nothing decided goes first. */
-const TEMPLATES = [
-  CAMPAIGN_TEMPLATES.design,
-  ...Object.values(CAMPAIGN_TEMPLATES).filter(({ id }) => id !== CAMPAIGN_DESIGN_TEMPLATE),
+/** The brand sheet and the sample are for whoever makes templates, not for a campaign. */
+const NOT_FOR_CAMPAIGNS: readonly string[] = [
+  CAMPAIGN_DESIGN_TEMPLATE,
+  CAMPAIGN_TEMPLATES["brand-sheet"].id,
+  CAMPAIGN_TEMPLATES.sample.id,
 ];
+const READY_MADE = Object.values(CAMPAIGN_TEMPLATES).filter(
+  ({ id }) => !NOT_FOR_CAMPAIGNS.includes(id),
+);
 const NEW_CAMPAIGN = "new";
 const BLANK = "blank";
 const PLACE_REMINDER = "place_reminder";
@@ -57,12 +64,15 @@ const PLACE_REMINDER = "place_reminder";
 export function CreateItemPanel({
   kind,
   campaign,
+  forPost,
   open,
   onOpenChange,
 }: {
   kind: CreateKind;
   /** The one it is created in; without it, the dialog asks. */
   campaign?: Campaign;
+  /** The post a design is made for, which gives it its name and its language. */
+  forPost?: { id: number; name: string; language: Language };
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -71,11 +81,9 @@ export function CreateItemPanel({
   const mounted = useMounted();
   const id = useId();
   const canRemind = useCan(CAPABILITIES.APPLICATIONS_REVIEW) && kind === "email";
-  const [name, setName] = useState("");
+  const [name, setName] = useState(forPost?.name ?? "");
   const [start, setStart] = useState(BLANK);
-  const [chosen, setChosen] = useState("");
-  const [newName, setNewName] = useState("");
-  const [templateId, setTemplateId] = useState<string>("");
+  const [target, setTarget] = useState(NEW_CAMPAIGN);
   const [asked, setAsked] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
@@ -98,39 +106,34 @@ export function CreateItemPanel({
   const source = kind === "piece" ? templatePieces : templates;
   const starts = source.data?.items ?? [];
   const campaigns = choices.data?.items ?? [];
-  // With no campaign to choose from, the only thing left to say is the name of the first one.
-  const target = chosen || (choices.data && campaigns.length === 0 ? NEW_CAMPAIGN : "");
   useUnsavedChangesGuard(
-    (name !== "" || start !== BLANK || chosen !== "" || newName !== "" || templateId !== "") &&
-      !pending,
+    (name !== (forPost?.name ?? "") || start !== BLANK || target !== NEW_CAMPAIGN) && !pending,
   );
 
   const original = starts.find(({ id: startId }) => String(startId) === start);
-  const template = TEMPLATES.find((candidate) => candidate.id === templateId);
-  const missing = {
-    name: campaignName(name) === "",
-    campaign: !campaign && target === "",
-    newName: !campaign && target === NEW_CAMPAIGN && campaignName(newName) === "",
-    template: kind === "piece" && !original && !template,
-  };
+  const template = READY_MADE.find(({ id: templateId }) => templateId === start);
+  const isUnnamed = campaignName(name) === "";
 
   /** Its name is the best guess until somebody writes one. */
   function startFrom(next: string) {
-    const nameOf = (value: string) =>
-      value === PLACE_REMINDER
-        ? t("campaignPlaceReminderName")
-        : (starts.find(({ id: startId }) => String(startId) === value)?.name ?? "");
-    if (name === "" || name === nameOf(start)) setName(nameOf(next));
+    const nameOf = (value: string) => {
+      if (value === PLACE_REMINDER) return t("campaignPlaceReminderName");
+      if (value === BLANK) return "";
+      return (
+        starts.find(({ id: startId }) => String(startId) === value)?.name ?? templateName(value, t)
+      );
+    };
+    if (!forPost && (name === "" || name === nameOf(start))) setName(nameOf(next));
     setStart(next);
   }
 
   async function campaignId(): Promise<number> {
     if (campaign) return campaign.id;
     if (target !== NEW_CAMPAIGN) return Number(target);
-    const created = await campaignsApi.create({ name: campaignName(newName), objective: null });
+    const created = await campaignsApi.create({ name: campaignName(name), objective: null });
     storeCampaign(created);
     // If the rest fails, trying again uses this one instead of making another.
-    setChosen(String(created.id));
+    setTarget(String(created.id));
     choices.refresh();
     return created.id;
   }
@@ -146,7 +149,9 @@ export function CreateItemPanel({
       name: own,
       template: { id: chosenId, version },
       // The API asks for a language: the author starts in their own and adds the others.
-      content: { [language]: { fields: isDesign ? { text1: own } : {}, images: {} } },
+      content: {
+        [forPost?.language ?? language]: { fields: isDesign ? { text1: own } : {}, images: {} },
+      },
       ...(isDesign && {
         design: starterDesign((await piecesApi.brand()).files.map(({ slot }) => slot)),
       }),
@@ -157,7 +162,7 @@ export function CreateItemPanel({
     if (kind === "piece") {
       const piece = await piecesApi.create(owner, await newPiece());
       storePiece(piece);
-      return `/campaigns/${owner}/pieces/${piece.id}`;
+      return `/campaigns/${owner}/pieces/${piece.id}${forPost ? `?post=${forPost.id}` : ""}`;
     }
     const delivery = await deliveriesApi.create(owner, {
       kind: deliveryKind,
@@ -174,18 +179,16 @@ export function CreateItemPanel({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setAsked(true);
-    if (creating.current || Object.values(missing).some(Boolean)) return;
+    if (creating.current || isUnnamed) return;
     creating.current = true;
     setPending(true);
     setFailure(null);
     try {
       const href = await createIn(await campaignId());
       onOpenChange(false);
-      setName("");
+      setName(forPost?.name ?? "");
       setStart(BLANK);
-      setChosen("");
-      setNewName("");
-      setTemplateId("");
+      setTarget(NEW_CAMPAIGN);
       setAsked(false);
       if (mounted.current) router.push(href);
     } catch (err) {
@@ -195,14 +198,6 @@ export function CreateItemPanel({
       setPending(false);
     }
   }
-
-  const invalid = (field: keyof typeof missing) => ({
-    "aria-invalid": (asked && missing[field]) || undefined,
-    "aria-describedby": asked && missing[field] ? `${id}-${field}-error` : undefined,
-  });
-  const error = (field: keyof typeof missing) =>
-    asked &&
-    missing[field] && <FieldError id={`${id}-${field}-error`}>{t("fieldRequired")}</FieldError>;
 
   return (
     <Modal
@@ -249,7 +244,7 @@ export function CreateItemPanel({
             onRetry={choices.reload}
           />
         )}
-        {(canRemind || starts.length > 0) && (
+        {(kind === "piece" || canRemind || starts.length > 0) && (
           <div className="grid gap-2">
             <Label htmlFor={`${id}-start`}>{t("campaignStartFrom")}</Label>
             <Select value={start} onValueChange={startFrom} disabled={pending}>
@@ -261,11 +256,26 @@ export function CreateItemPanel({
                 {canRemind && (
                   <SelectItem value={PLACE_REMINDER}>{t("newCampaignPlaceReminder")}</SelectItem>
                 )}
-                {starts.map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
-                    {`${item.name} (${item.campaign.name})`}
-                  </SelectItem>
-                ))}
+                {starts.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel>{t("campaignStartTemplates")}</SelectLabel>
+                    {starts.map((item) => (
+                      <SelectItem key={item.id} value={String(item.id)}>
+                        {`${item.name} (${item.campaign.name})`}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {kind === "piece" && (
+                  <SelectGroup>
+                    <SelectLabel>{t("campaignDesignReadyMade")}</SelectLabel>
+                    {READY_MADE.map(({ id: templateId }) => (
+                      <SelectItem key={templateId} value={templateId}>
+                        {templateName(templateId, t)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -282,79 +292,29 @@ export function CreateItemPanel({
             value={name}
             onChange={(event) => setName(event.target.value)}
             aria-required
-            {...invalid("name")}
+            aria-invalid={(asked && isUnnamed) || undefined}
+            aria-describedby={asked && isUnnamed ? `${id}-name-error` : undefined}
           />
-          {error("name")}
+          {asked && isUnnamed && (
+            <FieldError id={`${id}-name-error`}>{t("fieldRequired")}</FieldError>
+          )}
         </div>
-        {kind === "piece" && !original && (
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-template`} required>
-              {t("campaignPieceTemplate")}
-            </Label>
-            <Select value={templateId} onValueChange={setTemplateId} disabled={pending}>
-              <SelectTrigger
-                id={`${id}-template`}
-                className="w-full"
-                aria-required
-                {...invalid("template")}
-              >
-                <SelectValue placeholder={t("notSet")} />
-              </SelectTrigger>
-              <SelectContent>
-                {TEMPLATES.map((option) => (
-                  <SelectItem key={option.id} value={option.id}>
-                    {templateName(option.id, t)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {error("template") || (
-              <p className="text-muted-foreground text-sm">{t("campaignPieceTemplateFixed")}</p>
-            )}
-          </div>
-        )}
         {!campaign && campaigns.length > 0 && (
           <div className="grid gap-2">
-            <Label htmlFor={`${id}-campaign`} required>
-              {t("campaignLabel")}
-            </Label>
-            <Select value={target} onValueChange={setChosen} disabled={pending}>
-              <SelectTrigger
-                id={`${id}-campaign`}
-                className="w-full"
-                aria-required
-                {...invalid("campaign")}
-              >
-                <SelectValue placeholder={t("notSet")} />
+            <Label htmlFor={`${id}-campaign`}>{t("campaignLabel")}</Label>
+            <Select value={target} onValueChange={setTarget} disabled={pending}>
+              <SelectTrigger id={`${id}-campaign`} className="w-full">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={NEW_CAMPAIGN}>{t("campaignNewWithName")}</SelectItem>
                 {campaigns.map((option) => (
                   <SelectItem key={option.id} value={String(option.id)}>
                     {option.name}
                   </SelectItem>
                 ))}
-                <SelectItem value={NEW_CAMPAIGN}>{t("createCampaign")}</SelectItem>
               </SelectContent>
             </Select>
-            {error("campaign")}
-          </div>
-        )}
-        {!campaign && target === NEW_CAMPAIGN && (
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-new`} required>
-              {t("campaignNameOf")}
-            </Label>
-            <Input
-              id={`${id}-new`}
-              autoComplete="off"
-              maxLength={CAMPAIGN_NAME_MAX_LENGTH}
-              readOnly={pending}
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-              aria-required
-              {...invalid("newName")}
-            />
-            {error("newName")}
           </div>
         )}
       </form>

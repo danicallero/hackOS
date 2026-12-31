@@ -81,16 +81,19 @@ export function useDeliveryActions(
     if (CHANGED_ELSEWHERE.includes(apiErrorReason(error))) onStale();
   }
 
-  async function run(action: Action, task: () => Promise<void>) {
-    if (running.current) return;
+  /** Whether it was done. */
+  async function run(action: Action, task: () => Promise<void>): Promise<boolean> {
+    if (running.current) return false;
     running.current = true;
     setPending(action);
     setFailure(null);
     try {
       await task();
+      return true;
     } catch (error) {
       refused(error);
       setFailure({ action, error });
+      return false;
     } finally {
       running.current = false;
       setPending(null);

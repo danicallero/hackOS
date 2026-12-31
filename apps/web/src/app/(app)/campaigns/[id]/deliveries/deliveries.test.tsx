@@ -303,10 +303,20 @@ describe("writing an email (#1420)", () => {
   it("does not put the removed text over one written since", async () => {
     await open();
     await press("campaignPieceRemoveLanguage EN");
-    await press("campaignPieceBlankLanguage");
     await write("campaignEmailSubject", "New");
     await undoLast();
     expect(input("campaignEmailSubject").value).toBe("New");
+  });
+
+  it("opens ready to write while it has no language", async () => {
+    stored.delivery = delivery({});
+    await open();
+    noButton("campaignPieceBlankLanguage");
+    noButton(/^campaignPieceRemoveLanguage/);
+    await write("campaignEmailSubject", "Hello");
+    patch.mockResolvedValue(delivery(undefined, { revision: 4 }));
+    await save();
+    expect(lastPatch()[1]).toMatchObject({ email: { en: { subject: "Hello" } } });
   });
 
   it("renames it without losing what is being written", async () => {

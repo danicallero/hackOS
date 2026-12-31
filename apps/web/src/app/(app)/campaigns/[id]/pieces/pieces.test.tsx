@@ -254,12 +254,13 @@ describe("pieces of a campaign (#1420)", () => {
     await press("create");
     await choose("menuitem", "campaignGraphicPiece");
     await press("create");
-    expect(getAllByRole(document.body, "alert")).toHaveLength(2);
+    expect(getAllByRole(document.body, "alert")).toHaveLength(1);
     expect(post).not.toHaveBeenCalled();
 
-    await choose("combobox", /^campaignPieceTemplate/);
+    await act(async () => person.user.type(input("name"), " Launch"));
+    await choose("combobox", "campaignStartFrom");
     await choose("option", "campaignTemplate_announcement");
-    await act(async () => person.user.type(input("name"), " Launch{Enter}{Enter}"));
+    await act(async () => person.user.type(input("name"), "{Enter}{Enter}"));
     await act(async () => finish(piece()));
     expect(post.mock.calls).toEqual([
       [
@@ -282,11 +283,12 @@ describe("pieces of a campaign (#1420)", () => {
       return archived;
     }) as typeof api.post);
     await open(<CampaignPage />);
-    await press("campaignPiecesArchived");
+    noButton("campaignPiecesArchived");
     await press("rowActionsAria Example Labs");
     await choose("menuitem", "archive");
     expect(lastPost()[0]).toBe("/api/campaigns/7/pieces/3/archive");
     shows("noActiveCampaignPieces");
+    await press("campaignPiecesArchived");
     shows("Example Labs");
   });
 
