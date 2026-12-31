@@ -19,6 +19,7 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import { destinationForKind } from "@/lib/invite-destination";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import type { InviteLookup, Me } from "@/lib/types";
 
@@ -100,7 +101,7 @@ export function LinkInvite({
         }
         if (lookup.enterpriseName)
           toast.success(t("inviteLinkedEnterprise", { enterprise: lookup.enterpriseName }));
-        router.replace(`/enterprises/${enterpriseId}`);
+        router.replace(sponsorLogisticsHref("company", enterpriseId));
       },
       (err) => (err instanceof ApiError ? linkErrorText(err, t) : t("couldNotLinkAccount")),
     );

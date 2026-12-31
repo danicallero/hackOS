@@ -102,11 +102,11 @@ describe("attendsAsParticipant / companyHome", () => {
       companyHome({ isSponsorRep: false, soleSponsorEnterpriseId: null }, companies),
     ).toBeNull();
     expect(companyHome({ isSponsorRep: true, soleSponsorEnterpriseId: 4 }, companies)).toEqual({
-      href: "/enterprises/4",
+      href: "/sponsor-logistics?tab=company",
       name: "Orbital Labs",
     });
     expect(companyHome({ isSponsorRep: true, soleSponsorEnterpriseId: null }, companies)).toEqual({
-      href: "/enterprises",
+      href: "/sponsor-logistics?tab=company",
     });
   });
 });

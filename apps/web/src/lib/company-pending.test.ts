@@ -30,6 +30,7 @@ const challenge = (values: Partial<Challenge> = {}): Challenge => ({
 });
 
 const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput => ({
+  hasDescription: true,
   challenges: [],
   canPublish: false,
   talks: null,
@@ -37,7 +38,7 @@ const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput =
   merchCount: 0,
   helper: null,
   dueDate: { challenges: null, merch: null, schedule: null },
-  hrefs: { talks: "/talks", merch: "/merch", helper: "/helper" },
+  hrefs: { description: "/description", talks: "/talks", merch: "/merch", helper: "/helper" },
   ...values,
 });
 
@@ -119,10 +120,11 @@ describe("companyPending (H73)", () => {
         dueDate: { challenges: "2027-02-01", merch: "2027-01-15", schedule: null },
       }),
     ).map((item) => item.key);
-    expect(keys).toEqual(["merch", "challenge-3", "talk"]);
+    expect(keys).toEqual(["merch", "challenge-3", "talk", "description"]);
     const done = companyPending(input({ merchCount: 2, talks: [] }));
     expect(done.map((item) => [item.key, item.done])).toEqual([
       ["talk", false],
+      ["description", true],
       ["merch", true],
     ]);
   });

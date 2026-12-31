@@ -23,7 +23,7 @@ import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
-import EnterpriseDetailPage from "../enterprises/[id]/page";
+import { EnterpriseDetail } from "../enterprises/[id]/enterprise-detail";
 
 export default function CompaniesTab() {
   const { t } = useLocale();
@@ -78,7 +78,7 @@ export default function CompaniesTab() {
       <>
         {createAction}
         <HeaderHostContext.Provider value={undefined}>
-          <EnterpriseDetailPage enterpriseId={companyId} embedded backHref={backHref} />
+          <EnterpriseDetail enterpriseId={companyId} embedded backHref={backHref} />
         </HeaderHostContext.Provider>
         {canManage && (
           <CreateEnterpriseModal

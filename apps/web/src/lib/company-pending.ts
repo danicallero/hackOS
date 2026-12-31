@@ -17,7 +17,7 @@ export interface PendingItem {
   dueDate: string | null;
 }
 
-export type PendingGroup = "challenges" | "talk" | "merch" | "helper";
+export type PendingGroup = "company" | "challenges" | "talk" | "merch" | "helper";
 
 export type ChallengeStep = NonNullable<ReturnType<typeof challengeNextAction>>;
 
@@ -36,6 +36,8 @@ const CHALLENGE_DONE: Record<ReturnType<typeof challengeState>, MessageKey> = {
 };
 
 export interface CompanyPendingInput {
+  /** What attendees read on the company's page (H44). */
+  hasDescription: boolean;
   challenges: Challenge[];
   /** A representative never publishes (H45). */
   canPublish: boolean;
@@ -47,7 +49,7 @@ export interface CompanyPendingInput {
   /** Null unless the viewer may offer help (H61). */
   helper: { published: boolean } | null;
   dueDate: { challenges: string | null; merch: string | null; schedule: string | null };
-  hrefs: { talks: string; merch: string; helper: string };
+  hrefs: { description: string; talks: string; merch: string; helper: string };
 }
 
 function challengeItem(
@@ -106,6 +108,15 @@ export function companyPending(input: CompanyPendingInput): PendingItem[] {
   const items: PendingItem[] = input.challenges.map((challenge) =>
     challengeItem(challenge, input.canPublish, input.dueDate.challenges),
   );
+  items.push({
+    key: "description",
+    group: "company",
+    name: { key: "companyDescriptionStep" },
+    done: input.hasDescription,
+    status: input.hasDescription ? "companyDescriptionReady" : "nextActionChallengeDescription",
+    href: input.hrefs.description,
+    dueDate: null,
+  });
   if (input.talks)
     items.push(talkItem(input.talks, input.hourToGive, input.hrefs.talks, input.dueDate.schedule));
   const hasMerch = input.merchCount > 0;

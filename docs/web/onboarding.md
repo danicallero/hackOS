@@ -51,7 +51,7 @@ until the step is complete.
 
 Remind me later records `defer`, and choosing the "no" card and Continue records
 `decline`. The overview's Finish later records nothing. A representative's completion page leads to their
-company instead of Finish (H73).
+company in the portal instead of Finish, and lists what the company still has to prepare with its deadlines (H73).
 
 ### Public and support profile
 

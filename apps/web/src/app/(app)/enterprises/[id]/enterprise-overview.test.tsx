@@ -21,6 +21,8 @@ vi.mock("@/hooks/use-live-query", () => ({
     options: { resourceKey: unknown[] },
   ) => {
     const key = options.resourceKey;
+    if (key.length === 2 && key[0] === "enterprise")
+      return { data: company.data, error: null, refetch: vi.fn() };
     const kind = ["merch", "talks", "deadlines", "members", "sponsor-faq"].find((k) =>
       key.includes(k),
     );
@@ -35,6 +37,7 @@ vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, lang
 
 const session = vi.hoisted(() => ({ canOffer: false }));
 vi.mock("@/lib/session", () => ({ useCan: () => session.canOffer }));
+const company = vi.hoisted(() => ({ data: null as unknown }));
 const helper = vi.hoisted(() => ({ data: null as unknown }));
 vi.mock("@/hooks/use-own-helper-profile", () => ({ useHelperProfileOf: () => helper }));
 const journey = vi.hoisted(() => ({ status: "pending" }));
@@ -73,6 +76,7 @@ beforeEach(() => {
   session.canOffer = false;
   journey.status = "pending";
   helper.data = null;
+  company.data = enterprise;
   results.set("deadlines", {
     data: { challenges: "2027-02-01", merch: null, schedule: null },
     error: null,
@@ -91,12 +95,7 @@ afterEach(async () => {
 const render = (canManage = false) =>
   act(async () =>
     root.render(
-      <EnterpriseOverview
-        enterprise={enterprise}
-        canManage={canManage}
-        members={null}
-        onAddDescription={vi.fn()}
-      />,
+      <EnterpriseOverview enterprise={enterprise} canManage={canManage} members={null} />,
     ),
   );
 const links = () => [...node.querySelectorAll("a")].map((a) => a.getAttribute("href"));
@@ -109,15 +108,8 @@ describe("what the company prepares (H73)", () => {
     results.set("challenges", { data: [challenge()], error: null });
     results.set("merch", { data: [], error: null });
     await render();
-    expect([...node.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
-      "pendingTitle",
-      "sponsorScheduleTab",
-    ]);
-    expect(links()).toEqual([
-      "/challenges/3",
-      "/sponsor-logistics?tab=merch",
-      "/sponsor-logistics?tab=schedule&company=7",
-    ]);
+    expect([...node.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["pendingTitle"]);
+    expect(links()).toEqual(["/challenges/3", "/sponsor-logistics?tab=merch"]);
     expect(rowTexts()[0]).toContain("nextActionChallengeDescription");
     expect(rowTexts()[0]).toContain("dueDateLabel");
     expect(rowTexts()[1]).toContain("companyMerchAdd");
@@ -143,6 +135,27 @@ describe("what the company prepares (H73)", () => {
     expect(node.textContent).not.toContain("nextActionChallengePublish");
     expect(node.textContent).toContain("onboardingNothingToDo");
     expect(node.textContent).not.toContain("pendingMerchItems");
+  });
+
+  it("asks for the description attendees read, and opens it (H44)", async () => {
+    company.data = { ...enterprise, description: null };
+    results.set("challenges", { data: [], error: null });
+    results.set("merch", { data: [], error: null });
+    await render();
+    expect(node.textContent).toContain("companyDescriptionStep");
+    expect(links()).toContain("/sponsor-logistics?tab=company&company=7&edit=description");
+  });
+
+  it("shows the talks once there is one", async () => {
+    results.set("challenges", { data: [], error: null });
+    results.set("merch", { data: [], error: null });
+    results.set("talks", {
+      data: [{ talks: [{ slot: null, activity: { id: 4, title: "Maps" } }], bookable: false }],
+      error: null,
+    });
+    await render();
+    expect(node.textContent).toContain("sponsorScheduleTab");
+    expect(node.textContent).toContain("Maps");
   });
 
   it("asks a representative who may help teams to publish their profile (H61)", async () => {

@@ -40,6 +40,7 @@ import { getPublicEvent } from "@/lib/public-content";
 import { invalidateServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import type { SponsorCollection } from "@/lib/sponsor-collection";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { CompanyRecordHeader } from "./company-record-header";
@@ -60,7 +61,7 @@ export function CompanyProfile({ id }: { id: number }) {
   // A company's own representatives work on its record, not on the attendee page.
   const ownCompany = Boolean(me && data?.representatives.some((person) => person.userId === me.id));
   useEffect(() => {
-    if (ownCompany) router.replace(`/enterprises/${id}`);
+    if (ownCompany) router.replace(sponsorLogisticsHref("company", id));
   }, [ownCompany, router, id]);
 
   if (missing)

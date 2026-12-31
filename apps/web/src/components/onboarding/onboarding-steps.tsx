@@ -1,5 +1,6 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { OnboardingAction, ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import Link from "next/link";
@@ -17,6 +18,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
+import { useCompanyPending } from "@/components/company/company-data";
+import { PendingRows } from "@/components/company/company-pending";
 import { JourneyDock } from "@/components/journey/journey-dock";
 import { JourneyCard } from "@/components/journey/journey-stage";
 import {
@@ -34,6 +37,7 @@ import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Spinner } from "@/components/ui/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
+import { nextPending } from "@/lib/company-pending";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
@@ -45,7 +49,7 @@ import {
   readOnboarding,
   stillOpen,
 } from "@/lib/onboarding";
-import { useSessionContext } from "@/lib/session";
+import { useCan, useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 export interface StepProps {
@@ -357,6 +361,9 @@ export function CompletionStep({
         )}
         <GetTheApp />
       </div>
+      {me?.soleSponsorEnterpriseId && company?.name ? (
+        <CompanyPending id={me.soleSponsorEnterpriseId} name={company.name} />
+      ) : null}
       {share && (
         <JourneyCard className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 space-y-1">
@@ -404,5 +411,18 @@ export function CompletionStep({
         }
       />
     </div>
+  );
+}
+
+/** H73: what waits for a representative after the journey; the button below opens the company. */
+function CompanyPending({ id, name }: { id: number; name: string }) {
+  const { t } = useLocale();
+  const { items } = useCompanyPending(id, useCan(CAPABILITIES.SPONSORS_MANAGE));
+  if (!items || !nextPending(items)) return null;
+  return (
+    <JourneyCard>
+      <h2 className="type-section-title">{t("onboardingCompanyPending", { company: name })}</h2>
+      <PendingRows items={items} linked={false} />
+    </JourneyCard>
   );
 }

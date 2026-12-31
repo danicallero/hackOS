@@ -8,16 +8,14 @@ import { SideColumn } from "@/components/common/property-list";
 import { SectionRecords } from "@/components/common/section-records";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { FaqItemsDisplay, type SponsorFaqResponse } from "@/components/common/sponsor-faq";
-import { useCompanyPending } from "@/components/sponsors/company-data";
-import { Button } from "@/components/ui/button";
+import { useCompanyPending } from "@/components/company/company-data";
+import { PendingSections } from "@/components/company/company-pending";
 import { LinkIconButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
-import { textForDisplay } from "@/lib/challenges";
 import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
-import { PendingSections } from "./company-pending";
 
 type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => Promise<unknown> };
 
@@ -29,7 +27,6 @@ export function EnterpriseOverview({
   properties,
   members,
   tags,
-  onAddDescription,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
@@ -37,7 +34,6 @@ export function EnterpriseOverview({
   properties?: React.ReactNode;
   members: React.ReactNode;
   tags?: React.ReactNode;
-  onAddDescription: () => void;
 }) {
   const { t, language } = useLocale();
   const { challenges, merch, talks, items } = useCompanyPending(enterprise.id, canManage);
@@ -56,24 +52,12 @@ export function EnterpriseOverview({
   );
   const advice = faq.data?.filter((item) => item.kind === "text") ?? [];
   const questions = faq.data?.filter((item) => item.kind === "qa") ?? [];
-  const missingDescription = !textForDisplay(
-    enterprise.description_i18n ?? enterprise.description ?? "",
-    language,
-  );
   const talkRows = talks.data?.[0]?.talks ?? [];
   const talkHref = sponsorLogisticsHref("schedule", enterprise.id);
 
-  // A phone reads about, properties, the sections, then members.
+  // A phone reads what is pending, about, properties, the rest, then members.
   return (
     <div className="grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-      {about && <div className="min-w-0 lg:col-start-1">{about}</div>}
-      <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:min-w-0 lg:space-y-(--page-section-gap)">
-        <SideColumn value="section">{properties}</SideColumn>
-        <div className="min-w-0 space-y-(--page-section-gap) max-lg:order-last">
-          {members}
-          {tags}
-        </div>
-      </div>
       <div className="min-w-0 space-y-(--page-section-gap) lg:col-start-1">
         {items ? (
           <PendingSections items={items} />
@@ -90,24 +74,30 @@ export function EnterpriseOverview({
             )}
           </PageSection>
         )}
-        {talks.data && (
+        {about}
+      </div>
+      <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:min-w-0 lg:space-y-(--page-section-gap)">
+        <SideColumn value="section">{properties}</SideColumn>
+        <div className="min-w-0 space-y-(--page-section-gap) max-lg:order-last">
+          {members}
+          {tags}
+        </div>
+      </div>
+      <div className="min-w-0 space-y-(--page-section-gap) empty:hidden lg:col-start-1">
+        {talkRows.length > 0 && (
           <PageSection prominent title={t("sponsorScheduleTab")}>
             <RowList>
-              {talkRows.length ? (
-                talkRows.map(({ slot, activity }) => {
-                  const text = activity ? resolveScheduleText(activity, language) : null;
-                  return (
-                    <PageRow
-                      key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
-                      href={talkHref}
-                      title={text?.title || t("sponsorTalkUntitled")}
-                      subtitle={text?.description ?? undefined}
-                    />
-                  );
-                })
-              ) : (
-                <PageRow href={talkHref} title={t("sponsorTalkMissing")} />
-              )}
+              {talkRows.map(({ slot, activity }) => {
+                const text = activity ? resolveScheduleText(activity, language) : null;
+                return (
+                  <PageRow
+                    key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
+                    href={talkHref}
+                    title={text?.title || t("sponsorTalkUntitled")}
+                    subtitle={text?.description ?? undefined}
+                  />
+                );
+              })}
             </RowList>
           </PageSection>
         )}
@@ -128,16 +118,9 @@ export function EnterpriseOverview({
             </SectionRecords>
           </PageSection>
         ) : null}
-        {(missingDescription || advice.length > 0) && (
+        {advice.length > 0 && (
           <PageSection prominent title={t("companySuggestions")}>
-            <div className="space-y-3">
-              {missingDescription && (
-                <Button variant="outline" onClick={onAddDescription}>
-                  {t("addDescriptionAction")}
-                </Button>
-              )}
-              {advice.length > 0 && <FaqItemsDisplay items={advice} />}
-            </div>
+            <FaqItemsDisplay items={advice} />
           </PageSection>
         )}
       </div>

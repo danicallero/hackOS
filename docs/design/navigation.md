@@ -115,10 +115,10 @@ their company's side of the rest (H55).
 | View (`?tab=`) | Staff capability |
 | --- | --- |
 | Company (`company`) | `sponsors:manage` |
-| Merchandising (`merch`) | `sponsors:manage` |
 | Challenges (`challenges`) | `sponsors:manage`, `queue:admin` or `challenges:manage` |
-| RSVP (`rsvp`) | `logistics:stats` |
 | Talks (`schedule`) | `schedule:manage` or `sponsors:manage` |
+| Merchandising (`merch`) | `sponsors:manage` |
+| RSVP (`rsvp`) | `logistics:stats` |
 
 - Representatives book their talk hours here; `/schedule` brings them to it (H68).
 - A challenge is edited in its record, `/challenges/:id` (H44), which also holds its queues and reviews for
@@ -211,7 +211,7 @@ The parent is the list the record belongs to. The ones that are not obvious:
 | `/challenge/:id`, `/companies/:id` | `/event`; the landing for an anonymous visitor to a challenge |
 | `/challenges/:id` | `/challenges` for staff, `/sponsor-logistics?tab=challenges` for representatives |
 | `/campaigns/:id`, `/campaigns/:id/deliveries/:deliveryId`, `/campaigns/:id/pieces/:pieceId` | `/campaigns`, or its Templates for one of a template |
-| `/enterprises/:id` | `/enterprises`; none on a representative's only company |
+| `/enterprises/:id` | `/enterprises`; representatives are sent to the portal |
 | `/my-project/:id` | `/my-project?view=all` |
 | `/queue/reviews/:entryId` | `/projects` |
 | `/help-desk/requests/:id`, `/help-desk/helpers/:userId` | The originating list or request (`?from=`) |
