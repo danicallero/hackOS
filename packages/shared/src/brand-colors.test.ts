@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  brandColorChangesSchema,
-  brandColorsUnderDark,
-  unreadableBrandPairs,
-} from "./brand-colors.js";
+import { brandColorsUnderDark, brandSettingsSchema, unreadableBrandPairs } from "./brand-colors.js";
 
-describe("the colors of an edition's brand (#2138)", () => {
+describe("the colors of a brand (#2138)", () => {
   it("reads every text in the colors hackOS has", () => {
     expect(unreadableBrandPairs({})).toEqual([]);
   });
@@ -40,10 +36,11 @@ describe("the colors of an edition's brand (#2138)", () => {
   });
 
   it.each(["#FFFFFF", "#fff", "red", "#12345g"])("refuses %s", (dark) => {
-    expect(brandColorChangesSchema.safeParse({ dark }).success).toBe(false);
+    expect(brandSettingsSchema.safeParse({ colors: { dark } }).success).toBe(false);
   });
 
-  it("refuses a color no template has", () => {
-    expect(brandColorChangesSchema.safeParse({ navy: "#000000" }).success).toBe(false);
+  it("refuses a color no template has, and a setting that does not exist", () => {
+    expect(brandSettingsSchema.safeParse({ colors: { navy: "#000000" } }).success).toBe(false);
+    expect(brandSettingsSchema.safeParse({ colours: {} }).success).toBe(false);
   });
 });

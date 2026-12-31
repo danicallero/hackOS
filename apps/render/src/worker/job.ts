@@ -16,7 +16,7 @@ export interface StoredJob {
   request: CampaignRenderRequest;
   /** Where each image was written, by name. */
   images: Record<string, string>;
-  /** Where each file of the edition's brand was written, by slot. */
+  /** Where each file of the brand was written, by slot. */
   brand: Record<string, string>;
   colors: BrandColors;
 }

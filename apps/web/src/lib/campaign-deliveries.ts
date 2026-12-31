@@ -71,6 +71,9 @@ export interface PostChanges {
   };
 }
 
+/** What is hidden and only goes out if the approver says so (H45, H60). */
+export type HiddenFact = "result" | "company";
+
 export const deliveriesApi = {
   list: (campaignId: number, offset: number, signal?: AbortSignal) =>
     api.get<CampaignDeliveryPage>(deliveriesPath(campaignId), {
@@ -98,13 +101,18 @@ export const deliveriesApi = {
   ) => api.patch<CampaignDeliveryDetail>(deliveryPath(delivery), { basedOn, ...changes }),
   plan: (delivery: DeliveryId, plannedOn: string | null) =>
     api.put<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/plan`, { plannedOn }),
-  approve: (delivery: DeliveryId, revision: number, confirmUnpublishedResult = false) =>
+  approve: (delivery: DeliveryId, revision: number, confirmed: readonly HiddenFact[] = []) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/approve`, {
       revision,
-      ...(confirmUnpublishedResult && { confirmUnpublishedResult }),
+      ...(confirmed.includes("result") && { confirmUnpublishedResult: true }),
+      ...(confirmed.includes("company") && { confirmHiddenCompany: true }),
     }),
   withdraw: (delivery: DeliveryId) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/withdraw-approval`),
+  askCompany: (delivery: DeliveryId, enterpriseId: number) =>
+    api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/company-reviews`, { enterpriseId }),
+  stopAskingCompany: (delivery: DeliveryId, enterpriseId: number) =>
+    api.delete<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/company-reviews/${enterpriseId}`),
   cancel: (delivery: DeliveryId) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/cancel`),
   preview: (

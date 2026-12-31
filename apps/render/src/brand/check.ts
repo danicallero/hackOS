@@ -32,8 +32,7 @@ function assetsOf(library: BrandLibrary): BrandAsset[] {
     library.mark,
     ...Object.values(library.characters),
     ...Object.values(library.illustrations),
-    ...Object.values(library.sequences).flat(),
-    ...Object.values(library.partners),
+    ...Object.values(library.organizer),
   ];
 }
 
@@ -69,7 +68,7 @@ export async function checkLibrary(library: BrandLibrary, repo: string): Promise
   return problems;
 }
 
-/** Whether a folder has a drawing for every slot, as hackOS would take it when uploaded. */
+/** Whether a folder has a drawing for every slot, as the API would take it. */
 export async function checkBrandFiles(files: BrandRoots["files"]): Promise<string[]> {
   const problems: string[] = [];
   for (const slot of BRAND_SLOTS) {

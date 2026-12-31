@@ -44,6 +44,7 @@ export const campaignEmailPayload = (sendId: number): EmailPayload => ({
 const HIDDEN: readonly CampaignDeliveryProblem["reason"][] = [
   "name_not_public",
   "result_not_public",
+  "company_not_public",
   "source_unknown",
 ];
 

@@ -531,6 +531,7 @@ erDiagram
   campaign_deliveries ||--o{ campaign_delivery_items : carries
   campaign_deliveries ||--o| campaign_sends : "is sent in"
   campaign_sends ||--o{ campaign_send_recipients : reaches
+  campaign_deliveries ||--o{ campaign_company_reviews : "waits for"
   campaign_deliveries ||--o{ campaign_publications : "is published in"
   campaign_publications ||--o{ campaign_publication_corrections : "is corrected by"
 ```
@@ -549,9 +550,10 @@ erDiagram
 | `campaign_delivery_posts` | The network, placement, language and text of a social delivery, with its title and tags in a forum and who it notifies in Discord | campaigns |
 | `campaign_sends` | The only send a delivery can have, and why it stopped | campaigns; a worker |
 | `campaign_send_recipients` | One person of that send and what happened with their message, without name or address | campaigns; a worker |
+| `campaign_company_reviews` | A company that has to approve a post, and what it answered | campaigns |
 | `campaign_scheduled_sends` | A time chosen to send an email, with the number of people confirmed | campaigns; a worker |
-| `edition_brand_colors` | A color an edition chose for its brand; the templates have a default for the rest | brand |
-| `edition_brand_files` | The logo, drawing or typeface an edition has in one slot of its brand. The file is in private storage | brand |
+| `edition_brand_colors` | Not read any more: the brand comes with the deployment (#2138). To be dropped in the next release | brand |
+| `edition_brand_files` | Not read any more: the brand comes with the deployment (#2138). To be dropped in the next release | brand |
 | `discord_settings` | The Discord server where an edition publishes. Its columns with roles belong to the previous release | campaigns |
 | `discord_accounts` | The Discord account of a person, proved by signing in there | campaigns |
 | `discord_role_pairs` | Which role of the server goes with each role of hackOS, and with company representatives | campaigns |

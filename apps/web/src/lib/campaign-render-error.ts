@@ -7,7 +7,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { brandSlotName } from "@/lib/brand-slot-name";
 import type { Translate } from "@/lib/i18n";
 
-/** As many as a sequence has; an edition without a brand would fill the screen with names. */
+/** A deployment without a brand would fill the screen with names. */
 const MAX_NAMED = 9;
 
 export const isCompanyLogoError = (error: unknown): boolean =>
@@ -19,7 +19,7 @@ export const companyLogoProblems = (error: unknown): CampaignCompanyProblem[] =>
     ? (((error as ApiError).details as { companies?: CampaignCompanyProblem[] }).companies ?? [])
     : [];
 
-/** Why a piece cannot be drawn, with the names of what its edition lacks (#2138, #2207). */
+/** Why a piece cannot be drawn, with the names of what the brand lacks (#2138, #2207). */
 export function campaignRenderErrorText(error: unknown, t: Translate, fallback: string): string {
   if (apiErrorReason(error) === ERROR_REASONS.CAMPAIGN_BRAND_MISSING) {
     const { slots = [] } = (error as ApiError).details as { slots?: string[] };

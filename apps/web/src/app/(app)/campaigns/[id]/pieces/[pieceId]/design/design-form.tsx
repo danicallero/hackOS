@@ -101,7 +101,7 @@ function DesignWorkspace({
 }: Props & { variant: CampaignPieceVariant }) {
   const { t } = useLocale();
   const { design, format } = editor;
-  const ready = drawable(template, variant, []);
+  const { ready } = drawable(template, variant, []);
   // The canvas already shows a new place, size on the page or opacity by itself.
   const look = JSON.stringify([
     design.background,

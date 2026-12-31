@@ -187,16 +187,22 @@ describe("information", () => {
 describe("sponsor and sponsors", () => {
   it.each(["root", "<root>", "</root>"])("writes the package %s as a tag", (name) => {
     const sheet = draw("sponsor", { ...sample("sponsor"), package: name }, ["logo"]);
-    expect(wordsOf(sheet, "opens")?.text).toBe("<root>");
-    expect(wordsOf(sheet, "closes")?.text).toBe("</root>");
+    expect(wordsOf(sheet, "package")?.text).toBe("< root />");
   });
 
-  it("does not write the name that the logo already says", () => {
-    const sheet = draw("sponsor", sample("sponsor"), ["logo"]);
-    expect(sheet.blocks.some((block) => block.kind === "words" && block.text === "Nimbora")).toBe(
-      false,
+  it("writes the name once, in the headline or on its own", () => {
+    const named = (headline: string) =>
+      wordsOf(draw("sponsor", { headline, sponsor: "Nimbora" }, ["logo"]), "sponsor")?.text;
+    expect(named("Novo patrocinador!")).toBe("Nimbora");
+    expect(named("Benvida, NIMBORA!")).toBeUndefined();
+  });
+
+  it("puts the light logo of a sponsor on a dark panel", () => {
+    const panels = ["light", "dark"].map(
+      (logoSurface) =>
+        drawingOf(draw("sponsor", { ...sample("sponsor"), logoSurface }, ["logo"]), "panel")?.html,
     );
-    expect(drawingOf(sheet, "folder")?.html).toContain('aria-label="Nimbora"');
+    expect(panels[0]).not.toBe(panels[1]);
   });
 
   it("puts a light logo on a dark ground", () => {

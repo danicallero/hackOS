@@ -1,14 +1,8 @@
-import "../campaigns/env.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFont } from "../../src/modules/brand/font.js";
-import { auditRows, reason } from "../campaigns/fixtures.js";
-import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-const getApp = useTestApp();
-const TITLE = "fonts.title";
 const TAGS_AT = 12;
 const ENTRY = 16;
 
@@ -76,30 +70,7 @@ function asciiOnly(font: Buffer): Buffer {
   return copy;
 }
 
-async function put(slot: string, bytes: Buffer) {
-  const headers = asUser(await createUserWithCapabilities([CAPABILITIES.BRAND_MANAGE]));
-  const form = new FormData();
-  form.append("file", new Blob([new Uint8Array(bytes)]), "anything.bin");
-  const app = await getApp();
-  const url = `/api/brand/files/${slot}`;
-  const res = await app.inject({ method: "PUT", url, headers, payload: form });
-  return { res, read: () => app.inject({ method: "GET", url, headers }) };
-}
-
-describe("an edition's typefaces (#2138, H53)", () => {
-  it("stores one as it came and gives it back", async () => {
-    const { res, read } = await put(TITLE, arimo);
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({
-      ...{ slot: TITLE, mimeType: "font/ttf", width: null, height: null },
-      sizeBytes: arimo.length,
-    });
-    const file = await read();
-    expect(file.headers["content-type"]).toBe("font/ttf");
-    expect(file.rawPayload.equals(arimo)).toBe(true);
-    expect(await auditRows(TITLE, "brand_file")).toMatchObject([{ action: "uploaded" }]);
-  });
-
+describe("the typefaces of a brand (#2138)", () => {
   it("refuses what a piece cannot be drawn and measured with", async () => {
     const outlines = entryOf(arimo, "glyf");
     const cut = arimo.subarray(0, arimo.readUInt32BE(outlines + 8) + 100);
@@ -117,8 +88,6 @@ describe("an edition's typefaces (#2138, H53)", () => {
       const bytes = renamedTable(arimo, tag, "xxxx");
       expect([tag, await readFont(bytes)]).toEqual([tag, { problem: "unsupported" }]);
     }
-    const { res } = await put(TITLE, refused.variable);
-    expect([res.statusCode, reason(res)]).toEqual([400, "brand_font_unsupported"]);
     // Each font starts a process of its own.
   }, 60_000);
 
@@ -142,16 +111,9 @@ describe("an edition's typefaces (#2138, H53)", () => {
   });
 
   it("says which characters a font lacks", async () => {
-    const { res } = await put("fonts.textBold", asciiOnly(arimo));
-    expect([res.statusCode, reason(res)]).toEqual([400, "brand_font_incomplete"]);
-    const { characters } = res.json().error.details;
-    expect(characters.split(" ")).toEqual(expect.arrayContaining(["ñ", "Á", "¿"]));
-    expect(characters).not.toContain("a");
-  });
-
-  it("does not take a font for a drawing, nor a drawing for a font", async () => {
-    expect(reason((await put("characters.emilia", arimo)).res)).toBe("brand_file_unsupported");
-    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>');
-    expect(reason((await put(TITLE, svg)).res)).toBe("brand_font_unsupported");
+    const reading = await readFont(asciiOnly(arimo));
+    const missing = "missing" in reading ? reading.missing : "";
+    expect(missing.split(" ")).toEqual(expect.arrayContaining(["ñ", "Á", "¿"]));
+    expect(missing).not.toContain("a");
   });
 });

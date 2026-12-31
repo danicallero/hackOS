@@ -59,6 +59,8 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
           ],
         },
       });
+    if (path === "/api/enterprises/7/post-reviews")
+      return route.fulfill({ json: { items: [], canDecide: true } });
     if (path === "/api/enterprises/7/judges") return route.fulfill({ json: { judges: [] } });
     if (path === "/api/enterprises/7/stand-tags") return route.fulfill({ json: { tags: [] } });
     if (path === "/api/sponsor-merch")

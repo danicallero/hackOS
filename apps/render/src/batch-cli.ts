@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { exportBatch } from "./batch.js";
 import { BATCH_USAGE, type BatchCommand, parseBatchArgs } from "./batch-args.js";
 import { progressReporter, summary } from "./batch-progress.js";
-import { readBrandFolder } from "./brand/folder.js";
+import { brandFolderFrom, readBrandFolder } from "./brand/folder.js";
 import { HACKUDC_2027 } from "./brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "./brand/library.js";
 import { hyperframesEngine } from "./hyperframes.js";
@@ -37,13 +37,14 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   });
 }
 
+const repo = findWorkspaceRoot(process.cwd());
 try {
   const manifest = await exportBatch(await readRequest(requestPath), {
     engine: hyperframesEngine,
     brand: HACKUDC_2027,
     brandRoots: {
-      repo: findWorkspaceRoot(process.cwd()),
-      files: command.brandFolder ? await readBrandFolder(fromTyped(command.brandFolder)) : {},
+      repo,
+      files: await readBrandFolder(brandFolderFrom(repo, command.brandFolder)),
     },
     outDir: fromTyped(command.outDir),
     imagesFrom: dirname(requestPath),

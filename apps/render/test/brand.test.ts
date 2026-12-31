@@ -6,7 +6,7 @@ import { BRAND_SLOTS } from "@hackos/shared/brand";
 import { CAMPAIGN_FORMATS } from "@hackos/shared/campaign-render";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkBrandFiles, checkLibrary, intrinsicSize } from "../src/brand/check.js";
-import { readBrandFolder } from "../src/brand/folder.js";
+import { brandFolderFrom, readBrandFolder } from "../src/brand/folder.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import {
   type BrandAsset,
@@ -33,25 +33,17 @@ describe("HACKUDC_2027", () => {
     expect(await checkLibrary(HACKUDC_2027, repo)).toEqual([]);
   });
 
-  it("draws every slot an edition can fill", () => {
-    const { logos, characters, illustrations, partners, sequences } = HACKUDC_2027;
-    const slots = [logos, characters, illustrations, partners, sequences]
-      .flatMap((group) => Object.values(group).flat() as BrandAsset[])
+  it("draws every slot a brand can fill", () => {
+    const { logos, characters, illustrations, organizer } = HACKUDC_2027;
+    const slots = [logos, characters, illustrations, organizer]
+      .flatMap((group): BrandAsset[] => Object.values(group))
       .flatMap(({ source }) => (source.from === "brand" ? [source.slot] : []));
     expect(slots.sort()).toEqual(BRAND_SLOTS.map(({ key }) => key).sort());
   });
 
-  it("keeps HackUDC art outside the repo except what it already ships", () => {
-    const repoPaths = [
-      HACKUDC_2027.mark,
-      ...Object.values(HACKUDC_2027.characters),
-      ...Object.values(HACKUDC_2027.illustrations),
-      ...Object.values(HACKUDC_2027.logos),
-    ]
-      .map(({ source }) => source)
-      .filter((source) => source.from === "repo")
-      .map((source) => source.path);
-    for (const path of repoPaths) expect(path).toMatch(/^apps\/(?:web\/public|render\/art)\//);
+  it("comes with a drawing for every slot (#2138)", async () => {
+    const files = await readBrandFolder(brandFolderFrom(repo, undefined));
+    expect(await checkBrandFiles(files)).toEqual([]);
   });
 });
 
@@ -85,11 +77,11 @@ describe("a brand folder", () => {
   });
 
   it("says which slots have nothing, or something that does not fit", async () => {
-    await rm(join(folder, "partners", "mlh.svg"));
+    await rm(join(folder, "organizer", "organizer.svg"));
     await writeFile(join(folder, "characters", "crab.png"), pngHeader(100, 100));
     expect(await checkBrandFiles(await readBrandFolder(folder))).toEqual([
       "characters.crab is 100x100, its slot is 1145x554",
-      "missing partners.mlh (a file named mlh)",
+      "missing organizer.logo (a file named organizer)",
     ]);
   });
 
@@ -137,12 +129,6 @@ describe("BrandStage", () => {
     });
   });
 
-  it("keeps the drawings of a sequence at one size", () => {
-    const { emiliaBeacon } = HACKUDC_2027.sequences;
-    expect(emiliaBeacon).toHaveLength(9);
-    for (const { width, height } of emiliaBeacon!) expect([width, height]).toEqual([560, 760]);
-  });
-
   it("names every slot the edition has no file in", () => {
     const stage = new BrandStage(HACKUDC_2027, { repo, files });
     const { crab, emilia, shrimp } = HACKUDC_2027.characters;
@@ -182,13 +168,12 @@ describe("brandSheetTemplate", () => {
       brand: stage,
     });
     const images = html.match(/<img src="assets\/[^"]+"/g) ?? [];
-    const { logos, characters, illustrations, sequences } = HACKUDC_2027;
+    const { logos, characters, illustrations } = HACKUDC_2027;
     expect(images).toHaveLength(
       1 +
         Object.keys(logos).length +
         Object.keys(characters).length +
-        Object.keys(illustrations).length +
-        Object.keys(sequences).length,
+        Object.keys(illustrations).length,
     );
     expect(html).not.toContain("/brand/");
   });

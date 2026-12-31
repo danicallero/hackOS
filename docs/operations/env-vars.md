@@ -192,6 +192,7 @@ API and worker receive them, except the first and the last. Everything here is o
 |---|---|---|
 | `COMPOSE_PROFILES` | empty | `render` starts the [render worker](../../deploy/README.md#render-worker-optional-1420). Without it Compose does not pull its image |
 | `RENDER_WORKER_URL` | empty | `http://render:3002` with that profile. Without it, asking for a render answers `503` |
+| `BRAND_DIR` | empty | Folder with the [brand of the pieces](../features/brand.md). Empty uses the one of HackUDC, in the API image. `/run/hackos/brand` is a read-only mount of `$HACKOS_DATA_DIR/brand`. If a file in it cannot be used, `api` and `worker` do not start |
 | `RENDER_SECRET` | empty | Secret, at least 32 characters. Shared with the render worker. Required with either of the two above |
 | `ZERNIO_API_KEY` | empty | Secret. Publishes on social networks, together with the next one. Without them, nothing is scheduled or published |
 | `ZERNIO_PROFILE_ID` | empty | Profile of this environment. In Zernio it must be named exactly like `WEB_DOMAIN`, or hackOS refuses to publish, so the values of production do nothing in staging ([provider](../features/campaigns/social-provider.md)) |

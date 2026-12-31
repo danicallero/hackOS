@@ -8,8 +8,10 @@ import {
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { useState } from "react";
+import { PostContent } from "@/components/campaigns/post-content";
 import { PageSection } from "@/components/common/page-section";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { isConfirmable } from "@/lib/campaign-delivery-copy";
 import {
   isUnpublished,
   postContentOf,
@@ -19,11 +21,11 @@ import {
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { CreateDesignPanel } from "../../../create-design-panel";
+import { CompanyReviews } from "./company-reviews";
 import { CorrectPost } from "./correct-post";
 import { DeliveryApproval } from "./delivery-approval";
 import { DeliveryEditor, useReopening } from "./delivery-editor";
 import { OnlyUrgent } from "./only-urgent";
-import { PostContent } from "./post-content";
 import { PostFiles } from "./post-files";
 import { PostForm } from "./post-form";
 import { PostPublishing } from "./post-publishing";
@@ -48,6 +50,7 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
     // A template is copied, never published.
     canApprove: mayApprove && isOpen && !campaign.isTemplate,
     canCancel: canWrite && isOpen,
+    canAskCompany: canWrite && isOpen && !campaign.isTemplate,
     canPublish: mayPublish && isOpen && isLocked,
     canSchedule: mayPublish && isActive && waiting !== null && waiting.schedule !== null,
     canHoldBack: mayPublish && isActive && waiting !== null && waiting.schedule === null,
@@ -98,10 +101,11 @@ export function PostEditor({
     if (draft.dirty) return "campaignPostApproveSaveFirst";
     if (!post) return "campaignPostChannelFirst";
     if (problems.some(({ reason }) => reason === "empty")) return "campaignPostEmpty";
-    // The approver can accept a result that is not public, and the API asks for that.
-    return problems.some(({ reason }) => reason !== "result_not_public")
-      ? "campaignPostApproveFixFirst"
-      : null;
+    const fixes = problems.filter((problem) => !isConfirmable(problem));
+    if (fixes.length === 0) return null;
+    return fixes.every(({ reason }) => reason === "company_review_pending")
+      ? "campaignPostApproveCompanyFirst"
+      : "campaignPostApproveFixFirst";
   }
 
   /** The design is another page, so what is written here is saved before leaving. */
@@ -162,6 +166,12 @@ export function PostEditor({
           onOpenChange={setDesigning}
         />
       )}
+      <CompanyReviews
+        delivery={delivery}
+        canAsk={access.canAskCompany}
+        unsaved={draft.dirty}
+        onStale={onStale}
+      />
       {access.canApprove && delivery.status === "draft" && (
         <DeliveryApproval delivery={delivery} blocked={blocked()} actions={actions} />
       )}

@@ -51,8 +51,7 @@ const brand = {
   logos: {},
   characters: {},
   illustrations: {},
-  sequences: {},
-  partners: {},
+  organizer: {},
   mark: { source: { from: "repo", path: "mark.png" }, width: 1, height: 1 },
   fonts: {
     display: { family: "Arvo", files: [] },
@@ -203,16 +202,16 @@ describe("a render", () => {
     );
     expect(events.at(-1)?.type).toBe("rendered");
     expect(seen.some((name) => name.endsWith("logo.png"))).toBe(true);
-    expect(seen.some((name) => name.endsWith("horizontal-cream.svg"))).toBe(true);
+    expect(seen.some((name) => name.endsWith("horizontal-red.svg"))).toBe(true);
   });
 
   it("names the files of the brand it was not sent", async () => {
     await start(real);
     await untilReady();
-    const { "logos.horizontal-cream": _logo, ...brand } = brandOf("sponsor");
+    const { "logos.horizontal-red": _logo, ...brand } = brandOf("sponsor");
     const images = { logo: PNG.toString("base64") };
     expect(await readRefusal(await post({ request: sponsor, images, brand }))).toMatchObject({
-      ...{ status: 422, code: "invalid_request", parts: { brand: ["logos.horizontal-cream"] } },
+      ...{ status: 422, code: "invalid_request", parts: { brand: ["logos.horizontal-red"] } },
     });
   });
 

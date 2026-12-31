@@ -32,13 +32,13 @@ function announcementSlots(piece: CampaignBrandUse): string[] {
     return [
       ...["characters.crabLaptop", "characters.emiliaKick", "characters.shrimp"],
       ...[GALLERIES, "illustrations.seagullWingsUp", "logos.horizontal-navy"],
-      ...["partners.gpulCream", "partners.mlh"],
+      "organizer.logoCream",
     ];
   }
   const pointsAtSomething = isFilled(piece, "cta") || isFilled(piece, "qr");
   return [
     ...["characters.emilia", "illustrations.streetlight", LOGO],
-    ...["partners.gpul", "partners.mlh"],
+    "organizer.logo",
     ...(pointsAtSomething && piece.format !== "story" ? ["characters.shrimp"] : []),
   ];
 }
@@ -75,7 +75,7 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
   ],
   design: ({ design }) => (design ? campaignDesignSlots(design) : []),
   sample: () => [],
-  sponsor: ({ fields }) => [fields.logoSurface === "dark" ? NAVY_LOGO : LOGO],
+  sponsor: () => ["logos.horizontal-red", GALLERIES, "characters.emiliaKick"],
   sponsors: ({ fields }) => [fields.logoSurface === "dark" ? LOGO : NAVY_LOGO],
   winners: () => [LOGO],
   activity: () => [LOGO],
@@ -106,8 +106,8 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
 };
 
 /**
- * #2138: the slots of the edition's brand a piece can be drawn with, so the API sends only those
- * files and says which ones the edition lacks before asking for a render. With long texts a layout
+ * #2138: the slots of the brand a piece can be drawn with, so the API sends only those
+ * files and says which ones it lacks before asking for a render. With long texts a layout
  * can leave one of them out to make room.
  */
 export function campaignBrandSlots(templateId: string, piece: CampaignBrandUse): string[] {

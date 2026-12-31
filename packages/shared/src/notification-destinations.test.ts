@@ -66,6 +66,15 @@ const SENT: Sent[] = [
   ["campaign.scheduleFailed", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
   ["campaign.postNotPublished", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
   ["campaign.postInDoubt", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
+  [
+    "campaign.reviewRequested",
+    "campaigns",
+    { ...DELIVERY, enterpriseId: 7 },
+    READ_HERE,
+    "/sponsor-logistics?tab=company&company=7&post=12",
+  ],
+  ["campaign.reviewApproved", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
+  ["campaign.reviewChanges", "campaigns", DELIVERY, READ_HERE, DELIVERY_WEB],
   ["generic", "announcements", { announcementId: 2 }, READ_HERE, READ_HERE],
 ];
 
@@ -109,7 +118,7 @@ describe("where each notice leads (H50, H51)", () => {
   });
 
   it("offers the notices of campaigns only to whoever sends them (#1420)", () => {
-    const offered = (sendsCampaigns: boolean) => optionalCategories({ sendsCampaigns });
+    const offered = (getsCampaigns: boolean) => optionalCategories({ getsCampaigns });
     expect(offered(true)).toEqual(Object.keys(OPTIONAL_CATEGORIES));
     expect(offered(true).filter((category) => !offered(false).includes(category))).toEqual([
       "campaigns",

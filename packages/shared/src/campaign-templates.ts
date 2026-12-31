@@ -24,6 +24,8 @@ export interface CampaignTemplateCompanies {
   /** Whether it takes all the visible ones until its author chooses, or waits for the choice. */
   byDefault: "all" | "none";
   notIn?: readonly CampaignFormatId[];
+  /** The text that says the name of the one company, so choosing it writes it. */
+  nameField?: string;
 }
 
 export interface CampaignTemplateSpec {
@@ -58,7 +60,7 @@ const numbered = (name: string, count: number) =>
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 6,
+    version: 7,
     companies: {
       kinds: ["collaborator"],
       images: numbered("collaborator", 12),
@@ -80,6 +82,7 @@ export const CAMPAIGN_TEMPLATES = {
       "organizer",
       "partners",
     ],
+    optionalImages: ["badge"],
     fieldMaxLength: {
       headline: 40,
       edition: 20,
@@ -135,11 +138,16 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsor: {
     id: "sponsor",
-    version: 3,
+    version: 4,
     requiredFields: ["headline", "sponsor"],
     optionalFields: ["package", "lead", "edition", "logoSurface"],
     requiredImages: ["logo"],
-    companies: { kinds: ["sponsor", "collaborator"], images: ["logo"], byDefault: "none" },
+    companies: {
+      kinds: ["sponsor", "collaborator"],
+      images: ["logo"],
+      byDefault: "none",
+      nameField: "sponsor",
+    },
     fieldMaxLength: {
       headline: 40,
       sponsor: 40,
@@ -524,17 +532,24 @@ export function takesCampaignCompanies(
   return place !== undefined && !isUploaded && (place.byDefault === "all" || chosen !== undefined);
 }
 
-/** Of the companies given, in their order, the ones that piece draws. */
+/**
+ * Of the companies given, in their order, the ones that piece draws. A hidden one (H45) only when
+ * its author chose it.
+ */
 export const chosenCampaignCompanies = <
-  Company extends { enterpriseId: number; kind?: "sponsor" | "collaborator" },
+  Company extends {
+    enterpriseId: number;
+    kind: "sponsor" | "collaborator";
+    isPublic: boolean;
+  },
 >(
   { companies: place }: CampaignTemplateSpec,
   chosen: readonly number[] | undefined,
   companies: readonly Company[],
 ): Company[] =>
   companies.filter(
-    ({ enterpriseId, kind }) =>
-      kind !== undefined && place?.kinds.includes(kind) && (chosen?.includes(enterpriseId) ?? true),
+    ({ enterpriseId, kind, isPublic }) =>
+      place?.kinds.includes(kind) && (chosen?.includes(enterpriseId) ?? isPublic),
   );
 
 export function campaignImageProblems(

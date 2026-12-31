@@ -1,16 +1,16 @@
 /**
- * #2138: the files an edition's brand is made of. Templates ask for them by slot, so a new edition
- * only needs its own drawings; the drawings hackOS ships are part of the templates and not here.
+ * #2138: the files the brand of a deployment is made of. Templates ask for them by slot, so another
+ * event only needs its own drawings; the ones that are part of a template are not here.
  */
 
-export const BRAND_GROUPS = ["logos", "characters", "illustrations", "partners"] as const;
+export const BRAND_GROUPS = ["logos", "characters", "illustrations", "organizer"] as const;
 export type BrandGroup = (typeof BRAND_GROUPS)[number];
 
 export interface BrandSlot {
   key: string;
   group: BrandGroup;
   name: string;
-  /** The file's name without its extension, in a folder of brand files and when many are uploaded. */
+  /** The file's name without its extension, in the folder of the brand. */
   fileName: string;
   /** Layouts are made for this shape: any size with the same proportions fits. */
   width: number;
@@ -40,16 +40,6 @@ const LOGOS = Object.fromEntries(
   ),
 );
 
-/** Drawings of one size that play in order and start over. */
-export const BRAND_SEQUENCES = { emiliaBeacon: 9 } as const;
-
-const BEACON = Object.fromEntries(
-  Array.from({ length: BRAND_SEQUENCES.emiliaBeacon }, (_, index): [string, Shape] => [
-    `emiliaBeacon${index + 1}`,
-    [`emilia-beacon-${index + 1}`, 560, 760],
-  ]),
-);
-
 const SHAPES: Record<BrandGroup, Record<string, Shape>> = {
   logos: LOGOS,
   characters: {
@@ -61,7 +51,6 @@ const SHAPES: Record<BrandGroup, Record<string, Shape>> = {
     shrimp: ["shrimp", 642, 359],
     scallop: ["scallop", 531, 486],
     octopus: ["octopus", 946, 996],
-    ...BEACON,
   },
   illustrations: {
     cloud: ["cloud", 900, 457],
@@ -76,10 +65,9 @@ const SHAPES: Record<BrandGroup, Record<string, Shape>> = {
     gallery4: ["gallery-4", 960.3, 291.43],
     gallery5: ["gallery-5", 969.33, 216.87],
   },
-  partners: {
-    gpul: ["gpul", 414, 417],
-    gpulCream: ["gpul-cream", 157.11, 150.94],
-    mlh: ["mlh", 392.79, 688],
+  organizer: {
+    logo: ["organizer", 414, 417],
+    logoCream: ["organizer-cream", 157.11, 150.94],
   },
 };
 
@@ -127,13 +115,13 @@ const TEXT_FONTS = BRAND_FONTS.slice(1);
  */
 export function brandFontUsed(
   font: BrandFont,
-  isUploaded: (key: string) => boolean,
+  isThere: (key: string) => boolean,
 ): BrandFont | null {
-  if (isUploaded(font.key)) return font;
+  if (isThere(font.key)) return font;
   if (font === BRAND_TITLE_FONT) return null;
   const distance = ({ weight }: BrandFont) => Math.abs(weight - font.weight);
-  const uploaded = TEXT_FONTS.filter(({ key }) => isUploaded(key));
-  return uploaded.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+  const present = TEXT_FONTS.filter(({ key }) => isThere(key));
+  return present.sort((a, b) => distance(a) - distance(b))[0] ?? null;
 }
 
 /** Where a file of the brand goes. */
@@ -156,10 +144,22 @@ export function brandPlaceOfFile(fileName: string): BrandPlace | null {
   return named.sort((a, b) => b.fileName.length - a.fileName.length)[0] ?? null;
 }
 
-export const BRAND_DRAWING_TYPES = ["image/png", "image/svg+xml"] as const;
-export type BrandDrawingType = (typeof BRAND_DRAWING_TYPES)[number];
-export const BRAND_FONT_TYPES = ["font/ttf", "font/otf"] as const;
-export type BrandFontType = (typeof BRAND_FONT_TYPES)[number];
+const BRAND_FILE = /\.(png|svg|ttf|otf)$/i;
+
+/** The files of a brand folder by the key of their place; what names none is not of the brand. */
+export function brandFilesByPlace(paths: readonly string[]): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const path of paths) {
+    const key = BRAND_FILE.test(path) && brandPlaceOfFile(path.split(/[\\/]/).at(-1) ?? "")?.key;
+    if (!key) continue;
+    if (files[key]) throw new Error(`${files[key]} and ${path} are both for ${key}`);
+    files[key] = path;
+  }
+  return files;
+}
+
+export type BrandDrawingType = "image/png" | "image/svg+xml";
+export type BrandFontType = "font/ttf" | "font/otf";
 
 /** What the templates and people write in the languages of hackOS. A font without one of these
  * would leave a letter of another typeface in the middle of a word. */
@@ -183,19 +183,4 @@ export function brandShapeProblem(
   // Pieces draw a slot near its own size, and only an SVG grows without losing quality.
   const isSmall = file.width < Math.floor(slot.width * (1 - SHAPE_TOLERANCE));
   return file.mimeType === "image/png" && isSmall ? "too_small" : null;
-}
-
-export interface BrandFile {
-  slot: string;
-  mimeType: BrandDrawingType | BrandFontType;
-  sizeBytes: number;
-  /** Null for a font. */
-  width: number | null;
-  height: number | null;
-  sha256: string;
-  updatedAt: string;
-}
-
-export interface BrandFileList {
-  items: BrandFile[];
 }

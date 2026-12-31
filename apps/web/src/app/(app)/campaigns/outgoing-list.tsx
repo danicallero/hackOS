@@ -5,6 +5,7 @@ import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useState } from "react";
+import { DeliveryRowState } from "@/components/campaigns/state-badge";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { RangePager } from "@/components/common/range-pager";
@@ -26,7 +27,6 @@ import { dayToUtc } from "@/lib/typed-date";
 import { CancelDeliveryModal } from "./[id]/cancel-delivery-modal";
 import { channelIcon, channelName, kindFilter } from "./channel";
 import { OutgoingRow, outgoingGroup, outgoingHref } from "./outgoing-row";
-import { DeliveryRowState } from "./state-badge";
 import { useCampaignStatusOf } from "./use-campaign-status";
 
 const DEFAULTS: Omit<OutgoingFilters, "q"> = { kind: "all", status: "active" };

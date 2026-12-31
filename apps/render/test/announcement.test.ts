@@ -346,7 +346,7 @@ describe("announcement template", () => {
     expect(brand.sources().some((source) => source.includes("shrimp"))).toBe(false);
   });
 
-  it("uses the poster's lockup and cast, and the logos of GPUL and MLH", () => {
+  it("uses the poster's lockup and cast, and the logo of the organizer", () => {
     const { brand } = compose("screen");
     const art = brand.sources().filter((source) => !source.endsWith(".woff2"));
     expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
@@ -354,9 +354,19 @@ describe("announcement template", () => {
       "brand:characters.shrimp",
       "brand:illustrations.streetlight",
       "brand:logos.horizontal-cream",
-      "brand:partners.gpul",
-      "brand:partners.mlh",
+      "brand:organizer.logo",
     ]);
+  });
+
+  it("hangs the league badge it is given whole, and leaves no room for one it is not (#2138)", () => {
+    const badge = { ...logo("badge"), width: 300, height: 300 };
+    const { html } = compose("screen", fields, { badge });
+    expect(html).toMatch(/id="badge"[^>]*width:100px;height:100px/);
+    expect(compose("screen").html).not.toContain('id="badge"');
+    const { square } = CAMPAIGN_FORMATS;
+    const long = { ...fields, edition: "WWWWWWWWWWWWWWWWWWWW" };
+    const lockupTop = (hasBadge: boolean) => posterLayout(square, long, true, hasBadge).lockup.top;
+    expect(lockupTop(false)).toBeLessThan(lockupTop(true));
   });
 
   it("draws the collaborators it is given, by their number (#2207)", () => {

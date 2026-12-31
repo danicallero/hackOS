@@ -7,10 +7,10 @@ import { type BrandLibrary, findWorkspaceRoot } from "../src/brand/library.js";
 const repo = findWorkspaceRoot(process.cwd());
 
 function repoFiles({ fonts, mark, ...groups }: BrandLibrary): string[] {
-  const { logos, characters, illustrations, partners } = groups;
+  const { logos, characters, illustrations, organizer } = groups;
   return [
     ...[fonts.display, fonts.text].flatMap(({ files }) => files),
-    ...[{ mark }, logos, characters, illustrations, partners].flatMap((g) => Object.values(g)),
+    ...[{ mark }, logos, characters, illustrations, organizer].flatMap((g) => Object.values(g)),
   ].flatMap(({ source }) => (source.from === "repo" ? [source.path] : []));
 }
 

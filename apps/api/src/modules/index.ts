@@ -2,7 +2,6 @@ import type { FastifyInstance } from "fastify";
 import { registerAccountModule } from "./account/index.js";
 import { registerAccountRemovalModule } from "./account-removal/index.js";
 import { registerApplicationsModule } from "./applications/index.js";
-import { registerBrandModule } from "./brand/index.js";
 import { registerCampaignsModule } from "./campaigns/index.js";
 import { registerCertificatesModule } from "./certificates/index.js";
 import { registerChallengesModule } from "./challenges/index.js";
@@ -40,7 +39,6 @@ export async function registerModules(app: FastifyInstance): Promise<void> {
   registerAccountModule(app);
   registerAccountRemovalModule(app);
   await registerApplicationsModule(app);
-  registerBrandModule(app); // #2138
   await registerCampaignsModule(app); // #1420
   registerCertificatesModule(app); // #1083
   await registerChallengesModule(app); // H44

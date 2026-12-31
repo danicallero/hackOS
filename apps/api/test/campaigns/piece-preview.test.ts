@@ -39,7 +39,7 @@ describe("previewing a piece (H53, #1420)", () => {
         },
         images: {},
         colors: {},
-        brand: brandOf("notice", { format: "story", fields: { level: "info" }, images: [] }),
+        brand: await brandOf("notice", { format: "story", fields: { level: "info" }, images: [] }),
       },
     ]);
     expect((await call(headers, "GET", piece)).json().latestVersion).toBe(1);
@@ -71,9 +71,9 @@ describe("previewing a piece (H53, #1420)", () => {
     expect(server().jobs).toHaveLength(1);
   });
 
-  it("names the files the edition's brand lacks, and nothing takes their place (#2138)", async () => {
+  it("names the files the brand lacks, and nothing takes their place (#2138)", async () => {
     const { headers, piece } = await producerWithPiece();
-    await emptySlot("logos.horizontal-navy");
+    await emptySlot("logos/hackudc-2027-horizontal-navy.svg");
     const refused = await preview(headers, piece);
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.details).toEqual({
@@ -86,20 +86,28 @@ describe("previewing a piece (H53, #1420)", () => {
     expect(Object.keys(server().jobs[0]?.brand ?? {})).toContain("logos.horizontal-cream");
   });
 
-  it("names what is missing, and shows a result that only its author has written", async () => {
+  it("draws an example of what is missing, and shows a result that only its author has written", async () => {
     const { headers, id } = await producerWithPiece();
+    server().next(draws);
     const empty = await preview(headers, `/${id}/pieces/1`, {
-      variant: { fields: { level: "info" }, images: {} },
+      variant: { fields: { headline: " ", level: "info" }, images: {} },
     });
-    expect(empty.json().error.details.problems).toEqual([
-      { language: "es", part: "field", name: "headline", reason: "missing" },
-    ]);
+    expect(empty.statusCode, empty.body).toBe(200);
+    expect(server().jobs[0]?.request.fields).toEqual({
+      ...{ headline: "El taller cambia de aula", level: "info" },
+    });
+    const welcome = await createPiece(headers, id, { template: "sponsor" });
+    server().next(draws);
+    expect(
+      (await preview(headers, welcome, { variant: { fields: {}, images: {} } })).statusCode,
+    ).toBe(200);
+    expect(Object.keys(server().jobs[1]?.images ?? {})).toEqual(["logo"]);
     const piece = await createPiece(headers, id, { template: "winners" });
     server().next(draws);
     const fields = { prize: "Best project", project: "Nobody knows yet" };
     const res = await preview(headers, piece, { variant: { fields, images: {} } });
     expect(res.statusCode, res.body).toBe(200);
-    expect(server().jobs[0]?.request.confirmedPublic).toEqual(["winners"]);
+    expect(server().jobs[2]?.request.confirmedPublic).toEqual(["winners"]);
   });
 
   it("answers why while the render worker cannot", async () => {

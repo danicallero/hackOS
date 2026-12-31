@@ -23,7 +23,7 @@ const GROUP_NAMES: Record<BrandGroup, MessageKey> = {
   logos: "brandLogos",
   characters: "brandCharacters",
   illustrations: "brandIllustrations",
-  partners: "brandPartners",
+  organizer: "brandOrganizer",
 };
 const VIEW_BOX = `${EMILIA_BOX.x} ${EMILIA_BOX.y} ${EMILIA_BOX.width} ${EMILIA_BOX.height}`;
 
@@ -43,7 +43,7 @@ const FlatDrawing = memo(function FlatDrawing({ name }: { name: string }) {
   );
 });
 
-/** Only what can be drawn: the flat Emilias, and the drawings the edition has (#2138). */
+/** Only what can be drawn: the flat Emilias, and the drawings of the brand (#2138). */
 export function DrawingPicker({
   chosen,
   onChoose,

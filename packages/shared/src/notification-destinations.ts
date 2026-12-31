@@ -5,6 +5,7 @@ const ID_FIELDS = [
   "campaignId",
   "challengeId",
   "deliveryId",
+  "enterpriseId",
   "entryId",
   "projectId",
   "requestId",
@@ -75,9 +76,18 @@ function mobileRoute(category: string, template: unknown, ids: NotificationIds) 
   }
 }
 
+/** #2207: a post that a company has to approve, open in its portal. */
+export const companyPostHref = (enterpriseId: number, deliveryId: number) =>
+  `/sponsor-logistics?tab=company&company=${enterpriseId}&post=${deliveryId}`;
+
 function webRoute(category: string, template: unknown, ids: NotificationIds): string | null {
   if (template === "rsvp.reminder") return "/settings/profile?tab=attendance";
   if (/^schedule:\d+$/.test(category)) return "/timetable";
+  if (template === "campaign.reviewRequested") {
+    return ids.enterpriseId && ids.deliveryId
+      ? companyPostHref(ids.enterpriseId, ids.deliveryId)
+      : null;
+  }
   switch (category) {
     case "queue":
       return ids.projectId ? `/my-project/${ids.projectId}` : "/my-project";

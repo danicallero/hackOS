@@ -29,6 +29,9 @@ A representative can read their own company's page before it is revealed, becaus
 onboarding ends there (H59). It still lists only the revealed challenges. Any other hidden
 company answers 404.
 
+The organization can ask a company to approve a post about it before it goes out. It appears among what is
+pending: [approval of the company](./campaigns/social-posts.md#approval-of-the-company-2207).
+
 ## Representatives of several companies (H44, H68, H72)
 
 A person can represent several companies in one edition, with the same rights in each.

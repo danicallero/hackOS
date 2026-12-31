@@ -76,6 +76,7 @@ describe("campaign deliveries (H53, #1420)", () => {
       send: null,
       post: POST_ON_X,
       publication: null,
+      companyReviews: [],
       problems: [],
     });
     expect(await auditOf(delivery)).toMatchObject([
@@ -180,6 +181,7 @@ describe("approving a delivery (H53, #1420)", () => {
       approval: {
         ...{ by: { name: "Iria", surname: "Example" }, at: expect.any(String) },
         unpublishedResult: false,
+        hiddenCompany: false,
       },
     });
     expect(await detail(headers, path)).toEqual(res.json());

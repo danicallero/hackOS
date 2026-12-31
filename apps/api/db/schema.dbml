@@ -474,9 +474,26 @@ Table campaign_assets {
   }
 }
 
+Table campaign_company_reviews {
+  comment text
+  decided_at "timestamp with time zone"
+  decided_by integer
+  delivery_id integer [not null]
+  enterprise_id integer [not null]
+  event_key text [not null, default: `current_edition()`]
+  requested_at "timestamp with time zone" [not null, default: `now()`]
+  requested_by integer
+  status text [not null, default: `'pending'::text`]
+
+  indexes {
+  (delivery_id, enterprise_id) [pk]
+  }
+}
+
 Table campaign_deliveries {
   approved_at "timestamp with time zone"
   approved_by integer
+  approved_hidden_company boolean [not null, default: `false`]
   approved_unpublished_result boolean [not null, default: `false`]
   campaign_id integer [not null]
   created_at "timestamp with time zone" [not null, default: `now()`]
@@ -2369,6 +2386,11 @@ Ref: badge_id_history.user_id > users.id
 Ref: campaign_assets.campaign_id > campaigns.id
 Ref: campaign_assets.created_by > users.id
 Ref: campaign_assets.event_key > editions.event_key
+Ref: campaign_company_reviews.decided_by > users.id
+Ref: campaign_company_reviews.delivery_id > campaign_deliveries.id
+Ref: campaign_company_reviews.enterprise_id > enterprises.id
+Ref: campaign_company_reviews.event_key > editions.event_key
+Ref: campaign_company_reviews.requested_by > users.id
 Ref: campaign_deliveries.approved_by > users.id
 Ref: campaign_deliveries.campaign_id > campaigns.id
 Ref: campaign_deliveries.created_by > users.id

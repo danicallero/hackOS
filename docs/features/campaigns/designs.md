@@ -23,5 +23,5 @@ an image, a drawing of the brand or a shape, with its box, opacity, lock and vis
 |---|---|---|
 | `POST /api/campaigns/:id/pieces` | `campaigns:write` | With `copyFrom`, a copy of the latest version of another piece |
 | `GET /api/campaigns/pieces` | `campaigns:read` | One page of the active pieces of the edition's templates, to start another from, or with `template=false` of everything else |
-| `GET /api/campaigns/brand` | `campaigns:read` | The brand files the edition has, with their hash, and its colors |
+| `GET /api/campaigns/brand` | `campaigns:read` | The brand files there are, with their hash, and its colors |
 | `GET /api/campaigns/brand/:slot` | `campaigns:read` | One of those files |

@@ -15,9 +15,8 @@ import { getQueue, registerWorker } from "../../lib/queues.js";
 import { ConflictError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
-import { readBrandColors } from "../brand/colors.js";
 import { emptyBrandSlots, readPieceBrand } from "../brand/files.js";
-import { companiesOf, readCompanyLogos } from "./companies.js";
+import { companiesOf, type DrawnCompany, readCompanyLogos } from "./companies.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
 import {
@@ -92,12 +91,9 @@ async function assertStillRenderable(
     : giveUp(ERROR_REASONS.CAMPAIGN_RENDER_REFUSED, "The version is not valid any more");
 }
 
-async function brandFor(
-  template: CampaignTemplateSpec,
-  drawn: CampaignBrandUse,
-): Promise<Record<string, string>> {
+async function brandFor(template: CampaignTemplateSpec, drawn: CampaignBrandUse) {
   const slots = campaignBrandSlots(template.id, drawn);
-  const empty = await emptyBrandSlots(pool, slots);
+  const empty = await emptyBrandSlots(slots);
   if (empty.length > 0) {
     throw giveUp(ERROR_REASONS.CAMPAIGN_BRAND_MISSING, `The brand lacks ${empty.join(", ")}`);
   }
@@ -117,7 +113,7 @@ async function statementsOf(template: CampaignTemplateSpec, { fields }: Campaign
   };
 }
 
-/** The logos can change while the piece waits, like the files of the brand. */
+/** The logos can change while the piece waits. */
 async function logosFor(
   template: CampaignTemplateSpec,
   { format }: TaskRow,
@@ -125,10 +121,7 @@ async function logosFor(
 ) {
   try {
     const companies = await companiesOf(pool, template, format, variant);
-    return {
-      logos: await readCompanyLogos(template, companies ?? []),
-      companies: companies?.map(({ logoUrl }) => logoUrl) ?? null,
-    };
+    return { logos: await readCompanyLogos(template, companies ?? []), companies };
   } catch (error) {
     if (!(error instanceof ConflictError)) throw error;
     const { code } = error.details as { code: ErrorReason };
@@ -138,7 +131,7 @@ async function logosFor(
 
 async function jobFor(
   task: TaskRow,
-): Promise<{ job: CampaignRenderJob; companies: string[] | null }> {
+): Promise<{ job: CampaignRenderJob; companies: DrawnCompany[] | null }> {
   const template = templateFor(task);
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);
@@ -152,8 +145,7 @@ async function jobFor(
       ...(await statementsOf(template, variant)),
     },
     images: { ...(await readImages(images)), ...logos },
-    colors: await readBrandColors(pool),
-    brand: await brandFor(template, { format, fields, images: Object.keys(images), design }),
+    ...(await brandFor(template, { format, fields, images: Object.keys(images), design })),
   };
   return { job, companies };
 }

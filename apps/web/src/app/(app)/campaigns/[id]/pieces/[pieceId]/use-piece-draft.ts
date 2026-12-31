@@ -1,6 +1,9 @@
 "use client";
 
+import { campaignTemplateExample } from "@hackos/shared/campaign-template-examples";
+import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import type {
+  CampaignCompany,
   CampaignPieceDetail,
   CampaignPieceVariant,
   CampaignPieceVersion,
@@ -9,6 +12,7 @@ import type {
 import type { Language } from "@hackos/shared/locale";
 import { useState } from "react";
 import { type PieceWork, sameWork } from "@/lib/campaign-pieces";
+import { LANGS } from "@/lib/i18n";
 import { useLanguageUndo } from "../../use-language-undo";
 
 export type PieceInput = { language: Language; part: "field" | "image"; name: string };
@@ -126,6 +130,54 @@ export function usePieceDraft(latest: CampaignPieceVersion) {
     );
   }
 
+  /**
+   * #2207: the one company of a piece is the same in every language, so choosing it once is enough.
+   * It writes its name and a headline where nobody has written others.
+   */
+  function setCompany(
+    language: Language,
+    { id: templateId, companies: place }: CampaignTemplateSpec,
+    company: CampaignCompany,
+    known: readonly CampaignCompany[],
+  ) {
+    const nameField = place?.nameField;
+    const [previous] = content[language]?.companies ?? [];
+    const nameOf = (id: number | undefined) =>
+      known.find(({ enterpriseId }) => enterpriseId === id)?.name;
+    const follows = ({ companies, images }: CampaignPieceVariant) =>
+      !place?.images.some((name) => images[name] !== undefined) &&
+      (companies?.[0] === undefined || companies[0] === previous);
+    const changedIn = LANGS.filter((lang) => {
+      const own = content[lang];
+      return own && (lang === language || follows(own));
+    });
+    change((work) => {
+      const next = { ...work.content };
+      for (const lang of changedIn) {
+        const own = next[lang];
+        if (!own) continue;
+        const { headline } = campaignTemplateExample(templateId, lang);
+        const fields = { ...own.fields };
+        if (
+          nameField &&
+          [undefined, "", nameOf(own.companies?.[0])].includes(fields[nameField]?.trim())
+        ) {
+          fields[nameField] = company.name;
+        }
+        if (nameField && headline && !fields.headline?.trim()) fields.headline = headline;
+        next[lang] = { ...own, fields, companies: [company.enterpriseId] };
+      }
+      return { ...work, content: next };
+    });
+    const solved = [...(place?.images ?? []), ...(nameField ? [nameField, "headline"] : [])];
+    setProblems((current) =>
+      current.filter(
+        ({ language: other, name, reason }) =>
+          !changedIn.includes(other) || reason !== "missing" || !solved.includes(name ?? ""),
+      ),
+    );
+  }
+
   return {
     content,
     design,
@@ -155,6 +207,7 @@ export function usePieceDraft(latest: CampaignPieceVersion) {
     setProblems,
     setInput,
     setLogos,
+    setCompany,
     addLanguage(language: Language, copied: CampaignPieceVariant = EMPTY_VARIANT) {
       languageUndo.forget();
       setVariant(language, () => copied);

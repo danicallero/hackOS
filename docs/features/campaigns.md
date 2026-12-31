@@ -247,7 +247,7 @@ renderer uses too, so the API needs neither Chrome nor the templates. A version 
 another version of its template is refused with `campaign_template_changed`: drawing it
 would silently give another image. Someone opens the piece, looks at it and saves it.
 
-The drawings come from the [edition's brand](./brand.md). When the edition has no file in a slot
+The drawings come from the [brand of the deployment](./brand.md). When it has no file in a slot
 the piece uses, in any of the formats asked for, the answer is `campaign_brand_missing` with the
 slots, and the page names them. A render whose file is deleted while it waits fails with the same
 reason.
@@ -263,9 +263,12 @@ A template can take logos from the companies of the edition, so nobody uploads t
 | `sponsors` | From 2 to 12 sponsors | All the visible ones | Yes |
 | `sponsor` | One sponsor or collaborator | None: `logo` is missing | Yes |
 
-- **Which ones.** The visible ones, in the order of the public site. A hidden one is never drawn,
-  because its reveal may be scheduled (H45): to prepare its welcome, upload the logo. `companies` in
-  a language of the piece leaves only the companies with those ids, and `[]` leaves none.
+- **Which ones.** The visible ones, in the order of the public site. `companies` in a language of the
+  piece leaves only the companies with those ids, and `[]` leaves none.
+- **Hidden companies** (H45) are drawn only when `companies` names them, so their announcement can be
+  prepared and scheduled before the reveal. `made_with.companyIds` keeps which companies a file
+  shows. While one of them is hidden, an email or a post with that file needs the approver's
+  confirmation ([What can go out](#what-can-go-out)). Sending it does not reveal the company.
 - **Uploaded logos win.** With one of those images uploaded to the campaign, the piece takes nothing
   from the companies.
 - **The logo** is the normal one (`logo_url`), or with `logoSurface` `dark` the one for dark
@@ -277,9 +280,10 @@ A template can take logos from the companies of the edition, so nobody uploads t
   in our storage, answers 409 `campaign_company_logo` with their names. More than fit answer
   409 `campaign_company_limit`. A render that waits fails with the same reasons.
 - **In the editor** (`piece-companies.tsx`). A template that takes several shows them as checkboxes,
-  all ticked until one is left out; with all of them ticked again nothing is saved in `companies`, so
-  a company made visible later comes in by itself. A chosen company that is now hidden is counted
-  under the list and stays chosen. The welcome of one company picks it from a list.
+  the visible ones ticked until someone changes it; with exactly those ticked nothing is saved in
+  `companies`, so a company made visible later comes in by itself. The hidden ones say so. The welcome
+  of one company picks it from a list, which writes its name (`nameField`) and a headline where
+  nobody has written others, in every language that had no company or the same one.
   Where logos can also be uploaded, the author says where they come from, and changing it keeps what
   each side had until they leave the page. `sponsors` with uploads saves `companies: []`, or it would
   draw the companies again when the last upload is removed. The preview and the panel that asks for
@@ -392,13 +396,14 @@ post on two channels is two deliveries.
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
 | `revision` | Starts at 1 and grows with every change of the name, the files, the email content, the audience, the post or the status |
-| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). Null unless it is approved |
+| `approval` | Who approved it, when, and `unpublishedResult`: they confirmed it goes out with a result that was not public (H60). `hiddenCompany`: the same with a company that was hidden (H45). Null unless it is approved |
 | `items` | Up to 20 files in order, without repeats. In a social delivery each one can have an `altText` |
 | `email` | Only in an email: [what it says](#email-content) in each language |
-| `audience` | Only in an email: [who it is for](#email-audience), or null while nobody chose |
+| `audience` | Only in an email: [who it is for](./campaigns/email-audience.md), or null while nobody chose |
 | `send` | Null until its [send](#sending-an-email) starts, then its status and when it started |
 | `scheduledSend` | The last time somebody [scheduled it](#scheduling-an-email) and what came of it, or null. Also in the list |
 | `post` | Only in a social delivery: [what it says and where](./campaigns/social-posts.md#social-post) |
+| `companyReviews` | Only in a social delivery: the companies that [have to approve it](./campaigns/social-posts.md#approval-of-the-company-2207) |
 | `publication` | Only in a social delivery: its last attempt to [publish](./campaigns/social-posts.md#publication), or null. The list only has its revision, status and schedule |
 
 An item is a file of the campaign (`asset_id`) and, when it was rendered, the version of the
@@ -448,6 +453,7 @@ in `approveDelivery`, without changing the tables.
 | `may_carry_location` | An uploaded file that may say where it was taken: see [metadata](#metadata-h54) |
 | `name_not_public` | It shows a name its owner does not share now (H18): see [results and names](#results-and-names-h60-h18) |
 | `result_not_public` | It tells a result that is not public now, and the approval does not say that it can (H60) |
+| `company_not_public` | It shows a company that is hidden now, and the approval does not say that it can (H45) |
 | `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
 | `subject_missing`, `body_missing` | A language of the email was started and not finished; `language` says which one |
 | `body_invalid` | The body has nothing to send, or is too long or complex. The preview says which |
@@ -456,13 +462,14 @@ in `approveDelivery`, without changing the tables.
 | `audience_missing` | An email that does not say who it is for |
 | `audience_unavailable` | Its audience names a form, role or edition that is gone |
 
-A post has [more reasons](./campaigns/social-posts.md#what-a-network-refuses).
+A post has [more reasons](./campaigns/social-posts.md#what-a-network-refuses), among them the approval of a company.
 
 With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. `result_not_public`
 alone answers 409 `campaign_result_not_public` instead, and approving with
 `confirmUnpublishedResult` accepts it: a post can be approved and scheduled for the moment the
-result is announced. That decision belongs to that approval. An edit asks for it again, and a
-result that is hidden after a normal approval stops the delivery. The
+result is announced. `company_not_public` works the same way, with `campaign_company_not_public` and
+`confirmHiddenCompany`, to schedule the announcement of a hidden company. That decision belongs to that approval. An edit asks for it again, and a
+result or a company that is hidden after a normal approval stops the delivery. The
 approval is not enough later: **`lockDeliveryToSend(client, deliveryId, channels)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved, was already
@@ -546,7 +553,7 @@ ready to send. The text already has the footer: do not add it again.
 
 - `delivery` is what `lockDeliveryToSend` returned. `emailFor` does not check that it may go out.
 - `person` is all that changes between two people: `greeting`, a line such as "Hi Noa,", `placeUrl`,
-  where they [give their place back](#giving-a-place-back-h15), and `unsubscribeUrl`, only for
+  where they [give their place back](./campaigns/email-audience.md#giving-a-place-back-h15), and `unsubscribeUrl`, only for
   promotional email (H51). All are optional.
 
 #### Test send
@@ -618,153 +625,7 @@ The post of a social delivery, what each network refuses and how it is published
 
 ## Email audience
 
-Who a campaign email is for: a small JSON value (`campaignAudienceSchema`,
-`version: 1`) that names groups of people, and people chosen one by one by account id, never
-addresses or SQL. Today it can be
-built, counted and saved in an email delivery (table `campaign_delivery_audiences`,
-migration `1057_campaign_sends.sql`): `audience` in the same `PATCH` as the rest, or
-null to take it away. Changing it drops the approval, and the database refuses a change
-while the email is approved. The send freezes the exact list.
-
-```json
-{
-  "version": 1,
-  "include": [
-    { "type": "attendance", "kinds": ["participant", "mentor"] },
-    { "type": "sponsor_company" }
-  ],
-  "exclude": [{ "type": "checked_in" }],
-  "languages": ["es", "gl"]
-}
-```
-
-How it combines, in one sentence: **everyone in at least one `include` group,
-minus everyone in any `exclude` group, and only those who use one of the
-`languages` when there are any.** Exclude always wins. `include` needs at least
-one group and every list in a group at least one value, so an empty audience is
-an error and never means everyone.
-
-| Group | Who | Definition it reuses |
-|---|---|---|
-| `access` | Everyone a role lets into the event | Same rule as the view `user_event_access`, in the campaign's edition |
-| `place` | People with a place thanks to an application, `accepted` or `confirmed` | `hasPlaceSql` in `place-link.ts` |
-| `attendance` | `participant`, `mentor`, `sponsor` or `staff`. A person has one kind: someone who takes part and also mentors is a participant | View `event_attendance_kinds` |
-| `application` | People whose answer to one of `applicationIds` is in one of `statuses` | `application_responses`, with the states the applicant sees |
-| `applied` | People who sent an application to the campaign's edition, whatever became of it. A draft does not count | `application_responses` |
-| `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
-| `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
-| `checked_in` | People accredited at the event | `check_in_logs` |
-| `people` | The accounts in `userIds`, up to 100, whatever they are in the edition | `users` |
-
-- A decision that was not sent yet counts as `review` (H14), so neither an email
-  nor a count reveals it.
-- Health, dietary, age and any other form answer are not offered.
-- A form of another edition, or a role that is hidden or deleted, is refused with
-  `campaign_audience_group_unavailable`, also when the audience is resolved
-  later. It is never skipped: skipping an excluded group would email its people.
-- Everything is read in the campaign's edition, except in the groups that name others.
-- **Past editions (#2139).** `attendance` and `checked_in` take `editions`, up to 20 keys: the
-  campaign's edition, past ones or both. Without it they read only the campaign's. A past edition is
-  one that is not a draft and is closed or started before the campaign's. Any other is refused
-  with `campaign_audience_group_unavailable`, in `editions`. Somebody who was in several gets one
-  email. The kind is the one the person had in that edition; the account, the address and the
-  consent are always today's, so a past edition brings back nobody who closed the account or never said
-  yes. It only reads, so a closed edition stays as it was. To write only to those who have not
-  applied again, exclude `applied`.
-- Including or excluding a past edition needs [`campaigns:past-editions`](#permissions-h8) in the
-  campaign's edition: 403 `campaign_audience_editions_forbidden`. It is asked when the audience is
-  counted or saved, when somebody reads who would receive the email, and when it is sent, scheduled or
-  moved. A schedule asks again when its time comes.
-- **People chosen by hand** follow every rule of the others: without consent they get nothing, and
-  exclude wins. `GET …/audience/people` finds them by name or address and needs `campaigns:send`,
-  because it shows who somebody is. Adding one to `include` or `exclude` needs it too: 403
-  `campaign_audience_people_forbidden`. Whoever can only edit sees how many there are and can remove
-  them all. Saving refuses an account that is closed or on the other side of the review accounts,
-  with their ids in `userIds`; one that is closed later gets nothing. A copy of the email leaves
-  those people out and says how many they were.
-
-Each person appears once, and each address once (lower case, trimmed). An
-address is left out when any of its accounts is excluded. People in the audience
-who get no email are counted under the first reason that applies:
-
-| Reason | Who |
-|---|---|
-| `review_account` | Review accounts, in an organizer's campaign. A review account's campaign reaches only review accounts and never reports real people |
-| `account_closed` | Accounts closed or being removed. `attendance` groups already leave them out, so they do not appear here |
-| `no_verified_address` | The address was never verified |
-| `address_bounced` | A campaign email to that address [bounced for good](#what-the-mail-service-reports) |
-| `no_consent` | They have not agreed to promotional email, or took it back (H51). Never in an email [about the event](#consent-h51) |
-| `duplicate_address` | Another account in the audience has the same address |
-
-### Consent (H51)
-
-A campaign email is promotional unless its audience says `purpose: "event"`.
-
-| | Promotional | About the event |
-|---|---|---|
-| Who gets it | Only people who turned [promotional email](./notifications.md#promotional-email-needs-consent-h51-1420) on | Everyone in the audience, whatever they chose |
-| Link and headers to unsubscribe | Yes | No: there is nothing to unsubscribe from |
-| Past editions in `include` | Yes, with `campaigns:past-editions` | Refused (400): those people are not in this event |
-| Link to give a place back | No | Only for [whoever has a place](#giving-a-place-back-h15) |
-
-An email about the event is information that its people need, never promotion. The purpose is part of
-the audience, so it is approved with it and changing it takes the approval back. The other reasons to
-leave somebody out are the same. The audit entry of the send says `withoutConsent`. The rule is one expression, `leftOutSql` in `audience.ts`,
-which the count, the recipients and the last check before each message share.
-
-### Giving a place back (H15)
-
-In an email about the event, whoever has a place thanks to an application gets a short text and a
-button under the body, in the language of the email. Nobody else sees them, not even that others do.
-
-- A place is an answer `accepted` or `confirmed` in the campaign's edition. An acceptance that was not
-  sent yet does not count, so the email reveals no decision (H14).
-- The button opens that application, or the list when the person has several places. It asks to sign
-  in and releases nothing by itself.
-- It is asked when each message leaves. Once the event starts, nobody gets it.
-- When the text already links to `/my-applications`, it is not added again.
-- The preview and the tests show it, because they are nobody's copy, unless the audience excludes `place`.
-
-`POST /api/campaigns/:id/deliveries` with `startFrom: "place_reminder"` creates an email that asks
-people to give their place back: written in the three languages, for the group `place` and about the
-event. It is a draft like any other. It needs `applications:review`, as that group does.
-
-### What a count tells (H54)
-
-`POST /api/campaigns/:id/audience/count` stores nothing and gives no names or
-addresses. So that it says nothing about one person:
-
-- Choosing or excluding people by the state of their application, because they applied or because they have a place, also needs
-  `applications:review`; without it the count answers 403
-  `campaign_audience_application_forbidden`. Two counts of overlapping groups can
-  differ in one person, so no range or minimum hides a decision from someone who
-  compares them.
-- Every number is a range of five, such as 120 to 124. Zero and four look the
-  same: 0 to 4.
-- A single choice (one kind of one edition, one role, one state of one form) with fewer than
-  five people is ignored in every number, included or excluded, and reported only
-  as `smallGroups`. Otherwise, excluding the role of one known person and
-  comparing two counts would tell whether they were rejected.
-- People chosen by hand are never in the numbers, even when they are more than five: four who
-  agreed to promotional email and a fifth would tell whether the fifth did.
-- It is limited to 30 requests per minute and person.
-
-The recipients of a send are exact and do take small groups into account. So exact
-numbers, which can tell what one person chose, need `campaigns:send`. The clearest case is an
-audience of one person chosen by hand: the review shows them, or shows nobody and `no_consent`, so
-whoever can send learns whether they agreed to promotional email. It is accepted because hiding it
-would mean confirming a send without knowing who gets it, and every page opened is audited.
-
-### Recipients for a send
-
-`campaignAudienceRecipients(client, campaignId, audience, batchSize)` in
-`audience.ts` runs inside the caller's transaction and yields batches of
-`{ userId, email, language }` ordered by account id. They come from one cursor,
-so every batch sees the same moment. It works without a request: the edition and
-the review-account side come from the campaign.
-
-With 8,000 accounts and two editions, a count takes about 60 to 90 ms and
-reading all the recipients about the same, so no index was added.
+Who an email is for, their consent and what a count tells: [Email audience](./campaigns/email-audience.md).
 
 ## Sending an email
 
@@ -811,7 +672,7 @@ address. `send-sender.ts` does the rest when its turn comes:
 
 It uses the address and the language the account has at that moment. Promotional email also has the
 unsubscribe link and the [one-click headers](./notifications.md#promotional-email-needs-consent-h51-1420),
-and email about the event, the link to [give a place back](#giving-a-place-back-h15). There is no
+and email about the event, the link to [give a place back](./campaigns/email-audience.md#giving-a-place-back-h15). There is no
 greeting.
 
 **At most once.** The rest of the outbox prefers to repeat a message over losing it. Here it is the
@@ -922,6 +783,7 @@ Request and response shapes are in `/documentation`.
 | `GET /api/campaigns/starters` | `campaigns:read` | The ready-made templates and which ones the edition has |
 | `POST /api/campaigns/starters/:starter` | `campaigns:write` | The edition's own template, made once |
 | `POST /api/campaigns/:id/copy` | `campaigns:write` | 201 with a new campaign, or a template with `isTemplate`, see [Templates](./campaigns/templates.md) |
+| `GET /api/campaigns/companies` | `campaigns:read` | Every company of the edition a piece can show, with `isPublic` false for the hidden ones |
 | `GET /api/campaigns/channels` | `campaigns:read` | The connected social accounts, see [Social channels](#social-channels) |
 | `GET /api/campaigns/:id` | `campaigns:read` | The campaign, archived or not |
 | `PATCH /api/campaigns/:id` | `campaigns:write` | Changes the given fields only |
@@ -945,7 +807,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions/:number/renders` | `campaigns:render` | 202 with a render per language, format and output |
-| `POST /api/campaigns/:id/pieces/:pieceId/preview` | `campaigns:read` | The piece as a page, from what comes in the request, saved or not. 90 a minute per person |
+| `POST /api/campaigns/:id/pieces/:pieceId/preview` | `campaigns:read` | The piece as a page, from what comes in the request, saved or not. What is missing is drawn with an example (`campaign-template-examples.ts`). 90 a minute per person |
 | `GET /api/campaigns/:id/renders` | `campaigns:read` | One page of renders, newest first, with `total`. Also filters by `pieceId` and `status` |
 | `GET /api/campaigns/:id/renders/:renderId` | `campaigns:read` | One render |
 | `POST /api/campaigns/:id/renders/:renderId/cancel` | `campaigns:render` | The canceled render |
@@ -956,6 +818,11 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/approve` | `campaigns:approve` | The approved delivery |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/withdraw-approval` | `campaigns:approve` | The draft |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/cancel` | `campaigns:write` | The canceled delivery |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/company-reviews` | `campaigns:write` | The post, waiting for that company |
+| `DELETE /api/campaigns/:id/deliveries/:deliveryId/company-reviews/:enterpriseId` | `campaigns:write` | The post, which no longer needs it |
+| `GET /api/enterprises/:id/post-reviews` | The company's representatives, or `sponsors:manage` | The posts it is asked about, and whether the caller can answer |
+| `GET /api/enterprises/:id/post-reviews/:deliveryId/files/:assetId` | The same | A file of one of them |
+| `POST /api/enterprises/:id/post-reviews/:deliveryId/decision` | The company's representatives | Their answer |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | `campaigns:read` | What a person who reads `language` would receive. Saves nothing |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/email-test` | `campaigns:write` | 202 with how many messages were queued |
 | `GET /api/campaigns/:id/deliveries/:deliveryId/recipients` | `campaigns:send` | One page of who would receive the email, the exact `total` and who is left out, by reason |
@@ -992,7 +859,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_download_limit` | 400 | A ZIP of more than 50 files or 500 MB; `maxFiles` and `maxMb` |
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
-| `campaign_brand_missing` | 409 | The edition's brand has no file in `slots`, which the piece uses |
+| `campaign_brand_missing` | 409 | The brand has no file in `slots`, which the piece uses |
 | `campaign_company_logo` | 409 | The logo of the companies in `companies` is missing or cannot be read; `reason` says which |
 | `campaign_company_limit` | 409 | The piece draws more than `limit` logos |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |
@@ -1002,6 +869,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
 | `campaign_name_not_public` | 409 | Downloading a file that shows a name its owner does not share now |
 | `campaign_result_not_public` | 409 | Approving a delivery that tells a result not public yet without `confirmUnpublishedResult` |
+| `campaign_company_not_public` | 409 | Approving a delivery that shows a hidden company without `confirmHiddenCompany` |
 | `campaign_delivery_not_found` | 404 | The campaign has no such delivery |
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
@@ -1023,7 +891,10 @@ Request and response shapes are in `/documentation`.
 | `campaign_send_not_scheduled` | 409 | Canceling or rescheduling one that started, failed or, to reschedule, was canceled; `status` says which |
 | `campaign_schedule_missed`, `campaign_schedule_unauthorized` | In `error` | It could not start within 15 minutes of its time, or whoever scheduled it cannot send any more |
 | `campaign_audience_group_unavailable` | 400 | An audience uses a form, role or edition that cannot be used; `details` lists `applicationIds`, `roleIds` and `editions` |
-| `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
+| `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email, or asking a company about it |
+| `campaign_review_no_representatives` | 409 | Asking a company that has nobody to answer |
+| `campaign_review_decided` | 409 | Answering for a company that already did |
+| `campaign_review_not_found` | 404 | Answering about a post that no longer waits for the company |
 | `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
 | `campaign_forum_tag_unknown` | 400 | A title or a tag in a channel that is not a forum with that tag |
 | `campaign_account_lookup_refused` | 400 | Looking up a person on LinkedIn when the connected account administers no page |
@@ -1132,6 +1003,10 @@ the language, never the name or any text. An edit names what it changed (`email.
 The files and the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
 
+Its companies are too: `company_review_requested` and `company_review_withdrawn` by whoever asks, and
+`company_review_approved` and `company_review_changes_requested` by the representative. An entry keeps the
+company and, in an answer, the revision, never the comment.
+
 Its publications are audited there too: `publication_requested`, `publication_rescheduled`,
 `publication_canceled` and `publication_resolved` by a person, and `publication_accepted`,
 `publication_published`, `publication_failed` and `publication_unknown` by the system. A correction leaves two: `publication_correction_requested`
@@ -1158,7 +1033,7 @@ campaign. The versions they saved and the files they uploaded also stay, with a
 null author, and so do the renders they asked for: a pending one is still made.
 The deliveries they created or approved keep their status, without the name. A send they
 started goes on, but no email or post they scheduled goes out: nobody answers for it, so it fails and the
-others who can send are told. A recipient who removes the account gets nothing more, and their row stays
+others who can send are told. What a company answered stays, without who answered. A recipient who removes the account gets nothing more, and their row stays
 without the id.
 
 Review accounts see and change only campaigns created by review accounts, and

@@ -150,6 +150,18 @@
       }
     },
     "campaign": {
+      "reviewRequested": {
+        "subject": "Check a post about {{companyName}}",
+        "body": "We want to share it on social media and need your approval first.\n\nOpen hackOS to see it and approve it or ask for changes."
+      },
+      "reviewApproved": {
+        "subject": "{{companyName}} approved “{{deliveryName}}”",
+        "body": "You can go on with the post in hackOS."
+      },
+      "reviewChanges": {
+        "subject": "{{companyName}} asks for changes in “{{deliveryName}}”",
+        "body": "{{comment}}\n\nOpen the post in hackOS to change it. They will see it again once you save."
+      },
       "postNotPublished": {
         "subject": "The post \"{{deliveryName}}\" wasn't published",
         "body": "{{reason}}\n\nOpen it in hackOS to publish it or schedule it again."
@@ -280,6 +292,18 @@
       }
     },
     "campaign": {
+      "reviewRequested": {
+        "title": "Check a post about {{companyName}}",
+        "body": "See it and approve it or ask for changes."
+      },
+      "reviewApproved": {
+        "title": "{{companyName}} approved “{{deliveryName}}”",
+        "body": "You can go on with the post."
+      },
+      "reviewChanges": {
+        "title": "{{companyName}} asks for changes in “{{deliveryName}}”",
+        "body": "{{comment}}"
+      },
       "scheduleFailed": {
         "title": "Your scheduled email \"{{deliveryName}}\" wasn't sent",
         "body": "{{reason}}"

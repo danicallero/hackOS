@@ -2,6 +2,8 @@ import type {
   CampaignAsset,
   CampaignChannel,
   CampaignChannelList,
+  CampaignCompany,
+  CampaignCompanyReview,
   CampaignDeliveryDetail,
   CampaignMention,
   CampaignPublication,
@@ -32,7 +34,7 @@ vi.mock("@/lib/session", () => ({ useCan: (capability: string) => view.caps.has(
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   apiUpload: vi.fn(),
   apiFile: vi.fn(),
 }));
@@ -67,6 +69,7 @@ const approvedPost = (changes: Partial<CampaignDeliveryDetail> = {}) =>
       by: { name: "Noa", surname: "Lago" },
       at: "2026-12-01T10:00:00.000Z",
       unpublishedResult: false,
+      hiddenCompany: false,
     },
     ...changes,
   });
@@ -96,6 +99,7 @@ const stored = {
   delivery: social(),
   deliveries: listOf<CampaignDeliveryDetail>(),
   people: { items: [] as DiscordPerson[] },
+  companies: { items: [] as CampaignCompany[] },
   accounts: { items: [] } as { items: CampaignMention[] } | ApiError,
   assets: listOf<CampaignAsset>(),
   channels: { items: [], unavailable: [] } as CampaignChannelList | ApiError,
@@ -111,6 +115,7 @@ function answer(path: string): unknown {
   if (path.endsWith("/channels")) return stored.channels;
   if (path.endsWith("/discord/people")) return stored.people;
   if (path.endsWith("/campaigns/accounts")) return stored.accounts;
+  if (path.endsWith("/campaigns/companies")) return stored.companies;
   if (path.endsWith("/pieces")) return listOf();
   if (path.endsWith("/deliveries")) return stored.deliveries;
   if (path.endsWith("/deliveries/5")) return stored.delivery;
@@ -137,6 +142,7 @@ beforeEach(() => {
     deliveries: listOf(),
     assets: listOf(),
     accounts: { items: [] },
+    companies: { items: [] },
     channels: { items: [LINKEDIN, INSTAGRAM, X].map(connected), unavailable: [] },
   });
   get.mockImplementation(async (path: string) => {
@@ -862,5 +868,44 @@ describe("publishing a post (H53, #1420)", () => {
       await open();
       noButton("campaignPostCorrect");
     });
+  });
+});
+
+describe("asking a company to approve the post (#2207)", () => {
+  const ACME = { enterpriseId: 7, name: "Acme", isPublic: false } as CampaignCompany;
+  const review = (changes: Partial<CampaignCompanyReview> = {}): CampaignCompanyReview => ({
+    ...{ enterpriseId: 7, name: "Acme", status: "pending", comment: null },
+    ...{ requestedAt: "2026-12-01T10:00:00.000Z", decidedAt: null, decidedBy: null },
+    ...changes,
+  });
+  const waiting = (changes?: Partial<CampaignCompanyReview>) =>
+    social({
+      companyReviews: [review(changes)],
+      problems: [{ assetId: null, reason: "company_review_pending" }],
+    });
+
+  it("asks the chosen one, and then waits for it", async () => {
+    stored.companies = { items: [ACME] };
+    answerPost = () => waiting();
+    await open();
+    await choose("combobox", /enterpriseLabel/);
+    await choose("option", /campaignCompanyHiddenName/);
+    await press("companyReviewAsk");
+    expect(post).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5/company-reviews", {
+      enterpriseId: 7,
+    });
+    shows("companyReviewPending");
+    shows("campaignPostApproveCompanyFirst");
+    expect(button("campaignPostApprove").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("says what the company wants to change, and can stop asking", async () => {
+    stored.delivery = waiting({ status: "changes_requested", comment: "Use the new logo" });
+    vi.mocked(api.delete).mockResolvedValue(social({ companyReviews: [] }));
+    await open();
+    shows("Use the new logo");
+    await press(/^remove Acme/);
+    expect(api.delete).toHaveBeenCalledWith("/api/campaigns/7/deliveries/5/company-reviews/7");
+    hides("Use the new logo");
   });
 });

@@ -22,8 +22,8 @@ or another event's deployment must replace them with its own before going live.
 | App Store offer on the landing page (iOS visitors) | `apps/web/src/lib/env.ts` (`NEXT_PUBLIC_IOS_APP_STORE_ID`, empty turns it off) |
 | Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
 | Store identity: bundle/package `com.hackudc.os`, App Store ID | `apps/mobile/app.json`, `apps/mobile/eas.json` (`ascAppId`), `apps/mobile/lib/env.ts` (override `EXPO_PUBLIC_IOS_APP_STORE_ID`) |
-| Campaign pieces (render lab) | `apps/render/src/brand/hackudc-2027.ts`: points at the repo files above and at the flat Emilias of `packages/shared/src/mascot-art.ts`; the official logo pack, characters and illustrations stay outside git: each edition uploads its own (`docs/features/brand.md`) |
+| Campaign pieces | `apps/api/assets/brand/hackudc-2027/`: the logo pack, characters, illustrations and the logo of GPUL. A deployment has its own folder in `BRAND_DIR` (`docs/features/brand.md`). `apps/render/src/brand/hackudc-2027.ts` also points at the repo files above and at the flat Emilias of `packages/shared/src/mascot-art.ts` |
 | Wallet pass, certificate, New Year campaign and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
 
-Only the artwork in `brand-artwork.ts` is configurable today, where `null` draws generic art. The rest are
-fixed files to replace in place. Steps: [Branding a deployment](docs/design/web.md#branding-a-deployment).
+Only the campaign pieces and the artwork in `brand-artwork.ts`, where `null` draws generic art, are
+configurable today. The rest are fixed files to replace in place. Steps: [Branding a deployment](docs/design/web.md#branding-a-deployment).

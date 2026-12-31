@@ -36,6 +36,7 @@ const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput =
   talks: null,
   hourToGive: true,
   merchCount: 0,
+  posts: [],
   helper: null,
   dueDate: { challenges: null, merch: null, schedule: null },
   hrefs: { description: "/description", talks: "/talks", merch: "/merch", helper: "/helper" },
@@ -45,6 +46,14 @@ const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput =
 const slot = { id: 19 } as never;
 
 describe("companyPending (H73)", () => {
+  it("asks for each post that waits for the company, before the day it is planned (#2207)", () => {
+    const post = { id: 5, network: "LinkedIn", dueDate: "2027-01-10", href: "/post" };
+    expect(companyPending(input({ posts: [post] }))[0]).toMatchObject({
+      ...{ key: "post-5", done: false, href: "/post", dueDate: "2027-01-10" },
+      ...{ status: "companyPostWaiting", statusVars: { network: "LinkedIn" } },
+    });
+  });
+
   it("leaves a representative's finished hidden challenge done, waiting for the reveal (H45)", () => {
     const item = companyPending(input({ challenges: [challenge()] })).find(
       (entry) => entry.key === "challenge-3",

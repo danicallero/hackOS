@@ -21,7 +21,7 @@ them.
 | account, identity | H1-H10 | [Identity](./identity.md) |
 | account-removal | H54 | [Account deletion](../features/account-deletion.md) |
 | applications | H11-H15, H27 | [Applications](./applications.md) |
-| brand | #2138, H53 | [Edition brand](../features/brand.md) |
+| brand | #2138 | [Brand of the campaign pieces](../features/brand.md) |
 | campaigns | #1420, H53 | [Campaigns](../features/campaigns.md) |
 | certificates | #1083 | [Certificates](../features/certificates.md) |
 | challenges | H44, H74 | [Sponsors](./sponsors.md#challenges-h44-h74) |

@@ -77,12 +77,40 @@ out, where each becomes the `@`, name and URN of [Zernio's markup](https://docs.
 | `tag_missing`, `tag_unavailable` | The forum asks for a tag / no longer has one of the chosen ones. Only the API knows them, from the list of channels |
 | `mention_unavailable` | The channel cannot notify one of the chosen roles, or everyone, any more. Also only the API knows it |
 
+One more does not depend on the network: `company_review_pending`, while a company has not
+[approved it](#approval-of-the-company-2207).
+
 X counts in its own way: a link is 23, an emoji 2 and most of the rest 1. `campaignTextLength`
 does the same, and never says less than X. An account with X Premium could write more; the limit
 here is always 280. Hashtags, mentions and links are not checked.
 
 Review accounts see no channels, so they cannot choose one. A post in one of their campaigns, however
 it got there, has `channel_missing` and never goes out (H54).
+
+## Approval of the company (#2207)
+
+Table `campaign_company_reviews` (migration `1082_campaign_company_reviews.sql`), one row per post and
+company. Asking is optional: a post without rows goes out as always. While one is not `approved`, the post has
+the problem `company_review_pending`, so it is neither approved nor published. The approval of the
+organization is still needed afterwards.
+
+```text
+pending --a representative approves--> approved
+pending --a representative says what to change--> changes_requested
+approved or changes_requested --the text, the channel or the files change--> pending
+```
+
+- **Who asks**: `campaigns:write`, once the post has a channel and content. The company needs a representative
+  with an active account. It does not raise the revision, and it can be withdrawn at any time before the post goes out.
+- **Who answers**: only the representatives of the company (H44). `sponsors:manage` reads it and does not
+  answer. The answer carries the `revision` that was on screen, so nobody approves a text they have not read.
+- **What they see**: the post, its files, the planned day and their own answer. Not the campaign, the name of the
+  post, its other companies or its problems. A canceled post, or one of an archived campaign, leaves the portal.
+- **What they never see**: a file with a name, a result or another company that is not public (H18, H45, H60).
+  Asking is refused, and the file is checked again each time it is read. Their own company can be
+  hidden, because the post is often its announcement.
+- **Notices**: the representatives are told when they are asked, also after a change. Several edits while it is
+  `pending` tell them once. Whoever asked is told the answer.
 
 ## Publication
 

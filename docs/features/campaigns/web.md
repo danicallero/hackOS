@@ -176,7 +176,7 @@ shows stays.
   only excludes, stays on screen and cannot be saved. The page shows the ranges of
   `audience/count` two seconds after the last change.
 - **Also send to people who don't accept promotional email** makes it an email
-  [about the event](../campaigns.md#consent-h51). It starts off. With it on, a group of past editions
+  [about the event](./email-audience.md#consent-h51). It starts off. With it on, a group of past editions
   in "Include" has to go before saving.
 - **Place reminder**, when creating an email, makes one that is already written and has its
   recipients. Only for `applications:review`.
@@ -216,6 +216,8 @@ email and a post share them (`use-revision-draft.ts`, `use-delivery-actions.ts`,
   API, over what is on screen. Only what the API alone knows comes from the saved post: the state of
   the account, and files that are archived or not public.
 - **Files** are the campaign's active ones, in the order they go out. New ones are uploaded in Files.
+- **Company approval** lists the companies asked, with what each one answered. Asking needs the changes to be
+  saved, because the company sees what is saved.
 - **Publishing** shows the exact post again and the button names the network. While it is on its way the
   page reads it again every 5 seconds, or every 20 once the provider has it or while it is in doubt.
   One that was to go out at once and still waits, because the provider does not answer, can be held

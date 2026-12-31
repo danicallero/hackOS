@@ -13,6 +13,7 @@ import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
 import { audienceProblem } from "./audience.js";
+import { showsHiddenCompany } from "./companies.js";
 import { deliveryNotSocial, postProblems } from "./delivery-posts.js";
 import { worksInEmail } from "./email-images.js";
 import { type EmailSource, emailProblems } from "./email-render.js";
@@ -106,13 +107,14 @@ async function problemsOfItem(
   if (asset.status === "archived") reasons.push("file_archived");
   if (source?.pieceStatus === "archived") reasons.push("piece_archived");
   for (const fact of await unpublishedFactsOf(db, asset)) reasons.push(HIDDEN[fact]);
+  if (await showsHiddenCompany(db, asset)) reasons.push("company_not_public");
   return reasons;
 }
 
 interface DeliveryContent
   extends EmailSource,
     OfDelivery,
-    Pick<CampaignDeliveryDetail, "audience" | "post"> {
+    Pick<CampaignDeliveryDetail, "audience" | "post" | "companyReviews"> {
   items: readonly CampaignDeliveryItem[];
 }
 
@@ -130,6 +132,9 @@ export async function deliveryProblems(
     kind === "social" ? await postProblems(db, content, channels) : emailProblems(content);
   const unready = email && (await audienceProblem(db, campaignId, audience));
   if (unready) problems.push({ assetId: null, reason: unready });
+  if (content.companyReviews?.some(({ status }) => status !== "approved")) {
+    problems.push({ assetId: null, reason: "company_review_pending" });
+  }
   for (const item of items) {
     const reasons = await problemsOfItem(db, item);
     if (email && !worksInEmail(item.asset)) reasons.push("unsupported_in_email");

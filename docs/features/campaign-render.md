@@ -12,7 +12,7 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `packages/shared/src/campaign-templates.ts` | What each template takes, `CAMPAIGN_TEMPLATES`: version, fields and their limits, images and what it reveals. The API checks a piece with it, without Chrome, HyperFrames or the templates' HTML |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
-| `packages/shared/src/campaign-template-brand.ts` | Which slots of the edition's brand each template draws, by format, fields and images |
+| `packages/shared/src/campaign-template-brand.ts` | Which slots of the brand each template draws, by format, fields and images |
 | `apps/render/src/brand/` | The brand library and the stage that copies its files into a composition |
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `sheet.ts`, what the pieces of one flat color are made of, `scene.ts`, a canvas scaled to each format, and `poster.ts`, the parts of the published 2027 poster |
 | `packages/shared/src/campaign-design.ts` | The layers of a piece laid out by hand and where each one goes in every format, for the API, the editor and the template `design` |
@@ -54,45 +54,42 @@ Templates lay out each format on their own; nothing crops one image into the oth
 and illustrations, each with a width and a height so a template keeps its proportions. The art is
 not AGPL ([BRANDING.md](../../BRANDING.md)), so the library only points at what the repo already ships
 (Arvo, the mark, the standing Emilia); Inter comes from `@fontsource/inter`. The rest are the slots
-of the [edition's brand](./brand.md):
+of the [brand](./brand.md):
 
-- **On the servers** each edition uploads its files in its event settings, and the API sends the
-  ones a piece uses with the piece. Which ones is in `campaignBrandSlots`
+- **On the servers** the API reads them from the folder in `BRAND_DIR` and sends the ones a piece uses
+  with the piece. Which ones is in `campaignBrandSlots`
   (`packages/shared/src/campaign-template-brand.ts`): a template that starts drawing another slot
   adds it there, and `apps/render/test/brand-slots.test.ts` compares what each template says with
-  what it draws. A piece that uses a slot the edition has empty is refused with the names of what
+  what it draws. A piece that uses a slot the brand has empty is refused with the names of what
   is missing; nothing takes its place.
-- **In the command line and the lab** `--brand <folder>` takes them from a folder outside git,
-  matched by file name as the Brand section does when many are uploaded. Without it, a template
-  that uses a slot stops with a message naming it.
+- **In the command line and the lab** they come from the folder of HackUDC in the repo, or from the one
+  in `--brand <folder>`.
 
-The files of HackUDC 2027 come from:
+The files of HackUDC 2027, in `apps/api/assets/brand/hackudc-2027/`, come from:
 
 | Folder | Files | Source |
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
-| `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
-| `characters/` | `emilia-beacon-1.png` … `emilia-beacon-9.png`: Emilia with the lit V16 beacon, one turn of the light from its darkest drawing, 560 × 760 each and not trimmed | Frames 10, 11 and 3 to 9 of the "few places left" notice of hackudc.com |
+| `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing and with the proportions of its slot | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
 | `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
-| `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
-| `partners/` | `gpul-cream.svg` | The mark on the laptop of the share images of hackudc.com |
+| `organizer/` | `organizer.svg`, `organizer-cream.svg`: the logo of GPUL in color, and in one color for the laptop of the link preview | hackudc.com and the logo pack of GPUL |
 
 `pnpm --filter @hackos/render brand:check --brand <folder>` checks that a folder has a file for
 every slot, with its proportions. The render tests check the repo files on every run. Templates
 reach the files through `BrandStage`, which copies the ones a composition uses next to its
-`index.html` and records the SHA-256 of each in the result, as `brand:<slot>` for an edition's.
+`index.html` and records the SHA-256 of each in the result, as `brand:<slot>` for the ones of the folder.
 
-Typefaces are the exception to that rule: an edition without its own draws with Arvo and Inter.
+Typefaces are the exception to that rule: a brand without its own draws with Arvo and Inter.
 With its own, `brand/own-fonts.ts` reads the widths of its letters from the files, and the templates
 fit their texts with them (`measuredWith`); kerning is off in those pieces because the widths do not
 count it. The CSS keeps the names Arvo and Inter, and gives the new font the ascent and descent of
 the one it replaces, so the letters stand on the same line. In a brand folder their names are
 `title-font`, `text-regular`, `text-semibold`, `text-bold`, `text-extrabold` and `text-black`.
 
-Colors come from the edition too. A template writes `shade("red")`, never a hex value, for a color
+Colors come from the brand too. A template writes `shade("red")`, never a hex value, for a color
 that follows one of the brand's five; `packages/shared/src/brand-colors.ts` lists the shades and how
 each is made. The color of a thing, such as the metal of a medal, stays in its template. The
-command line and the lab draw with the defaults.
+command line and the lab draw with the defaults, whatever `brand.json` says.
 
 Drawings made for hackOS itself, in the look of the poster, are not brand art: they live in
 `apps/render/art/` and the library names them with `repo(…)`.
@@ -110,7 +107,7 @@ The registration piece, a copy of the 2027 registration poster @gpul_ published
 (`cartel-registro-16x9.svg`): the cream lockup on navy with the red edition tag, the
 headline in a speech bubble with its sparks, the facts with icons, the QR code with the
 shrimp on its card, Emilia on the red streetlight, the web address with its round stamp,
-the organizer and collaborator row and the MLH 2027 badge. It uses the
+the organizer and collaborator row and, if the piece brings one, the badge of the league. It uses the
 poster's own ink, `#141244`, and sky gradient. One template covers every registration state
 (waitlist, open, acceptances, last places), because only the words change.
 
@@ -137,9 +134,9 @@ fields are accepted and not drawn there.
   ribbon; without facts there is no ribbon and the galleries show whole. It leaves out `lead`,
   `infoLabel`, `cta`, `qr`, `stamp`, `organizer` and `partners`: the reader is already on the
   link, the app prints its title and domain beside the image, and that text would be too
-  small to read. GPUL shows on the crab's laptop and MLH on its badge.
+  small to read. The organizer shows on the crab's laptop and the league on its badge.
 - **Layout per format.** `screen` and `x-landscape` keep the poster's geometry, scaled so
-  every block with words fits the safe zone; the sky, the MLH badge hanging from the top
+  every block with words fits the safe zone; the sky, the badge hanging from the top
   edge and the streetlight's post still reach the edges. `square` and `instagram-post` stack
   the same blocks at the same sizes: lockup, the framed text, then the address card, Emilia on
   the streetlight beside the QR card, and the organizer row at the bottom, with the post going
@@ -152,7 +149,7 @@ fields are accepted and not drawn there.
   `collaborator12` in that order. `logoRow` (`src/blocks/logo-row.ts`) keeps their proportions and
   gives them about the same surface, on one row or two, whichever draws the smallest larger. A JPEG has no
   transparency, so it is multiplied with the card and its white background does not show. Without
-  any, the row only has GPUL and MLH. They are not in the form of a piece: the API takes them
+  any, the row only has the organizer. They are not in the form of a piece: the API takes them
   from the companies of the edition ([campaigns](./campaigns.md#logos-of-companies-2207)).
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
@@ -179,7 +176,7 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   keeps its size and its room, and no text with real words goes under 20 px. What it cannot check is whether the piece is
   any good: look at it at its real size and as a 270 px thumbnail.
 - **Two families of drawings.** The painted ones are the files of the brand and the flat ones the vectors of
-  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call` and `meal` are painted;
+  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal` and `sponsor` are painted;
   `activity`, `winners` and `greeting` are flat.
 - **A Coruña is spread across the set.** A piece has one element of the city at most, and it says something about the
   message or about where it happens. It stands at the foot or the edge with clear ground around it, never over the words
@@ -196,7 +193,8 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   | `information` | The lighthouse in the corner, when there is no photo or illustration |
   | `meal` | The red streetlight behind the table |
   | `statistics` | No place: the crab and the scallop stand on the longest bar |
-  | `activity`, `winners`, `sponsor` | No place |
+  | `sponsor` | The galleries, with the banner and the panel on them |
+  | `activity`, `winners` | No place |
   | `sponsors` | No place: the logos of the sponsors take all the room |
 
   `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
@@ -209,21 +207,22 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
 
 ### `sponsor`
 
-The welcome of a sponsor: the folder of the 2026 posts, with its corners cut to leave room for the package, written as
-a tag that opens and closes. The logo is all there is in the folder. It takes one image, `logo` (required), uploaded or
+The announcement of a sponsor: the galleries of the 2027 poster with the banner of HackUDC on the roof, the logo of the
+company in a panel on the front and Emilia walking above. The words are over the house, or on its left in the wide
+formats, and the house goes on to the lower edge. It takes one image, `logo` (required), uploaded or
 [of a company](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | Under the folder, or on its left in the wide formats |
-| `sponsor` (required) | 40 | Not written, because the logo already says it: it is the folder's text for screen readers |
-| `package` | 12 | `<root>` and `</root>` in the two corners; `root`, `<root>` and `</root>` are the same. Without it the folder has a plain tab |
-| `lead` | 140 | Small text under the headline |
-| `edition` | 14 | Beside the logo of HackUDC |
-| `logoSurface` | | `light` (a light folder on navy, the default) or `dark` (a navy folder on sky), which a light logo without a background needs |
+| `headline` (required) | 40 | The news, the largest words |
+| `sponsor` (required) | 40 | Under the headline, unless the headline already has it |
+| `package` | 12 | `< root />` over the logo in the panel, as in the 2026 posts; `root`, `<root>` and `</root>` are the same |
+| `lead` | 140 | Small text under the name |
+| `edition` | 14 | The last line of small text |
+| `logoSurface` | | `light` (a light panel, the default) or `dark` (a navy one), which a light logo without a background needs |
 
-The logo is drawn whole at any proportion. Give it cropped to the drawing, since empty margins make it look smaller, and
-at least 1000 px on its long side.
+The logo is drawn whole at any proportion, and the panel follows it. Give it cropped to the drawing, since empty margins
+make it look smaller, and at least 1000 px on its long side.
 
 ### `sponsors`
 
@@ -513,7 +512,7 @@ pnpm --filter @hackos/render render \
   --field title="Inscricións abertas" --field subtitle="Do 12 ao 14 de marzo" \
   --out renders/story.mp4
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template announcement --format screen --locale es --output mp4 \
   --field edition="5ª edición" --field headline="¡Inscripciones abiertas!" \
   --field lead="Demuestra tus habilidades, conecta con empresas, y desafía tus límites." \
@@ -522,52 +521,52 @@ pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
   --field cta=www.hackudc.com --field stamp="Regístrate ahora" \
   --field organizer="Organiza:" --field partners="Colabora:" --out renders/announcement-screen.mp4
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template sponsor --format instagram-post --locale es --output png \
-  --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
+  --image logo=nimbora.png --field headline="¡Nuevo patrocinador!" \
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
   --out renders/nimbora.png
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template activity --format screen --locale es --output mp4 --image photo=ana.png \
   --field title="Contenedores desde cero" --field kind=Taller --field day="Sábado 27" \
   --field time=17:30 --field place="Laboratorio 1.2" --field speaker="Ana Ferreiro" \
   --field role="Ingeniera de plataforma, Nimbora" --field cta=www.hackudc.com \
   --out renders/activity-screen.mp4
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template countdown --format story --locale es --output mp4 --field before=Faltan \
   --field number=3 --field after=días \
   --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template notice --format screen --locale gl --output mp4 --field level=change \
   --field headline="O obradoiro de Rust cambia de aula" --field label="Cambio de aula" \
   --field place="Aula 2.1" --field time=17:30 --out renders/notice.mp4
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template winners --format story --locale es --output png --confirm-public winners \
   --field prize="Premio del público" --field project=Marea --field position=1 \
   --field team="Os Percebes" --image project=marea.png --out renders/winners.png
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template meal --format story --locale es --output png --field headline="¡A comer!" \
   --field day="Sábado 27" --field time=14:00 --field place=Cafetería \
   --field dish1=Hamburguesa --field dish1Drawing=burger \
   --field dish2=Tortilla --field dish2Drawing=tortilla --out renders/meal.png
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template information --format instagram-post --locale es --output png \
   --image photo=map.png --field illustration=compass --field headline="¿Cómo llegar?" \
   --field item1="En bus urbano" --field item1Detail="Parada Facultades" \
   --field item2="En coche" --field item2Detail="Aparcamiento gratuito en el campus" \
   --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/travel.png
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 
-pnpm --filter @hackos/render render --brand ~/hackos-brand/hackudc-2027 \
+pnpm --filter @hackos/render render \
   --template places-left --format story --locale es --output mp4 --image photo=group.jpg \
   --field status="La baliza está encendida" --field before=Quedan --field count=80 \
   --field after=plazas --field dates="26-28 FEB 2027" \
@@ -654,7 +653,7 @@ template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
 A page to design a template or fill one in, and see the piece change while typing:
 
 ```sh
-pnpm --filter @hackos/render lab --brand ~/hackos-brand/hackudc-2027
+pnpm --filter @hackos/render lab
 ```
 
 It prints its address, http://127.0.0.1:4180/ (`--port` changes it), and needs neither FFmpeg
@@ -743,7 +742,7 @@ The contract is in `packages/shared/src/campaign-render.ts`; its caller is
 ```
 
 Images travel as bytes, never as a path or an address: up to 12, of 5 MB and 50 million pixels
-each. `brand` holds the edition's files by slot, only the ones the piece uses; a piece without one
+each. `brand` holds the files of the brand by slot, only the ones the piece uses; a piece without one
 it draws is refused with its slot in `parts.brand`. The worker trusts them: the API checked and
 cleaned each one when it was uploaded. The whole body has 60 s to arrive.
 

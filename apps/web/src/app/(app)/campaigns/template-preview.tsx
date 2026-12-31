@@ -8,6 +8,7 @@ import type {
 } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
 import { useMemo, useState } from "react";
+import { PostContent } from "@/components/campaigns/post-content";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { SegmentedControl } from "@/components/common/segmented-control";
@@ -21,7 +22,6 @@ import { outgoingApi, placeReminderKey } from "@/lib/campaign-outgoing";
 import { postContentOf } from "@/lib/campaign-posts";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { PostContent } from "./[id]/deliveries/[deliveryId]/post-content";
 import { PostFiles } from "./[id]/deliveries/[deliveryId]/post-files";
 import { fontsOf, useEmailPreview } from "./[id]/deliveries/[deliveryId]/use-email-preview";
 

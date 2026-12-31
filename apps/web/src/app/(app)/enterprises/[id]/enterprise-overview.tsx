@@ -10,6 +10,7 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { FaqItemsDisplay, type SponsorFaqResponse } from "@/components/common/sponsor-faq";
 import { useCompanyPending } from "@/components/company/company-data";
 import { PendingSections } from "@/components/company/company-pending";
+import { CompanyPosts } from "@/components/company/company-posts";
 import { LinkIconButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
@@ -36,11 +37,15 @@ export function EnterpriseOverview({
   tags?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
-  const { challenges, merch, talks, items } = useCompanyPending(enterprise.id, canManage);
+  const { challenges, merch, talks, posts, items } = useCompanyPending(enterprise.id, canManage);
   const sources: { query: RecordsQuery; message: string }[] = [
     { query: challenges, message: t("couldNotLoadChallenges") },
     { query: merch, message: t("merchLoadError") },
     { query: talks, message: t("couldNotLoadSchedule") },
+    {
+      query: { ...posts, data: posts.data?.items ?? null },
+      message: t("couldNotLoadCompanyPosts"),
+    },
   ];
   const failure = sources.find(({ query }) => query.error && query.data === null);
 
@@ -84,6 +89,13 @@ export function EnterpriseOverview({
         </div>
       </div>
       <div className="min-w-0 space-y-(--page-section-gap) empty:hidden lg:col-start-1">
+        {posts.data && (
+          <CompanyPosts
+            enterpriseId={enterprise.id}
+            reviews={posts.data}
+            onAnswered={posts.refetch}
+          />
+        )}
         {talkRows.length > 0 && (
           <PageSection prominent title={t("sponsorScheduleTab")}>
             <RowList>

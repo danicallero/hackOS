@@ -143,6 +143,7 @@ const ABOUT_FILE: readonly Reason[] = [
   "source_unknown",
   "name_not_public",
   "result_not_public",
+  "company_not_public",
   "may_carry_location",
 ];
 
@@ -157,6 +158,7 @@ export function postDraftProblems(
   const known = problems.filter(({ reason, assetId }) => {
     if (ABOUT_CHANNEL.includes(reason)) return isSameChannel;
     if (ABOUT_TAGS.includes(reason)) return hasSameTags;
+    if (reason === "company_review_pending") return true;
     if (reason === "mention_unavailable") return isSameChannel && hasSameMentions;
     return ABOUT_FILE.includes(reason) && files.some(({ asset }) => asset.id === assetId);
   });

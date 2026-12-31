@@ -7,6 +7,7 @@ import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTil
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { standingProblems } from "@/lib/campaign-deliveries";
+import { isConfirmable } from "@/lib/campaign-delivery-copy";
 import { waitingSchedule } from "@/lib/campaign-schedule";
 import { recipientsKey } from "@/lib/campaign-sends";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
@@ -55,9 +56,8 @@ function useAccess(campaign: Campaign, delivery: CampaignDeliveryDetail, reopene
 function approvalBlocked(delivery: CampaignDeliveryDetail, draft: EmailDraft): MessageKey | null {
   if (draft.dirty) return "campaignEmailApproveSaveFirst";
   const reasons = delivery.problems
-    .map(({ reason }) => reason)
-    // The approver can accept it, and the API asks for that.
-    .filter((reason) => reason !== "result_not_public");
+    .filter((problem) => !isConfirmable(problem))
+    .map(({ reason }) => reason);
   if (reasons.includes("empty")) return "campaignDeliveryProblem_empty";
   if (reasons.length === 1 && reasons[0] === "audience_missing") {
     return "campaignDeliveryProblem_audience_missing";

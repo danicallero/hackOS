@@ -197,24 +197,8 @@ export const ERROR_REASONS = {
   EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
   /** 400: the email source is nested too deeply or has too many elements (H52). */
   EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
-  /** 404: the edition has no file in that slot of its brand (#2138). */
+  /** 404: the brand has no file in that slot (#2138). */
   BRAND_FILE_NOT_FOUND: "brand_file_not_found",
-  /** 400: the bytes are not a PNG or an SVG that can be read (#2138). */
-  BRAND_FILE_UNSUPPORTED: "brand_file_unsupported",
-  /** 400: an SVG that loads something from outside it, or whose styles could (#2138). */
-  BRAND_FILE_REACHES_OUT: "brand_file_reaches_out",
-  /** 400: not the proportions of the slot, which are in `details` (#2138). */
-  BRAND_FILE_PROPORTIONS: "brand_file_proportions",
-  /** 400: a PNG smaller than the slot, whose size is in `details` (#2138). */
-  BRAND_FILE_TOO_SMALL: "brand_file_too_small",
-  /** 400: not a TTF or an OTF that can be read, or a variable one (#2138). */
-  BRAND_FONT_UNSUPPORTED: "brand_font_unsupported",
-  /** 400: the font lacks some characters, which are in `details.characters` (#2138). */
-  BRAND_FONT_INCOMPLETE: "brand_font_incomplete",
-  /** 400: a text in one color over the other would be hard to read; `details.pairs` (#2138). */
-  BRAND_COLORS_UNREADABLE: "brand_colors_unreadable",
-  /** 400: `dark` is not darker than the colors in `details.colors` (#2138). */
-  BRAND_DARK_TOO_LIGHT: "brand_dark_too_light",
   /** 404: no such campaign in the viewed edition (#1420). */
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
@@ -243,13 +227,14 @@ export const ERROR_REASONS = {
   CAMPAIGN_NAME_NOT_PUBLIC: "campaign_name_not_public",
   /** 409: approving it needs `confirmUnpublishedResult`; it tells a result not public yet (H60). */
   CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
+  CAMPAIGN_COMPANY_NOT_PUBLIC: "campaign_company_not_public",
   /** 409: this version was written for another version of its template (#1420). */
   CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
   /** 400: no template has the id this piece names (#1420). */
   CAMPAIGN_TEMPLATE_UNKNOWN: "campaign_template_unknown",
   /** 400: `details.problems` says what to fix, by language and field (#1420). */
   CAMPAIGN_RENDER_INVALID: "campaign_render_invalid",
-  /** 409: `details.slots` says which files of the brand the piece uses and the edition lacks (#2138). */
+  /** 409: `details.slots` says which files the piece uses and the brand lacks (#2138). */
   CAMPAIGN_BRAND_MISSING: "campaign_brand_missing",
   /** 409: `details.companies` says whose logo is missing or cannot be read (#2207). */
   CAMPAIGN_COMPANY_LOGO: "campaign_company_logo",
@@ -298,6 +283,12 @@ export const ERROR_REASONS = {
   CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
   /** 404: this delivery was never sent (#1420). */
   CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
+  /** 409: nobody of that company could answer, so its approval would never come (#2207). */
+  CAMPAIGN_REVIEW_NO_REPRESENTATIVES: "campaign_review_no_representatives",
+  /** 409: somebody of the company answered before (#2207). */
+  CAMPAIGN_REVIEW_DECIDED: "campaign_review_decided",
+  /** 404: nobody asks this company about that post any more (#2207). */
+  CAMPAIGN_REVIEW_NOT_FOUND: "campaign_review_not_found",
   /** 400: an email delivery has neither a post nor alternative texts (#1420). */
   CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
   /** 400: the provider has no such channel, or the caller cannot see it (#1420). */

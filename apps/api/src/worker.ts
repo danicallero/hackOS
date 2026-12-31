@@ -4,6 +4,7 @@ import { pool } from "./db/pool.js";
 import { startMetricsServer } from "./lib/metrics-server.js";
 import { startWorkers, stopQueues } from "./lib/queues.js";
 import { closeValkey } from "./lib/valkey.js";
+import { deploymentBrand } from "./modules/brand/deployment.js";
 import { startDiscordPresence } from "./modules/campaigns/social/index.js";
 import { captureProcessCrashes } from "./runtime/logging.js";
 
@@ -12,6 +13,7 @@ import { captureProcessCrashes } from "./runtime/logging.js";
 await import("./modules/index.js");
 
 captureProcessCrashes();
+await deploymentBrand();
 startWorkers();
 const stopDiscordPresence = startDiscordPresence();
 const metricsServer = await startMetricsServer();
