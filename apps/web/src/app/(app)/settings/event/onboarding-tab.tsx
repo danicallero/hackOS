@@ -19,7 +19,6 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
-  MENTOR_KINDS,
   type OnboardingSettingsResponse,
   readOnboardingSettings,
   type SettingsForm,
@@ -183,25 +182,8 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
           const item = form.steps[step];
           const id = `onboarding-${step}`;
           const title = t(STEP_TITLES[step]);
-          // Mentoring applies by permission, so its kinds say who may turn it down.
-          const optOut = step === "mentor_profile";
-          const kinds = optOut ? form.mentorOptOutKinds : item.kinds;
-          const kindChecks = (optOut ? MENTOR_KINDS : ATTENDANCE_KINDS).map((kind) => (
-            <StepCheck
-              key={kind}
-              id={`${id}-${kind}`}
-              label={t(KIND_LABELS[kind])}
-              checked={kinds.includes(kind)}
-              disabled={!item.enabled}
-              onCheckedChange={(checked) => {
-                const next = ATTENDANCE_KINDS.filter((k) =>
-                  k === kind ? checked : kinds.includes(k),
-                );
-                if (optOut) setForm({ ...form, mentorOptOutKinds: next });
-                else patchStep(step, { kinds: next });
-              }}
-            />
-          ));
+          // Mentoring applies by permission, whatever the kind.
+          const byPermission = step === "mentor_profile";
           return (
             <fieldset key={step} aria-label={title} className="min-w-0 space-y-3 border-b py-3">
               <div className={cn(STEP_GRID, "grid")}>
@@ -213,18 +195,33 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                   />
                   <Label htmlFor={`${id}-enabled`}>{title}</Label>
                 </div>
-                {optOut ? (
+                {byPermission ? (
                   <span className="col-span-full text-pretty type-meta @[50rem]/settings:col-span-4">
                     {t("onboardingSettingMentorWho")}
                   </span>
                 ) : (
-                  kindChecks
+                  ATTENDANCE_KINDS.map((kind) => (
+                    <StepCheck
+                      key={kind}
+                      id={`${id}-${kind}`}
+                      label={t(KIND_LABELS[kind])}
+                      checked={item.kinds.includes(kind)}
+                      disabled={!item.enabled}
+                      onCheckedChange={(checked) =>
+                        patchStep(step, {
+                          kinds: ATTENDANCE_KINDS.filter((k) =>
+                            k === kind ? checked : item.kinds.includes(k),
+                          ),
+                        })
+                      }
+                    />
+                  ))
                 )}
                 <StepCheck
                   id={`${id}-required`}
                   label={t("onboardingSettingRequired")}
                   checked={item.required}
-                  disabled={!item.enabled || step === "networking" || optOut}
+                  disabled={!item.enabled || step === "networking" || byPermission}
                   onCheckedChange={(required) => patchStep(step, { required })}
                 />
                 <StepCheck
@@ -235,20 +232,6 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                   onCheckedChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
                 />
               </div>
-              {optOut && (
-                <fieldset
-                  className={cn(STEP_GRID, "grid")}
-                  aria-label={t("onboardingSettingOptOut")}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="col-span-full type-meta @[50rem]/settings:col-span-2 @[50rem]/settings:pl-6"
-                  >
-                    {t("onboardingSettingOptOut")}
-                  </span>
-                  {kindChecks}
-                </fieldset>
-              )}
               {step === "welcome" && (
                 <div className="max-w-132 @[50rem]/settings:pl-6">
                   <MultilingualInput

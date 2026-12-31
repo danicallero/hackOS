@@ -25,6 +25,7 @@ import {
   hasPendingOnboarding,
   ONBOARDING_PATH,
   type OnboardingState,
+  offersShare,
   openSteps,
   readOnboarding,
 } from "@/lib/onboarding";
@@ -313,7 +314,10 @@ function ConfirmInner() {
 
   const alreadyDone = result?.already_confirmed;
   const open = new Set(openSteps(journey).map(({ step }) => step));
-  const reasons = REASONS.filter(({ step }) => open.has(step));
+  const share = journey === null || offersShare(journey);
+  const reasons = REASONS.filter(({ step }) =>
+    step === "share" ? journey !== null && share : open.has(step),
+  );
   const journeyLeft = journey === null || open.size > 0;
   const holderName = result?.holder_name || result?.masked_email;
   const confirmation = (
@@ -362,7 +366,7 @@ function ConfirmInner() {
               {t("onboardingStart")}
             </Button>
           </div>
-          {(journey === null || open.has("share")) && <ShareCardPreview />}
+          {share && <ShareCardPreview />}
         </section>
       )}
       {result?.ticket_token && (

@@ -1,3 +1,4 @@
+import { guidePath } from "@hackos/shared/guided-profile";
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
 import { Image } from "expo-image";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
@@ -30,7 +31,6 @@ export const PhaseFractionContext = createContext<(fraction: number | null) => v
 
 export const PageContext = createContext<{
   wash: string;
-  mentorOptOut: boolean;
   deferrable: ReadonlySet<OnboardingStep>;
   dragging: boolean;
   decided: Map<OnboardingStep, OnboardingStatus>;
@@ -454,6 +454,9 @@ export function useDecide(step: OnboardingStep, onDone: () => void) {
     // Just entered here: nothing to read back.
     if (step === "dietary") await markDeviceStep(me.id, "dietary_review");
   }
+  async function postpone() {
+    if (!decided?.has(step)) await decideOnce(step, "defer");
+  }
   const exitAfter = (before?: () => Promise<unknown>) =>
     page?.deferrable.has(step)
       ? {
@@ -461,7 +464,7 @@ export function useDecide(step: OnboardingStep, onDone: () => void) {
           onPress: () =>
             void run(async () => {
               await before?.();
-              if (!decided?.has(step)) await decideOnce(step, "defer");
+              await postpone();
             }),
         }
       : undefined;
@@ -470,6 +473,7 @@ export function useDecide(step: OnboardingStep, onDone: () => void) {
     error,
     run,
     record,
+    postpone,
     exit: exitAfter(),
     exitAfter,
     answer: (action: keyof typeof ANSWERED, before?: () => Promise<unknown>) =>
@@ -481,10 +485,13 @@ export function useDecide(step: OnboardingStep, onDone: () => void) {
 }
 
 /**
- * H55, H61: the pages of a step that asks one thing at a time. The place is kept on this phone, so
- * leaving halfway comes back to it; the first page is the start and is not kept.
+ * H55, H61: the pages of a step with several, by each way through it. The place is kept on this
+ * phone, so leaving halfway comes back to it; the first page is the start and is not kept.
  */
-export function useGuide<Part extends string>(guide: string, parts: readonly Part[]) {
+export function useGuide<Part extends string>(
+  guide: string,
+  ...paths: readonly (readonly Part[])[]
+) {
   const { me } = useMeContext();
   const page = useContext(PageContext);
   const reportFraction = useContext(PhaseFractionContext);
@@ -499,6 +506,7 @@ export function useGuide<Part extends string>(guide: string, parts: readonly Par
     };
   }, [userId, guide]);
   const ready = kept !== undefined;
+  const parts = guidePath(paths, kept ?? null);
   const index = Math.max(0, parts.indexOf(kept as Part));
   const fraction = ready ? (index + 1) / parts.length : null;
   useEffect(() => reportFraction(fraction), [fraction, reportFraction]);
@@ -507,39 +515,38 @@ export function useGuide<Part extends string>(guide: string, parts: readonly Par
     setKept(part);
     if (userId !== undefined) void saveGuidePart(userId, guide, part);
   }
-  function move(by: 1 | -1) {
+  function turnTo(part: Part | null, forward: boolean) {
     void haptic("light");
-    page?.turn(by === 1);
-    const to = index + by;
-    keep(to <= 0 ? null : (parts[to] ?? null));
+    page?.turn(forward);
+    keep(part);
   }
   return {
     part: ready ? (parts[index] as Part) : null,
     index,
-    next: () => move(1),
+    last: parts.length - 1,
+    go: (part: Part) => turnTo(part, true),
+    next: () => turnTo(parts[index + 1] ?? null, true),
     /** Undefined on the first page, whose Back is the journey's own. */
-    back: index > 0 ? () => move(-1) : undefined,
+    back: index > 0 ? () => turnTo(index === 1 ? null : parts[index - 1], false) : undefined,
     forget: () => {
       if (userId !== undefined) void saveGuidePart(userId, guide, null);
     },
   };
 }
 
-/** One page of a guide. `last` is the number of its closing page, which asks nothing. */
+/** One page of a guide, whose closing page asks nothing. */
 export function GuidePage({
   guide,
   title,
   lead,
-  last,
   error,
   primary,
   later,
   children,
 }: {
-  guide: { index: number; back: (() => void) | undefined };
+  guide: { index: number; last: number; back: (() => void) | undefined };
   title: MessageKey;
   lead?: MessageKey;
-  last: number;
   error: Error | null;
   primary: DockAction;
   later?: Pick<DockAction, "onPress" | "disabled">;
@@ -549,7 +556,11 @@ export function GuidePage({
   return (
     <StepPage
       title={t(title)}
-      question={guide.index < last ? { n: guide.index, total: last - 1 } : undefined}
+      question={
+        guide.index < guide.last && guide.last > 2
+          ? { n: guide.index, total: guide.last - 1 }
+          : undefined
+      }
       actions={
         <Dock primary={primary} later={later} onBack={guide.back}>
           <Failure error={error} />

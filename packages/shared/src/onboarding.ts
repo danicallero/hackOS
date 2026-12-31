@@ -17,12 +17,6 @@ export const ONBOARDING_STEPS = [
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 export type OnboardingStatus = "completed" | "skipped" | "deferred" | "declined";
 export type OnboardingAction = "complete" | "skip" | "defer" | "decline";
-/** H61: who may turn mentoring down unless configured otherwise; accepted mentors may not. */
-export const DEFAULT_MENTOR_OPT_OUT_KINDS: readonly AttendanceKind[] = [
-  "participant",
-  "sponsor",
-  "staff",
-];
 export const ONBOARDING_PROFILE_FIELDS = [
   "name",
   "surname",
@@ -43,7 +37,6 @@ export type OnboardingConfig = Partial<Record<OnboardingStep, Partial<Onboarding
   welcome?: Partial<OnboardingStepConfig> & {
     message?: Partial<Record<"es" | "gl" | "en", string>>;
   };
-  mentor_profile?: Partial<OnboardingStepConfig> & { optOutKinds?: AttendanceKind[] };
   profile?: Partial<OnboardingStepConfig> & {
     fields?: (typeof ONBOARDING_PROFILE_FIELDS)[number][];
   };
@@ -103,14 +96,6 @@ const DEFAULTS: Record<OnboardingStep, OnboardingStepConfig> = {
   },
 };
 
-export function canOptOutOfMentoring(
-  config: OnboardingConfig,
-  kind: AttendanceKind | null,
-): boolean {
-  const allowed = config.mentor_profile?.optOutKinds ?? DEFAULT_MENTOR_OPT_OUT_KINDS;
-  return kind === null || allowed.includes(kind);
-}
-
 export function resolveOnboarding(
   config: OnboardingConfig,
   revision: number,
@@ -133,14 +118,6 @@ export function resolveOnboarding(
     if (step === "rsvp" && !facts.offeredRsvps) return [];
     const state = byStep.get(step);
     const changed = Boolean(state && state.configRevision < revision);
-    const optOut =
-      !settings.required &&
-      (step !== "mentor_profile" || canOptOutOfMentoring(config, facts.attendanceKind));
-    const refusedOptOut =
-      step === "mentor_profile" &&
-      !optOut &&
-      (state?.status === "skipped" || state?.status === "declined") &&
-      facts.complete[step] !== true;
     // Put off or turned down here, then done from the profile: the task itself is the newer answer.
     const doneElsewhere =
       state !== undefined &&
@@ -148,7 +125,6 @@ export function resolveOnboarding(
       facts.complete[step] === true &&
       !settings.reaskOnChange;
     const pending =
-      refusedOptOut ||
       (!state && facts.complete[step] !== true) ||
       (!doneElsewhere &&
         state?.status === "deferred" &&
@@ -168,7 +144,11 @@ export function resolveOnboarding(
         decided: state !== undefined,
         actions:
           pending || settled === "deferred"
-            ? (["complete", "defer", ...(optOut ? ["skip", "decline"] : [])] as OnboardingAction[])
+            ? ([
+                "complete",
+                "defer",
+                ...(settings.required ? [] : ["skip", "decline"]),
+              ] as OnboardingAction[])
             : [],
       },
     ];

@@ -1,6 +1,8 @@
+import COPY from "@hackos/shared/locales/en/common.json";
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { type ComponentProps, useReducer, useState } from "react";
+import { BothProfilesStep } from "@/components/onboarding-both-step";
 import { PageContext } from "@/components/onboarding-frame";
 import { MentorStep } from "@/components/onboarding-mentor-step";
 import { NetworkingStep } from "@/components/onboarding-share-step";
@@ -156,14 +158,14 @@ const onDone = jest.fn();
 beforeEach(() => onDone.mockReset());
 
 let rerender: () => void;
-function Page({ step, optOut }: { step: OnboardingStep; optOut: boolean }) {
+const STEPS = { both: BothProfilesStep, networking: NetworkingStep, mentor_profile: MentorStep };
+function Page({ step }: { step: keyof typeof STEPS }) {
   rerender = useReducer((count: number) => count + 1, 0)[1];
   const [forward, turn] = useState(true);
   const [decided] = useState(() => new Map<OnboardingStep, OnboardingStatus>());
   const page: ComponentProps<typeof PageContext.Provider>["value"] = {
     wash: "talk",
-    mentorOptOut: optOut,
-    deferrable: new Set([step]),
+    deferrable: new Set<OnboardingStep>(["networking", "mentor_profile"]),
     dragging: false,
     decided,
     forward,
@@ -173,15 +175,14 @@ function Page({ step, optOut }: { step: OnboardingStep; optOut: boolean }) {
     title: "",
     progress: null,
   };
-  const Step = step === "networking" ? NetworkingStep : MentorStep;
+  const Step = STEPS[step];
   return (
     <PageContext.Provider value={page}>
       <Step onDone={onDone} />
     </PageContext.Provider>
   );
 }
-const open = (step: OnboardingStep, { optOut = true } = {}) =>
-  renderMobile(<Page step={step} optOut={optOut} />);
+const open = (step: keyof typeof STEPS) => renderMobile(<Page step={step} />);
 const press = async (label: string) => fireEvent.press(await screen.findByLabelText(label));
 const type = async (label: string, text: string) =>
   fireEvent.changeText(await screen.findByLabelText(label), text);
@@ -196,14 +197,6 @@ describe("sharing the profile, step by step (H55)", () => {
   const toLast = async () => {
     await title("How do you want people to see you?");
     await press("Continue");
-    for (const heading of [
-      "What do you do?",
-      "Say something about yourself",
-      "Where can people write to you?",
-    ]) {
-      await title(heading);
-      await press("Skip");
-    }
     await title("Before you share");
   };
 
@@ -219,7 +212,7 @@ describe("sharing the profile, step by step (H55)", () => {
     expect(written("onboarding/networking")).toEqual([{ action: "decline" }]);
   });
 
-  it("asks one thing per page and never opens the editor", async () => {
+  it("asks everything on one page and never opens the editor", async () => {
     await open("networking");
     await choose("Yes");
     await toLast();
@@ -227,23 +220,20 @@ describe("sharing the profile, step by step (H55)", () => {
     expect(writes()).toEqual([]);
   });
 
-  it("saves only its own field on each page, hidden", async () => {
+  it("saves the whole card, hidden, and nothing it does not ask", async () => {
     await open("networking");
     await choose("Yes");
     await press("Full surname, Hidden");
-    await press("Continue");
     await type("What you do", "Design student");
     // Changed elsewhere meanwhile: this page has no say in it.
-    profile.bio = "From the web";
+    profile.locationNote = "Row 9";
     await press("Continue");
-    await title("Say something about yourself");
+    await title("Before you share");
     expect(written("public-profile")).toEqual([
-      expect.objectContaining({ showSurname: true, headline: null, directoryVisible: false }),
       expect.objectContaining({
         showSurname: true,
         headline: "Design student",
-        bio: "From the web",
-        locationNote: "Row 4",
+        locationNote: "Row 9",
         directoryVisible: false,
       }),
     ]);
@@ -252,11 +242,10 @@ describe("sharing the profile, step by step (H55)", () => {
   it("goes back without losing what was typed", async () => {
     await open("networking");
     await choose("Yes");
-    await press("Continue");
     await type("What you do", "Design student");
     await press("Back");
-    await title("How do you want people to see you?");
-    await press("Continue");
+    await title("Do you want to share your profile?");
+    await choose("Yes");
     expect((await screen.findByLabelText("What you do")).props.value).toBe("Design student");
   });
 
@@ -292,16 +281,15 @@ describe("sharing the profile, step by step (H55)", () => {
   it("publishes nothing when left halfway, and comes back to the same page filled in", async () => {
     const view = await open("networking");
     await choose("Yes");
-    await press("Continue");
     await type("What you do", "Design student");
     await press("Continue");
-    await title("Say something about yourself");
+    await title("Before you share");
     await view.unmount();
     expect(profile.directoryVisible).toBe(false);
     expect(written("onboarding/networking")).toEqual([]);
 
     await open("networking");
-    await title("Say something about yourself");
+    await title("Before you share");
     await press("Back");
     expect((await screen.findByLabelText("What you do")).props.value).toBe("Design student");
   });
@@ -309,7 +297,6 @@ describe("sharing the profile, step by step (H55)", () => {
   it("keeps what is being typed with Remind me later", async () => {
     await open("networking");
     await choose("Yes");
-    await press("Continue");
     await type("What you do", "Design student");
     await press("Remind me later");
     await done();
@@ -317,19 +304,9 @@ describe("sharing the profile, step by step (H55)", () => {
     expect(written("onboarding/networking")).toEqual([{ action: "defer" }]);
   });
 
-  it("shows what was already filled in, and offers Continue instead of Skip", async () => {
-    profile.headline = "Nurse";
-    await open("networking");
-    await choose("Yes");
-    await press("Continue");
-    expect((await screen.findByLabelText("What you do")).props.value).toBe("Nurse");
-    expect(screen.queryByLabelText("Skip")).toBeNull();
-  });
-
   it("stays on the page with the text when it cannot be saved", async () => {
     await open("networking");
     await choose("Yes");
-    await press("Continue");
     await type("What you do", "Design student");
     offline = true;
     await press("Continue");
@@ -337,15 +314,15 @@ describe("sharing the profile, step by step (H55)", () => {
     expect(screen.getByLabelText("What you do").props.value).toBe("Design student");
     offline = false;
     await press("Continue");
-    await title("Say something about yourself");
+    await title("Before you share");
     expect(profile.headline).toBe("Design student");
   });
 
   it("does not go on with a link the server would refuse", async () => {
     profile.socials = [{ kind: "website", url: "not a link" }];
-    mockStorage.set("hackos:onboarding:7:networking", "link");
+    mockStorage.set("hackos:onboarding:7:networking", "card");
     await open("networking");
-    await title("Where can people write to you?");
+    await title("How do you want people to see you?");
     await press("Continue");
     expect(screen.queryByText("Before you share")).toBeNull();
     expect(writes()).toEqual([]);
@@ -378,7 +355,7 @@ describe("sharing the profile, step by step (H55)", () => {
       expect(drawn()).toBe("default");
       await press("Photo, Hidden");
       await press("Continue");
-      await title("What do you do?");
+      await title("Before you share");
       expect(profile).toMatchObject({ showPhoto: true, directoryVisible: false });
     });
 
@@ -412,13 +389,8 @@ describe("sharing the profile, step by step (H55)", () => {
       expect(screen.getByText(/What teams see at the help desk doesn't change/)).toBeTruthy();
       await choose("Yes");
       await press("Full surname, Hidden");
-      await press("Continue");
       await type("What you do", "Doctor");
       await press("Continue");
-      await title("Say something about yourself");
-      expect(writes()).toEqual([]);
-      await press("Skip");
-      await press("Skip");
       await title("Before you share");
       expect(writes()).toEqual([]);
       await press("Share my profile");
@@ -443,11 +415,10 @@ describe("sharing the profile, step by step (H55)", () => {
       helper.published = false;
       await open("networking");
       await choose("Yes");
-      await press("Continue");
       await type("What you do", "Doctor");
       helper.published = true;
       await press("Continue");
-      await title("Say something about yourself");
+      await title("Before you share");
       expect(profile.headline).toBe("Nurse");
       expect(writes()).toEqual([]);
     });
@@ -483,11 +454,8 @@ describe("sharing the profile, step by step (H55)", () => {
       await open("networking");
       await choose("Go through it");
       await press("Full surname, Hidden");
-      await press("Continue");
       await type("What you do", "Doctor");
       await press("Continue");
-      await press("Skip");
-      await press("Skip");
       await title("This is how people see you once you save");
       expect(screen.getByText("Doctor")).toBeTruthy();
       expect(written("public-profile")).toEqual([]);
@@ -517,11 +485,10 @@ describe("sharing the profile, step by step (H55)", () => {
       profile.directoryVisible = false;
       await open("networking");
       await choose("Yes");
-      await press("Continue");
       await type("What you do", "Doctor");
       profile.directoryVisible = true;
       await press("Continue");
-      await title("Say something about yourself");
+      await title("This is how people see you once you save");
       expect(profile).toMatchObject({ directoryVisible: true, headline: "Nurse" });
       expect(writes()).toEqual([]);
     });
@@ -532,10 +499,8 @@ describe("offering help as a mentor, step by step (H61)", () => {
   const HOURS = [{ startsAt: "2027-02-26T18:00:00Z", endsAt: "2027-02-26T20:00:00Z" }];
   const toLast = async (last = "Before you offer help") => {
     await choose("Yes, I want to help");
-    await title("What can you help with?");
-    await press("Skip");
-    await title("When can you help?");
-    await press("Skip");
+    await title(COPY.mentorOfferTitle);
+    await press("Continue");
     await title(last);
   };
 
@@ -580,19 +545,19 @@ describe("offering help as a mentor, step by step (H61)", () => {
     const view = await open("mentor_profile");
     await choose("Yes, I want to help");
     await press("Continue");
-    await title("When can you help?");
+    await title("Before you offer help");
     await view.unmount();
     expect(helper.published).toBe(false);
     await open("mentor_profile");
-    await title("When can you help?");
+    await title("Before you offer help");
   });
 
-  it("gives an accepted mentor only the one answer", async () => {
-    await open("mentor_profile", { optOut: false });
-    await title("Do you want to join the support team?");
-    expect(screen.queryByLabelText("I can't help")).toBeNull();
-    await press("Continue");
-    await title("What can you help with?");
+  it("lets an accepted mentor say no too", async () => {
+    mockMe.attendanceKind = "mentor";
+    await open("mentor_profile");
+    await choose("I can't help");
+    await done();
+    expect(helper.published).toBe(false);
   });
 
   it("leaves somebody who already offers help as they were", async () => {
@@ -606,5 +571,92 @@ describe("offering help as a mentor, step by step (H61)", () => {
       ["mentor-profile", { published: true }],
       ["onboarding/mentor_profile", { action: "complete" }],
     ]);
+  });
+});
+
+describe("both profiles at once (H55, H61)", () => {
+  const answers = () => ({
+    networking: written("onboarding/networking"),
+    mentoring: written("onboarding/mentor_profile"),
+  });
+  const ASK = COPY.bothAskTitle;
+
+  it("asks once, and only the last button publishes the two", async () => {
+    await open("both");
+    await title(ASK);
+    await choose(COPY.bothYes);
+    await type("What you do", "Nurse");
+    await press("Continue");
+    await title(COPY.mentorOfferTitle);
+    await press("Continue");
+    await title("Before you offer help");
+    expect(screen.getByText("Nurse")).toBeTruthy();
+    expect(screen.getByText(/can be photographed/)).toBeTruthy();
+    expect(profile.directoryVisible).toBe(false);
+    expect(helper.published).toBe(false);
+    await press("Join the support team");
+    await done();
+    expect(profile).toMatchObject({ directoryVisible: true, headline: "Nurse" });
+    expect(helper.published).toBe(true);
+    expect(answers()).toEqual({
+      networking: [{ action: "complete" }],
+      mentoring: [{ action: "complete" }],
+    });
+  });
+
+  it("shares only the profile, and does not ask about helping again", async () => {
+    await open("both");
+    await choose(COPY.bothShareOnly);
+    await press("Continue");
+    await title("Before you share");
+    await press("Share my profile");
+    await done();
+    expect(profile.directoryVisible).toBe(true);
+    expect(helper.published).toBe(false);
+    expect(answers()).toEqual({
+      networking: [{ action: "complete" }],
+      mentoring: [{ action: "decline" }],
+    });
+  });
+
+  it("publishes nothing with Not now", async () => {
+    await open("both");
+    await choose("Not now");
+    await done();
+    expect(profile.directoryVisible).toBe(false);
+    expect(helper.published).toBe(false);
+    expect(answers()).toEqual({
+      networking: [{ action: "decline" }],
+      mentoring: [{ action: "decline" }],
+    });
+  });
+
+  it("puts both off with what was typed, and comes back to the same page", async () => {
+    const view = await open("both");
+    await choose(COPY.bothYes);
+    await type("What you do", "Nurse");
+    await press("Remind me later");
+    await done();
+    expect(profile).toMatchObject({ directoryVisible: false, headline: "Nurse" });
+    expect(answers()).toEqual({
+      networking: [{ action: "defer" }],
+      mentoring: [{ action: "defer" }],
+    });
+    await view.unmount();
+    await open("both");
+    expect((await screen.findByLabelText("What you do")).props.value).toBe("Nurse");
+    await press("Continue");
+    await title(COPY.mentorOfferTitle);
+  });
+
+  it("asks about each apart when teams already see the profile", async () => {
+    helper.published = true;
+    await open("both");
+    await title("Do you want to share your profile?");
+    await choose("Not now");
+    await title("You are already in the support team");
+    await choose("Leave it as it is");
+    await done();
+    expect(helper.published).toBe(true);
   });
 });

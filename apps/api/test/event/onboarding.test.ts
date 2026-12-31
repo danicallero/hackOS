@@ -85,7 +85,7 @@ describe("HackUDC 2027 onboarding", () => {
     expect(later.json().steps).toEqual([]);
   });
 
-  it("lets only the configured kinds turn mentoring down (H61)", async () => {
+  it("lets an accepted mentor turn mentoring down (H61)", async () => {
     const app = await getApp();
     const userId = await attendee();
     await grantAttendeeRole(userId, "mentor");
@@ -102,31 +102,27 @@ describe("HackUDC 2027 onboarding", () => {
         payload: { action, ...(deferUntil ? { deferUntil } : {}) },
       });
 
-    expect((await mentorStep()).actions).toEqual(["complete", "defer"]);
-    expect((await decide("decline")).statusCode).toBe(400);
-    expect((await decide("skip")).statusCode).toBe(400);
+    expect((await mentorStep()).actions).toEqual(["complete", "defer", "skip", "decline"]);
+    // Settings saved while organizers could still forbid it have no say any more.
+    await pool.query(
+      `UPDATE editions SET onboarding_config = '{"mentor_profile":{"optOutKinds":[]}}' WHERE is_current`,
+    );
     expect(
       (await decide("defer", new Date(Date.now() + 86_400_000).toISOString())).statusCode,
     ).toBe(200);
-    expect((await mentorStep()).actions).toEqual(["complete", "defer"]);
-
-    const manager = await createUserWithCapabilities(["event:manage"]);
-    const saved = await app.inject({
-      method: "PUT",
-      url: "/api/event/onboarding",
-      headers: asUser(manager),
-      payload: {
-        mentor_profile: {
-          enabled: true,
-          required: false,
-          kinds: [],
-          reaskOnChange: false,
-          optOutKinds: ["mentor"],
-        },
-      },
-    });
-    expect(saved.statusCode, saved.body).toBe(200);
     expect((await decide("decline")).statusCode).toBe(200);
+    expect((await mentorStep()).status).toBe("declined");
+
+    // Said in an earlier edition: being accepted as a mentor since then is the newer answer.
+    await pool.query(
+      "INSERT INTO editions (event_key, name) VALUES ('earlier', 'Earlier') ON CONFLICT DO NOTHING",
+    );
+    await pool.query("UPDATE onboarding_step_states SET event_key='earlier' WHERE user_id=$1", [
+      userId,
+    ]);
+    expect((await mentorStep()).status).toBe("pending");
+    await grantAttendeeRole(userId, "participant");
+    expect(await mentorStep()).toBeUndefined();
   });
 
   it("resolves current-edition steps and reasks after a config revision", async () => {

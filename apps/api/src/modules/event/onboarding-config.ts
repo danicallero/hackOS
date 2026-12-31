@@ -54,11 +54,7 @@ const onboardingConfigSchema = z
       .optional(),
     dietary: stepSettings.optional(),
     networking: stepSettings.optional(),
-    mentor_profile: stepSettings
-      .extend({
-        optOutKinds: z.array(z.enum(ATTENDANCE_KINDS)).max(ATTENDANCE_KINDS.length).optional(),
-      })
-      .optional(),
+    mentor_profile: stepSettings.optional(),
     rsvp: stepSettings.optional(),
     notifications: stepSettings.optional(),
     share: stepSettings.optional(),
@@ -101,14 +97,14 @@ export function registerOnboardingConfigRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Save onboarding settings",
         description:
-          "Save edition onboarding settings atomically. `mentor_profile.optOutKinds` lists who may skip or decline mentoring (default: everyone but mentors). Changing enabled, required, applicable or opt-out kinds increments the revision and may re-open steps. Networking opt-in can never be required.",
+          "Save edition onboarding settings atomically. Changing enabled, required or applicable kinds increments the revision and may re-open steps. Neither sharing the profile nor mentoring can be required.",
         body: onboardingConfigSchema,
       },
     },
     async (req) => {
       const config = req.body;
-      if (config.networking?.required) {
-        throw new BadRequestError("Networking consent must remain optional");
+      if (config.networking?.required || config.mentor_profile?.required) {
+        throw new BadRequestError("Sharing the profile and mentoring must remain optional");
       }
       for (const step of ONBOARDING_STEPS) {
         const item = config[step];
@@ -127,9 +123,6 @@ export function registerOnboardingConfigRoutes(app: FastifyInstance): void {
           const old = previous[step];
           const next = config[step];
           return (
-            (step === "mentor_profile" &&
-              JSON.stringify(config.mentor_profile?.optOutKinds) !==
-                JSON.stringify(previous.mentor_profile?.optOutKinds)) ||
             old?.enabled !== next?.enabled ||
             old?.required !== next?.required ||
             JSON.stringify(old?.kinds ?? []) !== JSON.stringify(next?.kinds ?? [])

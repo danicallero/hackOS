@@ -1,7 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
   type AttendanceKind,
-  canOptOutOfMentoring,
   type OnboardingConfig,
   type OnboardingFacts,
   type OnboardingState,
@@ -127,7 +126,7 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   const open = offered.filter((item) => !item.locked);
   const pending = open.filter((item) => !item.answered);
   const config: OnboardingConfig = event.onboarding_config;
-  // H61: "not a technical profile" holds for later editions too.
+  // H61: "I can't help" holds for later editions too, unless the person was accepted as a mentor.
   const { rowCount: optedOutBefore } = await db.query(
     `SELECT 1 FROM onboarding_step_states
       WHERE user_id=$1 AND step='mentor_profile' AND status='declined' AND event_key<>$2`,
@@ -135,8 +134,7 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   );
   const facts = onboardingFacts({
     kind,
-    eligible:
-      eligible && !(optedOutBefore && canOptOutOfMentoring(config, kind as AttendanceKind | null)),
+    eligible: eligible && (!optedOutBefore || kind === "mentor"),
     pending,
     offeredRsvps: open.length > 0,
     user,

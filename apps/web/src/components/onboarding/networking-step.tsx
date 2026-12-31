@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  CARD_FIELDS,
   isListed,
   previewWithDraft,
-  SHARE_FIELDS,
   type SharePart,
   shareFacts,
 } from "@hackos/shared/guided-profile";
@@ -68,6 +68,25 @@ export const factPoints = (facts: Parameters<typeof shareFacts>[0], t: Translate
     body: t(body),
   }));
 
+/** H55: why somebody would share, in both steps that ask it. */
+export const sharePoints = (
+  { participant, listed }: { participant: boolean; listed: boolean },
+  t: Translate,
+) => [
+  {
+    id: "scan",
+    icon: UsersIcon,
+    title: t("shareWhyScanTitle"),
+    body: t(participant ? "shareWhyScanBody" : "shareWhyScanBodyGuest"),
+  },
+  {
+    id: "seen",
+    icon: EyeIcon,
+    title: t("shareWhySeenTitle"),
+    body: t(listed ? "shareWhySeenBodyListed" : "shareWhySeenBody"),
+  },
+];
+
 interface Stored extends PublicProfile {
   /** H61, H63: teams see the whole profile at the help desk, even one that is not shared. */
   onHelpDesk: boolean;
@@ -106,14 +125,9 @@ const withoutLinkIds = (draft: Settings): Settings => ({
   socials: savedSocials(draft.socials).map((link) => ({ ...link, id: "" })),
 });
 
-/**
- * H55: one question per page. Consent is only the last page's button: until then nothing is shared,
- * and somebody who already shares keeps showing what they had.
- */
-export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepProps) {
-  const { t } = useLocale();
+/** H55: the public profile while the journey fills it in, with the page where it is written. */
+export function useShareProfile() {
   const { me } = useSessionContext();
-  const part = guide.part as SharePart;
   const profile = useGuidedProfile<Stored, Settings>({
     guide: "networking",
     read: readStored,
@@ -123,226 +137,59 @@ export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepPr
     save: (stored, change) => write(stored, { ...validLinks(change), directoryVisible: false }),
     comparable: withoutLinkIds,
   });
-  const { stored, draft, patch } = profile;
-  const action = useGuideAction();
   const [photoBusy, setPhotoBusy] = useState(false);
   const [invalidLinks, setInvalidLinks] = useState<string[]>([]);
   const page = useRef<HTMLDivElement>(null);
-
-  const fields: readonly (keyof Settings)[] = SHARE_FIELDS[part];
-  const changed = Object.keys(profile.changes(fields)).length > 0;
-  const valid = () => {
-    if (!overLimit(draft?.bio ?? "", BIO_MAX) || part !== "bio") return true;
+  const { stored, draft } = profile;
+  const complete = () =>
+    !overLimit(draft?.bio ?? "", BIO_MAX) && invalidSocialIds(draft?.socials ?? []).length === 0;
+  const refuse = () => {
     focusFirstInvalid(page.current);
     return false;
   };
-  useLeaveHandle({
-    dirty: changed,
-    draft: async () => {
-      if (!valid()) return false;
-      let saved = false;
-      await action.run(
-        () => profile.keep(fields),
-        () => {
-          saved = true;
-        },
-      );
-      return saved;
+  return {
+    ...profile,
+    page,
+    photoBusy,
+    setPhotoBusy,
+    invalidLinks,
+    setInvalidLinks,
+    entry: stored && draft && previewWithDraft(stored, draft, me),
+    changed: () => Object.keys(profile.changes(CARD_FIELDS)).length > 0,
+    keep: () => profile.keep(CARD_FIELDS),
+    /** Another page's answer can still be wrong if this one was opened by its address. */
+    complete,
+    /** Whether the page can be left; an unfinished link is only dropped. */
+    leavable: () => !overLimit(draft?.bio ?? "", BIO_MAX) || refuse(),
+    /** Whether the page can go on, with its errors shown when it cannot. */
+    check: () => {
+      setInvalidLinks(invalidSocialIds(draft?.socials ?? []));
+      return complete() || refuse();
     },
-  });
-
-  if (!me) return null;
-  if (!stored || !draft)
-    return (
-      <GuideLoading
-        title={t(STEP_TITLES.networking)}
-        error={profile.error}
-        onRetry={profile.reload}
-      />
-    );
-
-  const shared = stored.directoryVisible;
-  const seen = profile.isPublic;
-  const teamsOnly = seen && !shared;
-  const participant = attendsAsParticipant(me);
-  const listed = isListed(stored.preview);
-  const entry = previewWithDraft(stored, draft, me);
-  const state = {
-    busy: pending || action.busy || photoBusy,
-    error: action.error,
-    moved: profile.moved,
+    /** Saves what was written, shared when `directoryVisible` says so, as this edition's answer. */
+    answer: (now: Stored, directoryVisible: boolean) =>
+      write(now, { ...profile.changes(CARD_FIELDS), directoryVisible }, true),
   };
+}
 
-  async function leaveAsItIs() {
-    const now = await profile.recheck();
-    if (!now) return false;
-    profile.finish(shared ? now : await write(now, { directoryVisible: false }, true));
-    decide(shared ? "complete" : "decline");
-  }
+type ShareProfile = ReturnType<typeof useShareProfile>;
 
-  async function publish() {
-    // Another page's answer can still be wrong if this one was opened by its address.
-    if (overLimit(draft?.bio ?? "", BIO_MAX)) return guide.go("bio");
-    if (invalidSocialIds(draft?.socials ?? []).length > 0) return guide.go("link");
-    const now = await profile.recheck();
-    if (!now) return false;
-    const answers = profile.changes(Object.values(SHARE_FIELDS).flat());
-    profile.finish(await write(now, { ...answers, directoryVisible: true }, true));
-    expireServerStatePrefix(["directory"]);
-    expireServerStatePrefix(["helpdesk"]);
-    decide("complete");
-  }
+export function expireSharedProfile() {
+  expireServerStatePrefix(["directory"]);
+  expireServerStatePrefix(["helpdesk"]);
+}
 
-  if (part === "ask")
-    return (
-      <GuideAsk
-        title={t(shared ? "shareAskTitleShared" : "shareAskTitle")}
-        points={
-          <JourneyPoints
-            points={[
-              {
-                id: "scan",
-                icon: UsersIcon,
-                title: t("shareWhyScanTitle"),
-                body: t(participant ? "shareWhyScanBody" : "shareWhyScanBodyGuest"),
-              },
-              {
-                id: "seen",
-                icon: EyeIcon,
-                title: t("shareWhySeenTitle"),
-                body: t(listed ? "shareWhySeenBodyListed" : "shareWhySeenBody"),
-              },
-              {
-                id: "remember",
-                icon: SparkleIcon,
-                title: t("shareWhyRememberTitle"),
-                body: t("shareWhyRememberBody"),
-              },
-            ]}
-          />
-        }
-        yes={{
-          label: t(shared ? "guideReview" : "shareYes"),
-          effect: t(
-            shared ? "guideReviewEffect" : teamsOnly ? "shareYesEffectHelpDesk" : "shareYesEffect",
-          ),
-        }}
-        no={{
-          label: t(shared ? "guideKeep" : "shareNo"),
-          effect: t(
-            shared ? "shareKeepEffect" : teamsOnly ? "shareNoEffectHelpDesk" : "shareNoEffect",
-          ),
-        }}
-        onYes={guide.next}
-        onNo={() => void action.run(leaveAsItIs)}
-        state={state}
-      />
-    );
-
-  const later = allowed.includes("defer")
-    ? () => {
-        if (valid())
-          void action.run(
-            () => profile.keep(fields),
-            () => decide("defer"),
-          );
-      }
-    : undefined;
-
-  if (part === "preview")
-    return (
-      <GuidePage
-        guide={guide}
-        title={shared ? "sharePreviewTitleShared" : "shareReadyTitle"}
-        primary={t(shared ? "saveChanges" : "shareConfirm")}
-        onPrimary={() => void action.run(publish)}
-        later={later}
-        state={state}
-      >
-        {/* Before the card, which every page has shown already: this is what the button accepts. */}
-        {!shared && (
-          <>
-            <JourneyPoints points={factPoints({ participant, listed }, t)} />
-            <h2 className="type-section-title">{t("sharePreviewTitle")}</h2>
-          </>
-        )}
-        <JourneyCard className="space-y-(--space-within-section)">
-          <PersonCard entry={entry} role={entry.roleName} />
-          <PreviewDetails
-            entry={entry}
-            // While it is hidden the server does not name it, so the card cannot either.
-            unnamedProject={draft.showProject && !stored.showProject}
-          />
-        </JourneyCard>
-      </GuidePage>
-    );
-
-  function goOn() {
-    if (!valid()) return;
-    if (part === "link") {
-      const invalid = invalidSocialIds(draft?.socials ?? []);
-      setInvalidLinks(invalid);
-      if (invalid.length > 0) return focusFirstInvalid(page.current);
-    }
-    void action.run(() => profile.keep(fields), guide.next);
-  }
-
-  const empty =
-    (part === "headline" && !draft.headline.trim()) ||
-    (part === "bio" && !draft.bio.trim()) ||
-    (part === "link" && entry.socials.length === 0);
+/** H55: everything about the public profile on one page, under the card it draws. */
+export function CardFields({ share, returnTo }: { share: ShareProfile; returnTo: () => void }) {
+  const { t } = useLocale();
+  const { me } = useSessionContext();
+  const { stored, draft, entry, patch, setInvalidLinks } = share;
+  if (!me || !stored || !draft || !entry) return null;
+  const participant = attendsAsParticipant(me);
   // The photo is saved apart, so it would show at once where the stored one does.
-  const ownPhoto = part === "name" && !(seen && stored.showPhoto);
-  const question = QUESTIONS[part];
+  const ownPhoto = !(share.isPublic && stored.showPhoto);
   return (
-    <GuidePage
-      guide={guide}
-      title={question.title}
-      lead={question.lead}
-      primary={t(empty && !changed ? "skip" : "onboardingContinue")}
-      onPrimary={goOn}
-      later={later}
-      state={state}
-    >
-      <JourneyCard ref={page}>
-        {part === "name" && (
-          <ProfileVisibilityFields
-            settings={draft}
-            onChange={patch}
-            rows
-            // The card already closes the list.
-            className="border-y-0"
-            participant={participant || entry.projects.length > 0}
-            without={[
-              ...(me.image ? [] : (["showPhoto"] as const)),
-              ...(me.surname ? [] : (["showSurname"] as const)),
-            ]}
-          />
-        )}
-        {part === "headline" && (
-          <HeadlineField
-            labelHidden
-            participant={participant}
-            value={draft.headline}
-            onChange={(headline) => patch({ headline })}
-          />
-        )}
-        {part === "bio" && (
-          <BioField labelHidden value={draft.bio} onChange={(bio) => patch({ bio })} />
-        )}
-        {part === "link" && (
-          <LinkQuestion
-            draft={draft}
-            invalid={invalidLinks}
-            // The account link is saved apart, so it would show at once on a profile others see.
-            withAccounts={!seen}
-            onChange={(change) => {
-              setInvalidLinks([]);
-              patch(change);
-            }}
-          />
-        )}
-      </JourneyCard>
+    <>
       <JourneyCard>
         <section aria-label={t("sharePreviewTitle")}>
           <PersonCard
@@ -356,7 +203,7 @@ export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepPr
                   publicProfile={{
                     savesSwitch: true,
                     onShown: () => patch({ showPhoto: true }),
-                    onBusyChange: setPhotoBusy,
+                    onBusyChange: share.setPhotoBusy,
                   }}
                 />
               ) : undefined
@@ -364,42 +211,222 @@ export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepPr
           />
         </section>
       </JourneyCard>
+      <JourneyCard ref={share.page} className="space-y-(--space-within-section)">
+        <ProfileVisibilityFields
+          settings={draft}
+          onChange={patch}
+          rows
+          className="border-t-0"
+          participant={participant || entry.projects.length > 0}
+          without={[
+            ...(me.image ? [] : (["showPhoto"] as const)),
+            ...(me.surname ? [] : (["showSurname"] as const)),
+          ]}
+        />
+        <HeadlineField
+          participant={participant}
+          value={draft.headline}
+          onChange={(headline) => patch({ headline })}
+        />
+        <BioField value={draft.bio} onChange={(bio) => patch({ bio })} />
+        <LinkFields
+          draft={draft}
+          invalid={share.invalidLinks}
+          // The account link is saved apart, so it would show at once on a profile others see.
+          withAccounts={!share.isPublic}
+          returnTo={returnTo}
+          onChange={(change) => {
+            setInvalidLinks([]);
+            patch(change);
+          }}
+        />
+      </JourneyCard>
+    </>
+  );
+}
+
+/** The card as others will see it, before the button that shares it. */
+export function CardPreview({
+  share,
+  children,
+}: {
+  share: ShareProfile;
+  children?: React.ReactNode;
+}) {
+  const { stored, draft, entry } = share;
+  if (!stored || !draft || !entry) return null;
+  return (
+    <JourneyCard className="space-y-(--space-within-section)">
+      <PersonCard entry={entry} role={entry.roleName} />
+      <PreviewDetails
+        entry={entry}
+        // While it is hidden the server does not name it, so the card cannot either.
+        unnamedProject={draft.showProject && !stored.showProject}
+      />
+      {children}
+    </JourneyCard>
+  );
+}
+
+/**
+ * H55: consent is only the last page's button: until then nothing is shared, and somebody who
+ * already shares keeps showing what they had.
+ */
+export function NetworkingStep({ guide, allowed, pending, decide }: GuidedStepProps) {
+  const { t } = useLocale();
+  const { me } = useSessionContext();
+  const part = guide.part as SharePart;
+  const share = useShareProfile();
+  const { stored } = share;
+  const action = useGuideAction();
+  useLeaveHandle({
+    dirty: part === "card" && share.changed(),
+    draft: async () => share.leavable() && (await action.saved(share.keep)),
+  });
+
+  if (!me) return null;
+  if (!stored)
+    return (
+      <GuideLoading title={t(STEP_TITLES.networking)} error={share.error} onRetry={share.reload} />
+    );
+
+  const shared = stored.directoryVisible;
+  const teamsOnly = share.isPublic && !shared;
+  const participant = attendsAsParticipant(me);
+  const listed = isListed(stored.preview);
+  const state = {
+    busy: pending || action.busy || share.photoBusy,
+    error: action.error,
+    moved: share.moved,
+  };
+
+  async function leaveAsItIs() {
+    const now = await share.recheck();
+    if (!now) return false;
+    share.finish(shared ? now : await write(now, { directoryVisible: false }, true));
+    decide(shared ? "complete" : "decline");
+  }
+
+  async function publish() {
+    if (!share.complete()) return guide.go("card");
+    const now = await share.recheck();
+    if (!now) return false;
+    share.finish(await share.answer(now, true));
+    expireSharedProfile();
+    decide("complete");
+  }
+
+  if (part === "ask")
+    return (
+      <GuideAsk
+        title={t(shared ? "shareAskTitleShared" : "shareAskTitle")}
+        points={
+          <JourneyPoints
+            points={[
+              ...sharePoints({ participant, listed }, t),
+              {
+                id: "remember",
+                icon: SparkleIcon,
+                title: t("shareWhyRememberTitle"),
+                body: t("shareWhyRememberBody"),
+              },
+            ]}
+          />
+        }
+        answers={[
+          {
+            id: "yes",
+            label: t(shared ? "guideReview" : "shareYes"),
+            effect: t(
+              shared
+                ? "guideReviewEffect"
+                : teamsOnly
+                  ? "shareYesEffectHelpDesk"
+                  : "shareYesEffect",
+            ),
+            onChoose: guide.next,
+          },
+          {
+            id: "no",
+            label: t(shared ? "guideKeep" : "shareNo"),
+            effect: t(
+              shared ? "shareKeepEffect" : teamsOnly ? "shareNoEffectHelpDesk" : "shareNoEffect",
+            ),
+            onChoose: () => void action.run(leaveAsItIs),
+          },
+        ]}
+        state={state}
+      />
+    );
+
+  const later = allowed.includes("defer")
+    ? () => {
+        if (share.leavable()) void action.run(share.keep, () => decide("defer"));
+      }
+    : undefined;
+
+  if (part === "preview")
+    return (
+      <GuidePage
+        guide={guide}
+        title={shared ? "sharePreviewTitleShared" : "shareReadyTitle"}
+        primary={t(shared ? "saveChanges" : "shareConfirm")}
+        onPrimary={() => void action.run(publish)}
+        later={later}
+        state={state}
+      >
+        {/* Before the card, which the page before has shown already: this is what the button accepts. */}
+        {!shared && (
+          <>
+            <JourneyPoints points={factPoints({ participant, listed }, t)} />
+            <h2 className="type-section-title">{t("sharePreviewTitle")}</h2>
+          </>
+        )}
+        <CardPreview share={share} />
+      </GuidePage>
+    );
+
+  return (
+    <GuidePage
+      guide={guide}
+      title="shareNameTitle"
+      primary={t("onboardingContinue")}
+      onPrimary={() => {
+        if (share.check()) void action.run(share.keep, guide.next);
+      }}
+      later={later}
+      state={state}
+    >
+      <CardFields share={share} returnTo={() => keepGuidePlace(me.id, "networking", "card")} />
     </GuidePage>
   );
 }
 
-const QUESTIONS = {
-  name: { title: "shareNameTitle", lead: undefined },
-  headline: { title: "shareHeadlineTitle", lead: "shareHeadlineLead" },
-  bio: { title: "shareBioTitle", lead: "shareBioLead" },
-  link: { title: "shareLinkTitle", lead: undefined },
-} as const;
-
-function LinkQuestion({
+function LinkFields({
   draft,
   invalid,
   withAccounts,
+  returnTo,
   onChange,
 }: {
   draft: Settings;
   invalid: string[];
   withAccounts: boolean;
+  /** Keeps the page: the way back from GitHub opens the step alone. */
+  returnTo: () => void;
   onChange: (change: Partial<Settings>) => void;
 }) {
-  const { me } = useSessionContext();
   const { accounts } = useLinkedAccounts({
     enabled: withAccounts,
     returnTo: "onboarding",
     onLeave: () => {
-      // The link returns to the step alone, which opens on the page kept here.
-      if (me) keepGuidePlace(me.id, "networking", "link");
+      returnTo();
       return undefined;
     },
   });
 
   return (
     <LinksEditor
-      labelHidden
       links={draft.socials.length > 0 ? draft.socials : [blankLink()]}
       onChange={(socials) => onChange({ socials })}
       maximum={1}

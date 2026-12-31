@@ -161,10 +161,10 @@ async function choose(label: string) {
   await act(async () => radio.click());
   await press("onboardingContinue");
 }
-async function type(value: string) {
-  const field = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-    "form input:not([type=file]), form textarea",
-  );
+const HEADLINE = "form input:not([type=file], [type=checkbox])";
+const BIO = "form textarea";
+async function type(value: string, into = HEADLINE) {
+  const field = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(into);
   if (!field) throw new Error("no field");
   const prototype = Object.getPrototypeOf(field);
   await act(async () => {
@@ -226,7 +226,7 @@ beforeEach(() => {
     challengeIds: [],
     challengeOptions: [],
   };
-  steps = [listed("networking"), listed("mentor_profile"), listed("completion")];
+  steps = [listed("networking"), listed("completion")];
   writes = [];
   failNext = null;
   vi.stubGlobal(
@@ -248,6 +248,8 @@ afterEach(() => {
   container.remove();
 });
 
+const networking = (part?: string) => `/onboarding?step=networking${part ? `&part=${part}` : ""}`;
+
 describe("sharing the profile (H55)", () => {
   it("shares nothing with Not now, and records the answer", async () => {
     await open();
@@ -256,35 +258,28 @@ describe("sharing the profile (H55)", () => {
     expect(saved("/api/me/public-profile")).toHaveLength(1);
     expect(profile.directoryVisible).toBe(false);
     expect(decisions()).toEqual(["networking:decline"]);
-    expect(heading()).toBe("mentorAskTitle");
   });
 
-  it("publishes only with the last button, after saving each answer hidden and by itself", async () => {
+  it("publishes only with the last button, after saving the whole card hidden", async () => {
     await open();
     await choose("shareYes");
     expect(heading()).toBe("shareNameTitle");
     expect(document.activeElement?.textContent).toBe("shareNameTitle");
-    expect(container.textContent).toContain("onboardingQuestionOf 1/4");
-    await press("onboardingContinue");
-    expect(writes).toEqual([]);
-
+    expect(container.textContent).not.toContain("onboardingQuestionOf");
     await type("Backend");
+    await type("Hago mapas", BIO);
     await press("onboardingContinue");
-    expect(saved("/api/me/public-profile")[0].body).toMatchObject({
+    expect(saved("/api/me/public-profile")).toHaveLength(1);
+    expect(profile).toMatchObject({
       directoryVisible: false,
       headline: "Backend",
-      bio: null,
+      bio: "Hago mapas",
       // Asked nowhere here, so it stays.
       locationNote: "Mesa 4",
     });
-    expect(heading()).toBe("shareBioTitle");
-    await press("skip");
-    await press("skip");
-    expect(writes).toHaveLength(1);
 
     expect(heading()).toBe("shareReadyTitle");
     expect(container.textContent).toContain("shareFactGalleryTitle");
-    expect(profile.directoryVisible).toBe(false);
     await press("shareConfirm");
     expect(profile).toMatchObject({ directoryVisible: true, headline: "Backend" });
     expect(decisions()).toEqual(["networking:complete"]);
@@ -293,24 +288,28 @@ describe("sharing the profile (H55)", () => {
   it("publishes nothing when left halfway, and opens again on the same page", async () => {
     await open();
     await choose("shareYes");
-    await press("onboardingContinue");
     await type("Backend");
     await press("onboardingLater");
     expect(profile).toMatchObject({ directoryVisible: false, headline: "Backend" });
     expect(decisions()).toEqual(["networking:defer"]);
     // The tab was closed: only this browser's own note of the page is left.
     window.sessionStorage.clear();
-    window.history.replaceState(null, "", "/onboarding?step=networking");
+    window.history.replaceState(null, "", networking());
     await reload();
-    expect(heading()).toBe("shareHeadlineTitle");
-    expect(window.location.search).toBe("?step=networking&part=headline");
+    expect(heading()).toBe("shareNameTitle");
+    expect(window.location.search).toBe("?step=networking&part=card");
+  });
+
+  it("starts over from a page an earlier version had", async () => {
+    await open(networking("headline"));
+    expect(heading()).toBe("shareAskTitle");
   });
 
   it("keeps what is typed and the page after a reload", async () => {
-    await open("/onboarding?step=networking&part=bio");
-    await type("Hago mapas");
+    await open(networking("card"));
+    await type("Hago mapas", BIO);
     await reload();
-    expect(heading()).toBe("shareBioTitle");
+    expect(heading()).toBe("shareNameTitle");
     expect(container.querySelector("textarea")?.value).toBe("Hago mapas");
     expect(writes).toEqual([]);
   });
@@ -318,34 +317,32 @@ describe("sharing the profile (H55)", () => {
   it("turns pages with the browser's Back and Forward without writing", async () => {
     await open();
     await choose("shareYes");
-    await press("onboardingContinue");
     await type("Backend");
-    await travel("/onboarding?step=networking&part=name");
-    expect(heading()).toBe("shareNameTitle");
-    await travel("/onboarding?step=networking&part=headline");
-    expect(container.querySelector<HTMLInputElement>("form input")?.value).toBe("Backend");
+    await travel(networking("ask"));
+    expect(heading()).toBe("shareAskTitle");
+    await travel(networking("card"));
+    expect(container.querySelector<HTMLInputElement>(HEADLINE)?.value).toBe("Backend");
     expect(writes).toEqual([]);
   });
 
   it("stays on the page with the answer when a save fails", async () => {
-    await open("/onboarding?step=networking&part=headline");
+    await open(networking("card"));
     await type("Backend");
     failNext = "/api/me/public-profile";
     await press("onboardingContinue");
-    expect(heading()).toBe("shareHeadlineTitle");
+    expect(heading()).toBe("shareNameTitle");
     expect(container.querySelector("[role=alert]")).not.toBeNull();
-    expect(container.querySelector<HTMLInputElement>("form input")?.value).toBe("Backend");
+    expect(container.querySelector<HTMLInputElement>(HEADLINE)?.value).toBe("Backend");
     await press("onboardingContinue");
     expect(profile.headline).toBe("Backend");
-    expect(heading()).toBe("shareBioTitle");
+    expect(heading()).toBe("shareReadyTitle");
   });
 
   it("does not move on with a link the server would refuse", async () => {
-    profile = { ...profile, socials: [{ kind: "website", url: "https://uxia.example" }] };
-    await open("/onboarding?step=networking&part=link");
-    await type("not a link");
+    profile = { ...profile, socials: [{ kind: "website", url: "not a link" }] };
+    await open(networking("card"));
     await press("onboardingContinue");
-    expect(heading()).toBe("shareLinkTitle");
+    expect(heading()).toBe("shareNameTitle");
     expect(container.textContent).toContain("networkingLinkInvalid");
     expect(writes).toEqual([]);
   });
@@ -356,9 +353,8 @@ describe("sharing the profile (H55)", () => {
     await open();
     expect(heading()).toBe("shareAskTitleShared");
     await choose("guideReview");
-    await press("onboardingContinue");
     await type("Ahora");
-    for (const label of ["onboardingContinue", "skip", "skip"]) await press(label);
+    await press("onboardingContinue");
     expect(heading()).toBe("sharePreviewTitleShared");
     expect(writes).toEqual([]);
     await press("saveChanges");
@@ -376,15 +372,15 @@ describe("sharing the profile (H55)", () => {
 
   it("holds the answers back while teams see the hidden profile at the help desk", async () => {
     helper = { ...helper, published: true };
-    await open("/onboarding?step=networking&part=ask");
+    await open(networking("ask"));
     expect(container.textContent).toContain("shareYesEffectHelpDesk");
     expect(container.textContent).toContain("shareNoEffectHelpDesk");
     act(() => root.unmount());
     root = createRoot(container);
-    await open("/onboarding?step=networking&part=headline");
+    await open(networking("card"));
     await type("Backend");
     await press("onboardingContinue");
-    expect(heading()).toBe("shareBioTitle");
+    expect(heading()).toBe("shareReadyTitle");
     expect(writes).toEqual([]);
   });
 
@@ -399,14 +395,14 @@ describe("sharing the profile (H55)", () => {
   });
 
   it("offers the photo's own switch only while there is a photo", async () => {
-    await open("/onboarding?step=networking&part=name");
+    await open(networking("card"));
     expect(container.textContent).not.toContain("networkingShowPhoto");
     state.me = { ...state.me, image: "/api/users/7/photo" };
     await render();
     const labels = [...container.querySelectorAll("form li:has([role=checkbox])")].map(
       (row) => row.textContent,
     );
-    expect(labels).toEqual([
+    expect(labels.slice(0, 3)).toEqual([
       "networkingShowPhoto",
       "networkingShowSurname",
       "publicProfileShowProject",
@@ -423,15 +419,18 @@ describe("sharing the profile (H55)", () => {
 
 describe("offering help as a mentor (H61, H62)", () => {
   const start = "/onboarding?step=mentor_profile";
+  beforeEach(() => {
+    steps = [listed("networking", "declined"), listed("mentor_profile"), listed("completion")];
+  });
 
   it("offers nobody before the last button, and says first that the profile is shared too", async () => {
     await open(start);
     await choose("onboardingMentorYes");
+    expect(heading()).toBe("mentorOfferTitle");
     await press("pick-topic");
-    await press("onboardingContinue");
-    expect(saved("/api/me/helper-profile")[0].body).toEqual({ published: false, topicIds: [3] });
     await press("add-hours");
     await press("onboardingContinue");
+    expect(saved("/api/me/helper-profile")[0].body).toEqual({ published: false, topicIds: [3] });
     expect(helper).toMatchObject({ published: false, availability: [HOURS] });
     expect(heading()).toBe("mentorReadyTitle");
     expect(container.textContent).toContain("mentorAlsoShares");
@@ -440,6 +439,14 @@ describe("offering help as a mentor (H61, H62)", () => {
     expect(helper).toMatchObject({ published: true, topics: [{ id: 3 }], availability: [HOURS] });
     expect(saved("/api/me/mentor-profile")[0].body).toEqual({ published: true });
     expect(decisions()).toEqual(["mentor_profile:complete"]);
+  });
+
+  it("lets anybody say no, an accepted mentor too", async () => {
+    state.me = { ...state.me, attendanceKind: "mentor" };
+    await open(start);
+    await choose("onboardingNotTechnical");
+    expect(decisions()).toEqual(["mentor_profile:decline"]);
+    expect(helper.published).toBe(false);
   });
 
   it("does not talk about sharing to somebody who already shares", async () => {
@@ -458,18 +465,103 @@ describe("offering help as a mentor (H61, H62)", () => {
     expect(decisions()).toEqual(["mentor_profile:complete"]);
   });
 
-  it("gives an accepted mentor, who cannot turn it down, one answer already chosen", async () => {
-    steps[1] = listed("mentor_profile", "pending", ["complete", "defer"]);
-    await open(start);
-    expect(container.querySelectorAll("input[type=radio]")).toHaveLength(1);
-    await press("onboardingContinue");
-    expect(heading()).toBe("mentorTopicsTitle");
-  });
-
   it("asks nothing about mentoring to somebody who is not eligible", async () => {
     steps = [listed("networking"), listed("completion")];
-    await open(`${start}&part=topics`);
+    await open(`${start}&part=offer`);
     expect(heading()).toBe("shareAskTitle");
     expect(writes).toEqual([]);
+  });
+});
+
+describe("both profiles at once (H55, H61)", () => {
+  const start = "/onboarding?step=both";
+  beforeEach(() => {
+    steps = [listed("networking"), listed("mentor_profile"), listed("completion")];
+  });
+
+  it("asks once, and only the last button publishes the two", async () => {
+    await open(start);
+    expect(heading()).toBe("bothAskTitle");
+    await choose("bothYes");
+    expect(container.textContent).toContain("onboardingQuestionOf 1/2");
+    await type("Backend");
+    await press("onboardingContinue");
+    expect(heading()).toBe("mentorOfferTitle");
+    await press("pick-topic");
+    await press("onboardingContinue");
+    expect(heading()).toBe("mentorReadyTitle");
+    expect(container.textContent).toContain("shareFactScreensBody");
+    expect(container.textContent).toContain("Backend");
+    expect(profile).toMatchObject({ directoryVisible: false, headline: "Backend" });
+    expect(helper.published).toBe(false);
+
+    await press("mentorConfirm");
+    expect(profile).toMatchObject({ directoryVisible: true, headline: "Backend" });
+    expect(helper).toMatchObject({ published: true, topics: [{ id: 3 }] });
+    expect(decisions()).toEqual(["networking:complete", "mentor_profile:complete"]);
+  });
+
+  it("shares only the profile, and does not ask about helping again", async () => {
+    await open(start);
+    await choose("bothShareOnly");
+    await press("onboardingContinue");
+    expect(heading()).toBe("shareReadyTitle");
+    await press("shareConfirm");
+    expect(profile.directoryVisible).toBe(true);
+    expect(helper.published).toBe(false);
+    expect(decisions()).toEqual(["networking:complete", "mentor_profile:decline"]);
+  });
+
+  it("publishes nothing with Not now", async () => {
+    await open(start);
+    await choose("shareNo");
+    expect(profile.directoryVisible).toBe(false);
+    expect(helper.published).toBe(false);
+    expect(decisions()).toEqual(["networking:decline", "mentor_profile:decline"]);
+  });
+
+  it("puts both off, and comes back to the same page with the same answer", async () => {
+    await open(start);
+    await choose("bothYes");
+    await press("onboardingContinue");
+    await press("pick-topic");
+    await press("onboardingLater");
+    expect(decisions()).toEqual(["networking:defer", "mentor_profile:defer"]);
+    expect(helper).toMatchObject({ published: false, topics: [{ id: 3 }] });
+    window.sessionStorage.clear();
+    window.history.replaceState(null, "", networking());
+    await reload();
+    expect(heading()).toBe("mentorOfferTitle");
+  });
+
+  it("publishes neither when the support profile cannot be published, and a retry ends it", async () => {
+    await open(`${start}&part=bothCard`);
+    await type("Backend");
+    await press("onboardingContinue");
+    await press("onboardingContinue");
+    failNext = "/api/me/helper-profile";
+    await press("mentorConfirm");
+    expect(heading()).toBe("mentorReadyTitle");
+    expect(profile).toMatchObject({ directoryVisible: false, headline: "Backend" });
+    expect(decisions()).toEqual([]);
+    await press("mentorConfirm");
+    expect(profile.directoryVisible).toBe(true);
+    expect(decisions()).toEqual(["networking:complete", "mentor_profile:complete"]);
+  });
+
+  it("repeats only the answer that was not stored", async () => {
+    await open(start);
+    failNext = "/api/me/onboarding/mentor_profile";
+    await choose("shareNo");
+    expect(decisions()).toEqual(["networking:decline"]);
+    await press("onboardingContinue");
+    expect(decisions()).toEqual(["networking:decline", "mentor_profile:decline"]);
+  });
+
+  it("asks about each apart when teams already see the profile", async () => {
+    helper = { ...helper, published: true };
+    await open(start);
+    expect(heading()).toBe("shareAskTitle");
+    expect(container.textContent).toContain("shareNoEffectHelpDesk");
   });
 });

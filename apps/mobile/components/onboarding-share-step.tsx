@@ -1,9 +1,8 @@
 import {
+  CARD_FIELDS,
   isListed,
   previewWithDraft,
-  SHARE_FIELDS,
   SHARE_PARTS,
-  type SharePart,
   shareFacts,
 } from "@hackos/shared/guided-profile";
 import { invalidSocialIds, savedSocials } from "@hackos/shared/social-links";
@@ -57,8 +56,6 @@ import { useLinkedAccounts } from "@/lib/use-linked-accounts";
 import type { PublicProfilePhoto } from "@/lib/use-profile-photo";
 import { space } from "@/theme";
 
-const LAST = SHARE_PARTS.length - 1;
-
 const AVATAR_SIZE = 88;
 
 const FACT_ICON = {
@@ -106,15 +103,9 @@ const withoutLinkIds = (draft: NetworkingDraft) => ({
   socials: savedSocials(draft.socials),
 });
 
-/**
- * H55: one question per page. Consent is only the last page's button: until then nothing is shared,
- * and somebody who already shares keeps showing what they had.
- */
-export function NetworkingStep({ onDone }: { onDone: () => void }) {
-  const { t } = useLocale();
+/** H55: the public profile while the journey fills it in. */
+export function useShareProfile() {
   const { me } = useMeContext();
-  const decide = useDecide("networking", onDone);
-  const guide = useGuide("networking", SHARE_PARTS);
   const profile = useGuidedProfile<Stored, NetworkingDraft>({
     read: readStored,
     isPublic: isSeen,
@@ -123,27 +114,153 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
     save: saveAnswer,
     comparable: withoutLinkIds,
   });
-  const [choice, setChoice] = useState<"guide" | "leave" | null>(null);
   const [invalidLinks, setInvalidLinks] = useState<string[]>([]);
   const [photoBusy, setPhotoBusy] = useState(false);
   const { stored, draft } = profile;
+  return {
+    ...profile,
+    invalidLinks,
+    setInvalidLinks,
+    photoBusy,
+    setPhotoBusy,
+    entry: stored && draft && previewWithDraft(stored, draft, me),
+    keep: () => profile.keep(CARD_FIELDS),
+    /** Whether the page can go on, with its wrong links marked when it cannot. */
+    check: () => {
+      const invalid = invalidSocialIds(draft?.socials ?? []);
+      setInvalidLinks(invalid);
+      return invalid.length === 0;
+    },
+    /** Saves the card as this edition's answer, over what the server holds `now`. */
+    answer: (now: Stored, directoryVisible: boolean) =>
+      saveNetworkingProfile(
+        {
+          ...draftFromProfile(now),
+          ...Object.fromEntries(CARD_FIELDS.map((field) => [field, draft?.[field]])),
+          directoryVisible,
+        },
+        undefined,
+        true,
+      ),
+  };
+}
+
+type ShareProfile = ReturnType<typeof useShareProfile>;
+
+/** H55: why somebody would share, in both steps that ask it. */
+export const sharePoints = (participant: boolean, listed: boolean): Point[] => [
+  {
+    icon: "person.2",
+    title: "shareWhyScanTitle",
+    body: participant ? "shareWhyScanBody" : "shareWhyScanBodyGuest",
+  },
+  {
+    icon: "eye",
+    title: "shareWhySeenTitle",
+    body: listed ? "shareWhySeenBodyListed" : "shareWhySeenBody",
+  },
+];
+
+/** H55: everything about the public profile on one page, under the card it draws. */
+export function CardFields({ share }: { share: ShareProfile }) {
+  const { t } = useLocale();
+  const { stored, draft, entry, patch, isPublic } = share;
+  if (!stored || !draft || !entry) return null;
+  return (
+    <>
+      <SharedCard
+        entry={entry}
+        // The photo is saved apart, so it would show at once where the stored one does.
+        photo={
+          isPublic && stored.showPhoto
+            ? undefined
+            : {
+                savesSwitch: true,
+                onShown: () => patch({ showPhoto: true }),
+                onBusyChange: share.setPhotoBusy,
+              }
+        }
+        short
+      />
+      <NameSwitches entry={entry} draft={draft} onChange={patch} />
+      <Section>
+        <ProfileFieldRow
+          icon="briefcase"
+          name={t("publicProfileHeadlineWork")}
+          value={draft.headline}
+          maxLength={HEADLINE_MAX}
+          onChangeText={(headline) => patch({ headline })}
+        />
+        <Separator inset={PROFILE_ROW_INSET} />
+        <ProfileFieldRow
+          icon="text.alignleft"
+          name={t("networkingBio")}
+          prompt={t("networkingBioPrompt")}
+          value={draft.bio}
+          maxLength={BIO_MAX}
+          onChangeText={(bio) => patch({ bio })}
+          paragraphs
+        />
+      </Section>
+      <LinkFields
+        draft={draft}
+        invalid={share.invalidLinks}
+        // The account link is saved apart, so it would show at once on a profile others see.
+        withAccounts={!isPublic}
+        onChange={(change) => {
+          share.setInvalidLinks([]);
+          patch(change);
+        }}
+      />
+    </>
+  );
+}
+
+/** The card as others will see it, before the button that shares it. */
+export function CardPreview({ share }: { share: ShareProfile }) {
+  const { stored, draft, entry } = share;
+  if (!stored || !draft || !entry) return null;
+  return (
+    <>
+      <SharedCard entry={entry} />
+      <PreviewDetails
+        entry={entry}
+        // While it is hidden the server does not name it, so the card cannot either.
+        unnamedProject={draft.showProject && !stored.showProject}
+      />
+    </>
+  );
+}
+
+/**
+ * H55: consent is only the last page's button: until then nothing is shared, and somebody who
+ * already shares keeps showing what they had.
+ */
+export function NetworkingStep({ onDone }: { onDone: () => void }) {
+  const { t } = useLocale();
+  const { me } = useMeContext();
+  const decide = useDecide("networking", onDone);
+  const guide = useGuide("networking", SHARE_PARTS);
+  const share = useShareProfile();
+  const [choice, setChoice] = useState<"guide" | "leave" | null>(null);
+  const { stored } = share;
   const { part } = guide;
-  if (!stored || !draft || !part) {
+  if (!stored || !part) {
     return (
       <StepLoading
-        error={profile.error}
-        onRetry={() => void profile.retry()}
-        later={profile.error ? decide.exit : undefined}
+        error={share.error}
+        onRetry={() => void share.retry()}
+        later={share.error ? decide.exit : undefined}
       />
     );
   }
   const shared = stored.directoryVisible;
-  const seen = profile.isPublic;
-  const teamsOnly = seen && !shared;
-  const entry = previewWithDraft(stored, draft, me);
+  const teamsOnly = share.isPublic && !shared;
+  const participant = attendsAsParticipant(me);
+  const listed = isListed(stored.preview);
 
   async function leaveAsItIs() {
-    const now = await profile.recheck();
+    const now = await share.recheck();
     if (!now) {
       setChoice(null);
       return false;
@@ -154,18 +271,9 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
   }
 
   async function publish() {
-    const now = await profile.recheck();
-    if (!now || !draft) return false;
-    const answers = Object.fromEntries(
-      Object.values(SHARE_FIELDS)
-        .flat()
-        .map((field) => [field, draft[field]]),
-    );
-    await saveNetworkingProfile(
-      { ...draftFromProfile(now), ...answers, directoryVisible: true },
-      undefined,
-      true,
-    );
+    const now = await share.recheck();
+    if (!now) return false;
+    await share.answer(now, true);
     await decide.record("complete");
     guide.forget();
   }
@@ -176,16 +284,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
         key={part}
         title={t(shared ? "shareAskTitleShared" : "shareAskTitle")}
         points={[
-          {
-            icon: "person.2",
-            title: "shareWhyScanTitle",
-            body: attendsAsParticipant(me) ? "shareWhyScanBody" : "shareWhyScanBodyGuest",
-          },
-          {
-            icon: "eye",
-            title: "shareWhySeenTitle",
-            body: isListed(stored.preview) ? "shareWhySeenBodyListed" : "shareWhySeenBody",
-          },
+          ...sharePoints(participant, listed),
           { icon: "sparkles", title: "shareWhyRememberTitle", body: "shareWhyRememberBody" },
         ]}
         choices={
@@ -230,13 +329,7 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
     );
   }
 
-  const page = {
-    guide,
-    last: LAST,
-    error: decide.error,
-    later: decide.exitAfter(() => profile.keep(SHARE_FIELDS[part])),
-  };
-
+  const page = { guide, error: decide.error, later: decide.exitAfter(share.keep) };
   if (part === "preview") {
     return (
       <GuidePage
@@ -250,121 +343,36 @@ export function NetworkingStep({ onDone }: { onDone: () => void }) {
         }}
       >
         {shared ? null : (
-          // Before the card, which every page has shown already: this is what the button accepts.
+          // Before the card, which the page before has shown already: this is what the button accepts.
           <>
-            <PointList
-              points={factPoints({
-                participant: attendsAsParticipant(me),
-                listed: isListed(stored.preview),
-              })}
-            />
+            <PointList points={factPoints({ participant, listed })} />
             <SectionTitle>{t("sharePreviewTitle")}</SectionTitle>
           </>
         )}
-        <SharedCard entry={entry} />
-        <PreviewDetails
-          entry={entry}
-          // While it is hidden the server does not name it, so the card cannot either.
-          unnamedProject={draft.showProject && !stored.showProject}
-        />
+        <CardPreview share={share} />
       </GuidePage>
     );
   }
 
-  function goOn(current: SharePart) {
-    if (current === "link") {
-      const invalid = invalidSocialIds(draft?.socials ?? []);
-      setInvalidLinks(invalid);
-      if (invalid.length > 0) return;
-    }
-    void decide.run(() => profile.keep(SHARE_FIELDS[current]), guide.next);
-  }
-  const empty =
-    (part === "headline" && !draft.headline.trim()) ||
-    (part === "bio" && !draft.bio.trim()) ||
-    (part === "link" && !entry.socials.length);
-  const question = {
-    ...page,
-    primary: {
-      label: t(empty && !SHARE_FIELDS[part].some(profile.changed) ? "skip" : "onboardingContinue"),
-      busy: decide.busy || photoBusy,
-      onPress: () => goOn(part),
-    },
-  };
-
-  switch (part) {
-    case "name":
-      return (
-        <GuidePage key={part} {...question} title="shareNameTitle">
-          <SharedCard
-            entry={entry}
-            // The photo is saved apart, so it would show at once where the stored one does.
-            photo={
-              seen && stored.showPhoto
-                ? undefined
-                : {
-                    savesSwitch: true,
-                    onShown: () => profile.patch({ showPhoto: true }),
-                    onBusyChange: setPhotoBusy,
-                  }
-            }
-            short
-          />
-          <NameSwitches entry={entry} draft={draft} onChange={profile.patch} />
-        </GuidePage>
-      );
-    case "headline":
-      return (
-        <GuidePage key={part} {...question} title="shareHeadlineTitle" lead="shareHeadlineLead">
-          <Section>
-            <ProfileFieldRow
-              icon="briefcase"
-              name={t("publicProfileHeadlineWork")}
-              value={draft.headline}
-              maxLength={HEADLINE_MAX}
-              onChangeText={(headline) => profile.patch({ headline })}
-            />
-          </Section>
-          <SharedCard entry={entry} short />
-        </GuidePage>
-      );
-    case "bio":
-      return (
-        <GuidePage key={part} {...question} title="shareBioTitle" lead="shareBioLead">
-          <Section>
-            <ProfileFieldRow
-              icon="text.alignleft"
-              name={t("networkingBio")}
-              prompt={t("networkingBioPrompt")}
-              value={draft.bio}
-              maxLength={BIO_MAX}
-              onChangeText={(bio) => profile.patch({ bio })}
-              paragraphs
-            />
-          </Section>
-          <SharedCard entry={entry} short />
-        </GuidePage>
-      );
-    case "link":
-      return (
-        <GuidePage key={part} {...question} title="shareLinkTitle">
-          <LinkQuestion
-            draft={draft}
-            invalid={invalidLinks}
-            // The account link is saved apart, so it would show at once on a profile others see.
-            withAccounts={!seen}
-            onChange={(change) => {
-              setInvalidLinks([]);
-              profile.patch(change);
-            }}
-          />
-          <SharedCard entry={entry} short />
-        </GuidePage>
-      );
-  }
+  return (
+    <GuidePage
+      key={part}
+      {...page}
+      title="shareNameTitle"
+      primary={{
+        label: t("onboardingContinue"),
+        busy: decide.busy || share.photoBusy,
+        onPress: () => {
+          if (share.check()) void decide.run(share.keep, guide.next);
+        },
+      }}
+    >
+      <CardFields share={share} />
+    </GuidePage>
+  );
 }
 
-/** The card others will open, filling up with each answer. `short` leaves out what no question asks. */
+/** The card others will open, filling up as it is written. `short` leaves out what is not asked. */
 function SharedCard({
   entry,
   photo,
@@ -474,7 +482,7 @@ function NameSwitches({
   );
 }
 
-function LinkQuestion({
+function LinkFields({
   draft,
   invalid,
   withAccounts,

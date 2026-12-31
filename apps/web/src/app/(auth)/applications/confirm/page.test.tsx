@@ -44,6 +44,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 vi.mock("@/lib/onboarding", () => ({
   ONBOARDING_PATH: "/onboarding",
   readOnboarding: async () => ({}),
+  offersShare: () => state.open.includes("share"),
   openSteps: () => state.open.map((step) => ({ step })),
   forPerson: (value: unknown) => value,
   hasPendingOnboarding: () => state.pending,

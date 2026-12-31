@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
-/** Where the person is in a step that asks one question per page. */
+/** Where the person is in a step of several pages. */
 export interface Guide {
   part: string;
   index: number;
@@ -38,7 +38,15 @@ export function useGuideAction() {
       setBusy(false);
     }
   }
-  return { busy, error, run };
+  /** For leaving the page: whether the work ended well. */
+  async function saved(work: () => Promise<unknown>) {
+    let done = false;
+    await run(work, () => {
+      done = true;
+    });
+    return done;
+  }
+  return { busy, error, run, saved };
 }
 
 function PageNotes({ error, moved }: { error: unknown; moved: boolean }) {
@@ -75,30 +83,31 @@ export function GuideLoading({
   );
 }
 
-/** Whether to do it at all. One of the answers may be the only one the person has. */
+export interface GuideAnswer {
+  id: string;
+  label: string;
+  effect: string;
+  onChoose: () => void;
+}
+
+/** Whether to do it at all. */
 export function GuideAsk({
   title,
   points,
-  yes,
-  no,
-  onYes,
-  onNo,
+  answers,
   later,
   state,
 }: {
   title: string;
   points: React.ReactNode;
-  yes: { label: string; effect: string };
-  no?: { label: string; effect: string };
-  onYes: () => void;
-  onNo: () => void;
+  answers: readonly GuideAnswer[];
   /** Undefined where "no" already is the way out. */
   later?: () => void;
   state: PageState;
 }) {
   const { t } = useLocale();
-  const [chosen, setChosen] = useState<"yes" | "no" | null>(null);
-  const answer = no ? chosen : "yes";
+  const [chosen, setChosen] = useState<string | null>(null);
+  const answer = answers.find(({ id }) => id === chosen);
   return (
     <JourneyPage title={title}>
       <div className="space-y-(--space-within-section)">
@@ -108,12 +117,13 @@ export function GuideAsk({
           required
           variant="card"
           size="lg"
-          value={answer}
+          value={chosen}
           onValueChange={setChosen}
           disabled={state.busy}
         >
-          <RadioOption value="yes" label={yes.label} description={yes.effect} />
-          {no && <RadioOption value="no" label={no.label} description={no.effect} />}
+          {answers.map(({ id, label, effect }) => (
+            <RadioOption key={id} value={id} label={label} description={effect} />
+          ))}
         </RadioGroup>
         <PageNotes {...state} />
       </div>
@@ -122,15 +132,15 @@ export function GuideAsk({
         exits={later ? [{ label: t("onboardingLater"), onClick: later }] : []}
         primary={{
           label: t("onboardingContinue"),
-          disabled: answer === null,
-          onClick: answer === "no" ? onNo : onYes,
+          disabled: !answer,
+          onClick: () => answer?.onChoose(),
         }}
       />
     </JourneyPage>
   );
 }
 
-/** One question, or the closing page, whose button is the only one that publishes. */
+/** One page of questions, or the closing page, whose button is the only one that publishes. */
 export function GuidePage({
   guide,
   title,
@@ -153,6 +163,7 @@ export function GuidePage({
   const { t } = useLocale();
   const formId = useId();
   const closing = guide.index === guide.last;
+  const questions = guide.last - 1;
   const body = (
     <>
       {children}
@@ -164,7 +175,9 @@ export function GuidePage({
       title={t(title)}
       lead={lead && t(lead)}
       question={
-        closing ? undefined : t("onboardingQuestionOf", { n: guide.index, total: guide.last - 1 })
+        closing || questions === 1
+          ? undefined
+          : t("onboardingQuestionOf", { n: guide.index, total: questions })
       }
     >
       {closing ? (
