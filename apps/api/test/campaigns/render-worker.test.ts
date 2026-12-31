@@ -18,7 +18,7 @@ import {
   renewLease,
 } from "../../src/modules/campaigns/render-state.js";
 import { asUser, useTestApp } from "../helpers.js";
-import { brandOf, emptySlot } from "./brand-fixtures.js";
+import { brandOf, chooseColors, emptySlot } from "./brand-fixtures.js";
 import { campaignFiles, png, storedKeys } from "./files.js";
 import { auditRows } from "./fixtures.js";
 import {
@@ -62,7 +62,7 @@ async function expectNoFiles(campaignId: number) {
 describe("rendering in the background (H53, #1420)", () => {
   it("stores the file as a generated one, with what it was made from", async () => {
     const { producer, headers, id, renderId, path } = await producerWithRender({ name: "Aviso/1" });
-    await pool.query("INSERT INTO edition_brand_colors (color, value) VALUES ('sky', '#bfe3d0')");
+    await chooseColors({ sky: "#bfe3d0" });
     await work();
     const render = await read(headers, path);
     expect(render).toMatchObject({
@@ -87,7 +87,7 @@ describe("rendering in the background (H53, #1420)", () => {
         },
         images: {},
         colors: { sky: "#bfe3d0" },
-        brand: brandOf("notice", { format: "square", fields: { level: "info" }, images: [] }),
+        brand: await brandOf("notice", { format: "square", fields: { level: "info" }, images: [] }),
       },
     ]);
     const { rows } = await pool.query("SELECT made_with, created_by FROM campaign_renders");
@@ -113,22 +113,11 @@ describe("rendering in the background (H53, #1420)", () => {
 
   it("gives up when the brand lost a file while the piece waited (#2138)", async () => {
     const { headers, path } = await producerWithRender();
-    await emptySlot("logos.horizontal-navy");
+    await emptySlot("logos/hackudc-2027-horizontal-navy.svg");
     await work();
     expect(await read(headers, path)).toMatchObject({
       ...{ status: "failed", error: "campaign_brand_missing" },
     });
-    expect(server().jobs).toEqual([]);
-  });
-
-  it("waits for a file of the brand that storage does not give (#2138)", async () => {
-    const { renderId } = await producerWithRender();
-    await pool.query(
-      "UPDATE edition_brand_files SET storage_key = 'brand-stand-in/none' WHERE slot = $1",
-      ["logos.horizontal-navy"],
-    );
-    await work();
-    expect(await renderState(renderId)).toMatchObject({ status: "queued", attempts: 0 });
     expect(server().jobs).toEqual([]);
   });
 

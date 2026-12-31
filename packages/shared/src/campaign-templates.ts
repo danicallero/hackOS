@@ -60,7 +60,7 @@ const numbered = (name: string, count: number) =>
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 6,
+    version: 7,
     companies: {
       kinds: ["collaborator"],
       images: numbered("collaborator", 12),
@@ -82,6 +82,7 @@ export const CAMPAIGN_TEMPLATES = {
       "organizer",
       "partners",
     ],
+    optionalImages: ["badge"],
     fieldMaxLength: {
       headline: 40,
       edition: 20,

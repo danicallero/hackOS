@@ -39,7 +39,7 @@ describe("previewing a piece (H53, #1420)", () => {
         },
         images: {},
         colors: {},
-        brand: brandOf("notice", { format: "story", fields: { level: "info" }, images: [] }),
+        brand: await brandOf("notice", { format: "story", fields: { level: "info" }, images: [] }),
       },
     ]);
     expect((await call(headers, "GET", piece)).json().latestVersion).toBe(1);
@@ -71,9 +71,9 @@ describe("previewing a piece (H53, #1420)", () => {
     expect(server().jobs).toHaveLength(1);
   });
 
-  it("names the files the edition's brand lacks, and nothing takes their place (#2138)", async () => {
+  it("names the files the brand lacks, and nothing takes their place (#2138)", async () => {
     const { headers, piece } = await producerWithPiece();
-    await emptySlot("logos.horizontal-navy");
+    await emptySlot("logos/hackudc-2027-horizontal-navy.svg");
     const refused = await preview(headers, piece);
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.details).toEqual({

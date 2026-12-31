@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 /**
- * #2138: the colors an edition can change in its campaign pieces, named for what they do in the
- * layouts. The value is the one of HackUDC 2027, which an edition keeps until it chooses another.
+ * #2138: the colors a brand can change in the campaign pieces, named for what they do in the
+ * layouts. The value is the one of HackUDC 2027, which a brand keeps until it chooses another.
  */
 export const BRAND_COLOR_DEFAULTS = {
   dark: "#141244",
@@ -15,15 +15,14 @@ export const BRAND_COLOR_DEFAULTS = {
 export type BrandColor = keyof typeof BRAND_COLOR_DEFAULTS;
 export const BRAND_COLORS = Object.keys(BRAND_COLOR_DEFAULTS) as BrandColor[];
 
-/** The ones an edition has chosen. */
+/** The ones a brand has chosen. */
 export type BrandColors = Partial<Record<BrandColor, string>>;
 
 const hexColor = z.string().regex(/^#[0-9a-f]{6}$/);
 export const brandColorsSchema = z.partialRecord(z.enum(BRAND_COLORS), hexColor);
 
-/** `null` goes back to the value hackOS has. */
-export const brandColorChangesSchema = z.partialRecord(z.enum(BRAND_COLORS), hexColor.nullable());
-export type BrandColorChanges = z.infer<typeof brandColorChangesSchema>;
+/** `brand.json`, in the folder of the brand. */
+export const brandSettingsSchema = z.strictObject({ colors: brandColorsSchema.default({}) });
 
 type Shade = readonly [color: BrandColor, value: string, derive?: (color: string) => string];
 

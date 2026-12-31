@@ -1,4 +1,5 @@
 import "./env.js";
+import { readFile } from "node:fs/promises";
 import { CAMPAIGN_FORMAT_IDS } from "@hackos/shared/campaign-render";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { CAMPAIGN_RENDER_MAX_PENDING, type CampaignRender } from "@hackos/shared/campaigns";
@@ -7,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { emptySlot, fillBrand, fillFont, standInDrawing } from "./brand-fixtures.js";
-import { campaignFiles, mp4 } from "./files.js";
+import { chooseColors, drawingOf, emptySlot, writeInBrand } from "./brand-fixtures.js";
+import { campaignFiles, mp4, png } from "./files.js";
 import { auditRows, reason, whileCampaignIsLocked } from "./fixtures.js";
 import {
   createProducer,
@@ -135,7 +136,7 @@ describe("asking for renders (H53, #1420)", () => {
 
   it("makes a file again once the brand it was drawn with changes (#2138)", async () => {
     const { headers, piece, renderId } = await producerWithRender();
-    const drawing = standInDrawing("characters.emilia");
+    const drawing = await drawingOf("characters.emilia");
     server().next((res, job) => {
       const assets = [{ source: "brand:characters.emilia", sha256: sha256(drawing) }];
       res.write(line({ type: "rendered", result: resultOf(job, { assets }) }));
@@ -144,17 +145,15 @@ describe("asking for renders (H53, #1420)", () => {
     await work();
     const [same] = await asked(headers, piece);
     expect(same?.id).toBe(renderId);
-    await pool.query("UPDATE edition_brand_files SET sha256 = $1 WHERE slot = $2", [
-      ...["0".repeat(64), "characters.emilia"],
-    ]);
+    await writeInBrand("characters/emilia.png", await png(559, 1331));
     const [again] = await asked(headers, piece);
     expect(again?.id).not.toBe(renderId);
   });
 
-  it("makes a file again once the edition changes its colors (#2138)", async () => {
+  it("makes a file again once the brand changes its colors (#2138)", async () => {
     const { headers, piece, renderId } = await producerWithRender();
     await work();
-    await pool.query("INSERT INTO edition_brand_colors (color, value) VALUES ('sky', '#bfe3d0')");
+    await chooseColors({ sky: "#bfe3d0" });
     server().next((res, job) => {
       res.write(line({ type: "rendered", result: resultOf(job, { colors: job.colors }) }));
       res.end(FILE);
@@ -166,10 +165,10 @@ describe("asking for renders (H53, #1420)", () => {
     expect(same?.id).toBe(again?.id);
   });
 
-  it("makes a file again once the edition changes its typefaces, and sends them (#2138)", async () => {
+  it("makes a file again once the brand changes its typefaces, and sends them (#2138)", async () => {
     const { headers, piece, renderId } = await producerWithRender();
     await work();
-    await fillFont("fonts.title");
+    await writeInBrand("title-font.ttf", await readFile("assets/fonts/Arimo_700Bold.ttf"));
     server().next((res, job) => {
       const fonts = {
         "fonts.title": sha256(Buffer.from(job.brand["fonts.title"] ?? "", "base64")),
@@ -182,7 +181,7 @@ describe("asking for renders (H53, #1420)", () => {
     await work();
     const [same] = await asked(headers, piece);
     expect(same?.id).toBe(again?.id);
-    await emptySlot("fonts.title");
+    await emptySlot("title-font.ttf");
     const [last] = await asked(headers, piece);
     expect(last?.id).not.toBe(again?.id);
   });
@@ -192,8 +191,8 @@ describe("asking for renders (H53, #1420)", () => {
       template: "places-left",
       content: { es: { fields: { count: "80" }, images: {} } },
     });
-    await emptySlot("characters.emilia");
-    await emptySlot("logos.horizontal-navy");
+    await emptySlot("characters/emilia.png");
+    await emptySlot("logos/hackudc-2027-horizontal-navy.svg");
     const res = await ask(headers, piece, ONE_PNG);
     expect(res.statusCode).toBe(409);
     expect(res.json().error.details).toEqual({
@@ -442,7 +441,6 @@ describe("renders out of reach (H53, H54, #1420)", () => {
   it("cancels what a closed edition had pending and takes nothing else there", async () => {
     const { admin } = await setup();
     const old = scoped(admin, "old");
-    await fillBrand("old");
     const { id } = await createCampaign(old);
     const piece = await createPiece(old, id);
     const [render] = await asked(old, piece);

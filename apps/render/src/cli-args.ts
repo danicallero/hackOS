@@ -5,7 +5,7 @@ const DEFAULT_TIMEOUT_SECONDS = 300;
 export const USAGE = `Usage: pnpm --filter @hackos/render render \\
   --template sample --format story --locale es --output mp4 \\
   --field title="HackUDC 2027" [--field subtitle="..."] [--image name=photo.jpg] \\
-  [--confirm-public winners] [--brand ~/hackos-brand/hackudc-2027] \\
+  [--confirm-public winners] [--brand folder] \\
   --out renders/story.mp4 [--timeout 300]`;
 
 export interface CliCommand {
@@ -19,7 +19,7 @@ export interface CliCommand {
   };
   /** Paths as typed, by image name. */
   images: Record<string, string>;
-  /** The folder with the brand's files, as typed; the template may use none. */
+  /** The folder with the brand's files, as typed. */
   brandFolder: string | undefined;
   outPath: string;
   timeoutMs: number;

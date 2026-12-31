@@ -19,6 +19,7 @@
       "!apps/mobile/expo-env.d.ts",
       "!apps/web/public/wallet-badges",
       "!apps/web/public/icons",
+      "!apps/api/assets/brand",
       "!e2e/browser/screens.json",
       "!artifacts",
       "!plan"

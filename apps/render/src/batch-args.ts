@@ -2,12 +2,12 @@ import { parseArgs } from "node:util";
 
 export const BATCH_USAGE = `Usage: pnpm --filter @hackos/render batch \\
   --request pieces.json --out renders/launch \\
-  [--brand ~/hackos-brand/hackudc-2027] [--concurrency 1] [--timeout 300]`;
+  [--brand folder] [--concurrency 1] [--timeout 300]`;
 
 export interface BatchCommand {
   requestPath: string;
   outDir: string;
-  /** The folder with the brand's files, as typed; the templates may use none. */
+  /** The folder with the brand's files, as typed. */
   brandFolder: string | undefined;
   concurrency: number;
   timeoutMs: number;

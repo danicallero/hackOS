@@ -14,7 +14,7 @@ import {
   expectIdempotentReplay,
   useTestApp,
 } from "../helpers.js";
-import { emptySlot, standInDrawing } from "./brand-fixtures.js";
+import { drawingOf, emptySlot } from "./brand-fixtures.js";
 import { campaignFiles } from "./files.js";
 import { reason } from "./fixtures.js";
 import { createProducer, type Headers, renderWorld, work } from "./render-fixtures.js";
@@ -141,7 +141,7 @@ describe("a piece laid out by hand (H53, H55, #1420)", () => {
     expect(job?.request).toMatchObject({ template: "design", design, fields: { text1: "Ola" } });
     expect(Object.keys(job?.images ?? {})).toEqual(["image1"]);
     expect(Object.keys(job?.brand ?? {})).toEqual(["logos.horizontal-cream"]);
-    await emptySlot("logos.horizontal-cream");
+    await emptySlot("logos/hackudc-2027-horizontal-cream.svg");
     const story = { languages: ["es"], formats: ["story"], outputs: ["png"] };
     expect(reason(await ask(headers, path, story))).toBe("campaign_brand_missing");
   });
@@ -207,14 +207,19 @@ describe("starting a piece from another one (#1420)", () => {
 describe("the drawings to lay out a piece with (#2138)", () => {
   it("are read by whoever reads campaigns, and nobody else", async () => {
     const { headers } = await designer();
-    await emptySlot("characters.crab");
+    await emptySlot("characters/crab.png");
     const { files, colors } = (await call(headers, "GET", "/brand")).json();
     const slots = files.map(({ slot }: { slot: string }) => slot);
     expect(slots).toContain("characters.shrimp");
     expect(slots).not.toContain("characters.crab");
     expect(colors).toEqual({});
     const drawing = await call(headers, "GET", "/brand/characters.shrimp");
-    expect(drawing.rawPayload).toEqual(standInDrawing("characters.shrimp"));
+    expect(drawing.rawPayload.equals(await drawingOf("characters.shrimp"))).toBe(true);
+    expect(drawing.headers).toMatchObject({
+      "content-type": "image/png",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": expect.stringMatching(/default-src 'none'.*sandbox/),
+    });
     expect((await call(headers, "GET", "/brand/characters.crab")).statusCode).toBe(404);
     const nobody = asUser(await createUserWithCapabilities([]));
     expect((await call(nobody, "GET", "/brand")).statusCode).toBe(403);

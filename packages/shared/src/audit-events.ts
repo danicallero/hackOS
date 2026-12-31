@@ -377,8 +377,6 @@ export const AUDIT_EVENTS = {
     actions: ["activated", "adopted", "closed", "created", "deleted", "reopened", "updated"],
   },
   discord_settings: { area: "event", actions: ["updated"] },
-  brand_colors: { area: "event", actions: ["updated"] },
-  brand_file: { area: "event", actions: ["uploaded", "replaced", "deleted"] },
   event_config: {
     area: "event",
     actions: ["onboarding.config_updated", "updated"],
@@ -425,6 +423,8 @@ export const AUDIT_EVENTS = {
 
 /** Written by earlier releases only. "any" stands for whatever action an entry of that type has. */
 export const RETIRED_AUDIT_EVENTS = {
+  brand_colors: { area: "event", actions: ["updated"] },
+  brand_file: { area: "event", actions: ["uploaded", "replaced", "deleted"] },
   user: {
     area: "people",
     actions: [

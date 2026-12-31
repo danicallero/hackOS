@@ -13,12 +13,12 @@ import { ownFontSlot } from "./own-fonts.js";
 
 /**
  * Where a brand file comes from. HackUDC/GPUL art is not AGPL (BRANDING.md), so only what
- * the repo already ships is referenced from it; the rest is what each edition uploads (#2138).
+ * the repo already ships is referenced from it; the rest is the brand of the deployment (#2138).
  */
 export type AssetSource =
   /** A file already in the repo, from the workspace root. */
   | { from: "repo"; path: string }
-  /** The edition's own file for a slot (`@hackos/shared/brand`). */
+  /** The brand's file for a slot (`@hackos/shared/brand`). */
   | { from: "brand"; slot: string }
   /** A file published in an npm package (open fonts). */
   | { from: "package"; specifier: string }
@@ -52,12 +52,10 @@ export interface BrandLibrary {
   mark: BrandAsset;
   characters: Readonly<Record<string, BrandAsset>>;
   illustrations: Readonly<Record<string, BrandAsset>>;
-  /** Drawings of one size that play in order and start over. */
-  sequences: Readonly<Record<string, readonly BrandAsset[]>>;
   /** Emilia in flat lines, as SVG markup that a piece colors (`blocks/flat-emilia.ts`). */
   flat: Readonly<Record<string, string>>;
-  /** Organizer, partner and league logos, used as published. */
-  partners: Readonly<Record<string, BrandAsset>>;
+  /** The logo of whoever organizes, used as published. */
+  organizer: Readonly<Record<string, BrandAsset>>;
 }
 
 export interface BrandRoots {

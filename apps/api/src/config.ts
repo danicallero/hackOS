@@ -458,6 +458,11 @@ const envSchema = z.object({
    */
   RENDER_WORKER_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
   RENDER_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
+  /** The logos, drawings, typefaces and colors of the pieces (#2138, docs/features/brand.md). */
+  BRAND_DIR: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().default("assets/brand/hackudc-2027"),
+  ),
 
   /**
    * Optional automatic translation for announcement content (H50). Entirely

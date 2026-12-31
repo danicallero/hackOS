@@ -51,8 +51,7 @@ const brand = {
   logos: {},
   characters: {},
   illustrations: {},
-  sequences: {},
-  partners: {},
+  organizer: {},
   mark: { source: { from: "repo", path: "mark.png" }, width: 1, height: 1 },
   fonts: {
     display: { family: "Arvo", files: [] },

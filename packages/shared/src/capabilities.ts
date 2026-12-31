@@ -75,7 +75,6 @@ export const CAPABILITIES = {
   EVENT_MANAGE: "event:manage",
   VENUE_MANAGE: "venue:manage",
   WALLET_MANAGE: "wallet:manage",
-  BRAND_MANAGE: "brand:manage",
   PRESENCE_MANAGE: "presence:manage",
 
   // H61-H67
@@ -145,7 +144,6 @@ export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   "event:manage": "Edit event identity and timing windows",
   "venue:manage": "Edit venue location and Wi-Fi credentials",
   "wallet:manage": "Edit Apple Wallet pass fields and labels",
-  "brand:manage": "Change the logos and drawings that campaign pieces use",
   "presence:manage": "Configure automatic-presence policy",
   "helpdesk:offer": "Publish a helper profile and claim help requests",
   "helpdesk:request": "Browse helpers and request help",
@@ -207,7 +205,6 @@ export const CAPABILITY_ACCESS: Record<Capability, "read" | "write"> = {
   "event:manage": "read",
   "venue:manage": "read",
   "wallet:manage": "read",
-  "brand:manage": "read",
   "presence:manage": "read",
   "helpdesk:offer": "read",
   "helpdesk:request": "read",

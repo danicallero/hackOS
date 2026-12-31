@@ -43,6 +43,7 @@ x-database-env: &database-env
 # Where the render worker is (#1420). The API only needs to know that there is one.
 x-render-caller-env: &render-caller-env
   RENDER_WORKER_URL: "${RENDER_WORKER_URL:-}"
+  BRAND_DIR: "${BRAND_DIR:-}"
   RENDER_SECRET: "${RENDER_SECRET:-}"
 
 x-valkey-env: &valkey-env
@@ -452,6 +453,13 @@ services:
         read_only: true
         bind:
           create_host_path: true
+      - &brand-folder
+        type: bind
+        source: "${HACKOS_DATA_DIR:-/mnt/data}/brand"
+        target: /run/hackos/brand
+        read_only: true
+        bind:
+          create_host_path: true
       - postgres-memory:/run/hackos-memory/postgres:ro
       - valkey-memory:/run/hackos-memory/valkey:ro
       - minio-memory:/run/hackos-memory/minio:ro
@@ -494,6 +502,8 @@ services:
     pull_policy: always
     command: ["node", "dist/worker.js"]
     environment: *worker-env
+    volumes:
+      - *brand-folder
     # The proxy publishes WORKER_METRICS_PUBLISH_PORT. BullMQ finishes active
     # jobs before the worker exits; the grace period bounds that wait (#1327).
     stop_grace_period: 60s
