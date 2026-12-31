@@ -158,9 +158,14 @@ export async function authorizationContextFor(userId: number) {
   return createAuthorizationContext(userId);
 }
 
-/** Role positions must be unique; ALLOW-only roles are otherwise order-independent. */
-function randomRolePosition(): number {
-  return 1_000_000 + Math.floor(Math.random() * 1_000_000_000);
+const ACTOR_POSITIONS_FROM = 500_000_000;
+
+/**
+ * Role positions must be unique. H8: nobody hands out a role above their own, so the role of
+ * createUserWithCapabilities always sits above those of createRole.
+ */
+function randomRolePosition(from = 1_000_000): number {
+  return from + Math.floor(Math.random() * 499_000_000);
 }
 
 type SeedKey = "mentor" | "participant" | "sponsor" | "volunteer";
@@ -175,6 +180,7 @@ export async function createRole(
     isProtected: boolean;
     isSeeded: boolean;
     seedKey: SeedKey;
+    position: number;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `test-role-${crypto.randomUUID()}`;
@@ -183,7 +189,7 @@ export async function createRole(
      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
     [
       name,
-      randomRolePosition(),
+      overrides.position ?? randomRolePosition(),
       overrides.isVisible ?? true,
       overrides.eventAccess ?? true,
       overrides.isProtected ?? false,
@@ -257,7 +263,9 @@ export async function grantAttendeeRole(
 
 export async function createUserWithCapabilities(capabilities: string[]): Promise<number> {
   const userId = await createUser();
-  const roleId = await createRole(capabilities);
+  const roleId = await createRole(capabilities, {
+    position: randomRolePosition(ACTOR_POSITIONS_FROM),
+  });
   await assignRole(userId, roleId);
   return userId;
 }
