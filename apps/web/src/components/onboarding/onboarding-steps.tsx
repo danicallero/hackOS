@@ -1,10 +1,6 @@
 "use client";
 
-import type {
-  OnboardingAction,
-  OnboardingStep,
-  ResolvedOnboardingStep,
-} from "@hackos/shared/onboarding";
+import type { OnboardingAction, ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import Link from "next/link";
 import {
@@ -43,6 +39,7 @@ import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
 import {
   companyHome,
+  type JourneyStepId,
   joinsAsSponsor,
   type OnboardingState,
   readOnboarding,
@@ -56,7 +53,8 @@ export interface StepProps {
   /** The stored answer: a finished step reopens as an edit, not as the first-time question. */
   status: ResolvedOnboardingStep["status"];
   pending: boolean;
-  decide: (action: OnboardingAction, leaveFor?: string) => void;
+  /** `mentoring` answers the support profile apart, where both are asked together. */
+  decide: (action: OnboardingAction, leaveFor?: string, mentoring?: OnboardingAction) => void;
 }
 
 /**
@@ -82,10 +80,11 @@ export function useLeaveHandle(handle: LeaveHandle) {
   }, [ref, dirty, submit, draft]);
 }
 
-export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
+export const STEP_TITLES: Record<JourneyStepId, MessageKey> = {
   welcome: "onboardingStepWelcome",
   profile: "onboardingStepProfile",
   dietary: "onboardingStepDietary",
+  both: "onboardingStepBoth",
   networking: "onboardingStepNetworking",
   mentor_profile: "onboardingStepMentor",
   rsvp: "onboardingStepRsvp",
@@ -94,13 +93,13 @@ export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
   completion: "onboardingStepCompletion",
 };
 
-export const STEP_DESCRIPTIONS: Partial<Record<OnboardingStep, MessageKey>> = {
+export const STEP_DESCRIPTIONS: Partial<Record<JourneyStepId, MessageKey>> = {
   profile: "onboardingDescProfile",
   share: "onboardingDescShare",
 };
 
 /** Why the event asks, at the top of the step; the guided ones say it on each page. */
-export const STEP_LEADS: Partial<Record<OnboardingStep, MessageKey>> = {
+export const STEP_LEADS: Partial<Record<JourneyStepId, MessageKey>> = {
   dietary: "onboardingLeadDietary",
   rsvp: "onboardingLeadRsvp",
 };
@@ -323,7 +322,7 @@ export function CompletionStep({
   onOpenStep,
   decide,
   pending,
-}: StepProps & { state: OnboardingState; onOpenStep: (step: OnboardingStep) => void }) {
+}: StepProps & { state: OnboardingState; onOpenStep: (step: JourneyStepId) => void }) {
   const { t } = useLocale();
   const { me, isPureApplicant } = useSessionContext();
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
@@ -331,6 +330,7 @@ export function CompletionStep({
   // A representative's own work (challenge, talk, merch) is on their company's page (H73).
   const company = companyHome(me, state.companies);
   const open = stillOpen(state);
+  const share = state.steps.some((step) => step.step === "share");
   return (
     <div className="space-y-(--space-within-section)">
       {open.length === 0 && <Confetti />}
@@ -357,6 +357,17 @@ export function CompletionStep({
         )}
         <GetTheApp />
       </div>
+      {share && (
+        <JourneyCard className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <h2 className="type-section-title">{t("onboardingStepShare")}</h2>
+            <p className="text-muted-foreground text-sm text-pretty">{t("onboardingDescShare")}</p>
+          </div>
+          <Button type="button" variant="outline" onClick={() => onOpenStep("share")}>
+            {t("onboardingShareCreate")}
+          </Button>
+        </JourneyCard>
+      )}
       {open.length > 0 && (
         <section aria-labelledby="onboarding-open" className="space-y-2">
           <h2 id="onboarding-open" className="type-label text-muted-foreground">

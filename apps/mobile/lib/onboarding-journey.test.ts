@@ -18,6 +18,8 @@ import {
 import { notifySignOut } from "./sign-out-events";
 import type { Me } from "./types";
 
+type Profile = NonNullable<NonNullable<Parameters<typeof journeySteps>[2]>["profile"]>;
+
 const me = { id: 1, hasEventAccess: true, accountState: "active", dietaryLocked: false } as Me;
 const step = (
   name: ResolvedOnboardingStep["step"],
@@ -58,6 +60,20 @@ describe("journeySteps", () => {
         { answered: [], profile: null },
       ),
     ).toEqual(["rsvp", "notifications"]);
+  });
+
+  it("asks about both profiles in one step until either is answered (H55, H61)", () => {
+    const both = journey(step("networking", "pending"), step("mentor_profile", "deferred"));
+    expect(journeySteps(both, me, local)).toEqual(["both"]);
+    const shared = { ...local, profile: { directoryVisible: true } as Profile };
+    expect(journeySteps(both, me, shared)).toEqual(["mentor_profile"]);
+    expect(
+      journeySteps(
+        journey(step("networking", "pending"), step("mentor_profile", "declined")),
+        me,
+        local,
+      ),
+    ).toEqual(["networking"]);
   });
 
   it("asks each phone about notifications only where the server has that step (#1965)", () => {

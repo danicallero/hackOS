@@ -1,8 +1,8 @@
 import en from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import { expect, shellUser, test } from "./fixtures";
 
-// H55, H61: one question per page, and only the last button shares the profile.
-test("fills in the profile one page at a time and shares it only at the end", async ({ page }) => {
+// H55: the whole card on one page, and only the last button shares the profile.
+test("fills in the profile on one page and shares it only at the end", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
@@ -86,37 +86,29 @@ test("fills in the profile one page at a time and shares it only at the end", as
   await page.keyboard.press("Space");
   await page.getByRole("button", { name: en.onboardingContinue, exact: true }).press("Enter");
   await expect(title(en.shareNameTitle)).toBeFocused();
-  await expect(title(en.shareNameTitle)).toHaveAccessibleDescription(/1 of 4/);
   await page.getByRole("checkbox", { name: en.networkingShowSurname }).press("Space");
   await expect(card).toContainText("Shell Operator");
-  await page.getByRole("button", { name: en.onboardingContinue, exact: true }).press("Enter");
-
-  await expect(title(en.shareHeadlineTitle)).toBeFocused();
-  await page.locator("form input").fill("Backend");
+  const headline = page.getByRole("textbox", { name: en.publicProfileHeadline, exact: true });
+  await headline.fill("Backend");
   await expect(card).toContainText("Backend");
   // The browser's own Back turns the page and keeps what was typed.
   await page.goBack();
-  await expect(title(en.shareNameTitle)).toBeVisible();
+  await expect(title(en.shareAskTitle)).toBeVisible();
   await page.goForward();
-  await expect(page.locator("form input")).toHaveValue("Backend");
-  await page.locator("form input").press("Enter");
-
-  await expect(title(en.shareBioTitle)).toBeFocused();
+  await expect(headline).toHaveValue("Backend");
   await page.locator("textarea").fill("I draw maps");
   await page.reload();
-  await expect(title(en.shareBioTitle)).toBeVisible();
+  await expect(title(en.shareNameTitle)).toBeVisible();
   await expect(page.locator("textarea")).toHaveValue("I draw maps");
-  await page.getByRole("button", { name: en.onboardingContinue, exact: true }).click();
-  await expect(title(en.shareLinkTitle)).toBeFocused();
-  await page.getByRole("button", { name: en.skip, exact: true }).click();
+  await headline.press("Enter");
 
   await expect(title(en.shareReadyTitle)).toBeFocused();
   await expect(page.getByText(en.shareFactContactsTitle)).toBeVisible();
-  expect(saves.map((body) => body.directoryVisible)).toEqual([false, false, false]);
+  expect(saves.map((body) => body.directoryVisible)).toEqual([false]);
   await page.getByRole("button", { name: en.shareConfirm, exact: true }).click();
   await expect(title(en.shareReadyTitle)).toBeHidden();
-  expect(saves).toHaveLength(4);
-  expect(saves[3]).toMatchObject({
+  expect(saves).toHaveLength(2);
+  expect(saves[1]).toMatchObject({
     directoryVisible: true,
     showSurname: true,
     headline: "Backend",

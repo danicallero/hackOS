@@ -127,6 +127,9 @@ vi.mock("@/components/onboarding/networking-step", () => ({
   ),
 }));
 vi.mock("@/components/onboarding/mentor-step", () => ({ MentorStep: () => <p>mentor-body</p> }));
+vi.mock("@/components/onboarding/both-profiles-step", () => ({
+  BothProfilesStep: () => <p>both-body</p>,
+}));
 vi.mock("@/components/onboarding/rsvp-step", () => ({ RsvpStep: () => <p>rsvp-body</p> }));
 
 vi.mock("@/components/onboarding/dietary-step", () => ({
@@ -168,7 +171,7 @@ const journey = (
       step("welcome", "completed"),
       step("profile", "completed"),
       step("networking", "pending"),
-      step("mentor_profile", "pending"),
+      step("rsvp", "pending"),
       step("completion", "pending"),
     ] as ResolvedOnboardingStep[]
   ).flatMap((s) => (s.step in overrides ? (overrides[s.step] ?? []) : s)),
@@ -249,8 +252,8 @@ describe("OnboardingFlow", () => {
     await mount();
     await click("decline");
     expect(mocks.decide).toHaveBeenCalledTimes(1);
-    expect(address()).toBe("/onboarding?step=mentor_profile&part=ask");
-    expect(container.textContent).toContain("mentor-body");
+    expect(address()).toBe("/onboarding?step=rsvp");
+    expect(container.textContent).toContain("rsvp-body");
   });
 
   it("offers Skip only when the server allows it; a required step can only be put off", async () => {
@@ -270,7 +273,7 @@ describe("OnboardingFlow", () => {
     const seen: string[] = [];
     for (const role of ["Participant", "Sponsor", null]) {
       mocks.role = role;
-      mocks.read.mockResolvedValue(journey({ mentor_profile: undefined }));
+      mocks.read.mockResolvedValue(journey({ rsvp: undefined }));
       act(() => root.unmount());
       root = createRoot(container);
       await mount();
@@ -316,7 +319,7 @@ describe("OnboardingFlow", () => {
     expect(labels).toEqual([
       "title:profile, onboardingStatusDone",
       "title:networking, onboardingStatusDone",
-      "title:mentor_profile",
+      "title:rsvp",
     ]);
   });
 
@@ -332,7 +335,7 @@ describe("OnboardingFlow", () => {
     expect(items).toEqual([
       "title:profiledesc:profile",
       "title:networkingdesc:networking",
-      "title:mentor_profiledesc:mentor_profile",
+      "title:rsvpdesc:rsvp",
     ]);
     // Data from the invite is read back first, and confirming it is recorded.
     await click("onboardingStart");
@@ -340,7 +343,7 @@ describe("OnboardingFlow", () => {
   });
 
   it("resumes with what is done, and opens a finished step to edit it without losing the way", async () => {
-    mocks.read.mockResolvedValue(journey({ mentor_profile: step("mentor_profile", "declined") }));
+    mocks.read.mockResolvedValue(journey({ rsvp: step("rsvp", "declined") }));
     await mountIntro();
     expect(container.querySelector("h1")?.textContent).toBe("onboardingResumeTitle");
     expect(container.textContent).toContain('onboardingResumeSub:{"done":2,"total":3}');
@@ -402,7 +405,7 @@ describe("OnboardingFlow", () => {
     mocks.read.mockResolvedValue(
       journey({
         networking: step("networking", "deferred"),
-        mentor_profile: step("mentor_profile", "completed"),
+        rsvp: step("rsvp", "completed"),
         completion: step("completion", "completed"),
       }),
     );
@@ -412,7 +415,55 @@ describe("OnboardingFlow", () => {
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
-  it("puts off a step the event needs, and only lets the share step be skipped", async () => {
+  it("shows the two profiles as one step while neither is answered (H55, H61)", async () => {
+    mocks.read.mockResolvedValue(journey({ rsvp: step("mentor_profile", "pending") }));
+    await mountIntro();
+    expect([...container.querySelectorAll("li")].map((li) => li.textContent)).toContain(
+      "title:bothdesc:both",
+    );
+    await click("onboardingStart");
+    expect(address()).toBe("/onboarding?step=both&part=ask");
+    expect(container.textContent).toContain("both-body");
+  });
+
+  it("leaves the image to post for the end, unless the event requires it (H59)", async () => {
+    const withShare = (required: boolean) => {
+      const base = journey({
+        networking: step("networking", "completed"),
+        rsvp: step("rsvp", "completed"),
+      });
+      return {
+        ...base,
+        steps: [
+          ...base.steps.filter((item) => item.step !== "completion"),
+          step("share", "pending", ["complete", "defer"], required),
+          step("completion", "pending"),
+        ],
+      };
+    };
+    mocks.read.mockResolvedValue(withShare(false));
+    await mountIntro();
+    expect(container.querySelector("h1")?.textContent).toBe("title:completion");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    window.history.replaceState(null, "", "/onboarding?step=share");
+    await mountIntro();
+    expect(container.textContent).toContain("share-body");
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("[aria-label=onboardingBack]")?.click(),
+    );
+    expect(address()).toBe("/onboarding?step=completion");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    window.history.replaceState(null, "", "/onboarding");
+    mocks.read.mockResolvedValue(withShare(true));
+    await mount();
+    expect(container.querySelector("h1")?.textContent).toBe("title:share");
+  });
+
+  it("puts off a step the event needs, but not the image opened from the last page", async () => {
     const base = journey();
     mocks.read.mockResolvedValue({
       ...base,
@@ -427,16 +478,17 @@ describe("OnboardingFlow", () => {
     const text = (label: string) =>
       [...container.querySelectorAll("button")].some((b) => b.textContent === label);
     expect(text("onboardingLater")).toBe(true);
-    expect(text("onboardingSkip")).toBe(false);
     await click("onboardingLater");
     expect(mocks.decide).toHaveBeenCalledWith("networking", "defer");
     expect(mocks.push).not.toHaveBeenCalledWith("/event");
 
-    expect(container.querySelector("h1")?.textContent).toBe("title:mentor_profile");
-    await click("onboardingLater");
-    expect(container.querySelector("h1")?.textContent).toBe("title:share");
-    await click("onboardingSkip");
-    expect(mocks.decide).toHaveBeenCalledWith("share", "skip");
+    expect(container.querySelector("h1")?.textContent).toBe("title:rsvp");
+    act(() => root.unmount());
+    root = createRoot(container);
+    window.history.replaceState(null, "", "/onboarding?step=share");
+    await mountIntro();
+    expect(container.textContent).toContain("share-body");
+    expect(text("onboardingLater")).toBe(false);
   });
 
   it("offers the way out only on the overview, returning where the person came from", async () => {
@@ -471,7 +523,7 @@ describe("OnboardingFlow", () => {
     mocks.read.mockResolvedValue(
       journey({
         networking: step("networking", "completed"),
-        mentor_profile: step("mentor_profile", "completed"),
+        rsvp: step("rsvp", "completed"),
         completion: step("completion", "completed"),
       }),
     );
@@ -529,10 +581,10 @@ describe("OnboardingFlow", () => {
     mocks.dirty = true;
     await mount();
     const markers = [...container.querySelectorAll("nav button")];
-    // Markers: profile, networking, mentor_profile; head for the last one.
+    // Markers: profile, networking, rsvp; head for the last one.
     await act(async () => (markers[2] as HTMLButtonElement).click());
     expect(mocks.decide).toHaveBeenCalledWith("profile", "complete");
-    expect(address()).toBe("/onboarding?step=mentor_profile&part=ask");
+    expect(address()).toBe("/onboarding?step=rsvp");
   });
 
   it("moves straight to the marker when the step has no unsaved edits", async () => {
@@ -544,6 +596,6 @@ describe("OnboardingFlow", () => {
     const markers = [...container.querySelectorAll("nav button")];
     await act(async () => (markers[2] as HTMLButtonElement).click());
     expect(mocks.decide).not.toHaveBeenCalled();
-    expect(address()).toBe("/onboarding?step=mentor_profile&part=ask");
+    expect(address()).toBe("/onboarding?step=rsvp");
   });
 });

@@ -216,18 +216,15 @@ export function HeadlineField({
   value,
   onChange,
   participant,
-  labelHidden,
 }: {
   value: string;
   onChange: (value: string) => void;
   participant: boolean;
-  labelHidden?: boolean;
 }) {
   const { t } = useLocale();
   return (
     <TextField
       label={t(participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
-      labelHidden={labelHidden}
       placeholder={t(
         participant ? "publicProfileHeadlinePlaceholder" : "publicProfileHeadlineWorkPlaceholder",
       )}
@@ -240,15 +237,12 @@ export function HeadlineField({
 
 function TextField({
   label,
-  labelHidden = false,
   max,
   placeholder,
   value,
   onChange,
 }: {
   label: string;
-  /** The page's own title already asks for it. */
-  labelHidden?: boolean;
   max: number;
   placeholder?: string;
   value: string;
@@ -257,9 +251,7 @@ function TextField({
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
-        {label}
-      </Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         maxLength={max}
@@ -274,19 +266,15 @@ function TextField({
 export function BioField({
   value,
   onChange,
-  labelHidden = false,
 }: {
   value: string;
   onChange: (value: string) => void;
-  labelHidden?: boolean;
 }) {
   const { t } = useLocale();
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label htmlFor={id} className={cn(labelHidden && "sr-only")}>
-        {t("publicProfileBio")}
-      </Label>
+      <Label htmlFor={id}>{t("publicProfileBio")}</Label>
       <Textarea
         id={id}
         rows={4}
@@ -367,20 +355,15 @@ export function blankLink(): EditableLink {
 export function LinksEditor({
   links,
   onChange,
-  maximum = SOCIALS_MAX,
   invalid = [],
-  labelHidden = false,
   accounts = [],
   shown,
   onShownChange,
 }: {
   links: EditableLink[];
   onChange: (links: EditableLink[]) => void;
-  /** How many this place offers to add; the ones already there stay. */
-  maximum?: number;
   /** Rows the server would refuse. */
   invalid?: readonly string[];
-  labelHidden?: boolean;
   accounts?: readonly LinkedAccount[];
   shown: ShownAccounts;
   onShownChange: (patch: Partial<ShownAccounts>) => void;
@@ -391,7 +374,7 @@ export function LinksEditor({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)));
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
-      <span id={headingId} className={cn("block type-label", labelHidden && "sr-only")}>
+      <span id={headingId} className="block type-label">
         {t("publicProfileLinks")}
       </span>
       {accounts.length > 0 && (
@@ -471,7 +454,7 @@ export function LinksEditor({
           })}
         </ul>
       )}
-      {links.length < maximum && (
+      {links.length < SOCIALS_MAX && (
         <Button
           type="button"
           variant="outline"

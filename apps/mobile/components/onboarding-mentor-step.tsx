@@ -1,5 +1,5 @@
-import { MENTOR_PARTS } from "@hackos/shared/guided-profile";
-import { useCallback, useContext, useState } from "react";
+import { isListed, MENTOR_PARTS } from "@hackos/shared/guided-profile";
+import { useCallback, useState } from "react";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { TopicField } from "@/components/help-desk/primitives";
@@ -10,7 +10,7 @@ import {
   Failure,
   GuidePage,
   Lead,
-  PageContext,
+  type Point,
   PointList,
   StepLoading,
   useDecide,
@@ -31,11 +31,11 @@ import { fetchNetworkingProfile } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { useGuidedProfile } from "@/lib/use-guided-profile";
 
-const LAST = MENTOR_PARTS.length - 1;
-
 /** The help desk profile, and whether offering help would share the public one too. */
 interface Stored extends MyHelperProfile<DirectoryEntry> {
   alsoShares: boolean;
+  /** Whether that profile opens for anyone (H44, H48). */
+  listed: boolean;
 }
 interface Draft {
   topics: HelpTopic[];
@@ -48,7 +48,11 @@ async function readStored(): Promise<Stored> {
     apiFetch<MyHelperProfile<DirectoryEntry>>("/api/me/helper-profile"),
     fetchNetworkingProfile(),
   ]);
-  return { ...helper, alsoShares: !helper.published && !networking.directoryVisible };
+  return {
+    ...helper,
+    alsoShares: !helper.published && !networking.directoryVisible,
+    listed: isListed(networking.preview),
+  };
 }
 
 const isOffering = (stored: Stored) => stored.published;
@@ -74,16 +78,8 @@ async function saveAnswers(
   return readStored();
 }
 
-/**
- * H61: only what a mentor is asked. Nobody is offered as one before the last page, and somebody who
- * already is keeps showing what they had until then.
- */
-export function MentorStep({ onDone }: { onDone: () => void }) {
-  const { t } = useLocale();
-  const { me } = useMeContext();
-  const decide = useDecide("mentor_profile", onDone);
-  const optOut = useContext(PageContext)?.mentorOptOut;
-  const guide = useGuide("mentor_profile", MENTOR_PARTS);
+/** H61: what a mentor is asked, while the journey fills it in. */
+export function useMentorProfile() {
   const profile = useGuidedProfile<Stored, Draft>({
     read: readStored,
     isPublic: isOffering,
@@ -91,27 +87,95 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
     draftOf,
     save: saveAnswers,
   });
-  // H61: an accepted mentor has only the one answer, already chosen.
-  const [choice, setChoice] = useState<"guide" | "leave" | null>(optOut ? null : "guide");
-  const { patch } = profile;
+  return {
+    ...profile,
+    keep: () => profile.keep(["topics", "availability"]),
+    /** The server shares the public profile with it (H61). */
+    publish: async (now: Stored) => {
+      await saveAnswers(now, profile.draft ?? {}, true);
+      await publishMentorProfile(true);
+    },
+  };
+}
+
+type MentorProfile = ReturnType<typeof useMentorProfile>;
+
+/** Someone who is not competing hears that helping is not judging. */
+export const helpPoints = (participant: boolean): Point[] => [
+  { icon: "hand.raised", title: "mentorWhy1Title", body: "mentorWhy1Body" },
+  { icon: "person.2", title: participant ? "mentorWhy2Title" : "mentorWhyNotJudgingTitle" },
+];
+
+export function OfferFields({ mentor }: { mentor: MentorProfile }) {
+  const { t } = useLocale();
+  const { stored, draft, patch } = mentor;
   // The picker reports from an effect, so this stays the same function.
   // biome-ignore lint/correctness/useExhaustiveDependencies: patch only sets state.
   const changeTopics = useCallback((topics: HelpTopic[]) => patch({ topics }), []);
-  const { stored, draft } = profile;
+  if (!stored || !draft) return null;
+  return (
+    <>
+      <Section title={t("helpCategories")} footer={t("mentorTopicsLead")}>
+        <TopicField selected={draft.topics} onChange={changeTopics} maximum={20} allowAdd />
+      </Section>
+      <Section title={t("helpSchedule")} footer={t("mentorHoursLead")}>
+        <AvailabilityEditor
+          intervals={draft.availability}
+          window={stored.suggestedInterval}
+          onChange={(availability) => patch({ availability })}
+        />
+      </Section>
+    </>
+  );
+}
+
+export function OfferPreview({ mentor }: { mentor: MentorProfile }) {
+  const { t } = useLocale();
+  const { draft } = mentor;
+  if (!draft) return null;
+  return (
+    <Section>
+      <DetailRow
+        icon="wrench.and.screwdriver"
+        label={t("helpCategories")}
+        value={draft.topics.map((topic) => topic.name).join(", ") || t("mentorAnyQuestion")}
+      />
+      <Separator inset={PROFILE_ROW_INSET} />
+      {draft.availability.length > 0 ? (
+        <AvailabilityOverview intervals={draft.availability} />
+      ) : (
+        <DetailRow icon="calendar" label={t("helpSchedule")} value={t("mentorNoHours")} />
+      )}
+    </Section>
+  );
+}
+
+/**
+ * H61: nobody is offered as a mentor before the last page, and somebody who already is keeps
+ * showing what they had until then.
+ */
+export function MentorStep({ onDone }: { onDone: () => void }) {
+  const { t } = useLocale();
+  const { me } = useMeContext();
+  const decide = useDecide("mentor_profile", onDone);
+  const guide = useGuide("mentor_profile", MENTOR_PARTS);
+  const mentor = useMentorProfile();
+  const [choice, setChoice] = useState<"guide" | "leave" | null>(null);
+  const { stored } = mentor;
   const { part } = guide;
-  if (!stored || !draft || !part) {
+  if (!stored || !part) {
     return (
       <StepLoading
-        error={profile.error}
-        onRetry={() => void profile.retry()}
-        later={profile.error ? decide.exit : undefined}
+        error={mentor.error}
+        onRetry={() => void mentor.retry()}
+        later={mentor.error ? decide.exit : undefined}
       />
     );
   }
-  const offering = profile.isPublic;
+  const offering = mentor.isPublic;
 
   async function leaveAsItIs() {
-    if (!(await profile.recheck())) {
+    if (!(await mentor.recheck())) {
       setChoice(null);
       return false;
     }
@@ -121,29 +185,19 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
   }
 
   async function publish() {
-    const now = await profile.recheck();
-    if (!now || !draft) return false;
-    await saveAnswers(now, draft, true);
-    await publishMentorProfile(true);
+    const now = await mentor.recheck();
+    if (!now) return false;
+    await mentor.publish(now);
     await decide.record("complete");
     guide.forget();
   }
 
   if (part === "ask") {
-    // Someone who is not competing hears that helping is not judging.
-    const second = attendsAsParticipant(me) ? "mentorWhy2Title" : "mentorWhyNotJudgingTitle";
     return (
       <Why
         key={part}
         title={t(offering ? "mentorAskTitleOffering" : "mentorAskTitle")}
-        points={[
-          {
-            icon: "hand.raised",
-            title: "mentorWhy1Title",
-            body: "mentorWhy1Body",
-          },
-          { icon: "person.2", title: second },
-        ]}
+        points={helpPoints(attendsAsParticipant(me))}
         choices={
           <>
             <ChoiceCard
@@ -153,15 +207,13 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
               disabled={decide.busy}
               onPress={() => setChoice("guide")}
             />
-            {offering || optOut ? (
-              <ChoiceCard
-                label={t(offering ? "guideKeep" : "onboardingNotTechnical")}
-                consequence={t(offering ? "mentorKeepEffect" : "mentorDeclineEffect")}
-                selected={choice === "leave"}
-                disabled={decide.busy}
-                onPress={() => setChoice("leave")}
-              />
-            ) : null}
+            <ChoiceCard
+              label={t(offering ? "guideKeep" : "onboardingNotTechnical")}
+              consequence={t(offering ? "mentorKeepEffect" : "mentorDeclineEffect")}
+              selected={choice === "leave"}
+              disabled={decide.busy}
+              onPress={() => setChoice("leave")}
+            />
           </>
         }
         actions={
@@ -181,11 +233,8 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
     );
   }
 
-  const field = part === "topics" ? "topics" : part === "hours" ? "availability" : null;
-  const keep = () => profile.keep(field ? [field] : []);
-  const page = { guide, last: LAST, error: decide.error, later: decide.exitAfter(keep) };
-
-  if (!field) {
+  const page = { guide, error: decide.error, later: decide.exitAfter(mentor.keep) };
+  if (part === "preview") {
     return (
       <GuidePage
         key={part}
@@ -203,49 +252,24 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
           onPress: () => void decide.run(publish),
         }}
       >
-        {stored.alsoShares ? <AlsoShares /> : null}
-        <Section>
-          <DetailRow
-            icon="wrench.and.screwdriver"
-            label={t("helpCategories")}
-            value={draft.topics.map((topic) => topic.name).join(", ") || t("mentorAnyQuestion")}
-          />
-          <Separator inset={PROFILE_ROW_INSET} />
-          {draft.availability.length > 0 ? (
-            <AvailabilityOverview intervals={draft.availability} />
-          ) : (
-            <DetailRow icon="calendar" label={t("helpSchedule")} value={t("mentorNoHours")} />
-          )}
-        </Section>
+        {stored.alsoShares ? <AlsoShares listed={stored.listed} /> : null}
+        <OfferPreview mentor={mentor} />
       </GuidePage>
     );
   }
 
-  const question = {
-    ...page,
-    primary: {
-      label: t(
-        draft[field].length === 0 && !profile.changed(field) ? "skip" : "onboardingContinue",
-      ),
-      busy: decide.busy,
-      onPress: () => void decide.run(keep, guide.next),
-    },
-  };
-  return field === "topics" ? (
-    <GuidePage key={part} {...question} title="mentorTopicsTitle" lead="mentorTopicsLead">
-      <Section>
-        <TopicField selected={draft.topics} onChange={changeTopics} maximum={20} allowAdd />
-      </Section>
-    </GuidePage>
-  ) : (
-    <GuidePage key={part} {...question} title="mentorHoursTitle" lead="mentorHoursLead">
-      <Section>
-        <AvailabilityEditor
-          intervals={draft.availability}
-          window={stored.suggestedInterval}
-          onChange={(availability) => patch({ availability })}
-        />
-      </Section>
+  return (
+    <GuidePage
+      key={part}
+      {...page}
+      title="mentorOfferTitle"
+      primary={{
+        label: t("onboardingContinue"),
+        busy: decide.busy,
+        onPress: () => void decide.run(mentor.keep, guide.next),
+      }}
+    >
+      <OfferFields mentor={mentor} />
     </GuidePage>
   );
 }
@@ -254,13 +278,13 @@ export function MentorStep({ onDone }: { onDone: () => void }) {
  * H61: said only because the server shares both together. First on the page, so that all of it is
  * read before the button however many hours there are.
  */
-function AlsoShares() {
+export function AlsoShares({ listed }: { listed: boolean }) {
   const { t } = useLocale();
   const { me } = useMeContext();
   return (
     <>
       <Lead text="mentorAlsoShares" />
-      <PointList points={factPoints({ participant: attendsAsParticipant(me) })} />
+      <PointList points={factPoints({ participant: attendsAsParticipant(me), listed })} />
       <SectionTitle>{t("mentorPreviewTitle")}</SectionTitle>
     </>
   );

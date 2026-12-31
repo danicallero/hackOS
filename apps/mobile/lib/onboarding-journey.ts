@@ -33,16 +33,18 @@ export const ONBOARDING_PATH = "/onboarding";
 /**
  * The steps the app walks, in order. Identity and the share card are finished on the web
  * (they need the full form and the image renderer); they stay open there. The dietary review
- * exists only here.
+ * exists only here. "both" asks about the public and the support profile together while neither
+ * is answered (H55, H61).
  */
 export const JOURNEY_STEPS = [
   "dietary",
   "dietary_review",
+  "both",
   "networking",
   "mentor_profile",
   "rsvp",
   "notifications",
-] as const satisfies readonly (OnboardingStep | DeviceStep)[];
+] as const satisfies readonly (OnboardingStep | DeviceStep | "both")[];
 export type JourneyStep = (typeof JOURNEY_STEPS)[number];
 
 export const readOnboarding = (signal?: AbortSignal) =>
@@ -97,6 +99,11 @@ export function journeySteps(
     return status === "pending" || status === "deferred";
   };
   const { profile } = local;
+  const networking =
+    open("networking") &&
+    !(profile?.directoryVisible || profile?.consentedAt || profile?.onboardingCompletedAt);
+  const mentoring = open("mentor_profile");
+  const both = networking && mentoring;
   const owed: Record<JourneyStep, boolean> = {
     dietary: open("dietary") && !me.dietaryLocked,
     dietary_review:
@@ -105,10 +112,9 @@ export function journeySteps(
       !journey.steps.some((item) => item.step === "dietary" && item.decided) &&
       !local.answered.includes("dietary_review") &&
       isDietaryAnswered(dietaryDraftFromMe(me as Me)),
-    networking:
-      open("networking") &&
-      !(profile?.directoryVisible || profile?.consentedAt || profile?.onboardingCompletedAt),
-    mentor_profile: open("mentor_profile"),
+    both,
+    networking: networking && !both,
+    mentor_profile: mentoring && !both,
     rsvp: open("rsvp"),
     // Asked on each phone, also when answered elsewhere, but only where the edition has the step.
     notifications:
