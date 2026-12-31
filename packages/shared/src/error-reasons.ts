@@ -283,6 +283,12 @@ export const ERROR_REASONS = {
   CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
   /** 404: this delivery was never sent (#1420). */
   CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
+  /** 409: nobody of that company could answer, so its approval would never come (#2207). */
+  CAMPAIGN_REVIEW_NO_REPRESENTATIVES: "campaign_review_no_representatives",
+  /** 409: somebody of the company answered before (#2207). */
+  CAMPAIGN_REVIEW_DECIDED: "campaign_review_decided",
+  /** 404: nobody asks this company about that post any more (#2207). */
+  CAMPAIGN_REVIEW_NOT_FOUND: "campaign_review_not_found",
   /** 400: an email delivery has neither a post nor alternative texts (#1420). */
   CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
   /** 400: the provider has no such channel, or the caller cannot see it (#1420). */

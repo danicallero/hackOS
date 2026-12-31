@@ -160,7 +160,7 @@ export function NotificationSettingsScreen() {
     {
       title: t("alertsSectionEvent"),
       categories: optionalCategories({
-        sendsCampaigns: has(capabilities, CAPABILITIES.CAMPAIGNS_SEND),
+        getsCampaigns: me?.isSponsorRep === true || has(capabilities, CAPABILITIES.CAMPAIGNS_SEND),
       }),
     },
     {

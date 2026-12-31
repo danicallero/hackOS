@@ -489,6 +489,8 @@ export interface CampaignDeliveryProblem {
     | "channel_disconnected"
     | "placement_not_supported"
     | "text_too_long"
+    /** A company it needs has not approved it (#2207). */
+    | "company_review_pending"
     /** The placement would drop the text without a word. */
     | "text_not_shown"
     | "file_missing"
@@ -639,6 +641,44 @@ export interface CampaignRecipientPage {
   editions: CampaignAudienceEdition[];
 }
 
+export const CAMPAIGN_COMPANY_REVIEW_STATUSES = [
+  "pending",
+  "approved",
+  "changes_requested",
+] as const;
+export type CampaignCompanyReviewStatus = (typeof CAMPAIGN_COMPANY_REVIEW_STATUSES)[number];
+export const CAMPAIGN_COMPANY_REVIEW_COMMENT_MAX_LENGTH = 1000;
+
+/** #2207: what a company says about a post before it goes out. */
+export interface CampaignCompanyReview {
+  enterpriseId: number;
+  name: string;
+  status: CampaignCompanyReviewStatus;
+  /** What to change. Only when it asked for changes. */
+  comment: string | null;
+  requestedAt: string;
+  decidedAt: string | null;
+  /** Null until somebody answers, and once their account is removed (H54). */
+  decidedBy: CampaignAuthor | null;
+}
+
+/** #2207: the same post as its company sees it, without anything of the campaign it is in. */
+export interface CompanyPostReview
+  extends Omit<CampaignCompanyReview, "enterpriseId" | "name">,
+    Pick<CampaignDelivery, "revision" | "plannedOn"> {
+  deliveryId: number;
+  post: CampaignPost;
+  files: (Pick<CampaignAsset, "id" | "kind" | "width" | "height" | "fileName"> & {
+    altText: string | null;
+  })[];
+}
+
+export interface CompanyPostReviewList {
+  items: CompanyPostReview[];
+  /** Only its representatives answer; whoever manages the companies reads. */
+  canDecide: boolean;
+}
+
 export interface CampaignDeliveryDetail extends CampaignDelivery {
   /** In the order they go out. */
   items: CampaignDeliveryItem[];
@@ -650,6 +690,8 @@ export interface CampaignDeliveryDetail extends CampaignDelivery {
   post?: CampaignPost;
   /** Only in a social delivery: the last attempt, whole. */
   publication?: CampaignPublication | null;
+  /** Only in a social delivery: the companies whose approval it needs. */
+  companyReviews?: CampaignCompanyReview[];
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
 }

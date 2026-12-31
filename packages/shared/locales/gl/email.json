@@ -150,6 +150,18 @@
       }
     },
     "campaign": {
+      "reviewRequested": {
+        "subject": "Revisa unha publicación sobre {{companyName}}",
+        "body": "Queremos publicala en redes e precisamos que a aprobes antes.\n\nEntra en hackOS para vela e aprobala ou pedir cambios."
+      },
+      "reviewApproved": {
+        "subject": "{{companyName}} aprobou «{{deliveryName}}»",
+        "body": "Xa podes seguir coa publicación en hackOS."
+      },
+      "reviewChanges": {
+        "subject": "{{companyName}} pide cambios en «{{deliveryName}}»",
+        "body": "{{comment}}\n\nAbre a publicación en hackOS para cambiala. Ao gardar, volverán vela."
+      },
       "postNotPublished": {
         "subject": "A publicación «{{deliveryName}}» non saíu",
         "body": "{{reason}}\n\nÁbrea en hackOS para publicala ou volver programala."
@@ -280,6 +292,18 @@
       }
     },
     "campaign": {
+      "reviewRequested": {
+        "title": "Revisa unha publicación sobre {{companyName}}",
+        "body": "Mírala e apróbaa ou pide cambios."
+      },
+      "reviewApproved": {
+        "title": "{{companyName}} aprobou «{{deliveryName}}»",
+        "body": "Xa podes seguir coa publicación."
+      },
+      "reviewChanges": {
+        "title": "{{companyName}} pide cambios en «{{deliveryName}}»",
+        "body": "{{comment}}"
+      },
       "scheduleFailed": {
         "title": "Non se enviou o correo programado «{{deliveryName}}»",
         "body": "{{reason}}"

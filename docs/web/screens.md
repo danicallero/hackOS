@@ -94,6 +94,7 @@ attendance. `/enterprises/:id` sends them there.
 | --- | --- |
 | Header and details | Logo and description open a dialog; the other fields are edited in place. Only `sponsors:manage` changes the name, kind, priority, representative limit and publication |
 | Pending | What the company still has to prepare, nearest deadline first (`lib/company-pending.ts`) |
+| Posts | The posts that the company already answered. Staff also see the ones that wait ([approval](../features/campaigns/social-posts.md#approval-of-the-company-2207)) |
 | Talks, FAQ, suggestions | The company's talks, when it has any, and what the organization wrote for sponsors |
 | Members | The company's people, and anyone linked from outside it (H46). Staff add and remove members; representatives remove only outside people. The web cannot link somebody from outside |
 | Tags | Staff only |
@@ -101,6 +102,8 @@ attendance. `/enterprises/:id` sends them there.
 - **Pending** comes first, on a phone too. It holds the company's description, each challenge with its next step, the talk, the merchandising and, for representatives
   who may offer help (H61), their helper profile while their onboarding still asks for it. A company cannot publish, so its
   finished challenge reads as ready instead (H45). A talk asks for an hour only while there is one to give.
+- A post that waits for the approval of a representative is pending too, with the day it is planned for.
+  `?post=<id>` opens it, which is where its notice goes.
 - A deadline is a calendar day (`sponsor_page_instructions.due_on`, `dueDate` in `/api/sponsor-pages/:page`),
   set in the settings of each portal page (H71). Home shows a representative of one company the pending row
   with the nearest one.

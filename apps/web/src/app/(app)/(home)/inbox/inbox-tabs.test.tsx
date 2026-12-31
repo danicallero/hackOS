@@ -12,6 +12,7 @@ const inbox = vi.hoisted(() => ({
   markRead: vi.fn(),
   markUnread: vi.fn(),
   remove: vi.fn(),
+  isSponsorRep: false,
   capabilities: [] as string[],
 }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
@@ -46,6 +47,7 @@ vi.mock("@/lib/logistics", () => ({
 }));
 vi.mock("@/lib/session", () => ({
   useCan: (capability: string) => inbox.capabilities.includes(capability),
+  useMe: () => ({ isSponsorRep: inbox.isSponsorRep }),
 }));
 
 import { MessagesTab, PreferencesTab } from "./inbox-tabs";
@@ -155,7 +157,7 @@ describe("Unread inbox (H50)", () => {
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/campaigns/3/deliveries/8");
   });
 
-  it("offers the notices of campaigns only to whoever sends them (H51, #1420)", async () => {
+  it("offers the notices of campaigns only to whoever sends them or approves a post (H51, #2207)", async () => {
     await act(async () => root.render(<PreferencesTab />));
     expect(container.textContent).toContain("helpDeskTitle");
     expect(container.textContent).not.toContain("campaigns");
@@ -163,6 +165,10 @@ describe("Unread inbox (H50)", () => {
     await act(async () => root.render(<PreferencesTab key="sender" />));
     expect(container.textContent).toContain("campaigns");
     inbox.capabilities = [];
+    inbox.isSponsorRep = true;
+    await act(async () => root.render(<PreferencesTab key="representative" />));
+    expect(container.textContent).toContain("campaigns");
+    inbox.isSponsorRep = false;
   });
 
   it("removes a deleted message at once", async () => {

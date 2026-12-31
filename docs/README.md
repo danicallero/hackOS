@@ -58,6 +58,7 @@ How each part of the product works, whatever the surface.
 | [Planning emails and posts](./features/campaigns/planning.md) | The planned day, creating one without its campaign and the list of everything |
 | [Scheduling an email](./features/campaigns/email-schedule.md) | How it goes out at a time, once, and who answers for it |
 | [Social posts](./features/campaigns/social-posts.md) | What is published, what each network refuses and how it goes out |
+| [Email audience](./features/campaigns/email-audience.md) | Who a campaign email is for, consent and what a count tells |
 | [Social provider](./features/campaigns/social-provider.md) | The service that publishes them and what our code needs from it |
 | [Discord](./features/campaigns/discord.md) | The bot of the event, where it publishes and the roles it gives |
 | [Brand of the campaign pieces](./features/brand.md) | The folder of logos, drawings, colors and typefaces of each deployment (#2138) |

@@ -88,7 +88,7 @@ add it to a wallet. It is scheduled as one more date (`eventReminderScheduledAt`
 - The QR is drawn locally and attached to the message, so no outside service receives the
   ticket.
 - To ask people to give their place back if they are not coming, use a
-  [place reminder](./campaigns.md#giving-a-place-back-h15) in a campaign.
+  [place reminder](./campaigns/email-audience.md#giving-a-place-back-h15) in a campaign.
 - The buttons open `/wallet?add=apple` or `?add=google`, which keep the action through
   sign-in and end in the Wallet section of My profile. The email carries no link that
   works without a session.

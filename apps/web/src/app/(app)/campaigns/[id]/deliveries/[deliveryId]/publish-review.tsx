@@ -3,6 +3,7 @@
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useId, useState } from "react";
+import { PostContent } from "@/components/campaigns/post-content";
 import { eventToday } from "@/components/common/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -17,7 +18,6 @@ import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { mentionOfAll, OnlyUrgent } from "./only-urgent";
-import { PostContent } from "./post-content";
 import { PostFiles } from "./post-files";
 import { ReviewModal } from "./review-modal";
 import { ScheduleField } from "./schedule-field";

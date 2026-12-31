@@ -6,12 +6,13 @@ import type { Enterprise } from "@/lib/enterprises";
 import { EnterpriseOverview } from "./enterprise-overview";
 
 const get = vi.fn();
+const post = vi.fn();
 const results = new Map<string, { data: unknown; error: unknown }>();
 let load: (() => Promise<unknown>)[] = [];
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  api: { get: (path: string) => get(path) },
+  api: { get: (path: string) => get(path), post: (...sent: unknown[]) => post(...sent) },
 }));
 vi.mock("@/hooks/use-live-query", () => ({
   useLiveQuery: (
@@ -23,7 +24,7 @@ vi.mock("@/hooks/use-live-query", () => ({
     const key = options.resourceKey;
     if (key.length === 2 && key[0] === "enterprise")
       return { data: company.data, error: null, refetch: vi.fn() };
-    const kind = ["merch", "talks", "deadlines", "members", "sponsor-faq"].find((k) =>
+    const kind = ["merch", "talks", "deadlines", "members", "sponsor-faq", "posts"].find((k) =>
       key.includes(k),
     );
     if (!kind) load.push(fetcher);
@@ -33,7 +34,10 @@ vi.mock("@/hooks/use-live-query", () => ({
     };
   },
 }));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({ t: (key: string) => key, language: "en" }),
+  languageName: (language: string) => language,
+}));
 
 const session = vi.hoisted(() => ({ canOffer: false }));
 vi.mock("@/lib/session", () => ({ useCan: () => session.canOffer }));
@@ -46,7 +50,12 @@ vi.mock("@/hooks/use-server-resource", () => ({
     data: { steps: [{ step: "mentor_profile", status: journey.status }] },
   }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const replace = vi.hoisted(() => vi.fn());
+const search = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace }),
+  useSearchParams: () => new URLSearchParams(search.value),
+}));
 
 const enterprise = {
   id: 7,
@@ -73,6 +82,8 @@ let node: HTMLDivElement;
 beforeEach(() => {
   results.clear();
   results.set("talks", { data: [], error: null });
+  results.set("posts", { data: { items: [], canDecide: true }, error: null });
+  search.value = "";
   session.canOffer = false;
   journey.status = "pending";
   helper.data = null;
@@ -144,6 +155,78 @@ describe("what the company prepares (H73)", () => {
     await render();
     expect(node.textContent).toContain("companyDescriptionStep");
     expect(links()).toContain("/sponsor-logistics?tab=company&company=7&edit=description");
+  });
+
+  describe("a post about the company (#2207)", () => {
+    const review = {
+      ...{ deliveryId: 5, revision: 3, plannedOn: null, status: "pending", comment: null },
+      ...{ requestedAt: "2027-01-01T10:00:00Z", decidedAt: null, decidedBy: null },
+      post: {
+        channel: { id: "li", network: "linkedin", name: "Example" },
+        ...{ placement: "feed", language: "en", text: "Acme joins us" },
+      },
+      files: [
+        { id: 8, kind: "image", width: 10, height: 10, fileName: "acme.png", altText: "Logo" },
+      ],
+    };
+    const open = async (changes: object = {}, canDecide = true) => {
+      results.set("challenges", { data: [], error: null });
+      results.set("merch", { data: [], error: null });
+      const items = [{ ...review, ...changes }];
+      results.set("posts", { data: { items, canDecide }, error: null });
+      search.value = "post=5";
+      await render();
+    };
+    const button = (name: string) =>
+      [...document.body.querySelectorAll("button")].find(({ textContent }) => textContent === name);
+    const press = (name: string) => act(async () => button(name)?.click());
+
+    beforeEach(() => post.mockReset().mockResolvedValue(review));
+
+    it("is pending until a representative approves what is on screen", async () => {
+      await open();
+      expect(rowTexts()[0]).toContain("companyPostWaiting");
+      expect(links()).toContain("/sponsor-logistics?tab=company&company=7&post=5");
+      expect(document.body.textContent).toContain("Acme joins us");
+      expect(document.body.querySelector("img")?.src).toContain(
+        "/api/enterprises/7/post-reviews/5/files/8",
+      );
+      await press("companyPostApprove");
+      expect(post).toHaveBeenCalledWith("/api/enterprises/7/post-reviews/5/decision", {
+        ...{ revision: 3, decision: "approved" },
+      });
+      expect(replace).toHaveBeenCalledWith("/sponsor-logistics?tab=company&company=7", {
+        scroll: false,
+      });
+    });
+
+    it("needs to hear what to change", async () => {
+      await open();
+      await press("companyPostAskChanges");
+      expect(button("send")?.disabled).toBe(true);
+      const field = document.body.querySelector("textarea") as HTMLTextAreaElement;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+          field,
+          " Use the new logo ",
+        );
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await press("send");
+      expect(post).toHaveBeenCalledWith("/api/enterprises/7/post-reviews/5/decision", {
+        ...{ revision: 3, decision: "changes_requested", comment: "Use the new logo" },
+      });
+    });
+
+    it("is only read once answered, or by whoever does not represent the company", async () => {
+      await open({ status: "approved" });
+      expect(node.textContent).toContain("companyReviewApproved");
+      expect(button("companyPostApprove")).toBeUndefined();
+      await open({}, false);
+      expect(node.textContent).toContain("companyReviewPending");
+      expect(node.textContent).not.toContain("companyPostWaiting");
+      expect(button("companyPostApprove")).toBeUndefined();
+    });
   });
 
   it("shows the talks once there is one", async () => {
