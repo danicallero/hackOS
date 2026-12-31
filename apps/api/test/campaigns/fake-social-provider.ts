@@ -67,6 +67,8 @@ async function bytesOf(req: IncomingMessage): Promise<Buffer> {
 
 export class FakeSocialProvider {
   readonly accounts: FakeAccount[] = [];
+  /** What LinkedIn knows, by the address asked for. */
+  readonly profiles = new Map<string, { urn: string; type: string; displayName: string }>();
   readonly posts: FakePost[] = [];
   readonly received: Received[] = [];
   readonly files = new Map<string, Buffer>();
@@ -93,6 +95,7 @@ export class FakeSocialProvider {
     for (const list of [this.accounts, this.posts, this.received, this.faults, this.hooks])
       list.length = 0;
     this.files.clear();
+    this.profiles.clear();
   }
 
   get origin(): string {
@@ -210,6 +213,12 @@ export class FakeSocialProvider {
         return page(this.accounts.map(presentAccount));
       case "GET /accounts/:id":
         return this.readAccount(lastPart(request.path));
+      case "GET /accounts/:id/profile-lookups": {
+        const found = this.profiles.get(request.query.get("url") ?? "");
+        return found
+          ? { status: 200, body: { platform: "linkedin", mentionFormat: "", ...found } }
+          : zernioError(404, "linkedin_organization_not_found");
+      }
       case "POST /posts":
         return this.createPost(request);
       case "GET /posts":
@@ -283,6 +292,7 @@ const lastPart = (path: string) => path.split("/").at(-1);
 
 function routeOf({ method, path }: Received): string {
   const pattern = path
+    .replace(/^\/accounts\/[^/]+\/profile-lookups$/, "/accounts/:id/profile-lookups")
     .replace(/^\/(accounts|posts)\/[^/]+$/, "/$1/:id")
     .replace(/^\/media\/uploads\/[^/]+\/complete$/, "/media/uploads/:id/complete")
     .replace(/^\/storage\/.+$/, "/storage/:id");

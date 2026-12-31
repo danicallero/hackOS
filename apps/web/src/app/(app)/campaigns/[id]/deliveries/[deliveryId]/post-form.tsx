@@ -1,6 +1,5 @@
 "use client";
 
-import { campaignSentText, campaignTextLength } from "@hackos/shared/campaign-networks";
 import type {
   CampaignChannel,
   CampaignDeliveryProblem,
@@ -20,15 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText, apiReasonText } from "@/lib/api-error-text";
 import { NETWORK, PLACEMENT, UNUSABLE_CHANNEL } from "@/lib/campaign-delivery-copy";
 import { channelsKey, placementRule, placementsOf, publicationsApi } from "@/lib/campaign-posts";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
-import { TextLength } from "../../text-length";
 import { FieldProblems } from "./field-problems";
 import { MentionField } from "./mention-field";
+import { PostText } from "./post-text";
 import { ThreadFields } from "./thread-fields";
 import type { PostDraft } from "./use-post-draft";
 
@@ -181,30 +179,7 @@ function PostFields({
         />
       )}
       {(max > 0 || post.text) && (
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-text`}>{t("campaignEmailBody")}</Label>
-          <Textarea
-            id={`${id}-text`}
-            lang={post.language}
-            className="min-h-40 max-h-[60vh]"
-            aria-invalid={wrongText.length > 0 || undefined}
-            aria-describedby={`${id}-text-note`}
-            value={post.text}
-            onChange={(event) => draft.write({ text: event.target.value })}
-          />
-          <div id={`${id}-text-note`} className="grid gap-1 type-meta">
-            <FieldProblems problems={wrongText} />
-            {max > 0 && (
-              <TextLength
-                length={campaignTextLength(
-                  network,
-                  campaignSentText({ ...post, text: post.text.trim() }),
-                )}
-                max={max}
-              />
-            )}
-          </div>
-        </div>
+        <PostText post={post} draft={draft} problems={wrongText} max={max} />
       )}
       {network === "discord" && <MentionField post={post} draft={draft} problems={problems} />}
     </>

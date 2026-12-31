@@ -188,7 +188,7 @@ async function call(
   const post = await provider.publish({
     ...{ key: claim.key, channelId: channel.id, placement },
     text: campaignSentText({ text, mentions }),
-    ...(mentions.length > 0 && { mentions: mentions.map(({ kind, id }) => ({ kind, id })) }),
+    ...(mentions.length > 0 && { mentions }),
     ...(thread && {
       thread: { title: thread.title, tagIds: thread.tags.map(({ id }) => id) },
     }),

@@ -242,6 +242,7 @@
   "apiError_campaign_channel_unknown": "This channel is no longer connected. Choose another one.",
   "apiError_campaign_forum_tag_unknown": "This channel does not have those tags. Choose them again.",
   "apiError_campaign_mention_unknown": "This channel can't notify one of those roles or people. Choose them again.",
+  "apiError_campaign_account_lookup_refused": "LinkedIn only lets you mention people if the connected account manages a page. Companies do work.",
   "apiError_campaign_delivery_not_email": "This isn't an email.",
   "apiError_campaign_email_test_recipient_refused": "You can only send tests to people with access to emails and social and a verified email.",
   "apiError_campaign_email_test_too_heavy": "The images in this email are too heavy for a test. The limit is {maxMb} MB per language.",

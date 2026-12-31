@@ -3,6 +3,7 @@ import {
   campaignAudienceSchema,
 } from "@hackos/shared/campaign-audience";
 import { CAMPAIGN_DESIGN_TEMPLATE, campaignDesignSchema } from "@hackos/shared/campaign-design";
+import { CAMPAIGN_ACCOUNT_KINDS } from "@hackos/shared/campaign-mentions";
 import {
   CAMPAIGN_ALT_TEXT_MAX_LENGTH,
   CAMPAIGN_POST_TEXT_MAX_LENGTH,
@@ -364,6 +365,16 @@ const discordId = z.string().regex(/^\d{1,20}$/);
 const mention = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("all"), id: z.enum(CAMPAIGN_MENTIONS_OF_ALL) }).strict(),
   z.object({ kind: z.enum(["role", "person"]), id: discordId }).strict(),
+  z
+    .object({
+      kind: z.enum(CAMPAIGN_ACCOUNT_KINDS),
+      id: z.string().regex(/^urn:li:(person|organization):[\w-]{1,100}$/),
+      name: z
+        .string()
+        .trim()
+        .regex(/^[^[\]\p{Cc}]{1,200}$/u),
+    })
+    .strict(),
 ]);
 
 const mentions = z
@@ -372,6 +383,13 @@ const mentions = z
   .refine((all) => new Set(all.map(({ kind, id }) => `${kind} ${id}`)).size === all.length, {
     message: "Each one goes once",
   });
+
+export const accountsQuery = z
+  .object({
+    channelId: z.string().min(1).max(200),
+    q: z.string().trim().min(1).max(500),
+  })
+  .strict();
 
 export const discordPeopleQuery = z.object({ q: z.string().trim().min(1).max(100) }).strict();
 

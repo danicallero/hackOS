@@ -47,7 +47,19 @@ const page = <T extends z.ZodType>(item: T) =>
     pagination: z.object({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
   });
 
+const linkedinProfile = z.object({
+  platform: z.literal("linkedin"),
+  urn: z.string().regex(/^urn:li:(person|organization):[\w-]+$/),
+  type: z.enum(["person", "organization"]),
+  // A bracket would end the name early in the text that names it.
+  displayName: z
+    .string()
+    .trim()
+    .regex(/^[^[\]\p{Cc}]{1,200}$/u),
+});
+
 export const zernioAnswers = {
+  linkedinProfile,
   account,
   accounts: page(account),
   post,
@@ -129,6 +141,17 @@ export function toSocialPost(found: ZernioPost): SocialPost {
 }
 
 const errorBody = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+
+/** The network has nobody there, or does not say who. */
+export const UNKNOWN_PROFILE = new Set([
+  "linkedin_organization_not_found",
+  "linkedin_person_not_resolvable",
+]);
+/** It asks for an account that administers a page. Companies need none. */
+export const LOOKUP_REFUSED = new Set([
+  "linkedin_mention_lookup_forbidden",
+  "linkedin_mention_no_organization",
+]);
 
 export function zernioErrorCode(answer: ProviderAnswer): string | undefined {
   return errorBody.safeParse(answer.body).data?.error.code;
