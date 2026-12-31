@@ -82,7 +82,7 @@ type JourneyMe = Pick<
  * included (they return on the next opening), except that:
  * - the public profile is asked about until they share it or turn it down (here or on the
  *   web: declined, hidden on purpose, or shared once and switched off), whatever else is done;
- * - dietary data answered elsewhere is shown back once on this phone;
+ * - dietary data from an earlier edition is shown back once on this phone, while it can change;
  * - notifications are decided once per phone.
  * Dietary data the person can no longer change is not asked for.
  */
@@ -101,6 +101,8 @@ export function journeySteps(
     dietary: open("dietary") && !me.dietaryLocked,
     dietary_review:
       !open("dietary") &&
+      !me.dietaryLocked &&
+      !journey.steps.some((item) => item.step === "dietary" && item.decided) &&
       !local.answered.includes("dietary_review") &&
       isDietaryAnswered(dietaryDraftFromMe(me as Me)),
     networking:

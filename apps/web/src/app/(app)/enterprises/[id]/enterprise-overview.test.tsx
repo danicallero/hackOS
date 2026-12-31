@@ -37,6 +37,12 @@ const session = vi.hoisted(() => ({ canOffer: false }));
 vi.mock("@/lib/session", () => ({ useCan: () => session.canOffer }));
 const helper = vi.hoisted(() => ({ data: null as unknown }));
 vi.mock("@/hooks/use-own-helper-profile", () => ({ useHelperProfileOf: () => helper }));
+const journey = vi.hoisted(() => ({ status: "pending" }));
+vi.mock("@/hooks/use-server-resource", () => ({
+  useServerResource: () => ({
+    data: { steps: [{ step: "mentor_profile", status: journey.status }] },
+  }),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const enterprise = {
@@ -65,6 +71,7 @@ beforeEach(() => {
   results.clear();
   results.set("talks", { data: [], error: null });
   session.canOffer = false;
+  journey.status = "pending";
   helper.data = null;
   results.set("deadlines", {
     data: { challenges: "2027-02-01", merch: null, schedule: null },
@@ -146,6 +153,17 @@ describe("what the company prepares (H73)", () => {
     await render();
     expect(links()).toContain("/settings/profile?tab=mentoring");
     expect(node.textContent).toContain("companyHelpOff");
+  });
+
+  it("stops asking a representative who said they cannot help (H61)", async () => {
+    results.set("challenges", { data: [], error: null });
+    results.set("merch", { data: [], error: null });
+    session.canOffer = true;
+    helper.data = { eligible: true, published: false };
+    journey.status = "declined";
+    await render();
+    expect(node.textContent).toContain("companyMerchAdd");
+    expect(node.textContent).not.toContain("companyHelpOff");
   });
 
   it("separates organisation advice from FAQ questions", async () => {

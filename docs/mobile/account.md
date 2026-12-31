@@ -99,7 +99,7 @@ when the server allows it. There is no Skip.
 
 | Step | Continue needs |
 | --- | --- |
-| Food | An answer. If it was given elsewhere, it is shown once per phone to review |
+| Food | An answer. One from an earlier edition that can still change is shown once per phone to review |
 | Public profile, support profile | One of the two answers on the first page. Then one question per page |
 | Meals and activities | An answer to every open activity; "Not sure" counts |
 | Notifications | Nothing |

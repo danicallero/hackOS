@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
-import { AuthCard } from "@/components/auth/auth-card";
+import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -77,13 +77,14 @@ function VerifyEmailInner() {
   );
 
   // autoSignInAfterVerification created a session that the app has not read yet.
+  const [sessionRead, setSessionRead] = useState(false);
   useEffect(() => {
-    if (verified) void refresh();
+    if (verified) void refresh().finally(() => setSessionRead(true));
   }, [verified, refresh]);
-  const alreadyVerified = pendingCard && me?.emailVerified;
+  const goesOn = Boolean((pendingCard || (verified && sessionRead)) && me?.emailVerified);
   useEffect(() => {
-    if (alreadyVerified) router.replace(next);
-  }, [alreadyVerified, router, next]);
+    if (goesOn) router.replace(next);
+  }, [goesOn, router, next]);
 
   if (pendingCard && me && !me.emailVerified) {
     return <PendingVerification email={me.email} next={next} />;
@@ -103,6 +104,8 @@ function VerifyEmailInner() {
       </AuthCard>
     );
   }
+
+  if (verified && (!sessionRead || goesOn)) return <AuthLoading />;
 
   if (verified) {
     return (

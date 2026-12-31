@@ -42,6 +42,7 @@ import {
   findUserInviteLink,
   registerUserInviteLinkRoutes,
 } from "../../identity/routes/user-invite-links.js";
+import { recordInviteAnswers } from "../../onboarding/service.js";
 import {
   assertRepresentativeSeat,
   atRepresentativeLimit,
@@ -502,6 +503,8 @@ async function applyInviteProfile(
   },
   emailBound: boolean,
 ): Promise<void> {
+  const answersDietary =
+    body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined;
   // A reusable link does not prove mailbox ownership; an email-bound one does.
   await client.query(
     `UPDATE users
@@ -525,9 +528,13 @@ async function applyInviteProfile(
       body.foodIntoleranceNotes ?? null,
       body.shirtSize ?? null,
       emailBound,
-      body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined,
+      answersDietary,
     ],
   );
+  await recordInviteAnswers(client, userId, [
+    ...(body.shirtSize ? (["profile"] as const) : []),
+    ...(answersDietary ? (["dietary"] as const) : []),
+  ]);
 }
 
 const inviteListItem = z.object({

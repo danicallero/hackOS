@@ -9,7 +9,7 @@ Code: `components/onboarding/` (`onboarding-flow.tsx`), `components/journey/`, `
 ## Entry
 
 - **New account from an invitation:** `/verify-email?pending=1&next=/onboarding`, with Resend and Do it later.
-  A verified address skips it.
+  A verified address skips it, and opening the link goes on by itself when it signs the person in.
 - **Confirmed place (H15):** the confirmation page from the email offers the journey
   before the ticket, with what the person gets from the steps they have left (nothing left, only the ticket); from My applications it
   opens at once when steps are left (`onboardingAfterConfirm`).
@@ -28,8 +28,10 @@ with its state. With nothing left it goes to the app's home.
 - **Resumable.** `?step=` selects the step, and `?part=` the page of a step with several, one history entry
   each. After each answer the state is read again. The page a step was left on stays in this browser until it
   is answered (`guidePlace`).
-- **Answered elsewhere.** A step with `decided: false` reads as completed because its data was given in
-  another place. It is offered once to review and never raises the banner.
+- **Answered elsewhere.** What the invitation form asked (shirt size, diet) is this edition's answer, and data
+  locked by acceptance (H7) cannot change: neither is walked through, and both can be opened from the overview.
+  Other details and diet with `decided: false`, such as those of an earlier edition, are offered once to review
+  and never raise the banner.
 - **Leaving with edits.** Going to another step validates and saves the form first; if it is not valid, the
   person stays with the errors.
 - **Diet** that is already recorded is read back with It's correct and Change. An untouched question never

@@ -6,9 +6,11 @@ import { useMemo } from "react";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import type { Challenge } from "@/lib/challenges";
 import { companyPending } from "@/lib/company-pending";
+import { openSteps, readOnboarding } from "@/lib/onboarding";
 import { useCan } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import type { SponsorPage } from "@/lib/sponsor-page";
@@ -98,7 +100,12 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
   const deadlines = useSponsorPageDeadlines();
   const offersHelp = useCan(CAPABILITIES.HELPDESK_OFFER) && !canManage;
   const helper = useHelperProfileOf(undefined, offersHelp);
-  const published = offersHelp && helper.data?.eligible ? helper.data.published : null;
+  const journey = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal), {
+    enabled: offersHelp,
+  });
+  // H61: whoever said no was told we would not ask again.
+  const asked = openSteps(journey.data).some((step) => step.step === "mentor_profile");
+  const published = asked && helper.data?.eligible ? helper.data.published : null;
   const items = useMemo(() => {
     if (!challenges.data || !merch.data || !talks.data || !deadlines.data) return null;
     const company = canManage ? enterpriseId : undefined;
