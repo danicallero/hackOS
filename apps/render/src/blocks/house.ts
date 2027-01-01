@@ -78,14 +78,22 @@ function cellsOf(box: Box, columns: number, count: number): Box[] {
   }));
 }
 
-/** An opening that several share, in as many columns as make them largest. */
-function shared(floor: Floor, opening: Box): Box[] {
-  const ways = Array.from({ length: floor.length || 1 }, (_, index) =>
-    cellsOf(opening, index + 1, floor.length),
+/** Of the ways to have from one column to `most`, the one with the largest logos. */
+function largest<T>(most: number, way: (columns: number) => T, surfaceOf: (way: T) => number): T {
+  const others = Array.from({ length: Math.max(0, most - 1) }, (_, index) => way(index + 2));
+  return others.reduce(
+    (best, other) => (surfaceOf(other) > surfaceOf(best) ? other : best),
+    way(1),
   );
-  const surfaceOf = ([cell = opening]: readonly Box[]) => surfaceIn(floor, cell);
-  return ways.reduce((best, way) => (surfaceOf(way) > surfaceOf(best) ? way : best));
 }
+
+/** An opening that several share. */
+const shared = (floor: Floor, opening: Box) =>
+  largest(
+    floor.length,
+    (columns) => cellsOf(opening, columns, floor.length),
+    ([cell = opening]) => surfaceIn(floor, cell),
+  );
 
 /** One row as on the site, and two even ones when they are more. */
 const inRows = (floor: Floor, opening: Box) =>
@@ -140,11 +148,13 @@ function bestPlan(floors: Floors, room: Box): Plan {
       height: width * WINDOW * OPENINGS.windowOpen.height,
     });
   };
-  const largest = (hasGallery: boolean) =>
-    Array.from({ length: Math.min(MOST.columns, windows.length) }, (_, index) =>
-      planOf(floors, { columns: index + 1, hasGallery }),
-    ).reduce((best, plan) => (surfaceOf(plan) > surfaceOf(best) ? plan : best));
-  const [plain, whole] = [largest(false), largest(true)];
+  const planWith = (hasGallery: boolean) =>
+    largest(
+      Math.min(MOST.columns, windows.length),
+      (columns) => planOf(floors, { columns, hasGallery }),
+      surfaceOf,
+    );
+  const [plain, whole] = [planWith(false), planWith(true)];
   return surfaceOf(whole) >= surfaceOf(plain) * WORTH ? whole : plain;
 }
 
