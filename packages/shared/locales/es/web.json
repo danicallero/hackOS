@@ -5544,6 +5544,8 @@
   "dsPropSponsorLogoLoad": "Se ejecuta cuando el logo ha cargado.",
   "dsDocSponsorLogoDo1": "Pasa el nombre de la empresa como fallback.",
   "dsDocSponsorLogoDont1": "Un logo que falla deja un hueco en la cuadrícula.",
+  "dsDocSponsorLogoDo2": "Centra cada logo en su hueco, también sin borde.",
+  "dsDocSponsorLogoDont2": "Alineados a un lado, los logos con margen propio se descuadran.",
   "dsDocAvatarUsage": "Úsalo solo para algo que no es una persona ni una empresa. Para personas usa UserAvatar, y para empresas, CompanyMark.",
   "dsPropAvatarImageSrc": "URL de la imagen.",
   "dsPropAvatarImageAlt": "Texto alternativo; vacío junto a un nombre visible.",

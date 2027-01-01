@@ -5544,6 +5544,8 @@
   "dsPropSponsorLogoLoad": "Runs when the logo has loaded.",
   "dsDocSponsorLogoDo1": "Pass the company's name as fallback.",
   "dsDocSponsorLogoDont1": "A failed logo leaves a hole in the grid.",
+  "dsDocSponsorLogoDo2": "Center each logo in its space, also without a border.",
+  "dsDocSponsorLogoDont2": "Aligned to one side, logos with their own margin fall out of line.",
   "dsDocAvatarUsage": "Use it only for something that is neither a person nor a company. For people use UserAvatar, and for companies, CompanyMark.",
   "dsPropAvatarImageSrc": "URL of the image.",
   "dsPropAvatarImageAlt": "Alternative text; empty beside a visible name.",

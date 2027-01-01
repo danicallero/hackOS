@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/table";
 import { ApiError } from "@/lib/api";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useDemoRows } from "./demo-rows";
 import {
   booleanProp,
@@ -343,6 +344,22 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
   related: ["sponsor-logo", "user-avatar", "avatar"],
 };
 
+function LogoAlignment({ className }: { className?: string }) {
+  return (
+    <div className="grid w-full gap-3">
+      {[COMPANY_LOGO, FULL_BLEED_LOGO].map((logo) => (
+        <div key={logo} className="h-16">
+          <SponsorLogo
+            logoUrl={logo}
+            alt={COMPANY}
+            className={cn("size-full object-contain", className)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export const SPONSOR_LOGO_DOC: ComponentDoc = {
   purpose: "dsDocSponsorLogoPurpose",
   usage: "dsDocSponsorLogoUsage",
@@ -405,6 +422,13 @@ export const SPONSOR_LOGO_DOC: ComponentDoc = {
       dont: {
         text: "dsDocSponsorLogoDont1",
         demo: <SponsorLogo logoUrl={BROKEN_IMAGE} alt="" className="size-10 border" />,
+      },
+    },
+    {
+      do: { text: "dsDocSponsorLogoDo2", demo: <LogoAlignment /> },
+      dont: {
+        text: "dsDocSponsorLogoDont2",
+        demo: <LogoAlignment className="origin-left object-left" />,
       },
     },
   ],
