@@ -89,6 +89,29 @@ describe("the collaborators of a piece (#2207)", () => {
     expect((await sharp(logos.collaborator2).metadata()).format).toBe("png");
   });
 
+  it("says the level of each sponsor, and makes the file again when one changes (H45)", async () => {
+    const content = { es: { fields: { headline: "Lo hacen posible" }, images: {} } };
+    const { headers, piece } = await producerWithPiece({ template: "sponsors", content });
+    const second = await collaborator("Second", { kind: "sponsor" });
+    const first = await collaborator("First", { kind: "sponsor" });
+    await pool.query("UPDATE enterprises SET priority = 3 WHERE id = $1", [second]);
+    await pool.query("UPDATE enterprises SET priority = 1 WHERE id = $1", [first]);
+    await drawnLogos(headers, piece, content.es);
+    const fieldsOf = (index: number) => server().jobs.at(index)?.request.fields;
+    expect(fieldsOf(-1)).toMatchObject({ levels: "1,3" });
+
+    const slots = ["illustrations.gallery5", "illustrations.windowSide"];
+    expect(Object.keys(server().jobs.at(-1)?.brand ?? {})).toEqual(expect.arrayContaining(slots));
+
+    const [made] = await asked(headers, piece, ONE_PNG);
+    await work();
+    expect(fieldsOf(-1)).toMatchObject({ levels: "1,3" });
+    expect(Object.keys(server().jobs.at(-1)?.brand ?? {})).toEqual(expect.arrayContaining(slots));
+    expect((await asked(headers, piece, ONE_PNG))[0]?.id).toBe(made?.id);
+    await pool.query("UPDATE enterprises SET priority = 2 WHERE id = $1", [first]);
+    expect((await asked(headers, piece, ONE_PNG))[0]?.id).not.toBe(made?.id);
+  });
+
   it("lists every company of the edition, saying which ones are hidden (H45)", async () => {
     const { headers } = await posterPiece();
     const shown = await collaborator("Shown", { position: 1 });

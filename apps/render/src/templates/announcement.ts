@@ -110,6 +110,18 @@ const LEAD_SIZE = 30;
 const LEAD_LINE = 41;
 const FACT_SIZE = 32;
 const FACT_ROW = 62;
+interface TextSizes {
+  lead: { size: number; line: number };
+  fact: { size: number; row: number };
+}
+const AS_POSTER: TextSizes = {
+  lead: { size: LEAD_SIZE, line: LEAD_LINE },
+  fact: { size: FACT_SIZE, row: FACT_ROW },
+};
+/** In a feed the piece is as wide as a phone, and the sizes of the poster are not read there. */
+const FEED: TextSizes = { lead: { size: 36, line: 49 }, fact: { size: 42, row: 68 } };
+/** In pixels of the piece: a phone reads a smaller code badly from a screen. */
+const SMALLEST_QR = 300;
 const FACT_COLUMN = 555;
 const PILL = { width: 470, height: 107 };
 const STAMP_R = 70;
@@ -152,14 +164,19 @@ const wrappedLeadSize = (lead: string, max: number, room: number) =>
   fitLines("interRegular", lead, { max, room, lines: Number.POSITIVE_INFINITY });
 
 /** The facts' size: the poster's, shrunk until the longest one fits its column. */
-export function factSize(fields: Record<string, string>, columns: 1 | 2, width: number): number {
+export function factSize(
+  fields: Record<string, string>,
+  columns: 1 | 2,
+  width: number,
+  max: number = FACT_SIZE,
+): number {
   const given = FACTS.flatMap((name) => fields[name] || []);
   const sizes = given.map((value, index) => {
     const first = index % columns === 0;
     const column = columns === 1 ? width : first ? FACT_COLUMN - 20 : width - FACT_COLUMN;
-    return fitSize("arvoBold", value, { max: FACT_SIZE, room: column - FACT_ICON });
+    return fitSize("arvoBold", value, { max, room: column - FACT_ICON });
   });
-  return Math.min(FACT_SIZE, ...sizes);
+  return Math.min(max, ...sizes);
 }
 
 /** Emilia on the top of a streetlight. */
@@ -238,7 +255,7 @@ function stackBlocks(
   safe: Box,
   canvasHeight: number,
   dock: boolean,
-  hasBadge: boolean,
+  { hasBadge, text }: { hasBadge: boolean; text: TextSizes },
 ) {
   const left = safe.left;
   const right = safe.left + safe.width;
@@ -273,7 +290,8 @@ function stackBlocks(
     height: dockedHeight,
   };
   const columnWidth = dock ? dockedQr.left - 40 - (left + 58) : inner;
-  const leadSize = wrappedLeadSize(fields.lead ?? "", LEAD_SIZE, columnWidth);
+  const { lead: leadStyle, fact: factStyle } = text;
+  const leadSize = wrappedLeadSize(fields.lead ?? "", leadStyle.size, columnWidth);
   const leadLines = fields.lead
     ? wrappedLines("interRegular", fields.lead, { size: leadSize, room: columnWidth })
     : 0;
@@ -281,22 +299,22 @@ function stackBlocks(
     left: left + 58,
     top: bubble.top + bubble.height + 50,
     width: columnWidth,
-    height: leadLines * LEAD_LINE,
+    height: leadLines * leadStyle.line,
     size: leadSize,
-    line: LEAD_LINE,
+    line: leadStyle.line,
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
-  const columns: 1 | 2 = columnWidth >= FACT_COLUMN + 330 ? 2 : 1;
+  const columns: 1 | 2 = text === AS_POSTER && columnWidth >= FACT_COLUMN + 330 ? 2 : 1;
   // Emilia stands beside the docked facts: the frame keeps the room of all of them.
   const rows = Math.ceil((dock ? FACTS.length : factCount) / columns);
   const facts = {
     left: left + 58,
     top: lead.top + lead.height + (leadLines > 0 ? 34 : 0),
     width: columnWidth,
-    height: rows * FACT_ROW,
+    height: rows * factStyle.row,
     columns,
-    size: factSize(fields, columns, columnWidth),
-    row: FACT_ROW,
+    size: factSize(fields, columns, columnWidth, factStyle.size),
+    row: factStyle.row,
   };
   const frame = {
     left,
@@ -622,14 +640,20 @@ export function posterLayout(
     width: (width - safe.left - safe.right) / scale,
     height: (height - safe.top - safe.bottom) / scale,
   };
+  const isDocked = width / height > 0.9;
+  const stackWith = (text: TextSizes) =>
+    stackBlocks(fields, safeBox, canvas.height, isDocked, { hasBadge, text });
+  const stacked = () => {
+    if (isDocked) return stackWith(AS_POSTER);
+    const large = stackWith(FEED);
+    return hasQr && large.qr.width * scale < SMALLEST_QR ? stackWith(AS_POSTER) : large;
+  };
   return {
     arrangement: "stack",
     canvas,
     scale,
     safe: safeBox,
-    ...(width / height < 0.7
-      ? tallBlocks(fields, safeBox, hasQr, hasBadge)
-      : stackBlocks(fields, safeBox, canvas.height, width / height > 0.9, hasBadge)),
+    ...(width / height < 0.7 ? tallBlocks(fields, safeBox, hasQr, hasBadge) : stacked()),
   };
 }
 
@@ -659,6 +683,16 @@ function facts(fields: Record<string, string>, layout: PosterLayout): string {
   );
   if (items.length === 0) return "";
   return `<ul id="facts" class="in cols-${layout.facts.columns}" style="${at(layout.facts)}">${items.join("")}</ul>`;
+}
+
+/** The card of the organizer when it has nobody beside it: an empty row looks unfinished. */
+const ORGANIZER_ALONE = 197;
+
+/** It leaves the side where the streetlight goes down to the edge. */
+function organizerAlone({ footer: row, streetlight }: PosterLayout): Box {
+  const alone = { ...row, width: ORGANIZER_ALONE };
+  const isUnderLight = streetlight.left < row.left + ORGANIZER_ALONE;
+  return isUnderLight ? { ...alone, left: row.left + row.width - ORGANIZER_ALONE } : alone;
 }
 
 /** From the card's left edge to the logos of the collaborators, and from them to its right edge. */
@@ -698,7 +732,11 @@ function footer(input: TemplateInput, layout: PosterLayout): string {
   return `<div id="footer" class="card in" style="${at(f)}"></div>
       ${organizer}${partners}
       ${img(brand, logo, { left: left + 61, top: top + 38, width: 75, height: 76 }, "organizer")}
-      <div id="divider" style="left:${px(left + 193)};top:${px(top + 21)};height:${px(84)}"></div>
+      ${
+        logos.length > 0
+          ? `<div id="divider" style="left:${px(left + 193)};top:${px(top + 21)};height:${px(84)}"></div>`
+          : ""
+      }
       ${row.join("\n      ")}`;
 }
 
@@ -708,12 +746,13 @@ function scene(input: TemplateInput, layout: PosterLayout): string {
   const light = layout.streetlight;
   // Where the post leaves the drawing: from there a bar of the same red reaches the edge.
   const post = {
-    left: light.left + light.width * (1042 / 1525),
+    left: light.left + light.width * (444 / 1525),
     top: light.top + light.height - 2,
-    width: light.width * (38 / 1525),
+    width: light.width * (164 / 1525),
     height: Math.max(0, layout.canvas.height - (light.top + light.height) + 2),
   };
-  if (layout.arrangement === "stack") {
+  // Beside a short card nothing hides the post, which then goes down to the edge.
+  if (layout.arrangement === "stack" && collaboratorsOf(input).length > 0) {
     // The post goes behind the organizer card and does not come out under it.
     const shown = layout.footer.top + layout.footer.height / 2 - light.top;
     return `<div id="light-clip" style="left:${px(light.left)};top:${px(light.top)};width:${px(light.width)};height:${px(shown)}">${img(brand, need(library.illustrations, "streetlight", library), { left: 0, top: 0, width: light.width, height: light.height }, "streetlight")}</div>
@@ -864,7 +903,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       /* Inter's kerning widens some pairs, and these end where they were measured. */
       #edition, #cta, #info-label, #stamp, .label { font-kerning: none; }
       #divider { width: 2px; background: ${c.sky}; }
-      #post { background: ${shade("redPost")}; }
+      #post { background: ${shade("red")}; }
       #emilia-wrap { transform-origin: 50% 100%; }
       #light-clip { overflow: hidden; }
       #light-clip img { position: absolute; }
@@ -885,7 +924,9 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
 function posterPiece(input: TemplateInput): Piece {
   const { format, brand, fields, images } = input;
   const target = codeOf(input);
-  const layout = posterLayout(format, fields, target !== null, Boolean(images.badge));
+  const whole = posterLayout(format, fields, target !== null, Boolean(images.badge));
+  const layout =
+    collaboratorsOf(input).length > 0 ? whole : { ...whole, footer: organizerAlone(whole) };
   const stage = `<div id="stage">
       <div id="frame" style="${at(layout.frame)}"></div>
       ${scene(input, layout)}

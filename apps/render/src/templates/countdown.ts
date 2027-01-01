@@ -33,7 +33,7 @@ export const countdownTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.countdown,
   durationSeconds: SHEET_SECONDS,
   stillAtSeconds: SHEET_STILL,
-  sampleFields: { number: "30", after: "días", date: "26-28 febrero 2027" },
+  sampleFields: { before: "Faltan", number: "30", after: "días", date: "26-28 febrero 2027" },
   compose: (input) => sheetDocument(input, countdownSheet(input)),
 };
 

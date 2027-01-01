@@ -31,7 +31,7 @@ import {
 import { deploymentBrand } from "../brand/deployment.js";
 import { brandFontHashes, brandHashes } from "../brand/files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
-import { companiesOf, readCompanyLogos } from "./companies.js";
+import { companiesOf, drawnAs, readCompanyLogos } from "./companies.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
 import { assertBrandComplete } from "./render-brand.js";
@@ -116,7 +116,7 @@ export async function assertEditionOpen(db: Queryable): Promise<void> {
 }
 
 type FileKey = Pick<CampaignRender, "language" | "format" | "output">;
-/** `companies` are the addresses of the logos it is drawn with: a new logo has another. */
+/** `companies` is what it shows of each one (`drawnAs`). */
 type WantedFile = FileKey & { companies: string[] | null };
 
 const isSame = (a: FileKey, b: FileKey) =>
@@ -151,7 +151,7 @@ async function withCompanies(
   for (const file of files) {
     const { [file.language]: variant = { fields: {}, images: {} } } = content;
     const drawn = await companiesOf(client, template, file.format, variant);
-    wanted.push({ ...file, companies: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
+    wanted.push({ ...file, companies: drawn?.map(drawnAs) ?? null });
   }
   return wanted;
 }

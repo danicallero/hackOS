@@ -16,7 +16,7 @@ import { ConflictError, ServiceUnavailableError } from "../../runtime/errors.js"
 import { captureError } from "../../runtime/logging.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
 import { emptyBrandSlots, readPieceBrand } from "../brand/files.js";
-import { companiesOf, type DrawnCompany, readCompanyLogos } from "./companies.js";
+import { companiesOf, companyLevels, type DrawnCompany, readCompanyLogos } from "./companies.js";
 import { unpublishedFields } from "./public-results.js";
 import { variantProblems } from "./render-check.js";
 import {
@@ -136,11 +136,13 @@ async function jobFor(
   const variant = task.content[task.language] ?? { fields: {}, images: {} };
   await assertStillRenderable(task, template, variant);
   const { language: locale, format, output, design } = task;
-  const { fields, images } = variant;
+  const { images } = variant;
   const { logos, companies } = await logosFor(template, task, variant);
+  const fields = { ...variant.fields, ...companyLevels(template, companies) };
   const job = {
     request: {
-      ...{ template: template.id, format, locale, output, fields },
+      ...{ template: template.id, format, locale, output },
+      fields,
       ...(design && { design }),
       ...(await statementsOf(template, variant)),
     },

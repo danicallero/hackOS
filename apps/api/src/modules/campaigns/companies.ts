@@ -23,6 +23,8 @@ export interface DrawnCompany {
   id: number;
   name: string;
   logoUrl: string;
+  /** H45: null when the template draws them all the same. */
+  level: number | null;
 }
 
 const refuseLogos = (companies: CampaignCompanyProblem[]) =>
@@ -42,8 +44,8 @@ async function chosenCompanies(db: Queryable, template: CampaignTemplateSpec, va
   const companies = await listSponsors(db);
   const isDark = variant.fields.logoSurface === "dark";
   return chosenCampaignCompanies(template, variant.companies, companies).map(
-    ({ enterpriseId: id, name, logoUrl, logoNegativeUrl }) => ({
-      ...{ id, name },
+    ({ enterpriseId: id, name, logoUrl, logoNegativeUrl, priority }) => ({
+      ...{ id, name, level: template.companies?.levelsField ? priority : null },
       logoUrl: isDark ? logoNegativeUrl : logoUrl,
     }),
   );
@@ -106,6 +108,19 @@ export async function companiesOf(
   }
   return drawn as DrawnCompany[];
 }
+
+/** The level of each company, for a template that gives the first ones more room. */
+export function companyLevels(
+  { companies: place }: CampaignTemplateSpec,
+  companies: readonly DrawnCompany[] | null,
+): Record<string, string> {
+  if (!place?.levelsField || !companies) return {};
+  return { [place.levelsField]: companies.map(({ level }) => level ?? "").join(",") };
+}
+
+/** What changes in a file when a company does: its logo, which then has another address, or its level. */
+export const drawnAs = ({ logoUrl, level }: DrawnCompany) =>
+  level === null ? logoUrl : `${level} ${logoUrl}`;
 
 /** Of the logos read last. A preview asks for them at each pause while someone writes. */
 const recent = new Map<string, Promise<Buffer | null>>();

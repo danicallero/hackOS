@@ -31,7 +31,11 @@ function fieldCases(template: CampaignTemplate): Fields[] {
   const filled = (names: readonly string[]): Fields =>
     Object.fromEntries(names.map((name) => [name, anyValue(template, name)]));
   const least = filled(requiredFields);
-  const all = filled([...requiredFields, ...optionalFields]);
+  const levels = template.companies?.levelsField;
+  const all = {
+    ...filled([...requiredFields, ...optionalFields]),
+    ...(levels && { [levels]: "1,2,2,2,2,2,3,3,3,3,3,3" }),
+  };
   return [
     ...[least, all, { ...all, ...widest(template) }],
     ...optionalFields.map((name) => ({ ...least, ...filled([name]) })),

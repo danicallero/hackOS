@@ -217,7 +217,7 @@ const EMILIA_COLORS = [shade("paper"), PAINT.shaded];
 
 /** With a light edge each stroke would be a loose white shape, so they take a color of the scene. */
 const STROKES = new RegExp(
-  `<g class="(?:${EMILIA_STROKES.join("|")})">(<path d="[^"]+"(?: stroke-width="[^"]+")? ?/>)</g>`,
+  `<g class="(?:${EMILIA_STROKES.join("|")})">(<path d="[^"]+"(?: stroke-width="[^"]+")?(?: fill="none")? ?/>)</g>`,
   "g",
 );
 

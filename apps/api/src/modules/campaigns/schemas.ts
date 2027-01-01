@@ -234,6 +234,21 @@ export const previewPieceBody = z
   .strict();
 export type PreviewPieceInput = z.infer<typeof previewPieceBody>;
 
+export const templateParams = z.object({ templateId: z.string().max(64) });
+export type TemplateParams = z.infer<typeof templateParams>;
+
+export const templateStartQuery = z.object({
+  language: z.enum(LANGS),
+  day: plannedOn.optional(),
+});
+export type TemplateStartQuery = z.infer<typeof templateStartQuery>;
+
+/** Images belong to a campaign, and a template is looked at before there is a piece in one. */
+export const previewTemplateBody = previewPieceBody
+  .omit({ variant: true })
+  .extend({ fields: variant.shape.fields });
+export type PreviewTemplateInput = z.infer<typeof previewTemplateBody>;
+
 const someOf = <Value extends string>(values: readonly Value[]) =>
   z
     .array(z.enum(values))

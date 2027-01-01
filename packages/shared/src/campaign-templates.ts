@@ -26,6 +26,8 @@ export interface CampaignTemplateCompanies {
   notIn?: readonly CampaignFormatId[];
   /** The text that says the name of the one company, so choosing it writes it. */
   nameField?: string;
+  /** The field hackOS fills with the level of each one (H45), in their order: «1,2,2,3». */
+  levelsField?: string;
 }
 
 export interface CampaignTemplateSpec {
@@ -60,7 +62,7 @@ const numbered = (name: string, count: number) =>
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 7,
+    version: 8,
     companies: {
       kinds: ["collaborator"],
       images: numbered("collaborator", 12),
@@ -108,7 +110,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   notice: {
     id: "notice",
-    version: 3,
+    version: 5,
     requiredFields: ["headline", "level"],
     optionalFields: ["label", "detail", "place", "time", "infoLabel", "cta", "qr"],
     fieldMaxLength: {
@@ -159,11 +161,16 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsors: {
     id: "sponsors",
-    version: 2,
+    version: 4,
     requiredFields: ["headline"],
     optionalFields: ["lead", "edition", "infoLabel", "cta", "logoSurface"],
     requiredImages: ["logo1", "logo2"],
-    companies: { kinds: ["sponsor"], images: numbered("logo", 12), byDefault: "all" },
+    companies: {
+      kinds: ["sponsor"],
+      images: numbered("logo", 12),
+      byDefault: "all",
+      levelsField: "levels",
+    },
     optionalImages: [
       "logo3",
       "logo4",
@@ -226,7 +233,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   meal: {
     id: "meal",
-    version: 2,
+    version: 3,
     requiredFields: ["headline", "day", "time", "dish1"],
     optionalFields: [
       "place",
@@ -269,9 +276,59 @@ export const CAMPAIGN_TEMPLATES = {
     },
     fieldMaxNumber: { number: 999 },
   },
+  schedule: {
+    id: "schedule",
+    version: 2,
+    requiredFields: ["day", "activity1", "activity1Time"],
+    optionalFields: [
+      "activity1Place",
+      "activity2",
+      "activity2Time",
+      "activity2Place",
+      "activity3",
+      "activity3Time",
+      "activity3Place",
+      "activity4",
+      "activity4Time",
+      "activity4Place",
+      "activity5",
+      "activity5Time",
+      "activity5Place",
+      "activity6",
+      "activity6Time",
+      "activity6Place",
+      "edition",
+      "infoLabel",
+      "cta",
+    ],
+    fieldMaxLength: {
+      day: 24,
+      activity1: 60,
+      activity1Time: 5,
+      activity1Place: 40,
+      activity2: 60,
+      activity2Time: 5,
+      activity2Place: 40,
+      activity3: 60,
+      activity3Time: 5,
+      activity3Place: 40,
+      activity4: 60,
+      activity4Time: 5,
+      activity4Place: 40,
+      activity5: 60,
+      activity5Time: 5,
+      activity5Place: 40,
+      activity6: 60,
+      activity6Time: 5,
+      activity6Place: 40,
+      edition: 14,
+      infoLabel: 24,
+      cta: 24,
+    },
+  },
   information: {
     id: "information",
-    version: 3,
+    version: 5,
     requiredFields: ["headline", "item1", "item2"],
     optionalFields: [
       "lead",
@@ -325,12 +382,12 @@ export const CAMPAIGN_TEMPLATES = {
       qr: 80,
     },
     fieldValues: {
-      illustration: ["lighthouse", "compass", "crab", "shrimp", "seagull", "bus"],
+      illustration: ["lighthouse", "crab", "shrimp", "seagull", "bus"],
     },
   },
   "places-left": {
     id: "places-left",
-    version: 2,
+    version: 3,
     requiredFields: ["count"],
     optionalFields: ["status", "before", "after", "dates", "place", "cta", "qr"],
     optionalImages: ["photo"],
@@ -391,6 +448,15 @@ export const CAMPAIGN_TEMPLATES = {
     requiredFields: [],
     optionalFields: ["headline"],
     fieldMaxLength: { headline: 40 },
+  },
+  photo: {
+    id: "photo",
+    version: 1,
+    requiredFields: ["headline"],
+    optionalFields: ["lead", "color", "edition", "infoLabel", "cta"],
+    requiredImages: ["photo"],
+    fieldMaxLength: { headline: 60, lead: 120, edition: 14, infoLabel: 24, cta: 24 },
+    fieldValues: { color: ["navy", "red", "yellow", "sky"] },
   },
   statistics: {
     id: "statistics",
@@ -497,8 +563,11 @@ export function campaignFieldProblems(
   template: CampaignTemplateSpec,
   fields: Readonly<Record<string, string>>,
 ): CampaignInputProblem[] {
-  const { requiredFields, optionalFields } = template;
-  const isKnown = (name: string) => requiredFields.includes(name) || optionalFields.includes(name);
+  const { requiredFields, optionalFields, companies } = template;
+  const isKnown = (name: string) =>
+    requiredFields.includes(name) ||
+    optionalFields.includes(name) ||
+    name === companies?.levelsField;
   const names = Object.keys(fields);
   return [
     ...named(

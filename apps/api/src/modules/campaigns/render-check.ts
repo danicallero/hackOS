@@ -55,7 +55,7 @@ function imageReason(asset: ImageAsset | undefined): Problem["reason"] | null {
 
 async function assetProblems(
   db: Queryable,
-  campaignId: number,
+  campaignId: number | null,
   images: CampaignPieceVariant["images"],
 ): Promise<Problem[]> {
   const { rows } = await db.query<ImageAsset>(
@@ -70,7 +70,8 @@ async function assetProblems(
 }
 
 interface Checked {
-  campaignId: number;
+  /** Null for a template that no campaign has yet, which has no images to choose from. */
+  campaignId: number | null;
   template: CampaignTemplateSpec;
 }
 

@@ -26,6 +26,7 @@
     "./campaign-formats": "./src/campaign-formats.ts",
     "./campaign-networks": "./src/campaign-networks.ts",
     "./campaign-render": "./src/campaign-render.ts",
+    "./campaign-template-start": "./src/campaign-template-start.ts",
     "./campaign-template-brand": "./src/campaign-template-brand.ts",
     "./campaign-template-examples": "./src/campaign-template-examples.ts",
     "./campaign-templates": "./src/campaign-templates.ts",

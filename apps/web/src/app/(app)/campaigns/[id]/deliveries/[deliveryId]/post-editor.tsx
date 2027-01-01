@@ -16,6 +16,7 @@ import {
   isUnpublished,
   postContentOf,
   postDraftProblems,
+  postFileShape,
   waitingPublication,
 } from "@/lib/campaign-posts";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -161,6 +162,8 @@ export function PostEditor({
             id: delivery.id,
             name: delivery.name,
             language: post?.language ?? language,
+            plannedOn: delivery.plannedOn,
+            format: postFileShape(post).format,
           }}
           open={designing}
           onOpenChange={setDesigning}
