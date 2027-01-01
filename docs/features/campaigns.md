@@ -808,7 +808,7 @@ Request and response shapes are in `/documentation`.
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions/:number/renders` | `campaigns:render` | 202 with a render per language, format and output |
 | `POST /api/campaigns/:id/pieces/:pieceId/preview` | `campaigns:read` | The piece as a page, from what comes in the request, saved or not. What is missing is drawn with an example (`campaign-template-examples.ts`). 90 a minute per person |
-| `GET /api/campaigns/templates/:templateId/start` | `campaigns:read` | The texts a template can start with from what the edition has public, in `language` and as of `day`; `subjects` are the activities, meals or winners it can be about |
+| `GET /api/campaigns/templates/:templateId/start` | `campaigns:read` | The texts a template can start with from what the edition has public, in `language` and as of `day`; `subjects` are the activities, meals, winners or, for `schedule`, days of the schedule (in parts of up to six rows) it can be about |
 | `POST /api/campaigns/templates/:templateId/preview` | `campaigns:read` | A template as a page, before there is a piece of it. It takes no images, and shares the 90 a minute |
 | `GET /api/campaigns/:id/renders` | `campaigns:read` | One page of renders, newest first, with `total`. Also filters by `pieceId` and `status` |
 | `GET /api/campaigns/:id/renders/:renderId` | `campaigns:read` | One render |

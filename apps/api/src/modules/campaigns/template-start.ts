@@ -181,6 +181,46 @@ async function meals(start: Start): Promise<Subject[]> {
   });
 }
 
+/** As many as the activities of `schedule`. */
+const ROWS = 6;
+
+/** A row without its title is not drawn, and an activity would be missing without anybody noticing. */
+function rowTitle(title: string, maxLength: number): string {
+  if (title.length <= maxLength) return title;
+  const words = title.slice(0, maxLength - 1).split(/\s+/);
+  return `${(words.length > 1 ? words.slice(0, -1) : words).join(" ")}…`;
+}
+
+/** H47: each day of the public schedule, in parts when it does not fit in one piece. */
+async function days(start: Start): Promise<Subject[]> {
+  const items = (await scheduled(start, () => true)).toSorted((one, other) =>
+    one.startsAt.localeCompare(other.startsAt),
+  );
+  const planned = items.map((item) => whenAndWhere(start, item));
+  const maxLength = campaignTemplate("schedule")?.fieldMaxLength?.activity1 ?? 0;
+  return [...new Set(planned.map(({ day }) => day))].flatMap((day) => {
+    const all = planned.filter((item) => item.day === day);
+    const size = Math.ceil(all.length / Math.ceil(all.length / ROWS));
+    return Array.from({ length: Math.ceil(all.length / size) }, (_, part) => {
+      const rows = all.slice(part * size, (part + 1) * size);
+      const hours = [...new Set([rows[0]?.time, rows.at(-1)?.time])].join(" - ");
+      return {
+        ...{ id: `${day}-${part + 1}`, label: `${day}, ${hours}` },
+        fields: {
+          day,
+          ...Object.fromEntries(
+            rows.flatMap(({ title, time, place }, index) => [
+              [`activity${index + 1}`, rowTitle(title, maxLength)],
+              [`activity${index + 1}Time`, time],
+              [`activity${index + 1}Place`, place],
+            ]),
+          ),
+        },
+      };
+    });
+  });
+}
+
 /** H60: only the results anybody can see. */
 async function winners({ language }: Start): Promise<Subject[]> {
   const rows = await visibleWinnerRows(pool, null);
@@ -202,6 +242,7 @@ async function winners({ language }: Start): Promise<Subject[]> {
 const SUBJECTS: Record<string, (start: Start) => Promise<Subject[]>> = {
   activity: activities,
   meal: meals,
+  schedule: days,
   winners,
 };
 

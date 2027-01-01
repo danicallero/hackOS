@@ -113,6 +113,34 @@ describe("what a template starts with (H47, H60, #1420)", () => {
     expect(over.json().subjects).toHaveLength(2);
   });
 
+  it("writes the public schedule of a day, in parts when it is long", async () => {
+    const headers = asUser(await createProducer());
+    await setEdition();
+    await plan("Secreto", { hidden: true });
+    await plan("Ayer", { day: 26 });
+    await plan("Cena", { type: "meal" });
+    await plan(`Taller ${"larguísimo ".repeat(8)}`);
+    const read = async () =>
+      (await startOf(headers, "schedule", "language=es&day=2027-02-27")).json().subjects;
+    const [day, ...others] = await read();
+    expect(others).toEqual([]);
+    expect(day.label).toBe("Sábado 27, 10:30");
+    expect(day.fields).toMatchObject({
+      ...{
+        day: "Sábado 27",
+        activity1: "Cena",
+        activity1Time: "10:30",
+        activity1Place: "Aula 2.1",
+      },
+      activity2: expect.stringMatching(/^Taller larguísimo .*larguísimo…$/),
+    });
+    for (const title of ["A", "B", "C", "D", "E", "F"]) await plan(title);
+    const parts = await read();
+    expect(parts.map(({ fields }: { fields: object }) => Object.keys(fields).length)).toEqual([
+      13, 13,
+    ]);
+  });
+
   it("names a winner only once anybody can see the result", async () => {
     const { headers } = await winner();
     expect((await startOf(headers, "winners")).json().subjects).toEqual([]);

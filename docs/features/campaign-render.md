@@ -17,7 +17,7 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `sheet.ts`, what the pieces of one flat color are made of, `scene.ts`, a canvas scaled to each format, and `poster.ts`, the parts of the published 2027 poster |
 | `packages/shared/src/campaign-design.ts` | The layers of a piece laid out by hand and where each one goes in every format, for the API, the editor and the template `design` |
 | `packages/shared/src/campaign-formats.ts` | The size and safe zone of each format |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners`, `places-left`, `call`, `greeting`, `photo`, `mosaic` and `statistics` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners`, `places-left`, `call`, `greeting`, `photo`, `schedule`, `mosaic` and `statistics` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -179,7 +179,7 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   keeps its size and its room, and no text with real words goes under 20 px. What it cannot check is whether the piece is
   any good: look at it at its real size and as a 270 px thumbnail.
 - **Two families of drawings.** The painted ones are the files of the brand and the flat ones the vectors of
-  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal` and `sponsor` are painted;
+  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal`, `schedule` and `sponsor` are painted;
   `activity`, `winners` and `greeting` are flat.
 - **A Coruña is spread across the set.** A piece has one element of the city at most, and it says something about the
   message or about where it happens. It stands at the foot or the edge with clear ground around it, never over the words
@@ -197,7 +197,7 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   | `meal` | The red streetlight behind the table |
   | `statistics` | No place: the crab and the scallop stand on the longest bar |
   | `sponsor` | The galleries, with the banner and the panel on them |
-  | `activity`, `winners`, `photo` | No place |
+  | `activity`, `winners`, `photo`, `schedule` | No place |
   | `sponsors` | No place: the logos of the sponsors take all the room |
 
   `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
@@ -229,7 +229,8 @@ make it look smaller, and at least 1000 px on its long side.
 
 ### `sponsors`
 
-Thanks to every sponsor at once (H50): the logos, straight on a plain ground. It takes from two to twelve images,
+Thanks to every sponsor at once (H50), as the wall of the screens of the venue (H42): the headline on a blue block and
+each logo in the middle of its cell, with one line between them. It takes from two to twelve images,
 `logo1` to `logo12`: the first two are required and they are drawn by their number, so the order of the sponsors is the
 one of the form. Without any uploaded, they are the logos of [the sponsors of the
 edition](./campaigns.md#logos-of-companies-2207).
@@ -239,13 +240,15 @@ edition](./campaigns.md#logos-of-companies-2207).
 | `headline` (required) | 40 | Over the logos, or on their left in the wide formats |
 | `lead` | 100 | Small text under it |
 | `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo of HackUDC |
-| `logoSurface` | | `light` (the default) or `dark`: the ground of the whole piece |
+| `logoSurface` | | `light` (the default) or `dark`: the ground under the logos and the foot |
 
-They go in as many columns as make them largest, from the left, all with the same surface whatever their shape.
+They go in as many columns as make them largest, all with the same surface whatever their shape. A last row with fewer
+logos shares its width among them.
 
 ### `information`
 
-Two to six short points (the prizes, what to bring, how to get there) in rows with a line over each. It takes one
+Two to six short points (the prizes, what to bring, how to get there) in rows with a line over
+each; with five or six, a landscape piece has them in two columns unless it has a photo. It takes one
 optional image, `photo`, which runs off the edge.
 
 | Field | Max | Shown as |
@@ -294,6 +297,19 @@ others wait at the window or, in a wide piece, in the street.
 day, so whoever asks for the piece works out what is left. The words around it are fields because their order and number
 change with the language: «Faltan 3 días», «Falta 1 día», «3 days to go».
 
+### `schedule`
+
+What there is on a day (H47), as the screens of the venue show it (H42): the day on a blue block, with Emilia, and one
+row for each activity, with a line between them. The rows share the height, so a day with few activities has larger words.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `day` (required) | 24 | On the blue block: «Sábado 27» |
+| `activity1` (required) … `activity6` | 60 | The title of each row, all at one size, in up to two lines |
+| `activity1Time` (required) … `activity6Time` | 5 | In red, before the title |
+| `activity1Place` … `activity6Place` | 40 | Small text under the title |
+| `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo |
+
 ### `meal`
 
 What there is to eat, when and where. Everyone is behind a long table with the dishes on it.
@@ -304,7 +320,7 @@ What there is to eat, when and where. Everyone is behind a long table with the d
 | `time`, `day` (required) | 13, 18 | The time in red, with the day under it |
 | `place` | 32 | Under the day |
 | `dish1` (required), `dish2`, `dish3` | 32 each | One line each |
-| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`, each once on the table. With none, they wait at an empty table |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`, each once on the table. Left out, a dish whose name says one of them is drawn as it; with none, they wait at an empty table |
 | `edition` | 14 | Beside the logo |
 
 ### `notice`

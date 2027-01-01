@@ -44,6 +44,9 @@ export const noticeTemplate: CampaignTemplate = {
 const COLORS: Record<string, Color> = { info: "sky", change: "yellow", urgent: "red" };
 const LARGEST = { wide: 480, square: 420, post: 440, tall: 460 } as const;
 
+/** A short first word fills a line of its own at this size, and the notice starts with «El». */
+const startedWhole = (text: string | undefined) => text?.replace(/^(\p{L}{1,3})\s+/u, "$1\u00a0");
+
 export function noticeSheet(input: TemplateInput): Sheet {
   const { fields } = input;
   const frame = frameOf(input);
@@ -86,7 +89,8 @@ export function noticeSheet(input: TemplateInput): Sheet {
   const items: StackItem[] = [
     { id: "label", text: fields.label, face: "text", max: 38, lines: 1 },
     {
-      ...{ id: "headline", text: fields.headline, gap: 28 },
+      ...{ id: "headline", gap: 28 },
+      text: small ? fields.headline : startedWhole(fields.headline),
       ...(small ? { max: shape === "tall" ? 84 : 68, lines: 3 } : large),
     },
     ...(answer === "place" ? [{ id: "place", text: fields.place, ...large }] : []),

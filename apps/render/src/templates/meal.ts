@@ -61,6 +61,16 @@ const PLACES: Record<number, readonly number[]> = {
   2: [0.26, 0.5],
   3: [0.26, 0.49, 0.725],
 };
+/** What a dish is drawn as when nobody has chosen it: an empty table says there is nothing to eat. */
+const NAMED: readonly (readonly [RegExp, string])[] = [
+  [/burg/i, "burger"],
+  [/tortilla/i, "tortilla"],
+  [/churro/i, "churros"],
+];
+const drawingOf = (fields: TemplateInput["fields"], slot: number) =>
+  fields[`dish${slot}Drawing`] ||
+  NAMED.find(([name]) => name.test(fields[`dish${slot}`] ?? ""))?.[1];
+
 /** A burger is as tall as a plate is wide. */
 const SHARE: Record<string, number> = { burger: 1, churros: 1.02, tortilla: 0.84 };
 
@@ -125,7 +135,7 @@ export function mealSheet(input: TemplateInput): Sheet {
   const top =
     Math.min(logo.top, ...details.map(({ box }) => box.top)) - (isWide ? 104 : 124) * unit;
   const slots = [1, 2, 3];
-  const drawn = [...new Set(slots.flatMap((slot) => fields[`dish${slot}Drawing`] || []))];
+  const drawn = [...new Set(slots.flatMap((slot) => drawingOf(fields, slot) || []))];
 
   /** The table hides the rest of whoever is behind it. */
   const over = (sunk: number) => ({ solid: [{ left: 0, top: 0, width: 1, height: 1 - sunk }] });

@@ -13,6 +13,7 @@ import { noticeTemplate } from "./notice.js";
 import { photoTemplate } from "./photo.js";
 import { placesLeftTemplate } from "./places-left.js";
 import { sampleTemplate } from "./sample.js";
+import { scheduleTemplate } from "./schedule.js";
 import { sponsorTemplate } from "./sponsor.js";
 import { sponsorsTemplate } from "./sponsors.js";
 import { statisticsTemplate } from "./statistics.js";
@@ -37,6 +38,7 @@ const byId = {
   greeting: greetingTemplate,
   mosaic: mosaicTemplate,
   photo: photoTemplate,
+  schedule: scheduleTemplate,
   statistics: statisticsTemplate,
 } satisfies Record<CampaignTemplateId, CampaignTemplate>;
 

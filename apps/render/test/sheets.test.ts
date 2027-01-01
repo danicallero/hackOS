@@ -147,6 +147,15 @@ describe("meal", () => {
     expect(drawingOf(sheet, "dish-2")).toBeUndefined();
   });
 
+  it("draws a dish by its name when nobody has chosen its drawing", () => {
+    const sheet = draw("meal", {
+      ...sample("meal"),
+      dish1: "Tortilla de patacas",
+      dish1Drawing: "",
+    });
+    expect(drawingOf(sheet, "dish-0")?.html).toContain("tortilla");
+  });
+
   it("has everyone waiting at an empty table when no dish has a drawing", () => {
     const sheet = draw("meal", {
       headline: "Cea",
@@ -184,6 +193,24 @@ describe("information", () => {
   });
 });
 
+describe("schedule", () => {
+  const day = { day: "Sábado 27", activity1: "Almorzo", activity1Time: "09:00" };
+  const second = { activity2: "Comida", activity2Time: "14:00", activity2Place: "Cafetaría" };
+
+  it("has larger words on a day with little in it", () => {
+    const sizeOf = (fields: Fields) => wordsOf(draw("schedule", fields), "activity1")?.size ?? 0;
+    expect(sizeOf(day)).toBeGreaterThan(sizeOf(sample("schedule")));
+  });
+
+  it("writes the titles, and the times, at one size, and no place over its title", () => {
+    const sheet = draw("schedule", { ...day, ...second });
+    const sizeOf = (id: string) => wordsOf(sheet, id)?.size ?? 0;
+    expect(sizeOf("activity1")).toBe(sizeOf("activity2"));
+    expect(sizeOf("time1")).toBe(sizeOf("time2"));
+    expect(sizeOf("place2")).toBeLessThan(sizeOf("activity2"));
+  });
+});
+
 describe("sponsor and sponsors", () => {
   it.each(["root", "<root>", "</root>"])("writes the package %s as a tag", (name) => {
     const sheet = draw("sponsor", { ...sample("sponsor"), package: name }, ["logo"]);
@@ -208,7 +235,7 @@ describe("sponsor and sponsors", () => {
   it("puts a light logo on a dark ground", () => {
     const images = ["logo1", "logo2"];
     const surfaces = ["light", "dark"].map(
-      (logoSurface) => draw("sponsors", { headline: "Grazas", logoSurface }, images).color,
+      (logoSurface) => draw("sponsors", { headline: "Grazas", logoSurface }, images).ground,
     );
     expect(surfaces).toEqual(["paper", "navy"]);
   });
@@ -217,7 +244,12 @@ describe("sponsor and sponsors", () => {
     const names = Array.from({ length: count }, (_, index) => `logo${index + 1}`);
     const logos = Object.values(imagesOf(names));
     const room = { left: 80, top: 400, width: 920, height: 700 };
-    const boxes = logoGrid(logos, room);
+    const grid = logoGrid(logos, room);
+    const boxes = grid.map(({ logo }) => logo);
+    for (const { cell, logo } of grid) {
+      expect(inside(logo, cell)).toBe(true);
+      expect(logo.left + logo.width / 2).toBeCloseTo(cell.left + cell.width / 2);
+    }
     const areas = boxes.map(({ width, height }) => width * height);
     expect(Math.max(...areas) / Math.min(...areas)).toBeCloseTo(1);
     for (const [index, box] of boxes.entries()) {

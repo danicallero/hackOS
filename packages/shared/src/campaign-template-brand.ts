@@ -77,6 +77,7 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
   sample: () => [],
   sponsor: () => ["logos.horizontal-red", GALLERIES, "characters.emiliaKick"],
   sponsors: ({ fields }) => [fields.logoSurface === "dark" ? LOGO : NAVY_LOGO],
+  schedule: () => [NAVY_LOGO, EMILIA],
   winners: () => [LOGO],
   activity: () => [LOGO],
   // The dishes are not here: hackOS ships them.

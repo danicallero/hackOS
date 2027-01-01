@@ -13,6 +13,7 @@ import { mealSheet } from "../src/templates/meal.js";
 import { noticeSheet } from "../src/templates/notice.js";
 import { photoSheet } from "../src/templates/photo.js";
 import { placesLeftSheet } from "../src/templates/places-left.js";
+import { scheduleSheet } from "../src/templates/schedule.js";
 import { sponsorSheet } from "../src/templates/sponsor.js";
 import { sponsorsSheet } from "../src/templates/sponsors.js";
 import { statisticsSheet } from "../src/templates/statistics.js";
@@ -31,6 +32,7 @@ export const SHEETS: Record<string, (input: TemplateInput) => Sheet> = {
   meal: mealSheet,
   notice: noticeSheet,
   photo: photoSheet,
+  schedule: scheduleSheet,
   "places-left": placesLeftSheet,
   sponsor: sponsorSheet,
   sponsors: sponsorsSheet,
