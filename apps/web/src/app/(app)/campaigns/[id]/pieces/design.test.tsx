@@ -1,4 +1,5 @@
 import { emptyDesign, starterDesign } from "@hackos/shared/campaign-design";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceDetail } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { fireEvent } from "@testing-library/dom";
@@ -172,6 +173,16 @@ describe("starting a piece somebody lays out (H55, #1420)", () => {
     expect(lastPost()[1]).toMatchObject({
       content: { en: { fields: { place: "Hall", title: "Opening" }, images: {} } },
     });
+  });
+
+  it("offers every template made for a campaign once", async () => {
+    await openPanel();
+    const offered = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map(
+      ({ value }) => value,
+    );
+    const internal = ["brand-sheet", "sample"];
+    const made = Object.keys(CAMPAIGN_TEMPLATES).filter((id) => !internal.includes(id));
+    expect(offered.filter((id) => id !== "5").toSorted()).toEqual(made.toSorted());
   });
 
   it("says why it cannot be seen, and can be created all the same", async () => {

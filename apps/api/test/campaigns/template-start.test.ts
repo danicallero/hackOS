@@ -141,6 +141,38 @@ describe("what a template starts with (H47, H60, #1420)", () => {
     ]);
   });
 
+  it("has the posts of every year written, whole and in the three languages", async () => {
+    const headers = asUser(await createProducer());
+    await setEdition();
+    const read = async (template: string, language: string) =>
+      (await startOf(headers, template, `language=${language}`)).json().subjects as {
+        id: string;
+        label: string;
+        fields: Record<string, string>;
+      }[];
+    for (const template of ["information", "notice", "photo"]) {
+      const all = await Promise.all(["es", "gl", "en"].map((lang) => read(template, lang)));
+      const names = all.map((subjects) =>
+        subjects.map(({ id, fields }) => [id, Object.keys(fields).toSorted()]),
+      );
+      expect(names[1]).toEqual(names[0]);
+      expect(names[2]).toEqual(names[0]);
+      for (const { id, label, fields } of all.flat()) {
+        expect(label).toBe(fields.headline);
+        expect(JSON.stringify(fields)).not.toContain(`${id}.`);
+      }
+    }
+    const subjects = await read("information", "es");
+    expect(subjects.map(({ label }) => label)).toEqual([
+      ...["Qué traer", "Lo ponemos nosotros", "Cómo llegar", "Horario de duchas"],
+    ]);
+    expect(Object.keys(subjects[0]?.fields ?? {})).toHaveLength(9);
+    expect(subjects[2]?.fields).toEqual({
+      ...{ headline: "Cómo llegar", lead: "Facultad de Informática", illustration: "bus" },
+      ...{ item1: "Viernes 26", item2: "Sábado 27", item3: "Domingo 28" },
+    });
+  });
+
   it("names a winner only once anybody can see the result", async () => {
     const { headers } = await winner();
     expect((await startOf(headers, "winners")).json().subjects).toEqual([]);
@@ -150,6 +182,9 @@ describe("what a template starts with (H47, H60, #1420)", () => {
     expect(fields).toEqual({
       ...{ project: "Arbol vivo", prize: "Mejor app: accesibilidad", position: "1" },
     });
+    await pool.query("UPDATE enterprises SET name = 'Nimbora', visibility = 'visible'");
+    const [named] = (await startOf(headers, "winners")).json().subjects;
+    expect(named.fields).toMatchObject({ sponsorLabel: "Premio de", sponsor: "Nimbora" });
   });
 
   it("refuses an unknown template, a wrong day and whoever cannot read campaigns", async () => {

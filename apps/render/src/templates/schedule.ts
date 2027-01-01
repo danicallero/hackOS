@@ -23,7 +23,7 @@ import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
  * H47, #1420: what there is on a day. It looks like the schedule of the screens of the venue (H42):
- * the day on a blue block and an activity in each row, with one line between them.
+ * the day on a blue block, the times on a dark band and an activity in each row, with one line between them.
  */
 export const scheduleTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.schedule,
@@ -65,37 +65,47 @@ export function scheduleSheet(input: TemplateInput): Sheet {
   const dayRoom: Box = isWide
     ? { ...headArea, height: emilia.box.top - area.top - 20 * unit }
     : {
-        ...{ ...headArea, width: emilia.box.left - area.left - 30 * unit },
+        ...{ ...headArea, width: emilia.box.left - area.left - 50 * unit },
         height: headArea.height - 40 * unit,
       };
   const day = stack(
     frame,
     dayRoom,
-    [{ id: "day", text: fields.day, max: 170, lines: 2, grows: true }],
+    [
+      {
+        id: "day",
+        text: fields.day,
+        max: 170,
+        lines: !isWide && (fields.day?.length ?? 0) <= 12 ? 1 : 2,
+        grows: true,
+      },
+    ],
     isWide ? "top" : "middle",
   );
 
   const [start, end] = isWide ? [area.top, bottomOf(area)] : [list.top, bottomOf(list)];
   const activities = SLOTS.filter((slot) => fields[`activity${slot}`]);
   const row = (end - start) / Math.max(1, activities.length);
-  const pad = Math.min(24 * unit, row * 0.1);
+  const pad = Math.min(24 * unit, row * 0.06);
   const left = isWide ? list.left + 48 * unit : area.left;
   const text = { width: rightOf(area) - left, height: row - line - pad * 2 };
   const topOf = (index: number) => start + index * row + line + pad;
   const middle = (index: number, height: number) => topOf(index) + (text.height - height) / 2;
 
-  const timeMax = Math.min(100 * type, text.height * 0.95);
+  const timeMax = Math.min(84 * type, text.height * 0.95);
   const times = activities.map((slot, index) => {
     const time = fields[`activity${slot}Time`];
     const box = { left, top: topOf(index), width: text.width * 0.3, height: text.height };
-    return time ? words(`time${slot}`, time, box, { max: timeMax, lines: 1, color: "red" }) : null;
+    return time
+      ? words(`time${slot}`, time, box, { max: timeMax, lines: 1, color: "yellow" })
+      : null;
   });
   const timeSize = Math.min(...times.map((time) => time?.size ?? timeMax));
   const timeWidth = Math.max(
     0,
     ...times.map((time) => (time ? (time.box.width * timeSize) / time.size : 0)),
   );
-  const beside = timeWidth > 0 ? timeWidth + 40 * unit : 0;
+  const beside = timeWidth > 0 ? timeWidth + 64 * unit : 0;
   const said = rowWords(
     frame,
     activities.map((slot, index) => ({
@@ -110,11 +120,15 @@ export function scheduleSheet(input: TemplateInput): Sheet {
     })),
     84,
   );
+  const band =
+    timeWidth > 0
+      ? [slab("line-times", { ...list, width: left + timeWidth + 28 * unit - list.left }, "navy")]
+      : [];
   const rows = activities.flatMap((slot, index): Block[] => {
     const time = fields[`activity${slot}Time`];
     const room = { left, top: 0, width: timeWidth + 2, height: text.height };
     const drawn = time
-      ? words(`time${slot}`, time, room, { max: timeSize, lines: 1, color: "red" })
+      ? words(`time${slot}`, time, room, { max: timeSize, lines: 1, color: "yellow" })
       : null;
     const block = said[index] ?? [];
     const top = topOf(index);
@@ -130,7 +144,7 @@ export function scheduleSheet(input: TemplateInput): Sheet {
 
   return {
     ...{ color: "sky", ground: "paper", frame },
-    blocks: [...wall.ground, ...rows, ...day, emilia, ...wall.details],
+    blocks: [...wall.ground, ...band, ...rows, ...day, emilia, ...wall.details],
     motion: [
       arrives("day", "translateX(-110%)", { lasts: 700 }),
       ...activities.map((slot, index) =>

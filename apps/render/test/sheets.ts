@@ -95,7 +95,17 @@ export function casesOf(id: string): Record<string, SheetCase> {
       { fields: { ...sampleFields, [name]: value }, images: few },
     ]),
   );
+  const levels = template.companies?.levelsField;
+  const leveled = (given: string): SheetCase => ({
+    fields: { ...sampleFields, [levels ?? ""]: given },
+    images: Object.fromEntries(Object.entries(all).slice(0, given.split(",").length)),
+  });
   return {
+    ...(levels && {
+      "a few levels": leveled("1,2,2,3"),
+      "every level": leveled("1,2,2,2,2,2,3,3,3,3,3,3"),
+      "two in the first level": leveled("1,1,2,2,2"),
+    }),
     sample: { fields: sampleFields, images: few },
     "only what is required": { fields: least, images: few },
     "every image": { fields: sampleFields, images: all },

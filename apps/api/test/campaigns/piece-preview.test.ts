@@ -72,18 +72,22 @@ describe("previewing a piece (H53, #1420)", () => {
   });
 
   it("names the files the brand lacks, and nothing takes their place (#2138)", async () => {
-    const { headers, piece } = await producerWithPiece();
-    await emptySlot("logos/hackudc-2027-horizontal-navy.svg");
+    const { headers, id, piece } = await producerWithPiece();
+    await emptySlot("logos/hackudc-2027-horizontal-cream.svg");
     const refused = await preview(headers, piece);
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.details).toEqual({
       code: "campaign_brand_missing",
-      slots: ["logos.horizontal-navy"],
+      slots: ["logos.horizontal-cream"],
     });
     server().next(draws);
-    const urgent = await preview(headers, piece, { variant: notice("Sin luz", "urgent") });
-    expect(urgent.statusCode).toBe(200);
-    expect(Object.keys(server().jobs[0]?.brand ?? {})).toContain("logos.horizontal-cream");
+    const beach = await createPiece(headers, id, { template: "information" });
+    const fields = { headline: "Qué traer", item1: "Portátil", item2: "Saco" };
+    const drawn = await preview(headers, beach, {
+      variant: { fields: { ...fields, illustration: "crab" }, images: {} },
+    });
+    expect(drawn.statusCode, drawn.body).toBe(200);
+    expect(Object.keys(server().jobs[0]?.brand ?? {})).toContain("logos.horizontal-navy");
   });
 
   it("draws an example of what is missing, and shows a result that only its author has written", async () => {

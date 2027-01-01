@@ -1,6 +1,6 @@
 /** #1420: what hackOS already knows of the edition, to start a design with it written. */
 
-/** One thing of the edition the design can be about: an activity, a meal or a winner. */
+/** What the design can be about: an activity, a winner, or a post that is written every year. */
 export interface CampaignTemplateSubject {
   id: string;
   /** In the language of the design. */

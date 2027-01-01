@@ -1,35 +1,43 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
+import { board, legs } from "../blocks/board.js";
+import { paintedAt } from "../blocks/cast.js";
 import { type Box, need } from "../blocks/poster.js";
 import { rowWords } from "../blocks/rows.js";
-import { placeFor } from "../blocks/setting.js";
+import { drifts, groundOf, pavement, shadows, stars, wave } from "../blocks/setting.js";
 import {
   arrives,
   type Block,
   besideLogo,
   bottomOf,
+  type Color,
   code,
   type Drawing,
   endOf,
   type Frame,
   frameOf,
+  INKS,
   linkItems,
   moved,
+  moves,
   picture,
   rightOf,
   rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
+  setting,
   sheetDocument,
   slab,
   stack,
   words,
 } from "../blocks/sheet.js";
+import type { BrandAsset } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
- * #1420: two to six points to read. What each one is worth goes first, when it has a figure. The
- * tower of the city closes the list when it leaves room at its foot.
+ * #1420: two to six points to read, on a board planted where they happen: the road of the bus, the
+ * beach, the sea or the coast at night. What each one is worth goes first, when it has a figure.
  */
 export const informationTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.information,
@@ -49,18 +57,6 @@ export const informationTemplate: CampaignTemplate = {
   compose: (input) => sheetDocument(input, informationSheet(input)),
 };
 
-/** With more, a landscape piece needs two columns and the figures leave their width to the titles. */
-const FEW_POINTS = 4;
-
-const ILLUSTRATIONS: Record<string, readonly ["characters" | "illustrations", string]> = {
-  lighthouse: ["illustrations", "lighthouse"],
-  compass: ["illustrations", "compassRose"],
-  crab: ["characters", "crab"],
-  shrimp: ["characters", "shrimp"],
-  seagull: ["illustrations", "seagullWingsUp"],
-  bus: ["illustrations", "bus"],
-};
-
 export interface Point {
   title: string;
   detail: string | undefined;
@@ -74,175 +70,394 @@ export const pointsIn = (fields: TemplateInput["fields"]): Point[] =>
     return [{ title, detail: fields[`item${index}Detail`], figure: fields[`item${index}Figure`] }];
   });
 
-/** The points in rows with a line over each, and the figures in a column of their own. */
-function table({ unit, type }: Frame, points: readonly Point[], all: Box, columns: number) {
-  const perColumn = Math.ceil(points.length / columns);
-  const between = 60 * unit;
-  const width = (all.width - between * (columns - 1)) / columns;
-  const row = Math.min(all.height / perColumn, 230 * type);
-  const hasFigures = points.some(({ figure }) => figure);
-  const line = 5 * unit;
-  const pad = Math.min(34 * unit, row * 0.12);
+/** The points in rows with a line between them, and the figures in a column of their own. */
+function table({ unit, type }: Frame, points: readonly Point[], all: Box): Block[] {
+  const row = all.height / points.length;
+  const line = 4 * unit;
+  const pad = Math.min(24 * unit, row * 0.1);
   const room = row - line - pad * 2;
-  const rows = points.map(
-    (_, index): Box => ({
-      left: all.left + Math.floor(index / perColumn) * (width + between),
-      top: all.top + (index % perColumn) * row,
-      ...{ width, height: row },
-    }),
-  );
-  const figureRoom = { ...all, width: width * 0.4, height: room };
-  const largest = (points.length > FEW_POINTS ? 80 : 120) * type;
+  const figureRoom = { ...all, width: all.width * 0.42, height: room };
+  const figureOf = (figure: string, index: number, max: number) =>
+    words(`figure${index + 1}`, figure, figureRoom, { max, lines: 1, color: "red" });
+  const largest = 110 * type;
   const figureSize = Math.min(
-    ...points.map(({ figure }) =>
-      figure ? words("", figure, figureRoom, { max: largest, lines: 1 }).size : largest,
+    ...points.map(({ figure }, index) =>
+      figure ? figureOf(figure, index, largest).size : largest,
     ),
   );
   const figures = points.map(({ figure }, index) =>
-    figure
-      ? words(`figure${index + 1}`, figure, figureRoom, { max: figureSize, lines: 1, color: "red" })
-      : null,
+    figure ? figureOf(figure, index, figureSize) : null,
   );
-  const aside = hasFigures
-    ? Math.max(...figures.map((figure) => figure?.box.width ?? 0)) + 44 * unit
-    : 0;
+  const widest = Math.max(0, ...figures.map((figure) => figure?.box.width ?? 0));
+  const aside = widest > 0 ? widest + 36 * unit : 0;
+  const topOf = (index: number) => all.top + index * row + line + pad;
   const said = rowWords(
     { type },
-    rows.map(({ left, top }, index) => ({
+    points.map(({ title, detail }, index) => ({
       text: {
-        title: { id: `item${index + 1}`, text: points[index]?.title },
-        detail: { id: `detail${index + 1}`, text: points[index]?.detail },
+        title: { id: `item${index + 1}`, text: title },
+        detail: { id: `detail${index + 1}`, text: detail },
       },
-      box: { left: left + aside, top: top + line + pad, width: width - aside, height: room },
+      box: {
+        ...{ left: all.left + aside, top: topOf(index) },
+        ...{ width: all.width - aside, height: room },
+      },
     })),
-    hasFigures ? 54 : 72,
+    80,
   );
-  return rows.flatMap(({ left, top }, index): Block[] => {
+  return points.flatMap((_, index): Block[] => {
     const figure = figures[index];
+    const text = said[index] ?? [];
+    const top = topOf(index);
+    const down = (room - (endOf(text, top) - top)) / 2;
     return [
-      slab(`line${index + 1}`, { left, top, width, height: line }, "navy"),
-      ...(figure ? [moved(figure, { left, top: top + line + pad })] : []),
-      ...(said[index] ?? []),
+      ...(index === 0
+        ? []
+        : [slab(`line${index + 1}`, { ...all, top: top - pad - line, height: line }, "navy")]),
+      ...(figure
+        ? [moved(figure, { left: all.left, top: top + (room - figure.box.height) / 2 })]
+        : []),
+      ...text.map((block) => ({
+        ...moved(block, { top: block.box.top + down }),
+        color: "navy" as const,
+      })),
     ];
   });
 }
 
-/** Standing on this line, at the right end of its place. */
-function standing(input: TemplateInput, place: Box): Drawing | null {
-  const chosen = ILLUSTRATIONS[input.fields.illustration ?? ""];
-  if (!chosen) return null;
-  const { library } = input.brand;
-  const [group, name] = chosen;
-  const art = need(library[group], name, library);
-  const scale = Math.min(place.width / art.width, place.height / art.height);
-  const [width, height] = [art.width * scale, art.height * scale];
-  const box = { left: rightOf(place) - width, top: bottomOf(place) - height, width, height };
-  return picture(input, art, { id: "illustration", box, touches: ["line1"] });
+interface Actor {
+  id: string;
+  art: readonly ["characters" | "illustrations", string];
+  /** Of the height of the scene, and how much of it the water covers. */
+  high: number;
+  sunk?: number;
 }
 
-/** The tower in the corner, with the straight side of its rock on the edge of the piece. */
-function coast(
-  input: TemplateInput,
-  { format, logo, unit }: Frame,
-  said: readonly Block[],
-): Drawing | null {
-  const { library } = input.brand;
-  const art = need(library.illustrations, "lighthouse", library);
-  const box = placeFor(art.width / art.height, {
-    ...{ most: 520 * unit, least: 170 * unit, clear: 22 * unit },
-    taken: [logo, ...said.flatMap((block) => (block.kind === "words" ? rowsOf(block) : block.box))],
-    places: ({ width, height }) => [{ left: format.width - width, top: format.height - height }],
+const FRIENDS = {
+  octopus: { id: "octopus", art: ["characters", "octopus"], high: 1 },
+  scallop: { id: "scallop", art: ["characters", "scallop"], high: 0.72 },
+} as const satisfies Record<string, Actor>;
+
+const chosen = (art: Actor["art"], high: number): Actor => ({ id: "illustration", art, high });
+const swimming = (actor: Actor, sunk: number): Actor => ({ ...actor, sunk });
+
+interface Place {
+  color: Color;
+  /** What the logo is over. */
+  ground: Color;
+  kind: "road" | "beach" | "sea" | "night" | "street";
+  cast: readonly Actor[];
+}
+
+const COAST: Place = {
+  ...{ color: "navy", ground: "sky", kind: "night" },
+  cast: [
+    swimming(FRIENDS.octopus, 0.34),
+    swimming(FRIENDS.scallop, 0.2),
+    chosen(["illustrations", "lighthouse"], 1.35),
+  ],
+};
+const PLACES: Record<string, Place> = {
+  lighthouse: COAST,
+  bus: {
+    ...{ color: "sky", ground: "navy", kind: "road" },
+    cast: [chosen(["illustrations", "bus"], 1.3)],
+  },
+  compass: {
+    ...{ color: "yellow", ground: "navy", kind: "street" },
+    cast: [FRIENDS.octopus, chosen(["illustrations", "compassRose"], 1.2), FRIENDS.scallop],
+  },
+  crab: {
+    ...{ color: "pale", ground: "yellow", kind: "beach" },
+    cast: [FRIENDS.octopus, chosen(["characters", "crab"], 0.86), FRIENDS.scallop],
+  },
+  shrimp: {
+    ...{ color: "pale", ground: "sky", kind: "sea" },
+    cast: [
+      swimming(FRIENDS.octopus, 0.34),
+      swimming(FRIENDS.scallop, 0.2),
+      swimming(chosen(["characters", "shrimp"], 0.9), 0.24),
+    ],
+  },
+  seagull: {
+    ...{ color: "sky", ground: "yellow", kind: "street" },
+    cast: [FRIENDS.octopus, FRIENDS.scallop, chosen(["illustrations", "seagullWingsUp"], 1)],
+  },
+};
+
+/** What is behind the board and under everyone, and what covers the feet of who swims. */
+function around(
+  frame: Frame,
+  { kind, ground }: Place,
+  { line, taken }: { line: number; taken: readonly Box[] },
+): { behind: Drawing[]; before: Drawing[]; motion: string } {
+  const { format, unit, shape } = frame;
+  const length = 300 * unit;
+  const { width } = format;
+  if (kind === "night" || kind === "sea") {
+    const isNight = kind === "night";
+    const sky = { left: 0, top: 0, width, height: line };
+    return {
+      behind: [
+        ...(isNight ? [stars(format, sky, taken, unit)] : []),
+        wave("wave-back", format, {
+          ...{ top: line - 62 * unit, length, rise: 22 * unit },
+          color: shade(isNight ? "nightFront" : "seaMiddle"),
+        }),
+      ],
+      before: [
+        wave("wave-front", format, {
+          ...{ top: line, length: length * 1.07, rise: 20 * unit, color: shade("skyPlain") },
+        }),
+      ],
+      motion: drifts(["wave-back", "wave-front"], length),
+    };
+  }
+  const floor = pavement(frame, line, shade(ground === "navy" ? "navy" : "yellow"));
+  if (kind === "beach") {
+    return {
+      behind: [
+        wave("bay", format, {
+          ...{ top: line - 120 * unit, length, rise: 18 * unit, color: shade("seaMiddle") },
+        }),
+        wave("shore", format, {
+          ...{ top: line - 52 * unit, length: length * 1.1, rise: 16 * unit },
+          color: shade("skyPlain"),
+        }),
+        floor,
+      ],
+      before: [],
+      motion: drifts(["bay", "shore"], length),
+    };
+  }
+  const dashes = Array.from({ length: Math.ceil(width / (130 * unit)) }, (_, index) => {
+    const left = index * 130 * unit + 30 * unit;
+    return `<rect x="${left}" y="${line + 46 * unit}" width="${70 * unit}" height="${9 * unit}" rx="${4 * unit}" fill="${shade("yellow")}"/>`;
   });
-  return box && picture(input, art, { id: "lighthouse", box }, "transform:scaleX(-1)");
+  return {
+    behind: [
+      floor,
+      ...(kind === "road" && shape !== "wide" ? [setting("dashes", format, dashes.join(""))] : []),
+    ],
+    before: [],
+    motion: "",
+  };
+}
+
+/** Side by side on the ground, as large as the room lets all of them be. */
+function actors(
+  input: TemplateInput,
+  cast: readonly Actor[],
+  { left, width, ground, most }: { left: number; width: number; ground: number; most: number },
+  unit: number,
+): Drawing[] {
+  const { library } = input.brand;
+  const ratios = cast.map(({ art: [group, name], high }) => {
+    const art = need(library[group], name, library);
+    return (high * art.width) / art.height;
+  });
+  const all = ratios.reduce((sum, ratio) => sum + ratio, 0);
+  const least = 18 * unit;
+  const size = Math.min(
+    (width - least * (cast.length - 1)) / all,
+    ...cast.map(({ high, sunk = 0 }) => most / (high * (1 - sunk))),
+  );
+  const gap = cast.length > 1 ? (width - size * all) / (cast.length - 1) : 0;
+  let x = cast.length > 1 ? left : left + (width - size * all) / 2;
+  return cast.map(({ id, art, high, sunk = 0 }, index) => {
+    const across = (ratios[index] ?? 0) * size;
+    const height = high * size;
+    const drawn = paintedAt(
+      input,
+      id,
+      art,
+      { x: x + across / 2, ground: ground + height * sunk, height },
+      { solid: [{ left: 0, top: 0, width: 1, height: 1 - sunk }] },
+    );
+    x += across + gap;
+    return drawn;
+  });
+}
+
+/** How high Emilia is on the board, and how high the scene at its foot can be. */
+const EMILIA = { wide: 150, square: 130, post: 190, tall: 250 } as const;
+const SCENE = { wide: 300, square: 190, post: 290, tall: 400 } as const;
+/** Lower, the characters are only noise. */
+const LEAST_SCENE = 120;
+const ROW = { least: 108, most: 176 };
+const PAD = 40;
+
+const detailItems = (fields: TemplateInput["fields"], color: Color) =>
+  [
+    { id: "edition", text: fields.edition, face: "text" as const, max: 30, lines: 1 },
+    ...linkItems(fields, { max: 34, gap: 14 }),
+  ].map((item) => ({ ...item, color }));
+
+const headItems = (fields: TemplateInput["fields"], max: number, lines: number) => [
+  { id: "headline", text: fields.headline, max, lines },
+  { id: "lead", text: fields.lead, face: "text" as const, max: 36, lines: 4, gap: 30 },
+];
+
+/** A story is read on the phone that would have to scan the code. */
+function codeIn({ area, shape, unit }: Frame, target: string | undefined): Drawing | null {
+  const isStory = shape === "tall" && area.top > 200 * unit;
+  if (!target || isStory) return null;
+  const side = 180 * unit;
+  return code(target, {
+    ...{ left: rightOf(area) - side, top: bottomOf(area) - side, width: side, height: side },
+  });
 }
 
 export function informationSheet(input: TemplateInput): Sheet {
-  const { fields, format, images } = input;
+  const { photo } = input.images;
+  return photo ? withPhoto(input, photo) : inPlace(input);
+}
+
+function inPlace(input: TemplateInput): Sheet {
+  const { fields, format } = input;
   const frame = frameOf(input);
-  const { area, shape, unit } = frame;
+  const { area, shape, type, unit } = frame;
   const isWide = shape === "wide";
+  const place = PLACES[fields.illustration ?? ""] ?? COAST;
   const points = pointsIn(fields);
-  const isStory = shape === "tall" && area.top > 200 * unit;
-  const side = fields.qr && !isStory ? 180 * unit : 0;
-  const { photo } = images;
-
-  const photoBox: Box | null = !photo
-    ? null
-    : isWide
-      ? { left: format.width * 0.68, top: 0, width: format.width * 0.32, height: format.height }
-      : { left: 0, top: 0, width: format.width, height: format.height * 0.26 };
-  const floorOf = (details: readonly { box: Box }[]) =>
-    Math.min(
-      frame.body.top + frame.body.height,
-      side ? bottomOf(area) - side - 40 * unit : Number.POSITIVE_INFINITY,
-      ...details.map(({ box }) => box.top - 40 * unit),
-    );
-  const right = photoBox && isWide ? photoBox.left - 50 * unit : rightOf(area);
-  const details = besideLogo(
-    frame,
-    [
-      { id: "edition", text: fields.edition, face: "text", max: 30, lines: 1 },
-      ...linkItems(fields, { max: 34, gap: 14 }),
-    ],
-    { right: right - (side ? side + 24 * unit : 0), rises: 170 },
+  const qr = codeIn(frame, fields.qr);
+  const details = besideLogo(frame, detailItems(fields, INKS[place.ground].text), {
+    ...{ right: (qr ? qr.box.left : rightOf(area)) - (qr ? 24 * unit : 0), rises: 130 },
+  });
+  const stand = Math.min(
+    groundOf(frame).stand,
+    ...(isWide ? [frame.logo.top - 14 * unit] : []),
+    ...[...details, ...(qr ? [qr] : [])].map(({ box }) => box.top - 26 * unit),
   );
-  const top = photoBox && !isWide ? Math.max(area.top, bottomOf(photoBox) + 60 * unit) : area.top;
-  const body = { left: area.left, top, width: right - area.left, height: floorOf(details) - top };
-  const hasDrawing = !photo && Boolean(ILLUSTRATIONS[fields.illustration ?? ""]);
-  const columns = isWide && !photo && points.length > FEW_POINTS ? 2 : 1;
-  const beside = isWide && !photo && columns === 1;
+  const line = stand - (isWide ? 34 : 44) * unit;
+  const isWater = place.kind === "night" || place.kind === "sea";
+  const perched = EMILIA[shape] * unit;
+  const comfortable = points.length * ROW.most * type + PAD * unit;
 
-  const headWidth = beside ? body.width * 0.36 : body.width * (hasDrawing ? 0.56 : 1);
+  const column = isWide ? area.width * 0.4 : area.width - perched * 0.56 - 40 * unit;
   const head = stack(
     frame,
-    { ...body, width: headWidth, height: body.height * (beside ? 0.7 : 0.34) },
-    [
-      { id: "headline", text: fields.headline, max: beside ? 116 : 128, lines: beside ? 5 : 3 },
-      { id: "lead", text: fields.lead, face: "text", max: 34, lines: 5, gap: 32 },
-    ],
+    { ...area, width: column, height: (line - area.top) * (isWide ? 0.56 : 0.3) },
+    headItems(fields, isWide ? 128 : 150, isWide ? 4 : 3),
   );
-  const start = endOf(head, body.top) + 56 * unit;
-  const rows = beside
-    ? { ...body, left: body.left + body.width * 0.42, width: body.width * 0.58 }
-    : { ...body, top: start, height: bottomOf(body) - start };
-  const drawing = !hasDrawing
-    ? null
-    : standing(
+  const headEnd = endOf(head, area.top);
+
+  const top = isWide
+    ? area.top + perched * 0.9
+    : Math.max(headEnd + 48 * unit, area.top + perched * 0.96);
+  const needed = points.length * ROW.least * type + PAD * unit;
+  // In a tall piece the scene is under the board, and what it leaves decides how large it is.
+  const spare = line - top - needed;
+  const scene = isWide
+    ? Math.min(SCENE.wide * unit, line - headEnd - 30 * unit)
+    : Math.min(SCENE[shape] * unit, Math.max(spare, line - top - comfortable));
+  const hasCast = scene >= LEAST_SCENE * unit;
+  const floor = isWide ? line - 46 * unit : hasCast ? line - scene - 14 * unit : line - 30 * unit;
+  const height = Math.min(floor - top, comfortable);
+  const left = isWide ? area.left + area.width * 0.45 : area.left;
+  const box: Box = {
+    ...{ left, top: isWide ? top + (floor - top - height) / 2 : top },
+    ...{ width: rightOf(area) - left, height },
+  };
+  const rows = table(frame, points, {
+    left: box.left + PAD * unit,
+    top: box.top + (PAD / 2) * unit,
+    width: box.width - PAD * 2 * unit,
+    height: box.height - PAD * unit,
+  });
+  const cast = hasCast
+    ? actors(
         input,
-        beside
-          ? { left: body.left, top: start, width: headWidth, height: bottomOf(body) - start }
-          : {
-              left: body.left + headWidth + 24 * unit,
-              top: body.top,
-              width: body.width - headWidth - 24 * unit,
-              height: start - body.top + 4 * unit,
-            },
-      );
-  const qr = side
-    ? code(fields.qr as string, {
-        ...{ left: right - side, top: bottomOf(area) - side, width: side, height: side },
-      })
-    : null;
-  const art =
-    photo && photoBox
-      ? picture(input, photo, { id: "photo", box: photoBox }, "object-fit:cover")
-      : drawing;
-  const list = table(frame, points, rows, columns);
-  const said = [...head, ...list, ...details, ...(qr ? [qr] : [])];
-  const tower = art ? null : coast(input, frame, said);
+        place.cast,
+        {
+          left: area.left,
+          width: isWide ? column : area.width,
+          ...{ ground: isWater ? line : stand },
+          most: isWide || isWater ? scene : scene + 30 * unit,
+        },
+        unit,
+      )
+    : [];
+  const emilia = paintedAt(input, "emilia", ["characters", "emilia"], {
+    ...{ x: rightOf(box) - perched * 0.34, ground: box.top + perched * 0.035, height: perched },
+  });
+  const taken = [...head.flatMap(rowsOf), box, emilia.box];
+  const scenery = around(frame, place, { line, taken });
   return {
-    color: "paper",
-    frame,
+    ...{ color: place.color, ground: place.ground, frame },
     blocks: [
-      ...(art ? [art] : []),
-      ...(tower ? [tower] : []),
+      ...scenery.behind,
+      legs(frame, box, line + 20 * unit),
+      ...(scenery.before.length > 0 ? [] : [shadows(frame, cast, 0.25, line)]),
+      board("board", box, frame, {
+        ...(place.kind === "night" && { edge: "yellow" as const }),
+        touches: rows.map(({ id }) => id),
+      }),
+      ...cast,
+      ...scenery.before,
+      emilia,
       ...head,
-      ...list,
+      ...rows,
       ...details,
       ...(qr ? [qr] : []),
     ],
-    motion: points
-      .map((_, index) => arrives(`line${index + 1}`, "translateX(-120%)", { at: 300, lasts: 700 }))
-      .join("\n      "),
+    motion: [
+      scenery.motion,
+      arrives("emilia", `translateY(-${Math.round(bottomOf(emilia.box) + 40)}px)`, {
+        ...{ at: 700, lasts: 800 },
+      }),
+      ...cast.map(({ id }, index) =>
+        place.kind === "road"
+          ? arrives(id, `translateX(-${Math.round(format.width)}px)`, { at: 200, lasts: 1900 })
+          : moves(id, `greets-${id}`, GREETS, {
+              ...{ at: 900 + index * 220, lasts: 1300, turns: 3, easing: "ease-in-out" },
+            }),
+      ),
+    ].join("\n      "),
+  };
+}
+
+const GREETS = "0%, 100% { transform: none; } 50% { transform: translateY(-5%) rotate(-3deg); }";
+
+/** The photo is the scene, and the points go beside it. */
+function withPhoto(input: TemplateInput, photo: BrandAsset): Sheet {
+  const { fields, format } = input;
+  const frame = frameOf(input);
+  const { area, body, shape, unit } = frame;
+  const isWide = shape === "wide";
+  const box: Box = isWide
+    ? { left: format.width * 0.66, top: 0, width: format.width * 0.34, height: format.height }
+    : { left: 0, top: 0, width: format.width, height: format.height * 0.28 };
+  const right = isWide ? box.left - 50 * unit : rightOf(area);
+  const scan = codeIn(frame, fields.qr);
+  const qr = scan && moved(scan, { left: right - scan.box.width });
+  const details = besideLogo(frame, detailItems(fields, "navy"), {
+    ...{ right: qr ? qr.box.left - 24 * unit : right, rises: 130 },
+  });
+  const top = isWide ? area.top : Math.max(area.top, bottomOf(box) + 56 * unit);
+  const end = Math.min(
+    bottomOf(body),
+    ...[...details, ...(qr ? [qr] : [])].map((block) => block.box.top - 36 * unit),
+  );
+  const width = right - area.left;
+  const head = stack(
+    frame,
+    { left: area.left, top, width, height: (end - top) * 0.34 },
+    headItems(fields, 120, 3),
+  );
+  const from = endOf(head, top) + 40 * unit;
+  const rows = table(frame, pointsIn(fields), {
+    ...{ left: area.left, top: from, width, height: end - from },
+  });
+  return {
+    ...{ color: "paper", frame },
+    blocks: [
+      picture(input, photo, { id: "photo", box }, "object-fit:cover"),
+      ...head,
+      ...rows,
+      ...details,
+      ...(qr ? [qr] : []),
+    ],
+    motion: arrives("photo", isWide ? "translateX(100%)" : "translateY(-100%)"),
   };
 }

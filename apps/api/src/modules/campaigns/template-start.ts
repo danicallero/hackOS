@@ -140,12 +140,17 @@ function capitalized(text: string, language: Language): string {
   return text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
 }
 
-function whenAndWhere({ edition, language }: Start, item: AudienceScheduleItem) {
+function dayName(date: Date | string, timeZone: string, language: Language): string {
   const write = (options: Intl.DateTimeFormatOptions) =>
-    formatInZone(item.startsAt, edition.timezone, language, options);
+    formatInZone(date, timeZone, language, options);
+  return capitalized(`${write({ weekday: "long" })} ${write({ day: "numeric" })}`, language);
+}
+
+function whenAndWhere({ edition, language }: Start, item: AudienceScheduleItem) {
   const text = resolveScheduleText(item, language);
-  const day = capitalized(`${write({ weekday: "long" })} ${write({ day: "numeric" })}`, language);
-  const time = write({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const day = dayName(item.startsAt, edition.timezone, language);
+  const clock = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
+  const time = formatInZone(item.startsAt, edition.timezone, language, clock);
   return {
     title: text.title,
     label: `${text.title}, ${day}, ${time}`,
@@ -183,6 +188,8 @@ async function meals(start: Start): Promise<Subject[]> {
 
 /** As many as the activities of `schedule`. */
 const ROWS = 6;
+/** As many as the points of `information`. */
+const POINTS = 6;
 
 /** A row without its title is not drawn, and an activity would be missing without anybody noticing. */
 function rowTitle(title: string, maxLength: number): string {
@@ -222,26 +229,82 @@ async function days(start: Start): Promise<Subject[]> {
 }
 
 /** H60: only the results anybody can see. */
-async function winners({ language }: Start): Promise<Subject[]> {
+async function winners(start: Start): Promise<Subject[]> {
   const rows = await visibleWinnerRows(pool, null);
-  const { rows: titles } = await pool.query<{ id: number; title: string }>(
-    `SELECT id, COALESCE(NULLIF(title_i18n->>$2, ''), title) AS title
-       FROM challenges WHERE id = ANY($1::int[])`,
-    [rows.map(({ challengeId }) => challengeId), language],
+  const { rows: prizes } = await pool.query<{ id: number; title: string; sponsor: string | null }>(
+    `SELECT c.id, COALESCE(NULLIF(c.title_i18n->>$2, ''), c.title) AS title, e.name AS sponsor
+       FROM challenges c
+       LEFT JOIN enterprises e ON e.id = c.enterprise_id AND e.visibility = 'visible'
+      WHERE c.id = ANY($1::int[])`,
+    [rows.map(({ challengeId }) => challengeId), start.language],
   );
   return rows.map(({ challengeId, rank, repoId, repoName }) => {
-    const prize = titles.find(({ id }) => id === challengeId)?.title ?? "";
+    const { title = "", sponsor = null } = prizes.find(({ id }) => id === challengeId) ?? {};
     return {
       id: `${challengeId}-${repoId}`,
-      label: `${repoName}, ${prize}`,
-      fields: { project: repoName, prize, position: String(rank) },
+      label: `${repoName}, ${title}`,
+      fields: {
+        ...{ project: repoName, prize: title, position: String(rank) },
+        ...(sponsor && { sponsorLabel: say(start, "prizeBy"), sponsor }),
+      },
     };
   });
 }
 
+/** The texts of a post that is written every year, by the name of each field. */
+function usual(start: Start, id: string, names: readonly string[], more: Fields = {}): Subject {
+  const fields = Object.fromEntries(names.map((name) => [name, say(start, `${id}.${name}`)]));
+  return { id, label: say(start, `${id}.headline`), fields: { ...fields, ...more } };
+}
+
+/** A point for each day of the event, for its author to write the hours. */
+function eventDays({ edition, language }: Start): Fields {
+  const { event_starts_at: first, event_ends_at: last, timezone } = edition;
+  if (!first || !last) return {};
+  const length = Math.min(daysUntil(last, first.getTime(), timezone) + 1, POINTS);
+  const { year, month, day } = zonedParts(first.getTime(), timezone);
+  return Object.fromEntries(
+    Array.from({ length }, (_, index) => {
+      const date = new Date(Date.UTC(year, month - 1, day + index));
+      return [`item${index + 1}`, dayName(date, "UTC", language)];
+    }),
+  );
+}
+
+async function information(start: Start): Promise<Subject[]> {
+  const points = ["item1", "item2", "item2Detail", "item3", "item3Detail"];
+  return [
+    usual(start, "bring", ["headline", ...points, "item4", "item4Detail"], {
+      illustration: "crab",
+    }),
+    usual(start, "provide", ["headline", ...points, "item1Detail"], { illustration: "compass" }),
+    usual(start, "arrive", ["headline"], {
+      ...{ lead: start.edition.venue_name, illustration: "bus" },
+      ...eventDays(start),
+    }),
+    usual(start, "showers", ["headline", "lead"], {
+      illustration: "shrimp",
+      ...eventDays(start),
+    }),
+  ];
+}
+
+const notice = async (start: Start): Promise<Subject[]> => [
+  usual(start, "moved", ["headline"], { level: "change" }),
+  usual(start, "closed", ["headline", "detail"], { level: "info" }),
+];
+
+const photo = async (start: Start): Promise<Subject[]> => [
+  usual(start, "thanks", ["headline", "lead"]),
+  usual(start, "giveaway", ["headline", "lead"], { color: "yellow" }),
+];
+
 const SUBJECTS: Record<string, (start: Start) => Promise<Subject[]>> = {
   activity: activities,
+  information,
   meal: meals,
+  notice,
+  photo,
   schedule: days,
   winners,
 };

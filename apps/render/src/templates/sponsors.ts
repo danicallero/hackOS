@@ -1,22 +1,32 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import type { Box } from "../blocks/poster.js";
+import { paintedAt } from "../blocks/cast.js";
+import { type Floor, type Floors, houseOf } from "../blocks/house.js";
+import { pavement } from "../blocks/setting.js";
 import {
   arrives,
+  besideLogo,
+  bottomOf,
   type Drawing,
+  endOf,
   frameOf,
+  linkItems,
   picture,
+  rightOf,
+  rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
   sheetDocument,
-  slab,
   stack,
 } from "../blocks/sheet.js";
-import { wallOf } from "../blocks/wall.js";
-import type { BrandAsset } from "../brand/library.js";
+import { shade } from "../brand/shades.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
-/** #1420, #2207: everybody who makes the edition possible. Their logos are the piece. */
+/**
+ * #1420, #2207: everybody who makes the edition possible, each in a window of the house of the public
+ * site. With their levels, the first is in the gallery, the second in the floors under it and the
+ * others share the ground floor.
+ */
 export const sponsorsTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.sponsors,
   durationSeconds: SHEET_SECONDS,
@@ -25,117 +35,97 @@ export const sponsorsTemplate: CampaignTemplate = {
   compose: (input) => sheetDocument(input, sponsorsSheet(input)),
 };
 
-const MOST_COLUMNS = 4;
-/** The share of its cell a logo can fill, so each has air around it. */
-const FILL = { width: 0.72, height: 0.6 };
-
-interface Grid {
-  columns: number;
-  rows: number;
-  area: number;
-}
-
-/** One surface for every logo, as large as the cells of this grid let the most awkward one be. */
-function gridOf(logos: readonly BrandAsset[], box: Box, columns: number): Grid {
-  const rows = Math.ceil(logos.length / columns);
-  const cell = {
-    width: (box.width / columns) * FILL.width,
-    height: (box.height / rows) * FILL.height,
-  };
-  const areas = logos.map(({ width, height }) => {
-    const ratio = width / height;
-    return Math.min(cell.width ** 2 / ratio, cell.height ** 2 * ratio);
-  });
-  return { columns, rows, area: Math.min(...areas) };
-}
-
-/** The cell of each logo, in their order, and the logo in its middle. A short last row fills its width. */
-export function logoGrid(logos: readonly BrandAsset[], box: Box): { cell: Box; logo: Box }[] {
-  const grids = Array.from({ length: Math.min(MOST_COLUMNS, logos.length) }, (_, index) =>
-    gridOf(logos, box, index + 1),
-  );
-  const { columns, rows, area } = grids.reduce(
-    (best, grid) => (grid.area > best.area ? grid : best),
-    gridOf(logos, box, 1),
-  );
-  const high = box.height / rows;
-  return logos.map(({ width, height }, index) => {
-    const row = Math.floor(index / columns);
-    const wide = box.width / Math.min(columns, logos.length - row * columns);
-    const left = box.left + (index % columns) * wide;
-    const cell = { left, top: box.top + row * high, width: wide, height: high };
-    const drawn = Math.sqrt((area * height) / width);
-    const across = (drawn * width) / height;
-    return {
-      cell,
-      logo: {
-        ...{ left: left + (wide - across) / 2, top: cell.top + (high - drawn) / 2 },
-        ...{ width: across, height: drawn },
-      },
-    };
-  });
-}
-
-/** The lines between cells: one for each boundary, and none around the grid. */
-function linesOf(cells: readonly Box[], grid: Box, whole: Box, line: number): Box[] {
-  return cells.flatMap((cell) => [
-    ...(cell.left > grid.left
-      ? [{ ...cell, left: cell.left - line / 2, width: line }]
-      : cell.top > grid.top
-        ? [{ ...whole, top: cell.top - line / 2, height: line }]
-        : []),
-  ]);
-}
-
-/** Of the height of a tall piece. */
-const HEAD = { wide: 0, square: 0.25, post: 0.24, tall: 0.17 } as const;
+/** How high Emilia is on the roof. */
+const WALKER = { wide: 120, square: 116, post: 150, tall: 190 } as const;
 
 const orderOf = (name: string) => Number(name.replace("logo", ""));
 
+/** Who is in each part of the house; nobody says the levels of an upload. */
+function floorsOf(logos: Floor, levels = ""): Floors {
+  const levelOf = levels.split(",").map((level) => Number(level) || Number.POSITIVE_INFINITY);
+  if (levelOf.length !== logos.length || new Set(levelOf).size === 1) {
+    return { gallery: [], windows: logos, ground: [], hasLevels: false };
+  }
+  const among = (isIn: (level: number) => boolean) =>
+    logos.filter((_, index) => isIn(levelOf[index] as number));
+  return {
+    gallery: among((level) => level <= 1),
+    windows: among((level) => level === 2),
+    ground: among((level) => level > 2),
+    hasLevels: true,
+  };
+}
+
 export function sponsorsSheet(input: TemplateInput): Sheet {
-  const { fields, images } = input;
+  const { fields, format, images } = input;
   const frame = frameOf(input);
   const { area, shape, unit } = frame;
-  const isDark = fields.logoSurface === "dark";
-  const wall = wallOf(frame, fields, { high: HEAD[shape], isDark });
-  const { content, headArea, line, ink } = wall;
+  const isWide = shape === "wide";
+  const details = besideLogo(
+    frame,
+    [
+      { id: "edition", text: fields.edition, face: "text" as const, max: 30, lines: 1 },
+      ...linkItems(fields, { max: 34, gap: 14 }),
+    ].map((item) => ({ ...item, color: "paper" as const })),
+    { rises: 130 },
+  );
+  const floor =
+    Math.min(frame.logo.top, ...details.map(({ box }) => box.top)) - (isWide ? 36 : 50) * unit;
+  const walker = WALKER[shape] * unit;
+  const column = isWide ? area.width * 0.36 : area.width;
   const said = stack(
     frame,
-    { ...headArea, height: headArea.height - 40 * unit },
+    { ...area, width: column, height: (floor - area.top) * (isWide ? 0.94 : 0.3) },
     [
-      { id: "headline", text: fields.headline, max: 132, lines: shape === "wide" ? 6 : 3 },
+      { id: "headline", text: fields.headline, max: isWide ? 140 : 104, lines: isWide ? 6 : 3 },
       { id: "lead", text: fields.lead, face: "text", max: 36, lines: 6, gap: 32 },
     ],
-    shape === "wide" ? "top" : "middle",
+    isWide ? "middle" : "top",
   );
-  // The grid of a profile cuts the sides of a square.
-  const grid = shape === "square" ? { ...content, left: area.left, width: area.width } : content;
+  const house = isWide
+    ? { left: area.left + area.width * 0.41, width: format.width - area.left - area.width * 0.41 }
+    : // The grid of a profile cuts the sides of a square.
+      shape === "square"
+      ? { left: area.left - 24 * unit, width: area.width + 48 * unit }
+      : { left: format.width * 0.03, width: format.width * 0.94 };
+  // She walks beside the last words when they are short, and under them when they are not.
+  const from = house.left + house.width * 0.6;
+  const beside = said
+    .flatMap(rowsOf)
+    .filter((row) => rightOf(row) > from)
+    .map((row) => bottomOf(row) + walker + 14 * unit);
+  const roof = isWide
+    ? area.top * 0.5 + walker
+    : Math.max(endOf(said, area.top) + 50 * unit, area.top + walker, ...beside);
   const logos = Object.entries(images).sort(([a], [b]) => orderOf(a) - orderOf(b));
-  const places = logoGrid(
-    logos.map(([, asset]) => asset),
-    grid,
+  const { box, front, places } = houseOf(
+    input,
+    floorsOf(logos, fields.levels),
+    { ...house, top: roof, height: floor - roof - 8 * unit },
+    { isDark: fields.logoSurface === "dark" },
   );
-  const lines = linesOf(
-    places.map(({ cell }) => cell),
-    grid,
-    content,
-    line,
-  );
-  const drawn = logos.map(
-    ([name, asset], index): Drawing => ({
-      ...picture(input, asset, { id: name, box: (places[index] as { logo: Box }).logo }),
-      role: "mark",
-    }),
-  );
+  const emilia = paintedAt(input, "walker", ["characters", "emiliaKick"], {
+    ...{ x: rightOf(box) - 92 * unit, ground: box.top + 5 * unit, height: walker },
+  });
+  const drawn = logos.flatMap(([name, asset]): Drawing[] => {
+    const box = places.get(name);
+    return box ? [{ ...picture(input, asset, { id: name, box }), role: "mark" }] : [];
+  });
   return {
-    ...{ color: "sky", ground: isDark ? "navy" : "paper", frame },
+    ...{ color: "sky", ground: "navy", frame },
     blocks: [
-      ...wall.ground,
-      ...lines.map((box, index) => slab(`line-${index + 1}`, box, ink)),
+      ...front,
+      pavement(frame, floor, shade("navy")),
+      emilia,
       ...drawn,
       ...said,
-      ...wall.details,
+      ...details,
     ],
-    motion: arrives("headline", "translateX(-110%)", { lasts: 700 }),
+    motion: [
+      arrives("walker", "translateX(60%)", { at: 200, lasts: 1400 }),
+      ...drawn.map(({ id }, index) =>
+        arrives(id, "scale(0)", { at: 380 + index * 90, lasts: 600 }),
+      ),
+    ].join("\n      "),
   };
 }

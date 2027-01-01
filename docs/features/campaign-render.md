@@ -71,7 +71,7 @@ The files of HackUDC 2027, in `apps/api/assets/brand/hackudc-2027/`, come from:
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing and with the proportions of its slot | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
-| `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
+| `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg`, `window-open.svg`, `window-closed.svg`, `window-side.svg` | The organization's design pack |
 | `organizer/` | `organizer.svg`, `organizer-cream.svg`: the logo of GPUL in color, and in one color for the laptop of the link preview | hackudc.com and the logo pack of GPUL |
 
 `pnpm --filter @hackos/render brand:check --brand <folder>` checks that a folder has a file for
@@ -179,8 +179,8 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   keeps its size and its room, and no text with real words goes under 20 px. What it cannot check is whether the piece is
   any good: look at it at its real size and as a 270 px thumbnail.
 - **Two families of drawings.** The painted ones are the files of the brand and the flat ones the vectors of
-  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal`, `schedule` and `sponsor` are painted;
-  `activity`, `winners` and `greeting` are flat.
+  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal`, `schedule`, `information`, `sponsor`
+  and `sponsors` are painted; `activity`, `winners`, `notice` and `greeting` are flat.
 - **A Coruña is spread across the set.** A piece has one element of the city at most, and it says something about the
   message or about where it happens. It stands at the foot or the edge with clear ground around it, never over the words
   or a logo. The words are laid out first and do not shrink for it: `placeFor` in `src/blocks/setting.ts` looks for room
@@ -192,13 +192,12 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   | `countdown` | A gallery |
   | `call` | The beach, behind the desk |
   | `greeting` | The seafront in `hello`, a gallery in `newYear` and `gift`; the others, only what their scene needs |
-  | `notice` | A small gull that flies in |
-  | `information` | The lighthouse in the corner, when there is no photo or illustration |
+  | `information` | The lighthouse in the sea at night, with `lighthouse` or no `illustration` |
   | `meal` | The red streetlight behind the table |
   | `statistics` | No place: the crab and the scallop stand on the longest bar |
   | `sponsor` | The galleries, with the banner and the panel on them |
-  | `activity`, `winners`, `photo`, `schedule` | No place |
-  | `sponsors` | No place: the logos of the sponsors take all the room |
+  | `sponsors` | The house of the sponsors of the public site |
+  | `activity`, `winners`, `notice`, `photo`, `schedule` | No place |
 
   `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
 - **One even edge around each flat character** (`silhouette` in `src/blocks/cast.ts`). It is a single light shape behind
@@ -229,27 +228,30 @@ make it look smaller, and at least 1000 px on its long side.
 
 ### `sponsors`
 
-Thanks to every sponsor at once (H50), as the wall of the screens of the venue (H42): the headline on a blue block and
-each logo in the middle of its cell, with one line between them. It takes from two to twelve images,
+Thanks to every sponsor at once (H50), on the house of the sponsors page of the public site, with
+Emilia on its roof (`src/blocks/house.ts`), made of the same drawings: each logo is in a window, and a window for nobody is closed. It takes from two to twelve images,
 `logo1` to `logo12`: the first two are required and they are drawn by their number, so the order of the sponsors is the
 one of the form. Without any uploaded, they are the logos of [the sponsors of the
 edition](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | Over the logos, or on their left in the wide formats |
+| `headline` (required) | 40 | Over the house, or on its left in the wide formats |
 | `lead` | 100 | Small text under it |
 | `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo of HackUDC |
-| `logoSurface` | | `light` (the default) or `dark`: the ground under the logos and the foot |
+| `logoSurface` | | `light` (the default) or `dark`: what is behind the glass |
 
-They go in as many columns as make them largest, all with the same surface whatever their shape. A last row with fewer
-logos shares its width among them.
+With the companies of the edition, hackOS fills `levels` with the level of each one (H45), such as `1,2,2,3`, and the
+house has the floors of the site: the first level in the large opening of the galleries, the second with a window each
+and the others together in the ground floor. Nobody is larger than someone of a level over theirs. The editor does not
+show `levels`; with uploaded logos there are none, and everybody has a window of the same size. The logos of a floor
+have the same surface whatever their shape.
 
 ### `information`
 
-Two to six short points (the prizes, what to bring, how to get there) in rows with a line over
-each; with five or six, a landscape piece has them in two columns unless it has a photo. It takes one
-optional image, `photo`, which runs off the edge.
+Two to six short points (the prizes, what to bring, how to get there) on a board with Emilia on
+it, planted where its `illustration` says. The characters are at its foot, and with many points the board takes their
+room. It takes one optional image, `photo`, which runs off the edge and takes the place of the scene.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -258,7 +260,7 @@ optional image, `photo`, which runs off the edge.
 | `item1Detail` … `item6Detail` | 50 | Small text under the title |
 | `item1Figure` … `item6Figure` | 7 | A large red figure before the title: a prize, a percentage |
 | `lead` | 100 | Small text under the headline |
-| `illustration` | | `lighthouse`, `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`), on the first line. None by default, or with a photo |
+| `illustration` | | `lighthouse`, `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`): the coast at night (the default), a street, the beach, the sea, a day on the sand or the road. Ignored with a photo |
 | `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo |
 | `qr` | 80 | What the QR code opens. The shorter, the better it scans |
 
@@ -299,14 +301,14 @@ change with the language: «Faltan 3 días», «Falta 1 día», «3 days to go»
 
 ### `schedule`
 
-What there is on a day (H47), as the screens of the venue show it (H42): the day on a blue block, with Emilia, and one
-row for each activity, with a line between them. The rows share the height, so a day with few activities has larger words.
+What there is on a day (H47), as the screens of the venue show it (H42): the day on a blue block, with Emilia, the
+times on a dark band and one row for each activity, with a line between them. The rows share the height, so a day with few activities has larger words.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `day` (required) | 24 | On the blue block: «Sábado 27» |
 | `activity1` (required) … `activity6` | 60 | The title of each row, all at one size, in up to two lines |
-| `activity1Time` (required) … `activity6Time` | 5 | In red, before the title |
+| `activity1Time` (required) … `activity6Time` | 5 | In yellow on the band, before the title |
 | `activity1Place` … `activity6Place` | 40 | Small text under the title |
 | `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo |
 
@@ -326,13 +328,14 @@ What there is to eat, when and where. Everyone is behind a long table with the d
 ### `notice`
 
 An operational notice during the event (H50): a room change, the wifi down, dinner served. The answer people look for is
-the largest thing in it: the `place`; without one, the `time`; without either, the notice itself. A small gull flies where the words leave it room.
+the largest thing in it: the `place`; without one, the `time`; without either, the notice itself. Emilia calls it out
+with her megaphone where the words leave her room.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `headline` (required) | 48 | Over the answer, or as the answer |
 | `level` (required) | | The color: `info` sky, `change` yellow, `urgent` red |
-| `place`, `time` | 32, 24 | The answer; with a place, the time goes in the bottom corner |
+| `place`, `time` | 32, 24 | The answer; with a place, the time goes under it |
 | `label` | 24 | Small text over the headline, such as «Urgente». Use it when the level has to be known without the color |
 | `detail` | 100 | Small text under the answer |
 | `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address and the QR code |
@@ -340,7 +343,8 @@ the largest thing in it: the `place`; without one, the `time`; without either, t
 ### `winners`
 
 One prize and the project that won it (H60). Everyone is on the podium, with Emilia and the cup on the step of the
-`position`; without one, they share a single step. An image of the project, `project`, takes the place of the podium.
+`position`; without one, they share a single step. An image, `project`, takes the place of the podium: the team
+with its prize, or the project.
 
 | Field | Max | Shown as |
 |---|---|---|

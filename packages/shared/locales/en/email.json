@@ -326,7 +326,49 @@
     "duration_one": "{{count}} hour",
     "duration_other": "{{count}} hours",
     "placesBefore": "There are",
-    "placesAfter": "places left"
+    "placesAfter": "places left",
+    "bring": {
+      "headline": "What to bring",
+      "item1": "Laptop and charger",
+      "item2": "Power strip",
+      "item2Detail": "To share a socket",
+      "item3": "Sleeping bag and mat",
+      "item3Detail": "If you are staying the night",
+      "item4": "Towel and flip-flops",
+      "item4Detail": "If you want to use the showers"
+    },
+    "provide": {
+      "headline": "What we provide",
+      "item1": "Food and drinks",
+      "item1Detail": "During the whole event",
+      "item2": "A place to code",
+      "item2Detail": "With tables, power and wifi",
+      "item3": "A place to sleep",
+      "item3Detail": "Bring your sleeping bag and mat"
+    },
+    "arrive": {
+      "headline": "How to get here"
+    },
+    "showers": {
+      "headline": "Shower times",
+      "lead": "Bring a towel, flip-flops and shower gel"
+    },
+    "closed": {
+      "headline": "Applications are closed",
+      "detail": "Thank you to everyone who applied"
+    },
+    "moved": {
+      "headline": "Room change"
+    },
+    "giveaway": {
+      "headline": "Giveaway!",
+      "lead": "How to take part is in the text of the post"
+    },
+    "thanks": {
+      "headline": "Thank you for coming!",
+      "lead": "See you at the next edition"
+    },
+    "prizeBy": "Prize by"
   },
   "discord": {
     "roleCommand": "Get your role for the event",

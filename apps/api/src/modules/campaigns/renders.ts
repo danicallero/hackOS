@@ -5,12 +5,14 @@ import {
   type CampaignPublicFact,
   type CampaignRenderOutput,
 } from "@hackos/shared/campaign-render";
+import type { CampaignBrandUse } from "@hackos/shared/campaign-template-brand";
 import type { CampaignTemplateSpec } from "@hackos/shared/campaign-templates";
 import { campaignTemplate } from "@hackos/shared/campaign-templates";
 import {
   CAMPAIGN_RENDER_MAX_PENDING,
   type CampaignAsset,
   type CampaignPieceContent,
+  type CampaignPieceVersion,
   type CampaignRender,
   type CampaignRenderPage,
   type CampaignRenderStatus,
@@ -31,7 +33,7 @@ import {
 import { deploymentBrand } from "../brand/deployment.js";
 import { brandFontHashes, brandHashes } from "../brand/files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
-import { companiesOf, readCompanyLogos } from "./companies.js";
+import { companiesOf, companyLevels, drawnAs, readCompanyLogos } from "./companies.js";
 import { assertPieceActive, findPiece, findVersion } from "./pieces.js";
 import { unpublishedFields } from "./public-results.js";
 import { assertBrandComplete } from "./render-brand.js";
@@ -116,7 +118,7 @@ export async function assertEditionOpen(db: Queryable): Promise<void> {
 }
 
 type FileKey = Pick<CampaignRender, "language" | "format" | "output">;
-/** `companies` are the addresses of the logos it is drawn with: a new logo has another. */
+/** `companies` is what it shows of each one (`drawnAs`). */
 type WantedFile = FileKey & { companies: string[] | null };
 
 const isSame = (a: FileKey, b: FileKey) =>
@@ -151,9 +153,28 @@ async function withCompanies(
   for (const file of files) {
     const { [file.language]: variant = { fields: {}, images: {} } } = content;
     const drawn = await companiesOf(client, template, file.format, variant);
-    wanted.push({ ...file, companies: drawn?.map(({ logoUrl }) => logoUrl) ?? null });
+    wanted.push({ ...file, companies: drawn?.map(drawnAs) ?? null });
   }
   return wanted;
+}
+
+/** #2138: what each file draws, with the levels of its companies, which decide some drawings. */
+async function brandUses(
+  client: Queryable,
+  template: CampaignTemplateSpec,
+  { content, design }: Pick<CampaignPieceVersion, "content" | "design">,
+  { languages, formats }: Pick<RequestRendersInput, "languages" | "formats">,
+): Promise<CampaignBrandUse[]> {
+  const uses: CampaignBrandUse[] = [];
+  for (const language of languages) {
+    const { [language]: variant = { fields: {}, images: {} } } = content;
+    for (const format of formats) {
+      const companies = await companiesOf(client, template, format, variant);
+      const fields = { ...variant.fields, ...companyLevels(template, companies) };
+      uses.push({ format, fields, images: Object.keys(variant.images), design });
+    }
+  }
+  return uses;
 }
 
 /** Before the campaign is locked, because it reads the files from storage (#2207). */
@@ -281,11 +302,7 @@ export async function requestRenders(
     await assertRenderable(client, { campaignId, template }, version.content, languages);
     await assertBrandComplete(
       template.id,
-      languages.flatMap((language) => {
-        const { fields = {}, images = {} } = version.content[language] ?? {};
-        const { design } = version;
-        return formats.map((format) => ({ format, fields, images: Object.keys(images), design }));
-      }),
+      await brandUses(client, template, version, { languages, formats }),
     );
     const wanted = await withCompanies(client, { template, content: version.content }, files);
     const versionId = await versionIdOf(client, pieceId, number);

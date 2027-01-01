@@ -26,6 +26,8 @@ export interface CampaignTemplateCompanies {
   notIn?: readonly CampaignFormatId[];
   /** The text that says the name of the one company, so choosing it writes it. */
   nameField?: string;
+  /** The field hackOS fills with the level of each one (H45), in their order: «1,2,2,3». */
+  levelsField?: string;
 }
 
 export interface CampaignTemplateSpec {
@@ -108,7 +110,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   notice: {
     id: "notice",
-    version: 4,
+    version: 5,
     requiredFields: ["headline", "level"],
     optionalFields: ["label", "detail", "place", "time", "infoLabel", "cta", "qr"],
     fieldMaxLength: {
@@ -159,11 +161,16 @@ export const CAMPAIGN_TEMPLATES = {
   },
   sponsors: {
     id: "sponsors",
-    version: 3,
+    version: 4,
     requiredFields: ["headline"],
     optionalFields: ["lead", "edition", "infoLabel", "cta", "logoSurface"],
     requiredImages: ["logo1", "logo2"],
-    companies: { kinds: ["sponsor"], images: numbered("logo", 12), byDefault: "all" },
+    companies: {
+      kinds: ["sponsor"],
+      images: numbered("logo", 12),
+      byDefault: "all",
+      levelsField: "levels",
+    },
     optionalImages: [
       "logo3",
       "logo4",
@@ -271,7 +278,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   schedule: {
     id: "schedule",
-    version: 1,
+    version: 2,
     requiredFields: ["day", "activity1", "activity1Time"],
     optionalFields: [
       "activity1Place",
@@ -321,7 +328,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   information: {
     id: "information",
-    version: 4,
+    version: 5,
     requiredFields: ["headline", "item1", "item2"],
     optionalFields: [
       "lead",
@@ -556,8 +563,11 @@ export function campaignFieldProblems(
   template: CampaignTemplateSpec,
   fields: Readonly<Record<string, string>>,
 ): CampaignInputProblem[] {
-  const { requiredFields, optionalFields } = template;
-  const isKnown = (name: string) => requiredFields.includes(name) || optionalFields.includes(name);
+  const { requiredFields, optionalFields, companies } = template;
+  const isKnown = (name: string) =>
+    requiredFields.includes(name) ||
+    optionalFields.includes(name) ||
+    name === companies?.levelsField;
   const names = Object.keys(fields);
   return [
     ...named(

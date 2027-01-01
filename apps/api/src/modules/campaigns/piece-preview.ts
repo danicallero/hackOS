@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { pool } from "../../db/pool.js";
 import { BadRequestError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { readPieceBrand } from "../brand/files.js";
-import { companiesOf, readCompanyLogos } from "./companies.js";
+import { companiesOf, companyLevels, readCompanyLogos } from "./companies.js";
 import { assertDesignOf, findPiece } from "./pieces.js";
 import { assertBrandComplete } from "./render-brand.js";
 import { drawingProblems, refuseProblems } from "./render-check.js";
@@ -87,11 +87,14 @@ async function preview(
   const examples = Object.entries(campaignTemplateExample(template.id, language)).filter(([name]) =>
     isMissing("field", name),
   );
-  const fields = { ...variant.fields, ...Object.fromEntries(examples) };
+  const companies = await companiesOf(pool, template, format, variant);
+  const fields = {
+    ...{ ...variant.fields, ...Object.fromEntries(examples) },
+    ...companyLevels(template, companies),
+  };
   const noImage = (template.requiredImages ?? []).filter((name) => isMissing("image", name));
   const drawn = { format, fields, images: Object.keys(variant.images), design };
   await assertBrandComplete(template.id, [drawn]);
-  const companies = await companiesOf(pool, template, format, variant);
   const logos = await readCompanyLogos(template, companies ?? []);
   const example = noImage.length > 0 ? await exampleLogo() : "";
   const confirmedPublic = campaignRevealedFacts(template, fields);
@@ -99,7 +102,8 @@ async function preview(
     return await previewRemotely(
       {
         request: {
-          ...{ template: template.id, format, locale: language, output: "png", fields },
+          ...{ template: template.id, format, locale: language, output: "png" },
+          fields,
           ...(design && { design }),
           ...(confirmedPublic.length > 0 && { confirmedPublic }),
         },

@@ -326,7 +326,49 @@
     "duration_one": "{{count}} hora",
     "duration_other": "{{count}} horas",
     "placesBefore": "Quedan",
-    "placesAfter": "prazas"
+    "placesAfter": "prazas",
+    "bring": {
+      "headline": "Que traer",
+      "item1": "Portátil e cargador",
+      "item2": "Regreta",
+      "item2Detail": "Para compartir enchufe",
+      "item3": "Saco e esterilla",
+      "item3Detail": "Se quedas a durmir",
+      "item4": "Toalla e chancletas",
+      "item4Detail": "Se vas usar as duchas"
+    },
+    "provide": {
+      "headline": "Poñémolo nós",
+      "item1": "Comida e bebida",
+      "item1Detail": "Durante todo o evento",
+      "item2": "Un sitio para programar",
+      "item2Detail": "Con mesas, luz e wifi",
+      "item3": "Un sitio para durmir",
+      "item3Detail": "Trae o teu saco e a túa esterilla"
+    },
+    "arrive": {
+      "headline": "Como chegar"
+    },
+    "showers": {
+      "headline": "Horario das duchas",
+      "lead": "Trae toalla, chancletas e xel"
+    },
+    "closed": {
+      "headline": "Inscricións pechadas",
+      "detail": "Grazas a todas as persoas que vos apuntastes"
+    },
+    "moved": {
+      "headline": "Cambio de aula"
+    },
+    "giveaway": {
+      "headline": "Sorteo!",
+      "lead": "Contámosche como participar no texto da publicación"
+    },
+    "thanks": {
+      "headline": "Grazas por vir!",
+      "lead": "Vémonos na próxima edición"
+    },
+    "prizeBy": "Premio de"
   },
   "discord": {
     "roleCommand": "Consegue o teu rol do evento",

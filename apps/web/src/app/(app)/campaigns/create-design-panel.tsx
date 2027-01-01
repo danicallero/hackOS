@@ -5,6 +5,7 @@ import type { CampaignFormatId, CampaignPiecePreview } from "@hackos/shared/camp
 import type { CampaignTemplateStart } from "@hackos/shared/campaign-template-start";
 import {
   CAMPAIGN_TEMPLATES,
+  type CampaignTemplateId,
   campaignCompanyImages,
   campaignTemplate,
 } from "@hackos/shared/campaign-templates";
@@ -46,14 +47,28 @@ import { peekServerState } from "@/lib/server-state";
 import { drawable, MAX_HEIGHT, PreviewError, Stage } from "./[id]/pieces/[pieceId]/piece-preview";
 
 /** The brand sheet and the sample are for whoever makes templates, not for a campaign. */
-const NOT_FOR_CAMPAIGNS: readonly string[] = [
-  CAMPAIGN_DESIGN_TEMPLATE,
-  CAMPAIGN_TEMPLATES["brand-sheet"].id,
-  CAMPAIGN_TEMPLATES.sample.id,
-];
-const READY_MADE = Object.values(CAMPAIGN_TEMPLATES).filter(
-  ({ id }) => !NOT_FOR_CAMPAIGNS.includes(id),
-);
+type ReadyMadeId = Exclude<
+  CampaignTemplateId,
+  typeof CAMPAIGN_DESIGN_TEMPLATE | "brand-sheet" | "sample"
+>;
+/** When each one is usually posted, in that order: nobody looks for a winner before the event. */
+const MOMENTS = {
+  campaignDesignBefore: [
+    "announcement",
+    "sponsor",
+    "call",
+    "statistics",
+    "places-left",
+    "countdown",
+    "information",
+    "greeting",
+  ],
+  campaignDesignDuring: ["schedule", "activity", "notice", "meal"],
+  campaignDesignAfter: ["winners", "photo", "sponsors", "mosaic"],
+} as const satisfies Record<string, readonly ReadyMadeId[]>;
+const READY_MADE = Object.values(MOMENTS)
+  .flat()
+  .map((id) => CAMPAIGN_TEMPLATES[id]);
 
 interface DesignedPost {
   id: number;
@@ -228,13 +243,12 @@ function StartPicker({
       title: t("campaignStartTemplates"),
       items: kept.map((piece) => ({ value: String(piece.id), label: piece.name })),
     },
-    {
-      title: t("campaignDesignReadyMade"),
-      items: READY_MADE.map((template) => ({
-        value: template.id as string,
-        label: templateName(template.id, t),
-      })),
-    },
+    ...(["campaignDesignBefore", "campaignDesignDuring", "campaignDesignAfter"] as const).map(
+      (moment) => ({
+        title: t(moment),
+        items: MOMENTS[moment].map((value: string) => ({ value, label: templateName(value, t) })),
+      }),
+    ),
   ].filter(({ items }) => items.length > 0);
   if (!isBeside) {
     return (
@@ -339,10 +353,8 @@ function ReadyMadePreview({
         draw={(signal) =>
           piecesApi.previewTemplate(templateId, { language, format, fields: fields ?? {} }, signal)
         }
+        note={isMissing && t("campaignPiecePreviewExample")}
       />
-      <p role="status" className="type-meta empty:hidden">
-        {isMissing && t("campaignPiecePreviewExample")}
-      </p>
     </>
   );
 }
@@ -414,6 +426,7 @@ function Drawn({
   error: sourceError,
   onRetry,
   draw,
+  note = false,
 }: {
   language: Language;
   format: CampaignFormatId;
@@ -422,6 +435,8 @@ function Drawn({
   error: unknown;
   onRetry: () => unknown;
   draw: (signal: AbortSignal) => Promise<CampaignPiecePreview>;
+  /** About the drawing, so only under one. */
+  note?: string | false;
 }) {
   const { t } = useLocale();
   const key = JSON.stringify({ from, language, format });
@@ -441,10 +456,15 @@ function Drawn({
     return <Skeleton className="w-full rounded-surface" style={{ height: MAX_HEIGHT }} />;
   }
   return (
-    <Stage
-      key={key}
-      piece={{ ...drawing.data, key, language, format }}
-      title={t("campaignPiecePreviewOf", { language: languageName(language) })}
-    />
+    <>
+      <Stage
+        key={key}
+        piece={{ ...drawing.data, key, language, format }}
+        title={t("campaignPiecePreviewOf", { language: languageName(language) })}
+      />
+      <p role="status" className="type-meta empty:hidden">
+        {note}
+      </p>
+    </>
   );
 }

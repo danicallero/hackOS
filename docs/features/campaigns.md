@@ -269,6 +269,8 @@ A template can take logos from the companies of the edition, so nobody uploads t
   prepared and scheduled before the reveal. `made_with.companyIds` keeps which companies a file
   shows. While one of them is hidden, an email or a post with that file needs the approver's
   confirmation ([What can go out](#what-can-go-out)). Sending it does not reveal the company.
+- **Their level** (H45) goes in the `levelsField` of the template, for `sponsors` to give the first ones more room. A file
+  drawn with another level is made again, as with another logo.
 - **Uploaded logos win.** With one of those images uploaded to the campaign, the piece takes nothing
   from the companies.
 - **The logo** is the normal one (`logo_url`), or with `logoSurface` `dark` the one for dark
@@ -808,7 +810,7 @@ Request and response shapes are in `/documentation`.
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions/:number/renders` | `campaigns:render` | 202 with a render per language, format and output |
 | `POST /api/campaigns/:id/pieces/:pieceId/preview` | `campaigns:read` | The piece as a page, from what comes in the request, saved or not. What is missing is drawn with an example (`campaign-template-examples.ts`). 90 a minute per person |
-| `GET /api/campaigns/templates/:templateId/start` | `campaigns:read` | The texts a template can start with from what the edition has public, in `language` and as of `day`; `subjects` are the activities, meals, winners or, for `schedule`, days of the schedule (in parts of up to six rows) it can be about |
+| `GET /api/campaigns/templates/:templateId/start` | `campaigns:read` | The texts a template can start with from what the edition has public, in `language` and as of `day`; `subjects` are the activities, meals, winners or, for `schedule`, days of the schedule (in parts of up to six rows) it can be about, and for `information`, `notice` and `photo` the posts written every year. A winner brings the sponsor of its challenge when that one is visible |
 | `POST /api/campaigns/templates/:templateId/preview` | `campaigns:read` | A template as a page, before there is a piece of it. It takes no images, and shares the 90 a minute |
 | `GET /api/campaigns/:id/renders` | `campaigns:read` | One page of renders, newest first, with `total`. Also filters by `pieceId` and `status` |
 | `GET /api/campaigns/:id/renders/:renderId` | `campaigns:read` | One render |

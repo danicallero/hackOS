@@ -64,6 +64,9 @@ const SHAPES: Record<BrandGroup, Record<string, Shape>> = {
     gallery3: ["gallery-3", 989.94, 458.94],
     gallery4: ["gallery-4", 960.3, 291.43],
     gallery5: ["gallery-5", 969.33, 216.87],
+    windowOpen: ["window-open", 223.3, 139.38],
+    windowClosed: ["window-closed", 222.66, 138.68],
+    windowSide: ["window-side", 118.56, 138.92],
   },
   organizer: {
     logo: ["organizer", 414, 417],

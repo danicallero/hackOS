@@ -1,32 +1,30 @@
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
-import { type Box, need } from "../blocks/poster.js";
-import { along, placeFor } from "../blocks/setting.js";
+import { edgeOf, emiliaAs, flatAt, flatSceneCss } from "../blocks/cast.js";
+import type { Box } from "../blocks/poster.js";
+import { groundOf, pavement, shadows } from "../blocks/setting.js";
 import {
   arrives,
+  besideLogo,
   bottomOf,
   type Color,
   code,
   type Drawing,
-  type Frame,
   frameOf,
   linkItems,
-  moved,
-  picture,
   rightOf,
-  rowsOf,
   SHEET_SECONDS,
   SHEET_STILL,
   type Sheet,
   type StackItem,
   sheetDocument,
   stack,
-  words,
 } from "../blocks/sheet.js";
+import { shade } from "../brand/shades.js";
 import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
  * #1420: a notice during the event. The answer people look for is the piece: where, or when, or the
- * notice itself. The color says how urgent it is, and a gull brings it when the words leave it room.
+ * notice itself. The color says how urgent it is, and Emilia calls it out when the words leave her room.
  */
 export const noticeTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.notice,
@@ -47,102 +45,113 @@ const LARGEST = { wide: 480, square: 420, post: 440, tall: 460 } as const;
 /** A short first word fills a line of its own at this size, and the notice starts with «El». */
 const startedWhole = (text: string | undefined) => text?.replace(/^(\p{L}{1,3})\s+/u, "$1\u00a0");
 
+/** Emilia and her megaphone, in the units of the drawing, and how high she is. */
+const VIEW: Box = { left: 9, top: -5, width: 103, height: 96 };
+const EMILIA = { wide: 560, square: 400, post: 560, tall: 680 } as const;
+/** Of the size the answer has without her: smaller, the notice goes alone. */
+const ENOUGH = 0.42;
+
 export function noticeSheet(input: TemplateInput): Sheet {
+  const beside = sheetWith(input, true);
+  const alone = sheetWith(input, false);
+  const sizeOf = ({ sheet, answer }: ReturnType<typeof sheetWith>) => {
+    const block = sheet.blocks.find(({ id }) => id === answer);
+    return block?.kind === "words" ? block.size : 0;
+  };
+  return beside.isRead && sizeOf(beside) >= sizeOf(alone) * ENOUGH ? beside.sheet : alone.sheet;
+}
+
+function sheetWith(input: TemplateInput, hasEmilia: boolean) {
   const { fields } = input;
   const frame = frameOf(input);
-  const { body, area, shape, unit, logo } = frame;
+  const { area, format, shape, type, unit } = frame;
+  const isWide = shape === "wide";
   const color = COLORS[fields.level ?? ""] ?? "sky";
   const answer = fields.place ? "place" : fields.time ? "time" : "headline";
-  const large = { max: LARGEST[shape], grows: true, gap: 72 };
+  const large = { max: LARGEST[shape], grows: true, gap: 60 };
 
   // Whoever sees a story holds the phone that would have to scan it.
-  const target = shape === "tall" && frame.area.top > 200 * unit ? undefined : fields.qr;
-  const side = target ? (shape === "wide" ? 230 : 250) * unit : 0;
+  const target = shape === "tall" && area.top > 200 * unit ? undefined : fields.qr;
+  const side = target ? 210 * unit : 0;
   const qr: Drawing | null = target
     ? code(target, {
         ...{ left: rightOf(area) - side, top: bottomOf(area) - side, width: side, height: side },
       })
     : null;
-  const timeRoom = qr ? 0 : rightOf(area) - rightOf(logo) - 60 * unit;
-  const written =
-    answer === "place" && fields.time && !qr
-      ? words(
-          "time",
-          fields.time,
-          { left: 0, top: 0, width: timeRoom, height: 110 * unit },
-          { max: 110 * unit, lines: 1 },
-        )
-      : null;
-  // Too long for beside the logo, it goes with the rest.
-  const time = written && written.size >= 48 * unit ? written : null;
-  const corner = time
-    ? moved(time, {
-        left: rightOf(area) - time.box.width,
-        top: bottomOf(area) - time.box.height,
-      })
-    : null;
-  const floor = Math.min(
-    bottomOf(body),
-    ...[corner?.box, qr?.box].map((box) => (box ? box.top - 40 * unit : Number.POSITIVE_INFINITY)),
+  const details = besideLogo(
+    frame,
+    linkItems(fields, { max: 36, gap: 0 }).map((item) => ({
+      ...item,
+      color: item.id === "cta" ? ("yellow" as const) : ("paper" as const),
+    })),
+    { right: qr ? qr.box.left - 24 * unit : rightOf(area), rises: 110 },
   );
-  const small = answer !== "headline";
+  const stand = Math.min(
+    groundOf(frame).stand,
+    ...[...details, ...(qr ? [qr] : [])].map(({ box }) => box.top - 26 * unit),
+  );
+  const line = stand - (isWide ? 40 : 54) * unit;
+
+  const pose = emiliaAs(input, "megaphone", {
+    view: VIEW,
+    strokes: shade(color === "red" ? "paper" : "ink"),
+  });
+  const scale = (EMILIA[shape] * unit) / VIEW.height;
+  const emilia = flatAt("emilia", pose, {
+    ...{ x: format.width - 34 * unit - (VIEW.width * scale) / 2, ground: stand, scale },
+    edge: edgeOf(unit),
+  });
+
+  const isSmall = answer !== "headline";
   const items: StackItem[] = [
     { id: "label", text: fields.label, face: "text", max: 38, lines: 1 },
     {
       ...{ id: "headline", gap: 28 },
-      text: small ? fields.headline : startedWhole(fields.headline),
-      ...(small ? { max: shape === "tall" ? 84 : 68, lines: 3 } : large),
+      text: isSmall ? fields.headline : startedWhole(fields.headline),
+      ...(isSmall ? { max: shape === "tall" ? 84 : 72, lines: 3 } : large),
     },
-    ...(answer === "place" ? [{ id: "place", text: fields.place, ...large }] : []),
-    ...(answer === "time" ? [{ id: "time", text: fields.time, ...large }] : []),
-    ...(!time && answer === "place"
-      ? [{ id: "time", text: fields.time, max: 90, lines: 1, gap: 36 }]
-      : []),
-    { id: "detail", text: fields.detail, face: "text", max: 40, lines: 4, gap: 40 },
-    ...linkItems(fields, { max: 42, gap: 36 }),
+    ...(answer === "headline" ? [] : [{ id: answer, text: fields[answer], ...large }]),
   ];
-  const blocks = stack(frame, { ...area, height: floor - area.top }, items);
-  const said = [...blocks, ...(corner ? [corner] : [])];
-  const gull = flying(input, frame, [...said.flatMap(rowsOf), ...(qr ? [qr.box] : []), logo]);
-  return {
-    color,
-    frame,
-    blocks: [...(gull ? [gull] : []), ...said, ...(qr ? [qr] : [])],
+  const more: StackItem[] = [
+    ...(answer === "place" ? [{ id: "time", text: fields.time, max: 130, lines: 1 }] : []),
+    { id: "detail", text: fields.detail, face: "text", max: 40, lines: 7, gap: 30 },
+  ];
+  // Under the answer and beside her, or in the same column when the piece is wide or she is not there.
+  const isUnder = hasEmilia && !isWide && shape !== "tall";
+  const width = hasEmilia && isWide ? emilia.box.left - area.left - 64 * unit : area.width;
+  const floor = (hasEmilia && !isWide ? emilia.box.top : line) - 36 * unit;
+  const said = stack(frame, { ...area, width, height: floor - area.top }, [
+    ...items,
+    ...(isUnder ? [] : more.map((item) => ({ ...item, gap: 40 }))),
+  ]);
+  const start = Math.max(area.top, ...said.map(({ box }) => bottomOf(box))) + 44 * unit;
+  const under = isUnder
+    ? stack(
+        frame,
+        {
+          ...{ left: area.left, top: start, height: line - start - 30 * unit },
+          width: emilia.box.left - area.left - 24 * unit,
+        },
+        more,
+      )
+    : [];
+  const isRead = [...said, ...under].every(
+    ({ size, box }) => size >= 22 * type && bottomOf(box) <= line - 20 * unit,
+  );
+  const sheet: Sheet = {
+    ...{ color, ground: "navy", frame },
+    blocks: [
+      pavement(frame, line, shade("navy")),
+      ...(hasEmilia ? [shadows(frame, [emilia], 0.5, line), emilia] : []),
+      ...said,
+      ...under,
+      ...details,
+      ...(qr ? [qr] : []),
+    ],
     motion: [
       arrives(answer, "translateX(-110%)", { lasts: 700 }),
-      ...(gull ? [arrives("gull", "translate(90%, -60%)", { at: 500, lasts: 1500 })] : []),
+      ...(hasEmilia ? [flatSceneCss(input, "emilia", pose, 0.6)] : []),
     ].join("\n      "),
   };
+  return { sheet, answer, isRead };
 }
-
-/** Small, in the middle of the largest gap of the right side. */
-function flying(
-  input: TemplateInput,
-  { area, unit }: Frame,
-  taken: readonly Box[],
-): Drawing | null {
-  const { library } = input.brand;
-  const art = need(library.illustrations, "seagullWingsUp", library);
-  const box = placeFor(art.width / art.height, {
-    ...{ most: 230 * unit, least: 150 * unit, clear: 56 * unit, taken },
-    places: (size) => {
-      const room = (place: { left: number; top: number }) =>
-        Math.min(...taken.map((other) => distance({ ...place, ...size }, other)));
-      return along(area.top, bottomOf(area) - size.height)
-        .flatMap((top) =>
-          along(rightOf(area) - size.width, area.left + area.width / 2, 8).map((left) => ({
-            left,
-            top,
-          })),
-        )
-        .sort((one, other) => room(other) - room(one));
-    },
-  });
-  return box && picture(input, art, { id: "gull", box });
-}
-
-const distance = (one: Box, other: Box): number =>
-  Math.hypot(
-    Math.max(0, other.left - rightOf(one), one.left - rightOf(other)),
-    Math.max(0, other.top - bottomOf(one), one.top - bottomOf(other)),
-  );
