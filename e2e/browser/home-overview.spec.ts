@@ -71,11 +71,14 @@ for (const width of [1440, 390]) {
       links.map((link) => {
         const mark = [...link.querySelectorAll("img")].find((image) => image.offsetWidth > 0);
         const tile = link.getBoundingClientRect();
+        const box = mark?.getBoundingClientRect();
         return {
           width: mark?.offsetWidth ?? 0,
           height: mark?.offsetHeight ?? 0,
           tileWidth: tile.width,
           tileHeight: tile.height,
+          offCenter: box ? box.left + box.width / 2 - (tile.left + tile.width / 2) : Infinity,
+          position: mark ? getComputedStyle(mark).objectPosition : "",
         };
       }),
     );
@@ -85,6 +88,8 @@ for (const width of [1440, 390]) {
       expect(box.width).toBeGreaterThanOrEqual(box.tileWidth - 50);
       expect(box.width).toBeLessThanOrEqual(box.tileWidth);
       expect(box.height).toBeLessThanOrEqual(box.tileHeight);
+      expect(Math.abs(box.offCenter)).toBeLessThan(1);
+      expect(box.position).toBe("50% 50%");
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
