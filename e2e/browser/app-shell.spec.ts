@@ -65,7 +65,7 @@ test("a navigation loads its data even if a view transition never finishes", asy
   await request;
 });
 
-// #1182. Spanish on Windows is the tightest pair: a longer label than English and a wider key than on a Mac.
+// #1182. The Windows shortcut is wider than the Mac one, so it leaves the least room for the label.
 for (const [language, label] of [
   ["es", "Buscar"],
   ["gl", "Busca rápida"],
