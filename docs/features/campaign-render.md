@@ -229,7 +229,7 @@ make it look smaller, and at least 1000 px on its long side.
 ### `sponsors`
 
 Thanks to every sponsor at once (H50), on the house of the sponsors page of the public site, with
-Emilia on its roof (`src/blocks/house.ts`), made of the same drawings: each logo is in a window, and a window for nobody is closed. It takes from two to twelve images,
+Emilia on its roof (`src/blocks/house.ts`), made of the same drawings and always with its three parts; a window for nobody is closed. It takes from two to twelve images,
 `logo1` to `logo12`: the first two are required and they are drawn by their number, so the order of the sponsors is the
 one of the form. Without any uploaded, they are the logos of [the sponsors of the
 edition](./campaigns.md#logos-of-companies-2207).
@@ -242,10 +242,11 @@ edition](./campaigns.md#logos-of-companies-2207).
 | `logoSurface` | | `light` (the default) or `dark`: what is behind the glass |
 
 With the companies of the edition, hackOS fills `levels` with the level of each one (H45), such as `1,2,2,3`, and the
-house has the floors of the site: the first level in the large opening of the galleries, the second with a window each
+house is filled as the site does: the first level in the large opening of the galleries, the second with a window each
 and the others together in the ground floor. Nobody is larger than someone of a level over theirs. The editor does not
-show `levels`; with uploaded logos there are none, and everybody has a window of the same size. The logos of a floor
-have the same surface whatever their shape.
+show `levels`. Uploaded logos have none, so they fill the house in their order: with nine, one in the galleries, three in
+the windows and five in the ground floor. Companies of one same level fill it too, all with the same surface. The logos
+of a floor always have the same surface whatever their shape.
 
 ### `information`
 
@@ -260,7 +261,7 @@ room. It takes one optional image, `photo`, which runs off the edge and takes th
 | `item1Detail` … `item6Detail` | 50 | Small text under the title |
 | `item1Figure` … `item6Figure` | 7 | A large red figure before the title: a prize, a percentage |
 | `lead` | 100 | Small text under the headline |
-| `illustration` | | `lighthouse`, `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`): the coast at night (the default), a street, the beach, the sea, a day on the sand or the road. Ignored with a photo |
+| `illustration` | | `lighthouse`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`): the coast at night (the default), the beach, the sea, a day on the sand or the road. Ignored with a photo |
 | `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo |
 | `qr` | 80 | What the QR code opens. The shorter, the better it scans |
 
@@ -597,7 +598,7 @@ pnpm --filter @hackos/render render \
 
 pnpm --filter @hackos/render render \
   --template information --format instagram-post --locale es --output png \
-  --image photo=map.png --field illustration=compass --field headline="¿Cómo llegar?" \
+  --image photo=map.png --field headline="¿Cómo llegar?" \
   --field item1="En bus urbano" --field item1Detail="Parada Facultades" \
   --field item2="En coche" --field item2Detail="Aparcamiento gratuito en el campus" \
   --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/travel.png

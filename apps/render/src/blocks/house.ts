@@ -7,12 +7,13 @@ import { bottomOf, type Drawing } from "./sheet.js";
 /** The logos of one level by the name of their image. */
 export type Floor = readonly (readonly [name: string, logo: BrandAsset])[];
 
-/** #2207, H45: who is in each part of the house. Without levels, everybody has the same window. */
+/** #2207, H45: who is in each part of the house. */
 export interface Floors {
   gallery: Floor;
   windows: Floor;
   ground: Floor;
-  hasLevels: boolean;
+  /** Of the same level, so nobody is larger than another wherever they are. */
+  areEqual: boolean;
 }
 
 /** The opening of each drawing, as shares of it. */
@@ -23,18 +24,14 @@ const OPENINGS = {
 } as const;
 const GALLERY = 458.94 / 989.94;
 const GROUND = 216.87 / 969.33;
-/** The cornice, which is the top of the gallery and the roof of a house without it. */
-const ROOF = 0.0225;
 /** Between two drawings, as a share of the house. */
 const GAP = 0.0085;
 /** How high a window is for its width, and how wide the one at the end of a row is for its height. */
 const WINDOW = 139.38 / 223.3;
 const SIDE = 118.56 / 138.92;
-/** Of the size the logos have without the gallery, what they can lose to have a whole house. */
-const WORTH = 0.6;
 
-/** In a row of windows with a narrow one at each end, in one of the ground floor and in any other. */
-const MOST = { row: 3, ground: 6, columns: 4 };
+/** In a row of windows with a narrow one at each end, in one without them and in one of the ground floor. */
+const MOST = { row: 3, columns: 4, ground: 6 };
 /** The share of its opening a logo can fill, so each has air around it. */
 const FILL = { width: 0.88, height: 0.8 };
 /** The most surface of a logo against the ones of the level over it, so the levels can be told apart. */
@@ -78,22 +75,17 @@ function cellsOf(box: Box, columns: number, count: number): Box[] {
   }));
 }
 
-/** Of the ways to have from one column to `most`, the one with the largest logos. */
-function largest<T>(most: number, way: (columns: number) => T, surfaceOf: (way: T) => number): T {
-  const others = Array.from({ length: Math.max(0, most - 1) }, (_, index) => way(index + 2));
+/** An opening that several share, in as many columns as make them largest. */
+function shared(floor: Floor, opening: Box): Box[] {
+  const surfaceOf = ([cell = opening]: readonly Box[]) => surfaceIn(floor, cell);
+  const others = Array.from({ length: Math.max(0, floor.length - 1) }, (_, index) =>
+    cellsOf(opening, index + 2, floor.length),
+  );
   return others.reduce(
-    (best, other) => (surfaceOf(other) > surfaceOf(best) ? other : best),
-    way(1),
+    (best, way) => (surfaceOf(way) > surfaceOf(best) ? way : best),
+    cellsOf(opening, 1, floor.length),
   );
 }
-
-/** An opening that several share. */
-const shared = (floor: Floor, opening: Box) =>
-  largest(
-    floor.length,
-    (columns) => cellsOf(opening, columns, floor.length),
-    ([cell = opening]) => surfaceIn(floor, cell),
-  );
 
 /** One row as on the site, and two even ones when they are more. */
 const inRows = (floor: Floor, opening: Box) =>
@@ -102,61 +94,6 @@ const inRows = (floor: Floor, opening: Box) =>
     floor.length > MOST.ground ? Math.ceil(floor.length / 2) : floor.length,
     floor.length,
   );
-
-interface Plan {
-  columns: number;
-  hasGallery: boolean;
-  hasSides: boolean;
-  /** Of a window, as a share of the house. */
-  wide: number;
-  /** Of the house for its width. */
-  high: number;
-}
-
-function planOf(
-  { windows, ground }: Floors,
-  {
-    columns,
-    hasGallery,
-    hasSides = false,
-  }: Pick<Plan, "columns" | "hasGallery"> & { hasSides?: boolean },
-): Plan {
-  const rows = Math.max(1, Math.ceil(windows.length / columns));
-  const wide = hasSides
-    ? (1 - GAP * (columns + 1)) / (columns + 2 * WINDOW * SIDE)
-    : (1 - GAP * (columns - 1)) / columns;
-  const high =
-    (hasGallery ? GALLERY : ROOF) +
-    rows * (wide * WINDOW + GAP) +
-    (ground.length > 0 ? GROUND + GAP : 0);
-  return { columns, hasGallery, hasSides, wide, high };
-}
-
-/** With levels, the rows of the site. Without them, the ones that make the logos largest. */
-function bestPlan(floors: Floors, room: Box): Plan {
-  const { gallery, windows, hasLevels } = floors;
-  if (hasLevels) {
-    // Four fill a row by themselves.
-    const hasSides = windows.length === 0 || windows.length % MOST.columns !== 0;
-    const columns = hasSides ? MOST.row : MOST.columns;
-    return planOf(floors, { columns, hasSides, hasGallery: gallery.length > 0 });
-  }
-  const surfaceOf = ({ wide, high }: Plan) => {
-    const width = wide * Math.min(room.width, room.height / high);
-    return surfaceIn(windows, {
-      width: width * OPENINGS.windowOpen.width,
-      height: width * WINDOW * OPENINGS.windowOpen.height,
-    });
-  };
-  const planWith = (hasGallery: boolean) =>
-    largest(
-      Math.min(MOST.columns, windows.length),
-      (columns) => planOf(floors, { columns, hasGallery }),
-      surfaceOf,
-    );
-  const [plain, whole] = [planWith(false), planWith(true)];
-  return surfaceOf(whole) >= surfaceOf(plain) * WORTH ? whole : plain;
-}
 
 interface House {
   /** From the roof to the street, as large as its room lets it be without changing its shape. */
@@ -167,9 +104,9 @@ interface House {
 }
 
 /**
- * #1420, #2207: the house of the sponsors of the public site, with its own drawings and in its
- * order: the gallery with its large opening, the windows, closed when they are for nobody, and the
- * ground floor that the others share.
+ * #1420, #2207: the house of the sponsors of the public site, with its own drawings and always with
+ * its three parts: the gallery with its large opening, the windows, closed when they are for nobody,
+ * and the ground floor that the others share.
  */
 export function houseOf(
   { brand }: Pick<TemplateInput, "brand">,
@@ -178,34 +115,31 @@ export function houseOf(
   { isDark }: { isDark: boolean },
 ): House {
   const { illustrations } = brand.library;
-  const { gallery, windows, ground } = floors;
+  const { gallery, windows, ground, areEqual } = floors;
   const front: Drawing[] = [];
-  const places = new Map<string, Box>();
-  let most = Number.POSITIVE_INFINITY;
 
-  const draw = (name: string, box: Box, { shown = box.height, flip = false } = {}) => {
+  const draw = (name: string, box: Box, { flip = false } = {}) => {
     const opening = OPENINGS[name as keyof typeof OPENINGS];
     const behind =
-      isDark && opening && shown === box.height
+      isDark && opening
         ? `<div style="position:absolute;left:${opening.left * 100 - 1}%;top:${opening.top * 100 - 2.5}%;width:${opening.width * 100 + 2}%;height:${opening.height * 100 + 5}%;background:${shade("navy")}"></div>`
         : "";
     const { src } = brand.use(need(illustrations, name, brand.library));
     front.push({
       ...{ kind: "drawing", role: "setting", id: `house-${front.length}` },
-      box: { ...box, height: shown },
-      html: `<div style="position:absolute;inset:0;overflow:hidden">${behind}<img src="${src}" alt="" style="position:absolute;left:0;top:0;width:${box.width}px;height:${box.height}px${flip ? ";transform:scaleX(-1)" : ""}" /></div>`,
+      box,
+      html: `${behind}<img src="${src}" alt="" style="position:absolute;left:0;top:0;width:${box.width}px;height:${box.height}px${flip ? ";transform:scaleX(-1)" : ""}" />`,
     });
   };
-  const put = (floor: Floor, openings: readonly Box[]) => {
-    const [first] = openings;
-    if (!first || floor.length === 0) return;
-    most = Math.min(most * BELOW, surfaceIn(floor, first));
-    for (const [index, [name, logo]] of floor.entries()) {
-      places.set(name, placed(logo, openings[index] ?? first, most));
-    }
-  };
 
-  const { columns, hasGallery, hasSides, wide, high } = bestPlan(floors, room);
+  // Four fill a row by themselves.
+  const hasSides = windows.length === 0 || windows.length % MOST.columns !== 0;
+  const columns = hasSides ? MOST.row : MOST.columns;
+  const rows = Math.max(1, Math.ceil(windows.length / columns));
+  const wide = hasSides
+    ? (1 - GAP * (columns + 1)) / (columns + 2 * WINDOW * SIDE)
+    : (1 - GAP * (columns - 1)) / columns;
+  const high = GALLERY + rows * (wide * WINDOW + GAP) + GAP + GROUND;
   const width = Math.min(room.width, room.height / high);
   const gap = GAP * width;
   const box = {
@@ -214,23 +148,16 @@ export function houseOf(
   };
 
   const roof = { ...box, height: GALLERY * width };
-  draw("gallery3", roof, hasGallery ? {} : { shown: ROOF * width });
-  if (hasGallery) put(gallery, shared(gallery, within(roof, OPENINGS.gallery3)));
+  draw("gallery3", roof);
 
   const window = { width: wide * width, height: wide * width * WINDOW };
-  const side = hasSides ? window.height * SIDE : 0;
-  const first = {
-    left: box.left + (hasSides ? side + gap : 0),
-    top: box.top + (hasGallery ? GALLERY : ROOF) * width + gap,
-  };
-  const cells = Array.from(
-    { length: Math.max(1, Math.ceil(windows.length / columns)) * columns },
-    (_, index) => ({
-      left: first.left + (index % columns) * (window.width + gap),
-      top: first.top + Math.floor(index / columns) * (window.height + gap),
-      ...window,
-    }),
-  );
+  const side = window.height * SIDE;
+  const first = { left: box.left + (hasSides ? side + gap : 0), top: bottomOf(roof) + gap };
+  const cells = Array.from({ length: rows * columns }, (_, index) => ({
+    left: first.left + (index % columns) * (window.width + gap),
+    top: first.top + Math.floor(index / columns) * (window.height + gap),
+    ...window,
+  }));
   for (const [index, cell] of cells.entries()) {
     draw(index < windows.length ? "windowOpen" : "windowClosed", cell);
   }
@@ -240,15 +167,24 @@ export function houseOf(
       draw("windowSide", { ...cell, left: box.left + width - side, width: side }, { flip: true });
     }
   }
-  put(
-    windows,
-    cells.map((cell) => within(cell, OPENINGS.windowOpen)),
-  );
 
-  if (ground.length > 0) {
-    const street = { ...box, top: bottomOf(box) - GROUND * width, height: GROUND * width };
-    draw("gallery5", street);
-    put(ground, inRows(ground, within(street, OPENINGS.gallery5)));
+  const street = { ...box, top: bottomOf(box) - GROUND * width, height: GROUND * width };
+  draw("gallery5", street);
+
+  const inside = [
+    { floor: gallery, openings: shared(gallery, within(roof, OPENINGS.gallery3)) },
+    { floor: windows, openings: cells.map((cell) => within(cell, OPENINGS.windowOpen)) },
+    { floor: ground, openings: inRows(ground, within(street, OPENINGS.gallery5)) },
+  ].filter(({ floor }) => floor.length > 0);
+  const surfaces = inside.map(({ floor, openings: [opening = box] }) => surfaceIn(floor, opening));
+  let most = areEqual ? Math.min(...surfaces) : Number.POSITIVE_INFINITY;
+  const places = new Map<string, Box>();
+  for (const [level, { floor, openings }] of inside.entries()) {
+    const surface = Math.min(most, surfaces[level] ?? most);
+    for (const [index, [name, logo]] of floor.entries()) {
+      places.set(name, placed(logo, openings[index] ?? box, surface));
+    }
+    if (!areEqual) most = surface * BELOW;
   }
   return { box, front, places };
 }

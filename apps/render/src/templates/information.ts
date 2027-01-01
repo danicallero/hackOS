@@ -163,10 +163,6 @@ const PLACES: Record<string, Place> = {
     ...{ color: "sky", ground: "navy", kind: "road" },
     cast: [chosen(["illustrations", "bus"], 1.3)],
   },
-  compass: {
-    ...{ color: "yellow", ground: "navy", kind: "street" },
-    cast: [FRIENDS.octopus, chosen(["illustrations", "compassRose"], 1.2), FRIENDS.scallop],
-  },
   crab: {
     ...{ color: "pale", ground: "yellow", kind: "beach" },
     cast: [FRIENDS.octopus, chosen(["characters", "crab"], 0.86), FRIENDS.scallop],

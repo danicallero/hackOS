@@ -52,7 +52,6 @@ const drawnWithout = (piece: CampaignBrandUse, image: string, slots: readonly st
 /** Who is in each place. The bus is not here: hackOS ships it. */
 const INFORMATION_PLACES: Record<string, { logo: string; cast: readonly string[] }> = {
   bus: { logo: LOGO, cast: [] },
-  compass: { logo: LOGO, cast: ["illustrations.compassRose", ...FRIENDS] },
   crab: { logo: NAVY_LOGO, cast: ["characters.crab", ...FRIENDS] },
   shrimp: { logo: NAVY_LOGO, cast: ["characters.shrimp", ...FRIENDS] },
   seagull: { logo: NAVY_LOGO, cast: ["illustrations.seagullWingsUp", ...FRIENDS] },
@@ -80,10 +79,9 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
   design: ({ design }) => (design ? campaignDesignSlots(design) : []),
   sample: () => [],
   sponsor: () => ["logos.horizontal-red", GALLERIES, "characters.emiliaKick"],
-  sponsors: ({ fields }) => [
-    ...[LOGO, "characters.emiliaKick", "illustrations.gallery3"],
-    ...["illustrations.windowOpen", "illustrations.windowClosed"],
-    ...(fields.levels ? ["illustrations.gallery5", "illustrations.windowSide"] : []),
+  sponsors: () => [
+    ...[LOGO, "characters.emiliaKick", "illustrations.gallery3", "illustrations.gallery5"],
+    ...["Open", "Closed", "Side"].map((kind) => `illustrations.window${kind}`),
   ],
   schedule: () => [NAVY_LOGO, EMILIA],
   winners: () => [LOGO],

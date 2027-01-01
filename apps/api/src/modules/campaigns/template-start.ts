@@ -277,7 +277,7 @@ async function information(start: Start): Promise<Subject[]> {
     usual(start, "bring", ["headline", ...points, "item4", "item4Detail"], {
       illustration: "crab",
     }),
-    usual(start, "provide", ["headline", ...points, "item1Detail"], { illustration: "compass" }),
+    usual(start, "provide", ["headline", ...points, "item1Detail"], { illustration: "seagull" }),
     usual(start, "arrive", ["headline"], {
       ...{ lead: start.edition.venue_name, illustration: "bus" },
       ...eventDays(start),

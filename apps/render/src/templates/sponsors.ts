@@ -24,8 +24,8 @@ import type { CampaignTemplate, TemplateInput } from "./template.js";
 
 /**
  * #1420, #2207: everybody who makes the edition possible, each in a window of the house of the public
- * site. With their levels, the first is in the gallery, the second in the floors under it and the
- * others share the ground floor.
+ * site: the first level in the gallery, the second in the windows under it and the others together in
+ * the ground floor.
  */
 export const sponsorsTemplate: CampaignTemplate = {
   ...CAMPAIGN_TEMPLATES.sponsors,
@@ -40,11 +40,27 @@ const WALKER = { wide: 120, square: 116, post: 150, tall: 190 } as const;
 
 const orderOf = (name: string) => Number(name.replace("logo", ""));
 
-/** Who is in each part of the house; nobody says the levels of an upload. */
+/** On the ground floor before the windows take a second row. */
+const MOST_ON_GROUND = 6;
+const WINDOWS_IN_ROW = 3;
+
+/**
+ * Who is in each part of the house. Without levels to tell them apart, they fill it in their order, as
+ * many in the windows as under them while these are one row.
+ */
 function floorsOf(logos: Floor, levels = ""): Floors {
   const levelOf = levels.split(",").map((level) => Number(level) || Number.POSITIVE_INFINITY);
-  if (levelOf.length !== logos.length || new Set(levelOf).size === 1) {
-    return { gallery: [], windows: logos, ground: [], hasLevels: false };
+  const areKnown = levelOf.length === logos.length;
+  if (!areKnown || new Set(levelOf).size === 1) {
+    const others = logos.length - 1;
+    const upstairs =
+      1 + Math.max(Math.min(WINDOWS_IN_ROW, Math.ceil(others / 2)), others - MOST_ON_GROUND);
+    return {
+      gallery: logos.slice(0, 1),
+      windows: logos.slice(1, upstairs),
+      ground: logos.slice(upstairs),
+      areEqual: areKnown,
+    };
   }
   const among = (isIn: (level: number) => boolean) =>
     logos.filter((_, index) => isIn(levelOf[index] as number));
@@ -52,7 +68,7 @@ function floorsOf(logos: Floor, levels = ""): Floors {
     gallery: among((level) => level <= 1),
     windows: among((level) => level === 2),
     ground: among((level) => level > 2),
-    hasLevels: true,
+    areEqual: false,
   };
 }
 

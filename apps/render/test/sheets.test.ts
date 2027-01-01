@@ -173,9 +173,9 @@ describe("information", () => {
 
   it("happens where its drawing says, and on the coast at night without one", () => {
     const colorOf = (fields: Fields) => draw("information", { ...points, ...fields }).color;
-    const places = ["bus", "compass", "crab", "shrimp", "seagull", "lighthouse"];
+    const places = ["bus", "crab", "shrimp", "seagull", "lighthouse"];
     expect(places.map((illustration) => colorOf({ illustration }))).toEqual([
-      ...["sky", "yellow", "pale", "pale", "sky", "navy"],
+      ...["sky", "pale", "pale", "sky", "navy"],
     ]);
     expect(colorOf({})).toBe("navy");
   });
@@ -251,8 +251,10 @@ describe("sponsor and sponsors", () => {
     expect(light).not.toBe(dark);
   });
 
-  it.each([2, 3, 5, 7, 12])("draws %i logos whole, apart and with the same surface", (count) => {
-    const sheet = housed(count);
+  it.each([
+    2, 3, 5, 7, 12,
+  ])("draws %i logos of one level whole, apart and with the same surface", (count) => {
+    const sheet = housed(count, { levels: Array(count).fill("2").join(",") });
     const logos = Object.entries(imagesOf(Array.from({ length: count }, (_, i) => `logo${i + 1}`)));
     const boxes = logos.map(([name]) => boxOf(sheet, name));
     const areas = boxes.map(surface);
@@ -277,6 +279,16 @@ describe("sponsor and sponsors", () => {
     expect(large).toBeGreaterThan(middle);
     expect(middle).toBeGreaterThan(small);
     expect(surface(unnamed as Box)).toBeCloseTo(small);
+  });
+
+  it("fills the three parts of the house in their order without levels", () => {
+    const sheet = housed(9);
+    const tops = Array.from({ length: 9 }, (_, index) => boxOf(sheet, `logo${index + 1}`)).map(
+      ({ top, height }) => Math.round(top + height / 2),
+    );
+    const rows = [...new Set(tops)];
+    expect(rows.map((row) => tops.filter((top) => top === row).length)).toEqual([1, 3, 5]);
+    expect(rows).toEqual(rows.toSorted((a, b) => a - b));
   });
 
   it.each(FORMATS)("keeps every logo apart on each floor in %s", (_name, format) => {

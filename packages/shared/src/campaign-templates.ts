@@ -382,7 +382,7 @@ export const CAMPAIGN_TEMPLATES = {
       qr: 80,
     },
     fieldValues: {
-      illustration: ["lighthouse", "compass", "crab", "shrimp", "seagull", "bus"],
+      illustration: ["lighthouse", "crab", "shrimp", "seagull", "bus"],
     },
   },
   "places-left": {
