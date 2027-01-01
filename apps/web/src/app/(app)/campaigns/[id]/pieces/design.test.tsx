@@ -86,6 +86,12 @@ beforeEach(() => {
     if (path === "/api/campaigns/brand") {
       return { files: [{ slot: "logos.horizontal-navy", sha256: "a" }], colors: {} };
     }
+    if (path.endsWith("/start")) {
+      const subjects = ["Opening", "Soldering"].map((title) => ({
+        ...{ id: title, label: title, fields: { title } },
+      }));
+      return { fields: { place: "Hall" }, subjects };
+    }
     if (path === "/api/campaigns/pieces") {
       const campaign = { id: 9, name: "Social kit" };
       return { items: [{ ...piece(), id: 5, name: "Speaker", campaign }], total: 1 };
@@ -100,7 +106,13 @@ beforeEach(() => {
 });
 
 describe("starting a piece somebody lays out (H55, #1420)", () => {
-  const launch = { id: 5, name: "Launch", language: "en" } as const;
+  const launch = {
+    id: 5,
+    name: "Launch",
+    language: "en",
+    plannedOn: "2026-12-04",
+    format: "instagram-post",
+  } as const;
   const openPanel = async () => {
     post.mockResolvedValue(piece());
     await open(<CreateDesignPanel campaignId={7} post={launch} open onOpenChange={() => {}} />);
@@ -124,10 +136,50 @@ describe("starting a piece somebody lays out (H55, #1420)", () => {
 
   it("copies one kept in a template", async () => {
     await openPanel();
-    await choose("combobox", /^campaignStartFrom/);
-    await choose("option", "Speaker");
+    await choose("radio", "Speaker");
     await press("create");
     expect(lastPost()[1]).toEqual({ name: "Launch", copyFrom: { campaignId: 9, pieceId: 5 } });
+  });
+
+  it("is created with what its preview showed, about what was chosen", async () => {
+    await openPanel();
+    await choose("radio", "campaignTemplate_activity");
+    expect(api.get).toHaveBeenCalledWith(
+      "/api/campaigns/templates/activity/start",
+      expect.objectContaining({ query: { language: "en", day: "2026-12-04" } }),
+    );
+    await choose("combobox", "campaignDesignAbout");
+    await choose("option", "Soldering");
+    const fields = { place: "Hall", title: "Soldering" };
+    expect(view.draw).toHaveBeenLastCalledWith(
+      "/api/campaigns/templates/activity/preview",
+      { language: "en", format: "instagram-post", fields },
+      expect.anything(),
+    );
+    await press("create");
+    expect(lastPost()[1]).toMatchObject({
+      template: { id: "activity" },
+      content: { en: { fields, images: {} } },
+    });
+  });
+
+  it("chooses from a list that leaves the preview in sight on a phone", async () => {
+    view.isWide = false;
+    await openPanel();
+    await choose("combobox", "campaignStartFrom");
+    await choose("option", "campaignTemplate_activity");
+    await press("create");
+    expect(lastPost()[1]).toMatchObject({
+      content: { en: { fields: { place: "Hall", title: "Opening" }, images: {} } },
+    });
+  });
+
+  it("says why it cannot be seen, and can be created all the same", async () => {
+    view.draw.mockRejectedValue(new ApiError(503, "campaign_render_not_configured", ""));
+    await openPanel();
+    expect(document.querySelector('[role="alert"]')).toBeTruthy();
+    await press("create");
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });
 

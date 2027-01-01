@@ -66,6 +66,11 @@ const EXAMPLES: { [Id in CampaignTemplateId]: Example<Id> } = {
     gl: { headline: "Boas festas!" },
     en: { headline: "Happy holidays!" },
   },
+  photo: {
+    es: { headline: "Así fue el sábado" },
+    gl: { headline: "Así foi o sábado" },
+    en: { headline: "This was Saturday" },
+  },
   mosaic: { es: {}, gl: {}, en: {} },
   statistics: {
     es: {

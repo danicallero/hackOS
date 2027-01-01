@@ -101,6 +101,9 @@ const SLOTS: Record<CampaignTemplateId, (piece: CampaignBrandUse) => string[]> =
     LOGO,
     ...(STREET_GREETINGS.includes(fields.drawing?.trim() ?? "") ? [GALLERIES] : []),
   ],
+  photo: ({ fields }) => [
+    ["yellow", "sky"].includes(fields.color?.trim() ?? "") ? NAVY_LOGO : LOGO,
+  ],
   mosaic: (piece) => [mosaicLogo(piece)],
   statistics: () => [LOGO, CRAB, "characters.scallop"],
 };

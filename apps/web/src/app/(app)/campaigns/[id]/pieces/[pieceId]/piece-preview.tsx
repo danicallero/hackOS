@@ -38,7 +38,7 @@ import { imagesOfPieceCompanies, usePieceCompanies } from "./use-piece-companies
 import { type ShownPiece, usePiecePreview } from "./use-piece-preview";
 
 /** Tall formats leave the form in sight. */
-const MAX_HEIGHT = 440;
+export const MAX_HEIGHT = 440;
 
 /** The usual words for these two are about a file, which waits in a queue that tries again by itself. */
 function failureText(error: unknown, t: Translate): string {
@@ -168,7 +168,15 @@ export function PiecePreview({
 }
 
 /** The piece at its real size, scaled to the space there is. */
-function Stage({ piece, faded, title }: { piece: ShownPiece; faded: boolean; title: string }) {
+export function Stage({
+  piece,
+  faded = false,
+  title,
+}: {
+  piece: ShownPiece;
+  faded?: boolean;
+  title: string;
+}) {
   const area = useElementSize<HTMLDivElement>();
   const { shown, frames, onSettled } = useSettledPiece(piece);
   const { width, height } = CAMPAIGN_FORMATS[(shown ?? piece).format];

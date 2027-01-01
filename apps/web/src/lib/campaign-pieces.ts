@@ -4,6 +4,7 @@ import type {
   CampaignPiecePreview,
   CampaignRenderOutput,
 } from "@hackos/shared/campaign-render";
+import type { CampaignTemplateStart } from "@hackos/shared/campaign-template-start";
 import type {
   CampaignAsset,
   CampaignAssetPage,
@@ -89,6 +90,11 @@ export const allPiecesKey = (ofTemplates: boolean, offset: number): ServerStateK
   ofTemplates ? "templates" : "own",
   offset,
 ];
+export const templateStartKey = (
+  templateId: string,
+  language: Language,
+  day: string | null,
+): ServerStateKey => ["campaigns", "template", templateId, "start", language, day];
 export const campaignBrandKey: ServerStateKey = ["campaigns", "brand"];
 
 export interface RenderChoice {
@@ -102,6 +108,8 @@ const BRAND = "/api/campaigns/brand";
 export const campaignBrandUrl = ({ slot, sha256 }: CampaignBrandResources["files"][number]) =>
   viewedFileUrl(`${BRAND}/${encodeURIComponent(slot)}`, { v: sha256 });
 
+const templatePath = (templateId: string) =>
+  `/api/campaigns/templates/${encodeURIComponent(templateId)}`;
 const piecesPath = (campaignId: number) => `/api/campaigns/${campaignId}/pieces`;
 const piecePath = (campaignId: number, pieceId: number) => `${piecesPath(campaignId)}/${pieceId}`;
 const rendersPath = (campaignId: number) => `/api/campaigns/${campaignId}/renders`;
@@ -185,6 +193,27 @@ export const piecesApi = {
     },
     signal?: AbortSignal,
   ) => api.post<CampaignPiecePreview>(`${piecePath(campaignId, id)}/preview`, body, { signal }),
+  /** What hackOS already knows to write in it. `day` is when the post goes out. */
+  templateStart: (
+    templateId: string,
+    language: Language,
+    day: string | null,
+    signal?: AbortSignal,
+  ) =>
+    api.get<CampaignTemplateStart>(`${templatePath(templateId)}/start`, {
+      signal,
+      query: { language, ...(day && { day }) },
+    }),
+  previewTemplate: (
+    templateId: string,
+    body: {
+      language: Language;
+      format: CampaignFormatId;
+      fields: Record<string, string>;
+      design?: CampaignDesign;
+    },
+    signal?: AbortSignal,
+  ) => api.post<CampaignPiecePreview>(`${templatePath(templateId)}/preview`, body, { signal }),
   cancelRender: (campaignId: number, renderId: number) =>
     api.post<CampaignRender>(`${rendersPath(campaignId)}/${renderId}/cancel`),
   /** The active ones, uploaded and generated: each use leaves out what it cannot take. */

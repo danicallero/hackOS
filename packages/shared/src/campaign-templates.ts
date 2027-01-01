@@ -60,7 +60,7 @@ const numbered = (name: string, count: number) =>
 export const CAMPAIGN_TEMPLATES = {
   announcement: {
     id: "announcement",
-    version: 7,
+    version: 8,
     companies: {
       kinds: ["collaborator"],
       images: numbered("collaborator", 12),
@@ -330,7 +330,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   "places-left": {
     id: "places-left",
-    version: 2,
+    version: 3,
     requiredFields: ["count"],
     optionalFields: ["status", "before", "after", "dates", "place", "cta", "qr"],
     optionalImages: ["photo"],
@@ -391,6 +391,15 @@ export const CAMPAIGN_TEMPLATES = {
     requiredFields: [],
     optionalFields: ["headline"],
     fieldMaxLength: { headline: 40 },
+  },
+  photo: {
+    id: "photo",
+    version: 1,
+    requiredFields: ["headline"],
+    optionalFields: ["lead", "color", "edition", "infoLabel", "cta"],
+    requiredImages: ["photo"],
+    fieldMaxLength: { headline: 60, lead: 120, edition: 14, infoLabel: 24, cta: 24 },
+    fieldValues: { color: ["navy", "red", "yellow", "sky"] },
   },
   statistics: {
     id: "statistics",

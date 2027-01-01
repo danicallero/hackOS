@@ -318,6 +318,16 @@
       }
     }
   },
+  "campaignStart": {
+    "countdownBefore_one": "Falta",
+    "countdownBefore_other": "Faltan",
+    "countdownAfter_one": "día",
+    "countdownAfter_other": "días",
+    "duration_one": "{{count}} hora",
+    "duration_other": "{{count}} horas",
+    "placesBefore": "Quedan",
+    "placesAfter": "prazas"
+  },
   "discord": {
     "roleCommand": "Consegue o teu rol do evento",
     "roleAnswer": "Entra en hackOS e vincula a túa conta de Discord para conseguir o teu rol.",

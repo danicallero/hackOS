@@ -17,7 +17,7 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `sheet.ts`, what the pieces of one flat color are made of, `scene.ts`, a canvas scaled to each format, and `poster.ts`, the parts of the published 2027 poster |
 | `packages/shared/src/campaign-design.ts` | The layers of a piece laid out by hand and where each one goes in every format, for the API, the editor and the template `design` |
 | `packages/shared/src/campaign-formats.ts` | The size and safe zone of each format |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners`, `places-left`, `call`, `greeting`, `mosaic` and `statistics` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners`, `places-left`, `call`, `greeting`, `photo`, `mosaic` and `statistics` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -116,11 +116,14 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `headline` (required) | 40 | Arvo capitals in the bubble, at the poster's size; shrunk until it takes two lines and no word is cut |
 | `edition` | 20 | Red tag beside the lockup, shrunk to end in the safe zone |
 | `lead` | 120 | Paragraph under the bubble; in 16:9 a long one shrinks to keep two lines |
-| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
+| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns or, in `instagram-post` while the QR code keeps its 300 px, larger and one under another; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
 | `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out, and a `story` never has them: it is read on the phone that would have to scan it |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
 | `organizer`, `partners` | 16, 16 | The labels over GPUL and over the collaborators |
+
+Without collaborators the card at the foot is only as wide as the logo of the organizer, and it stands on the side that
+the streetlight leaves free.
 
 A field over its maximum is refused before the engine starts, like an unknown one; a field
 left out is not drawn. The text is the request's, in its language; the template adds no
@@ -194,7 +197,7 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   | `meal` | The red streetlight behind the table |
   | `statistics` | No place: the crab and the scallop stand on the longest bar |
   | `sponsor` | The galleries, with the banner and the panel on them |
-  | `activity`, `winners` | No place |
+  | `activity`, `winners`, `photo` | No place |
   | `sponsors` | No place: the logos of the sponsors take all the room |
 
   `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
@@ -344,7 +347,7 @@ takes the place of the coast. A photo of people needs their permission to be pub
 | Field | Max | Shown as |
 |---|---|---|
 | `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
-| `before`, `after` | 20, 24 | The words before and after the number. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left". |
+| `before`, `after` | 20, 24 | The words before and after the number: `after` is beside it or, in a tall piece, right under it, unless the texts are so long that it goes with the small ones. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left". |
 | `status`, `dates`, `place` | 32, 28, 48 | Small text on the water, by the logo |
 | `cta` | 24 | The web address, under them |
 | `qr` | 120 | What a QR code opens |
@@ -374,6 +377,22 @@ A greeting for a date or a moment of the edition: a few words and a scene with E
 
 `newYear` is the only one with fireworks and confetti. The first 0 of the year in the headline is the clock, striking
 twelve; when the year has none, the clock is on the building.
+
+### `photo`
+
+A photo and a few words, for what a drawing cannot tell: how it went, or who was there. The photo reaches the edges and
+the words go under it, or beside it in a wide piece, on a flat color and never on top. A photo of people needs their
+permission to be published and never goes in the repo.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 60 | «Así fue el sábado» |
+| `lead` | 120 | Small text under it |
+| `color` | | `navy` (the default), `red`, `yellow` or `sky`: the ground of the words |
+| `edition` | 14 | Small text by the logo |
+| `infoLabel`, `cta` | 24, 24 | The address, after it |
+
+The image `photo` is required.
 
 ### `mosaic`
 

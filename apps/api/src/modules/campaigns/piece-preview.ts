@@ -14,7 +14,12 @@ import { drawingProblems, refuseProblems } from "./render-check.js";
 import { previewRemotely, RenderFailure } from "./render-client.js";
 import { readImages } from "./render-files.js";
 import { assertRenderConfigured } from "./renders.js";
-import type { PieceParams, PreviewPieceInput } from "./schemas.js";
+import type {
+  PieceParams,
+  PreviewPieceInput,
+  PreviewTemplateInput,
+  TemplateParams,
+} from "./schemas.js";
 import { getCampaign } from "./service.js";
 
 /** The place of a logo, gray to be seen on any background. */
@@ -35,12 +40,34 @@ const exampleLogo = async () =>
 export async function previewPiece(
   actorId: number,
   { id: campaignId, pieceId }: PieceParams,
-  { language, format, variant, design }: PreviewPieceInput,
+  input: PreviewPieceInput,
   caller: AbortSignal,
 ): Promise<CampaignPiecePreview> {
   assertRenderConfigured();
   await getCampaign(actorId, campaignId);
   const { templateId } = await findPiece(pool, campaignId, pieceId);
+  return preview({ campaignId, templateId }, input, caller);
+}
+
+/** #1420: a template before there is a piece of it, to choose it by how it looks. */
+export async function previewTemplate(
+  { templateId }: TemplateParams,
+  { fields, ...input }: PreviewTemplateInput,
+  caller: AbortSignal,
+): Promise<CampaignPiecePreview> {
+  assertRenderConfigured();
+  return preview(
+    { campaignId: null, templateId },
+    { ...input, variant: { fields, images: {} } },
+    caller,
+  );
+}
+
+async function preview(
+  { campaignId, templateId }: { campaignId: number | null; templateId: string },
+  { language, format, variant, design }: PreviewPieceInput,
+  caller: AbortSignal,
+): Promise<CampaignPiecePreview> {
   const template = campaignPieceTemplate(templateId, design, { isDraft: true });
   if (!template) {
     throw new BadRequestError(`Unknown template "${templateId}"`, {

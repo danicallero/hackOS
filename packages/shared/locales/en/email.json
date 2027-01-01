@@ -318,6 +318,16 @@
       }
     }
   },
+  "campaignStart": {
+    "countdownBefore_one": "In",
+    "countdownBefore_other": "In",
+    "countdownAfter_one": "day",
+    "countdownAfter_other": "days",
+    "duration_one": "{{count}} hour",
+    "duration_other": "{{count}} hours",
+    "placesBefore": "There are",
+    "placesAfter": "places left"
+  },
   "discord": {
     "roleCommand": "Get your role for the event",
     "roleAnswer": "Sign in to hackOS and link your Discord account to get your role.",

@@ -224,6 +224,37 @@ function Wide({ stretched = false }: { stretched?: boolean }) {
   );
 }
 
+function Photo({ covered = false }: { covered?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Piece ground={covered ? "skyPlain" : "navy"} ink="paper">
+      <span
+        className={cn("absolute inset-x-0 top-0", covered ? "bottom-0" : "h-32")}
+        style={
+          {
+            backgroundColor: SHADES.skyPlain,
+            color: SHADES.navy,
+            "--muted": SHADES.paper,
+          } as CSSProperties
+        }
+      >
+        <Emilia
+          eyes="open"
+          className={cn("absolute bottom-0 left-3 text-inherit", covered ? "h-44" : "h-28")}
+        />
+        <Emilia
+          eyes="open"
+          className={cn("absolute right-3 bottom-0 text-inherit", covered ? "h-36" : "h-22")}
+        />
+      </span>
+      <span className={cn("absolute left-3 text-base", covered ? "top-20" : "bottom-9")}>
+        {t("dsPieceDemoPhoto")}
+      </span>
+      <Mark />
+    </Piece>
+  );
+}
+
 const RULES = [
   {
     id: "one-message",
@@ -266,6 +297,17 @@ const RULES = [
       {
         do: { text: "dsPieceFlatDo", demo: <Flat /> },
         dont: { text: "dsPieceFlatDont", demo: <Flat dressed /> },
+      },
+    ],
+  },
+  {
+    id: "photo",
+    title: "dsPiecePhotoTitle",
+    rule: "dsPiecePhoto",
+    items: [
+      {
+        do: { text: "dsPiecePhotoDo", demo: <Photo /> },
+        dont: { text: "dsPiecePhotoDont", demo: <Photo covered /> },
       },
     ],
   },
