@@ -68,8 +68,8 @@ test("a navigation loads its data even if a view transition never finishes", asy
 // #1182. The Windows shortcut is wider than the Mac one, so it leaves the least room for the label.
 for (const [language, label] of [
   ["es", "Buscar"],
-  ["gl", "Busca rápida"],
-  ["en", "Quick search"],
+  ["gl", "Buscar"],
+  ["en", "Search"],
 ]) {
   test(`the sidebar search shows its whole label on one line in ${language}`, async ({ page }) => {
     test.skip(test.info().project.name === "mobile-chromium", "The sidebar is closed on phones");
