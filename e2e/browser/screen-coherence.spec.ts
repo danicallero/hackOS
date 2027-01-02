@@ -60,7 +60,9 @@ for (const { pattern, empty } of cases)
     });
     await page.route("**/api/**", (route) => {
       const url = new URL(route.request().url());
-      if (url.pathname === "/api/realtime/stream") return;
+      // Left open, as a live connection is. The preview of /tv/control opens the public one when its
+      // /api/me is slow to answer.
+      if (url.pathname.endsWith("/stream")) return;
       const answer = recorded.responses[url.pathname + url.search];
       if (answer) {
         const json = empty && !KEPT.test(url.pathname) ? emptied(answer.body) : answer.body;
