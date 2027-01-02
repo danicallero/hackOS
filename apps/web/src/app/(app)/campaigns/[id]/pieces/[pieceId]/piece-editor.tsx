@@ -13,18 +13,22 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRef, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { Property, PropertyList, TextProperty } from "@/components/common/property-list";
 import { RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   confirmDiscardUnsavedChanges,
+  useLeaveDeleted,
   useUnsavedChangesGuard,
 } from "@/hooks/use-unsaved-changes-guard";
 import type { ApiError } from "@/lib/api";
@@ -44,6 +48,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { LANGS, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { DeleteModal, pieceDeletion } from "../../../delete-modal";
 import { useCampaignStatus, usePieceStatus } from "../../../use-campaign-status";
 import { CampaignNotice } from "../../campaign-notice";
 import { DesignForm } from "./design/design-form";
@@ -107,6 +112,8 @@ export function PieceEditor({
   const problemToFocus = useRef<string | null>(null);
   const campaignStatus = useCampaignStatus();
   const pieceStatus = usePieceStatus();
+  const leaveDeleted = useLeaveDeleted();
+  const [deleting, setDeleting] = useState(false);
   const restoring = campaignStatus.pendingId !== null || pieceStatus.pendingId !== null;
 
   // The API can know a newer template than this page, and the page than the saved version.
@@ -202,23 +209,20 @@ export function PieceEditor({
       ? t("campaignFilesTemplateFirst")
       : null;
 
+  const back = post
+    ? `/campaigns/${campaign.id}/deliveries/${post.id}`
+    : `/campaigns?view=${campaign.isTemplate ? "templates" : "designs"}`;
+
   return (
     <RecordLayout
       wide={editor !== null}
       header={
         <PageHeader
           context={
-            post ? (
-              <BackLink
-                href={`/campaigns/${campaign.id}/deliveries/${post.id}`}
-                label={post.name}
-              />
-            ) : (
-              <BackLink
-                href={campaign.isTemplate ? "/campaigns?view=templates" : "/campaigns?view=designs"}
-                label={t(campaign.isTemplate ? "campaignTemplates" : "campaigns")}
-              />
-            )
+            <BackLink
+              href={back}
+              label={post?.name ?? t(campaign.isTemplate ? "campaignTemplates" : "campaigns")}
+            />
           }
           primaryAction={
             post &&
@@ -250,15 +254,19 @@ export function PieceEditor({
                 <ClockCounterClockwiseIcon aria-hidden="true" />
                 {t("versionHistory")}
               </Button>
-              {canWrite && !archived && (
-                <Button
-                  variant="outline"
-                  loading={pieceStatus.pendingId !== null}
-                  onClick={() => void pieceStatus.toggle(piece)}
-                >
-                  <ArchiveIcon aria-hidden="true" />
-                  {t("archive")}
-                </Button>
+              {canWrite && !campaignArchived && (
+                <MoreMenu loading={pieceStatus.pendingId !== null}>
+                  {!archived && (
+                    <DropdownMenuItem onSelect={() => void pieceStatus.toggle(piece)}>
+                      <ArchiveIcon aria-hidden="true" />
+                      {t("archive")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                    <TrashIcon aria-hidden="true" />
+                    {t("deleteAction")}
+                  </DropdownMenuItem>
+                </MoreMenu>
               )}
             </>
           }
@@ -435,6 +443,11 @@ export function PieceEditor({
         onShownChange={setShownVersion}
         onClose={() => setShownVersion(undefined)}
         onStartFrom={readOnly || template === null ? undefined : (work) => void startFrom(work)}
+      />
+      <DeleteModal
+        deletion={deleting ? pieceDeletion(piece, () => void pieceStatus.toggle(piece)) : null}
+        onClose={() => setDeleting(false)}
+        onDeleted={() => leaveDeleted(back)}
       />
     </RecordLayout>
   );

@@ -5,21 +5,37 @@ import { useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
+import { RowActions } from "@/components/common/row-actions";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { allPiecesKey, languageNames, PIECE_PAGE_SIZE, piecesApi } from "@/lib/campaign-pieces";
 import { templateName } from "@/lib/campaign-template-copy";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { usePieceActions } from "./use-piece-actions";
 
 const designHref = ({ campaignId, id }: CampaignPiece) => `/campaigns/${campaignId}/pieces/${id}`;
 
 /** The designs of every post, or the ones of the templates. */
-export function DesignList({ ofTemplates = false }: { ofTemplates?: boolean }) {
+export function DesignList({
+  ofTemplates = false,
+  canWrite,
+}: {
+  ofTemplates?: boolean;
+  canWrite: boolean;
+}) {
   const { t, language } = useLocale();
   const [offset, setOffset] = useState(0);
   const page = usePagedResource(allPiecesKey(ofTemplates, offset), (signal) =>
     piecesApi.all(ofTemplates, offset, signal),
   );
+  const reload = () => void page.reload();
+  const { actionsOf, modal } = usePieceActions({ onStatusChanged: reload, onDeleted: reload });
+  const total = page.data?.total ?? 0;
+
+  // Without the only design of the last page, that page is empty.
+  const lastOffset = Math.max(0, Math.ceil(total / PIECE_PAGE_SIZE) - 1) * PIECE_PAGE_SIZE;
+  if (page.data && offset > lastOffset) setOffset(lastOffset);
+
   const updated = ({ updatedAt }: CampaignPiece) =>
     formatEventDate(updatedAt, language, "dateTime");
   const columns: Column<CampaignPiece>[] = [
@@ -57,6 +73,8 @@ export function DesignList({ ofTemplates = false }: { ofTemplates?: boolean }) {
         data={page.data?.items ?? []}
         getRowId={({ id }) => String(id)}
         getRowHref={designHref}
+        rowName={({ name }) => name}
+        rowActions={canWrite ? actionsOf : undefined}
         loading={page.initialLoading}
         error={
           page.error !== null && page.data === null
@@ -64,7 +82,19 @@ export function DesignList({ ofTemplates = false }: { ofTemplates?: boolean }) {
             : undefined
         }
         renderMobileRow={(piece) => (
-          <MobileLinkRow title={piece.name} href={designHref(piece)}>
+          <MobileLinkRow
+            title={piece.name}
+            href={designHref(piece)}
+            control={
+              canWrite && (
+                <RowActions
+                  menuOnly
+                  menuLabel={t("rowActionsAria", { name: piece.name })}
+                  actions={actionsOf(piece)}
+                />
+              )
+            }
+          >
             <span>{templateName(piece.templateId, t)}</span>
             <span>{languageNames(piece.languages)}</span>
             <span className="tabular-nums">{updated(piece)}</span>
@@ -76,9 +106,10 @@ export function DesignList({ ofTemplates = false }: { ofTemplates?: boolean }) {
       <RangePager
         offset={offset}
         pageSize={PIECE_PAGE_SIZE}
-        total={page.data?.total ?? 0}
+        total={total}
         onOffsetChange={setOffset}
       />
+      {modal}
     </>
   );
 }

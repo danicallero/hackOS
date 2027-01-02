@@ -79,16 +79,7 @@ describe("campaign deliveries (H53, #1420)", () => {
       companyReviews: [],
       problems: [],
     });
-    expect(await auditOf(delivery)).toMatchObject([
-      {
-        actor_id: producer,
-        action: "created",
-        after: {
-          ...{ campaignId: id, kind: "social", status: "draft", revision: 1 },
-          assetIds: [file.id, made],
-        },
-      },
-    ]);
+    expect(await auditOf(delivery)).toEqual([]);
 
     const path = `/${id}/deliveries/${delivery.id}`;
     const saved = await call(headers, "POST", `${piece}/versions`, {
@@ -230,7 +221,7 @@ describe("approving a delivery (H53, #1420)", () => {
       { entityType: "campaign_delivery", entityId: delivery.id, action: "approved" },
     );
     expect((await approve(approverHeaders, path, 2)).json().revision).toBe(2);
-    expect(await auditOf(delivery)).toHaveLength(2);
+    expect(await auditOf(delivery)).toHaveLength(1);
   });
 
   it("goes back to draft without its approval when somebody edits it", async () => {
@@ -254,7 +245,7 @@ describe("approving a delivery (H53, #1420)", () => {
     const { headers, path, file, delivery } = await withApproved();
     const same = await edit(headers, path, { name: "Post", ...items(file.id) }, 2);
     expect(same.json()).toEqual(delivery);
-    expect(await auditOf(delivery)).toHaveLength(2);
+    expect(await auditOf(delivery)).toHaveLength(1);
   });
 
   it("withdraws the approval and cancels, each once", async () => {
@@ -269,7 +260,7 @@ describe("approving a delivery (H53, #1420)", () => {
       expect(canceled.json()).toMatchObject({ status: "canceled", revision: 5, approval: null });
     }
     expect((await auditOf(delivery)).map(({ action }) => action)).toEqual([
-      ...["created", "approved", "approval_withdrawn", "approved", "canceled"],
+      ...["approved", "approval_withdrawn", "approved", "canceled"],
     ]);
     for (const res of [
       await edit(headers, path, { name: "Late" }, 5),

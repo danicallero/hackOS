@@ -111,7 +111,7 @@ describe("campaign pieces (H53, #1420)", () => {
   });
 
   it("keeps every saved version as it was and lists them newest first", async () => {
-    const { editor, headers, piece, path } = await editorWithPiece();
+    const { headers, piece, path } = await editorWithPiece();
     const saved = await save(headers, path, 1, spanish("Últimos días"), 3);
     expect(saved.statusCode).toBe(201);
     expect(saved.json()).toMatchObject({
@@ -131,23 +131,6 @@ describe("campaign pieces (H53, #1420)", () => {
     const missing = await call(headers, "GET", `${path}/versions/3`);
     expect(missing.statusCode).toBe(404);
     expect(reason(missing)).toBe("campaign_piece_version_not_found");
-
-    expect(await auditRows(piece.id, "campaign_piece")).toEqual([
-      {
-        actor_id: editor,
-        action: "created",
-        before: null,
-        after: { campaignId: piece.campaignId, status: "active", version: 1 },
-        changed_fields: ["campaignId", "status", "version"],
-      },
-      {
-        actor_id: editor,
-        action: "version_saved",
-        before: { version: 1 },
-        after: { version: 2 },
-        changed_fields: ["version"],
-      },
-    ]);
   });
 
   it("saves nothing when the content is the latest version's", async () => {
@@ -165,7 +148,6 @@ describe("campaign pieces (H53, #1420)", () => {
     expect(same.statusCode).toBe(200);
     expect(same.json().latestVersion).toBe(2);
     expect(await storedVersions(piece.id)).toEqual([1, 2]);
-    expect(await auditRows(piece.id, "campaign_piece")).toHaveLength(2);
 
     expect((await save(headers, path, 2, reordered, 3)).statusCode).toBe(201);
   });
@@ -209,7 +191,6 @@ describe("campaign pieces (H53, #1420)", () => {
         payload: newPiece("Once"),
       },
       201,
-      { entityType: "campaign_piece", entityId: (body) => body.id as number, action: "created" },
     );
     await expectIdempotentReplay(
       app,
@@ -221,13 +202,12 @@ describe("campaign pieces (H53, #1420)", () => {
         payload: { basedOn: 1, templateVersion: 2, content: spanish("Again") },
       },
       201,
-      { entityType: "campaign_piece", entityId: piece.id, action: "version_saved" },
     );
     expect(await storedVersions(piece.id)).toEqual([1, 2]);
   });
 
-  it("renames a piece without touching its versions, and audits it without the name", async () => {
-    const { editor, headers, piece, path } = await editorWithPiece();
+  it("renames a piece without touching its versions", async () => {
+    const { headers, piece, path } = await editorWithPiece();
     const { version, updatedAt: _created, ...before } = piece;
     const renamed = await rename(headers, path, "  Last places ");
     expect(renamed.statusCode).toBe(200);
@@ -239,10 +219,6 @@ describe("campaign pieces (H53, #1420)", () => {
     expect((await call(headers, "GET", path)).json()).toEqual({ ...renamed.json(), version });
 
     expect((await rename(headers, path, "Last places")).json()).toEqual(renamed.json());
-    const [, ...renames] = await auditRows(piece.id, "campaign_piece");
-    expect(renames).toEqual([
-      { actor_id: editor, action: "updated", before: null, after: null, changed_fields: ["name"] },
-    ]);
   });
 
   it("keeps a rename and a save that arrive together", async () => {
@@ -258,7 +234,7 @@ describe("campaign pieces (H53, #1420)", () => {
   });
 
   it("renames once for a retried request", async () => {
-    const { editor, piece, path } = await editorWithPiece();
+    const { editor, path } = await editorWithPiece();
     await expectIdempotentReplay(
       await getApp(),
       editor,
@@ -269,7 +245,6 @@ describe("campaign pieces (H53, #1420)", () => {
         payload: { name: "Once" },
       },
       200,
-      { entityType: "campaign_piece", entityId: piece.id, action: "updated" },
     );
   });
 
@@ -378,8 +353,8 @@ describe("campaign pieces (H53, #1420)", () => {
 
     expect((await call(headers, "POST", `${path}/restore`)).json().status).toBe("active");
     expect((await save(headers, path, 1, spanish("Late"))).statusCode).toBe(201);
-    const actions = (await auditRows(piece.id, "campaign_piece")).map((row) => row.action);
-    expect(actions).toEqual(["created", "archived", "restored", "version_saved"]);
+    // Its versions already say who wrote what and when.
+    expect(await auditRows(piece.id, "campaign_piece")).toEqual([]);
   });
 
   it("refuses every write in an archived campaign and still reads it", async () => {

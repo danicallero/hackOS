@@ -85,6 +85,8 @@ const COPY = {
   keep: ["campaignEmailKeep", "campaignPostKeep"],
   wasCanceled: ["campaignEmailWasCanceled", "campaignPostWasCanceled"],
   cancelFailed: ["couldNotCancelCampaignEmail", "couldNotCancelCampaignPost"],
+  wasDeleted: ["campaignEmailWasDeleted", "campaignPostWasDeleted"],
+  deleteFailed: ["couldNotDeleteCampaignEmail", "couldNotDeleteCampaignPost"],
   isCanceled: ["campaignEmailIsCanceled", "campaignPostIsCanceled"],
   canceledUnsaved: ["campaignEmailCanceledUnsaved", "campaignPostCanceledUnsaved"],
   saved: ["campaignEmailSaved", "campaignPostSaved"],

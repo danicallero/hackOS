@@ -187,16 +187,7 @@ export async function insertAsset(
       createdBy,
     ],
   );
-  const { id } = rows[0] as { id: number };
-  await audit(client, {
-    actorId: origin === "uploaded" ? createdBy : null,
-    ...(origin === "generated" && { source: "system" }),
-    entityType: "campaign_asset",
-    entityId: id,
-    action: origin,
-    after: { campaignId, status: "active", kind: facts.kind, sizeBytes: facts.sizeBytes },
-  });
-  return id;
+  return (rows[0] as { id: number }).id;
 }
 
 /** `record` must lock the campaign first. */
@@ -243,7 +234,7 @@ export async function uploadAsset(
   });
 }
 
-/** Repeating it returns the asset without a second audit entry. */
+/** Repeating it returns the asset as it is. */
 export async function setAssetStatus(
   actorId: number,
   params: AssetParams,
@@ -257,14 +248,6 @@ export async function setAssetStatus(
       params.assetId,
       status,
     ]);
-    await audit(client, {
-      actorId,
-      entityType: "campaign_asset",
-      entityId: params.assetId,
-      action: status === "archived" ? "archived" : "restored",
-      before: { campaignId: params.id, status: before.status },
-      after: { status },
-    });
     return (await findAsset(client, params)).asset;
   });
 }

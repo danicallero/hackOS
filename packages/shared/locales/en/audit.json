@@ -576,12 +576,14 @@
       "stand_codes.exported": "{actor} exported the codes of the stands"
     },
     "campaign": {
+      "deleted": "{actor} deleted {thing}, in emails and social",
       "created": "{actor} created {thing}, in emails and social",
       "updated": "{actor} edited {thing}, in emails and social",
       "archived": "{actor} archived {thing}, in emails and social",
       "restored": "{actor} restored {thing}, in emails and social"
     },
     "campaign_piece": {
+      "deleted": "{actor} deleted the design {thing}",
       "created": "{actor} created the design {thing}",
       "updated": "{actor} edited the design {thing}",
       "version_saved": "{actor} saved a version of the design {thing}",
@@ -600,6 +602,7 @@
       "canceled": "{actor} canceled a file of the design {thing}"
     },
     "campaign_delivery": {
+      "deleted": "{actor} deleted {thing}, an email or post",
       "company_review_requested": "{actor} asked {company} to approve the post {thing}",
       "company_review_withdrawn": "{actor} stopped asking {company} to approve the post {thing}",
       "company_review_approved": "{actor} approved the post {thing} for {company}",

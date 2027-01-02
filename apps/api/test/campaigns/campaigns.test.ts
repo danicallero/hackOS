@@ -23,7 +23,7 @@ const getApp = useTestApp();
 const { call, createCampaign } = campaignRequests(getApp);
 
 describe("campaigns (H53, #1420)", () => {
-  it("creates, reads and edits a campaign, auditing field names but no text", async () => {
+  it("creates, reads and edits a campaign, which leaves no audit entry", async () => {
     const editor = await createEditor();
     const headers = asUser(editor);
     const created = await call(headers, "POST", "", { name: "  Applications open  " });
@@ -49,38 +49,15 @@ describe("campaigns (H53, #1420)", () => {
     const cleared = await call(headers, "PATCH", `/${id}`, { name: "Renamed", objective: " " });
     expect(cleared.json()).toMatchObject({ name: "Renamed", objective: null });
 
-    expect(await auditRows(id)).toEqual([
-      {
-        actor_id: editor,
-        action: "created",
-        before: null,
-        after: { status: "active" },
-        changed_fields: ["status"],
-      },
-      {
-        actor_id: editor,
-        action: "updated",
-        before: null,
-        after: null,
-        changed_fields: ["objective"],
-      },
-      {
-        actor_id: editor,
-        action: "updated",
-        before: null,
-        after: null,
-        changed_fields: ["name", "objective"],
-      },
-    ]);
+    expect(await auditRows(id)).toEqual([]);
   });
 
-  it("neither writes nor audits an edit that changes nothing", async () => {
+  it("writes nothing when an edit changes nothing", async () => {
     const headers = asUser(await createEditor());
     const { id, updatedAt } = await createCampaign(headers);
     const same = await call(headers, "PATCH", `/${id}`, { name: "Applications open" });
     expect(same.statusCode).toBe(200);
     expect(same.json().updatedAt).toBe(updatedAt);
-    expect(await auditRows(id)).toHaveLength(1);
   });
 
   it.each([
@@ -118,6 +95,7 @@ describe("campaigns (H53, #1420)", () => {
       ["PATCH", `/${id}`, { name: "Another" }],
       ["POST", `/${id}/archive`],
       ["POST", `/${id}/restore`],
+      ["DELETE", `/${id}`],
     ];
     for (const path of reads) {
       expect((await call({}, "GET", path)).statusCode).toBe(401);
@@ -130,7 +108,7 @@ describe("campaigns (H53, #1420)", () => {
       expect((await call(reader, method, path, payload)).statusCode).toBe(403);
       expect((await call(other, method, path, payload)).statusCode).toBe(403);
     }
-    expect(await auditRows(id)).toHaveLength(1);
+    expect(await auditRows(id)).toEqual([]);
   });
 
   it("pages in a stable order with a total, filtered by status", async () => {
@@ -162,7 +140,6 @@ describe("campaigns (H53, #1420)", () => {
       editor,
       { method: "POST", url: "/api/campaigns", key: "campaign-1", payload: { name: "Once" } },
       201,
-      { entityType: "campaign", entityId: (body) => body.id as number, action: "created" },
     );
     const { rows } = await pool.query("SELECT count(*)::int AS n FROM campaigns");
     expect(rows[0].n).toBe(1);
@@ -179,7 +156,7 @@ describe("campaigns (H53, #1420)", () => {
 
     expect((await call(headers, "POST", `/${id}/restore`)).json().status).toBe("active");
     expect((await call(headers, "PATCH", `/${id}`, { name: "Late edit" })).statusCode).toBe(200);
-    expect((await auditRows(id)).slice(1, 3)).toMatchObject([
+    expect(await auditRows(id)).toMatchObject([
       { action: "archived", before: { status: "active" }, after: { status: "archived" } },
       { action: "restored", before: { status: "archived" }, after: { status: "active" } },
     ]);
@@ -192,7 +169,7 @@ describe("campaigns (H53, #1420)", () => {
       Array.from({ length: 5 }, () => call(headers, "POST", `/${id}/archive`)),
     );
     expect(results.map((res) => res.statusCode)).toEqual([200, 200, 200, 200, 200]);
-    expect((await auditRows(id)).map((row) => row.action)).toEqual(["created", "archived"]);
+    expect((await auditRows(id)).map((row) => row.action)).toEqual(["archived"]);
   });
 
   it("keeps both of two simultaneous edits to different fields", async () => {

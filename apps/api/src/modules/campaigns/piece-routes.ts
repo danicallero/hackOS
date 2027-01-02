@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { createPieceCopy } from "./copies.js";
 import {
   createPiece,
+  deletePiece,
   getPiece,
   getPieceVersion,
   listAllPieces,
@@ -66,7 +67,7 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
         body: createPieceBody,
         summary: "Create a piece",
         description:
-          "Creates a piece and its version 1. `content` has one variant per language (`es`, `gl`, `en`; at least one), each with text `fields` and `images` by name; an image is a campaign asset id. Blank fields are left out. The names and the asset ids are not checked against the template or the campaign here. The template of a piece never changes. A piece of the `design` template also has a `design`: its background, its layers from back to front with their box in pixels of its `format`, and the `placements` somebody chose for other formats; the text and image of each layer go in every variant under its id. Any other template answers 400 to a `design`. `copyFrom` starts from the latest version of another piece instead, of this campaign or of any other in the edition, templates too, with copies of its images. Audited (H53, #1420).",
+          "Creates a piece and its version 1. `content` has one variant per language (`es`, `gl`, `en`; at least one), each with text `fields` and `images` by name; an image is a campaign asset id. Blank fields are left out. The names and the asset ids are not checked against the template or the campaign here. The template of a piece never changes. A piece of the `design` template also has a `design`: its background, its layers from back to front with their box in pixels of its `format`, and the `placements` somebody chose for other formats; the text and image of each layer go in every variant under its id. Any other template answers 400 to a `design`. `copyFrom` starts from the latest version of another piece instead, of this campaign or of any other in the edition, templates too, with copies of its images (#1420).",
       },
     },
     async (req, reply) => {
@@ -103,7 +104,7 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
         body: renamePieceBody,
         summary: "Rename a piece",
         description:
-          "Changes the name and answers with the piece; its content and versions stay as they are. The same name returns the piece unchanged. An archived piece answers 409 `campaign_piece_archived`. Audited without the name (H53, #1420).",
+          "Changes the name and answers with the piece; its content and versions stay as they are. The same name returns the piece unchanged. An archived piece answers 409 `campaign_piece_archived` (#1420).",
       },
     },
     async (req) => renamePiece(actorOf(req), req.params, req.body.name),
@@ -147,7 +148,7 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
         body: savePieceVersionBody,
         summary: "Save a new version of a piece",
         description:
-          "Saves the whole content, and the `design` of a piece that has one, as the next version and answers 201 with the piece. `basedOn` is the version the edit started from: if it is not the latest, 409 `campaign_piece_changed` with `latestVersion`, and nothing is saved. A `design` missing in a piece that has one, or in any other, answers 400 `campaign_piece_design`. Content, design and template version equal to the latest answer 200 with the piece and save nothing. Audited with the version numbers, never the content (H53, #1420).",
+          "Saves the whole content, and the `design` of a piece that has one, as the next version and answers 201 with the piece. `basedOn` is the version the edit started from: if it is not the latest, 409 `campaign_piece_changed` with `latestVersion`, and nothing is saved. A `design` missing in a piece that has one, or in any other, answers 400 `campaign_piece_design`. Content, design and template version equal to the latest answer 200 with the piece and save nothing (#1420).",
       },
     },
     async (req, reply) => {
@@ -165,7 +166,7 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
         params: pieceParams,
         summary: "Archive a piece",
         description:
-          "Makes the piece read-only until it is restored; its versions stay. Archiving an archived piece returns it unchanged. Audited (H53, #1420).",
+          "Makes the piece read-only until it is restored; its versions stay. Archiving an archived piece returns it unchanged (#1420).",
       },
     },
     async (req) => setPieceStatus(actorOf(req), req.params, "archived"),
@@ -179,9 +180,26 @@ export function registerCampaignPieceRoutes(app: FastifyInstance): void {
         params: pieceParams,
         summary: "Restore an archived piece",
         description:
-          "Makes an archived piece editable again. Restoring an active piece returns it unchanged. Audited (H53, #1420).",
+          "Makes an archived piece editable again. Restoring an active piece returns it unchanged (#1420).",
       },
     },
     async (req) => setPieceStatus(actorOf(req), req.params, "active"),
+  );
+
+  r.delete(
+    "/api/campaigns/:id/pieces/:pieceId",
+    {
+      ...canWrite,
+      schema: {
+        params: pieceParams,
+        summary: "Delete a piece",
+        description:
+          "Deletes for good the piece, archived or not, with its versions, its renders and the files made from it, and answers 204. The images it was made with stay in the campaign. 409 `campaign_piece_in_use` if an email or a post that is not canceled, or a version of another piece, uses any of its files: it can only be archived. Audited (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      await deletePiece(actorOf(req), req.params);
+      return reply.code(204).send();
+    },
   );
 }

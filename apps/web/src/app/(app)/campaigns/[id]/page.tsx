@@ -103,7 +103,7 @@ function FilesPage({ campaign, onStale }: { campaign: Campaign; onStale: () => v
         }
       />
       <div className="space-y-(--page-section-gap)">
-        <PiecesSection campaign={campaign} />
+        <PiecesSection campaign={campaign} onDeleted={filesChanged} />
         <CampaignFiles
           campaignId={campaign.id}
           locked={!canWrite || archived}

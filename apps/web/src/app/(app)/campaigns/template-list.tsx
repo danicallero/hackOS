@@ -1,8 +1,9 @@
 "use client";
 
-import type { CampaignStarter } from "@hackos/shared/campaigns";
+import type { CampaignOutgoing, CampaignStarter } from "@hackos/shared/campaigns";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -19,6 +20,7 @@ import { allPiecesKey, piecesApi } from "@/lib/campaign-pieces";
 import { campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { DeleteModal, templateDeletion } from "./delete-modal";
 import { DesignList } from "./design-list";
 import { OutgoingRow } from "./outgoing-row";
 import { useCampaignStatusOf } from "./use-campaign-status";
@@ -37,6 +39,7 @@ export function TemplateList({ canWrite }: { canWrite: boolean }) {
   const hasDesigns = (designs.data?.total ?? 0) > 0;
   const starters = useStarters(canWrite);
   const { pendingId, toggle } = useCampaignStatusOf(() => void page.reload());
+  const [deleting, setDeleting] = useState<CampaignOutgoing["campaign"] | null>(null);
   const [adding, setAdding] = useState<CampaignStarter | null>(null);
 
   async function add(starter: CampaignStarter) {
@@ -88,6 +91,13 @@ export function TemplateList({ canWrite }: { canWrite: boolean }) {
                             disabled: pendingId !== null,
                             onSelect: () => void toggle(item.campaign.id, "archive"),
                           },
+                          {
+                            id: "delete",
+                            label: t("deleteAction"),
+                            icon: <TrashIcon aria-hidden="true" />,
+                            destructive: true,
+                            onSelect: () => setDeleting(item.campaign),
+                          },
                         ]}
                       />
                     )
@@ -132,9 +142,14 @@ export function TemplateList({ canWrite }: { canWrite: boolean }) {
       )}
       {hasDesigns && (
         <PageSection title={t("campaignTemplateDesigns")}>
-          <DesignList ofTemplates />
+          <DesignList ofTemplates canWrite={canWrite} />
         </PageSection>
       )}
+      <DeleteModal
+        deletion={deleting && templateDeletion(deleting)}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => void Promise.all([page.reload(), designs.reload(), starters.reload()])}
+      />
     </div>
   );
 }

@@ -41,14 +41,13 @@ describe("the day something is meant to go out (#1420)", () => {
     expect(await list(headers, "?dated=false")).toEqual([delivery.id]);
   });
 
-  it("keeps the approval, and is audited once however often it is repeated (H53)", async () => {
+  it("keeps the approval, however often it is repeated", async () => {
     const { headers, delivery, path, approverHeaders } = await withDraft();
     await approve(approverHeaders, path);
     const answers = await Promise.all([1, 2, 3].map(() => plan(headers, path)));
     expect(answers.map(({ statusCode }) => statusCode)).toEqual([200, 200, 200]);
     expect(await detail(headers, path)).toMatchObject({ status: "approved", plannedOn: DAY });
-    const entries = (await auditOf(delivery.id)).filter(({ action }) => action === "planned");
-    expect(entries).toHaveLength(1);
+    expect((await auditOf(delivery.id)).map(({ action }) => action)).toEqual(["approved"]);
   });
 
   it("gives way to the time it is scheduled at, which it cannot move", async () => {

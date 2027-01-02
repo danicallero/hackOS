@@ -66,7 +66,7 @@ export default function CampaignsPage() {
       />
       {view === "calendar" && <CampaignCalendar canWrite={canWrite} onCreate={create} />}
       {view === "list" && <OutgoingList canWrite={canWrite} />}
-      {view === "designs" && <DesignList />}
+      {view === "designs" && <DesignList canWrite={canWrite} />}
       {view === "templates" && <TemplateList canWrite={canWrite} />}
       {canWrite && <CreateDialog day={day} open={creating} onOpenChange={setCreating} />}
     </PageLayout>

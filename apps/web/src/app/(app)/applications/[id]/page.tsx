@@ -9,7 +9,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AuditHistory } from "@/components/audit/audit-history";
@@ -30,6 +30,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
   confirmDiscardUnsavedChanges,
+  useLeaveDeleted,
   useUnsavedChangesGuard,
 } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
@@ -62,7 +63,7 @@ const VIEW_LABELS = {
 export default function ApplicationDetailPage() {
   const { t } = useLocale();
   const params = useParams<{ id: string }>();
-  const router = useRouter();
+  const leaveDeleted = useLeaveDeleted();
   const id = Number(params.id);
 
   const canManage = useCan(CAPABILITIES.APPLICATIONS_MANAGE);
@@ -242,7 +243,7 @@ export default function ApplicationDetailPage() {
     setDeleting(true);
     try {
       await api.delete(`/api/applications/${id}`);
-      router.push("/applications");
+      leaveDeleted("/applications");
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotDeleteApplication")), t("deleteApplication"));
       setDeleteOpen(false);

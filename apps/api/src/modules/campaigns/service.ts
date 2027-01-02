@@ -10,6 +10,8 @@ import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { campaignFilesPrefix } from "../../lib/profile-files.js";
+import { deletePrefix } from "../../lib/storage.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { OUT_AT } from "./delivery-time.js";
 import { cancelScheduled } from "./publication-state.js";
@@ -150,22 +152,13 @@ export async function insertCampaign(
   client: PoolClient,
   actorId: number,
   { name, objective = null, isTemplate, starter = null }: NewCampaign,
-  copiedFrom?: number,
 ): Promise<Campaign> {
   const { rows } = await client.query<CampaignRow>(
     `INSERT INTO campaigns AS c (name, objective, is_template, starter, created_by)
      VALUES ($1, $2, $3, $4, $5) RETURNING ${COLUMNS}`,
     [name, objective, isTemplate, starter, actorId],
   );
-  const campaign = present(rows[0] as CampaignRow);
-  await audit(client, {
-    actorId,
-    entityType: "campaign",
-    entityId: campaign.id,
-    action: "created",
-    after: { status: campaign.status, ...(isTemplate && { isTemplate }), copiedFrom },
-  });
-  return campaign;
+  return present(rows[0] as CampaignRow);
 }
 
 export async function updateCampaign(
@@ -179,19 +172,11 @@ export async function updateCampaign(
       (field) => input[field] !== undefined && input[field] !== before[field],
     );
     if (changedFields.length === 0) return before;
-    const campaign = await saveCampaign(client, {
+    return saveCampaign(client, {
       ...before,
       name: input.name ?? before.name,
       objective: input.objective === undefined ? before.objective : input.objective,
     });
-    await audit(client, {
-      actorId,
-      entityType: "campaign",
-      entityId: id,
-      action: "updated",
-      changedFields,
-    });
-    return campaign;
   });
 }
 
@@ -225,4 +210,28 @@ export async function setCampaignStatus(
   });
   await announceRenders(canceled);
   return campaign;
+}
+
+/**
+ * Only a template: nothing in one ever goes out, while a campaign keeps what was sent. The objects
+ * go last: if storage fails, the rows stay and deleting can be tried again.
+ */
+export async function deleteTemplate(actorId: number, id: number): Promise<void> {
+  await withTransaction(async (client) => {
+    const { isTemplate, status } = await findCampaign(client, actorId, id, "FOR UPDATE OF c");
+    if (!isTemplate) {
+      throw new ConflictError("Only a template can be deleted whole", {
+        code: ERROR_REASONS.CAMPAIGN_NOT_TEMPLATE,
+      });
+    }
+    await client.query("DELETE FROM campaigns WHERE id = $1", [id]);
+    await audit(client, {
+      actorId,
+      entityType: "campaign",
+      entityId: id,
+      action: "deleted",
+      before: { status },
+    });
+    await deletePrefix(campaignFilesPrefix(id));
+  });
 }

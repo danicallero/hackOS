@@ -125,7 +125,6 @@ describe("a company approves a post about it (H44, #2207)", () => {
     });
     expect((await approve(rest.approverHeaders, rest.path)).statusCode).toBe(200);
     expect(await auditRows(delivery.id, "campaign_delivery")).toMatchObject([
-      { action: "created" },
       { action: "company_review_requested", after: { enterpriseId: company } },
       { action: "company_review_approved", actor_id: rep, after: { enterpriseId: company } },
       { action: "approved" },
@@ -178,7 +177,7 @@ describe("a company approves a post about it (H44, #2207)", () => {
       expect(res.json().companyReviews).toEqual([]);
     }
     expect((await auditRows(delivery.id, "campaign_delivery")).map(({ action }) => action)).toEqual(
-      ["created", "company_review_requested", "company_review_withdrawn"],
+      ["company_review_requested", "company_review_withdrawn"],
     );
     expect((await portal(repHeaders, company)).json().items).toEqual([]);
     const late = await decide(repHeaders, company, delivery.id, APPROVE);

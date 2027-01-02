@@ -10,7 +10,7 @@ import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { chooseColors, drawingOf, emptySlot, writeInBrand } from "./brand-fixtures.js";
 import { campaignFiles, mp4, png } from "./files.js";
-import { auditRows, reason, whileCampaignIsLocked } from "./fixtures.js";
+import { reason, whileCampaignIsLocked } from "./fixtures.js";
 import {
   createProducer,
   notice,
@@ -66,9 +66,6 @@ describe("asking for renders (H53, #1420)", () => {
       ...{ startedAt: null, finishedAt: null },
     });
     expect(server().jobs).toEqual([]);
-    expect(await auditRows(items[0]?.id as number, "campaign_render")).toMatchObject([
-      { actor_id: producer, action: "requested", after: { campaignId: id, language: "gl" } },
-    ]);
   });
 
   it("reads one render, and pages and filters the list", async () => {
@@ -357,10 +354,6 @@ describe("canceling a render (H53, #1420)", () => {
     const first = await call(asUser(other), "POST", `${path}/cancel`);
     expect(first.json()).toMatchObject({ id: renderId, status: "canceled", error: null });
     expect((await call(headers, "POST", `${path}/cancel`)).json()).toEqual(first.json());
-    expect(await auditRows(renderId, "campaign_render")).toMatchObject([
-      { action: "requested" },
-      { actor_id: other, action: "canceled", before: { status: "queued" } },
-    ]);
     await work();
     expect(server().jobs).toEqual([]);
   });

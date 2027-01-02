@@ -59,7 +59,9 @@ target is still disabled or not mounted, and the focus is lost.
 
 `UnsavedChangesProvider` asks before links, router changes to another route and, where opted in, the browser's
 Back (#1180). Changes of only the query pass. Closing the tab uses the browser's own `beforeunload`. Switching
-category inside a page awaits `confirmDiscardUnsavedChanges` before changing state.
+category inside a page awaits `confirmDiscardUnsavedChanges` before changing state. A page
+that has just deleted its own record leaves with `useLeaveDeleted`, never `router.push`: it would ask to keep
+changes of something that is gone.
 
 ## Markdown and side-panel editors
 

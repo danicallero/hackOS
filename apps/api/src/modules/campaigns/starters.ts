@@ -20,7 +20,7 @@ import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { translateEmail } from "../../lib/i18n.js";
 import { putObject } from "../../lib/storage.js";
 import { insertAsset } from "./assets.js";
-import { auditCreated, findDelivery, insertDelivery } from "./deliveries.js";
+import { findDelivery, insertDelivery } from "./deliveries.js";
 import { audienceToCopy, saveAudience } from "./delivery-audiences.js";
 import { emailChanges, saveEmail } from "./delivery-emails.js";
 import { insertItems } from "./delivery-items.js";
@@ -165,7 +165,6 @@ export async function addStarter(
       await saveEmail(client, deliveryId, emailChanges(empty, email));
       const chosen = await audienceToCopy(client, auth, campaignId, audience);
       if (chosen) await saveAudience(client, auth, empty, chosen);
-      await auditCreated(client, actorId, { id: campaignId, deliveryId });
     }
     return campaign;
   });

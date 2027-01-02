@@ -21,7 +21,8 @@ export async function expectIdempotentReplay(
   actorId: number,
   request: IdempotencyReplayRequest,
   expectedStatus: number,
-  audit: IdempotencyReplayAudit,
+  /** None for a route that leaves no entry (H53). */
+  audit?: IdempotencyReplayAudit,
 ) {
   const injectOptions = {
     method: request.method,
@@ -36,6 +37,7 @@ export async function expectIdempotentReplay(
   expect(replay.headers["idempotency-replayed"]).toBe("true");
   expect(replay.json()).toEqual(first.json());
 
+  if (!audit) return first;
   const body = first.json() as Record<string, unknown>;
   const entityId = typeof audit.entityId === "function" ? audit.entityId(body) : audit.entityId;
   const { rowCount } = await pool.query(

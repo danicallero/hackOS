@@ -115,6 +115,7 @@ export const deliveriesApi = {
     api.delete<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/company-reviews/${enterpriseId}`),
   cancel: (delivery: DeliveryId) =>
     api.post<CampaignDeliveryDetail>(`${deliveryPath(delivery)}/cancel`),
+  remove: (delivery: DeliveryId) => api.delete<void>(deliveryPath(delivery)),
   preview: (
     delivery: DeliveryId,
     body: {

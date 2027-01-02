@@ -74,7 +74,7 @@ async function send(deliveryId: number) {
 
 describe("what a social delivery says and where (#1420)", () => {
   it("keeps one channel, its text and the alternative texts", async () => {
-    const { headers, path, file, delivery, saved } = await withPost();
+    const { headers, path, file, saved } = await withPost();
     expect(saved).toMatchObject({
       revision: 2,
       post: {
@@ -85,17 +85,6 @@ describe("what a social delivery says and where (#1420)", () => {
       problems: [],
     });
     expect(await detail(headers, path)).toEqual(saved);
-    const audited = (await auditRows(delivery.id, "campaign_delivery")).at(-1);
-    expect(audited).toMatchObject({
-      changed_fields: ["items", "post.channel", "post.placement", "post.language", "post.text"],
-      after: {
-        post: {
-          ...{ channelId: "account-1", network: "instagram" },
-          ...{ placement: "feed", language: "gl" },
-        },
-      },
-    });
-    expect(JSON.stringify(audited)).not.toMatch(/inscricións|cartel/);
   });
 
   it.each([
@@ -107,10 +96,12 @@ describe("what a social delivery says and where (#1420)", () => {
     const { edit, delivery } = await withApprovedPost();
     const res = await edit(change, 3);
     expect(res.json()).toMatchObject({ status: "draft", revision: 4, approval: null });
-    expect((await auditRows(delivery.id, "campaign_delivery")).at(-1).changed_fields).toEqual([
-      field,
-      "status",
-    ]);
+    const audited = (await auditRows(delivery.id, "campaign_delivery")).at(-1);
+    expect(audited).toMatchObject({
+      changed_fields: [field, "status"],
+      before: { post: { channelId: "account-1", network: "instagram", language: "gl" } },
+    });
+    expect(JSON.stringify(audited)).not.toMatch(/inscricións|Outro|cartel/);
   });
 
   it("loses its approval when somebody changes an alternative text", async () => {
@@ -126,7 +117,7 @@ describe("what a social delivery says and where (#1420)", () => {
     const { edit, items, delivery } = await withApprovedPost();
     const same = await edit({ post: post({ text: " Abrimos inscricións\r\n" }), items }, 3);
     expect(same.json()).toMatchObject({ status: "approved", revision: 3 });
-    expect(await auditRows(delivery.id, "campaign_delivery")).toHaveLength(3);
+    expect(await auditRows(delivery.id, "campaign_delivery")).toHaveLength(1);
   });
 
   it("refuses a channel the provider does not have, and saves nothing", async () => {

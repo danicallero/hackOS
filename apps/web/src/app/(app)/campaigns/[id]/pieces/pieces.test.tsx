@@ -36,6 +36,7 @@ vi.mock("@/lib/api", async (original) => ({
     post: (path: string, ...rest: unknown[]) =>
       (path.endsWith("/preview") ? view.draw : view.post)(path, ...rest),
     patch: vi.fn(),
+    delete: vi.fn(),
   },
   apiDownload: vi.fn(),
   apiFile: vi.fn(),
@@ -174,6 +175,7 @@ const get = vi.mocked(api.get);
 const post: Mock<typeof api.post> = view.post;
 const draw: Mock<typeof api.post> = view.draw;
 const patch = vi.mocked(api.patch);
+const remove = vi.mocked(api.delete);
 const {
   dom,
   person,
@@ -275,6 +277,52 @@ describe("pieces of a campaign (#1420)", () => {
     shows("Example Labs");
     noButton("create");
     noButton(/rowActionsAria/);
+  });
+});
+
+describe("deleting a piece (#1420)", () => {
+  const confirm = async () => {
+    await choose("menuitem", "deleteAction");
+    await act(async () =>
+      person.user.click(
+        getByRole(getByRole(document.body, "alertdialog"), "button", { name: "deleteAction" }),
+      ),
+    );
+  };
+
+  it("asks first, and goes back to the list", async () => {
+    await open(<CampaignPiecePage />);
+    await press("moreActions");
+    await confirm();
+    expect(remove.mock.calls).toEqual([["/api/campaigns/7/pieces/3"]]);
+    expect(toast.success).toHaveBeenCalledWith("campaignPieceWasDeleted");
+    expect(view.push).toHaveBeenCalledWith("/campaigns?view=designs");
+  });
+
+  it("offers to archive one that is in use, which stays", async () => {
+    stored.pieces = listOf(piece());
+    remove.mockRejectedValue(refusal("campaign_piece_in_use"));
+    await open(<CampaignPage />);
+    await press("rowActionsAria Example Labs");
+    await confirm();
+    shows("Example Labs");
+    const [, options] = vi.mocked(toast.error).mock.calls.at(-1) as unknown as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    expect(options.action.label).toBe("archive");
+    post.mockResolvedValue(piece(undefined, { status: "archived" }));
+    await act(async () => options.action.onClick());
+    expect(lastPost()[0]).toBe("/api/campaigns/7/pieces/3/archive");
+  });
+
+  it("can delete an archived one", async () => {
+    stored.piece = piece(undefined, { status: "archived" });
+    await open(<CampaignPiecePage />);
+    await press("moreActions");
+    expect(queryByRole(document.body, "menuitem", { name: "archive" })).toBeNull();
+    await confirm();
+    expect(remove).toHaveBeenCalledOnce();
   });
 });
 

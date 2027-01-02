@@ -77,6 +77,13 @@ export const canPlan = (delivery: CampaignDelivery): boolean =>
   isUnpublished(delivery) &&
   !waitingSchedule(delivery);
 
+/** What was approved is canceled first, and what went out stays. */
+export const canDelete = (delivery: CampaignDelivery): boolean =>
+  delivery.status !== "approved" &&
+  !delivery.send &&
+  isUnpublished(delivery) &&
+  !waitingSchedule(delivery);
+
 const list = (query: Record<string, string | number | boolean | undefined>, signal?: AbortSignal) =>
   api.get<CampaignOutgoingPage>("/api/campaigns/deliveries", { signal, query });
 
