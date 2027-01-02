@@ -17,7 +17,7 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `sheet.ts`, what the pieces of one flat color are made of, `scene.ts`, a canvas scaled to each format, and `poster.ts`, the parts of the published 2027 poster |
 | `packages/shared/src/campaign-design.ts` | The layers of a piece laid out by hand and where each one goes in every format, for the API, the editor and the template `design` |
 | `packages/shared/src/campaign-formats.ts` | The size and safe zone of each format |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners`, `places-left`, `call`, `greeting`, `mosaic` and `statistics` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `sponsors`, `information`, `activity`, `countdown`, `meal`, `notice`, `winners`, `places-left`, `call`, `greeting`, `photo`, `schedule`, `mosaic` and `statistics` are the campaign pieces, `design` is the one laid out by hand, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -71,7 +71,7 @@ The files of HackUDC 2027, in `apps/api/assets/brand/hackudc-2027/`, come from:
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing and with the proportions of its slot | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
-| `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
+| `illustrations/` | `cloud.png`, `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg`, `window-open.svg`, `window-closed.svg`, `window-side.svg` | The organization's design pack |
 | `organizer/` | `organizer.svg`, `organizer-cream.svg`: the logo of GPUL in color, and in one color for the laptop of the link preview | hackudc.com and the logo pack of GPUL |
 
 `pnpm --filter @hackos/render brand:check --brand <folder>` checks that a folder has a file for
@@ -116,11 +116,14 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `headline` (required) | 40 | Arvo capitals in the bubble, at the poster's size; shrunk until it takes two lines and no word is cut |
 | `edition` | 20 | Red tag beside the lockup, shrunk to end in the safe zone |
 | `lead` | 120 | Paragraph under the bubble; in 16:9 a long one shrinks to keep two lines |
-| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
+| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns or, in `instagram-post` while the QR code keeps its 300 px, larger and one under another; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
 | `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out, and a `story` never has them: it is read on the phone that would have to scan it |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
 | `organizer`, `partners` | 16, 16 | The labels over GPUL and over the collaborators |
+
+Without collaborators the card at the foot is only as wide as the logo of the organizer, and it stands on the side that
+the streetlight leaves free.
 
 A field over its maximum is refused before the engine starts, like an unknown one; a field
 left out is not drawn. The text is the request's, in its language; the template adds no
@@ -176,8 +179,8 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   keeps its size and its room, and no text with real words goes under 20 px. What it cannot check is whether the piece is
   any good: look at it at its real size and as a 270 px thumbnail.
 - **Two families of drawings.** The painted ones are the files of the brand and the flat ones the vectors of
-  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal` and `sponsor` are painted;
-  `activity`, `winners` and `greeting` are flat.
+  `packages/shared/src/mascot-art.ts`, colored here. `places-left`, `countdown`, `call`, `meal`, `schedule`, `information`, `sponsor`
+  and `sponsors` are painted; `activity`, `winners`, `notice` and `greeting` are flat.
 - **A Coruña is spread across the set.** A piece has one element of the city at most, and it says something about the
   message or about where it happens. It stands at the foot or the edge with clear ground around it, never over the words
   or a logo. The words are laid out first and do not shrink for it: `placeFor` in `src/blocks/setting.ts` looks for room
@@ -189,13 +192,12 @@ They are built with [the sheet](#sheet-srcblockssheetts), so they share this and
   | `countdown` | A gallery |
   | `call` | The beach, behind the desk |
   | `greeting` | The seafront in `hello`, a gallery in `newYear` and `gift`; the others, only what their scene needs |
-  | `notice` | A small gull that flies in |
-  | `information` | The lighthouse in the corner, when there is no photo or illustration |
+  | `information` | The lighthouse in the sea at night, with `lighthouse` or no `illustration` |
   | `meal` | The red streetlight behind the table |
   | `statistics` | No place: the crab and the scallop stand on the longest bar |
   | `sponsor` | The galleries, with the banner and the panel on them |
-  | `activity`, `winners` | No place |
-  | `sponsors` | No place: the logos of the sponsors take all the room |
+  | `sponsors` | The house of the sponsors of the public site |
+  | `activity`, `winners`, `notice`, `photo`, `schedule` | No place |
 
   `test/look.test.ts` checks that no piece has two. It does not ask for one: a plain piece is right.
 - **One even edge around each flat character** (`silhouette` in `src/blocks/cast.ts`). It is a single light shape behind
@@ -226,24 +228,31 @@ make it look smaller, and at least 1000 px on its long side.
 
 ### `sponsors`
 
-Thanks to every sponsor at once (H50): the logos, straight on a plain ground. It takes from two to twelve images,
+Thanks to every sponsor at once (H50), on the house of the sponsors page of the public site, with
+Emilia on its roof (`src/blocks/house.ts`), made of the same drawings and always with its three parts; a window for nobody is closed. It takes from two to twelve images,
 `logo1` to `logo12`: the first two are required and they are drawn by their number, so the order of the sponsors is the
 one of the form. Without any uploaded, they are the logos of [the sponsors of the
 edition](./campaigns.md#logos-of-companies-2207).
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | Over the logos, or on their left in the wide formats |
+| `headline` (required) | 40 | Over the house, or on its left in the wide formats |
 | `lead` | 100 | Small text under it |
 | `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo of HackUDC |
-| `logoSurface` | | `light` (the default) or `dark`: the ground of the whole piece |
+| `logoSurface` | | `light` (the default) or `dark`: what is behind the glass |
 
-They go in as many columns as make them largest, from the left, all with the same surface whatever their shape.
+With the companies of the edition, hackOS fills `levels` with the level of each one (H45), such as `1,2,2,3`, and the
+house is filled as the site does: the first level in the large opening of the galleries, the second with a window each
+and the others together in the ground floor. Nobody is larger than someone of a level over theirs. The editor does not
+show `levels`. Uploaded logos have none, so they fill the house in their order: with nine, one in the galleries, three in
+the windows and five in the ground floor. Companies of one same level fill it too, all with the same surface. The logos
+of a floor always have the same surface whatever their shape.
 
 ### `information`
 
-Two to six short points (the prizes, what to bring, how to get there) in rows with a line over each. It takes one
-optional image, `photo`, which runs off the edge.
+Two to six short points (the prizes, what to bring, how to get there) on a board with Emilia on
+it, planted where its `illustration` says. The characters are at its foot, and with many points the board takes their
+room. It takes one optional image, `photo`, which runs off the edge and takes the place of the scene.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -252,7 +261,7 @@ optional image, `photo`, which runs off the edge.
 | `item1Detail` … `item6Detail` | 50 | Small text under the title |
 | `item1Figure` … `item6Figure` | 7 | A large red figure before the title: a prize, a percentage |
 | `lead` | 100 | Small text under the headline |
-| `illustration` | | `lighthouse`, `compass`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`), on the first line. None by default, or with a photo |
+| `illustration` | | `lighthouse`, `crab`, `shrimp`, `seagull` or `bus` (`apps/render/art/bus.png`): the coast at night (the default), the beach, the sea, a day on the sand or the road. Ignored with a photo |
 | `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo |
 | `qr` | 80 | What the QR code opens. The shorter, the better it scans |
 
@@ -291,6 +300,19 @@ others wait at the window or, in a wide piece, in the street.
 day, so whoever asks for the piece works out what is left. The words around it are fields because their order and number
 change with the language: «Faltan 3 días», «Falta 1 día», «3 days to go».
 
+### `schedule`
+
+What there is on a day (H47), as the screens of the venue show it (H42): the day on a blue block, with Emilia, the
+times on a dark band and one row for each activity, with a line between them. The rows share the height, so a day with few activities has larger words.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `day` (required) | 24 | On the blue block: «Sábado 27» |
+| `activity1` (required) … `activity6` | 60 | The title of each row, all at one size, in up to two lines |
+| `activity1Time` (required) … `activity6Time` | 5 | In yellow on the band, before the title |
+| `activity1Place` … `activity6Place` | 40 | Small text under the title |
+| `edition`, `infoLabel`, `cta` | 14, 24, 24 | Beside the logo |
+
 ### `meal`
 
 What there is to eat, when and where. Everyone is behind a long table with the dishes on it.
@@ -301,19 +323,20 @@ What there is to eat, when and where. Everyone is behind a long table with the d
 | `time`, `day` (required) | 13, 18 | The time in red, with the day under it |
 | `place` | 32 | Under the day |
 | `dish1` (required), `dish2`, `dish3` | 32 each | One line each |
-| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`, each once on the table. With none, they wait at an empty table |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`, each once on the table. Left out, a dish whose name says one of them is drawn as it; with none, they wait at an empty table |
 | `edition` | 14 | Beside the logo |
 
 ### `notice`
 
 An operational notice during the event (H50): a room change, the wifi down, dinner served. The answer people look for is
-the largest thing in it: the `place`; without one, the `time`; without either, the notice itself. A small gull flies where the words leave it room.
+the largest thing in it: the `place`; without one, the `time`; without either, the notice itself. Emilia calls it out
+with her megaphone where the words leave her room.
 
 | Field | Max | Shown as |
 |---|---|---|
 | `headline` (required) | 48 | Over the answer, or as the answer |
 | `level` (required) | | The color: `info` sky, `change` yellow, `urgent` red |
-| `place`, `time` | 32, 24 | The answer; with a place, the time goes in the bottom corner |
+| `place`, `time` | 32, 24 | The answer; with a place, the time goes under it |
 | `label` | 24 | Small text over the headline, such as «Urgente». Use it when the level has to be known without the color |
 | `detail` | 100 | Small text under the answer |
 | `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address and the QR code |
@@ -321,7 +344,8 @@ the largest thing in it: the `place`; without one, the `time`; without either, t
 ### `winners`
 
 One prize and the project that won it (H60). Everyone is on the podium, with Emilia and the cup on the step of the
-`position`; without one, they share a single step. An image of the project, `project`, takes the place of the podium.
+`position`; without one, they share a single step. An image, `project`, takes the place of the podium: the team
+with its prize, or the project.
 
 | Field | Max | Shown as |
 |---|---|---|
@@ -344,7 +368,7 @@ takes the place of the coast. A photo of people needs their permission to be pub
 | Field | Max | Shown as |
 |---|---|---|
 | `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
-| `before`, `after` | 20, 24 | The words before and after the number. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left". |
+| `before`, `after` | 20, 24 | The words before and after the number: `after` is beside it or, in a tall piece, right under it, unless the texts are so long that it goes with the small ones. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left". |
 | `status`, `dates`, `place` | 32, 28, 48 | Small text on the water, by the logo |
 | `cta` | 24 | The web address, under them |
 | `qr` | 120 | What a QR code opens |
@@ -374,6 +398,22 @@ A greeting for a date or a moment of the edition: a few words and a scene with E
 
 `newYear` is the only one with fireworks and confetti. The first 0 of the year in the headline is the clock, striking
 twelve; when the year has none, the clock is on the building.
+
+### `photo`
+
+A photo and a few words, for what a drawing cannot tell: how it went, or who was there. The photo reaches the edges and
+the words go under it, or beside it in a wide piece, on a flat color and never on top. A photo of people needs their
+permission to be published and never goes in the repo.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 60 | «Así fue el sábado» |
+| `lead` | 120 | Small text under it |
+| `color` | | `navy` (the default), `red`, `yellow` or `sky`: the ground of the words |
+| `edition` | 14 | Small text by the logo |
+| `infoLabel`, `cta` | 24, 24 | The address, after it |
+
+The image `photo` is required.
 
 ### `mosaic`
 
@@ -558,7 +598,7 @@ pnpm --filter @hackos/render render \
 
 pnpm --filter @hackos/render render \
   --template information --format instagram-post --locale es --output png \
-  --image photo=map.png --field illustration=compass --field headline="¿Cómo llegar?" \
+  --image photo=map.png --field headline="¿Cómo llegar?" \
   --field item1="En bus urbano" --field item1Detail="Parada Facultades" \
   --field item2="En coche" --field item2Detail="Aparcamiento gratuito en el campus" \
   --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/travel.png

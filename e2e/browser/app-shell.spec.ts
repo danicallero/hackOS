@@ -64,3 +64,42 @@ test("a navigation loads its data even if a view transition never finishes", asy
   await directory.click();
   await request;
 });
+
+// #1182. The Windows shortcut is wider than the Mac one, so it leaves the least room for the label.
+for (const [language, label] of [
+  ["es", "Buscar"],
+  ["gl", "Buscar"],
+  ["en", "Search"],
+]) {
+  test(`the sidebar search shows its whole label on one line in ${language}`, async ({ page }) => {
+    test.skip(test.info().project.name === "mobile-chromium", "The sidebar is closed on phones");
+    await page.addInitScript((value) => {
+      localStorage.setItem("hackos-language", value);
+      Object.defineProperty(navigator, "platform", { get: () => "Win32" });
+      Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
+    }, language);
+    await page.route("**/api/me", (route) => route.fulfill({ json: { ...shellUser, language } }));
+    await page.route("**/api/me/notifications**", (route) =>
+      route.fulfill({ json: { items: [], total: 0 } }),
+    );
+    await page.goto("/inbox");
+
+    const button = page.locator('[data-sidebar="menu-button"]').filter({ hasText: "Ctrl+K" });
+    const text = button.getByText(label, { exact: true });
+    await expect(text).toBeVisible();
+    const size = () =>
+      text.evaluate((element) => ({
+        lines: Math.round(
+          element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight),
+        ),
+        cut: element.scrollWidth > element.clientWidth,
+      }));
+    expect(await size()).toEqual({ lines: 1, cut: false });
+
+    await text.evaluate((element) => {
+      element.textContent = "A label that is much longer than the sidebar";
+    });
+    const long = button.locator("> span");
+    expect(await long.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe("nowrap");
+  });
+}

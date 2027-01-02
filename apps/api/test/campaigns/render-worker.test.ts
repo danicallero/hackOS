@@ -113,7 +113,7 @@ describe("rendering in the background (H53, #1420)", () => {
 
   it("gives up when the brand lost a file while the piece waited (#2138)", async () => {
     const { headers, path } = await producerWithRender();
-    await emptySlot("logos/hackudc-2027-horizontal-navy.svg");
+    await emptySlot("logos/hackudc-2027-horizontal-cream.svg");
     await work();
     expect(await read(headers, path)).toMatchObject({
       ...{ status: "failed", error: "campaign_brand_missing" },

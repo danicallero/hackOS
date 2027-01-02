@@ -11,7 +11,9 @@ import { TEMPLATES } from "../src/templates/index.js";
 import { informationSheet } from "../src/templates/information.js";
 import { mealSheet } from "../src/templates/meal.js";
 import { noticeSheet } from "../src/templates/notice.js";
+import { photoSheet } from "../src/templates/photo.js";
 import { placesLeftSheet } from "../src/templates/places-left.js";
+import { scheduleSheet } from "../src/templates/schedule.js";
 import { sponsorSheet } from "../src/templates/sponsor.js";
 import { sponsorsSheet } from "../src/templates/sponsors.js";
 import { statisticsSheet } from "../src/templates/statistics.js";
@@ -29,6 +31,8 @@ export const SHEETS: Record<string, (input: TemplateInput) => Sheet> = {
   information: informationSheet,
   meal: mealSheet,
   notice: noticeSheet,
+  photo: photoSheet,
+  schedule: scheduleSheet,
   "places-left": placesLeftSheet,
   sponsor: sponsorSheet,
   sponsors: sponsorsSheet,
@@ -91,7 +95,17 @@ export function casesOf(id: string): Record<string, SheetCase> {
       { fields: { ...sampleFields, [name]: value }, images: few },
     ]),
   );
+  const levels = template.companies?.levelsField;
+  const leveled = (given: string): SheetCase => ({
+    fields: { ...sampleFields, [levels ?? ""]: given },
+    images: Object.fromEntries(Object.entries(all).slice(0, given.split(",").length)),
+  });
   return {
+    ...(levels && {
+      "a few levels": leveled("1,2,2,3"),
+      "every level": leveled("1,2,2,2,2,2,3,3,3,3,3,3"),
+      "two in the first level": leveled("1,1,2,2,2"),
+    }),
     sample: { fields: sampleFields, images: few },
     "only what is required": { fields: least, images: few },
     "every image": { fields: sampleFields, images: all },

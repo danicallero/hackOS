@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { callerSignal } from "../../lib/caller-signal.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
-import { previewPiece } from "./piece-preview.js";
+import { previewPiece, previewTemplate } from "./piece-preview.js";
 import { cancelRender, getRender, listRenders, requestRenders } from "./renders.js";
 import { actorOf, canRead, canRender } from "./route-access.js";
 import {
@@ -10,10 +10,23 @@ import {
   pieceParams,
   pieceVersionParams,
   previewPieceBody,
+  previewTemplateBody,
   renderListQuery,
   renderParams,
   requestRendersBody,
+  templateParams,
+  templateStartQuery,
 } from "./schemas.js";
+import { templateStart } from "./template-start.js";
+
+/** One bucket for everything that is only drawn to be looked at. */
+const canPreview = {
+  ...canRead,
+  preHandler: [
+    canRead.preHandler,
+    rateLimitGuard("campaign-piece-preview", { windowSeconds: 60, max: 90 }, keyByUser),
+  ],
+};
 
 export function registerCampaignRenderRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -40,11 +53,7 @@ export function registerCampaignRenderRoutes(app: FastifyInstance): void {
   r.post(
     "/api/campaigns/:id/pieces/:pieceId/preview",
     {
-      ...canRead,
-      preHandler: [
-        canRead.preHandler,
-        rateLimitGuard("campaign-piece-preview", { windowSeconds: 60, max: 90 }, keyByUser),
-      ],
+      ...canPreview,
       schema: {
         params: pieceParams,
         body: previewPieceBody,
@@ -54,6 +63,36 @@ export function registerCampaignRenderRoutes(app: FastifyInstance): void {
       },
     },
     async (req, reply) => previewPiece(actorOf(req), req.params, req.body, callerSignal(reply)),
+  );
+
+  r.get(
+    "/api/campaigns/templates/:templateId/start",
+    {
+      ...canRead,
+      schema: {
+        params: templateParams,
+        querystring: templateStartQuery,
+        summary: "Read what a template can start with",
+        description:
+          "What hackOS already knows of the viewed edition, as `fields` of the template in `language`: its dates, venue and hours, and the days left until it starts, counted from `day` (today without it) and left out once it has started. `activity` and `meal` have in `subjects` each item of the public schedule that has not ended by then, or all of them when none is left; `schedule` has the same by days, in parts of up to six rows; `winners` each published result, with the sponsor of its challenge when it is visible; and `information`, `notice` and `photo` the posts that are written every year. Each has its `label` and its own `fields`. Only what anybody can see without an account (H47, H60). A text that does not fit the template is left out. An unknown template answers 400 `campaign_template_unknown` (#1420).",
+      },
+    },
+    async (req) => templateStart(req.params, req.query),
+  );
+
+  r.post(
+    "/api/campaigns/templates/:templateId/preview",
+    {
+      ...canPreview,
+      schema: {
+        params: templateParams,
+        body: previewTemplateBody,
+        summary: "Preview a template before making a piece of it",
+        description:
+          "Draws the template with these `fields`, in one language and format and with the brand of the deployment, as the preview of a piece does: nothing is stored, and a required text or image that is missing is drawn with an example. It takes no images, which belong to a campaign. The `design` template also needs its `design`. Same errors and the same 90 a minute per person as the preview of a piece (#1420).",
+      },
+    },
+    async (req, reply) => previewTemplate(req.params, req.body, callerSignal(reply)),
   );
 
   r.get(

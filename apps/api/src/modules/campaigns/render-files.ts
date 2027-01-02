@@ -13,7 +13,7 @@ import { getObjectIfPresent, stageObject } from "../../lib/storage.js";
 import { ServiceUnavailableError } from "../../runtime/errors.js";
 import type { FileFacts } from "./asset-files.js";
 import { insertAsset, recordCampaignFile } from "./assets.js";
-import type { DrawnCompany } from "./companies.js";
+import { type DrawnCompany, drawnAs } from "./companies.js";
 import { type MadeFile, RenderFailure } from "./render-client.js";
 import { completeRender, type RenderLease } from "./render-state.js";
 
@@ -92,7 +92,7 @@ export async function storeRender(
     const madeWith = {
       ...{ brand, colors, fonts, assets, engine },
       ...(companies && {
-        companies: companies.map(({ logoUrl }) => logoUrl),
+        companies: companies.map(drawnAs),
         companyIds: companies.map(({ id }) => id),
       }),
     };

@@ -7,14 +7,19 @@ import sharp from "sharp";
 import { pool } from "../../db/pool.js";
 import { BadRequestError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { readPieceBrand } from "../brand/files.js";
-import { companiesOf, readCompanyLogos } from "./companies.js";
+import { companiesOf, companyLevels, readCompanyLogos } from "./companies.js";
 import { assertDesignOf, findPiece } from "./pieces.js";
 import { assertBrandComplete } from "./render-brand.js";
 import { drawingProblems, refuseProblems } from "./render-check.js";
 import { previewRemotely, RenderFailure } from "./render-client.js";
 import { readImages } from "./render-files.js";
 import { assertRenderConfigured } from "./renders.js";
-import type { PieceParams, PreviewPieceInput } from "./schemas.js";
+import type {
+  PieceParams,
+  PreviewPieceInput,
+  PreviewTemplateInput,
+  TemplateParams,
+} from "./schemas.js";
 import { getCampaign } from "./service.js";
 
 /** The place of a logo, gray to be seen on any background. */
@@ -35,12 +40,34 @@ const exampleLogo = async () =>
 export async function previewPiece(
   actorId: number,
   { id: campaignId, pieceId }: PieceParams,
-  { language, format, variant, design }: PreviewPieceInput,
+  input: PreviewPieceInput,
   caller: AbortSignal,
 ): Promise<CampaignPiecePreview> {
   assertRenderConfigured();
   await getCampaign(actorId, campaignId);
   const { templateId } = await findPiece(pool, campaignId, pieceId);
+  return preview({ campaignId, templateId }, input, caller);
+}
+
+/** #1420: a template before there is a piece of it, to choose it by how it looks. */
+export async function previewTemplate(
+  { templateId }: TemplateParams,
+  { fields, ...input }: PreviewTemplateInput,
+  caller: AbortSignal,
+): Promise<CampaignPiecePreview> {
+  assertRenderConfigured();
+  return preview(
+    { campaignId: null, templateId },
+    { ...input, variant: { fields, images: {} } },
+    caller,
+  );
+}
+
+async function preview(
+  { campaignId, templateId }: { campaignId: number | null; templateId: string },
+  { language, format, variant, design }: PreviewPieceInput,
+  caller: AbortSignal,
+): Promise<CampaignPiecePreview> {
   const template = campaignPieceTemplate(templateId, design, { isDraft: true });
   if (!template) {
     throw new BadRequestError(`Unknown template "${templateId}"`, {
@@ -60,11 +87,14 @@ export async function previewPiece(
   const examples = Object.entries(campaignTemplateExample(template.id, language)).filter(([name]) =>
     isMissing("field", name),
   );
-  const fields = { ...variant.fields, ...Object.fromEntries(examples) };
+  const companies = await companiesOf(pool, template, format, variant);
+  const fields = {
+    ...{ ...variant.fields, ...Object.fromEntries(examples) },
+    ...companyLevels(template, companies),
+  };
   const noImage = (template.requiredImages ?? []).filter((name) => isMissing("image", name));
   const drawn = { format, fields, images: Object.keys(variant.images), design };
   await assertBrandComplete(template.id, [drawn]);
-  const companies = await companiesOf(pool, template, format, variant);
   const logos = await readCompanyLogos(template, companies ?? []);
   const example = noImage.length > 0 ? await exampleLogo() : "";
   const confirmedPublic = campaignRevealedFacts(template, fields);
@@ -72,7 +102,8 @@ export async function previewPiece(
     return await previewRemotely(
       {
         request: {
-          ...{ template: template.id, format, locale: language, output: "png", fields },
+          ...{ template: template.id, format, locale: language, output: "png" },
+          fields,
           ...(design && { design }),
           ...(confirmedPublic.length > 0 && { confirmedPublic }),
         },

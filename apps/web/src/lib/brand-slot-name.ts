@@ -30,6 +30,9 @@ const NAMES: Record<string, MessageKey> = {
   "illustrations.seagullWingsUp": "brandSeagullWingsUp",
   "illustrations.seagullWingsDown": "brandSeagullWingsDown",
   "illustrations.compassRose": "brandCompassRose",
+  "illustrations.windowOpen": "brandWindowOpen",
+  "illustrations.windowClosed": "brandWindowClosed",
+  "illustrations.windowSide": "brandWindowSide",
   "organizer.logo": "brandOrganizerLogo",
   "organizer.logoCream": "brandOrganizerLogoCream",
 };

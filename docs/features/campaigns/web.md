@@ -81,6 +81,17 @@ preview and its details: for a generated one, the piece, version, language and f
 **Create design**. An uploaded file goes into the post at once. Create design saves what is written in the post,
 asks what to start from and opens the design with `?post=<id>`, in the language and the format of the post.
 
+`create-design-panel.tsx` has the starts in a list (blank, the designs of the edition's templates and the ready-made
+ones, by when they are usually posted: before, during or after the event) and beside it the chosen one, drawn in the language and format of the post. On a phone the list is a `Select`
+over the drawing. A ready-made one opens with what hackOS knows already (`GET /api/campaigns/templates/:templateId/start`):
+the dates, the venue and the hours of the edition, or the days left until it on the planned day of the post. An activity,
+a meal, a day of the schedule and a winner also have **About**, with what is public in the schedule or in the results.
+Information, notice and photo have there the posts that are written every year: what to bring, what we provide, how to
+get there, the showers, closed applications, a room change, the thanks and a giveaway. Their texts are in
+`campaignStart` of `packages/shared/locales/*/email.json`; the hours are left for the author.
+A day with more than six activities comes in parts, one post each. The design is created
+with those same texts. What is still an example in the drawing is not written in it, and the panel says so.
+
 There the main action is **Use in the post** (`use-in-post.tsx`): it saves the design, asks for the one file
 the post needs (`postFileShape`), waits for it, adds it to the post as it is by then and goes back. A field that is
 missing is marked, and nothing changes in the post if the file fails. It is only there while the post is a draft.

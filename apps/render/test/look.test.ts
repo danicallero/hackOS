@@ -35,7 +35,7 @@ const solidOf = ({ box, solid = [{ left: 0, top: 0, width: 1, height: 1 }] }: Dr
   }));
 
 // Lines and bars carry words on them.
-const GROUNDS = /^(bar\d|line\d|floor)$/;
+const GROUNDS = /^(bar\d|line(\d|-\w+)|floor)$/;
 
 /** What says A Coruña. A piece has one of them, or none. */
 const PLACES = /^(house|galleries0|tower|lighthouse|streetlight|bay|gull)$/;

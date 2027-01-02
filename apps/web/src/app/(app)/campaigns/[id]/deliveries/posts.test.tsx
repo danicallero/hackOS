@@ -31,6 +31,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => view.router,
 }));
 vi.mock("@/lib/session", () => ({ useCan: (capability: string) => view.caps.has(capability) }));
+vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
@@ -112,6 +113,8 @@ const { button, input, render, noButton, press, choose, shows, hides, save, writ
 let answerPost: (path: string) => unknown;
 
 function answer(path: string): unknown {
+  if (path.endsWith("/start")) return { fields: { place: "Hall" }, subjects: [] };
+  if (path.endsWith("/campaigns/brand")) return { files: [], colors: {} };
   if (path.endsWith("/channels")) return stored.channels;
   if (path.endsWith("/discord/people")) return stored.people;
   if (path.endsWith("/campaigns/accounts")) return stored.accounts;
@@ -261,15 +264,14 @@ describe("writing a social post (#1420)", () => {
     await press("campaignPostAddFiles");
     await press("createCampaignPiece");
     expect(patch).toHaveBeenCalledTimes(1);
-    await choose("combobox", "campaignStartFrom");
-    await choose("option", "campaignTemplate_announcement");
+    await choose("radio", "campaignTemplate_announcement");
     answerPost = () => ({ id: 3, campaignId: 7, latestVersion: 1 });
     await pressInDialog("create");
     expect(post).toHaveBeenLastCalledWith(
       "/api/campaigns/7/pieces",
       expect.objectContaining({
         name: "Teaser",
-        content: { gl: { fields: {}, images: {} } },
+        content: { gl: { fields: { place: "Hall" }, images: {} } },
       }),
     );
     expect(view.router.push).toHaveBeenCalledWith("/campaigns/7/pieces/3?post=5");

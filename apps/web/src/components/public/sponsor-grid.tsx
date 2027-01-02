@@ -26,16 +26,12 @@ export function SponsorGrid({
   const ordered = [...sponsors].sort(
     (a, b) => (a.priority ?? 9999) - (b.priority ?? 9999) || a.name.localeCompare(b.name),
   );
-  // Without an edge to centre in, a mark starts at the section's text edge.
-  const tile = boxed ? "h-40 justify-center p-(--inset-overlay)" : "h-36 justify-start px-3 py-5";
+  const tile = cn(
+    "justify-center text-center",
+    boxed ? "h-40 p-(--inset-overlay)" : "h-36 px-3 py-5",
+  );
   return (
-    <ul
-      className={cn(
-        "grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4",
-        !boxed && "-mx-3",
-        className,
-      )}
-    >
+    <ul className={cn("grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4", className)}>
       {ordered.map((sponsor) => {
         const name = <span className="whitespace-normal font-medium">{sponsor.name}</span>;
         const mark = sponsor.logoUrl ? (
@@ -43,7 +39,7 @@ export function SponsorGrid({
             logoUrl={sponsor.logoUrl}
             logoNegativeUrl={sponsor.logoNegativeUrl}
             alt={sponsor.name}
-            className={cn("size-full object-contain", !boxed && "origin-left object-left")}
+            className="size-full object-contain"
             fallback={name}
           />
         ) : (

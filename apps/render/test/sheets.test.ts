@@ -1,8 +1,8 @@
 import { CAMPAIGN_FORMATS } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
-import { type Drawing, type Sheet, type Words, words } from "../src/blocks/sheet.js";
-import { logoGrid } from "../src/templates/sponsors.js";
-import { inside, overlap } from "./layout-checks.js";
+import type { Box } from "../src/blocks/poster.js";
+import { bottomOf, type Drawing, type Sheet, type Words, words } from "../src/blocks/sheet.js";
+import { overlap } from "./layout-checks.js";
 import { composeWith, FORMATS } from "./pieces.js";
 import { casesOf, imagesOf, SHEETS, type SheetCase, sheetOf, templateOf } from "./sheets.js";
 
@@ -85,11 +85,11 @@ describe("notice", () => {
     expect(colors).toEqual(["sky", "yellow", "red"]);
   });
 
-  it("has a gull only where the words leave it room", () => {
+  it("has Emilia only where the words leave her room", () => {
     const short = { ...notice, place: "Aula 2.1", time: "17:30" };
-    expect(drawingOf(draw("notice", short), "gull")).toBeDefined();
+    expect(drawingOf(draw("notice", short), "emilia")).toBeDefined();
     const long = casesOf("notice")["the longest words"] as SheetCase;
-    expect(drawingOf(sheetOf("notice", long, CAMPAIGN_FORMATS.square), "gull")).toBeUndefined();
+    expect(drawingOf(sheetOf("notice", long, CAMPAIGN_FORMATS.square), "emilia")).toBeUndefined();
   });
 
   it("has no code in a story, which is read on the phone that would scan it", () => {
@@ -147,6 +147,15 @@ describe("meal", () => {
     expect(drawingOf(sheet, "dish-2")).toBeUndefined();
   });
 
+  it("draws a dish by its name when nobody has chosen its drawing", () => {
+    const sheet = draw("meal", {
+      ...sample("meal"),
+      dish1: "Tortilla de patacas",
+      dish1Drawing: "",
+    });
+    expect(drawingOf(sheet, "dish-0")?.html).toContain("tortilla");
+  });
+
   it("has everyone waiting at an empty table when no dish has a drawing", () => {
     const sheet = draw("meal", {
       headline: "Cea",
@@ -162,10 +171,13 @@ describe("meal", () => {
 describe("information", () => {
   const points = { headline: "Que traer", item1: "Portátil", item2: "Saco" };
 
-  it("has a drawing only when the piece asks for one", () => {
-    expect(drawingOf(draw("information", points), "illustration")).toBeUndefined();
-    const drawn = draw("information", { ...points, illustration: "bus" });
-    expect(drawingOf(drawn, "illustration")).toBeDefined();
+  it("happens where its drawing says, and on the coast at night without one", () => {
+    const colorOf = (fields: Fields) => draw("information", { ...points, ...fields }).color;
+    const places = ["bus", "crab", "shrimp", "seagull", "lighthouse"];
+    expect(places.map((illustration) => colorOf({ illustration }))).toEqual([
+      ...["sky", "pale", "pale", "sky", "navy"],
+    ]);
+    expect(colorOf({})).toBe("navy");
   });
 
   it("leaves no gap for a point that is missing", () => {
@@ -181,6 +193,24 @@ describe("information", () => {
     });
     const sizes = [1, 2, 3, 4].map((index) => wordsOf(sheet, `item${index}`)?.size);
     expect(new Set(sizes).size).toBe(1);
+  });
+});
+
+describe("schedule", () => {
+  const day = { day: "Sábado 27", activity1: "Almorzo", activity1Time: "09:00" };
+  const second = { activity2: "Comida", activity2Time: "14:00", activity2Place: "Cafetaría" };
+
+  it("has larger words on a day with little in it", () => {
+    const sizeOf = (fields: Fields) => wordsOf(draw("schedule", fields), "activity1")?.size ?? 0;
+    expect(sizeOf(day)).toBeGreaterThan(sizeOf(sample("schedule")));
+  });
+
+  it("writes the titles, and the times, at one size, and no place over its title", () => {
+    const sheet = draw("schedule", { ...day, ...second });
+    const sizeOf = (id: string) => wordsOf(sheet, id)?.size ?? 0;
+    expect(sizeOf("activity1")).toBe(sizeOf("activity2"));
+    expect(sizeOf("time1")).toBe(sizeOf("time2"));
+    expect(sizeOf("place2")).toBeLessThan(sizeOf("activity2"));
   });
 });
 
@@ -205,27 +235,70 @@ describe("sponsor and sponsors", () => {
     expect(panels[0]).not.toBe(panels[1]);
   });
 
-  it("puts a light logo on a dark ground", () => {
-    const images = ["logo1", "logo2"];
-    const surfaces = ["light", "dark"].map(
-      (logoSurface) => draw("sponsors", { headline: "Grazas", logoSurface }, images).color,
+  const housed = (count: number, more: Fields = {}) =>
+    draw(
+      "sponsors",
+      { headline: "Grazas", ...more },
+      Array.from({ length: count }, (_, index) => `logo${index + 1}`),
     );
-    expect(surfaces).toEqual(["paper", "navy"]);
+  const boxOf = (sheet: Sheet, name: string) => drawingOf(sheet, name)?.box as Box;
+  const surface = ({ width, height }: Box) => width * height;
+
+  it("puts the light logos of the sponsors in dark windows", () => {
+    const [light, dark] = ["light", "dark"].map(
+      (logoSurface) => drawingOf(housed(2, { logoSurface }), "house-1")?.html,
+    );
+    expect(light).not.toBe(dark);
   });
 
-  it.each([2, 3, 5, 7, 12])("draws %i logos whole, apart and with the same surface", (count) => {
-    const names = Array.from({ length: count }, (_, index) => `logo${index + 1}`);
-    const logos = Object.values(imagesOf(names));
-    const room = { left: 80, top: 400, width: 920, height: 700 };
-    const boxes = logoGrid(logos, room);
-    const areas = boxes.map(({ width, height }) => width * height);
+  it.each([
+    2, 3, 5, 7, 12,
+  ])("draws %i logos of one level whole, apart and with the same surface", (count) => {
+    const sheet = housed(count, { levels: Array(count).fill("2").join(",") });
+    const logos = Object.entries(imagesOf(Array.from({ length: count }, (_, i) => `logo${i + 1}`)));
+    const boxes = logos.map(([name]) => boxOf(sheet, name));
+    const areas = boxes.map(surface);
     expect(Math.max(...areas) / Math.min(...areas)).toBeCloseTo(1);
     for (const [index, box] of boxes.entries()) {
-      expect(inside(box, room)).toBe(true);
-      expect(box.width / box.height).toBeCloseTo(
-        (logos[index]?.width ?? 0) / (logos[index]?.height ?? 1),
-      );
+      const { width = 0, height = 1 } = logos[index]?.[1] ?? {};
+      expect(box.width / box.height).toBeCloseTo(width / height);
       for (const other of boxes.slice(index + 1)) expect(overlap(box, other)).toBe(false);
+    }
+  });
+
+  it("puts the first level over the second and the others (H45)", () => {
+    const sheet = housed(6, { levels: "1,2,2,2,3," });
+    const [root, admin, , , user, unnamed] = Array.from({ length: 6 }, (_, index) =>
+      boxOf(sheet, `logo${index + 1}`),
+    ) as Box[];
+    expect(bottomOf(root as Box)).toBeLessThan((admin as Box).top);
+    expect(bottomOf(admin as Box)).toBeLessThan((user as Box).top);
+    const [large = 0, middle = 0, small = 0] = [root, admin, user].map((box) =>
+      surface(box as Box),
+    );
+    expect(large).toBeGreaterThan(middle);
+    expect(middle).toBeGreaterThan(small);
+    expect(surface(unnamed as Box)).toBeCloseTo(small);
+  });
+
+  it("fills the three parts of the house in their order without levels", () => {
+    const sheet = housed(9);
+    const tops = Array.from({ length: 9 }, (_, index) => boxOf(sheet, `logo${index + 1}`)).map(
+      ({ top, height }) => Math.round(top + height / 2),
+    );
+    const rows = [...new Set(tops)];
+    expect(rows.map((row) => tops.filter((top) => top === row).length)).toEqual([1, 3, 5]);
+    expect(rows).toEqual(rows.toSorted((a, b) => a - b));
+  });
+
+  it.each(FORMATS)("keeps every logo apart on each floor in %s", (_name, format) => {
+    for (const levels of ["1,1,2,2,2,3", "1,1,1,2,3,3,3,3,3,3,3,3"]) {
+      const names = levels.split(",").map((_, index) => `logo${index + 1}`);
+      const piece = { fields: { headline: "Grazas", levels }, images: imagesOf(names) };
+      const boxes = names.map((name) => boxOf(sheetOf("sponsors", piece, format), name));
+      for (const [index, box] of boxes.entries()) {
+        for (const other of boxes.slice(index + 1)) expect(overlap(box, other)).toBe(false);
+      }
     }
   });
 });

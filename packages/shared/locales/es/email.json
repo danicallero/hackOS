@@ -318,6 +318,58 @@
       }
     }
   },
+  "campaignStart": {
+    "countdownBefore_one": "Falta",
+    "countdownBefore_other": "Faltan",
+    "countdownAfter_one": "día",
+    "countdownAfter_other": "días",
+    "duration_one": "{{count}} hora",
+    "duration_other": "{{count}} horas",
+    "placesBefore": "Quedan",
+    "placesAfter": "plazas",
+    "bring": {
+      "headline": "Qué traer",
+      "item1": "Portátil y cargador",
+      "item2": "Regleta",
+      "item2Detail": "Para compartir enchufe",
+      "item3": "Saco y esterilla",
+      "item3Detail": "Si te quedas a dormir",
+      "item4": "Toalla y chanclas",
+      "item4Detail": "Si vas a usar las duchas"
+    },
+    "provide": {
+      "headline": "Lo ponemos nosotros",
+      "item1": "Comida y bebida",
+      "item1Detail": "Durante todo el evento",
+      "item2": "Un sitio para programar",
+      "item2Detail": "Con mesas, luz y wifi",
+      "item3": "Un sitio para dormir",
+      "item3Detail": "Trae tu saco y tu esterilla"
+    },
+    "arrive": {
+      "headline": "Cómo llegar"
+    },
+    "showers": {
+      "headline": "Horario de duchas",
+      "lead": "Trae toalla, chanclas y gel"
+    },
+    "closed": {
+      "headline": "Inscripciones cerradas",
+      "detail": "Gracias a todas las personas que os habéis apuntado"
+    },
+    "moved": {
+      "headline": "Cambio de aula"
+    },
+    "giveaway": {
+      "headline": "¡Sorteo!",
+      "lead": "Te contamos cómo participar en el texto de la publicación"
+    },
+    "thanks": {
+      "headline": "¡Gracias por venir!",
+      "lead": "Nos vemos en la próxima edición"
+    },
+    "prizeBy": "Premio de"
+  },
   "discord": {
     "roleCommand": "Consigue tu rol del evento",
     "roleAnswer": "Entra en hackOS y vincula tu cuenta de Discord para conseguir tu rol.",

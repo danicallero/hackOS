@@ -66,6 +66,25 @@ const EXAMPLES: { [Id in CampaignTemplateId]: Example<Id> } = {
     gl: { headline: "Boas festas!" },
     en: { headline: "Happy holidays!" },
   },
+  photo: {
+    es: { headline: "Así fue el sábado" },
+    gl: { headline: "Así foi o sábado" },
+    en: { headline: "This was Saturday" },
+  },
+  schedule: {
+    es: {
+      ...{ day: "Sábado", activity1: "Primera actividad", activity1Time: "09:00" },
+      ...{ activity2: "Segunda actividad", activity2Time: "10:30" },
+    },
+    gl: {
+      ...{ day: "Sábado", activity1: "Primeira actividade", activity1Time: "09:00" },
+      ...{ activity2: "Segunda actividade", activity2Time: "10:30" },
+    },
+    en: {
+      ...{ day: "Saturday", activity1: "First activity", activity1Time: "09:00" },
+      ...{ activity2: "Second activity", activity2Time: "10:30" },
+    },
+  },
   mosaic: { es: {}, gl: {}, en: {} },
   statistics: {
     es: {
