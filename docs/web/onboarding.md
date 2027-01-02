@@ -51,7 +51,7 @@ until the step is complete.
 
 Remind me later records `defer`, and choosing the "no" card and Continue records
 `decline`. Saving the last answer can already finish a step completed before, for example when an activity was
-added since. The server then answers 409 to `complete`, or 404 if the step closed, and the journey goes on. The overview's Finish later records nothing. A representative's completion page leads to their
+added since. The server then answers 409 to `complete`, or 404 if the step closed. The journey is read again, and goes on if nothing is left to record. The overview's Finish later records nothing. A representative's completion page leads to their
 company in the portal instead of Finish, and lists what the company still has to prepare with its deadlines (H73).
 
 ### Public and support profile

@@ -298,17 +298,34 @@ describe("OnboardingFlow", () => {
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
-  it.each([
-    409, 404,
-  ])("moves on when the server has nothing left to record (%i)", async (status) => {
-    mocks.decide.mockRejectedValueOnce(new ApiError(status, "settled", "Already decided"));
+  it("moves on when saving the answers had already finished the step (409)", async () => {
+    mocks.decide.mockRejectedValueOnce(new ApiError(409, "conflict", "Already decided"));
     mocks.read
       .mockResolvedValueOnce(journey())
-      .mockResolvedValueOnce(journey({ networking: step("networking", "completed") }));
+      .mockResolvedValue(journey({ networking: step("networking", "completed") }));
     await mount();
     await click("create");
     expect(mocks.toastError).not.toHaveBeenCalled();
     expect(container.querySelector("h1")?.textContent).toBe("title:rsvp");
+  });
+
+  it("moves on when the step closed meanwhile (404)", async () => {
+    mocks.decide.mockRejectedValueOnce(new ApiError(404, "not_found", "Not applicable"));
+    mocks.read
+      .mockResolvedValueOnce(journey())
+      .mockResolvedValue(journey({ networking: undefined }));
+    await mount();
+    await click("create");
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(container.querySelector("h1")?.textContent).toBe("title:rsvp");
+  });
+
+  it("keeps the step when a conflict leaves the answer unrecorded", async () => {
+    mocks.decide.mockRejectedValueOnce(new ApiError(409, "conflict", "Account closed"));
+    await mount();
+    await click("create");
+    expect(mocks.toastError).toHaveBeenCalled();
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
   it("moves on without writing when a step that was already answered is decided again", async () => {

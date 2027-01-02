@@ -84,13 +84,16 @@ function changesAnswer(step: ListedStep | undefined, action: OnboardingAction): 
 
 /**
  * Saving the answers can itself finish a step that was decided before (409), and its last question can
- * close meanwhile (404). Nothing is left to record: the journey is read again right after.
+ * close meanwhile (404). Other conflicts share those codes, so the journey itself says whether
+ * anything is left to record.
  */
 async function decideOnce(step: OnboardingStep, action: OnboardingAction): Promise<void> {
   try {
     await decideStep(step, action);
   } catch (cause) {
     if (!(cause instanceof ApiError && (cause.status === 409 || cause.status === 404))) throw cause;
+    const listed = (await readOnboarding()).steps.find((item) => item.step === step);
+    if (listed && changesAnswer(listed, action)) throw cause;
   }
 }
 
