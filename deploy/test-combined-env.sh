@@ -23,4 +23,15 @@ sed -i.bak 's|^RENDER_WORKER_URL=.*|RENDER_WORKER_URL=https://render.example.com
 grep -q 'RENDER_SECRET is missing' <<<"$(check || true)" || { echo 'an enabled render worker must need its secret' >&2; exit 1; }
 sed -i.bak "s/^RENDER_SECRET=.*/RENDER_SECRET=test-secret-value-0123456789abcdef/" "$config_file"
 check >/dev/null
+
+# #1420: the API was told where the render worker is, but had no network to reach it.
+docker compose --env-file "$config_file" --file "$deploy_dir/docker-compose.yml" config --format json |
+  python3 -c '
+import json, sys
+services = json.load(sys.stdin)["services"]
+callers = {name for name, s in services.items() if (s.get("environment") or {}).get("RENDER_WORKER_URL")}
+apart = {name for name in callers if "render" not in services[name]["networks"]}
+assert {"api", "worker"} <= callers, f"who calls the render worker: {callers}"
+sys.exit(f"cannot reach the render worker: {sorted(apart)}" if apart else 0)
+'
 echo 'combined env contract: passed'

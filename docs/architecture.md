@@ -66,7 +66,7 @@ its own, with its own project, data and secrets.
 |---|---|---|
 | `private` | The databases, MinIO, `api`, `worker` and what prepares them | None |
 | `egress` | `proxy`, `web`, `api`, `worker` and `backup-sync` | Internet |
-| `render` | `worker` and `render` | None |
+| `render` | `api`, for previews, `worker` and `render` | None |
 | `edge` | `proxy` and `minio` | An existing tunnel network, optional |
 
 - Postgres and Valkey publish no port. MinIO only publishes S3, never its console.

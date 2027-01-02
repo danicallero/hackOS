@@ -849,8 +849,8 @@ ships: each job brings its edition's.
   read-only file system and a 1.25 GiB `/tmp` in memory, which goes away with the container. A render writes far less, but
   HyperFrames refuses to start with less than 1 GiB free.
 - **Network.** Only an `internal` network of its own: no internet, and none of the networks of the
-  database, Valkey or MinIO. It can still reach the ports the host publishes. Only the `worker`
-  service joins it, and calls `http://render:3002`.
+  database, Valkey or MinIO. It can still reach the ports the host publishes. Only `worker`, which
+  makes the files, and `api`, which asks for the previews, join it and call `http://render:3002`.
 - **Limits.** 2 GiB of RAM with 1 GiB of swap, 2 CPUs and 512 processes.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still

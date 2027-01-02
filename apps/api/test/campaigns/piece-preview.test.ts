@@ -2,12 +2,13 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
+import { errorsCaptured } from "../../src/runtime/logging.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { brandOf, emptySlot } from "./brand-fixtures.js";
 import { campaignFiles } from "./files.js";
 import { reason } from "./fixtures.js";
 import { notice, renderWorld } from "./render-fixtures.js";
-import { type Answer, refuses, setRenderConfig } from "./render-server.js";
+import { type Answer, RENDER_SECRET, refuses, setRenderConfig } from "./render-server.js";
 
 const getApp = useTestApp();
 const { uploaded } = campaignFiles(getApp);
@@ -124,6 +125,17 @@ describe("previewing a piece (H53, #1420)", () => {
     setRenderConfig();
     const res = await preview(headers, piece);
     expect([res.statusCode, reason(res)]).toEqual([503, "campaign_render_not_configured"]);
+  });
+
+  it("leaves a trace when the render worker cannot be reached", async () => {
+    const { headers, piece } = await producerWithPiece();
+    const captured = async () =>
+      (await errorsCaptured.get()).values.find(({ labels }) => labels.source === "worker")?.value;
+    const before = (await captured()) ?? 0;
+    setRenderConfig("http://127.0.0.1:1", RENDER_SECRET);
+    const res = await preview(headers, piece);
+    expect([res.statusCode, reason(res)]).toEqual([503, "campaign_render_unavailable"]);
+    expect(await captured()).toBe(before + 1);
   });
 
   it("sends the piece only once its turn comes, while the render worker draws others", async () => {

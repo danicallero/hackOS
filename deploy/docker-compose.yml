@@ -481,6 +481,7 @@ services:
       private: {}
       egress:
         aliases: [api-replicas]
+      render: {}
     # Readiness, not liveness: the deploy gate only retires the old replica
     # once the new one reaches PostgreSQL (#1327).
     healthcheck:
