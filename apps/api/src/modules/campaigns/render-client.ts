@@ -156,7 +156,9 @@ export async function previewRemotely(
 ): Promise<CampaignPiecePreview> {
   const signal = AbortSignal.any([caller, AbortSignal.timeout(PREVIEW_TIMEOUT_MS)]);
   const cut = (error: unknown) => {
-    throw connectionFailure(error);
+    const failure = connectionFailure(error);
+    if (!caller.aborted) captureError("worker", failure, { during: "campaign-preview" });
+    throw failure;
   };
   const body = Buffer.from(JSON.stringify(job));
   for (;;) {
