@@ -22,6 +22,7 @@ import {
 } from "./schemas.js";
 import {
   createCampaign,
+  deleteTemplate,
   getCampaign,
   listCampaigns,
   setCampaignStatus,
@@ -56,7 +57,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         body: createCampaignBody,
         summary: "Create a campaign",
         description:
-          "Creates an active campaign in the viewed edition with a name (up to 120 characters, not unique) and an optional objective (up to 2000). With `isTemplate` it is a template: the same content and editors, but approving anything in it answers 409 `campaign_is_template`, so it never goes out. A retry with the same `Idempotency-Key` returns the same campaign. Audited (H53, #1420).",
+          "Creates an active campaign in the viewed edition with a name (up to 120 characters, not unique) and an optional objective (up to 2000). With `isTemplate` it is a template: the same content and editors, but approving anything in it answers 409 `campaign_is_template`, so it never goes out. A retry with the same `Idempotency-Key` returns the same campaign (#1420).",
       },
     },
     async (req, reply) => {
@@ -87,7 +88,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         params: starterParams,
         summary: "Add a ready-made template to the edition",
         description:
-          "Creates the edition's own template from a ready-made one, to change it freely, or returns the one it already made. `new_year` has two emails in the three languages with the drawing of Emilia: one for whoever has a place thanks to an application, which asks to release it if they cannot come (H15), and another for everybody else with access. Without `applications:review` the emails are left without an audience (H54). Audited (H53, #1420).",
+          "Creates the edition's own template from a ready-made one, to change it freely, or returns the one it already made. `new_year` has two emails in the three languages with the drawing of Emilia: one for whoever has a place thanks to an application, which asks to release it if they cannot come (H15), and another for everybody else with access. Without `applications:review` the emails are left without an audience (H54, #1420).",
       },
     },
     async (req) =>
@@ -103,7 +104,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         body: copyCampaignBody,
         summary: "Copy a campaign",
         description:
-          "Creates a campaign, or a template with `isTemplate`, with all another one has, archived or not: its objective, its uploaded files, the latest version of its pieces, and its emails and posts as drafts, with their audience and channel. Canceled and archived things stay out. Rendered files too, because a copy would not know which version they tell (H60): they are rendered again from the piece. `plannedOn` is the day its emails and posts are meant for. In a campaign that gets several of them, the name of each starts with the campaign's. An audience the caller could not choose leaves its email without one (H54). Audited (H53, #1420).",
+          "Creates a campaign, or a template with `isTemplate`, with all another one has, archived or not: its objective, its uploaded files, the latest version of its pieces, and its emails and posts as drafts, with their audience and channel. Canceled and archived things stay out. Rendered files too, because a copy would not know which version they tell (H60): they are rendered again from the piece. `plannedOn` is the day its emails and posts are meant for. In a campaign that gets several of them, the name of each starts with the campaign's. An audience the caller could not choose leaves its email without one (H54, #1420).",
       },
     },
     async (req, reply) => {
@@ -181,7 +182,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
         body: updateCampaignBody,
         summary: "Edit a campaign",
         description:
-          "Changes the given fields and leaves the rest; a null or empty objective clears it. An archived campaign answers 409 `campaign_archived`. The audit entry names the changed fields, never their text; sending the current values changes and audits nothing (H53, #1420).",
+          "Changes the given fields and leaves the rest; a null or empty objective clears it. An archived campaign answers 409 `campaign_archived`. Sending the current values changes nothing (#1420).",
       },
     },
     async (req) => updateCampaign(actorOf(req), req.params.id, req.body),
@@ -213,6 +214,23 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => setCampaignStatus(actorOf(req), req.params.id, "active"),
+  );
+
+  r.delete(
+    "/api/campaigns/:id",
+    {
+      ...canWrite,
+      schema: {
+        params: campaignParams,
+        summary: "Delete a template",
+        description:
+          "Deletes for good a template, archived or not, with its emails, posts, pieces and files, and answers 204. What was copied from it stays. A campaign that is not a template answers 409 `campaign_not_template`: its emails, posts, pieces and files are deleted one by one, and what went out stays. Audited (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      await deleteTemplate(actorOf(req), req.params.id);
+      return reply.code(204).send();
+    },
   );
 
   r.get(

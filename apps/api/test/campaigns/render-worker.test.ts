@@ -20,7 +20,6 @@ import {
 import { asUser, useTestApp } from "../helpers.js";
 import { brandOf, chooseColors, emptySlot } from "./brand-fixtures.js";
 import { campaignFiles, png, storedKeys } from "./files.js";
-import { auditRows } from "./fixtures.js";
 import {
   createProducer,
   makeDue,
@@ -102,9 +101,6 @@ describe("rendering in the background (H53, #1420)", () => {
           engine: { name: "hyperframes", version: "1.2.3" },
         },
       },
-    ]);
-    expect(await auditRows(render.assetId as number, "campaign_asset")).toMatchObject([
-      { actor_id: null, action: "generated" },
     ]);
     expect(await storedKeys(id)).toEqual([
       expect.stringMatching(new RegExp(`^campaigns/${id}/render-${renderId}/`)),

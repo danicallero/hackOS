@@ -35,7 +35,7 @@ const view = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
   apiFile: vi.fn(),
   apiUpload: vi.fn(),
 }));
@@ -487,6 +487,22 @@ describe("an email that changes while someone writes (#1420)", () => {
     patch.mockResolvedValue(delivery());
     await save();
     expect(lastPatch()[1]).toMatchObject({ email: { en: { subject: "Mine" } } });
+  });
+
+  it.each([
+    [false, "deleteAction", "/api/campaigns/7/deliveries/5", "/campaigns"],
+    [true, "campaignTemplateDelete", "/api/campaigns/7", "/campaigns?view=templates"],
+  ])("deletes a draft, or the whole template (%s)", async (isTemplate, name, path, back) => {
+    stored.campaign = { ...campaign(), isTemplate };
+    await open(<CampaignDeliveryPage />);
+    await press(name);
+    await act(async () =>
+      userEvent.click(
+        getByRole(getByRole(document.body, "alertdialog"), "button", { name: "deleteAction" }),
+      ),
+    );
+    expect(vi.mocked(api.delete).mock.calls).toEqual([[path]]);
+    expect(view.router.push).toHaveBeenCalledWith(back);
   });
 
   it("does not open the copy once the person has left the email", async () => {

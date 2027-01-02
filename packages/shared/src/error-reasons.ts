@@ -205,6 +205,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_ARCHIVED: "campaign_archived",
   /** 409: a template is copied, never approved or sent (#1420). */
   CAMPAIGN_IS_TEMPLATE: "campaign_is_template",
+  /** 409: only a template can be deleted whole (#1420). */
+  CAMPAIGN_NOT_TEMPLATE: "campaign_not_template",
   /** 404: no such piece in this campaign (#1420). */
   CAMPAIGN_PIECE_NOT_FOUND: "campaign_piece_not_found",
   /** 404: the piece never had that version (#1420). */
@@ -213,6 +215,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
   /** 409: someone saved another version since the one being edited (#1420). */
   CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
+  /** 409: an email, a post or another piece needs it, so it can only be archived (#1420). */
+  CAMPAIGN_PIECE_IN_USE: "campaign_piece_in_use",
   /** 400: only a piece of the `design` template has a design, and it always has one (#1420). */
   CAMPAIGN_PIECE_DESIGN: "campaign_piece_design",
   /** 404: no such image or video in this campaign (#1420). */
@@ -259,6 +263,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_CHANGED: "campaign_delivery_changed",
   /** 409: a canceled delivery is final (#1420). */
   CAMPAIGN_DELIVERY_CANCELED: "campaign_delivery_canceled",
+  /** 409: an approved delivery has to be canceled before it is deleted (#1420). */
+  CAMPAIGN_DELIVERY_APPROVED: "campaign_delivery_approved",
   /** 409: only an approved delivery can go out (#1420). */
   CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
   /** 400: only a delivery of kind `email` has a subject and a body (H52, #1420). */

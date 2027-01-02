@@ -4,7 +4,6 @@ import type { I18nText, Question } from "@hackos/shared/questions";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
@@ -35,7 +34,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useLeaveDeleted, useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
 import { hasI18nText } from "@/lib/application-field-serialize";
@@ -131,7 +130,7 @@ export function EditCard({
   onSaved: () => void | Promise<void>;
 }) {
   const { t, language } = useLocale();
-  const router = useRouter();
+  const leaveDeleted = useLeaveDeleted();
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [enrolling, setEnrolling] = useState<"add" | "remove" | null>(null);
@@ -429,7 +428,7 @@ export function EditCard({
             toast.success(t("challengeDeleted"), {
               compactTitle: t("deleteChallenge"),
             });
-            router.push("/challenges");
+            leaveDeleted("/challenges");
           } catch (err) {
             toast.error(apiErrorText(err, t, t("couldNotDeleteChallenge")), t("deleteChallenge"));
           } finally {

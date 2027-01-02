@@ -154,6 +154,7 @@ export const piecesApi = {
     api.post<CampaignPiece>(
       `${piecePath(campaignId, pieceId)}/${status === "archived" ? "archive" : "restore"}`,
     ),
+  remove: (campaignId: number, pieceId: number) => api.delete<void>(piecePath(campaignId, pieceId)),
   save: (
     campaignId: number,
     pieceId: number,

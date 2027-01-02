@@ -125,15 +125,7 @@ describe("campaign uploads (H53, #1420)", () => {
       "content-disposition":
         "attachment; filename=\"Cartel final _.png\"; filename*=UTF-8''Cartel%20final%20%C3%B1.png",
     });
-    expect(await auditRows(asset.id, "campaign_asset")).toEqual([
-      {
-        actor_id: editor,
-        action: "uploaded",
-        before: null,
-        after: { campaignId: id, status: "active", kind: "image", sizeBytes: bytes.length },
-        changed_fields: ["campaignId", "kind", "sizeBytes", "status"],
-      },
-    ]);
+    expect(await auditRows(asset.id, "campaign_asset")).toEqual([]);
   });
 
   it("stores a video with its size and duration, and serves it in ranges", async () => {
@@ -399,7 +391,6 @@ describe("repeated and simultaneous uploads (#1420)", () => {
     expect(second.statusCode).toBe(201);
     expect(second.headers["idempotency-replayed"]).toBe("true");
     expect(second.json()).toEqual(first);
-    expect(await auditRows(first.id, "campaign_asset")).toHaveLength(1);
     expect(await storedKeys(id)).toHaveLength(1);
   });
 
@@ -469,11 +460,13 @@ describe("campaign files in use (H53, #1420)", () => {
       expect(res.statusCode).toBe(404);
       expect(reason(res)).toBe("campaign_asset_not_found");
     }
-    expect((await auditRows(asset.id, "campaign_asset")).at(-1)).toMatchObject({
-      actor_id: editor,
-      action: "deleted",
-      before: { campaignId: id, status: "active", kind: "image" },
-    });
+    expect(await auditRows(asset.id, "campaign_asset")).toMatchObject([
+      {
+        actor_id: editor,
+        action: "deleted",
+        before: { campaignId: id, status: "active", kind: "image" },
+      },
+    ]);
   });
 
   it("only archives a file that an old version of a piece uses", async () => {
@@ -497,8 +490,7 @@ describe("campaign files in use (H53, #1420)", () => {
       status: "active",
       id: asset.id,
     });
-    const actions = (await auditRows(asset.id, "campaign_asset")).map((row) => row.action);
-    expect(actions).toEqual(["uploaded", "archived", "restored"]);
+    expect(await auditRows(asset.id, "campaign_asset")).toEqual([]);
   });
 
   it("keeps the file when storage cannot delete it, and deletes it on a second try", async () => {

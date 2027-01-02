@@ -51,7 +51,11 @@ active <--restore-- archived
 
 Archiving hides nothing and deletes nothing: the campaign stays readable and
 listed (`status=active` leaves it out), and becomes read-only until someone
-restores it. There is no delete.
+restores it.
+
+A [template](./campaigns/templates.md) can also be deleted for good, with all it has: nothing in one ever goes
+out. Any other campaign cannot (409 `campaign_not_template`), because it keeps what was sent: its pieces, files
+and deliveries are deleted one by one.
 
 ## Piece
 
@@ -116,6 +120,13 @@ only. A language without a variant cannot be rendered or sent. Using another
 language's text instead is an edit: someone copies it and saves a version.
 `missingCampaignPieceContent` in `packages/shared/src/campaigns.ts` computes it for
 the API and the web.
+
+### Deleting a piece
+
+It goes for good, archived or not, with its versions, its renders and the files made from it. The images it was
+made with stay. When a [delivery](#delivery) that is not canceled, or a version of another piece, uses any of those
+files the answer is 409 `campaign_piece_in_use`, and it can only be archived. A render in course stores nothing:
+it finds that it is not its own any more. If storage fails, everything stays and deleting can be retried.
 
 ## Asset
 
@@ -211,7 +222,7 @@ edition as `?edition=`, with the same checks (`takesEditionInQuery` in
 - **Names.** Every file sits at the top of the ZIP under its own name; a repeated one gets a
   number, ignoring case because Windows and macOS do.
 
-### Archiving and deleting
+### Archiving and deleting a file
 
 A file that any version of a piece of its campaign uses, even an old one, cannot be
 deleted: 409 `campaign_asset_in_use`. The version must render the same later. A file
@@ -616,6 +627,7 @@ The post of a social delivery, what each network refuses and how it is published
 | The edition closes | The same, with `edition_closed`. Not even a superadmin can approve or send there |
 | The author or the approver removes their account | It keeps its status and the date of the approval, without the name. Their audit entries go too, so nobody can tell who approved it (H54) |
 | A review account is removed | It is deleted with the campaign |
+| Someone deletes it | A draft or a canceled one goes for good, and its pieces and files stay. An approved one has to be canceled first (409 `campaign_delivery_approved`), and what went out or is scheduled stays: 409 `campaign_delivery_sent` or `campaign_delivery_scheduled` |
 
 ### Once it goes out
 
@@ -791,6 +803,7 @@ Request and response shapes are in `/documentation`.
 | `PATCH /api/campaigns/:id` | `campaigns:write` | Changes the given fields only |
 | `POST /api/campaigns/:id/archive` | `campaigns:write` | The archived campaign |
 | `POST /api/campaigns/:id/restore` | `campaigns:write` | The active campaign |
+| `DELETE /api/campaigns/:id` | `campaigns:write` | 204; the template is gone with all it had |
 | `GET /api/campaigns/:id/pieces` | `campaigns:read` | One page of pieces, newest first, with `total` and no content. Same query as campaigns |
 | `POST /api/campaigns/:id/pieces` | `campaigns:write` | 201 with the piece and its version 1 |
 | `GET /api/campaigns/:id/pieces/:pieceId` | `campaigns:read` | The piece with its latest version |
@@ -800,6 +813,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:write` | 201 with the piece and its new version, or 200 when nothing changed |
 | `POST /api/campaigns/:id/pieces/:pieceId/archive` | `campaigns:write` | The archived piece |
 | `POST /api/campaigns/:id/pieces/:pieceId/restore` | `campaigns:write` | The active piece |
+| `DELETE /api/campaigns/:id/pieces/:pieceId` | `campaigns:write` | 204; the piece, its versions, its renders and their files are gone |
 | `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns, plus `origin`, `kind` and `q`, which looks in the file name and the piece name |
 | `POST /api/campaigns/:id/assets` | `campaigns:write` | 201 with the uploaded asset |
 | `GET /api/campaigns/:id/assets/:assetId` | `campaigns:read` | The asset's details |
@@ -822,6 +836,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/approve` | `campaigns:approve` | The approved delivery |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/withdraw-approval` | `campaigns:approve` | The draft |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/cancel` | `campaigns:write` | The canceled delivery |
+| `DELETE /api/campaigns/:id/deliveries/:deliveryId` | `campaigns:write` | 204; the draft or canceled delivery is gone |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/company-reviews` | `campaigns:write` | The post, waiting for that company |
 | `DELETE /api/campaigns/:id/deliveries/:deliveryId/company-reviews/:enterpriseId` | `campaigns:write` | The post, which no longer needs it |
 | `GET /api/enterprises/:id/post-reviews` | The company's representatives, or `sponsors:manage` | The posts it is asked about, and whether the caller can answer |
@@ -852,6 +867,9 @@ Request and response shapes are in `/documentation`.
 |---|---|---|
 | `campaign_not_found` | 404 | The id does not exist, or belongs to another edition or to the other side of the review-account boundary |
 | `campaign_archived` | 409 | Editing an archived campaign, or anything inside it |
+| `campaign_not_template` | 409 | Deleting whole a campaign that is not a template |
+| `campaign_piece_in_use` | 409 | Deleting a piece when a delivery that is not canceled, or another piece, uses a file made from it |
+| `campaign_delivery_approved` | 409 | Deleting an approved delivery without canceling it |
 | `campaign_piece_not_found` | 404 | The campaign has no such piece |
 | `campaign_piece_version_not_found` | 404 | The piece has no version with that number |
 | `campaign_piece_archived` | 409 | Renaming an archived piece or saving a version of it |
@@ -962,7 +980,7 @@ What each screen does: [Campaigns on the web](./campaigns/web.md).
 ## Concurrency and retries
 
 Every change locks the campaign row, so two people editing different fields
-both keep their change, and a simultaneous archive happens and is audited once.
+both keep their change, and a simultaneous archive happens once.
 All mutations accept an `Idempotency-Key`; a retried create returns the same
 campaign.
 
@@ -978,24 +996,22 @@ it was looking at something older.
 
 ## Audit (H53)
 
-Entity `campaign`, actions `created`, `updated`, `archived` and `restored`, in
-the same transaction as the change. An entry keeps the status and the names of
-the changed fields, never the name or objective text: a campaign can announce
-something that is not public yet. An edit that changes nothing writes nothing.
+The audit says who approved, sent, canceled or deleted something, and not how it was prepared. Creating and
+editing campaigns, pieces and drafts, uploading, rendering, and archiving pieces or files leave no entry: each
+version of a piece has its author and its date, and so does each file. Older entries of those actions can still be read.
 
-Entity `campaign_piece`, actions `created`, `updated` (a new name), `version_saved`,
-`archived` and `restored`. An entry keeps the campaign, the status and the version numbers, never
-the name or the content, which the version history already has.
+Every entry is written in the same transaction as the change and keeps the status, never a name or a text: a
+campaign can announce something that is not public yet.
 
-Entity `campaign_asset`, actions `uploaded`, `archived`, `restored` and `deleted`. An
-entry keeps the campaign, the status, the kind and the size, never the file name. A
-rendered one is `generated`, without an actor.
+Entity `campaign`, actions `archived` and `restored`, because archiving stops what was going to go out, and
+`deleted`, for a template.
 
-Entity `campaign_render`, actions `requested` and `canceled`. An entry keeps the campaign,
-the piece, the version, the language, the format and the output.
+Entity `campaign_piece`, action `deleted`, with the campaign, the status and the number of its last version.
 
-Entity `campaign_delivery`, actions `created`, `updated`, `approved`,
-`approval_withdrawn`, `canceled` and `test_requested`, which keeps the revision and how many
+Entity `campaign_asset`, action `deleted`, with the campaign, the status and the kind.
+
+Entity `campaign_delivery`, actions `updated`, only when the edit takes the approval away, `approved`,
+`approval_withdrawn`, `canceled`, `deleted` and `test_requested`, which keeps the revision and how many
 people and messages, never who they were. A send adds `send_started` (revision, recipients, left
 out), `send_stopped` (who or hackOS, why and how many messages did not leave) and
 `recipients_viewed`, all of them with numbers only. A schedule adds `send_scheduled` and

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { deliveryWorld } from "./delivery-fixtures.js";
-import { auditRows, reason } from "./fixtures.js";
+import { reason } from "./fixtures.js";
 import type { Headers } from "./render-fixtures.js";
 
 const getApp = useTestApp();
@@ -96,9 +96,6 @@ describe("copying a campaign (#1420)", () => {
     const file = await call(headers, "GET", `/${made.id}/assets/${copied?.id}/file`);
     expect(file.statusCode).toBe(200);
     expect(file.rawPayload.length).toBe(original?.asset.sizeBytes);
-    expect((await auditRows(made.id))[0]).toMatchObject({
-      ...{ action: "created", after: { status: "active", copiedFrom: id } },
-    });
     // Nothing is shared: the original can lose its file and the copy keeps its own.
     const { pieces } = await ok<{ pieces: number; items: CampaignSummary[] }>(
       headers,

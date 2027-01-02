@@ -27,8 +27,8 @@ Programme → Emails and social (`/campaigns`) opens with `campaigns:read` and h
 - **List** (`?view=list`): all of them in a table, the latest change first, with a search by name and filters by
   type and state. What is archived is behind the state filter, templates included, to restore it. The old
   `?view=active` and `?view=archived` open it.
-- **Designs** (`?view=designs`): the designs of every post.
-- **Templates** (`?view=templates`): the emails, posts and designs to start from, to change or archive them, and
+- **Designs** (`?view=designs`): the designs of every post, to open, archive or delete them.
+- **Templates** (`?view=templates`): the emails, posts and designs to start from, to change, archive or delete them, and
   the ready-made ones the edition does not have yet.
 
 **Dragging** changes the planned day: from "No date yet" to a day, between days, and back. It is for a mouse or
@@ -45,7 +45,11 @@ copy of what is saved.
 
 A template has the same page and editors, and nothing in it offers to approve, schedule or send.
 
-`campaigns:write` adds Create, dragging, the edits in place, Archive and Restore. If someone archives one while
+**Delete** always asks first (`delete-modal.tsx`), in the lists and in the page of each one. A draft is deleted; an
+approved email or post is canceled, and can then be deleted. In a template it deletes all of it. If something uses a
+design or a file, the answer offers to archive it.
+
+`campaigns:write` adds Create, dragging, the edits in place, Archive, Restore and Delete. If someone archives one while
 another person edits it, the save is refused, the text stays in the editor and Restore appears so it can be saved.
 
 Changes made in another browser appear when the page is opened again.
@@ -73,7 +77,6 @@ preview and its details: for a generated one, the piece, version, language and f
 - **Selection** lasts across pages. One file is downloaded as it is, several as
   a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
   refusal can name the files at fault.
-- **Deleting** asks first. If a piece uses the file, the answer offers to archive it.
 
 ## The image of a post
 

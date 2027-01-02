@@ -29,9 +29,14 @@ export const campaignsApi = {
   addStarter: (starter: CampaignStarter) =>
     api.post<Campaign>(`/api/campaigns/starters/${starter}`),
   get: (id: number, signal?: AbortSignal) => api.get<Campaign>(`/api/campaigns/${id}`, { signal }),
+  /** Only a template. */
+  remove: (id: number) => api.delete<void>(`/api/campaigns/${id}`),
   setStatus: (id: number, status: CampaignStatus) =>
     api.post<Campaign>(`/api/campaigns/${id}/${status === "archived" ? "archive" : "restore"}`),
 };
+
+/** After deleting one: nothing of it, or of what it had, is painted from before. */
+export const forgetCampaign = (): void => expireServerStatePrefix(["campaigns"]);
 
 /** After a change: its open page repaints and the lists are read again on the next visit. */
 export function storeCampaign(campaign: Campaign): void {

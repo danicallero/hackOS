@@ -20,7 +20,6 @@ import type { Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { config } from "../../config.js";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
-import { audit, auditMany } from "../../lib/audit.js";
 import { readScopedEdition } from "../../lib/edition.js";
 import {
   ConflictError,
@@ -244,18 +243,7 @@ async function insertRenders(
     `${SELECT_RENDER} AND r.id = ANY($2::int[]) ORDER BY r.id`,
     [campaignId, rows.map(({ id }) => id)],
   );
-  const renders = added.map(present);
-  await auditMany(
-    client,
-    renders.map(({ id, pieceId, version, language, format, output }) => ({
-      actorId,
-      entityType: "campaign_render",
-      entityId: id,
-      action: "requested",
-      after: { campaignId, pieceId, version, language, format, output },
-    })),
-  );
-  return renders;
+  return added.map(present);
 }
 
 /**
@@ -366,14 +354,6 @@ export async function cancelRender(actorId: number, params: RenderParams): Promi
         code: ERROR_REASONS.CAMPAIGN_RENDER_FINISHED,
       });
     }
-    await audit(client, {
-      actorId,
-      entityType: "campaign_render",
-      entityId: renderId,
-      action: "canceled",
-      before: { status: before.status },
-      after: { campaignId, pieceId: before.pieceId, status: "canceled" },
-    });
     return findRender(client, params);
   });
   await announceRenders(canceled);

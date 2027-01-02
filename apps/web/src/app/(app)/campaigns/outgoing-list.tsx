@@ -4,6 +4,7 @@ import { CAMPAIGN_STATUSES, type CampaignOutgoing } from "@hackos/shared/campaig
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { DeliveryRowState } from "@/components/campaigns/state-badge";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
@@ -15,6 +16,7 @@ import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
 import {
+  canDelete,
   canPlan,
   everythingKey,
   LIST_PAGE_SIZE,
@@ -26,6 +28,7 @@ import { useLocale } from "@/lib/i18n";
 import { dayToUtc } from "@/lib/typed-date";
 import { CancelDeliveryModal } from "./[id]/cancel-delivery-modal";
 import { channelIcon, channelName, kindFilter } from "./channel";
+import { DeleteModal, deliveryDeletion } from "./delete-modal";
 import { OutgoingRow, outgoingGroup, outgoingHref } from "./outgoing-row";
 import { useCampaignStatusOf } from "./use-campaign-status";
 
@@ -53,6 +56,7 @@ export function OutgoingList({ canWrite }: { canWrite: boolean }) {
   // Another search or filter starts from its first page.
   const offset = at.of === shown ? at.offset : 0;
   const [canceling, setCanceling] = useState<CampaignOutgoing | null>(null);
+  const [deleting, setDeleting] = useState<CampaignOutgoing | null>(null);
   const page = usePagedResource(everythingKey(filters, offset), (signal) =>
     outgoingApi.everything(filters, offset, signal),
   );
@@ -75,6 +79,16 @@ export function OutgoingList({ canWrite }: { canWrite: boolean }) {
           loading: pendingId === item.campaign.id,
           disabled: pendingId !== null,
           onSelect: () => void toggle(item.campaign.id, "restore"),
+        },
+      ];
+    if (canDelete(item))
+      return [
+        {
+          id: "delete",
+          label: t("deleteAction"),
+          icon: <TrashIcon aria-hidden="true" />,
+          destructive: true,
+          onSelect: () => setDeleting(item),
         },
       ];
     if (!canPlan(item)) return [];
@@ -211,6 +225,11 @@ export function OutgoingList({ canWrite }: { canWrite: boolean }) {
         onClose={() => setCanceling(null)}
         onCanceled={() => void page.reload()}
         onRefused={() => void page.reload()}
+      />
+      <DeleteModal
+        deletion={deleting && deliveryDeletion(deleting)}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => void page.reload()}
       />
     </div>
   );

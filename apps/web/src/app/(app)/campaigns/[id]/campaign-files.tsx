@@ -6,14 +6,12 @@ import {
   CAMPAIGN_VIDEO_MAX_MB,
   type CampaignAsset,
 } from "@hackos/shared/campaigns";
-import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -25,17 +23,14 @@ import { UploadButton } from "@/components/common/upload-button";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiErrorReason } from "@/lib/api-error-reason";
-import { apiErrorText } from "@/lib/api-error-text";
 import {
   CAMPAIGN_ASSET_ACCEPT,
   CAMPAIGN_ASSET_PAGE_SIZE,
-  campaignAssetsApi,
   formatFileSize,
 } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { assetDeletion, DeleteModal } from "../delete-modal";
 import { useAssetStatus } from "../use-campaign-status";
 import { AssetPanel } from "./asset-panel";
 import { AssetTile } from "./asset-tile";
@@ -214,14 +209,13 @@ export function CampaignFiles({
           onClose={() => setOpen(null)}
           onDownload={(asset) => downloads.start([asset])}
         />
-        <DeleteAsset
-          asset={toDelete}
+        <DeleteModal
+          deletion={toDelete && assetDeletion(toDelete, () => void status.toggle(toDelete))}
           onClose={() => setToDelete(null)}
-          onDeleted={(asset) => {
-            setSelected((current) => without(current, asset));
+          onDeleted={() => {
+            if (toDelete) setSelected((current) => without(current, toDelete));
             onChanged();
           }}
-          onArchive={(asset) => void status.toggle(asset)}
         />
       </div>
     </PageSection>
@@ -273,54 +267,5 @@ function AssetGrid({
     />
   ) : (
     <EmptyState art="folder" title={t("campaignNoFilesYet")} />
-  );
-}
-
-function DeleteAsset({
-  asset,
-  onClose,
-  onDeleted,
-  onArchive,
-}: {
-  asset: CampaignAsset | null;
-  onClose: () => void;
-  onDeleted: (asset: CampaignAsset) => void;
-  onArchive: (asset: CampaignAsset) => void;
-}) {
-  const { t } = useLocale();
-  const [pending, setPending] = useState(false);
-
-  async function remove() {
-    if (!asset) return;
-    setPending(true);
-    try {
-      await campaignAssetsApi.remove(asset);
-      toast.success(t("campaignFileWasDeleted"));
-      onDeleted(asset);
-    } catch (err) {
-      const canArchive =
-        apiErrorReason(err) === ERROR_REASONS.CAMPAIGN_ASSET_IN_USE && asset.status === "active";
-      toast.error(apiErrorText(err, t, t("couldNotDeleteCampaignFile")), {
-        compactTitle: t("deleteAction"),
-        action: canArchive ? { label: t("archive"), onClick: () => onArchive(asset) } : undefined,
-      });
-    } finally {
-      setPending(false);
-      onClose();
-    }
-  }
-
-  return (
-    <AlertModal
-      open={asset !== null}
-      onOpenChange={(next) => !next && onClose()}
-      title={t("campaignFileDeleteTitle", { name: asset?.fileName ?? "" })}
-      description={t("campaignFileDeleteDesc")}
-      cancelLabel={t("cancel")}
-      confirmLabel={t("deleteAction")}
-      destructive
-      pending={pending}
-      onConfirm={() => void remove()}
-    />
   );
 }

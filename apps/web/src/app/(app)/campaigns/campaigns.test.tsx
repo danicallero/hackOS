@@ -21,7 +21,7 @@ const view = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 const router = { push: view.push, replace: vi.fn(), prefetch: vi.fn() };
 vi.mock("next/navigation", () => ({
@@ -78,6 +78,7 @@ const refusal = (status: number, code: string) => new ApiError(status, "conflict
 
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
+const remove = vi.mocked(api.delete);
 const dom = setupReactRoot();
 let user: ReturnType<typeof userEvent.setup>;
 
@@ -123,10 +124,13 @@ describe("the list of everything (#1420)", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("has what has a day and what has none, and cancels only what has not left", async () => {
+  it("has what has a day and what has none, and cancels only what was approved and has not left", async () => {
     const send = { status: "finished", startedAt: "2026-12-01T10:00:00.000Z" } as const;
     get.mockResolvedValue(
-      page(outgoing({ plannedOn: "2027-01-14" }), outgoing({ id: 6, name: "Sent", send })),
+      page(
+        outgoing({ plannedOn: "2027-01-14", status: "approved" }),
+        outgoing({ id: 6, name: "Sent", send }),
+      ),
     );
     await render(<CampaignsPage />);
     expect(shown()).toEqual({ dated: "any", archived: false, limit: 50, offset: 0 });
@@ -141,6 +145,20 @@ describe("the list of everything (#1420)", () => {
     post.mockResolvedValue(outgoing({ status: "canceled" }));
     await click(getByRole(document.body, "alertdialog"), "button", "campaignEmailCancel");
     expect(post.mock.calls[0]?.[0]).toBe("/api/campaigns/7/deliveries/5/cancel");
+  });
+
+  it.each(["draft", "canceled"] as const)("deletes a %s one after asking", async (status) => {
+    get.mockResolvedValue(page(outgoing({ status })));
+    await render(<CampaignsPage />);
+    await click(dom.container, "button", "rowActionsAria Doors open");
+    expect(queryByRole(document.body, "menuitem", { name: "campaignEmailCancel" })).toBeNull();
+    await click(document.body, "menuitem", "deleteAction");
+    expect(remove).not.toHaveBeenCalled();
+    get.mockResolvedValue(page());
+    await click(getByRole(document.body, "alertdialog"), "button", "deleteAction");
+    expect(remove.mock.calls).toEqual([["/api/campaigns/7/deliveries/5"]]);
+    expect(toast.success).toHaveBeenCalledWith("campaignEmailWasDeleted");
+    expect(getByText(dom.container, "noCampaignDeliveries")).toBeTruthy();
   });
 
   it("restores what is archived, templates too", async () => {
@@ -426,6 +444,15 @@ describe("templates (#1420)", () => {
     await click(dom.container, "button", "rowActionsAria Doors open");
     await click(document.body, "menuitem", "archive");
     expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/archive");
+
+    await click(dom.container, "button", "rowActionsAria Doors open");
+    await click(document.body, "menuitem", "deleteAction");
+    const dialog = getByRole(document.body, "alertdialog", {
+      name: "campaignFileDeleteTitle Open applications",
+    });
+    expect(getByText(dialog, "campaignTemplateDeleteDesc")).toBeTruthy();
+    await click(dialog, "button", "deleteAction");
+    expect(remove.mock.calls).toEqual([["/api/campaigns/7"]]);
   });
 });
 

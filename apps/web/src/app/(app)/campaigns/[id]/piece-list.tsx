@@ -1,8 +1,6 @@
 "use client";
 
 import type { CampaignPiece, CampaignStatus } from "@hackos/shared/campaigns";
-import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
-import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { EmptyLine } from "@/components/common/empty-state";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RowList } from "@/components/common/page-section";
@@ -15,26 +13,28 @@ import { languageNames, PIECE_PAGE_SIZE, pieceListKey, piecesApi } from "@/lib/c
 import { templateName } from "@/lib/campaign-template-copy";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { usePieceStatus } from "../use-campaign-status";
+import { usePieceActions } from "../use-piece-actions";
 
 export function PieceList({
   campaignId,
   status,
   canChange,
   onStatusChanged,
+  onDeleted,
 }: {
   campaignId: number;
   status: CampaignStatus;
   canChange: boolean;
   /** The piece leaves this list for the other one. */
   onStatusChanged: () => void;
+  onDeleted: () => void;
 }) {
   const { t, language } = useLocale();
   const [offset, setOffset] = usePersistedState(`campaign-${campaignId}-${status}:offset`, 0);
   const page = usePagedResource(pieceListKey(campaignId, status, offset), (signal) =>
     piecesApi.list(campaignId, status, offset, signal),
   );
-  const { pendingId, toggle } = usePieceStatus(onStatusChanged);
+  const { actionsOf, modal } = usePieceActions({ onStatusChanged, onDeleted });
   const total = page.data?.total ?? 0;
 
   // Archiving the only piece of the last page leaves that page empty.
@@ -67,20 +67,7 @@ export function PieceList({
                     <RowActions
                       menuOnly
                       menuLabel={t("rowActionsAria", { name: piece.name })}
-                      actions={[
-                        {
-                          id: "status",
-                          label: t(archived ? "restore" : "archive"),
-                          icon: archived ? (
-                            <ArrowUUpLeftIcon aria-hidden="true" />
-                          ) : (
-                            <ArchiveIcon aria-hidden="true" />
-                          ),
-                          loading: pendingId === piece.id,
-                          disabled: pendingId !== null,
-                          onSelect: () => void toggle(piece),
-                        },
-                      ]}
+                      actions={actionsOf(piece)}
                     />
                   )
                 }
@@ -99,6 +86,7 @@ export function PieceList({
         total={total}
         onOffsetChange={setOffset}
       />
+      {modal}
     </>
   );
 }

@@ -11,7 +11,14 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { PieceList } from "./piece-list";
 
-export function PiecesSection({ campaign }: { campaign: Campaign }) {
+export function PiecesSection({
+  campaign,
+  onDeleted,
+}: {
+  campaign: Campaign;
+  /** Its generated files went with it. */
+  onDeleted: () => void;
+}) {
   const { t } = useLocale();
   const archivedId = useId();
   const canChange = useCan(CAPABILITIES.CAMPAIGNS_WRITE) && campaign.status === "active";
@@ -23,12 +30,17 @@ export function PiecesSection({ campaign }: { campaign: Campaign }) {
     piecesApi.list(campaign.id, "archived", 0, signal),
   );
 
+  const onStatusChanged = () => {
+    setMoves((current) => current + 1);
+    void archived.reload();
+  };
   const lists = {
     campaignId: campaign.id,
     canChange,
-    onStatusChanged: () => {
-      setMoves((current) => current + 1);
-      void archived.reload();
+    onStatusChanged,
+    onDeleted: () => {
+      onStatusChanged();
+      onDeleted();
     },
   };
   return (

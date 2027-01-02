@@ -191,10 +191,6 @@ describe("starting a piece from another one (#1420)", () => {
         payload: { name: "Again", copyFrom },
       },
       201,
-      {
-        ...{ entityType: "campaign_piece", action: "created" },
-        entityId: ({ id: made }) => String(made),
-      },
     );
     const none = { name: "None", copyFrom: { ...copyFrom, pieceId: 999999 } };
     expect((await call(headers, "POST", `/${id}/pieces`, none)).statusCode).toBe(404);

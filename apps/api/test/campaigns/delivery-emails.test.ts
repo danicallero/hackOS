@@ -20,7 +20,7 @@ const problems = async (headers: Headers, path: string) => (await detail(headers
 
 describe("what an email delivery says (H52, #1420)", () => {
   it("keeps the content of each language and raises the revision once per save", async () => {
-    const { producer, headers, path, deliveryId, content } = await withEmail();
+    const { headers, path, deliveryId, content } = await withEmail();
     expect(await detail(headers, path)).toMatchObject({
       ...{ kind: "email", revision: 2, status: "draft", problems: [] },
       email: content,
@@ -35,25 +35,18 @@ describe("what an email delivery says (H52, #1420)", () => {
     const removed = await save(headers, path, { es: null, gl: null }, 3);
     expect(Object.keys(removed.json().email)).toEqual(["en"]);
 
-    const audit = await auditRows(deliveryId, "campaign_delivery");
-    expect(audit.slice(1)).toMatchObject([
-      { actor_id: producer, changed_fields: ["email.es", "audience"] },
-      { changed_fields: ["email.en"], after: { revision: 3 } },
-      { changed_fields: ["email.es"], after: { revision: 4 } },
-    ]);
-    expect(JSON.stringify(audit)).not.toMatch(/Inscripciones|Applications|build/);
+    expect(await auditRows(deliveryId, "campaign_delivery")).toEqual([]);
   });
 
   it("drops the approval when the content changes and keeps it when it does not", async () => {
-    const { headers, path, content } = await withApprovedEmail();
+    const { headers, path, deliveryId, content } = await withApprovedEmail();
     const same = await save(headers, path, { ...content, gl: null }, 3);
     expect(same.json()).toMatchObject({ status: "approved", revision: 3 });
     const changed = await save(headers, path, { es: mail() }, 3);
     expect(changed.json()).toMatchObject({ status: "draft", revision: 4, approval: null });
-    const { rows } = await pool.query(
-      "SELECT changed_fields FROM audit_log WHERE entity_type = 'campaign_delivery' ORDER BY id DESC LIMIT 1",
-    );
-    expect(rows[0].changed_fields).toEqual(["email.es", "status"]);
+    const entry = (await auditRows(deliveryId, "campaign_delivery")).at(-1);
+    expect(entry.changed_fields).toEqual(["email.es", "status"]);
+    expect(JSON.stringify(entry)).not.toMatch(/Inscripciones|Applications|build/);
   });
 
   it.each([

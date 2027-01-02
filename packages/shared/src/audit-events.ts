@@ -315,10 +315,14 @@ export const AUDIT_EVENTS = {
   email: { area: "announcements", actions: ["test_email_sent"] },
   notification_automation_settings: { area: "announcements", actions: ["update"] },
   live_activity_settings: { area: "announcements", actions: ["update"] },
-  campaign: { area: "campaigns", actions: ["created", "updated", "archived", "restored"] },
+  // H53: preparing a campaign is no longer recorded; those actions stay so that older entries can be read.
+  campaign: {
+    area: "campaigns",
+    actions: ["created", "updated", "archived", "restored", "deleted"],
+  },
   campaign_piece: {
     area: "campaigns",
-    actions: ["created", "updated", "version_saved", "archived", "restored"],
+    actions: ["created", "updated", "version_saved", "archived", "restored", "deleted"],
   },
   campaign_asset: {
     area: "campaigns",
@@ -333,6 +337,7 @@ export const AUDIT_EVENTS = {
       "approved",
       "approval_withdrawn",
       "canceled",
+      "deleted",
       "planned",
       "company_review_requested",
       "company_review_withdrawn",

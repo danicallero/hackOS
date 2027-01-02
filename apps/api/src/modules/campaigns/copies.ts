@@ -12,7 +12,7 @@ import type { Queryable } from "../../db/pool.js";
 import type { AuthorizationContext } from "../../lib/capabilities.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets, type StoredAsset } from "./assets.js";
-import { auditCreated, createIn, findDelivery, insertDelivery, itemsOf } from "./deliveries.js";
+import { createIn, findDelivery, insertDelivery, itemsOf } from "./deliveries.js";
 import { audienceToCopy, saveAudience } from "./delivery-audiences.js";
 import { emailChanges, saveEmail } from "./delivery-emails.js";
 import { insertItems } from "./delivery-items.js";
@@ -90,7 +90,7 @@ async function copyDelivery(
     if (chosen) await saveAudience(client, auth, empty, chosen);
   }
   if (post) await savePost(client, deliveryId, post);
-  return auditCreated(client, actorId, { id: campaignId, deliveryId });
+  return findDelivery(client, { id: campaignId, deliveryId }, null);
 }
 
 const filesOf = async (
@@ -230,7 +230,7 @@ export async function copyCampaign(
   return withNewObjects(async (client, objects) => {
     // Nobody changes it halfway through the copy.
     const { objective } = await findCampaign(client, actorId, fromId, "FOR UPDATE OF c");
-    const campaign = await insertCampaign(client, actorId, { name, objective, isTemplate }, fromId);
+    const campaign = await insertCampaign(client, actorId, { name, objective, isTemplate });
     const { id: campaignId } = campaign;
     const fileIds = await idsOf(client, ACTIVE.files, fromId);
     const newestFirst = await findAssets(client, fromId, fileIds);

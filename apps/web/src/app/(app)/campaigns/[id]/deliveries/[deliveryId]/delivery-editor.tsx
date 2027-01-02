@@ -3,17 +3,21 @@
 import type { Campaign, CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { Button } from "@/components/ui/button";
 import {
   confirmDiscardUnsavedChanges,
+  useLeaveDeleted,
   useUnsavedChangesGuard,
 } from "@/hooks/use-unsaved-changes-guard";
 import { DELIVERY_COPY } from "@/lib/campaign-delivery-copy";
+import { canDelete } from "@/lib/campaign-outgoing";
 import { campaignName } from "@/lib/campaigns";
 import { useLocale } from "@/lib/i18n";
+import { DeleteModal, deliveryDeletion, templateDeletion } from "../../../delete-modal";
 import { CancelDeliveryModal } from "../../cancel-delivery-modal";
 import { DeliveryNotice, type NoticeProps } from "./delivery-notice";
 import { DeliveryRecord } from "./delivery-record";
@@ -63,8 +67,12 @@ export function DeliveryEditor({
   children: ReactNode;
 }) {
   const { t } = useLocale();
+  const leaveDeleted = useLeaveDeleted();
   const [canceling, setCanceling] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { delivery, draft, actions } = notice;
+  const { isTemplate } = campaign;
+  const mayDelete = notice.canWrite && campaign.status === "active" && canDelete(delivery);
   const canSave = !readOnly && !draft.conflict && draft.fits;
   return (
     <DeliveryRecord
@@ -85,10 +93,16 @@ export function DeliveryEditor({
               {t("campaignSaveAsTemplate")}
             </Button>
           )}
-          {canCancel && (
+          {canCancel && (isTemplate || !mayDelete) && (
             <Button variant="outline" onClick={() => setCanceling(true)}>
               <ProhibitIcon aria-hidden="true" />
               {t(DELIVERY_COPY[delivery.kind].cancel)}
+            </Button>
+          )}
+          {mayDelete && (
+            <Button variant="outline" onClick={() => setDeleting(true)}>
+              <TrashIcon aria-hidden="true" />
+              {t(isTemplate ? "campaignTemplateDelete" : "deleteAction")}
             </Button>
           )}
         </>
@@ -118,6 +132,13 @@ export function DeliveryEditor({
         delivery={canceling ? delivery : null}
         onClose={() => setCanceling(false)}
         onRefused={onStale}
+      />
+      <DeleteModal
+        deletion={
+          deleting ? (isTemplate ? templateDeletion(campaign) : deliveryDeletion(delivery)) : null
+        }
+        onClose={() => setDeleting(false)}
+        onDeleted={() => leaveDeleted(isTemplate ? "/campaigns?view=templates" : "/campaigns")}
       />
     </DeliveryRecord>
   );

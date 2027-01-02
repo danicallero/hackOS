@@ -1,11 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef } from "react";
 
 export const UnsavedChangesContext = createContext({
   register: (_owner: object) => () => {},
   confirm: (): Promise<boolean> => Promise.resolve(false),
-  navigate: (_href: string) => {},
+  /** Goes there without asking. */
+  navigate: null as ((href: string) => void) | null,
 });
 
 export const DISCARD_CONFIRMATION_EVENT = "hackos:confirm-discard";
@@ -71,7 +73,7 @@ export function useUnsavedChangesGuard(
         if (!active || !accepted || leaving) return;
         leaving = true;
         window.removeEventListener("beforeunload", onBeforeUnload);
-        navigateRef.current(url.href);
+        navigateRef.current?.(url.href);
       });
     }
 
@@ -113,6 +115,13 @@ export function useUnsavedChangesGuard(
       document.removeEventListener("click", onClickCapture, true);
     };
   }, [dirty, guardBrowserBack, register]);
+}
+
+/** For after deleting what the page shows: asking to keep its changes would keep nothing. */
+export function useLeaveDeleted(): (href: string) => void {
+  const { navigate } = useContext(UnsavedChangesContext);
+  const router = useRouter();
+  return navigate ?? router.push;
 }
 
 export async function confirmDiscardUnsavedChanges(dirty: boolean) {

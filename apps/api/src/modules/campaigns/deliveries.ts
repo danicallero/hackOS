@@ -265,7 +265,7 @@ export async function createIn(
     await saveEmail(client, deliveryId, emailChanges(empty, await placeReminderEmail(client)));
     await saveAudience(client, auth, empty, PLACE_REMINDER_AUDIENCE);
   }
-  return auditCreated(client, actorId, { id: campaignId, deliveryId });
+  return findDelivery(client, { id: campaignId, deliveryId }, null);
 }
 
 export async function insertDelivery(
@@ -284,23 +284,6 @@ export async function insertDelivery(
     [campaignId, kind, name, actorId, plannedOn ?? null],
   );
   return (rows[0] as { id: number }).id;
-}
-
-/** Once it has all it is created with, which the entry records. */
-export async function auditCreated(
-  client: PoolClient,
-  actorId: number,
-  params: DeliveryParams,
-): Promise<CampaignDeliveryDetail> {
-  const delivery = await findDelivery(client, params, null);
-  await audit(client, {
-    actorId,
-    entityType: "campaign_delivery",
-    entityId: params.deliveryId,
-    action: "created",
-    after: { campaignId: params.id, kind: delivery.kind, ...auditState(delivery) },
-  });
-  return delivery;
 }
 
 /** The approval belongs to one exact content, so every change of state or content rewrites it. */
@@ -349,9 +332,13 @@ export function assertSeen({ revision }: CampaignDelivery, seen: number): void {
   }
 }
 
+/** H53: nobody has to answer for how a draft was written, only for what was approved and went out. */
+const isDraftWork = ({ status }: CampaignDelivery, action: AuditActionOf<"campaign_delivery">) =>
+  action === "planned" || (action === "updated" && status === "draft");
+
 /**
  * Runs one change with the campaign locked, which puts edits, approvals and archives in a single
- * line. `change` returns the audit action, or null when there is nothing to change.
+ * line. `change` returns what was done, or null when there is nothing to change.
  */
 export async function changeDelivery(
   actorId: number,
@@ -376,6 +363,7 @@ export async function changeDelivery(
     if (!done) return before;
     const { about, ...entry } = done;
     const after = await findDelivery(client, params, channels);
+    if (isDraftWork(before, entry.action)) return after;
     await audit(client, {
       actorId,
       entityType: "campaign_delivery",
@@ -508,6 +496,32 @@ export async function withdrawApproval(
     await writeDelivery(client, before, { status: "draft", name: before.name });
     return { action: "approval_withdrawn" };
   });
+}
+
+/**
+ * Only what never went out. Its designs and files stay in the campaign, and can then be deleted.
+ */
+export async function deleteDelivery(actorId: number, params: DeliveryParams): Promise<void> {
+  const reviewed = await withTransaction(async (client) => {
+    await lockActiveCampaign(client, actorId, params.id);
+    const delivery = await findDelivery(client, params, null);
+    assertNotGoingOut(delivery);
+    if (delivery.status === "approved") {
+      throw new ConflictError("An approved delivery has to be canceled first", {
+        code: ERROR_REASONS.CAMPAIGN_DELIVERY_APPROVED,
+      });
+    }
+    await client.query("DELETE FROM campaign_deliveries WHERE id = $1", [params.deliveryId]);
+    await audit(client, {
+      actorId,
+      entityType: "campaign_delivery",
+      entityId: params.deliveryId,
+      action: "deleted",
+      before: { campaignId: params.id, kind: delivery.kind, ...auditState(delivery) },
+    });
+    return Boolean(delivery.companyReviews?.length);
+  });
+  if (reviewed) await broadcast(SSE_TOPICS.SPONSORS, EVENTS.DOMAIN_CHANGED, {});
 }
 
 /** Repeating it returns the delivery without a second audit entry. */

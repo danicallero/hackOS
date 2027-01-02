@@ -35,6 +35,7 @@ others:
 | A value proposed for a question library. Curating it is recorded | The library |
 | Saying two values are not duplicates, or naming a stand tag | The current data |
 | Approving a translation without changing it | `translation_memory` |
+| Preparing a campaign: creating, editing, uploading, rendering, and archiving designs or files. Approving, sending, canceling and deleting are recorded | The versions of the design, and the author of each file |
 | The fixed PIN of the store review accounts | Nowhere |
 
 `apps/api/test/audit-coverage.test.ts` fails if a route that writes neither reaches `audit()` nor appears
@@ -67,10 +68,9 @@ An entry never copies what may not be public yet. It keeps the campaign, the sta
 
 | About | Also keeps | Never |
 |---|---|---|
-| `campaign` | Names of the changed fields | Its name or objective |
-| `campaign_piece` | Version numbers | The content, which is in the version history |
-| `campaign_asset` | Kind and size | The file name |
-| `campaign_render` | Piece, version, language, format and output | |
+| `campaign` | | Its name or objective |
+| `campaign_piece` | The number of its last version | Its name or content |
+| `campaign_asset` | Its kind | The file name |
 | `campaign_delivery` | Kind, revision, ids of the files, languages changed, and whether the approver confirmed a result that was not public | Its name or text, or the addresses of a test |
 | A send or its list of recipients | Numbers, and why it stopped | Who receives it |
 | A scheduled send | Time, zone, number of recipients, and why it was canceled or failed | |

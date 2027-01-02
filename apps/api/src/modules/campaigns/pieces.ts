@@ -18,6 +18,7 @@ import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { deleteObject } from "../../lib/storage.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import { announceRenders, cancelPendingRenders } from "./render-state.js";
@@ -283,13 +284,6 @@ export async function insertPiece(
     content,
     design,
   });
-  await audit(client, {
-    actorId,
-    entityType: "campaign_piece",
-    entityId: pieceId,
-    action: "created",
-    after: { campaignId, status: "active", version: 1 },
-  });
   return pieceId;
 }
 
@@ -351,14 +345,6 @@ export async function savePieceVersion(
       pieceId,
       number,
     ]);
-    await audit(client, {
-      actorId,
-      entityType: "campaign_piece",
-      entityId: pieceId,
-      action: "version_saved",
-      before: { version: basedOn },
-      after: { version: number },
-    });
     const after = await findPiece(client, campaignId, pieceId);
     return { saved: true, piece: await withLatestVersion(client, after) };
   });
@@ -376,18 +362,11 @@ export async function renamePiece(
     assertPieceActive(before);
     if (before.name === name) return before;
     await client.query("UPDATE campaign_pieces SET name = $2 WHERE id = $1", [pieceId, name]);
-    await audit(client, {
-      actorId,
-      entityType: "campaign_piece",
-      entityId: pieceId,
-      action: "updated",
-      changedFields: ["name"],
-    });
     return findPiece(client, campaignId, pieceId);
   });
 }
 
-/** Repeating it returns the piece without a second audit entry. */
+/** Repeating it returns the piece as it is. */
 export async function setPieceStatus(
   actorId: number,
   { id: campaignId, pieceId }: PieceParams,
@@ -406,16 +385,74 @@ export async function setPieceStatus(
       );
     }
     await client.query("UPDATE campaign_pieces SET status = $2 WHERE id = $1", [pieceId, status]);
-    await audit(client, {
-      actorId,
-      entityType: "campaign_piece",
-      entityId: pieceId,
-      action: status === "archived" ? "archived" : "restored",
-      before: { status: before.status },
-      after: { status },
-    });
     return findPiece(client, campaignId, pieceId);
   });
   await announceRenders(canceled);
   return piece;
+}
+
+const FILES_OF_PIECE = `SELECT r.asset_id FROM campaign_renders r
+    JOIN campaign_piece_versions v ON v.id = r.version_id
+   WHERE v.piece_id = $1 AND r.asset_id IS NOT NULL`;
+
+/** What an email or a post shows, or another design draws, has to stay. */
+async function assertPieceUnused(client: PoolClient, pieceId: number): Promise<void> {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM campaign_delivery_items i JOIN campaign_deliveries d ON d.id = i.delivery_id
+      WHERE d.status <> 'canceled'
+        AND (i.asset_id IN (${FILES_OF_PIECE})
+             OR i.version_id IN (SELECT id FROM campaign_piece_versions WHERE piece_id = $1))
+     UNION ALL
+     SELECT 1 FROM campaign_pieces p
+       JOIN campaign_pieces other ON other.campaign_id = p.campaign_id AND other.id <> p.id
+       JOIN campaign_piece_versions v ON v.piece_id = other.id
+       JOIN campaign_assets a ON a.id IN (${FILES_OF_PIECE})
+        AND jsonb_path_exists(v.content, '$.*.images.* ? (@ == $asset)',
+                              jsonb_build_object('asset', a.id))
+      WHERE p.id = $1
+      LIMIT 1`,
+    [pieceId],
+  );
+  if (rowCount) {
+    throw new ConflictError("An email, a post or another piece uses this piece", {
+      code: ERROR_REASONS.CAMPAIGN_PIECE_IN_USE,
+    });
+  }
+}
+
+/**
+ * Its versions, renders and the files made from it go too. The objects go last: if storage fails,
+ * the rows stay and deleting can be tried again.
+ */
+export async function deletePiece(
+  actorId: number,
+  { id: campaignId, pieceId }: PieceParams,
+): Promise<void> {
+  await withTransaction(async (client) => {
+    await lockActiveCampaign(client, actorId, campaignId);
+    const { status, latestVersion } = await findPiece(client, campaignId, pieceId);
+    await assertPieceUnused(client, pieceId);
+    const { rows: files } = await client.query<{ id: number; storage_key: string }>(
+      `SELECT id, storage_key FROM campaign_assets WHERE id IN (${FILES_OF_PIECE})`,
+      [pieceId],
+    );
+    // Only canceled deliveries are left with them.
+    await client.query(
+      `DELETE FROM campaign_delivery_items WHERE asset_id IN (${FILES_OF_PIECE})
+          OR version_id IN (SELECT id FROM campaign_piece_versions WHERE piece_id = $1)`,
+      [pieceId],
+    );
+    await client.query("DELETE FROM campaign_pieces WHERE id = $1", [pieceId]);
+    await client.query("DELETE FROM campaign_assets WHERE id = ANY($1::int[])", [
+      files.map(({ id }) => id),
+    ]);
+    await audit(client, {
+      actorId,
+      entityType: "campaign_piece",
+      entityId: pieceId,
+      action: "deleted",
+      before: { campaignId, status, version: latestVersion },
+    });
+    await Promise.all(files.map(({ storage_key }) => deleteObject(storage_key)));
+  });
 }

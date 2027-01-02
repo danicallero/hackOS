@@ -576,12 +576,14 @@
       "stand_codes.exported": "{actor} exportou os códigos dos stands"
     },
     "campaign": {
+      "deleted": "{actor} eliminou {thing}, de correos e redes",
       "created": "{actor} creou {thing}, de correos e redes",
       "updated": "{actor} editou {thing}, de correos e redes",
       "archived": "{actor} arquivou {thing}, de correos e redes",
       "restored": "{actor} restaurou {thing}, de correos e redes"
     },
     "campaign_piece": {
+      "deleted": "{actor} eliminou o deseño {thing}",
       "created": "{actor} creou o deseño {thing}",
       "updated": "{actor} editou o deseño {thing}",
       "version_saved": "{actor} gardou unha versión do deseño {thing}",
@@ -600,6 +602,7 @@
       "canceled": "{actor} cancelou un ficheiro do deseño {thing}"
     },
     "campaign_delivery": {
+      "deleted": "{actor} eliminou {thing}, un correo ou publicación",
       "company_review_requested": "{actor} pediulle a {company} que aprobase {thing}, unha publicación",
       "company_review_withdrawn": "{actor} deixou de pedir a aprobación de {company} para {thing}, unha publicación",
       "company_review_approved": "{actor} aprobou {thing}, unha publicación, no nome de {company}",

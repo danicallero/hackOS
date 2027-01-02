@@ -6,21 +6,26 @@ import { act, StrictMode, useContext } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({ useRouter: () => useContext(AppRouterContext) }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({ t: (key: string) => key }),
 }));
 
 import { UnsavedChangesProvider } from "@/components/common/unsaved-changes-provider";
-import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard";
+import { useLeaveDeleted, useUnsavedChangesGuard } from "./use-unsaved-changes-guard";
 
 function Probe({ dirty, guardBrowserBack }: { dirty: boolean; guardBrowserBack?: boolean }) {
   useUnsavedChangesGuard(dirty, guardBrowserBack === undefined ? undefined : { guardBrowserBack });
   const router = useContext(AppRouterContext);
+  const leaveDeleted = useLeaveDeleted();
   return (
     <>
       <a href="/other">Other page</a>
       <button type="button" onClick={() => router?.push("/other")}>
         Push
+      </button>
+      <button type="button" onClick={() => leaveDeleted("/other")}>
+        Deleted
       </button>
       <button
         type="button"
@@ -145,6 +150,13 @@ describe("unsaved changes confirmation (#1180)", () => {
     await click("Push");
     await click("discardLibraryChanges");
     expect(router.push).toHaveBeenCalledExactlyOnceWith("/other", undefined);
+  });
+
+  it("does not ask to keep the changes of what was just deleted", async () => {
+    await render({ dirty: true, guardBrowserBack: true });
+    await click("Deleted");
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(router.push).toHaveBeenCalledExactlyOnceWith("/other");
   });
 
   it("passes same-route query changes through without asking", async () => {
