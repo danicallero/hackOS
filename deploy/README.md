@@ -477,6 +477,12 @@ A deployment updates it last, once the release is recorded. If it does not get h
 so and still succeeds, because the rest of hackOS does not depend on it. A render cut off by the change goes
 back to the queue.
 
+So a deployment that ends with `OK` can leave campaigns without images: what people ask for stays queued.
+Look for `the render worker is not running` in its output. In production the output of the timer is in
+`journalctl -u hackos-auto-update.service`. If the image does not unpack (`failed to convert whiteout file`),
+it deletes a folder of its base image, which Docker on ZFS does not support; `apps/render/test/image.test.ts`
+checks that no image does.
+
 To disable it, stop it first and then empty `COMPOSE_PROFILES` and `RENDER_WORKER_URL`. What is queued waits
 until it is enabled again or someone cancels it:
 
