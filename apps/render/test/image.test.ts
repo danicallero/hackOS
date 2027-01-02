@@ -23,3 +23,16 @@ it("the image copies every brand file the repo ships", async () => {
     [path, dirname(path)].some((source) => dockerfile.includes(`${source} `));
   expect(paths.filter((path) => !copied(path))).toEqual([]);
 });
+
+// #1420: production keeps Docker on ZFS, which cannot unpack a layer that deletes a folder of the
+// base image, so the worker never started there.
+it.each([
+  "api",
+  "render",
+  "web",
+])("the %s image deletes no folder in its last stage", async (app) => {
+  const dockerfile = await readFile(join(repo, `apps/${app}/Dockerfile`), "utf8");
+  const lastStage = dockerfile.slice(dockerfile.lastIndexOf("\nFROM "));
+  expect(lastStage).toContain("FROM base AS deploy");
+  expect(lastStage).not.toMatch(/\brmdir\b|\brm\s+(-\S+\s+)*(-\w*[rR]|--recursive)/);
+});
