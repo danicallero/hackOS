@@ -480,6 +480,7 @@ function RsvpStep({ onDone, onLeave }: { onDone: () => void; onLeave: () => void
   const unanswered = unansweredRsvps(rsvps.items, rsvps.draft).length > 0;
   return (
     <StepPage
+      title={t("rsvpQuestion")}
       actions={
         <Dock
           primary={{

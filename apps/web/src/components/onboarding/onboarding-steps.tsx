@@ -105,7 +105,6 @@ export const STEP_DESCRIPTIONS: Partial<Record<JourneyStepId, MessageKey>> = {
 /** Why the event asks, at the top of the step; the guided ones say it on each page. */
 export const STEP_LEADS: Partial<Record<JourneyStepId, MessageKey>> = {
   dietary: "onboardingLeadDietary",
-  rsvp: "onboardingLeadRsvp",
 };
 
 export function ChangeLaterNote({

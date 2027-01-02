@@ -657,6 +657,7 @@ describe("OnboardingJourneyScreen", () => {
     const view = await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("Continue")).toBeTruthy();
+    expect(screen.getByText("Are you going to these meals and activities?")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
     await fireEvent.press(screen.getByLabelText("Continue"));
     expect(save).not.toHaveBeenCalled();
