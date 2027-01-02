@@ -31,6 +31,8 @@ FROM base AS deploy
 # Debian's own packages at one date, so a rebuild gets the same versions. Raise the date to
 # take the security updates of Chromium and FFmpeg. The base image brings no certificates
 # for apt, so it borrows the ones inside Node.
+# Only files are deleted: Docker on ZFS, as in production, cannot unpack an image that deletes
+# a folder of its base.
 ARG DEBIAN_SNAPSHOT=20261222T000000Z
 RUN rm -f /etc/apt/sources.list.d/* \
   && for source in "debian trixie" "debian trixie-updates" "debian-security trixie-security"; do \
@@ -42,7 +44,8 @@ RUN rm -f /etc/apt/sources.list.d/* \
   && apt-get update \
   && apt-get install -y --no-install-recommends \
     chromium-headless-shell ffmpeg fonts-dejavu-core fonts-noto-color-emoji tini \
-  && rm -rf /tmp/ca.pem /etc/apt/apt.conf.d/99snapshot /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log
+  && rm /tmp/ca.pem /etc/apt/apt.conf.d/99snapshot \
+  && find /var/lib/apt/lists /var/cache/apt /var/log -type f -delete
 
 WORKDIR /app
 COPY --from=build /app/package.json ./
