@@ -90,7 +90,8 @@ and each step gives its content and a `JourneyDock` with its own actions. Styles
 - An element with `data-immersive-page` hides the sidebar and the page padding.
 - Changing step moves the focus to the new title. With reduced motion it changes at once and there is no
   confetti.
-- A step with several pages gives each one its title through `JourneyPage`.
+- A step with several pages gives each one its title through `JourneyPage`. Meals and activities uses it to ask its
+  question there, because the answers of each row are only Yes, No and Not sure. The progress keeps the short name.
 
 ## Social sharing
 

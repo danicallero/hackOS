@@ -389,6 +389,7 @@
   "standTagIsBadge": "This wristband is already a badge. Use an unassigned one.",
   "standTagIsStand": "This tag already belongs to a company.",
   "onboardingStepRsvp": "Meals and activities",
+  "rsvpQuestion": "Are you going to these meals and activities?",
   "onboardingNotTechnical": "I can't help",
   "helpDeskNoHelpers": "No published support profiles",
   "helpDeskLocation": "Where are you?",
