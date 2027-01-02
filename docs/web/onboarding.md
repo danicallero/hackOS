@@ -50,7 +50,8 @@ until the step is complete.
 | Share, only when the event requires it or opened from the last page | The image was downloaded or shared | Remind me later when required; else only Back |
 
 Remind me later records `defer`, and choosing the "no" card and Continue records
-`decline`. The overview's Finish later records nothing. A representative's completion page leads to their
+`decline`. Saving the last answer can already finish a step completed before, for example when an activity was
+added since. The server then answers 409 to `complete`, or 404 if the step closed, and the journey goes on. The overview's Finish later records nothing. A representative's completion page leads to their
 company in the portal instead of Finish, and lists what the company still has to prepare with its deadlines (H73).
 
 ### Public and support profile

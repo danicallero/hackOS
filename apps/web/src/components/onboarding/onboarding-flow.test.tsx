@@ -2,6 +2,7 @@ import type { OnboardingAction, ResolvedOnboardingStep } from "@hackos/shared/on
 import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import type { OnboardingState } from "@/lib/onboarding";
 import { setupBrowserStorage } from "@/test/memory-storage";
 
@@ -295,6 +296,19 @@ describe("OnboardingFlow", () => {
       compactTitle: "title:networking",
     });
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+  });
+
+  it.each([
+    409, 404,
+  ])("moves on when the server has nothing left to record (%i)", async (status) => {
+    mocks.decide.mockRejectedValueOnce(new ApiError(status, "settled", "Already decided"));
+    mocks.read
+      .mockResolvedValueOnce(journey())
+      .mockResolvedValueOnce(journey({ networking: step("networking", "completed") }));
+    await mount();
+    await click("create");
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(container.querySelector("h1")?.textContent).toBe("title:rsvp");
   });
 
   it("moves on without writing when a step that was already answered is decided again", async () => {

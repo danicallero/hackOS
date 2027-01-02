@@ -44,6 +44,7 @@ import { RsvpStep } from "@/components/onboarding/rsvp-step";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useAccountLinkReturn } from "@/lib/account-link";
+import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, pickText, type Translate, useLocale } from "@/lib/i18n";
 import {
@@ -79,6 +80,18 @@ function changesAnswer(step: ListedStep | undefined, action: OnboardingAction): 
   if (!step || step.status === "pending" || step.status === "deferred") return true;
   if (step.step === "networking" && action === "decline") return true;
   return action === "complete" && (step.status !== "completed" || step.decided === false);
+}
+
+/**
+ * Saving the answers can itself finish a step that was decided before (409), and its last question can
+ * close meanwhile (404). Nothing is left to record: the journey is read again right after.
+ */
+async function decideOnce(step: OnboardingStep, action: OnboardingAction): Promise<void> {
+  try {
+    await decideStep(step, action);
+  } catch (cause) {
+    if (!(cause instanceof ApiError && (cause.status === 409 || cause.status === 404))) throw cause;
+  }
 }
 
 /** The page asked for, the one the step was left on, or its first; null for a step of one page. */
@@ -193,7 +206,7 @@ export function OnboardingFlow() {
           const decided = state.data?.steps.find((item) => item.step === name);
           // Going through a finished step again leaves its answer alone, and a retry repeats none.
           if (!changesAnswer(decided, answer) || recorded.current.get(name) === answer) continue;
-          await decideStep(name, answer);
+          await decideOnce(name, answer);
           recorded.current.set(name, answer);
         }
         if (action !== "defer" && userId !== undefined) keepGuidePlace(userId, from, null);
