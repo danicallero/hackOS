@@ -2,6 +2,7 @@ import type { OnboardingAction, ResolvedOnboardingStep } from "@hackos/shared/on
 import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import type { OnboardingState } from "@/lib/onboarding";
 import { setupBrowserStorage } from "@/test/memory-storage";
 
@@ -294,6 +295,36 @@ describe("OnboardingFlow", () => {
     expect(mocks.toastError).toHaveBeenCalledWith("onboardingCouldNotSave", {
       compactTitle: "title:networking",
     });
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+  });
+
+  it("moves on when saving the answers had already finished the step (409)", async () => {
+    mocks.decide.mockRejectedValueOnce(new ApiError(409, "conflict", "Already decided"));
+    mocks.read
+      .mockResolvedValueOnce(journey())
+      .mockResolvedValue(journey({ networking: step("networking", "completed") }));
+    await mount();
+    await click("create");
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(container.querySelector("h1")?.textContent).toBe("title:rsvp");
+  });
+
+  it("moves on when the step closed meanwhile (404)", async () => {
+    mocks.decide.mockRejectedValueOnce(new ApiError(404, "not_found", "Not applicable"));
+    mocks.read
+      .mockResolvedValueOnce(journey())
+      .mockResolvedValue(journey({ networking: undefined }));
+    await mount();
+    await click("create");
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(container.querySelector("h1")?.textContent).toBe("title:rsvp");
+  });
+
+  it("keeps the step when a conflict leaves the answer unrecorded", async () => {
+    mocks.decide.mockRejectedValueOnce(new ApiError(409, "conflict", "Account closed"));
+    await mount();
+    await click("create");
+    expect(mocks.toastError).toHaveBeenCalled();
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 

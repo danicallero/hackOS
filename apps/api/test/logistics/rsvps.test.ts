@@ -704,6 +704,32 @@ describe("organizer settings", () => {
   });
 });
 
+describe("the onboarding step (H59)", () => {
+  it("is finished by the answer to an activity asked after it was completed", async () => {
+    const userId = await person("mentor");
+    const first = await activity({ category: "workshop", kinds: ["mentor"] });
+    const step = async () =>
+      (await app.inject({ method: "GET", url: "/api/me/onboarding", headers: asUser(userId) }))
+        .json()
+        .steps.find((item: { step: string }) => item.step === "rsvp").status;
+    const complete = () =>
+      app.inject({
+        method: "PUT",
+        url: "/api/me/onboarding/rsvp",
+        headers: asUser(userId),
+        payload: { action: "complete" },
+      });
+    await putAnswers(userId, [{ activityId: first, answer: "yes" }]);
+    expect((await complete()).statusCode).toBe(200);
+
+    const added = await activity({ category: "workshop", kinds: ["mentor"] });
+    expect(await step()).toBe("pending");
+    expect((await putAnswers(userId, [{ activityId: added, answer: "no" }])).statusCode).toBe(200);
+    expect(await step()).toBe("completed");
+    expect((await complete()).statusCode).toBe(409);
+  });
+});
+
 describe("role audiences ask the people holding them (H59)", () => {
   it("asks anyone with at least one of the item's roles, besides the configured kinds", async () => {
     const speaker = await createRole([], { name: "Speaker", eventAccess: true });
