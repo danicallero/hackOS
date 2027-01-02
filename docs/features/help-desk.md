@@ -60,7 +60,8 @@ The hours say when a helper plans to be there and are only informative. Being in
 ## Categories
 
 `help_topics` is one catalogue for profiles, requests and every edition. Only helpers add to it, up to 20 an hour. An equivalent
-name (case, accents, spaces) returns the one that exists. Merging moves the profiles and requests to the one that stays
+name (case, accents, spaces) returns the one that exists. A new name is saved with a capital first letter, unless its first word already
+has one ("iOS"); renaming keeps what was typed. Merging moves the profiles and requests to the one that stays
 ([merging values](./form-libraries.md#merging-values)), and only an unused category can be deleted.
 
 "Other" is not a category: requests carry `other`, and its name is reserved in the three languages.

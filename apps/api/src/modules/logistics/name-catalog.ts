@@ -7,6 +7,7 @@ import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { registerDuplicateRoutes } from "../../lib/catalog-duplicates.js";
 import { assertMergeTarget, mergeBody, resolveMerge } from "../../lib/catalog-merge.js";
+import { normalizeCatalogName, proposedCatalogName } from "../../lib/catalog-name.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeContains } from "../../lib/like.js";
@@ -31,8 +32,6 @@ export interface NameCatalog {
 const COLUMNS = "id, name, proposed_by, created_at";
 const nameBody = z.object({ name: z.string().min(1).max(200) });
 
-const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ");
-
 // Answers of older form versions are immutable, so a malformed stored template
 // must not break the lookup that protects them.
 const TEMPLATE_FIELDS = `jsonb_array_elements(
@@ -41,7 +40,7 @@ const TEMPLATE_FIELDS = `jsonb_array_elements(
 
 async function createEntry(catalog: NameCatalog, actorId: number, name: string, suggested = false) {
   return withTransaction(async (client) => {
-    const normalized = normalizeName(name);
+    const normalized = suggested ? proposedCatalogName(name) : normalizeCatalogName(name);
     // Serialize equivalent names (case/whitespace-insensitive) so concurrent
     // self-service proposals resolve to the same catalog row.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended(lower($1), 0))", [
@@ -162,7 +161,7 @@ async function renameEntry(catalog: NameCatalog, actorId: number, id: number, na
     );
     const { rows } = await client.query(
       `UPDATE ${catalog.table} SET name = $2 WHERE id = $1 RETURNING ${COLUMNS}`,
-      [id, normalizeName(name)],
+      [id, normalizeCatalogName(name)],
     );
     if (!rows[0]) throw new NotFoundError(`${capitalize(catalog.noun)} not found`, { id });
     await audit(client, {
@@ -283,7 +282,7 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
       preHandler: [proposalRateLimit, requireAuth],
       schema: {
         summary: `Propose a ${noun}`,
-        description: `Authenticated self-service proposal, limited to five attempts per hour and one active suggestion per account. Equivalent concurrent proposals resolve to the same catalog row. The proposal is attributed to the current user; anonymous clients cannot create catalog rows. Staff can add catalog rows through the management endpoint.`,
+        description: `Authenticated self-service proposal, limited to five attempts per hour and one active suggestion per account. Equivalent concurrent proposals resolve to the same catalog row. A new name is saved with a capital first letter, unless its first word already has one. The proposal is attributed to the current user; anonymous clients cannot create catalog rows. Staff can add catalog rows through the management endpoint.`,
         body: nameBody,
       },
     },
