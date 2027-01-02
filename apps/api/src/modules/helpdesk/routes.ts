@@ -169,7 +169,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         body: topicBody,
         summary: "Add a help desk topic",
         description:
-          'Adds a missing topic to the shared catalog (H61), like the university picker. An equivalent name (case, accents and spacing ignored) returns the existing topic with `created: false` and status 200; a new one answers 201. "Other" and its translations are reserved (400 `topic_reserved`). Only people who can have a helper profile (the `eligible` flag of GET /api/me/helper-profile, accepted mentors preparing a profile included) may add topics; everyone else, requesters and managers who are not helpers included, gets 403 `helper_not_eligible`. Audited; 20 proposals per hour per person.',
+          'Adds a missing topic to the shared catalog (H61), like the university picker. An equivalent name (case, accents and spacing ignored) returns the existing topic with `created: false` and status 200; a new one answers 201 and is saved with a capital first letter, unless its first word already has one ("iOS"). "Other" and its translations are reserved (400 `topic_reserved`). Only people who can have a helper profile (the `eligible` flag of GET /api/me/helper-profile, accepted mentors preparing a profile included) may add topics; everyone else, requesters and managers who are not helpers included, gets 403 `helper_not_eligible`. Audited; 20 proposals per hour per person.',
       },
     },
     async (req, reply) => {

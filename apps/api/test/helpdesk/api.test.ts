@@ -129,6 +129,17 @@ describe("H61 category catalog", () => {
     expect(accent.json().topics).toHaveLength(1);
   });
 
+  it("saves a proposed name with a capital and a rename as typed", async () => {
+    const helper = await createUserWithCapabilities(helperCaps);
+    const manager = await createUserWithCapabilities([CAPABILITIES.HELPDESK_MANAGE]);
+    const added = await call("POST", "/api/helpdesk/topics", helper, { name: "datos" });
+    expect(added.json().topic.name).toBe("Datos");
+    const renamed = await call("PATCH", `/api/helpdesk/topics/${added.json().topic.id}`, manager, {
+      name: "npm",
+    });
+    expect(renamed.json().name ?? renamed.json().topic.name).toBe("npm");
+  });
+
   it("only eligible helpers add topics; requesters can still search", async () => {
     const requester = await createUserWithCapabilities(participantCaps);
     const denied = await call("POST", "/api/helpdesk/topics", requester, { name: "Nope" });

@@ -37,6 +37,19 @@ describe("university directory", () => {
     expect(proposed.json().proposed_by).toBe(proposer);
   });
 
+  it("saves a proposal with a capital first letter and a staff name as typed (H12)", async () => {
+    const a = await getApp();
+    const create = async (url: string, as: number, name: string) =>
+      (await a.inject({ method: "POST", url, headers: asUser(as), payload: { name } })).json().name;
+    const manager = await createUserWithCapabilities([CAPABILITIES.INTOLERANCES_MANAGE]);
+    expect(
+      await create("/api/public/universities/propose", await createUser(), "universidade de Vigo"),
+    ).toBe("Universidade de Vigo");
+    expect(await create("/api/universities", manager, "emlyon business school")).toBe(
+      "emlyon business school",
+    );
+  });
+
   it("allows only one self-service suggestion per user", async () => {
     const a = await getApp();
     const proposer = await createUser();

@@ -4,6 +4,7 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { assertMergeTarget, resolveMerge } from "../../lib/catalog-merge.js";
+import { normalizeCatalogName, proposedCatalogName } from "../../lib/catalog-name.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
@@ -12,12 +13,8 @@ import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/err
  * requests carry `other`.
  */
 
-export function normalizeTopicName(name: string): string {
-  return name.trim().replace(/\s+/g, " ");
-}
-
 export function topicKey(name: string): string {
-  return normalizeTopicName(name).normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
+  return normalizeCatalogName(name).normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
 }
 
 const RESERVED_KEYS = new Set(["other", "otro", "otros", "outro", "outros"]);
@@ -73,7 +70,7 @@ export async function createTopic(
   actorId: number,
   rawName: string,
 ): Promise<{ topic: HelpTopic; created: boolean }> {
-  const name = normalizeTopicName(rawName);
+  const name = proposedCatalogName(rawName);
   if (!name) throw new BadRequestError("Topic name is required");
   assertNotReserved(name);
   const key = topicKey(name);
@@ -106,7 +103,7 @@ export async function renameTopic(
   id: number,
   rawName: string,
 ): Promise<HelpTopic> {
-  const name = normalizeTopicName(rawName);
+  const name = normalizeCatalogName(rawName);
   if (!name) throw new BadRequestError("Topic name is required");
   assertNotReserved(name);
   return withTransaction(async (client) => {
